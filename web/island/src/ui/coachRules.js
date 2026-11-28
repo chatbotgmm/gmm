@@ -24,3 +24,25 @@ export function pickMoment(queue, ctx) { return queue.find(k => momentShowable(k
 
 /** 접을까: 처음 보인 때(since)에서 COACH_FOLD_MS가 지났고 펼쳐 두기(keep)를 안 눌렀으면 */
 export function momentFolded(since, now, keep = false, ms = COACH_FOLD_MS) { return !keep && since != null && now - since >= ms; }
+
+/** 접힌 알약에 쓰는 주제(가독성 개편 #31): 「처음이에요」만으로는 무슨 안내인지 몰라서. 모르는 안내는 글 맨 앞 그림 + 「안내」 */
+export const COACH_TOPIC = Object.freeze({ room: "🛋 방 꾸미기 안내", tug: "🎣 낚시 안내", gift: "🎁 선물 안내", done: "🔨 첫 공사 안내", night: "🌙 첫 밤 안내" });
+export function coachTopic(kind, text = "") {
+  if (COACH_TOPIC[kind]) return COACH_TOPIC[kind];
+  const m = /^\p{Extended_Pictographic}️?/u.exec(String(text || "").trim());
+  return m ? `${m[0]} 안내` : "처음이에요";
+}
+
+const coachHit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+/** 말풍선(box)이 따라가기 카드·선물 판·건물 카드(avoid)를 가리면: 접힌 알약은 숨기고, 펼친 안내는 그 위로 올려 봄(minTop 밑으로는 안 감).
+ *  올린 자리가 다른 카드나 block(위쪽 칩·알림·🏝 전체 보기)을 덮으면 올리지 않고 제자리에 둠 — 가로 폰에서 올린 안내가 금고·시간 칩을 덮던 것.
+ *  펼친 안내는 숨기지 않음: 처음 안내 단계는 꼭 보여야 하고, 접힌 알약의 「펼치기」를 눌렀는데 사라지면 안 되니까(「알겠어요」로 닫힘).
+ *  box·avoid·block: { left, top, right, bottom }(화면 px). 결과 { top, hide } — 겹치지 않게 되면 다시 보임(부르는 쪽이 0.4초마다 다시 셈) */
+export function coachDodge(box, avoid, folded, minTop = 8, block = []) {
+  const rs = avoid.filter(Boolean), bs = block.filter(Boolean);
+  if (!rs.some(r => coachHit(box, r))) return { top: box.top, hide: false };
+  if (folded) return { top: box.top, hide: true };
+  const h = box.bottom - box.top, col = rs.filter(r => r.left < box.right - 1 && box.left < r.right - 1);   // 위아래로 겹칠 수 있는 것(같은 세로 띠)
+  const top = Math.min(...col.map(r => r.top)) - h - 8, up = { left: box.left, right: box.right, top, bottom: top + h };   // { ...box }는 안 됨: 브라우저의 DOMRect는 left·right가 제 속성이 아니라 펼치면 빠짐(올린 자리가 무엇과 겹치는지 못 셌음)
+  return top >= minTop && ![...rs, ...bs].some(r => coachHit(up, r)) ? { top, hide: false } : { top: box.top, hide: false };
+}

@@ -3,8 +3,6 @@ import { GROUND_TYPES, UnitState } from "../data/types.js";
 import { GROUND_STYLE, BUILDINGS, JOBS, RARITY, FISH, ITEMS, UNITS, FURNITURE } from "../data/catalog.js";
 import * as J from "../world/jobs.js";
 import * as M from "../units/mind.js";
-import { chronoLabel, chronoNote } from "../units/chrono.js";
-import { TRIBES } from "../data/catalog.js";
 import * as E from "../world/economy.js";
 import { QUALITY, ORDER, QUALITY_NOTE } from "../render/quality.js";
 import { RANKS } from "../world/rank.js";
@@ -14,7 +12,7 @@ import { residentsText, residentsOf } from "../world/homes.js";
 import { DONATE_KINDS, DONATE_GIFTS, donatedCount } from "../world/aquarium.js";
 import { MEDALS, MEDAL_GIFTS, fishMedal, medalLine } from "../world/medals.js";
 import { newsDay } from "../world/news.js";
-import { BOND_STAGES, bondStage, bondHearts, GIFT_CAT_NAME, giftDef } from "../world/bond.js";
+import { GIFT_CAT_NAME, giftDef } from "../world/bond.js";
 import { stashTotals } from "../world/belongings.js";
 import { SKY_EVENTS } from "../world/skywatch.js";
 import { DAILY_COUNT } from "../world/daily.js";
@@ -23,13 +21,13 @@ import { josa } from "../util.js";
 import { moreBox, vaultChipOf, townChipOf, tempChipOf, hungerCall, HUNGER_CHIP } from "./hudParts.js";
 import { makeSpendSum, chipSpendText, countAt, VF_SUM_MS, VF_COUNT_MS, VF_FLASH_MS } from "./vaultFx.js";
 import { bankAppHtml, printAsk, printPick } from "./monView.js";
-import { VIEW, setAdv, moodFace } from "./viewPrefs.js";
+import { VIEW, setAdv } from "./viewPrefs.js";
 import { appsVisible } from "./appUnlock.js";
 import { planInfo, bridgeInfo, planHtml, cardMeta } from "./buildView.js";
 import { summonHtml, summonButton } from "./summonView.js";
 import { bldKindOf, siteCardOf, fieldCardOf, clinicCardOf, shopCardOf, shopTabDefault } from "./bldView.js";
 import { TAG_MODE_DEFAULT, tagMode } from "./nameTagRules.js";
-import { stateLabelOf, gullFlags, bodyTempOf, gullChips, gullMoreHtml, giftPickHtml, stampShopHtml, stampShopKey, stampBadge, formLineOf, evoBoxHtml, FORM_ICONS, petButtonOf } from "./gullView.js";
+import { stateLabelOf, giftPickHtml, giftSwaps, GIFT_IN_MIN, stampShopHtml, stampShopKey, stampBadge, FORM_ICONS, petButtonOf, gullCardOf, gullMiniLine, gullDetailParts } from "./gullView.js";
 import { mountUpgrade, hideUpgrade } from "./upgradeView.js";
 import { townAppHtml, marketAppHtml, priceCellHtml, dailyHead, wishListHtml, decorHeadHtml, relHeadHtml, relLegendHtml, dexCounts, dexHeadHtml, newsAppHtml, toastHtml } from "./appViews.js";
 import { readGridPref, saveGridPref } from "./gridView.js";
@@ -169,7 +167,7 @@ export class Hud {
     this.tugBtn = document.getElementById("tugBtn"); this.tugBtn.onclick = () => this.onTug?.();   // 찌 당기기(따라가는 갈매미에게 입질이 왔을 때만 보임)
     // 선물·쓰다듬기: 버튼은 카드의 행동 줄에(뼈대를 한 번만 만드니 누르는 중에 사라지지 않음), 선물 고르는 판만 카드 위에 뜸
     this.bondBar = document.getElementById("bondBar"); this.giftPick = document.getElementById("giftPick"); this.giftBtn = document.getElementById("giftBtn"); this.petBtn = document.getElementById("petBtn");
-    this.giftBtn.onclick = () => { this.giftPick.hidden = !this.giftPick.hidden; if (!this.giftPick.hidden) { this.drawGifts(); this.coach?.moment("gift"); } };
+    this.giftBtn.onclick = () => { this.giftPick.hidden = !this.giftPick.hidden; if (!this.giftPick.hidden) { this.drawGifts(); this.placeGift(); this.coach?.moment("gift"); } this.showBond(this.follow); };
     this.petBtn.onclick = () => { if (!this.follow) return; this.onPet?.(this.follow); this.showBond(this.follow); };   // 쉬는 동그라미는 바로 고침(글자판은 1초에 5번만 그림) · 쉬는 동안 눌러도 안내 한 줄(aria-disabled, 꺼 두지 않음)
     this.petRing = this.petBtn.querySelector(".pet-ring"); this.petText = this.petBtn.querySelector(".pet-t");
     this.petRing?.addEventListener("animationend", () => this.petBtn.classList.remove("pop"));
@@ -185,6 +183,7 @@ export class Hud {
       if (!await this.confirm({ title: "🏝 새 섬을 만들까요?", body: "지금 섬과 갈매미들은 사라져요. 되돌릴 수 없어요.", ok: "새 섬 만들기", danger: true })) return;
       onReset(); this.closePhone(); };
     this.list = document.getElementById("units"); this.stats = document.getElementById("stats"); this.msg = document.getElementById("msg");
+    this.buildGullDetail();                                                         // 🐦 갈매미 앱: 목록 줄 · 카드 「자세히 ›」 → 그 갈매미 상세
     // 알림: 버튼 안내(바로 바꿈) + 차례로 보여 주는 알림(최대 3개 대기) · 지난 알림 30개(이번에 켠 동안만, 저장 안 함)
     this.toastQ = []; this.toastCur = null; this.noteLog = [];
     document.getElementById("logOpen").onclick = () => this.openApp("log", "news");
@@ -277,6 +276,8 @@ export class Hud {
     if (root.dataset.form !== f) root.dataset.form = f;
     root.toggleAttribute("data-narrow", f === "medium" ? innerWidth / k < 1100 : f === "wide" && innerWidth / k < 1240);   // 도구 탭과 보조 줄이 한 줄에 다 안 들어가는 창: 중간 화면은 보조 줄을 탭 위 한 줄로, 넓은 화면 앞쪽은 탭을 짧은 이름으로(키 힌트까지 보이면 ✋ ↶ ↷와 화면 돌리기 알약이 탭을 덮던 것 — 1920 화면 반쪽 창 960px 등)
     root.toggleAttribute("data-short", !this.phoneForm && innerHeight / k < 1000);  // 키가 아주 크지 않은 태블릿·PC 창은 건물 갤러리를 한 줄로(건설 판이 화면 높이의 4분의 1을 넘지 않게)
+    root.toggleAttribute("data-tight", f === "portrait" && innerWidth / k < 380);   // 좁은 세로 폰(360폭, 또는 390폭을 크게 한 화면): 도구 막대는 아이콘만(CSS)
+    root.toggleAttribute("data-chipfit", f === "portrait" && innerWidth / k <= 320); // 위쪽 칩이 한 줄에 안 들어가는 세로 폰(320폭, 360폭 115%부터, 390폭 130%): 칩 글자를 한 단계 낮춤(CSS) — 칩이 두 줄이 되어 🏝 전체 보기가 펼친 카드를 덮던 것
   }
   // ---- 화면 맞춤 설정(글자·버튼 크기 · 키 힌트 · 왼손 배치 · 움직임 줄이기 · 진동)
   /** 저장해 둔 값을 읽어 바로 적용(첫 화면이 그려지기 전) */
@@ -534,6 +535,7 @@ export class Hud {
   openMenu() { if (this.phone.hidden) { this.phone.hidden = false; this.sfx?.play("phoneOpen", { vol: 0.5 }); } this.openApp("menu"); this.drawQuick(); }
   /** ‹ 뒤로 · Esc 한 단계: 앱 → (메뉴·소식지에서 왔으면 그곳, 아니면 홈) → 닫기 */
   phoneBackStep() {
+    if (this.app === "gulls" && this.gullSel != null) { this.gullSel = null; this.showGullPage(); return; }   // 갈매미 상세 → 목록
     if (this.app == null || this.app === "menu") this.closePhone();
     else this.openApp(this.appFrom || null);
   }
@@ -557,6 +559,7 @@ export class Hud {
     for (const [k, id] of Object.entries(pages)) document.getElementById(id).hidden = String(app) !== k;
     document.getElementById("phoneTitle").textContent = titles[app];
     document.getElementById("phoneBack").hidden = app === null || app === "menu";
+    this.gullSel = null; if (app === "gulls") this.showGullPage();                  // 갈매미 앱은 목록부터(상세는 openGullDetail이 이 뒤에 고름)
     if (app === "dex") this.drawDex();                                              // 도감은 열 때 한 번만 그림(읽는 중에 튀지 않게)
     if (app === "settings") { this.showSetTab(this.setTab); this.drawInstant?.(); this.syncEdition(); }
     this.coach?.appHint(app, document.getElementById(pages[app]));                 // 처음 여는 앱이면 맨 위에 짧은 안내 한 번
@@ -743,14 +746,19 @@ export class Hud {
   /** 시세 칸: 지금 값 + 지난 기록과 비교한 화살표 + 작은 그래프(20초마다 한 점, 최근 16분) */
   priceCell(k) { return priceCellHtml(this.world, k); }
   setWorld(world) {
-    this.world = world; this.list.innerHTML = "";
-    // 줄마다: 직업 아이콘 · 이름(희귀도 색) · 하는 일 · 포만감
+    this.world = world; this.drawGullRows();
+    if (this.gullSel != null) { this.gullSel = null; this.showGullPage(); }           // 새 섬·불러오기: 보던 갈매미 상세는 닫고 목록으로
+    this.follow = null; this.seen = null; this.badgeKey = null; this.trayKey = null;   // 새 섬·불러오기: 배지 기준 · 건물 갤러리도 새로
+  }
+  /** 🐦 갈매미 목록 줄(직업 아이콘 · 이름(희귀도 색) · 하는 일 · 포만감). 줄을 누르면 그 갈매미 상세(따라가기는 상세의 👀 단추) */
+  drawGullRows() {
+    const world = this.world; this.list.innerHTML = "";
     this.rows = world.units.map(u => { const r = el("div", "row"), nm = el("span", "nm");
       nm.append(el("span", "job", JOBS[u.job]?.icon ?? ""), u.name); nm.style.color = RARITY[u.rarity]?.color;
       nm.dataset.tip = `${RARITY[u.rarity]?.name} ${JOBS[u.job]?.name}: ${JOBS[u.job]?.desc}`;
-      r.append(nm, el("span", "act"), el("span", "coins"), el("span", "full"));
-      r.onclick = () => { this.onUnitFollow?.(u); this.closePhone(); }; this.list.appendChild(r); return r; });   // 목록 줄: 따라가던 갈매미를 다시 눌러도 풀지 않고 가까이(그만은 카드 ✕)
-    this.follow = null; this.seen = null; this.badgeKey = null; this.trayKey = null;   // 새 섬·불러오기: 배지 기준 · 건물 갤러리도 새로
+      r.append(nm, el("span", "act"), el("span", "coins"), el("span", "full"), el("span", "go", "›"));
+      r.onclick = () => this.openGullDetail(u); this.list.appendChild(r); return r; });
+    this.rows.forEach((r, i) => r.classList.toggle("on", world.units[i] === this.follow));
   }
   /** 트레이의 묶음 하나(작은 이름 + 버튼들). 버튼을 담을 칸을 돌려줌 */
   trayGroup(label) { const g = el("div", "tgrp"), box = el("div", "tgb"); g.setAttribute("role", "group"); g.setAttribute("aria-label", label); g.append(el("span", "lab", label), box); this.sub.appendChild(g); return box; }
@@ -944,7 +952,10 @@ export class Hud {
   showBond(u) {
     const on = !!u && this.tugBtn.hidden, bar = this.bondBar;
     if (!on || u !== this.bondU) this.giftPick.hidden = true;                       // 다른 갈매미로 바꾸면 고르는 판은 닫음
-    this.bondU = u; if (bar.hidden === on) bar.hidden = !on; if (!u) return;       // 자리는 CSS(카드 바로 위, 가로 폰은 카드 옆)
+    this.bondU = u; if (bar.hidden === on) bar.hidden = !on;                         // 자리는 CSS(카드 바로 위, 가로 폰은 카드 옆)
+    const gp = this.giftPick, gx = String(!gp.hidden); if (this.giftBtn.getAttribute("aria-expanded") !== gx) this.giftBtn.setAttribute("aria-expanded", gx);
+    if (gp.parentElement === this.info && (gp.hidden || this.info.classList.contains("mini") || this.form === "landscape")) this.bondBar.prepend(gp);   // 카드 안에 넣어 둔 판: 닫거나 카드를 접으면 제자리(카드 위)로
+    if (!u) return;
     const away = !!u.insideBuildingId || u.state === UnitState.Held || !!u.sailing, now = this.world.nowMs?.() ?? Date.now(), p = petButtonOf(u, now, away), b = this.petBtn;
     const fill = p.fill.toFixed(3); if (this.petRing && this.petRing.style.getPropertyValue("--pet") !== fill) this.petRing.style.setProperty("--pet", fill);   // 동그라미가 차는 정도(CSS conic-gradient)
     if (b.classList.contains("cool") !== p.cool) { if (!p.cool && u === this.petU) b.classList.add("pop"); b.classList.toggle("cool", p.cool); }   // 같은 갈매미가 다 쉬었으면 ♥가 톡(다른 갈매미로 바꿀 때는 안 함)
@@ -953,6 +964,17 @@ export class Hud {
     if (b.getAttribute("aria-label") !== p.aria) b.setAttribute("aria-label", p.aria);
     const dis = p.cool ? "true" : "false"; if (b.getAttribute("aria-disabled") !== dis) b.setAttribute("aria-disabled", dis);
     if (b.disabled !== p.disabled) b.disabled = p.disabled;
+    const petFirst = !p.cool && !p.disabled; if (b.classList.contains("iprime") !== petFirst || this.giftBtn.classList.contains("iprime") === petFirst) { b.classList.toggle("iprime", petFirst); this.giftBtn.classList.toggle("iprime", !petFirst); }   // 처음부터 쉬는 중·집 안이어도 선물에 강조색   // 주요 행동: 쓰다듬기(쉬는 중·집 안이면 선물). 자리는 그대로, 강조색만 옮김
+  }
+  /** 선물 판 자리(가독성 개편 #31): 카드 위에 쌓은 카드 + 판이 화면 60%를 넘으면 판을 카드 안(알약·세 칸·성장 노트 자리, 행동 줄 위)으로 옮김 — 이름·지금·행동 줄은 그대로.
+   *  열 때 한 번만 잼(열어 둔 동안 오가지 않게). 가로 폰은 판이 카드 옆이라 그대로 */
+  placeGift() {
+    const gp = this.giftPick, c = this.info;
+    if (gp.hidden || c.hidden || c.classList.contains("mini") || this.form === "landscape" || gp.parentElement === c || !this.ic?.acts) return;
+    const h = gp.getBoundingClientRect().height;
+    if (!giftSwaps(c.getBoundingClientRect().top, h, innerHeight)) return;
+    c.insertBefore(gp, this.ic.acts);
+    if (gp.getBoundingClientRect().height < h * GIFT_IN_MIN) this.bondBar.prepend(gp);   // 카드 안에서 판이 카드 위에 있을 때보다 훨씬 낮아지면(360×640을 크기 120%로: 115 → 38px, 고를 선물이 안 보임) 카드 위 그대로
   }
   /** 선물 고르는 판: 내 주머니(주운 반짝이·도장 선물·답례 물건). 조금 친해지면(하트 1개부터) 좋아하는 것을 ♥로 앞에(gullView.js giftPickHtml) */
   drawGifts() {
@@ -1107,6 +1129,7 @@ export class Hud {
     const hungry = hungerCall(w, J.HUNGRY);                                         // 배고파요 칩: 내가 손쓸 수 있을 때만(시장·저장고가 없을 때) — 있으면 갈매미가 알아서 먹으러 감
     this.hungry = hungry; this.alertBtn.hidden = !hungry; if (hungry) cardPut(this.alertBtn, HUNGER_CHIP);
     if (!this.phone.hidden && this.app && this.app !== "gulls" && this.app !== "dex" && this.app !== "menu") this.refreshApp();
+    if (!this.phone.hidden && this.app === "gulls" && this.gullSel != null) { this.gdT = (this.gdT || 0) + 1; if (this.gdT % 5 === 0) this.drawGullDetail(); }   // 갈매미 상세: 1초에 한 번, 바뀐 때만
     w.units.forEach((u, i) => { if (!this.rows[i]) return; const b = u.insideBuildingId && w.buildings.get(u.insideBuildingId);
       this.rows[i].querySelector(".act").textContent = b ? (u.useFurni ? `🏠 ${FURNITURE[u.useFurni.id].useLabel}` : `${BUILDINGS[b.defId].name} 안`) : stateLabelOf(u);
       this.rows[i].querySelector(".coins").textContent = w.economy ? `🪙${u.coins || 0}${u.home ? " 🏠" : ""}` : "";
@@ -1127,47 +1150,38 @@ export class Hud {
     if (c.dataset.tip !== v.tip) { c.dataset.tip = v.tip; c.setAttribute("aria-label", v.tip); }
     if (this.chipTown.hidden !== !eco) this.chipTown.hidden = !eco; if (eco) cardPut(this.chipTown, townChipOf(supply, this.form));
   }
-  // ---- 따라가기 카드(#info): 뼈대는 한 번만 만들고, 그 뒤로는 글자와 막대 길이만 고침(누르는 중에 다시 그려져 누름이 사라지지 않게)
+  // ---- 따라가기 카드(#info): 뼈대는 한 번만 만들고, 그 뒤로는 글자·색만 고침(누르는 중에 다시 그려져 누름이 사라지지 않게).
+  //      가독성 개편(#31): 이름 → 지금 하는 일(가장 큰 글) → 경고 알약 최대 2개 → 기분·배·기운 세 칸 → 🌱 성장 노트 링크 → 행동(주요 1 + 보조 3).
+  //      나머지는 갈매폰 갈매미 상세(openGullDetail · gullView gullDetailHtml)로. 숫자는 🔧 자세히 보기(관리자)를 켰을 때만
   buildInfoCard() {
     const c = this.info, k = this.ic = {}; c.textContent = "";
     const head = el("div", "ihead"), meta = el("div", "imeta"), body = el("div", "ibody"), acts = el("div", "iacts");
-    k.name = el("b"); k.job = el("span", "jobtag"); k.hearts = el("span", "hearts"); k.sub = el("span", "dim isub"); meta.append(k.name, k.job, k.hearts, k.sub);
+    k.name = el("b", "iname"); k.sub = el("span", "isub"); k.job = el("span", "ijob"); k.hearts = el("span", "hearts"); k.stage = el("span", "istage");
+    k.hearts.setAttribute("aria-hidden", "true"); k.sub.append(k.job, k.hearts, k.stage);   // 「🔨 건축가 · ♥♡♡ 아는 사이」(하트는 단계 낱말이 읽어 줌)
+    k.mini = el("span", "imini");                                                   // 접힌 카드 둘째 줄(gullMiniLine)
+    meta.append(k.name, k.sub, k.mini);
     k.tog = el("button", "itog ghost"); k.tog.type = "button";
     k.tog.innerHTML = `<svg viewBox="0 0 24 24" width="1.1em" height="1.1em" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;   // 펼친 카드는 아래 꺾쇠(접기), 접힌 카드는 위 꺾쇠(펼치기) — 돌리기는 CSS
     k.x = el("button", "ix ghost", "✕"); k.x.type = "button"; k.x.setAttribute("aria-label", "따라가기 그만"); k.x.dataset.tip = "따라가기 그만";
     head.append(meta, k.tog, k.x);
-    const doing = el("div", "doing"); k.doing = el("span"); k.note = el("span", "warn"); doing.append(k.doing, k.note);
-    // 체온 칸(막대 줄 맨 앞 — 5개 막대의 빈 칸을 채워 카드가 높아지지 않게): 39° 이하 파랑·굵게 🥶 · 41° 이상 주황 🥵(색만으로 알리지 않게)
-    const temp = k.temp = { row: el("div", "need itemp"), label: el("span", "", "체온"), track: el("i"), fill: el("b"), num: el("em") };
-    temp.track.appendChild(temp.fill); temp.row.append(temp.label, temp.track, temp.num);
-    const needs = el("div", "needs"); needs.appendChild(temp.row); k.bars = ["만족도", "포만감", "피로도", "친구", "재미"].map(label => {
-      const row = el("div", "need"), track = el("i"), fill = el("b"), num = el("em"); track.appendChild(fill); row.append(el("span", "", label), track, num); needs.appendChild(row); return { track, fill, num }; });
-    // 칩 줄: 🪙 개인 돈 · 🏠 집/대출 · 💸 밀린 품삯 · 🧣 입은 옷 · 🤧 병 · 📦 짐(빈 칸은 숨김)
-    const chips = k.chips = el("div", "ichips"); k.chip = {}; for (const key of ["coin", "home", "wage", "wear", "sick", "load"]) { const sp = el("span"); sp.dataset.chip = key; k.chip[key] = sp; chips.appendChild(sp); }
-    // [자세히 보기]: 만족도 내역 · 소지품 · 가방 · 가진 옷 · 면역 · 좋아하는 일(처음엔 닫힘, 이번 실행 동안 펼침을 기억). 요약 줄은 한 번만 만들고 안쪽만 바뀔 때 고침
-    const more = k.more = el("details", "more imore"), sum = el("summary"); k.moreN = el("span", "more-n"); sum.append(el("span", "more-t", "자세히 보기"), k.moreN);
-    k.moreB = el("div", "more-b"); more.append(sum, k.moreB); more.open = !!this.infoMoreOpen;
-    more.addEventListener("toggle", () => { this.infoMoreOpen = more.open; this.infoMoreHtml = null; if (more.open) this.syncInfo(); });
-    // 모습·성향 줄 + 성장 칸(evolve.js: 변신 전 = 성향 ??? · 관찰 노트 · 요즘 모습 · 예고 · 성향 맞히기 칩) · 이름을 누르면 이름 바꾸기
-    k.form = el("div", "iform"); k.evo = el("div", "ievo");
-    k.ren = el("form", "iren"); k.ren.hidden = true; k.renIn = el("input"); k.renIn.maxLength = 8; k.renIn.setAttribute("aria-label", "새 이름, 8자까지"); k.renIn.placeholder = "새 이름, 8자까지";
-    const renOk = el("button", "", "확인"), renNo = el("button", "ghost", "취소"); renOk.type = "submit"; renNo.type = "button"; k.renWhy = el("span", "dim"); k.ren.append(k.renIn, renOk, renNo, k.renWhy);
-    k.ren.onsubmit = e => { e.preventDefault(); const u = this.follow; if (!u) return; const r = this.world.renameGull(u.unitId, k.renIn.value);
-      if (!r.ok) { cardPut(k.renWhy, r.reason); return; } k.ren.hidden = true; this.status(`🏷 이제 ${r.name}예요`, { kind: "good" }); this.setWorld(this.world); this.showFollow(u); };   // 목록 줄 이름을 새로 쓰되(setWorld) 보던 카드는 그대로(setWorld가 follow를 비움)
-    renNo.onclick = () => { k.ren.hidden = true; };
-    k.name.classList.add("iname"); k.name.tabIndex = 0; k.name.setAttribute("role", "button"); k.name.dataset.tip = "이름을 누르면 바꿀 수 있어요";
-    k.name.onclick = () => { const u = this.follow; if (!u) return; k.ren.hidden = !k.ren.hidden; if (!k.ren.hidden) { if (!this.infoOpen) { this.infoOpen = true; this.syncInfo(); } k.renIn.value = u.name; cardPut(k.renWhy, ""); k.renIn.focus(); k.renIn.select(); } };   // 접힌 카드(휴대폰 기본)면 펼쳐서 입력 칸이 보이게
-    k.name.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); k.name.onclick(); } };   // role=button이라 키보드로도
-    k.evo.onclick = e => { const b = e.target.closest?.("[data-guess]"), u = this.follow; if (!b || !u) return; if (this.world.guessDisp(u.unitId, b.dataset.guess)) { this.evoHtml = null; this.syncInfo(); this.status("🎯 변신하는 날 맞았는지 알려 줄게요", { kind: "info" }); } };
-    body.append(k.ren, k.form, doing, k.evo, needs, chips, more);
-    // 행동 줄: 관계 먼저, 그다음 선물 · 쓰다듬기 · 집 보기
+    k.form = el("p", "iform");                                                      // 변신한 갈매미만: 「💧 물방울 · 낚시꾼 천직 ✓」
+    k.now = el("p", "inow");                                                        // 지금 하는 일(카드에서 이름 다음으로 큰 글)
+    k.pills = el("div", "ipills"); k.pillEls = [el("span", "ipill"), el("span", "ipill")];
+    k.growPill = el("button", "ipill igrow"); k.growPill.type = "button";          // 변신 예고: 「🌱 성향 맞히기 ›」 → 상세의 성장 노트
+    k.pills.append(...k.pillEls, k.growPill);
+    k.cells = el("div", "icells"); k.cell = ["mood", "full", "energy"].map(key => { const d = el("div", "icell"), i = el("span", "ic-i"), w = el("b", "ic-w"), l = el("span", "ic-l"), n = el("em");
+      d.dataset.k = key; i.setAttribute("aria-hidden", "true"); l.append(document.createTextNode(""), n); d.append(i, w, l); k.cells.appendChild(d); return { d, i, w, l: l.firstChild, n }; });
+    k.grow = el("button", "ilink"); k.grow.type = "button";                         // 「🌱 성장 노트 · 단서 N ›」
+    const colL = el("div", "icol icol-l"), colR = el("div", "icol icol-r"); colL.append(k.form, k.now, k.pills); colR.append(k.cells, k.grow); body.append(colL, colR);   // 가로 폰은 두 단(왼쪽 이름·지금·알약 · 오른쪽 세 칸), 그 밖은 한 줄로 이어짐
+    // 행동 줄: ♥ 쓰다듬기 · 🎁 선물 · 💞 관계 · 자세히 ›. 자리는 늘 그대로(쉬는 동안 바뀌는 것은 강조색뿐 — 같은 자리를 또 누르다 다른 단추가 눌리지 않게)
     k.rel = el("button", "", "💞 관계"); k.rel.type = "button"; k.rel.dataset.tip = "이 갈매미의 친구 사이를 관계도에서 봐요";
-    k.goHome = el("button", "", "🏠 집 보기"); k.goHome.type = "button"; k.goHome.dataset.tip = "이 갈매미의 집으로 화면을 옮겨요";
-    acts.append(k.rel, this.giftBtn, this.petBtn, k.goHome); c.append(head, body, acts);
-    k.tog.onclick = () => { this.infoOpen = !this.infoOpen; if (this.infoEdit) this.infoWas = this.infoOpen; this.syncInfo(); };
+    k.more = el("button", "imore", "자세히 ›"); k.more.type = "button"; k.more.dataset.tip = "갈매폰에서 이 갈매미의 성장 노트·몸 상태·살림을 봐요";
+    acts.append(this.petBtn, this.giftBtn, k.rel, k.more); c.append(head, body, acts); k.acts = acts;
+    k.tog.onclick = () => { this.infoOpen = !this.infoOpen; if (this.infoEdit) this.infoWas = this.infoOpen; this.syncInfo(); };   // 선물 판을 연 채 다시 펼치면 판 자리도 다시 정함(syncInfo)
     k.x.onclick = () => { if (this.follow) this.onUnitClick?.(this.follow); };       // 따라가기 그만(카드도 닫힘)
     k.rel.onclick = () => { const u = this.follow; if (!u) return; this.relSel = u.unitId; if (this.phone.hidden) this.openPhone(); this.openApp("rel"); };
-    k.goHome.onclick = () => { const u = this.follow, b = u && u.home && this.world.buildings.get(u.home); if (b) this.onGoto?.(b); };
+    k.more.onclick = () => { if (this.follow) this.openGullDetail(this.follow); };
+    k.grow.onclick = k.growPill.onclick = () => { if (this.follow) this.openGullDetail(this.follow, "growth"); };
   }
   /** 카드의 값만 고침. 1초에 5번(update) + 접기·모드가 바뀔 때 바로. 접혀 있어도 머리줄은 계속 고침 */
   syncInfo() {
@@ -1176,34 +1190,66 @@ export class Hud {
     if (this.infoOpen === undefined) this.infoOpen = !this.phoneForm;                // 휴대폰은 접힌 채(⌃로 펼침)
     const editing = document.body.dataset.mode === "edit";                          // 건설 모드(모든 화면): 저절로 한 줄로 접어 건설 판·섬을 가리지 않게, 끝내면 보던 대로
     if (editing !== !!this.infoEdit) { this.infoEdit = editing; if (editing) { this.infoWas = this.infoOpen; this.infoOpen = false; } else if (this.infoWas !== undefined) this.infoOpen = this.infoWas; }
-    const open = this.infoOpen, job = JOBS[u.job], full = u.full ?? 80, sat = u.sat ?? 50;
-    const bIn = u.insideBuildingId && w.buildings.get(u.insideBuildingId), doing = bIn ? `${BUILDINGS[bIn.defId].name} 안` : stateLabelOf(u);
+    const open = this.infoOpen, cd = gullCardOf(u, w), reopen = open && c.classList.contains("mini");   // 접힌 카드를 다시 펼침(⌄ · 건설을 끝냄): 열어 둔 선물 판 자리를 다시 정함(끝에서 placeGift)
     if (c.classList.contains("mini") === open) c.classList.toggle("mini", !open);
-    cardPut(k.name, `${u.title ? u.title + " " : ""}${u.name}`); cardPut(k.job, `${job.icon} ${job.name}`); cardPut(k.hearts, bondHearts(u.bond));
-    const stage = BOND_STAGES[bondStage(u.bond)].name; if (k.hearts.title !== stage) k.hearts.title = stage;
+    cardPut(k.name, cd.name); cardPut(k.job, `${cd.job} · `); cardPut(k.hearts, cd.hearts); cardPut(k.stage, ` ${cd.stage}`);
     const exp = String(open); if (k.tog.getAttribute("aria-expanded") !== exp) { k.tog.setAttribute("aria-expanded", exp); k.tog.setAttribute("aria-label", open ? "카드 접기" : "카드 펼치기"); k.tog.dataset.tip = open ? "접기" : "펼치기"; }   // 카드는 아래에 붙어 있어 위로 펼쳐지고 아래로 접힘
-    const homeB = u.home && w.buildings.get(u.home); if (k.goHome.hidden !== !homeB) k.goHome.hidden = !homeB;
-    const flags = gullFlags(u);                                                     // 🤧 아픔 · 🥶 추움 · 💸 밀린 품삯 — 접혀 있어도 맨 앞에 보이게
-    if (!open) { cardPut(k.sub, `${flags ? flags + " " : ""}${doing} · ${VIEW.adv ? `😊${Math.round(sat)} 🍗${Math.round(full)}` : `${moodFace(sat)}${full < J.HUNGRY ? " 🍗 배고파요" : ""}`}`); this.showBond(u); return; }   // 쉬운 보기: 숫자 대신 얼굴과 낱말
-    const r = RARITY[u.rarity], n = u.needs || {}, fav = M.favorite(u), bf = M.bestFriend(u, w.units), tr = TRIBES[u.tribe];
-    cardPut(k.sub, `${tr ? `${tr.icon} ${u.tribe} · ` : ""}${r.name} · ${chronoLabel(u)}`);   // 체질: 🌅 아침형(밤에 더 빨리 지침) · 🌙 야행성(낮에)
-    const note = J.isLazy(u) ? "배불러 게을러요" : full < J.HUNGRY ? "배고파요" : chronoNote(u, w);   // 급한 것(게으름·배고픔)이 없으면 체질 영향("밤이라 더 빨리 지쳐요")
-    cardPut(k.doing, doing);   /* 펼친 카드는 🤧·💸 칩과 체온 줄이 따로 알림 */ cardPut(k.note, note ? ` · ${note}` : "");
-    cardPut(k.form, formLineOf(u));
-    const eh = evoBoxHtml(u, w); if (eh !== this.evoHtml || k.evo.dataset.u !== u.unitId) { this.evoHtml = eh; k.evo.dataset.u = u.unitId; k.evo.innerHTML = eh; } if (k.evo.hidden !== !eh) k.evo.hidden = !eh;
-    const bt = bodyTempOf(u), tp = k.temp; if (tp.row.hidden !== !bt) tp.row.hidden = !bt;
-    if (bt) { const wd = `${bt.pct}%`; if (tp.fill.style.width !== wd) tp.fill.style.width = wd; cardPut(tp.num, VIEW.adv ? bt.text : bt.word || "알맞아요"); cardPut(tp.label, `${bt.tone === "cold" ? "🥶" : bt.tone === "hot" ? "🥵" : ""}체온`); tp.row.title = bt.word ? `체온 ${bt.text} · ${bt.word}` : `체온 ${bt.text}`;
-      if ((tp.row.dataset.tone || null) !== bt.tone) { if (bt.tone) tp.row.dataset.tone = bt.tone; else delete tp.row.dataset.tone; } }
-    const energy = n.energy ?? 100, vals = [[sat, sat < 35], [Math.min(100, full), full < J.HUNGRY], [100 - energy, energy < 25], [n.social ?? 0, false], [n.fun ?? 0, false]];
-    vals.forEach(([v, low], i) => { const b = k.bars[i], wd = `${Math.max(0, Math.min(100, v)).toFixed(0)}%`;
-      if (b.fill.style.width !== wd) b.fill.style.width = wd; if (b.track.classList.contains("low") !== low) b.track.classList.toggle("low", low); cardPut(b.num, String(Math.round(v))); });
-    const ch = gullChips(u, w); let any = false;
-    for (const [key, sp] of Object.entries(k.chip)) { const t = ch[key] || ""; cardPut(sp, t); if (sp.hidden !== !t) sp.hidden = !t; any ||= !!t; }
-    if (k.chips.hidden !== !any) k.chips.hidden = !any;
-    const nStash = Object.values(u.stash || {}).reduce((a, n) => a + Math.max(0, n || 0), 0); cardPut(k.moreN, nStash ? `소지품 ${nStash}` : "");
-    if (k.more.open) {                                                             // 펼쳤을 때만 안쪽을 만들고, 글이 같으면 손대지 않음
-      const html = gullMoreHtml(u, w, { fav: fav ? M.ACTIVITY_NAME[fav] : "", friend: bf ? `${M.FRIEND_STAGES[M.friendStage(M.affinity(u, bf))].name}: ${bf.name}` : "" });
-      if (html !== this.infoMoreHtml) { this.infoMoreHtml = html; k.moreB.innerHTML = html; } }
-    this.showBond(u);
+    cardPut(k.mini, gullMiniLine(u, w, cd));                                        // 접힌 카드: 급한 알약 하나 또는 기분 얼굴
+    if (!open) { this.showBond(u); return; }
+    cardPut(k.form, cd.form); if (k.form.hidden !== !cd.form) k.form.hidden = !cd.form;
+    cardPut(k.now, cd.now);
+    let pi = 0, grow = null;
+    for (const p of cd.pills) { if (p.act) { grow = p; continue; } const e = k.pillEls[pi++]; cardPut(e, p.text); if (e.dataset.tone !== p.tone) e.dataset.tone = p.tone; if (e.hidden) e.hidden = false; }
+    for (; pi < k.pillEls.length; pi++) if (!k.pillEls[pi].hidden) k.pillEls[pi].hidden = true;
+    if (k.growPill.hidden !== !grow) k.growPill.hidden = !grow;
+    if (grow) { cardPut(k.growPill, grow.text); if (k.growPill.getAttribute("aria-label") !== grow.aria) k.growPill.setAttribute("aria-label", grow.aria); }
+    if (k.pills.hidden !== !cd.pills.length) k.pills.hidden = !cd.pills.length;
+    cd.cells.forEach((v, i) => { const e = k.cell[i]; cardPut(e.i, v.icon); cardPut(e.w, v.word); if (e.l.nodeValue !== v.label) e.l.nodeValue = v.label;
+      const num = VIEW.adv ? ` ${v.num}` : ""; cardPut(e.n, num); if (e.n.hidden !== !num) e.n.hidden = !num; if (e.d.dataset.tone !== v.tone) e.d.dataset.tone = v.tone; });
+    cardPut(k.grow, cd.growth); if (k.grow.hidden !== !!grow) k.grow.hidden = !!grow;   // 성향 맞히기 알약이 뜨면 같은 곳으로 가는 링크는 숨김
+    this.showBond(u); if (reopen) this.placeGift();                                  // 선물 판을 연 채 건설에 갔다 오면 판이 카드 위에 쌓여 화면 61~71%를 덮던 것
   }
+  // ---- 갈매폰 갈매미 상세: 카드의 「자세히 ›」·「🌱 성장 노트 ›」·갈매미 목록 줄이 모두 이 화면으로(가독성 개편 #31 결정 ①). 모양은 #46에서 입힘
+  buildGullDetail() {
+    const page = document.getElementById("pageGulls"), box = this.gdBox = el("div", "gd-box"); box.id = "gullDetail"; box.hidden = true;
+    const acts = el("div", "gd-acts"); this.gdFollow = el("button", "go", "👀 따라가기"); this.gdFollow.type = "button"; this.gdRename = el("button", "", "✏ 이름 바꾸기"); this.gdRename.type = "button";
+    acts.append(this.gdFollow, this.gdRename);
+    const ren = this.gdRen = el("form", "gd-ren"); ren.hidden = true; const inp = this.gdRenIn = el("input"); inp.maxLength = 8; inp.setAttribute("aria-label", "새 이름, 8자까지"); inp.placeholder = "새 이름, 8자까지";
+    const ok = el("button", "go", "확인"), no = el("button", "ghost", "취소"); ok.type = "submit"; no.type = "button"; this.gdRenWhy = el("span", "dim"); ren.append(inp, ok, no, this.gdRenWhy);
+    this.gdHead = el("div", "gd gd-h"); this.gdBody = el("div", "gd"); box.append(this.gdHead, acts, ren, this.gdBody); page.appendChild(box);   // 머리(핵심) → 따라가기·이름 바꾸기 → 성장 노트·몸 상태·살림·이 갈매미는
+    const sel = () => this.world.units.find(o => o.unitId === this.gullSel);
+    this.gdFollow.onclick = () => { const u = sel(); if (!u) return; this.closePhone(); if (this.tools.mode !== "view") this.tools.setMode("view"); this.onUnitFollow?.(u); };   // 목록 줄이 하던 일(따라가기 + 가까이)
+    this.gdRename.onclick = () => { const u = sel(); if (!u) return; ren.hidden = !ren.hidden; if (!ren.hidden) { inp.value = u.name; cardPut(this.gdRenWhy, ""); inp.focus(); inp.select(); } };
+    no.onclick = () => { ren.hidden = true; };
+    ren.onsubmit = e => { e.preventDefault(); const u = sel(); if (!u) return; const r = this.world.renameGull(u.unitId, inp.value);
+      if (!r.ok) { cardPut(this.gdRenWhy, r.reason); return; } ren.hidden = true; this.status(`🏷 이제 ${r.name}예요`, { kind: "good" }); this.drawGullRows(); this.drawGullDetail(true); if (this.ic) this.syncInfo(); };
+    this.gdBox.addEventListener("click", e => { const u = sel(); if (!u) return;
+      const g = e.target.closest?.("[data-guess]"); if (g) { if (this.world.guessDisp(u.unitId, g.dataset.guess)) { this.drawGullDetail(true); this.status("🎯 변신하는 날 맞았는지 알려 줄게요", { kind: "info" }); } return; }
+      if (e.target.closest?.('[data-gd="home"]')) { const b = u.home && this.world.buildings.get(u.home); if (b) { this.closePhone(); this.onGoto?.(b); } } });
+  }
+  /** 갈매폰 → 🐦 갈매미 → 그 갈매미 상세. section = "growth"면 🌱 성장 노트로 내려 줌 */
+  openGullDetail(u, section = null) {
+    if (!u) return;
+    if (this.phone.hidden) this.openPhone();
+    this.openApp("gulls", this.app === "gulls" ? null : this.app);
+    this.gullSel = u.unitId; this.gdRen.hidden = true; this.showGullPage();
+    if (section === "growth") requestAnimationFrame(() => document.getElementById("gdGrowth")?.scrollIntoView({ block: "start" }));
+  }
+  /** 갈매미 앱 안: 목록 ↔ 상세(gullSel). 제목은 상세면 그 갈매미 이름 */
+  showGullPage() {
+    const u = this.gullSel != null ? this.world.units.find(o => o.unitId === this.gullSel) : null; if (!u) this.gullSel = null;
+    this.list.hidden = !!u; this.gdBox.hidden = !u;
+    document.getElementById("phoneTitle").textContent = u ? `🐦 ${u.title ? u.title + " " : ""}${u.name}` : "🐦 갈매미";
+    if (u) { this.drawGullDetail(true); if (this.sbody) this.sbody.scrollTop = 0; }
+  }
+  /** 상세 다시 그리기: 글이 같으면 손대지 않음(1초에 한 번 불러도 누름·펼침이 끊기지 않게) */
+  drawGullDetail(force = false) {
+    const u = this.gullSel != null && this.world.units.find(o => o.unitId === this.gullSel); if (!u) return;
+    const fav = M.favorite(u), bf = M.bestFriend(u, this.world.units);
+    const d = gullDetailParts(u, this.world, { fav: fav ? M.ACTIVITY_NAME[fav] : "", friend: bf ? `${bf.name}, ${M.FRIEND_STAGES[M.friendStage(M.affinity(u, bf))].name}` : "", more: (k, t, h, o) => this.more(k, t, h, o) });
+    if (force || d.head !== this.gdHeadHtml) { this.gdHeadHtml = d.head; this.gdHead.innerHTML = d.head; cardPut(document.getElementById("phoneTitle"), `🐦 ${u.title ? u.title + " " : ""}${u.name}`); }   // 제목: 이름을 바꾸면 바로
+    if (force || d.body !== this.gdHtml) { this.gdHtml = d.body; this.gdBody.innerHTML = d.body; }
+    const following = this.follow === u, ft = following ? "👀 따라가는 중" : "👀 따라가기"; cardPut(this.gdFollow, ft);
+  }
+
 }

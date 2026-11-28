@@ -3,7 +3,7 @@
 // 화면을 막지 않는 말풍선(버튼만 눌림)이고 저절로 닫히지 않음(「처음이에요」·「처음 안내 끝」은 몇 초 뒤 한 줄로 접히고 건설·방 화면에선 숨음 — coachRules.js). 상태는 이 기기에만(galmaemiman-hints) — 섬 저장과는 따로.
 // 매 프레임 돌지 않음: 안내가 떠 있거나 기다릴 때만 0.4초마다 살핌(글자·자리는 바뀔 때만 고침).
 import { BUILDINGS } from "../data/catalog.js";
-import { pickMoment, momentFolded, nightTipFits } from "./coachRules.js";
+import { pickMoment, momentFolded, nightTipFits, coachTopic, coachDodge } from "./coachRules.js";
 
 const COACH_KEY = "galmaemiman-hints";
 /** 앱 페이지를 처음 열 때 위에 붙는 안내(2문장 이내, 도움말·화면에 있던 말을 줄여 씀) */
@@ -145,13 +145,13 @@ export class CoachMarks {
     const hiEl = want?.target ? document.querySelector(want.target) : null;
     if (this.hi !== hiEl) { this.hi?.classList.remove("coach-hi"); hiEl?.classList.add("coach-hi"); this.hi = hiEl; }
     if (!want) { box.hidden = true; return; }
-    this.stepEl.textContent = want.kind === "step" ? `처음 안내 ${want.stepNo}/${COACH_STEPS}` : want.kind === "done" ? "처음 안내 끝" : want.title || "처음이에요";
+    this.stepEl.textContent = want.kind === "step" ? `처음 안내 ${want.stepNo}/${COACH_STEPS}` : want.fold ? coachTopic(want.kind === "done" ? "done" : this.momentK, want.text) : want.kind === "done" ? "처음 안내 끝" : want.title || "처음이에요";   // 접힌 알약은 주제로(「🎁 선물 안내」) · 펼치면 안내 제목(첫 밤)
     this.dots.textContent = want.kind === "step" ? Array.from({ length: COACH_STEPS }, (_, i) => i < want.stepNo ? "●" : "○").join("") : "";
     this.text.textContent = want.text;
     this.skipBtn.hidden = want.kind !== "step"; this.okBtn.hidden = want.kind === "step";
     this.okBtn.textContent = want.kind === "done" ? "좋아요" : "알겠어요";
     this.goBtn.hidden = !want.go; this.goBtn.textContent = want.go?.label || "";   // 지름길(첫 밤: 🔨 풍차 놓기)은 접혀도 보임
-    box.classList.toggle("cfold", !!want.fold); this.expBtn.hidden = !want.fold;   // 접힘: 「처음이에요 · 펼치기 · 알겠어요」 한 줄
+    box.classList.toggle("cfold", !!want.fold); this.expBtn.hidden = !want.fold;   // 접힘: 「🎁 선물 안내 · 펼치기 · 알겠어요」 한 줄
     box.dataset.kind = want.kind; box.hidden = false; this.place();
   }
   /** 위쪽 가운데(가로는 CSS: 건설 레일만큼 비킴): 칩·알림·미니맵·방 머리줄 밑으로(가로로 겹치는 것만 피함) */
@@ -171,8 +171,8 @@ export class CoachMarks {
       const e = document.querySelector(sel); if (!e || e.hidden || !e.getClientRects().length) continue;
       const q = e.getBoundingClientRect(); if (q.width < 2 || q.top >= bottom || q.bottom <= top || q.right <= b.left || q.left >= b.right) continue;
       if (q.right + 8 + b.width > innerWidth - 8) continue;
-      const nl = q.right + 8, hit = ["#minimap", "#phoneBtn"].some(t => { const o = document.querySelector(t); if (!o || o.hidden || !o.getClientRects().length) return false;
-        const r = o.getBoundingClientRect(); return r.left < nl + b.width && r.right > nl && r.top < bottom && r.bottom > top; });
+      const nl = q.right + 8, hit = ["#minimap", "#phoneBtn", "#homeBtn"].some(t => { const o = document.querySelector(t); if (!o || o.hidden || !o.getClientRects().length) return false;
+        const r = o.getBoundingClientRect(); return r.left < nl + b.width && r.right > nl && r.top < bottom && r.bottom > top; });   // 🏝 전체 보기 단추도 덮지 않음
       if (!hit) left = `${Math.round(nl + b.width / 2)}px`;
     }
     box.style.left = left;
@@ -181,5 +181,11 @@ export class CoachMarks {
       for (const sel of ["#tugBtn"]) { const e = document.querySelector(sel); if (!e || e.hidden || !e.getClientRects().length) continue;
         const q = e.getBoundingClientRect(); if (q.width >= 2 && q.top < bottom && q.bottom > top && q.right > b.left && q.left < b.right) lim = Math.min(lim, q.top); }
       if (lim < Infinity) { const up = `${Math.round(Math.max(8, lim - b.height - 8))}px`; if (box.style.top !== up) box.style.top = up; } }
+    // 따라가기 카드·선물 판·건물 카드를 가리면: 접힌 알약은 잠깐 숨김(비키면 다시 보임), 펼친 안내는 위쪽 칩·알림·🏝 전체 보기를 덮지 않는 데까지만 올림(자리가 없으면 제자리) — 가독성 개편 #31
+    const avoid = ["#info", "#giftPick", "#houseCard"].map(sel => { const e = document.querySelector(sel); return e && !e.hidden && e.getClientRects().length ? e.getBoundingClientRect() : null; });
+    const block = ["#chips", "#msg", "#minimap", "#homeBtn"].map(sel => { const e = document.querySelector(sel); return e && !e.hidden && e.getClientRects().length ? e.getBoundingClientRect() : null; });
+    const r = box.getBoundingClientRect(), d = coachDodge(r, avoid, box.classList.contains("cfold"), 8, block);
+    if (Math.round(d.top) !== Math.round(r.top)) box.style.top = `${Math.round(d.top)}px`;
+    if (box.classList.contains("cout") !== d.hide) box.classList.toggle("cout", d.hide);
   }
 }

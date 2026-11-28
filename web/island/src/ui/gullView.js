@@ -1,12 +1,12 @@
 // 갈매미 카드(따라가기 카드) · 선물 판 · 도장 가게의 글(순수: DOM을 모름 → node 시험 가능).
 //  · STATE_LABEL · stateLabelOf: 지금 하는 일 글귀(모든 UnitState)
-//  · gullFlags: 접힌 카드 머리 앞에 붙는 상태 아이콘(🤧 아픔 · 🥶 꽁꽁/추움 · 💸 밀린 품삯)
-//  · bodyTempOf: 체온 줄(숫자 · 막대 · 색 상태 — 39° 이하 cold · 41° 이상 hot)
-//  · gullChips: 펼친 카드 칩 줄(개인 돈 · 집/대출 · 밀린 품삯 · 입은 옷 · 병 · 공사 짐). 없는 칸은 빈 글(숨김)
-//  · gullMoreHtml: [자세히 보기] 안쪽(만족도 내역 · 소지품 · 가방 · 가진 옷 · 면역 · 좋아하는 일·단짝)
+//  · bodyTempOf: 체온(숫자 · 0~100 · 색 상태 — 39° 이하 cold · 41° 이상 hot)
+//  · gullChips: 살림 글(개인 돈 · 집/대출 · 밀린 품삯 · 입은 옷 · 병 · 공사 짐). 없는 칸은 빈 글 — 갈매미 상세가 씀
 //  · giftPickHtml: 🎁 선물 판(내 주머니 개수 · 취향 · 주머니 목록 — 좋아하는 것 ♥ 먼저, 도장 선물 ⭐ 정 ×2)
 //  · stampShopHtml · stampBuyText: 📋 도장 가게(🎁 귀한 선물 8 · 🛋 한정 가구 4)와 산 뒤 안내 글
 //  · petButtonOf: ♥ 쓰다듬기 단추 — 쉬는 동안 ♥ 둘레 동그라미가 차오르는 정도(숫자 없음)와 글·읽어 주는 이름
+//  · 가독성 개편(#31): gullPills(경고 알약 고르기, 최대 2개) · gullCellsOf(기분·배·기운 세 칸) · gullCardOf(카드에 남는 것만) · gullMiniLine(접힌 카드 둘째 줄)
+//    · gullDetailHtml(갈매폰 갈매미 상세: 카드에서 뺀 것을 모두 — 성장 노트 · 몸 상태 · 살림 · 이 갈매미는)
 import { UnitState } from "../data/types.js";
 import { BUILDINGS, FURNITURE, PERSONA, CLOTHES, CLOTHES_ORDER } from "../data/catalog.js";
 import { residentsOf } from "../world/homes.js";
@@ -22,7 +22,11 @@ import { stashList } from "../world/belongings.js";
 import { ITEMS_ORDER, ITEM_ICON } from "../world/economy.js";
 import { STAMP_SHOP, STAMP_GIFTS, stampCost } from "../world/daily.js";
 import { valueRows } from "./hudParts.js";
-import { VIEW, leftWord } from "./viewPrefs.js";
+import { VIEW, leftWord, moodFace } from "./viewPrefs.js";
+import { HUNGRY, OVERFULL, isLazy } from "../world/jobs.js";
+import { fatigueMult, chronoLabel, isNocturnal } from "../units/chrono.js";
+import { BOND_STAGES, bondHearts } from "../world/bond.js";
+import { RARITY, TRIBES } from "../data/catalog.js";
 
 /** ♥ 쓰다듬기 단추(따라가기 카드 행동 줄). now = 실제 시각(world.nowMs). away = 집 안·들고 있음(그땐 꺼짐).
  *  쉬는 동안(bond.js PET_COOL_MS): cool = true, fill = 동그라미가 찬 정도 0~1(1/200 단위로 끊어 같은 값이면 화면을 안 건드림), 글은 "쉬는 중".
@@ -69,12 +73,6 @@ export function recoverWhereOf(u, world) {
 /** 병이 다 낫기까지 남은 초(지금 있는 곳 기준) */
 export const sickLeftOf = (u, world) => u.sick ? secsLeft(u.sick, recoverWhereOf(u, world)) : 0;
 
-/** 접힌 카드 머리 앞 아이콘: 🤧(아픔) · 🥶(체온 39° 이하) · 💸(밀린 품삯) */
-export function gullFlags(u) {
-  const st = Number.isFinite(u.bodyT) ? bodyState(u.bodyT) : null;
-  return `${u.sick ? (SICK[u.sick.kind] || SICK.cold).icon : ""}${st === "freeze" || st === "cold" ? "🥶" : ""}${(u.wageOwed || 0) > 0 ? "💸" : ""}`;
-}
-
 /** 체온 줄: { text: "38.6°", pct(막대 0~100: 37°→0 · 42°→100), tone: cold|hot|null, word } — 체온을 모르면 null */
 export function bodyTempOf(u) {
   if (!Number.isFinite(u.bodyT)) return null;
@@ -84,7 +82,7 @@ export function bodyTempOf(u) {
   return { text: `${t.toFixed(1)}°`, pct: Math.round(Math.max(0, Math.min(1, (t - 37) / 5)) * 100), tone, word, cold: COLD_AT, hot: HOT_AT };
 }
 
-/** 칩 줄: { coin, home, wage, wear, sick, load } — 글이 빈 칸은 숨김. economy가 없는 예전 섬은 돈·집 칸을 비움 */
+/** 살림 글: { coin, home, wage, wear, sick, load } — 빈 글은 그 줄을 뺌. economy가 없는 예전 섬은 돈·집 칸을 비움 */
 export function gullChips(u, world) {
   const eco = !!world.economy, homeB = u.home && world.buildings?.get(u.home), loan = eco ? world.loanInfo?.(u) : null;
   const wear = Object.values(u.wear || {}).filter(id => id && CLOTHES[id]).map(id => CLOTHES[id].icon).join("");
@@ -100,7 +98,7 @@ export function gullChips(u, world) {
   };
 }
 
-// ---- 모습·성향(evolve.js): 카드 머리 아래 한 줄 + 성장 칸(관찰 노트 · 요즘 모습 · 예고 · 성향 맞히기)
+// ---- 모습·성향(evolve.js): 갈매미 상세 🌱 성장 노트의 첫 줄(변신한 갈매미는 카드에 짧은 줄 formShortOf)
 export const FORM_ICONS = { "기본": "🥚", "물방울": "💧", "그림자": "🌑", "불씨": "🔥", "목수": "🪚", "꽃": "🌼", "황금": "👑", "자이언트": "🗿", "미니": "🐣" };
 /** 모습 줄: 변신 전 "🥚 기본 갈매미, 성향은 아직 몰라요" · 변신 뒤 "💧 물방울 갈매미, 🌊 물가 성향. 낚시꾼 일이 잘 맞아요" · 든든한 기본 */
 export function formLineOf(u) {
@@ -110,33 +108,153 @@ export function formLineOf(u) {
   if (u.evo.stayed) return `🪨 든든한 기본 갈매미${disp}`;
   return `${icon} ${f} 갈매미${disp}${fj ? `. ${fj.name} 일이 ${isCalling(f, u.job) ? "천직이에요 ✓" : "잘 맞아요"}` : ""}`;
 }
-/** 성장 칸 HTML(변신 전만): 🌱 예고 · 요즘 모습(가장 많이 쌓인 자란 방식) · 🔍 관찰 노트(최근 단서 3개) · 성향 맞히기 칩(data-guess). 변신했으면 "" */
-export function evoBoxHtml(u, world) {
-  if (u.evo || !u.disp) return "";
-  const out = [], soon = u.evoSoon != null && u.evoSoon === newsDay(world.time || 0);   // 전날 예고(evoJudge가 내일 차례를 표시한 날)
-  if (u.evoFx || (world.evoPending || []).includes(u.unitId)) out.push(`<p class="ie-soon">✨ 오늘 무언가 달라질 것 같아요!</p>`);
-  else if (soon) out.push(`<p class="ie-soon">🌱 곧 무언가 달라질 것 같아요</p>`);
-  const g = topGrowth(u.growth); out.push(`<p class="ie-grow">요즘: ${g ? gvEsc(GROWTH_LABEL[g]) : "아직 별일 없이 지내요"}</p>`);
-  const notes = (u.notes || []).slice().reverse();
-  out.push(`<div class="ie-notes"><b>🔍 관찰 노트</b>${notes.length ? `<ul>${notes.map(x => `<li>${gvEsc(x.text)}${x.n > 1 ? ` ×${x.n}` : ""}</li>`).join("")}</ul>` : `<p class="dim">하는 짓을 잘 보면 타고난 성향이 보여요</p>`}</div>`);
-  out.push(`<div class="ie-guess"><span class="dim">성향 맞히기${u.guess ? "" : " (변신할 때 맞히면 도장 +1)"}</span>${DISPS.map(d => `<button type="button" data-guess="${d}"${u.guess === d ? ` class="on" aria-pressed="true"` : ` aria-pressed="false"`}>${DISP_INFO[d].icon} ${DISP_INFO[d].name}</button>`).join("")}</div>`);
-  return out.join("");
+// ---- 따라가기 카드(가독성 개편 #31): 이름 → 지금 하는 일 → 경고 알약(최대 2개) → 기분·배·기운 세 칸 → 행동.
+//      나머지(종족·등급·체질 · 모습 줄 · 성장 칸 · 체온 막대 · 친구·재미 · 칩 줄 · 자세히)는 갈매폰 갈매미 상세(gullDetailHtml)로
+/** 지금 하는 일(건물 안이면 "작은 집 안") */
+export const doingOf = (u, world) => { const b = u.insideBuildingId && world.buildings?.get(u.insideBuildingId); return b ? `${BUILDINGS[b.defId]?.name ?? "건물"} 안` : stateLabelOf(u); };
+/** 변신 예고: "today"(오늘 변신 차례 · 반짝이는 중) · "soon"(내일 차례, 전날 예고) · null. 변신했거나 성향이 없으면 null */
+export function evoSoonOf(u, world) {
+  if (!u || u.evo || !u.disp) return null;
+  if (u.evoFx || (world.evoPending || []).includes(u.unitId)) return "today";
+  return u.evoSoon != null && u.evoSoon === newsDay(world.time || 0) ? "soon" : null;
 }
-/** [자세히 보기] 안쪽. extra: { fav: 좋아하는 일 이름, friend: "단짝: 꽃" 같은 글, eff } — 마음(mind.js)은 부르는 쪽이 계산해 넘김 */
-export function gullMoreHtml(u, world, extra = {}) {
-  const sec = (t, body) => `<div class="gm-sec"><b>${t}</b>${body}</div>`, out = [];
-  if (u.satParts?.length && VIEW.adv) out.push(sec("😊 만족도 내역", valueRows(u.satParts.map(([n, v]) => [n, v, `${v > 0 ? "+" : ""}${v}`]))));
-  else if (u.satParts?.length) { const good = u.satParts.filter(p => p[1] > 0 && p[0] !== "기본").map(p => gvEsc(p[0])), bad = u.satParts.filter(p => p[1] < 0).map(p => gvEsc(p[0]));   // 쉬운 보기: 점수 없이 좋은 것 · 아쉬운 것만
-    out.push(sec("😊 기분", `${good.length ? `<p>👍 ${good.join(" · ")}</p>` : ""}${bad.length ? `<p>👎 ${bad.join(" · ")}</p>` : ""}${good.length || bad.length ? "" : `<p class="dim">그냥 그래요</p>`}`)); }
-  const st = stashList(u);
-  out.push(sec("🎒 소지품", st.length ? `<p>${st.map(s => `${s.kind === "fish" ? "🐟" : "🎁"} ${gvEsc(s.name)} ×${s.n}${s.furniture ? ", 집에 둠" : ""}`).join(" · ")}</p>` : `<p class="dim">아직 모은 게 없어요</p>`));
-  if (world.economy) { const bag = ITEMS_ORDER.filter(k => u.inv?.[k]).map(k => `${ITEM_ICON[k]}${u.inv[k]}`).join(" ");
-    out.push(sec("👜 일감 가방", `<p${bag ? "" : ` class="dim"`}>${bag || "비었음"}</p>`)); }
+/** 쉬는 중(잠 · 쓰러짐 · 침대): 기운이 닳지 않으니 체질 알약은 띄우지 않음 */
+const restingNow = u => u.state === UnitState.Sleep || u.state === UnitState.Faint || u.insideAct === "sleep";
+/** 알약 차례(앞일수록 급함): 병 > 품삯 > 체온 > 배고픔 > 게으름 > 체질 > 변신 예고 */
+export const PILL_ORDER = ["sick", "wage", "temp", "hungry", "lazy", "chrono", "evo"];
+/** 경고 알약 고르기. 카드는 앞에서 max(2)개만, 상세는 모두(max = Infinity).
+ *  돌려줌 [{ key, tone, text, short?, act?, aria? }] — tone: danger|cold|hot|low|info|grow · short: 접힌 카드에 붙는 짧은 글(급한 것만) · act: 누르면 여는 곳("growth")
+ *  체질 알약은 실제로 기운이 더 빨리 닳을 때만(chrono fatigueMult > 1): 밤 성향이 숨은 기본 갈매미(halfNight)는 밤에 덜 지치니 「밤이라 더 빨리 지쳐요」가 뜨지 않음 */
+export function gullPills(u, world, max = 2) {
+  const out = [], sd = u.sick && (SICK[u.sick.kind] || SICK.cold);
+  if (sd) out.push({ key: "sick", tone: "danger", text: `${sd.icon} ${sd.name}${u.sick.med ? " 💊" : ""} · ${sickLeftText(sickLeftOf(u, world))}`, short: `${sd.icon} ${sd.name}` });
+  if ((u.wageOwed || 0) > 0) out.push({ key: "wage", tone: "danger", text: VIEW.adv ? `💸 밀린 품삯 ${u.wageOwed}` : "💸 품삯이 밀렸어요", short: "💸 품삯" });
+  const bt = bodyTempOf(u);
+  if (bt?.tone) { const w = bt.tone === "hot" ? "🥵 더워요" : bt.word === "꽁꽁" ? "🥶 꽁꽁 얼었어요" : "🥶 추워요";
+    out.push({ key: "temp", tone: bt.tone, text: VIEW.adv ? `${w} ${bt.text}` : w, short: w.split(" ")[0] + " " + (bt.tone === "hot" ? "더워요" : "추워요") }); }
+  const full = u.full ?? 80;
+  if (full < HUNGRY) out.push({ key: "hungry", tone: "danger", text: "🍗 배고파서 일이 느려요", short: "🍗 배고파요" });
+  else if (isLazy(u)) out.push({ key: "lazy", tone: "low", text: "😪 배불러서 게을러요", short: "😪 게을러요" });
+  if (!restingNow(u) && fatigueMult(u, world) > 1) out.push({ key: "chrono", tone: "info", text: world.isNight ? "🌙 밤이라 더 빨리 지쳐요" : "☀ 낮이라 더 빨리 지쳐요" });
+  const soon = evoSoonOf(u, world);
+  if (soon) out.push({ key: "evo", tone: "grow", act: "growth", text: "🌱 성향 맞히기 ›", aria: `${soon === "today" ? "오늘" : "곧"} 무언가 달라질 것 같아요. 성향 맞히기`, long: soon === "today" ? "✨ 오늘 무언가 달라질 것 같아요" : "🌱 곧 무언가 달라질 것 같아요" });
+  return out.slice(0, max);
+}
+/** 한눈 상태 세 칸: 기분(만족도) · 배(포만감) · 기운(높을수록 쌩쌩 — 예전 「피로도」 막대는 짧을수록 좋아 방향이 거꾸로였음).
+ *  돌려줌 [{ key, icon, label, word, tone, num }] — tone: ok(초록) · mid(보통) · low(주황) · empty(빨강). num은 🔧 자세히 보기에서만 보여 줌(부르는 쪽) */
+export function gullCellsOf(u) {
+  const sat = u.sat ?? 50, full = u.full ?? 80, en = u.needs?.energy ?? 100;
+  const mood = sat >= 75 ? ["아주 좋아요", "ok"] : sat >= 55 ? ["좋아요", "ok"] : sat >= 35 ? ["그저 그래요", "mid"] : ["속상해요", "empty"];
+  const belly = full > OVERFULL ? ["배불러요", "low"] : full >= 60 ? ["든든해요", "ok"] : full >= HUNGRY ? ["출출해요", "mid"] : ["배고파요", "empty"];
+  const energy = en >= 60 ? ["쌩쌩해요", "ok"] : en >= 25 ? ["조금 지쳤어요", "mid"] : ["지쳤어요", "empty"];
+  return [
+    { key: "mood", icon: moodFace(sat), label: "기분", word: mood[0], tone: mood[1], num: Math.round(sat) },
+    { key: "full", icon: "🍗", label: "배", word: belly[0], tone: belly[1], num: Math.round(full) },
+    { key: "energy", icon: "⚡", label: "기운", word: energy[0], tone: energy[1], num: Math.round(en) },
+  ];
+}
+/** 변신한 갈매미만 카드에 남기는 모습 한 줄: "💧 물방울 · 낚시꾼 천직 ✓" · 천직이 아니면 "💧 물방울 갈매미" · 든든한 기본 */
+export function formShortOf(u) {
+  if (!u.evo) return "";
+  if (u.evo.stayed) return "🪨 든든한 기본 갈매미";
+  const f = formOf(u), icon = FORM_ICONS[f] || "🥚", fj = JOBS[formJob(f)];
+  return fj && isCalling(f, u.job) ? `${icon} ${f} · ${fj.name} 천직 ✓` : `${icon} ${f} 갈매미`;
+}
+/** 카드에 남는 것만(순수): 이름 · 직업 · 하트와 사이 · (변신했으면 모습 한 줄) · 지금 · 알약 · 세 칸 · 성장 노트 링크 글 */
+export function gullCardOf(u, world) {
+  const job = JOBS[u.job] || { icon: "🐦", name: "갈매미" }, notes = u.evo ? 0 : (u.notes?.length || 0);
+  return { name: `${u.title ? u.title + " " : ""}${u.name}`, job: `${job.icon} ${job.name}`, hearts: bondHearts(u.bond), stage: BOND_STAGES[bondStage(u.bond)].name,
+    form: formShortOf(u), now: doingOf(u, world), pills: gullPills(u, world), cells: gullCellsOf(u),
+    growth: notes ? `🌱 성장 노트 · 단서 ${notes} ›` : "🌱 성장 노트 ›" };
+}
+/** 접힌 카드 둘째 줄: 급한 알약(병·품삯·체온·배고픔·게으름)이 있으면 그 짧은 글을 앞에, 없으면 지금 하는 일 뒤에 기분 얼굴(🔧 자세히 보기는 숫자) */
+export function gullMiniLine(u, world, card = gullCardOf(u, world)) {
+  const urgent = card.pills.find(p => p.short);
+  if (urgent) return `${urgent.short} · ${card.now}`;
+  return `${card.now} · ${VIEW.adv ? `😊${Math.round(u.sat ?? 50)} 🍗${Math.round(u.full ?? 80)}` : moodFace(u.sat ?? 50)}`;
+}
+
+// ---- 갈매폰 갈매미 상세(카드의 「자세히 ›」 · 「🌱 성장 노트 ›」 · 갈매미 목록이 모두 여기로). 카드에서 뺀 것을 하나도 잃지 않게 모두 보여 줌
+/** 친구·재미(0~100) → 낱말 */
+const socialWord = v => v >= 60 ? "넉넉해요" : v >= 30 ? "조금 외로워요" : "외로워요";
+const funWord = v => v >= 60 ? "즐거워요" : v >= 30 ? "조금 심심해요" : "심심해요";
+/** 체질 줄: 실제로 더 빨리 지치는 때만 덧붙임(밤 성향이 숨은 기본 갈매미는 덧붙이지 않음 — 성향 맞히기를 망치지 않게) */
+export function chronoLineOf(u) {
+  const lab = chronoLabel(u);
+  if (isNocturnal(u)) return `${lab}, 낮에 더 빨리 지쳐요`;
+  return fatigueMult(u, { isNight: true }) > 1 ? `${lab}, 밤에 더 빨리 지쳐요` : lab;
+}
+const pillHtml = p => `<span class="gpill" data-tone="${p.tone}">${gvEsc(p.long || p.text)}</span>`;   // 상세 안에서는 「›」 없이 긴 글(성향 맞히기 → 곧 무언가 달라질 것 같아요)
+const cellHtml = c => `<div class="gcell" data-tone="${c.tone}"><span class="gc-i" aria-hidden="true">${c.icon}</span><b class="gc-w">${gvEsc(c.word)}</b><span class="gc-l">${c.label}${VIEW.adv ? ` <em>${c.num}</em>` : ""}</span></div>`;
+/** 표 한 줄(이름 · 값). 값이 빈 글이면 줄을 뺌 */
+const gdRows = rows => `<table class="tbl gd-tbl">${rows.filter(r => r[1]).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("")}</table>`;
+/** 상세 화면 HTML(순수): { head, body } — 머리(카드와 같은 핵심)와 몸(성장 노트 · 몸 상태 · 살림 · 이 갈매미는). 부르는 쪽이 둘 사이에 따라가기·이름 바꾸기를 둠.
+ *  extra: { fav: 좋아하는 일, friend: "꽃, 단짝", more(key, title, html, opts): 접기(갈매폰 공통, 펼침 기억) }
+ *  성향 맞히기 칩은 data-guess(누르면 world.guessDisp), 🏠 집 보기는 data-gd="home" */
+export function gullDetailHtml(u, world, extra = {}) { const d = gullDetailParts(u, world, extra); return d.head + d.body; }
+export function gullDetailParts(u, world, extra = {}) {
+  const card = gullCardOf(u, world), more = extra.more || ((k, t, h) => `<section class="gd-sec"><h4>${t}</h4>${h}</section>`);
+  const n = u.needs || {}, bt = bodyTempOf(u), ch = gullChips(u, world), job = JOBS[u.job], tr = TRIBES[u.tribe], rar = RARITY[u.rarity] || RARITY.common;
+  const out = [];
+  // 머리: 카드와 같은 핵심(이름 · 직업 · 사이 · 지금 · 알약 모두 · 세 칸)
+  out.push(`<div class="gd-head"><div class="gd-top"><b class="gd-name">${gvEsc(card.name)}</b><span class="gd-sub">${gvEsc(card.job)} · <span class="hearts" aria-hidden="true">${card.hearts}</span> ${card.stage}</span></div>` +
+    `<p class="gd-now"><span class="gd-lab">지금</span> ${gvEsc(card.now)}</p>` +
+    `${(() => { const ps = gullPills(u, world, Infinity); return ps.length ? `<div class="gd-pills">${ps.map(pillHtml).join("")}</div>` : ""; })()}` +
+    `<div class="gd-cells">${card.cells.map(cellHtml).join("")}</div></div>`);
+  // 🌱 성장 노트: 모습 줄 · (변신 전) 예고 · 요즘 · 관찰 노트 · 성향 맞히기 규칙 한 줄 + 칩 8개(4×2, 44px)
+  const g = [`<p class="gd-form">${gvEsc(formLineOf(u))}</p>`];
+  if (!u.evo && u.disp) {
+    const soon = evoSoonOf(u, world);
+    if (soon) g.push(`<p class="gd-soon">${soon === "today" ? "✨ 오늘 무언가 달라질 것 같아요!" : "🌱 곧 무언가 달라질 것 같아요"}</p>`);
+    const top = topGrowth(u.growth); g.push(`<p>요즘: ${top ? gvEsc(GROWTH_LABEL[top]) : "아직 별일 없이 지내요"}</p>`);
+    const notes = (u.notes || []).slice().reverse();
+    g.push(`<div class="gd-notes"><b>🔍 관찰 노트</b>${notes.length ? `<ul>${notes.map(x => `<li>${gvEsc(x.text)}${x.n > 1 ? ` ×${x.n}` : ""}</li>`).join("")}</ul>` : `<p class="dim">하는 짓을 잘 보면 타고난 성향이 보여요</p>`}</div>`);
+    g.push(`<p class="gd-rule">성향 맞히기: 변신하는 날 맞히면 도장 +1${u.guess ? `. 고른 성향 ${DISP_INFO[u.guess]?.icon ?? ""} ${DISP_INFO[u.guess]?.name ?? ""}` : ""}</p>`);
+    g.push(`<div class="gd-guess" role="group" aria-label="성향 맞히기">${DISPS.map(d => `<button type="button" data-guess="${d}" aria-pressed="${u.guess === d}"${u.guess === d ? ` class="on"` : ""}>${DISP_INFO[d].icon} ${DISP_INFO[d].name}</button>`).join("")}</div>`);
+  }
+  out.push(`<section class="gd-sec" id="gdGrowth"><h4>🌱 성장 노트</h4>${g.join("")}</section>`);
+  // 💗 몸 상태: 세 칸의 낱말(🔧 숫자) · 체온 · 친구 · 재미 · 병 · 면역 · 기분 까닭
+  const num = v => VIEW.adv ? ` <span class="dim">${Math.round(v)}</span>` : "";
+  const [cm, cf, ce] = card.cells, sd = u.sick && (SICK[u.sick.kind] || SICK.cold);
+  const body = gdRows([
+    [`${cm.icon} 기분`, `${cm.word}${num(cm.num)}`], ["🍗 배", `${cf.word}${num(cf.num)}`], ["⚡ 기운", `${ce.word}${num(ce.num)}`],
+    ["🌡 체온", bt ? `${bt.tone ? (bt.tone === "cold" ? "🥶 " : "🥵 ") : ""}${bt.word || "알맞아요"}${VIEW.adv ? ` <span class="dim">${bt.text}</span>` : ""}` : ""],
+    ["🧡 친구", `${socialWord(n.social ?? 0)}${num(n.social ?? 0)}`], ["🎈 재미", `${funWord(n.fun ?? 0)}${num(n.fun ?? 0)}`],
+    ["🤧 병", sd ? gvEsc(ch.sick.replace(/^\S+ /, "")) : ""],
+    ["🛡 면역", (u.immune || 0) > 0 ? `${VIEW.adv ? `${fmtLeft(u.immune)} 동안` : "한동안"} 감기에 안 걸려요` : ""],
+  ]);
+  let why = "";
+  if (u.satParts?.length && VIEW.adv) why = `<p class="gd-why"><b>😊 만족도 내역</b></p>${valueRows(u.satParts.map(([nm, v]) => [nm, v, `${v > 0 ? "+" : ""}${v}`]))}`;
+  else if (u.satParts?.length) { const good = u.satParts.filter(p => p[1] > 0 && p[0] !== "기본").map(p => gvEsc(p[0])), bad = u.satParts.filter(p => p[1] < 0).map(p => gvEsc(p[0]));
+    why = `<p class="gd-why">${good.length ? `👍 ${good.join(", ")}` : ""}${good.length && bad.length ? "<br>" : ""}${bad.length ? `👎 ${bad.join(", ")}` : ""}${good.length || bad.length ? "" : `<span class="dim">기분은 그냥 그래요</span>`}</p>`; }
+  out.push(`<section class="gd-sec"><h4>💗 몸 상태</h4>${body}${why}</section>`);
+  // 🏠 살림: 돈 · 집(같이 사는 이 · 🏠 집 보기) · 밀린 품삯 · 입은 옷 · 짐 · 소지품 · 일감 가방 · 가진 옷
+  const homeB = u.home && world.buildings?.get(u.home);
+  const st = stashList(u), bag = world.economy ? ITEMS_ORDER.filter(k => u.inv?.[k]).map(k => `${ITEM_ICON[k]}${u.inv[k]}`).join(" ") : null;
   const has = CLOTHES_ORDER.filter(id => (u.clothes || []).includes(id)).map(id => `${CLOTHES[id].icon} ${CLOTHES[id].name}`);
-  out.push(sec("🧣 가진 옷", `<p${has.length ? "" : ` class="dim"`}>${has.length ? has.join(" · ") : "없음 · 추워 보면 잡화점에서 스스로 사요"}</p>`));
-  if ((u.immune || 0) > 0) out.push(sec("🛡 면역", `<p>${VIEW.adv ? `${fmtLeft(u.immune)} 동안` : "한동안"} 감기에 안 걸려요</p>`));
-  out.push(`<p class="dim gm-foot">좋아하는 일: ${gvEsc(extra.fav || "아직 몰라")}${extra.friend ? ` · ${gvEsc(extra.friend)}` : ""} · ${effText(u.eff)}</p>`);
-  return out.join("");
+  const life = gdRows([
+    ["🪙 돈", world.economy ? `${Math.floor(u.coins || 0)}` : ""],
+    ["🏠 집", ch.home ? gvEsc(ch.home.replace(/^🏠 /, "")) : ""],
+    ["💸 품삯", ch.wage ? gvEsc(ch.wage.replace(/^💸 /, "")) : ""],
+    ["👕 입은 옷", ch.wear ? gvEsc(ch.wear.replace(/ 입음$/, "")) : ""],
+    ["📦 짐", ch.load ? gvEsc(ch.load.replace(/^📦 짐 /, "")) : ""],
+    ["🎒 소지품", st.length ? st.map(s => `${s.kind === "fish" ? "🐟" : "🎁"} ${gvEsc(s.name)} ×${s.n}${s.furniture ? ", 집에 둠" : ""}`).join(", ") : `<span class="dim">아직 모은 게 없어요</span>`],
+    ["👜 일감 가방", bag == null ? "" : bag || `<span class="dim">비었음</span>`],
+    ["🧣 가진 옷", has.length ? has.join(", ") : `<span class="dim">없음. 추워 보면 잡화점에서 스스로 사요</span>`],
+  ]) + (homeB ? `<button type="button" class="gd-go" data-gd="home">🏠 집 보기</button>` : "");
+  out.push(more("gd.life", "🏠 살림", life, { open: true, note: world.economy ? `🪙 ${Math.floor(u.coins || 0)}` : "" }));
+  // 🐦 이 갈매미는: 종족 · 등급 · 체질 · 직업 · 좋아하는 일 · 단짝 · 일 속도
+  const about = gdRows([
+    ["종족", tr ? `${tr.icon} ${gvEsc(u.tribe)}, ${gvEsc(tr.desc)}` : gvEsc(u.tribe || "")],
+    ["등급", gvEsc(rar.name)],
+    ["체질", gvEsc(chronoLineOf(u))],
+    ["직업", job ? `${job.icon} ${gvEsc(job.name)}` : ""],
+    ["좋아하는 일", gvEsc(extra.fav || "아직 몰라요")],
+    ["가장 친한 이", extra.friend ? gvEsc(extra.friend) : ""],
+    ["일 속도", gvEsc(effText(u.eff).replace(/^일 속도: /, ""))],
+  ]);
+  out.push(more("gd.about", "🐦 이 갈매미는", about, { open: true, note: `${tr ? tr.icon + " " : ""}${u.tribe || ""}` }));
+  return { head: out[0], body: out.slice(1).join("") };
 }
 
 /** 이 갈래를 좋아하는 갈매미 이름(PERSONA): best는 "모두" */
@@ -144,6 +262,14 @@ export const likersOf = (cat, units = null) => cat === "best" ? ["모두"] : uni
   : Object.keys(PERSONA).filter(n => PERSONA[n].likes?.includes(cat));
 
 /** 🎁 선물 판. 하트 1개부터 취향을 알려 주고 좋아하는 것을 ♥ 표시로 앞에. 도장 선물은 ⭐ 정 ×2 */
+/** 선물 판을 카드 위에 쌓았을 때 카드 + 판이 화면에서 차지하는 몫이 이보다 크면 판을 카드 안(알약·세 칸 자리)으로 옮김(가독성 개편 #31 2-3) */
+export const GIFT_SWAP = 0.6;
+/** cardTop: 카드 위 끝(px) · panelH: 판 높이 · vh: 화면 높이. 판을 카드 바로 위(gap)에 쌓았을 때 판 위 끝부터 화면 아래까지(카드 · 그 밑 🔨·📱 줄 포함)가 화면 GIFT_SWAP를 넘으면 true.
+ *  판의 지금 자리를 쓰지 않음: 카드를 막 펼친 때는 판이 아직 접힌 카드 위에 있어서 */
+export const giftSwaps = (cardTop, panelH, vh, gap = 6) => vh > 0 && panelH > 0 && vh - (cardTop - gap - panelH) > vh * GIFT_SWAP;
+/** 카드 안으로 옮긴 판이 카드 위에 있을 때 높이의 이만큼도 안 되면 도로 카드 위로(카드가 45%에 닿아 판이 몇 십 px로 눌리는 큰 글자 화면) */
+export const GIFT_IN_MIN = 0.6;
+
 export function giftPickHtml(u, world) {
   const p = personaOf(u) || {}, know = bondStage(u.bond) >= 1, names = c => c.map(k => GIFT_CAT_NAME[k]).filter(Boolean).join(", ");
   const list = giftables(world).map((g, i) => ({ ...g, i, liked: know && giftTier(u, g.id) === 2 }))
