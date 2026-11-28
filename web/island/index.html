@@ -125,7 +125,7 @@
   #info .itemp[data-tone="hot"] i b { background: #e07a1f; } #info .itemp[data-tone="hot"] > :is(em, span) { color: #a8510c; font-weight: 700; }
   #info .ichips[hidden], #info .ichips span[hidden] { display: none; } #info .ichips span[data-chip="sick"], #info .ichips span[data-chip="wage"] { background: var(--c-danger-soft); color: var(--c-danger-ink); font-weight: 600; }
   #info .imore { margin-top: calc(2*var(--u)); } #info .imore .more-b { font-size: var(--fs-cap); } #info .imore .gm-sec { margin: 0 0 calc(6*var(--u)); } #info .imore .gm-sec > b { display: block; font-size: var(--fs-sm); margin-bottom: calc(2*var(--u)); } #info .imore p { margin: 0; } #info .imore .vrows { width: 100%; }
-  :where(html[data-form="medium"], html[data-form="wide"]) #info { max-height: 72dvh; display: flex; flex-direction: column; } :where(html[data-form="medium"], html[data-form="wide"]) #info .ibody { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }   /* 자세히를 펼쳐도 카드는 화면 72%까지 — 넘으면 몸만 스크롤(머리줄·행동 줄은 늘 보임) */
+  :where(html[data-form="medium"], html[data-form="wide"]) #info { max-height: 72dvh; display: flex; flex-direction: column; } :where(html[data-form="medium"], html[data-form="wide"]) #info .ibody { min-height: 0; overflow-y: auto; overflow-x: clip; overscroll-behavior: contain; }   /* 자세히를 펼쳐도 카드는 화면 72%까지 — 넘으면 몸만 스크롤(머리줄·행동 줄은 늘 보임) */
   #giftPick .gp-head { font-size: var(--fs-sm); } #giftPick .gifts small { font-size: var(--fs-cap); color: var(--c-ink-2); }
   .sgroups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(260*var(--u))), 1fr)); gap: 0 calc(14*var(--u)); } .sgroup h5 { margin: calc(8*var(--u)) 0 calc(2*var(--u)); font-size: var(--fs-sm); } .sgroup h5 .dim { font-weight: 400; font-size: var(--fs-cap); }   /* 넓으면(PC) 두 묶음 나란히 */
   #info .small { font-size: var(--fs-cap); } #info.mini { min-height: var(--hit-sm); display: flex; flex-direction: column; justify-content: center; }   /* 접힌 카드도 누르는 칸 44px */
@@ -340,10 +340,10 @@
   /* 가로 폰: 따라가기 카드는 조금 넓고 낮게(넘치면 카드 안에서 밀기), 선물·쓰다듬기는 카드 위가 아니라 옆에 — 위쪽 도구 막대와 겹치지 않게 */
   :where(html[data-form="landscape"]) #info { width: min(calc(400*var(--u)), 48vw); max-height: calc(100dvh - var(--safe-t) - var(--chips-h) - var(--info-b) - calc(8*var(--u))); display: flex; flex-direction: column; }
   :where(html[data-form="landscape"]) #info .needs { grid-template-columns: 1fr 1fr 1fr; gap: calc(4*var(--u)) calc(10*var(--u)); } :where(html[data-form="landscape"]) #info .need { grid-template-columns: auto 1fr calc(22*var(--u)); }
-  :where(html[data-form="landscape"]) #info .ibody { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }   /* 낮은 화면: 몸만 스크롤(머리줄·행동 줄은 늘 보임) */
+  :where(html[data-form="landscape"]) #info .ibody { min-height: 0; overflow-y: auto; overflow-x: clip; overscroll-behavior: contain; }   /* 낮은 화면: 몸만 스크롤(머리줄·행동 줄은 늘 보임) */
   :where(html[data-form="landscape"]) #tugBtn { bottom: var(--info-b); left: calc(var(--safe-l) + min(calc(400*var(--u)), 48vw) + calc(8*var(--u))); }   /* 가로 폰: 당기기는 카드 옆(선물 판과 같은 자리) */
   html[data-form="portrait"] #tugBtn { min-width: min(calc(150*var(--u)), calc(100vw - var(--safe-l) - var(--safe-r) - var(--mm-space))); max-width: calc(100vw - var(--safe-l) - var(--safe-r) - var(--mm-space)); }   /* 크게(130%) + 펼친 카드: 당기기가 미니맵 높이까지 올라가도 그 왼쪽에 */
-  :where(html[data-form="portrait"]) #info { max-height: 45dvh; display: flex; flex-direction: column; } :where(html[data-form="portrait"]) #info .ibody { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  :where(html[data-form="portrait"]) #info { max-height: 45dvh; display: flex; flex-direction: column; } :where(html[data-form="portrait"]) #info .ibody { min-height: 0; overflow-y: auto; overflow-x: clip; overscroll-behavior: contain; }
   :where(html[data-form="landscape"]) #bondBar { bottom: var(--info-b); left: calc(var(--safe-l) + min(calc(400*var(--u)), 48vw) + calc(8*var(--u))); width: min(calc(330*var(--u)), calc(100% - min(calc(400*var(--u)), 48vw) - calc(110*var(--u)))); }
   :where(html[data-form="landscape"]) body:has(#minimap:not([hidden])) #bondBar { width: min(calc(330*var(--u)), calc(100% - var(--safe-l) - min(calc(400*var(--u)), 48vw) - var(--safe-r) - var(--mm-space) - calc(8*var(--u)))); }   /* 미니맵을 켰으면 선물 판이 그 왼쪽까지만 */
   /* ===== 3단계: 키보드·포인터 — 키 힌트(.kbd, 마우스·키보드일 때만), 툴팁(#tip), 확인창(#ask), 단축키 표 ===== */
@@ -788,8 +788,12 @@
   details.more { border-top: 1px solid var(--c-line); }
   details.more > summary { display: flex; align-items: center; gap: var(--s-2); min-height: var(--hit-sm); box-sizing: border-box; padding: var(--s-1) 0; cursor: pointer; list-style: none; font-size: var(--fs-body); font-weight: 700; touch-action: manipulation; }   /* 요약 줄 = 누르는 칸 44px(터치) */
   details.more > summary::-webkit-details-marker { display: none; }
-  details.more > summary::after { content: "›"; margin-left: auto; flex: none; width: 1em; text-align: center; font-size: 1.35em; line-height: 1; color: var(--c-ink-2); transform: rotate(90deg); transition: transform var(--t-fast) var(--ease); }   /* ⌄ 펼치기 · 펼치면 ⌃ */
-  details.more[open] > summary::after { transform: rotate(-90deg); }
+  details.more > summary::after { content: ""; margin-left: auto; flex: none; width: 1.25em; height: 1.25em; color: var(--c-ink-2); background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%23000' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%23000' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    transition: transform var(--t-fast) var(--ease); }   /* ⌄ 펼치기 · 펼치면 ⌃. 글자 「›」를 90° 돌리면 글자 높이가 옆으로 3px 넘쳐 카드 본문에 가로 막대가 생겼음 → 카드 접기 단추와 같은 SVG 꺾쇠(상자 안에 딱 맞음) */
+  details.more[open] > summary::after { transform: rotate(180deg); }
+  @media (forced-colors: active) { details.more > summary::after { background: CanvasText; } }
   .more-n { font-size: var(--fs-cap); font-weight: 400; color: var(--c-ink-2); }
   .more-b { padding: 0 0 var(--s-2); font-size: var(--fs-sm); }
   .zero, .tbl tr.zero td { color: var(--c-ink-2); font-weight: 400; }   /* 0점·0원 줄: 흐리게(글자 대비는 4.5:1 넘게 남김) */
