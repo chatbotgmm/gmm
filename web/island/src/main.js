@@ -76,6 +76,7 @@ import { rewardOf, REWARD_EVENTS } from "./ui/rewardFx.js";
 import { noteTarget } from "./ui/qolViews.js";
 import { SparkleEdge } from "./render/sparkleEdge.js";
 import { StoryFx } from "./render/storyFx.js";
+import { Juice } from "./render/juice.js";
 
 const SAVE_KEY = "galmaemiman-island-v1";
 const TOUCH = matchMedia("(pointer: coarse)").matches;
@@ -159,7 +160,7 @@ function hookSounds(w) {
   w.on("beachcomb", e => sfx.chime([1047, 1319], 0.07, 0.14));
   w.on("wishDone", () => { if (!rewards) sfx.chime([784, 988, 1175, 1568], 0.1, 0.2); });   // 보상 화면(rewards)이 있으면 그쪽이 소리도 냄
   w.on("rank", () => { if (!rewards) sfx.fanfare(); });
-  w.on("unitAdded", () => { if (ready) sfx.summon(); });
+  w.on("unitAdded", () => { if (ready && !juice.claim("summon")) sfx.summon(); });   // 플레이어가 누른 소환은 주스가 알이 깨지는 순간에 냄
   w.on("custom", e => { if (e.op === "undo") return; const p = at(e); if (e.op === "dig" || e.op === "fill") sfx.splash(p, e.op === "dig" ? 0.6 : 0.35);   // 꾸미기: 파기·메우기 첨벙, 놓기·옮기기 툭, 치우기 도끼(되돌리기는 tools.onUndoSound가 한 번만 냄)
     else sfx.play(e.op === "remove" ? "chop" : "place", { pos: p, vol: 0.7 }); });
 }
@@ -207,6 +208,7 @@ const quality = new Quality(renderer, sun, c => {
   setFountainQuality(c);                                                         // 분수 물방울 수 · 가벼운 분수 물
 });
 setFountainQuality(quality.cfg);
+const juice = new Juice({ scene, camera, renderer, sfx, quality, overlay });     // ✨ 게임 주스(render/juice.js): 들기·놓기·톡·짓기 쿵·완공·알 깨기의 손맛 · 효과 세기는 설정(html[data-juice])
 water.userData.setLite(quality.cfg.waterLite); weatherViews.setAmount(quality.cfg.decor.density); leaves.setAmount(quality.cfg.decor.density); festaView.setAmount(quality.cfg.decor.density); footprints.setCapacity(quality.cfg.footprints);
 function mount(w) {
   if (worldRoot) { scene.remove(worldRoot); chunks.dispose(); stream.dispose(); poolFor(worldRoot).dispose(); overlay.innerHTML = ""; }
@@ -233,11 +235,12 @@ function mount(w) {
   { const w = world, apply = s => { if (world === w) w.applyCharacterProfiles(s.chars, WALK_SCALE, RUN_SCALE); };   // 갈매미 몸 크기·걸음(목록을 받은 뒤 · 마을 시간은 갈매미를 다 받은 뒤에야 흐름)
     if (charPool.set) apply(charPool.set); else charPool.setReady.then(apply); }
   world.on("unitAdded", u => { hud?.setWorld(world); hud?.setSummon(world); if (tools?.mode === "build") hud.showMode("build", hud.lastBuild);
-    hud?.status(`🥚 ${josa(u.name, "이", "가")} 마을에 왔어요. ${u.tribe} 종족 ${josa(JOBS[u.job]?.name ?? u.job, "이에요", "예요")}`, { kind: "good", queue: true, at: noteTarget(u) });
+    { const t = `🥚 ${josa(u.name, "이", "가")} 마을에 왔어요. ${u.tribe} 종족 ${josa(JOBS[u.job]?.name ?? u.job, "이에요", "예요")}`; if (juice.quiet("summon")) hud?.logNote(t, "good", noteTarget(u)); else hud?.status(t, { kind: "good", queue: true, at: noteTarget(u) }); }   // 주스: 알 깨기 + 카드가 보여 줌 → 지난 알림에만
     if (world.units.length <= 1) hud?.status(`🔍 ${SEARCH_TIP}`, { queue: true }); });
   world.winterYear = winterYearOf(daylight.now());                              // 첫 프레임의 마을 계산보다 먼저(첫눈을 본 겨울과 견줄 해)
   world.festKey = festivalKey(new Date());                                      // 계절 축제 열쇠: 진짜 기기 날짜로(설정의 계절 바꿔 보기·시간 배수와 상관없음)
   world.setSeason(seasonNow()); tintGround(); hookSounds(world);
+  juice.mount(world, worldRoot, { buildingViews, unitViews, lifeViews, ui: () => ({ unitControl, tools, hud }), ready: () => ready });
   { const d0 = daylight.now(); if (world.isNight == null) world.isNight = (2 - sunPosition(d0).elev) / 8 > 0.5; world.hour ??= d0.getHours() + d0.getMinutes() / 60; }   // 첫 프레임 전에 밤인지·몇 시인지(tickClock과 같은 규칙): 저녁에 고른 부탁엔 밤 부탁이 낄 수 있음
   if (!world.units.length) world.greetDay = dailyKey(new Date());               // 갓 만든 섬: 첫 인사는 다음 날부터(첫날 안내를 가리지 않게)
   world.setDay(dailyKey(new Date()));                                           // 오늘의 부탁: 진짜 기기 날짜로(설정의 시간 배수·계절 바꿔 보기와 상관없음). 계절이 정해진 뒤에 고름
@@ -463,18 +466,18 @@ unitControl.onTapFirst = e => {
 };
 // 👉 톡: 성격별 반응(units/poke.js). 정·돈은 안 바뀜 · 소리만 반응 종류마다
 const POKE_SFX = { poke: [784, 988], sleep: [392, 330], sulk: [440, 370], sulkStart: [523, 440, 370], zoom: [659, 880, 1175] };
-unitControl.onPoke = u => { if (fuss?.nudge(u)) { hud.status(`🆘 ${josa(u.name, "을", "를")} 꾹 눌러 옮겨 주세요`, { kind: "info" }); return; } const r = poke?.poke(u, { x: toGridX(camera.position.x), z: toGridZ(camera.position.z) }); if (r) sfx.chime(POKE_SFX[r.kind] || POKE_SFX.poke, 0.07, 0.07); };
+unitControl.onPoke = (u, first) => { if (fuss?.nudge(u)) { hud.status(`🆘 ${josa(u.name, "을", "를")} 꾹 눌러 옮겨 주세요`, { kind: "info" }); return; } const r = poke?.poke(u, { x: toGridX(camera.position.x), z: toGridZ(camera.position.z) }); if (r && !juice.poke(u, r, first)) sfx.chime(POKE_SFX[r.kind] || POKE_SFX.poke, 0.07, 0.07); };
 // 🆘 깜짝 소동(units/fuss.js): 시작하면 알림 줄 · 풀면 소리 · 내려놓은 곳이 눈·모래면 쿵 자국(footprints.thud)
 function makeFuss(w) {
   const f = new Fuss(w, 91), at = u => ({ pos: { x: toWorldX(u.x), z: toWorldZ(u.z) } });
   f.near = () => ({ x: toGridX(controls.target.x), z: toGridZ(controls.target.z) });   // 화면 중심 가까이에서만 소동(FUSS_SEE칸) — 안 보이는 곳의 🆘는 하루 상한만 씀
   f.onStart = (u, kind, road) => hud.status(kind === "perch" ? `🆘 ${josa(u.name, "이", "가")} 바위 위에서 못 내려와요. 꾹 눌러 내려 주세요` : `🆘 ${josa(u.name, "이", "가")} ${road ? "길 한가운데서" : "낮에"} 꾸벅 졸아요. 꾹 눌러 옮겨 주세요`, { kind: "info", at: { u: u.unitId } });   // at: 알림을 누르면 그 갈매미를 따라가며 가까이(편의성 점검 5번)
   world.on("fussSolved", ({ u }) => { if (rewards) { hud.logNote(`💕 ${josa(u.name, "이", "가")} 고마워해요`, "good", { u: u.unitId }); return; } hud.status(`💕 ${josa(u.name, "이", "가")} 고마워해요`, { kind: "good" }); sfx.chime([659, 784, 1047], 0.1, 0.08); });   // 보상 띠(rewards)가 크게 보여 줌   // 알림 줄에 직접 연결(newsAlerts 표 밖)
-  f.onLand = u => { const k = footprints.thud(world, u); if (k) sfx.play("step", { ...at(u), vol: 0.6, rate: k === "snow" ? 0.5 : 0.6 }); return k; };
+  f.onLand = (u, shook) => { const k = footprints.thud(world, u); if (k) sfx.play("step", { ...at(u), vol: 0.6, rate: k === "snow" ? 0.5 : 0.6 }); juice.land(u, k, shook); return k; };   // 주스: 떨어져 닿는 순간 찌그러짐·먼지·쿵
   return f;
 }
 // 🎁 플레이어 보상 화면: 반짝이·선물·기념 가구·등급·부탁·소원·소동은 띠나 큰 카드로, 세금·숙박비는 금고 칩으로 날아가는 +N(ui/rewardFx.js · rewardView.js)
-rewards = new RewardView({ sfx, hud });
+rewards = new RewardView({ sfx, hud }); rewards.isBusy = () => juice.busy;   // 완공·알 깨기를 보여 주는 동안 새 큰 카드는 잠깐 미룸
 hud.onUnitClick = u => unitControl.setFollow(unitControl.follow === u ? null : u);   // 카드 ✕·키보드(Esc): 같은 갈매미면 그만(다가갔으면 원래 거리로)
 hud.onUnitFollow = u => unitControl.followClose(u);                                   // 목록 줄·건물 카드 「따라가기」·배고픔 칩: 늘 따라가기 + 10 m로 가까이(편의성 점검 1·2번)
 // 🏝 마을 전체 보기(편의성 점검 9번): 오른쪽 위 단추(가까이 보거나 따라갈 때만 보임) · ☰ 메뉴. 처음 시점의 높이·거리·중심으로(보던 방향은 그대로)
@@ -495,7 +498,7 @@ hud.onStoryGo = (where, build) => { const f = world.landmarkFront(where); if (!f
 storyFx.onGo = (x, z) => { hud.closePhone(); if (tools.mode !== "view") tools.setMode("view"); hud.onGotoXZ(x, z); };
 storyFx.onSound = () => sfx.chime([1319, 1568, 1319, 1568, 1976], 0.12, 0.14);
 storyFx.onLetter = () => { const w = world; hud.showStoryLetter(() => { if (world !== w || !rewards) return; rewards.push(rewardOf("storyEnd", { item: ITEMS.find(i => i.id === "bormChair") }, w)); }); };
-hud.onSummon = () => { if (world.summon()) return; const i = world.summonInfo(); if (!i.left) hud.status("모두 모였어요", { kind: "info" }); hud.setSummon(world); };   // 인구 = 집 수(population.js): 집이 모자라면 그 까닭은 summonBlocked 알림(ALERTS)이 바로 띄움
+hud.onSummon = () => { juice.expect("summon", null, 300); if (world.summon()) return; const i = world.summonInfo(); if (!i.left) hud.status("모두 모였어요", { kind: "info" }); hud.setSummon(world); };   // 인구 = 집 수(population.js): 집이 모자라면 그 까닭은 summonBlocked 알림(ALERTS)이 바로 띄움
 hud.setSummon(world);
 hud.onZones = on => { lifeViews.showZones = on; };
 hud.onInstant = on => { world.instantBuild = on; if (on) world.finishAll(); hud.status(on ? "이제 건물이 바로 완공돼요" : "이제 갈매미가 나무·돌로 건물을 지어요"); };
@@ -611,6 +614,7 @@ function frameBody() {
   keyCamera(dt);
   unitViews.sync(ready ? dt * steps : dt, playAnim, WALK_SCALE, RUN_SCALE, SPEED_BOOST, simT, camera);
   buildingViews.updateConstruction(dt, controls.target);
+  juice.update();                                                                // 주스: 몸·건물 찌그러짐·떨어짐을 이번 프레임 자리에 더함(이름표·말풍선이 그 자리를 봄)
   tickFountains(dt, renderer.domElement.height);                                 // 분수 물·물방울 시간(셰이더가 움직임) · 물방울 크기는 그리는 화면 높이로
   evolveFx.update(world, dt);
   gullTags.update(dt, world, unitViews, camera, innerWidth, innerHeight, { mode: hud.uiPrefs?.tags, build: tools.mode !== "view", follow: unitControl.follow, form: document.documentElement.dataset.form, night: (daylight.night ?? 0) > 0.5 });   // 말풍선보다 먼저(말풍선이 이름표 위로)
@@ -635,10 +639,10 @@ function frameBody() {
   // 그림자 지도: 해·그림자 범위가 옮겨지면 바로, 그림자를 드리우는 것이 움직이면 설정 간격대로, 아무것도 안 움직이면 20프레임에 한 번만 다시 그림
   if (Math.abs(sun.position.x - sunAt.x) + Math.abs(sun.position.y - sunAt.y) + Math.abs(sun.position.z - sunAt.z) > 0.05) { sunAt.copy(sun.position); quality.kickShadow(); }
   quality.hold = !ready;                            // 불러오는 동안 느린 것은 자동 낮추기에 세지 않음
-  quality.frame(dt, now, unitViews.casting > 0 || lifeViews.anims.length > 0 || buildingViews.animating);
+  quality.frame(dt, now, unitViews.casting > 0 || lifeViews.anims.length > 0 || buildingViews.animating || juice.animating);
   poolFor(worldRoot).sync(camera, sun);             // 묶어 그리는 나무·바위·밭 틀: 화면·그림자 범위에 든 것만 인스턴스로
   buildingThumbs.pump();                             // 기다리는 건물 사진이 있으면 한 장(이어서 그리는 섬이 덮음)
-  renderer.render(scene, camera); requestAnimationFrame(frame);
+  juice.preRender(); renderer.render(scene, camera); juice.postRender(); requestAnimationFrame(frame);   // 줌 펀치는 그리는 동안만
 }
 addEventListener("resize", () => { fitView(); renderer.setSize(innerWidth, innerHeight); });
 // 시간 배수(테스트용): 시각·날짜·계절이 빨리 감 + 마을 진행(눈 쌓임·갈매미 하루)도 simSpeed배. 실제 시간 모드에서만 날짜가 바뀜
@@ -672,7 +676,7 @@ hud.setQuality(quality.mode);
 requestAnimationFrame(frame);
 
 // 자동 시험용 손잡이
-window.__island = { storyFx, sfx, edition, footprints, roomView, festaView, daylight, toon, quality, weatherViews, seasonLook, skyShow,
+window.__island = { storyFx, sfx, juice, edition, footprints, roomView, festaView, daylight, toon, quality, weatherViews, seasonLook, skyShow,
   sky: kind => kind === "firstSnow" ? world.firstSnow(true) : world.startSky(kind, true),   // 드문 하늘을 바로 띄워 보기: "rainbow" | "meteor" | "firstSnow"
   setSeason: s => { seasonPick = s; world.setSeason(seasonNow()); }, get world() { return world; }, get chunks() { return chunks; }, get view() { return view; }, get stream() { return stream; }, get waterWin() { return waterWin; }, get tools() { return tools; }, get unitControl() { return unitControl; }, get sparkleView() { return sparkleView; }, get dreams() { return dreams; }, get dreamView() { return dreamView; }, get poke() { return poke; }, get fuss() { return fuss; }, get lifeViews() { return lifeViews; }, get moduleViews() { return moduleViews; }, get decor() { return decor; }, get unitViews() { return unitViews; }, get buildingViews() { return buildingViews; }, get hud() { return hud; }, get rewards() { return rewards; }, reward: (ev, arg) => { const r = rewardOf(ev, arg, world); if (r) rewards.push(r); return r; }, get cloud() { return cloud; }, camera, controls, renderer, scene, viewCam, twoFinger, thumbs: buildingThumbs,
   run(seconds) { for (let i = 0, n = Math.round(seconds * 30); i < n; i++) world.update(1 / 30); } };

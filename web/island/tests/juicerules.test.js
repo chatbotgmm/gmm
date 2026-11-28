@@ -115,7 +115,7 @@ test("동시 소리: 상한 안이면 그냥, 넘치면 낮은 우선순위·오
 });
 
 test("정적 검사: 주스 파일은 월드 난수·emit·몸짓 값을 안 쓰고, 월드 메서드는 읽기만 · main.js world.on 수 그대로", () => {
-  const files = ["src/ui/juiceEase.js", "src/ui/juiceRules.js", "src/ui/haptics.js"];
+  const files = ["src/ui/juiceEase.js", "src/ui/juiceRules.js", "src/ui/haptics.js", "src/render/juiceBurst.js", "src/render/juice.js"];
   const READ_OK = new Set(["on", "standHeight", "summonInfo"]);
   for (const f of files) {
     const src = readFileSync(new URL(`../${f}`, import.meta.url), "utf8");

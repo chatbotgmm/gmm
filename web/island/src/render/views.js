@@ -56,7 +56,7 @@ export class BuildingViews {
     for (const v of this.views.values()) {
       const b = v.building, p = Math.min(1, b.hits / b.need);
       if (!v.model) continue;
-      v.shown = v.shown ?? p; if (Math.abs(p - v.shown) > 0.002) this.animating = true; v.shown += (p - v.shown) * Math.min(1, dt * 4);
+      v.shown = v.shown ?? p; if (Math.abs(p - v.shown) > 0.002) this.animating = true; v.shown += (p - v.shown) * Math.min(1, dt * (p >= 1 && this.juice ? 14 : 4));   // 주스: 다 지으면 남은 솟음을 빨리 끝내고 팝(render/juice.js)
       v.model.scale.y = v.baseY * Math.max(0.04, 0.08 + 0.92 * v.shown);
       if (p < 1 && !v.scaffold) {
         const def = BUILDINGS[b.defId], box = new THREE.Box3().setFromObject(v.model), size = box.getSize(new THREE.Vector3());
@@ -64,7 +64,7 @@ export class BuildingViews {
           new THREE.MeshBasicMaterial({ color: 0xc8955a, wireframe: true, transparent: true, opacity: 0.55 }));
         v.scaffold.position.y = Math.max(0.6, v.height - 0.3) / 2; v.holder.add(v.scaffold); void size;
       }
-      if (v.scaffold) v.scaffold.visible = p < 1;
+      if (v.scaffold) this.scaffoldFade(v, p, dt);
       if (!v.spin) { v.spin = []; v.fx = []; v.model.traverse(o => { if (o.userData.fx) v.fx.push(o); else if (o.name === "windBlades" || o.name === "fountainWater") v.spin.push(o); }); }   // 움직이는 부분은 한 번만 찾아 둠(매 프레임 모델 전체를 훑지 않게)
       if (p >= 1) for (const o of v.spin) { if (o.name === "windBlades") o.rotation.z += dt * 1.6; else o.scale.y = 1 + Math.sin(performance.now() / 300) * 0.12; }   // 풍차 날개 돌기 · 분수 물(모델을 못 받았을 때의 코드 분수)
       for (const o of v.fx) o.visible = p >= 1;                                      // 분수 물(셰이더가 움직임, render/fountain.js): 다 지은 뒤에만. 그림자를 안 드리워 animating에 넣지 않음
@@ -80,6 +80,16 @@ export class BuildingViews {
         v.glow.scale.setScalar(Math.max(def.footprint.w, def.footprint.d) * 0.85); v.glow.position.set(0, Math.min(1.3, v.height * 0.5), def.footprint.d / 2 + 0.05); v.holder.add(v.glow); }
       if (v.glow) v.glow.userData.on = on;
     }
+  }
+  /** 비계: 주스가 켜져 있으면 나타날 때 250 ms에 옅게 → 진하게, 다 지으면 200 ms 동안 1.08배로 커지며 사라짐. 끄기면 예전처럼 바로 */
+  scaffoldFade(v, p, dt) {
+    const s = v.scaffold, m = s.material;
+    if (!this.juice) { s.visible = p < 1; return; }
+    if (p < 1) { s.visible = true; v.scafOut = 0; v.scafIn = Math.min(0.25, (v.scafIn ?? 0) + dt); m.opacity = 0.55 * v.scafIn / 0.25; s.scale.setScalar(1); return; }
+    if (!s.visible) return;
+    v.scafOut = (v.scafOut || 0) + dt; const f = Math.min(1, v.scafOut / 0.2);
+    s.scale.setScalar(1 + 0.08 * f); m.opacity = 0.55 * (1 - f);
+    if (f >= 1) { s.visible = false; s.scale.setScalar(1); m.opacity = 0.55; }
   }
   /** ↔ 옮기기 미리보기: 든 건물 모델을 p = { x, y, z, angle }(월드 좌표·라디안)로 띄워 옮겨 보임. null이면 제자리로(밑동 그늘도 다시) */
   preview(id, p) {
@@ -501,7 +511,7 @@ export class UnitViews {
         // 애니메이션 계산: 화면 밖이면 건너뛰고, 멀면 두 프레임에 한 번(시간은 모아서)
         sphere.center.copy(g.position); sphere.radius = 1.5 * (u.scale || 1);
         const onScreen = !camera || frustum.intersectsSphere(sphere), far = camera && camera.position.distanceTo(g.position) > 28;
-        v.animDt = (v.animDt || 0) + dt;
+        v.animDt = (v.animDt || 0) + dt; if (v.juFreeze) v.animDt = 0;            // 주스 착지 멈칫(60 ms): 그동안 동작 시간을 버림
         if (g.visible && onScreen && (!far || (this.frameNo + i) % 2 === 0)) { ch.mixer.update(v.animDt); v.animDt = 0; }
         else if (v.animDt > 0.5) v.animDt = 0.5;
       }

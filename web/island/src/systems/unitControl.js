@@ -8,7 +8,7 @@ import { josa } from "../util.js";
 import { PICK_PX, nearestOnScreen, ndcToScreen, followZoomLen, followBackLen, overviewGoal } from "./camAssist.js";
 import { juHaptic } from "../ui/haptics.js";
 
-const DRAG_PX = 6;
+export const DRAG_PX = 6;
 export const LONG_MS = 450;   // 이만큼 누르고 있으면 끌지 않아도 들어 올림(깜짝 소동 🆘 풀기 — units/fuss.js)
 
 // 물 칸인데 2칸 안에 걸을 수 있는 땅이 있으면(물가) 내려놓으면 헤엄침
@@ -40,7 +40,7 @@ export class UnitControl {
   unitNear(cx, cy, r = PICK_PX) {
     const rect = this.dom.getBoundingClientRect(), w = this.getWorld(), v = new THREE.Vector3(), pts = [];
     for (const view of this.getUnitViews().views) {
-      if (!view.g.visible) continue;
+      if (!view.g.visible || view.juHidden) continue;                              // 알 단계(render/juice.js)는 못 집음
       const u = w.units.find(o => o.unitId === view.pick?.userData?.unitId); if (!u || u.insideBuildingId) continue;
       v.set(toWorldX(u.x), u.y + (u.height ?? 0.8) * 0.5, toWorldZ(u.z)).project(this.camera);
       const s = ndcToScreen(v, rect); if (s) pts.push({ x: s.x, y: s.y, u });
@@ -61,7 +61,7 @@ export class UnitControl {
     if (!e.isPrimary) { if (this.press) this.cancel(); return; }
     if (this.tools.mode !== "view" || !e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
     const u = this.unitAt(e.clientX, e.clientY);
-    this.press = { x: e.clientX, y: e.clientY, unit: u, near: u ? null : this.unitNear(e.clientX, e.clientY) };   // near: 탭으로 끝나면 이 갈매미(끌기는 시야 돌리기 그대로)
+    this.press = { x: e.clientX, y: e.clientY, unit: u, near: u ? null : this.unitNear(e.clientX, e.clientY), t0: performance.now() };   // near: 탭으로 끝나면 이 갈매미(끌기는 시야 돌리기 그대로) · t0: 누른 시각(render/juice.js 충전 고리)
     if (u) this.controls.enabled = false;                       // 갈매미를 잡은 누름은 시야 돌리기에 안 씀
     if (u || this.press.near) this.press.lt = setTimeout(() => this.longPress(), LONG_MS);   // 길게 누르기는 손가락 둘레(near) 갈매미도 들어 올림(🆘 소동 풀기가 정확히 맞히지 않아도 되게)
   }
@@ -72,14 +72,14 @@ export class UnitControl {
     if (!p.unit) return;
     if (!this.getWorld().pickUpUnit(p.unit)) return;
     this.held = p.unit; p.long = true; juHaptic("lift", { hand: true, legacy: 12 });   // 「진동 끄기」를 따름(예전엔 무시했음)
-    this.onStatus(`${josa(p.unit.name, "을", "를")} 들었어요. 옮길 곳까지 끌고 가서 놓아요`);
+    if (!this.quiet?.("held")) this.onStatus(`${josa(p.unit.name, "을", "를")} 들었어요. 옮길 곳까지 끌고 가서 놓아요`);   // quiet: 손맛이 대신하는 글(render/juice.js — 처음 3번만)
     this.move({ clientX: p.lx ?? p.x, clientY: p.ly ?? p.y, isPrimary: true });
   }
   move(e) {
     const p = this.press; if (!p || !e.isPrimary) return;
     p.lx = e.clientX; p.ly = e.clientY;
     if (p.unit && !this.held && Math.hypot(e.clientX - p.x, e.clientY - p.y) > DRAG_PX) {
-      if (this.getWorld().pickUpUnit(p.unit)) { this.held = p.unit; this.onStatus(`${josa(p.unit.name, "을", "를")} 들었어요. 내려놓을 곳에서 손을 떼요`); }
+      if (this.getWorld().pickUpUnit(p.unit)) { this.held = p.unit; if (!this.quiet?.("held")) this.onStatus(`${josa(p.unit.name, "을", "를")} 들었어요. 내려놓을 곳에서 손을 떼요`); }
     }
     if (this.held) {
       const c = this.tools.pickPoint(e.clientX, e.clientY), w = this.getWorld();
@@ -103,7 +103,8 @@ export class UnitControl {
       const u = this.held, c = this.target || { x: Math.floor(u.heldFrom.x), z: Math.floor(u.heldFrom.z) }; this.held = null; this.target = null;
       const g = this.heldGoal; this.heldGoal = null;
       const r = w.dropUnit(u, c.x, c.z, g?.at && Math.floor(g.at.x) === c.x && Math.floor(g.at.z) === c.z ? g.at : null);
-      this.onStatus(r.ok ? (r.building ? `${josa(u.name, "이", "가")} 건물에 들어갔어요` : r.act ? `${u.name}: ${r.act.label}` : `${josa(u.name, "을", "를")} 옮겼어요`) : r.reason);
+      this.lastDrop = { u, ok: r.ok, t: performance.now() };                       // render/juice.js: 못 놓은 것은 제자리 통통
+      const moved = r.ok && !r.building && !r.act; if (!(moved && this.quiet?.("moved"))) this.onStatus(r.ok ? (r.building ? `${josa(u.name, "이", "가")} 건물에 들어갔어요` : r.act ? `${u.name}: ${r.act.label}` : `${josa(u.name, "을", "를")} 옮겼어요`) : r.reason);
       return;
     }
     if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > DRAG_PX) return;   // 시야를 돌린 드래그
@@ -142,11 +143,17 @@ export class UnitControl {
       if (to != null) this.zoom = { to: null, len: to };
     }
     if (this.follow !== u) this.setFollow(u);
+    const root = document.documentElement; if (this.zoom && root.dataset.motion === "reduce" && root.dataset.juice !== "off") this.snapTo(u);   // 움직임 줄이기: 미끄러지지 않고 바로
+  }
+  /** 다가가기를 한 번에: 화면 중심을 그 갈매미로, 거리는 zoom.len으로 */
+  snapTo(u) {
+    const t = this.controls.target, off = this.camera.position.clone().sub(t), len = this.zoom?.len;
+    t.set(toWorldX(u.x), u.y + (u.height ?? 0.8) * 0.5, toWorldZ(u.z)); if (len) off.setLength(len); this.camera.position.copy(t).add(off); this.zoom = null;
   }
   /** keepDist: 그만둘 때 거리는 그대로(🏠 집 보기·방 꾸미기·새 섬 — 그곳을 보러 가는 것이라 멀리 물러나지 않음) */
   setFollow(u, keepDist = false) {
     this.follow = u; this.onFollow?.(u);
-    if (u) this.onStatus(`${josa(u.name, "을", "를")} 따라가요`);
+    if (u && !this.quiet?.("follow")) this.onStatus(`${josa(u.name, "을", "를")} 따라가요`);
     else if (this.backLen != null) { if (!this.held && !keepDist) this.zoom = { to: null, len: this.backLen }; this.backLen = null; }   // ✕·Esc·땅 누르기: 다가가기 전 거리로
   }
   /** 🏝 마을 전체 보기(편의성 점검 9번): 따라가기를 풀고 처음 시점(높이·거리·중심)으로 부드럽게. 보던 가로 방향은 그대로.

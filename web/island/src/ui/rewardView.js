@@ -52,8 +52,8 @@ export class RewardView {
   tick() {
     const now = performance.now();
     for (const s of this.small.due(now)) this.flyNumber(s);
-    const hold = this.hold; if (hold && this.queue.cur?.tier === "big") this.queue.collect(now, true);   // 보던 카드 중에 건설 모드·방으로 가면 바로 받아 비켜 줌(건설을 가리지 않게)
-    const { show, end } = this.queue.step(now, { hold });
+    const hold = this.hold, wait = hold || !!this.isBusy?.(); if (hold && this.queue.cur?.tier === "big") this.queue.collect(now, true);   // 보던 카드 중에 건설 모드·방으로 가면 바로 받아 비켜 줌(건설을 가리지 않게)
+    const { show, end } = this.queue.step(now, { hold: wait });                    // wait: 큰 3D 연출(완공·알 깨기, main.js isBusy = juice.busy) 동안은 새 큰 카드만 미룸 — 떠 있는 카드는 그대로
     if (end) end.tier === "big" ? this.endBig(end) : this.hideBan();
     if (show) show.tier === "big" ? this.showBig(show) : this.showBan(show);
     const c = this.queue.cur; if (c?.tier === "big") this.bar.style.transform = `scaleX(${Math.max(0, 1 - (now - c.t0) / ((c.until - c.t0) || RF_BIG_MS)).toFixed(3)})`;

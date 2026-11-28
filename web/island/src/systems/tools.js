@@ -451,13 +451,15 @@ export class Tools {
     if (h.bridge) {
       const { ok } = this.bridgeLine(h), put = []; let fee = 0; for (const [x, z] of ok) { const r = this.world.placeBuilding("bridge", x, z, 0); if (r.ok) { put.push(r.building); fee += r.building.fee || 0; } }
       const n = put.length, paid = fee ? ` · 설계비 🪙${fee} → 금고 🪙${Math.floor(this.world.bank.vault)}` : "", cut = n && n < ok.length ? ` · 금고가 모자라 ${ok.length - n}칸은 못 놓았어요` : "";
-      const s = n ? this.pushBuild(BUILDINGS.bridge.name, put) : null;
-      this.plan = null; this.refresh(); this.onStatus(n ? `다리 ${n}칸 공사를 시작했어요${paid}${cut}${s ? " · ↶ 누르면 되돌리기" : " · 🪚 목수가 땅 쪽부터 한 칸씩 놓아요"}` : "놓을 수 있는 물 칸이 없어요", s && this.undoAct(s)); return;
+      const s = n ? this.pushBuild(BUILDINGS.bridge.name, put) : null, q = n && this.quiet?.("build");   // q: 쿵·먼지가 대신 보여 줌 → 되돌리기만 남긴 짧은 글(render/juice.js)
+      this.plan = null; this.refresh(); this.onStatus(q ? `🏗 다리 ${n}칸${cut}${s ? " · ↶ 되돌리기" : ""}` : n ? `다리 ${n}칸 공사를 시작했어요${paid}${cut}${s ? " · ↶ 누르면 되돌리기" : " · 🪚 목수가 땅 쪽부터 한 칸씩 놓아요"}` : "놓을 수 있는 물 칸이 없어요", s && this.undoAct(s)); return;
     }
     const def = BUILDINGS[this.buildId], a = anchorFor(def, h.x, h.z, this.rot), r = this.world.placeBuilding(this.buildId, a.x, a.z, this.rot);
     if (r.ok) this.plan = null;
     const paid = r.ok && r.building.fee ? ` · 설계비 🪙${r.building.fee} → 금고 🪙${Math.floor(this.world.bank.vault)}` : "", s = r.ok ? this.pushBuild(def.name, [r.building]) : null;
-    this.refresh(); this.onStatus(!r.ok ? r.reason : r.building.hits >= r.building.need ? `${josa(def.name, "을", "를")} 지었어요${paid}` : `${def.name} 공사를 시작했어요${paid}`, s && this.undoAct(s));
+    const q = r.ok && this.quiet?.("build"); this.refresh();                        // q: 쿵·완공 팝이 대신 보여 줌 → 되돌리기 글만(설계비는 금고 칩이 보여 줌)
+    if (q) { if (s) this.onStatus(`🏗 ${def.name} · ↶ 되돌리기`, this.undoAct(s)); return; }
+    this.onStatus(!r.ok ? r.reason : r.building.hits >= r.building.need ? `${josa(def.name, "을", "를")} 지었어요${paid}` : `${def.name} 공사를 시작했어요${paid}`, s && this.undoAct(s));
   }
   /** 알림을 누르면 이 짓기를 되돌림(hud.status의 act) */
   undoAct(s) { return { act: { label: "↶ 되돌리기", run: () => this.undoEntry(s) } }; }

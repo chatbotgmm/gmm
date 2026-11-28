@@ -36,7 +36,7 @@ export function juMakeHaptics(env) {
   };
 }
 let juLastTouch = -1e15;
-if (typeof addEventListener === "function") addEventListener("pointerdown", () => { juLastTouch = typeof performance !== "undefined" ? performance.now() : Date.now(); }, { capture: true, passive: true });
+if (typeof addEventListener === "function") for (const ev of ["pointerdown", "pointermove", "pointerup"]) addEventListener(ev, e => { if (ev !== "pointermove" || e.buttons || e.pointerType === "touch") juLastTouch = typeof performance !== "undefined" ? performance.now() : Date.now(); }, { capture: true, passive: true });   // 누르고·끌고·뗀 때 모두 「만짐」(들고 2초 넘게 끌다 놓아도 착지 진동)
 const juRoot = () => (typeof document !== "undefined" ? document.documentElement : null);
 /** 화면에 묶인 기본 진동(main·tools·unitControl·rewardView·hud가 씀) */
 export const juHaptic = juMakeHaptics({
