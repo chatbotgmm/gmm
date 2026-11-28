@@ -1,7 +1,7 @@
 // 🌙 밤 불빛(world/nightLight.js · units/unitBrain.js): 할 일 #48 「밤에 갈매미가 빛 있는 곳으로 다니고, 어두우면 무서워함」 + 설계 A-4 「밤 나들이」.
 //  · 빛 지도: 전기 들어온 다 지은 가로등 4.2칸(땅 빛 웅덩이와 같음) · 불 달린 건물·집 문 2칸 · 켜진 등대 10칸. 건물·전기·등대가 바뀔 때만 다시 셈
 //  · 밤 길: 배운 만큼 불빛 칸이 싼 길(포장도로처럼). 낮·밤 갈매미(야행성·반야행)는 예전 그대로
-//  · 무서움: 노는 중 어두운 데 3초 → 말풍선·재미 조금 −·불빛/집으로 조금 빨리. 갈매미마다 45초, 마을 말풍선 12초에 하나
+//  · 무서움: 노는 중 어두운 데 3초 → 말풍선·재미 조금 −·불빛/집으로 조금 빨리. 갈매미마다 60초, 마을 말풍선 20초에 하나
 //  · 배움 u.lightLove: 놀라면·불빛 곁이면 늘고 늘 잊음, 0~1, 저장(옛 저장 0) · 밤 나들이 비중 6/3/1, 낮·배고픔·모르는 시각엔 0
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -99,7 +99,7 @@ test("밤 갈매미는 그대로: 야행성 모습(불씨·그림자)·반야행
   assert.equal(fear, 0, "20초 어둠 속 산책에도 무서워하지 않음"); assert.ok(!(owl.lightLove > 0) && !(half.lightLove > 0), "배움도 0");
 });
 
-test("어둠 무서움: 노는 중 어두운 데 3초 → 😨 말풍선·재미 −6·배움 +0.2·가까운 불빛으로 조금 빨리 → 닿으면 편해짐. 45초 동안은 다시 안 놀람", () => {
+test("어둠 무서움: 노는 중 어두운 데 3초 → 😨 말풍선·재미 −6·배움 +0.2·가까운 불빛으로 조금 빨리 → 닿으면 편해짐. 60초 동안은 다시 안 놀람", () => {
   const { w, u } = town(); put(w, "streetlamp", 96, 106); w.isNight = true; w.hour = 21;
   stroll(w, u, 80, 118, 100, 118);
   let t0 = null; run(w, 2.8, 0.1); assert.equal(u.fearAt, undefined, "3초 전엔 아직");
@@ -112,11 +112,11 @@ test("어둠 무서움: 노는 중 어두운 데 3초 → 😨 말풍선·재미
   run(w, 30, 0.1, () => { if (!arrived && u.state !== US.Flee) { arrived = true; assert.ok(lit(w, Math.floor(u.x), Math.floor(u.z)), "불빛에 닿음"); assert.equal(u.hurry, 0, "닿으면 걸음도 보통으로"); } });
   assert.ok(arrived);
   stroll(w, u, 80, 122, 100, 122); run(w, 8, 0.1);
-  assert.equal(u.fearAt, first, "45초 안엔 어둠 속에서도 다시 안 놀람(쿨다운)");
+  assert.equal(u.fearAt, first, "60초 안엔 어둠 속에서도 다시 안 놀람(쿨다운)");
   assert.equal(NL.fearFun(80), 74); assert.equal(NL.fearFun(22), 20, "재미는 20 아래로 안 내려감"); assert.equal(NL.fearFun(10), 10, "이미 낮으면 그대로");
 });
 
-test("무서움 말풍선은 마을 전체 12초에 하나(깜깜한 섬에서 쏟아지지 않게) · 한글 말은 하루 3번, 그 뒤엔 😨만", () => {
+test("무서움 말풍선은 마을 전체 20초에 하나(깜깜한 섬에서 쏟아지지 않게) · 한글 말은 하루 3번, 그 뒤엔 😨만", () => {
   const { w, u } = town({ mill: false }); w.isNight = true; w.hour = 21;
   const v = w.addGullOfForm("기본", { disp: "easy" }); v.full = 90; v.needs.energy = 90; v.needs.fun = 80;
   stroll(w, u, 80, 118, 100, 118); stroll(w, v, 80, 122, 100, 122);
@@ -145,7 +145,7 @@ test("무서움은 노는 중일 때만: 일·자는 중·건물 안·낮·밤�
   run(w, 6, 0.1); assert.equal(u.fearAt, undefined, "건물 안은 안 무서움");
 });
 
-test("빛이 하나도 없는 첫 밤: 무서우면 집으로 · 집 둘레 3칸은 안 무서움 · 산책도 집 쪽으로 끌림 · 놀라는 건 45초에 한 번까지(계속 겁먹지 않음)", () => {
+test("빛이 하나도 없는 첫 밤: 무서우면 집으로 · 집 둘레 3칸은 안 무서움 · 산책도 집 쪽으로 끌림 · 놀라는 건 60초에 한 번까지(계속 겁먹지 않음)", () => {
   const { w, u } = town({ mill: false }); w.isNight = true; w.hour = 21;
   const h = [...w.buildings.values()].find(b => b.defId === "house"); u.home = h.id; h.owner = u.unitId;
   assert.equal(NL.lightMap(w).cells.length, 0);
@@ -155,7 +155,7 @@ test("빛이 하나도 없는 첫 밤: 무서우면 집으로 · 집 둘레 3칸
   assert.deepEqual([u.goal.x, u.goal.z], [h.door.x, h.door.z], "갈 곳 = 내 집 문");
   let fears = 1, last = u.fearAt, flee = 0, n = 0;
   run(w, 240, 0.1, () => { n++; if (u.fearAt !== last) { fears++; last = u.fearAt; } if (u.state === US.Flee) flee++; });
-  assert.ok(fears <= Math.ceil(243.5 / NL.FEAR_COOL) + 1, `놀람 ${fears}번(45초에 한 번까지)`);
+  assert.ok(fears <= Math.ceil(243.5 / NL.FEAR_COOL) + 1, `놀람 ${fears}번(60초에 한 번까지)`);
   assert.ok(flee / n < 0.25, `달아나는 시간은 짧음(${(flee / n * 100).toFixed(0)}%)`);
   assert.ok(u.lightLove > 0.2, `놀랄수록 배움(${u.lightLove.toFixed(2)})`);
   // 다 배운 갈매미의 산책 목적지: 빛이 없으면 대부분 집 둘레(끌 확률 0.9)

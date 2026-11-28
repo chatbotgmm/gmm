@@ -407,9 +407,9 @@ function startActivityInner(u, kind, world, rnd) {
     }
     case "visit": {
       // 가깝고 친한 친구일수록 먼저(호감 1당 6칸 거리만큼 더 가도 감)
-      const cands = world.units.filter(o => o !== u && visible(o) && !personaOf(o).loner && [US.Idle, US.Wander, US.Sit, US.Fish, US.Trade].includes(o.state) && !o.once && M.affinity(u, o) > -2);   // 쉬거나 산책·벤치·낚시·장사 중인 친구(한자리에 있는 친구)
-      const dk = NL.lightPref(u, world), dark = o => dk > 0 && NL.litLevel(world, Math.floor(o.x), Math.floor(o.z)) <= 0 ? NL.DARK_VISIT * dk : 0;   // 🌙 밤: 어두운 데 있는 친구는 멀게 봄(낮엔 0)
-      const f = cands.sort((a, b) => (Math.hypot(a.x - u.x, a.z - u.z) - 6 * M.affinity(u, a) + dark(a)) - (Math.hypot(b.x - u.x, b.z - u.z) - 6 * M.affinity(u, b) + dark(b)))[0];
+      const safe = nightSafeOnly(u, world);                                         // 🌙 밤: 불빛 쪽으로 기울 차례면 불빛·내 집 둘레에 있는 친구만(어둠 속 친구에게 가다 놀라지 않게)
+      const cands = world.units.filter(o => o !== u && visible(o) && !personaOf(o).loner && [US.Idle, US.Wander, US.Sit, US.Fish, US.Trade].includes(o.state) && !o.once && M.affinity(u, o) > -2 && (!safe || !NL.scaryAt(world, u, Math.floor(o.x), Math.floor(o.z))));   // 쉬거나 산책·벤치·낚시·장사 중인 친구(한자리에 있는 친구)
+      const f = cands.sort((a, b) => (Math.hypot(a.x - u.x, a.z - u.z) - 6 * M.affinity(u, a)) - (Math.hypot(b.x - u.x, b.z - u.z) - 6 * M.affinity(u, b)))[0];
       if (!f) return false;
       const [fx, fz] = cellOf(f);
       if (!pathBeside(u, world, fx, fz)) return false;
@@ -736,11 +736,12 @@ function gatherAt(u, world, rnd) {
 }
 // ---------------------------------------------------------------- 밤 불빛(world/nightLight.js): 빛 있는 곳으로 다니기 · 어둠 무서움 · 배움 · 밤 나들이
 const walkFree = world => (x, z) => world.grid.isWalkable(x, z) && world.grid.doorOwner(x, z) == null;   // 서도 되는 칸(문 앞 칸은 빼고)
-/** 밤 산책 목적지 후보 [[x, z]]: 불빛 쪽으로 끌 차례(갈매미 id·마을 시간 해시 < LIT_WANDER_MAX × 기우는 크기 — 월드 난수 안 씀)면 WANDER_LIT_R칸 안의 밝은 칸,
+/** 밤 산책 목적지 후보 [[x, z]]: 불빛 쪽으로 기울 차례(nightSafeOnly)면 WANDER_LIT_R칸 안의 밝은 칸,
  *  둘레에 불빛이 없으면 내 집 문 둘레(HOME_SAFE_R) 칸 — 빛이 하나도 없는 첫 밤엔 집 가까이에서 지냄. 끌지 않거나 낮·밤 갈매미면 null */
+/** 이번에 불빛 쪽으로 기울 차례인가: 갈매미 id·마을 시간 해시 < LIT_WANDER_MAX × 기우는 크기(월드 난수 안 씀). 낮·밤 갈매미는 false */
+function nightSafeOnly(u, world) { const k = NL.lightPref(u, world); return k > 0 && strHash(`${u.unitId}|lit|${Math.floor((world.time || 0) * 4)}`) / 4294967296 < NL.LIT_WANDER_MAX * k; }
 function nightWander(u, world, sx, sz) {
-  const k = NL.lightPref(u, world);
-  if (!(k > 0) || strHash(`${u.unitId}|lit|${Math.floor((world.time || 0) * 4)}`) / 4294967296 >= NL.LIT_WANDER_MAX * k) return null;
+  if (!nightSafeOnly(u, world)) return null;
   const ok = walkFree(world), lit = NL.litCellsNear(world, sx, sz, NL.WANDER_LIT_R, NL.LIT_WANDER_MIN, ok); if (lit.length) return lit;
   const h = u.home && world.buildings.get(u.home); if (!h || !world.isDone(h)) return null;
   const out = [], R = NL.HOME_SAFE_R;
@@ -756,8 +757,10 @@ const togetherSafe = (u, world) => (!!world.festival && Math.hypot(world.festiva
  *  갈 곳이 없으면(집도 빛도 없음) 그 자리에서 놀라기만. 무서워했으면 true. 난수 안 씀 */
 function darkFright(u, dt, world) {
   if (world.isNight !== true || u.insideBuildingId || u.swimming || u.sailing || !FEAR_STATES.has(u.state) || u.nightSpot || u.wantFood || u.activity === "eat" || CH.nightOwl(u) || togetherSafe(u, world)) { u.darkT = 0; return false; }
+  if (u.state === US.Idle && u.activity !== "rest") return false;               // 일과 일 사이 잠깐 서 있는 것(0.3~1초)은 어둠 속에 머문 시간으로 안 셈(쉬기로 고른 숨 돌리기만 셈)
   const [cx, cz] = cellOf(u);
   if (!NL.scaryAt(world, u, cx, cz)) { u.darkT = 0; return false; }
+  if (moving(u) && u.goal && !NL.scaryAt(world, u, u.goal.x, u.goal.z)) { u.darkT = 0; return false; }   // 불빛·집 쪽으로 가는 길은 안 무서움(배운 산책이 불빛으로 가다 어둠을 지날 때 놀라지 않게)
   const t = world.time || 0;
   if ((u.darkT = (u.darkT || 0) + dt) < NL.FEAR_AFTER || t - (u.fearAt ?? -1e9) < NL.FEAR_COOL) return false;
   u.darkT = 0; u.fearAt = t; NL.learnFear(u);
@@ -922,6 +925,7 @@ function chooseNext(u, world, rnd) {
   let opts = J.activityWeights(u).map(([k, w]) => [k, w * M.needMult(u, k) * M.prefMult(u, k)]);
   if (u.sick) opts = opts.map(([k, w]) => [k, w * HL.sickWeight(u, k)]);       // 아프면 일 ×0.5 · 집 구경 ×3(집도 의원도 못 가는 갈매미)
   if ((world.time || 0) - (u.breathAt ?? -1e9) < M.BREATH_EVERY) opts = opts.map(([k, w]) => [k, k === "rest" ? 0 : w]);   // 방금 숨 돌렸으면 쉬기는 BREATH_EVERY초 뒤에(기력 30~50에서 숨 돌리기가 거듭돼 잠 문턱을 막지 않게)
+  { const k = NL.lightPref(u, world); if (k > 0) opts = opts.map(([a, w]) => [a, a === "enter" ? w * (1 + NL.NIGHT_HOME_PULL * k) : w]); }   // 🌙 어둠을 무서워하는 갈매미는 밤에 집(창이 켜진 곳)에 더 자주 들어감
   { const nw = NL.nightOutWeight(u, world); if (nw > 0) opts.push(["nightOut", nw]); }   // 🌙 밤 나들이(설계 A-4): 밤이고 시각을 알고 배고프지 않을 때만 — 야행성 6 · 반야행 3 · 아침형 1(낮엔 안 더해 낮 난수 순서 그대로)
   // 고른 일을 못 하면(공사장 없음·자리 없음…) 그 일을 빼고 다시 뽑음. 제 직업 일이 안 되면 먼저 대신 도울 일(J.helpJobs)을 해 봄.
   // 끝내 할 일이 없으면 쉬지 않고 산책(안 피곤한데 서서 쉬지 않게), 그것도 안 되면 잠깐 숨만 고르고 다시 고름.

@@ -100,10 +100,11 @@ export function learnFear(u) { const v = love01(u.lightLove); u.lightLove = love
 // ---- 길·산책
 /** 길 값: 불빛 칸 걸음 값 × (1 − LIT_PATH_MAX × 기우는 크기). 크기 1이면 0.6(포장도로 ROAD_COST와 같은 크기) */
 export const LIT_PATH_MAX = 0.4;
-/** 산책 목적지를 불빛 칸으로 끌 확률 = LIT_WANDER_MAX × 기우는 크기(배운 게 없으면 0.18, 다 배우면 0.9) · 끌 때 고르는 칸: 갈매미에서 WANDER_LIT_R칸 안, 세기 LIT_WANDER_MIN 이상 */
+/** 산책·친구 찾기가 불빛 쪽으로 기울 확률 = LIT_WANDER_MAX × 기우는 크기(배운 게 없으면 0.18, 다 배우면 0.9). 기울면 산책은 불빛 칸(없으면 집 둘레)으로,
+ *  친구 찾기는 무서운 어둠에 있지 않은 친구만. 끌 때 고르는 칸: 갈매미에서 WANDER_LIT_R칸 안, 세기 LIT_WANDER_MIN 이상 */
 export const LIT_WANDER_MAX = 0.9, WANDER_LIT_R = 20, LIT_WANDER_MIN = 0.2;
-/** 친구 찾기: 어두운 칸에 있는 친구는 이만큼 × 기우는 크기(칸) 멀리 있는 것으로 봄 */
-export const DARK_VISIT = 10;
+/** 밤에 「집 구경(enter, 내 집·카페에 들어가 쉼)」 비중 × (1 + NIGHT_HOME_PULL × 기우는 크기): 어둠을 무서워할수록 밤엔 집에 들어가 있음 */
+export const NIGHT_HOME_PULL = 2;
 /** findPath에 넘길 빛 길(없으면 null): { has(칸 번호), size, mult, box } */
 export function pathLight(world, u) {
   const k = lightPref(u, world); if (!(k > 0)) return null;
@@ -126,10 +127,10 @@ export function nearestOf(cells, ax, az) {
 // ---- 어둠 무서움
 /** 어두운 칸에 이만큼(초) 넘게 있으면 무서워함 */
 export const FEAR_AFTER = 3;
-/** 한 번 무서워한 뒤 이 시간(초) 동안은 다시 안 무서워함(계속 놀라지 않게) */
-export const FEAR_COOL = 45;
-/** 마을 전체에서 무서움 말풍선은 이 간격(초)에 하나까지(깜깜한 섬에서 말풍선이 쏟아지지 않게). 넘치면 말없이 달아남 */
-export const FEAR_SAY_GAP = 12;
+/** 한 번 무서워한 뒤 이 시간(초) 동안은 다시 안 무서워함(계속 놀라지 않게, 갈매미마다 한 시간에 많아야 60번) */
+export const FEAR_COOL = 60;
+/** 마을 전체에서 무서움 말풍선은 이 간격(초)에 하나까지(깜깜한 섬에서 말풍선이 쏟아지지 않게, 1분에 많아야 3개). 넘치면 말없이 달아남 */
+export const FEAR_SAY_GAP = 20;
 /** 무서우면 재미 −FEAR_FUN, 다만 FEAR_FUN_FLOOR 아래로는 안 내림(이미 아래면 그대로) */
 export const FEAR_FUN = 6, FEAR_FUN_FLOOR = 20;
 /** 달아나는 걸음 배율(달리기 아님, 조금 빨리) */
