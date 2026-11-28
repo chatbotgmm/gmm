@@ -153,6 +153,8 @@ test("터치 글자 한 단계(결정 ③): 터치 기기만 13/15/16/19 · 칸 
   assert.match(html, /--fs-cap: calc\(12\*var\(--u\)\); --fs-sm: calc\(13\*var\(--u\)\); --fs-body: calc\(14\*var\(--u\)\); --fs-title: calc\(17\*var\(--u\)\);/, "마우스·PC는 그대로");
   assert.ok(!/@media \(any-pointer: coarse\) \{ :root \{[^}]*--fs-[a-z]+:[^}]*--hit/.test(html), "글자 규칙에 누르는 칸 크기를 섞지 않음");
   assert.match(html, /--ic-sub: max\(var\(--fs-cap\), calc\(13\*var\(--u\)\)\);/, "머리 둘째 줄 13px(「사이」만 떨어지지 않게)");
+  assert.match(src("src/ui/hud.js"), /root\.toggleAttribute\("data-chipfit", f === "portrait" && innerWidth \/ k <= 320\)/, "위쪽 칩이 한 줄에 안 들어가는 세로 폰은 칩 글자를 한 단계 낮춤(360폭 115%·390폭 130%·320폭에서 두 줄이 되던 것)");
+  assert.match(html, /html\[data-form="portrait"\]\[data-chipfit\] #stat > \* \{ font-size: calc\(12\*var\(--u\)\); \} html\[data-form="portrait"\]\[data-chipfit\] #chipVault \.vv \{ font-size: calc\(14\*var\(--u\)\); \}/);
   assert.match(html, /#info \.isub \{ font-size: var\(--ic-sub\);/);
   assert.match(html, /:where\(html\[data-form="portrait"\]\) #info \.ibody:has\(\.ipill:not\(\[hidden\], \.igrow\) \+ \.ipill:not\(\[hidden\], \.igrow\)\) \.ilink \{ display: none; \}/, "360×640: 알약 둘이면 성장 노트 링크 접음");
   assert.match(html, /#houseCard \.bc-who, #houseCard \.bc-go \{[^}]*white-space: normal;/, "잡화점 긴 단추가 카드 밖으로 안 나감");

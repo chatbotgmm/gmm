@@ -922,6 +922,7 @@
   #stat > #chipTown { font-size: var(--fs-sm); color: var(--c-ink-2); }
   :where(html[data-form="portrait"], html[data-form="landscape"]) #stat > #chipTown { display: none; }
   :where(html[data-form="portrait"], html[data-form="landscape"]) #chipVault .vv { font-size: var(--fs-body); }
+  html[data-form="portrait"][data-chipfit] #stat > * { font-size: calc(12*var(--u)); } html[data-form="portrait"][data-chipfit] #chipVault .vv { font-size: calc(14*var(--u)); }   /* 위쪽 칩이 한 줄에 안 들어가는 좁은 세로 폰(hud.js setForm data-chipfit: 320폭, 크기를 키운 360·390폭): 칩 글자는 터치 토큰 전 크기로(320폭 100%만 12px, 나머지는 12×1.13 = 13.5px 이상) */
   :where(html[data-form="portrait"], html[data-form="landscape"]) #chipVault .vt { display: block; }
   body[data-mode="edit"] #chipVault .vt { display: none; }
   #chipWeather .wt:not(:empty) { margin-left: .25em; } #chipWeather .wt[data-tone="cold"] { color: var(--c-cold); font-weight: 700; } #chipWeather .wt[data-tone="hot"] { color: var(--c-hot); font-weight: 700; }
