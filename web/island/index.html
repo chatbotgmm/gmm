@@ -313,7 +313,7 @@
     display: flex; align-items: center; gap: calc(3*var(--u)); padding: calc(1*var(--u)) calc(7*var(--u)); border-radius: var(--r-pill); background: rgba(38, 30, 22, .62); color: #fffdf8;
     font: 700 var(--fs-sm)/1.25 system-ui, sans-serif; letter-spacing: .01em; text-shadow: 0 1px 1px rgba(0,0,0,.35); box-shadow: 0 1px 3px rgba(0,0,0,.18); will-change: transform, opacity; }
   .ntag[hidden] { display: none; }
-  .ntag .nt-h { font-style: normal; font-size: .82em; line-height: 1; color: #ffb3c6; } .ntag[data-bond="0"] .nt-h { display: none; } .ntag[data-bond="3"] .nt-h { color: #ff6f91; }   /* 하트 단계(정): 1~2 연분홍 · 3 진분홍 */
+  .ntag .nt-h { font-style: normal; font-size: max(1em, calc(14*var(--u))); line-height: 1; color: #ffb3c6; } .ntag[data-bond="0"] .nt-h { display: none; } .ntag[data-bond="3"] .nt-h { color: #ff6f91; }   /* 하트 단계(정): 1~2 연분홍 · 3 진분홍. 크기는 이름과 같게(14px 이상) — 멀어져 표가 0.86배로 줄어도 12px 밑으로 안 내려감(예전 .82em = 10.66px) */
   .ntag.focus { background: var(--c-accent-strong, #2a7a6a); color: var(--c-on-accent, #fff); box-shadow: 0 0 0 calc(2*var(--u)) rgba(255,253,248,.9), 0 2px 6px rgba(0,0,0,.25); z-index: 1; }   /* 따라가는 갈매미 */
   #overlay[data-night] .ntag:not(.focus) { background: rgba(20, 18, 34, .72); box-shadow: 0 0 0 1px rgba(255,253,248,.45), 0 1px 3px rgba(0,0,0,.3); }   /* 밤: 어두운 땅에 묻히지 않게 밝은 테두리 */
   .zone { position: absolute; transform: translate(-50%, -50%); font-size: var(--fs-sm); padding: calc(2*var(--u)) calc(8*var(--u)); border-radius: var(--r-sm); background: rgba(255,255,255,.75); white-space: nowrap; }

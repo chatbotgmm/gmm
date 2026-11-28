@@ -14,6 +14,7 @@ test("가까이 볼 때: 기본 시점(폰 30 m·넓은 화면 26 m, 머리까�
   const [full, end] = TAG_FADE.near, mid = tagAlpha((full + end) / 2, "near");
   assert.ok(mid > 0.4 && mid < 0.6); assert.equal(tagAlpha(end, "near"), 0); assert.equal(tagAlpha(NEAR_VIEW.max + 5, "near"), 0, "가장 멀리 본 전체 보기에선 안 보임");
   assert.ok(tagAlpha(full + 1, "near") > tagAlpha(full + 5, "near"), "멀수록 옅게");
+  assert.ok(end - full <= 8 && TAG_FADE.always[1] - TAG_FADE.always[0] <= 8, "옅어지는 구간은 좁게(반투명 잔상이 오래 남지 않게 — 가독성 개편 #31)");
 });
 
 test("항상: 훨씬 멀리서도 보임 · 끄기: 따라가는 갈매미도 안 보임", () => {

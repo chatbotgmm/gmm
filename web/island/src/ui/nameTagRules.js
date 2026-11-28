@@ -6,8 +6,8 @@
 export const TAG_MODES = ["near", "always", "off"];
 export const TAG_MODE_DEFAULT = "near";
 export const TAG_MODE_LABEL = { near: "가까이 볼 때", always: "항상", off: "끄기" };
-/** [다 보이는 거리, 사라지는 거리](m) */
-export const TAG_FADE = Object.freeze({ near: Object.freeze([42, 56]), always: Object.freeze([70, 92]) });
+/** [다 보이는 거리, 사라지는 거리](m). 구간은 좁게(가독성 개편 #31): 예전 [42, 56]은 전체 보기에서 이름표 아홉 개가 투명도 0.03~0.37로 남아 읽을 수 없는 잔상이 됐음 */
+export const TAG_FADE = Object.freeze({ near: Object.freeze([46, 52]), always: Object.freeze([77, 85]) });
 export const TAG_CAP = Object.freeze({ portrait: 8, landscape: 8, medium: 12, wide: 16 });
 export const TAG_SCALE = Object.freeze([0.86, 1.08]);
 export const TAG_BUILD_DIM = 0.5;                                              // 건설 모드: 지우지 않고 옅게(어느 갈매미가 어디 있는지는 보이게)
