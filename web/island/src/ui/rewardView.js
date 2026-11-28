@@ -115,11 +115,13 @@ export class RewardView {
   /** 🪙 동전 연속(render/juice.js coins — main.js가 this.coins를 이어 줌): 동전이 금고 칩에 닿을 때마다 칩 숫자를 n/k씩 올리고(그동안 칩 옆 +합),
    *  마지막 동전에 숫자 세기 끝 + 칩 튐 + 동전 소리. 효과 끄기·움직임 줄이기면 false(예전 날기) */
   coinRun(n, s) {
-    let hits = 0, got = 0; if (s.to === "vault" && this.coins) this.hud?.holdVault?.(s.n, 2600);   // 날아가는 동안 칩은 들어오기 전 값(동전이 닿을 때마다 나눠 올림)
-    return !!this.coins?.(n, this.targetEl(s.to), s.n, (i, k) => {
+    let hits = 0, got = 0;
+    const ok = !!this.coins?.(n, this.targetEl(s.to), s.n, (i, k) => {
       const last = ++hits >= k, want = last ? s.n : Math.round(s.n * hits / k), d = want - got; got = want;
       if (s.to === "vault") { this.hud?.vaultSpent?.(d, { count: last }); if (!last) this.hud?.holdVault?.(s.n - got, 1600); }
       if (last) { n.remove(); this.bump(s.to, 700); this.sfx?.play?.("coins", { vol: 0.7 }); }
     });
+    if (ok && s.to === "vault") this.hud?.holdVault?.(s.n, 2600);                 // 날아가는 동안 칩은 들어오기 전 값(동전이 닿을 때마다 나눠 올림 — 첫 동전은 620 ms 뒤)
+    return ok;
   }
 }

@@ -15,11 +15,13 @@ import { toWorldX, toWorldZ } from "../config.js";
 import { BUILDINGS } from "../data/catalog.js";
 import { LONG_MS, DRAG_PX } from "../systems/unitControl.js";
 import { POKE_COMBO_GAP } from "../units/poke.js";
+import { followZoomLen } from "../systems/camAssist.js";
 
 const JU_POKE_NOTES = { poke: [784, 988], sleep: [392, 330], sulk: [440, 370], sulkStart: [523, 440, 370], zoom: [659, 880, 1175] };   // main.js POKE_SFX와 같은 음(나무 소리 + 오음 음계로 오름)
 const JU_HELD_TIPS = 3, JU_HELD_KEY = "galmaemiman-juice-held";             // 「들었어요」 안내는 처음 3번만(이 기기에만 셈, 저장에는 안 넣음)
 const JU_DEG = Math.PI / 180;
 const JU_EVENTS_H = { ...JU_EVENTS, buildingRemoved: b => { const r = juCellsBox(b); r.push(BUILDINGS[b.defId]?.height ?? 2); return r; } };   // 철거: 칸 가운데·큰 변 + 높이(먼지 구름을 건물 부피만큼)
+const _juB = new THREE.Box3(), _juR = new THREE.Ray(), _juO = new THREE.Vector3();
 const _juV = new THREE.Vector3(), _juS = new THREE.Sphere(), _juF = new THREE.Frustum(), _juM = new THREE.Matrix4(), _juQ = new THREE.Quaternion(), _juA = new THREE.Vector3(), _juP = new THREE.Vector3(), _juSc = new THREE.Vector3(), _juSq = { sy: 1, sxz: 1 };
 
 /** 알 모양(아래가 원점, 높이 0.42 m — 기본 시점 30 m에서도 보이게): 위로 갈수록 살짝 좁은 구 */
@@ -394,8 +396,26 @@ export class Juice {
     this.drawEggs(now, anyEgg);
   }
   followEgg(u) {
-    const { unitControl: uc, tools } = this.ui(); if (!uc || !tools || tools.mode !== "view" || document.body.classList.contains("inroom") || this.down.size > 0 || uc.held) return false;
+    const { unitControl: uc, tools, hud } = this.ui(); if (!uc || !tools || tools.mode !== "view" || document.body.classList.contains("inroom") || this.down.size > 0 || uc.held) return false;
+    const turn = this.eggTurn(u, uc); if (turn) for (let k = 0; k < Math.abs(turn); k++) hud?.onViewTurn?.(Math.sign(turn));   // 알이 건물(대개 은행) 뒤에 가리면 90°씩 돌려 보이는 쪽에서
     uc.followClose(u); return true;
+  }
+  /** 다가간 뒤 카메라 자리에서 알이 건물 상자에 가리는지 보고, 가리지 않는 90° 돌림 수(0 · +1 · −1 · +2)를 고름. 가까운 비스듬히(돌리기 단추가 있는 시점)에서만 */
+  eggTurn(u, uc) {
+    const { hud } = this.ui(); if (!hud?.onViewTurn || !uc.controls || document.documentElement.dataset.cam === "free") return 0;
+    const t = uc.controls.target, c = this.camera.position, ox = c.x - t.x, oy = c.y - t.y, oz = c.z - t.z, len = Math.hypot(ox, oy, oz) || 1, L = followZoomLen(len) ?? len, k = L / len;
+    const px = toWorldX(u.x), py = u.y + 0.25, pz = toWorldZ(u.z), yaw = Math.atan2(ox, oz), h = Math.hypot(ox, oz) * k, y = oy * k;
+    const blocked = d => { const a = yaw + d * Math.PI / 2; _juO.set(Math.sin(a) * h, y, Math.cos(a) * h).normalize(); _juR.set(_juV.set(px, py, pz), _juO);
+      for (const v of this.refs.buildingViews.views.values()) {
+        const b = v.building, def = BUILDINGS[b.defId], hp = v.holder.position; if (!def || def.field || Math.hypot(hp.x - px, hp.z - pz) > L + 4) continue;
+        const w = (b.rot % 2 ? def.footprint.d : def.footprint.w) * 0.42, dd = (b.rot % 2 ? def.footprint.w : def.footprint.d) * 0.42;   // 모델은 발자국보다 작음(0.84배 상자)
+        _juB.min.set(hp.x - w, hp.y, hp.z - dd); _juB.max.set(hp.x + w, hp.y + Math.max(0.6, (v.height || 2) - 0.6), hp.z + dd);
+        if (_juB.containsPoint(_juV)) continue; const hit = _juR.intersectBox(_juB, _juA); if (hit && hit.distanceTo(_juV) < L) return true;
+      }
+      return false; };
+    if (!blocked(0)) return 0;
+    for (const d of [1, -1, 2]) if (!blocked(d)) return d;
+    return 0;
   }
   crack(st) {
     const u = st.u, rec = this.R.crack, e = st.egg, x = e?.x ?? toWorldX(u.x), z = e?.z ?? toWorldZ(u.z), y = e?.y ?? u.y;   // 껍데기는 알 자리에서(갈매미는 그사이 걸었어도 제 자리에서 나타남)

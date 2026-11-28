@@ -166,3 +166,9 @@ test("CSS(index.html 끝 주스 묶음): 단추 규칙은 :where() + 낱 속성�
   assert.match(html, /\.rwBox \{[^}]*transition: transform \.5s cubic-bezier\(\.5,0,\.8,\.4\), opacity \.5s ease-in;/, ".rwBox 날기 전환은 그대로");
   assert.match(html, /^\s*button \{[^}]*transition: transform var\(--t-fast\) var\(--ease\), filter var\(--t-fast\) var\(--ease\);/m, "기본 button 속성 목록(transform, filter) 그대로");
 });
+
+test("따라가기 글만 빼기(quiet)가 다가가기를 막지 않음: setFollow(u)는 글 여부와 상관없이 「그만두기」 갈래로 가지 않음", () => {
+  const src = readFileSync(new URL("../src/systems/unitControl.js", import.meta.url), "utf8"), i = src.indexOf("setFollow(u, keepDist = false) {"), body = src.slice(i, src.indexOf("\n  }", i));
+  assert.ok(i > 0); assert.match(body, /if \(u\) \{ if \(!this\.quiet\?\.\("follow"\)\)/, "u가 있으면 글만 고름");
+  assert.ok(!/if \(u && !this\.quiet/.test(body), "예전 꼴(u && !quiet → else 그만두기)이면 효과가 켜진 채 따라갈 때 10 m로 다가가지 않고 backLen으로 물러났음");
+});
