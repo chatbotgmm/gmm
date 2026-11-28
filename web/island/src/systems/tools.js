@@ -17,6 +17,7 @@ import { nearestSpot, PREPLACE_R, SNAP_R } from "./buildSpot.js";
 import { natureAction, natureHover, strokeText, undoText, redoText } from "../ui/natureView.js";
 import { buildUndoText, demolishAsk } from "../ui/buildUndoView.js";
 import { relocStatus } from "../ui/moveView.js";
+import { juHaptic } from "../ui/haptics.js";
 const TOOLS_TOUCH = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
 
 const OK = 0x4fcf78, BAD = 0xe0574f;
@@ -255,8 +256,7 @@ export class Tools {
     else if (this.heightOp === "level") this.world.reshape(x, z, "flatten", this.levelH, 1);
     else this.world.reshape(x, z, this.heightOp, this.flatTarget, 1);
   }
-  buzz() { this.onEdit?.(this.mode); if (TOOLS_TOUCH && navigator.vibrate && document.documentElement.dataset.vibe !== "off") {   // 설정 → 조작 → 진동을 끄면 조용히
-    const t = performance.now(); if (t - (this.lastBuzz || 0) > 60) { this.lastBuzz = t; navigator.vibrate(6); } } }
+  buzz() { this.onEdit?.(this.mode); if (TOOLS_TOUCH) juHaptic("tick", { hand: true, legacy: 6 }); }   // 설정 → 진동을 끄면 조용히(ui/haptics.js)
   // ---- 십자선 모드: 화면 가운데가 붓, 큰 버튼을 누르는 동안 칠함
   setCross(on) { this.cross = on; this.cancelStroke(); this.applyControls(); this.onCross?.(on); this.refresh(); }
   tick() {
@@ -386,7 +386,7 @@ export class Tools {
       if (s) { this.plan = { x: s.x, z: s.z, snapped: true }; this.refresh(); this.buzz(); return; }
       this.plan = { x: h.x, z: h.z }; this.refresh();
       const def = BUILDINGS[this.buildId], a = anchorFor(def, h.x, h.z, this.rot); this.onBadSpot?.(this.world.check(this.buildId, a.x, a.z, this.rot).reason);
-      if (TOOLS_TOUCH && navigator.vibrate && document.documentElement.dataset.vibe !== "off") navigator.vibrate([18, 50, 18]);
+      if (TOOLS_TOUCH) juHaptic("warn", { hand: true, legacy: [18, 50, 18] });
       return;
     } else if (this.mode === "nature") {
       const a = this.natAct;

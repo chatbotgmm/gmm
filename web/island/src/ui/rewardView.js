@@ -5,6 +5,7 @@
 //  · 움직임 줄이기(html[data-motion="reduce"]): 색종이·빛살·튐·날기 없이 나타났다 사라지기만(CSS + 여기서 날기 건너뜀)
 //  · 건설 모드·방 안·편지·불러오기 화면에서는 큰 카드를 미뤘다가(hold) 돌아오면 보여 줌
 import { makeRewardQueue, makeSmallSum, smallText, confetti, rewardText, RF_FLY_MS, RF_BIG_MS } from "./rewardFx.js";
+import { juHaptic } from "./haptics.js";
 
 const rwEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const BIG_NOTES = [1047, 1319, 1568, 2093], MED_NOTES = [784, 988, 1319], GLINT = [1319, 1760, 2093];
@@ -59,7 +60,7 @@ export class RewardView {
   }
   sound(r, big) {
     const s = this.sfx; if (!s) return;
-    if (big) { s.fanfare(); setTimeout(() => s.chime(BIG_NOTES, 0.08, 0.16), 420); try { if (document.documentElement.dataset.vibe !== "off") navigator.vibrate?.([18, 40, 30]); } catch { /* 무시 */ } }
+    if (big) { s.fanfare(); setTimeout(() => s.chime(BIG_NOTES, 0.08, 0.16), 420); juHaptic("big", { exempt: true, legacy: [18, 40, 30] }); }
     else s.chime(r.snd === "glint" ? GLINT : MED_NOTES, r.snd === "glint" ? 0.05 : 0.08, 0.16);
   }
   showBan(r) {

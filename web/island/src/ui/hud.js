@@ -39,6 +39,7 @@ import { cardSide } from "../systems/buildSpot.js";
 import { NATURE_GROUPS, natureToolsFor, natureCard, natureAction, moveInfo, moveHtml } from "./natureView.js";
 import { relocInfo, relocHtml } from "./moveView.js";
 import { camTurnSvg, compassSvg, objTurnSvg, northDeg, northLabel, rotChanged } from "./rotIcons.js";
+import { juHaptic } from "./haptics.js";
 
 /** ⏩ 배속 설명은 여기 한 곳에만 둠(설정의 배속 줄 · 도움말 #speedHelp) */
 export const SPEED_NOTE = "갈매미 걸음과 일, 공사, 밭 일이 빨라져요. 해와 날짜는 실제 시각을 따라요.";
@@ -55,7 +56,7 @@ const hudFormNow = (k = 1) => { const w = innerWidth / k, h = innerHeight / k; r
 // ---- 화면 맞춤 설정: 이 기기(브라우저)에만 기억하고 섬 저장과는 다른 칸에 둠. 배율은 galmaemiman-uiscale(%), 나머지는 galmaemiman-uiprefs
 const UI_SCALE_KEY = "galmaemiman-uiscale", UI_PREFS_KEY = "galmaemiman-uiprefs";
 const UI_SCALE_RANGE = [75, 150, 130];                                           // 가장 작게 · 가장 크게 · 터치 화면에서 가장 크게(%)
-const UI_PREFS_DEFAULT = { keyhint: "auto", hand: "right", motion: "auto", vibe: "on", adv: "off", tags: TAG_MODE_DEFAULT };   // tags: 🏷 갈매미 이름표 near(가까이 볼 때)|always|off (ui/nameTagRules.js)   // adv: 🔧 자세히 보기(관리자) off|on — 중앙은행 창구·세금·물가·숫자   // 키 힌트 auto|on|off · 손 right|left · 움직임 auto(기기 설정)|reduce|full · 진동 on|off
+const UI_PREFS_DEFAULT = { keyhint: "auto", hand: "right", motion: "auto", vibe: "on", adv: "off", tags: TAG_MODE_DEFAULT, juice: "normal" };   // juice: 효과 세기 off|normal|strong(render/juice.js · 기기 움직임 줄이기는 늘 따름)   // tags: 🏷 갈매미 이름표 near(가까이 볼 때)|always|off (ui/nameTagRules.js)   // adv: 🔧 자세히 보기(관리자) off|on — 중앙은행 창구·세금·물가·숫자   // 키 힌트 auto|on|off · 손 right|left · 움직임 auto(기기 설정)|reduce|full · 진동 on|off
 const uiCoarse = () => matchMedia("(pointer: coarse)").matches;
 // 작은 화면은 덜 키움: 배율로 나눈 짧은 변이 300px 밑으로 가면 칩·카드·미니맵이 서로 덮음(320px 폭 130% = 246px) → 390px는 130%, 360px는 120%, 330px 미만은 100%까지
 const uiScaleMax = () => { const lim = Math.floor(Math.min(innerWidth, innerHeight) / 15) * 5; return Math.min(uiCoarse() ? UI_SCALE_RANGE[2] : UI_SCALE_RANGE[1], lim < 110 ? 100 : lim); };
@@ -298,7 +299,8 @@ export class Hud {
     $("segTags").onclick = e => { const b = e.target.closest?.("button[data-v]"); if (b) this.setUiPref("tags", tagMode(b.dataset.v)); };
     $("motionBtn").onclick = () => this.setUiPref("motion", document.documentElement.dataset.motion === "reduce" ? "full" : "reduce");
     $("leftHand").onclick = () => this.setUiPref("hand", this.uiPrefs.hand === "left" ? "right" : "left");
-    $("vibeBtn").onclick = () => { this.setUiPref("vibe", this.uiPrefs.vibe === "off" ? "on" : "off"); if (this.uiPrefs.vibe === "on") try { navigator.vibrate?.(12); } catch { /* 무시 */ } };
+    $("vibeBtn").onclick = () => { this.setUiPref("vibe", this.uiPrefs.vibe === "off" ? "on" : "off"); if (this.uiPrefs.vibe === "on") juHaptic("tap", { force: true, legacy: 12 }); };   // 켤 때 한 번 맛보기
+    $("segJuice").onclick = e => { const b = e.target.closest?.("button[data-v]"); if (b) this.setUiPref("juice", b.dataset.v); };
     $("advBtn").onclick = () => this.setUiPref("adv", this.uiPrefs.adv === "on" ? "off" : "on");
     $("vibeBtn").hidden = typeof navigator.vibrate !== "function";                 // 진동이 없는 기기(아이폰 등)에선 칸을 숨김
     try { matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", () => this.applyUiPrefs()); } catch { /* 옛 브라우저 */ }
@@ -323,6 +325,7 @@ export class Hud {
     const set = (name, v) => { if (root.dataset[name] !== v) root.dataset[name] = v; };
     set("keyhint", ["on", "off"].includes(p.keyhint) ? p.keyhint : "auto"); set("hand", p.hand === "left" ? "left" : "right");
     set("motion", p.motion === "reduce" || (p.motion !== "full" && calm) ? "reduce" : "full"); set("vibe", p.vibe === "off" ? "off" : "on");
+    set("juice", p.juice === "off" || p.juice === "strong" ? p.juice : "normal");   // 효과: 끄기·보통·강하게(render/juice.js가 보고 맞춤)
     const adv = p.adv === "on"; set("adv", adv ? "on" : "off");
     if (VIEW.adv !== adv) { setAdv(adv); this.advChanged(); }                     // 앱 칸·은행·카드를 새 보기로 다시 그림
     this.setForm();
@@ -335,6 +338,7 @@ export class Hud {
     $("uiScaleNote").textContent = `75%~${max}%. 이 기기에만 기억하고, 섬 저장과는 따로예요.${this.uiAuto > 1 ? ` 큰 화면이라 기본 크기를 ${Math.round(this.uiAuto * 100)}%로 맞춰 뒀어요.` : ""}`;
     for (const b of $("segKeyhint").children) { const on = b.dataset.v === root.dataset.keyhint; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
     for (const b of $("segTags").children) { const on = b.dataset.v === tagMode(this.uiPrefs.tags); b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
+    for (const b of $("segJuice").children) { const on = b.dataset.v === root.dataset.juice; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
     const sw = (id, on) => { const b = $(id); b.classList.toggle("off", !on); b.setAttribute("aria-pressed", String(on)); };
     sw("motionBtn", root.dataset.motion === "reduce"); sw("leftHand", root.dataset.hand === "left"); sw("vibeBtn", root.dataset.vibe !== "off"); sw("advBtn", root.dataset.adv === "on");
   }

@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { toWorldX, toWorldZ } from "../config.js";
 import { josa } from "../util.js";
 import { PICK_PX, nearestOnScreen, ndcToScreen, followZoomLen, followBackLen, overviewGoal } from "./camAssist.js";
+import { juHaptic } from "../ui/haptics.js";
 
 const DRAG_PX = 6;
 export const LONG_MS = 450;   // 이만큼 누르고 있으면 끌지 않아도 들어 올림(깜짝 소동 🆘 풀기 — units/fuss.js)
@@ -70,7 +71,7 @@ export class UnitControl {
     if (!p.unit && p.near && Math.hypot((p.lx ?? p.x) - p.x, (p.ly ?? p.y) - p.y) <= DRAG_PX) { p.unit = p.near; this.controls.enabled = false; }
     if (!p.unit) return;
     if (!this.getWorld().pickUpUnit(p.unit)) return;
-    this.held = p.unit; p.long = true; try { navigator.vibrate?.(12); } catch {}
+    this.held = p.unit; p.long = true; juHaptic("lift", { hand: true, legacy: 12 });   // 「진동 끄기」를 따름(예전엔 무시했음)
     this.onStatus(`${josa(p.unit.name, "을", "를")} 들었어요. 옮길 곳까지 끌고 가서 놓아요`);
     this.move({ clientX: p.lx ?? p.x, clientY: p.ly ?? p.y, isPrimary: true });
   }
