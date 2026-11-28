@@ -22,6 +22,7 @@ export const inGiantHouse = (w, u) => { const b = homeB(w, u); return !!b && BUI
 /** 소원 글(단짝 이름이 들어가는 소원은 함수) */
 export const wishText = (d, w, u, wish) => typeof d.text === "function" ? d.text(w, u, wish) : d.text;
 export const WISH_REWARD = 10;                                                    // 축하금(중앙은행이 켜진 섬은 금고에서, World.issue)
+export const WISH_RESCUE = 20;                                                    // 금고가 VAULT_LOW 아래일 때 소원이 이루어지면 금고에도 넣는 축하금(World.vaultBonus — 구제 장치)
 export const WISHES = [
   { id: "market", icon: "🛒", text: "장 볼 데가 없네. 시장 하나 있으면 딱인데", hint: "🪚 목수가 시장을 지어요",
     ok: w => !builtAny(w, d => d.market), done: w => builtAny(w, d => d.market) },
@@ -49,8 +50,9 @@ export const WISHES = [
     done: (w, u) => { const b = u.home && w.buildings.get(u.home); return !!b && allFurniture(b).some(o => o.id === "bed" || o.id === "shellBed"); } },
   { id: "bench", icon: "🪑", text: "걷다가 앉을 데가 없네…", hint: "🔨 건축가가 벤치를 지어요",
     ok: w => w.units.length >= 3 && !builtAny(w, d => d.id === "bench"), done: w => builtAny(w, d => d.id === "bench") },
-  { id: "power", icon: "⚡", text: "밤에도 창문이 환했으면", hint: "🪚 첫 별을 받으면 목수가 풍차 발전소를 지어요. 둘레의 등불과 창이 켜져요",
-    ok: (w, u) => w.rank >= 1 && !!u.home && !builtAny(w, d => d.power), done: w => builtAny(w, d => d.power) },
+  // 풍차는 처음부터 지을 수 있음(예전 🏘 어촌부터): 지을 목수가 있을 때 빎
+  { id: "power", icon: "⚡", text: "밤에도 창문이 환했으면", hint: "🪚 목수가 풍차 발전소를 지어요. 둘레의 등불과 창이 켜져요",
+    ok: (w, u) => !!u.home && w.units.some(o => o.job === "carpenter") && !builtAny(w, d => d.power), done: w => builtAny(w, d => d.power) },
   { id: "giant", icon: "🏯", text: "내 몸에 맞는 큰 집이 필요해", hint: "🔨 자이언트의 집을 지어 주세요",
     ok: (w, u) => formOf(u) === "자이언트" && !inGiantHouse(w, u), done: (w, u) => inGiantHouse(w, u) },
   // 단짝 옆집: 단짝이 있고 둘 중 하나라도 아직 집이 없을 때(집은 한 번 사면 못 옮기니까). base = 단짝 unitId(이름은 바뀔 수 있음).

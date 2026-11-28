@@ -18,7 +18,10 @@ test("확인창: 금고 60에서 작은 집 → 설계비 10 · 금고 60 → 50
   assert.ok(r.ok, r.reason); const info = planInfo(w, "house", r);
   assert.deepEqual([info.fee, info.vault, info.after, info.ok], [10, 60, 50, true]);
   const html = planHtml(info);
-  assert.match(html, /설계비 <b>🪙10<\/b>/); assert.match(html, /금고 🪙60 → <b>🪙50<\/b>/); assert.doesNotMatch(html, /착공 불가/);
+  assert.match(html, /설계비 <b>🪙10<\/b>/); assert.match(html, /금고 60 → <b>50<\/b>/); assert.doesNotMatch(html, /착공 불가/);
+  assert.match(html, /^<div class="cf-main"><b>작은 집<\/b> <span class="cf-nw">설계비 <b>🪙10<\/b><\/span><\/div><div class="cf-vault">/, "두 줄: 이름·설계비 / 금고(가독성 개편 #31 — 360폭에서 「금고」가 혼자 줄머리에 남던 것)");
+  assert.match(html, /재료 (<span class="cf-mat( short)?">[^<0-9]+\d+\/\d+<\/span> ?)+ 있음/, "재료는 「🪵4/56 있음」(드는 수 / 창고에 있는 수)");
+  assert.ok(info.mats.every(([ic, n, have]) => html.includes(`<span class="cf-mat${have < n ? " short" : ""}">${ic}${n}/${have}</span>`)), "창고가 모자란 재료는 빨간 글(short)");
   assert.match(html, /🔨 건축가/); assert.match(html, /다 지으면 🪙\d+에 팔려요/);
   assert.ok(info.mats.length >= 1 && info.mats.every(([, n, have]) => n > 0 && have >= 0), "공사 끝까지 드는 재료 + 창고에 있는 수");
 });
@@ -29,7 +32,7 @@ test("확인창: 금고가 모자라면 '착공 불가' + 모자란 만큼 + 돈
   assert.equal(info.moneyShort, true); const html = planHtml(info);
   assert.match(html, /🚫 착공 불가/); assert.match(html, /금고가 🪙10 모자라요/, "모자란 만큼(15 − 5)"); assert.ok(html.includes(MONEY_HINT));
   assert.match(r.reason, /설계비 🪙15, 금고 🪙5/, "자세한 까닭(check)은 상태 줄에");
-  assert.doesNotMatch(html, /→/);
+  assert.doesNotMatch(html, /→/); assert.match(html, /<div class="cf-vault"><span class="cf-nw">금고 5<\/span><\/div>/, "못 지으면 금고 줄엔 지금 금고만");
   // 자리 때문에 못 지으면 돈 안내는 없음
   const bad = planInfo(w, "house", { ok: false, reason: "물 위에는 지을 수 없어요" });
   assert.equal(bad.moneyShort, false); assert.ok(!planHtml(bad).includes(MONEY_HINT)); assert.match(planHtml(bad), /착공 불가<\/b> · 물 위에는 지을 수 없어요/, "자리 까닭은 그대로");

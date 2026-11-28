@@ -26,6 +26,7 @@ import { STAR_MOMENT } from "./data/guests.js";
 import { clockOf, MAX_GUESTS } from "./world/boats.js";
 import { awayGuestLines, takeMail } from "./world/guests.js";
 import { LifeViews } from "./render/life.js";
+import { GullTags } from "./render/nameTags.js";
 import { Decor } from "./render/decor.js";
 import { WeatherViews } from "./render/weather.js";
 import { SkyShow } from "./render/skyshow.js";
@@ -36,7 +37,8 @@ import { SeasonLook, FallingLeaves } from "./render/seasons.js";
 import { Footprints } from "./render/footprints.js";
 import { SEASONS, WEATHER, seasonOf } from "./world/season.js";
 import { WISH_BY_ID, wishText } from "./world/wishes.js";
-import { newsFor, awayLetter, newsPages } from "./world/news.js";
+import { newsFor, awayLetter, newsPages, newsDay } from "./world/news.js";
+import { lighthouseNote } from "./world/story.js";
 import { dailyKey } from "./world/daily.js";
 import { stampBuyText } from "./ui/gullView.js";
 import { SEARCH_TIP } from "./ui/summonView.js";
@@ -137,7 +139,7 @@ const overlay = document.getElementById("overlay");
 const spendFx = new SiteSpendFx({ camera, overlay, getWorld: () => world, getViews: () => buildingViews });   // 건축에서 금고 돈이 나감: 공사장 위 🪙−n·설계비·품삯 밀림 + 칩에서 날아가는 🪙
 
 // ---------- 월드와 뷰(새 섬 / 불러오기 때 통째로 바꿈)
-let world, view, stream, waterWin, chunks, buildingViews, unitViews, lifeViews, sparkleView, boatViews = null, pierDress = null, fireworks = null, dreams, dreamView, poke, fuss, fussMs = null, worldRoot, waterDirty = false, lastWater = 0;
+let world, view, stream, waterWin, chunks, buildingViews, unitViews, lifeViews, gullTags, sparkleView, boatViews = null, pierDress = null, fireworks = null, dreams, dreamView, poke, fuss, fussMs = null, worldRoot, waterDirty = false, lastWater = 0;
 // 화질(자동·높음·낮음): 해상도·그림자·지형 조각 수. 자동이면 느릴 때 해상도를 낮춤.
 // 효과음(Kenney RPG sounds CC0 + 합성). 화면 중심에서 가까운 일만 들림
 const sfx = new Sfx();
@@ -155,6 +157,7 @@ function hookSounds(w) {
   w.on("buildingProgress", b => sfx.play("hammer", { pos: at(b.door), vol: 0.55, rate: 1.1 }));
   w.on("buildingAdded", b => { if (ready) sfx.play("place", { pos: at(b.door) }); if (b.door) w.grid.markDirty(b.door.x, b.door.z); });   // 문 앞 밟힌 땅 색(groundChunks.js)
   w.on("buildingRemoved", b => { if (b.door) w.grid.markDirty(b.door.x, b.door.z); });
+  w.on("buildingMoved", ({ b, from }) => { sfx.play("place", { pos: at(b.door) }); for (const d of [b.door, from.door]) w.grid.markDirty(d.x, d.z); for (const [x, z] of [...from.cells, ...b.cells]) w.grid.markDirty(x, z); });   // ↔ 옮기기: 문 앞 밟힌 땅 색 · 건물 밑 땅
   w.on("buildingDone", b => { sfx.play("done", { pos: at(b.door), vol: 0.8 }); sfx.chime([659, 784], 0.08, 0.12); });
   w.on("fish", e => { sfx.splash(at(e.u), 0.8); if (e.fish.rarity !== "common" || e.fish.season) sfx.chime([880, 1175], 0.08, 0.15); });
   for (const ev of ["market", "bank", "foodSale", "granary"]) w.on(ev, e => sfx.play("coins", { pos: at(e.u || e.buyer), vol: 0.6 }));
@@ -225,7 +228,8 @@ function mount(w) {
   pierDress?.dispose(); pierDress = new PierDress(worldRoot, world, charPool);    // ⭐ 별마다 부두가 바뀜(매인 배·간판·등불·아치·동상)
   fireworks?.dispose(); fireworks = new Fireworks(worldRoot, { lite: !!quality.cfg.boatLite }); fireworks.onBurst = () => sfx.chime([392, 523], 0.05, 0.05);   // 🎆 ★5가 된 날 밤
   unitViews = new UnitViews(worldRoot, world, charPool); unitViews.setShadowDist(quality.cfg.shadows ? quality.cfg.gullShadowDist : 0);
-  lifeViews = new LifeViews(worldRoot, world, overlay); lifeViews.canTip = u => unitViews.canTip(u);   // 물 줄 때 물방울은 손의 물뿌리개 끝에서
+  lifeViews = new LifeViews(worldRoot, world, overlay); lifeViews.canTip = u => unitViews.canTip(u);
+  gullTags = new GullTags(overlay); lifeViews.tagTop = i => gullTags.topOf(i); lifeViews.tagBlock = (i, x0, y0, x1, y1) => gullTags.block(i, x0, y0, x1, y1);   // 🏷 갈매미 이름표(render/nameTags.js) · 말풍선·🤧은 이름표 위로   // 물 줄 때 물방울은 손의 물뿌리개 끝에서
   sparkleView?.dispose(); sparkleView = new SparkleView(worldRoot);             // ✨ 반짝이(world.sparkles) · 주운 것은 위로 떠오르며 사라짐
   world.on("sparkleGone", s => { if (s.picked) sparkleView?.pop(s.id); });
   storyFx.mount(world, worldRoot);
@@ -246,6 +250,7 @@ function mount(w) {
   world.festKey = festivalKey(new Date());                                      // 계절 축제 열쇠: 진짜 기기 날짜로(설정의 계절 바꿔 보기·시간 배수와 상관없음)
   world.setSeason(seasonNow()); tintGround(); hookSounds(world);
   { const d0 = daylight.now(); if (world.isNight == null) world.isNight = (2 - sunPosition(d0).elev) / 8 > 0.5; world.hour ??= d0.getHours() + d0.getMinutes() / 60; }   // 첫 프레임 전에 밤인지·몇 시인지(tickClock과 같은 규칙): 저녁에 고른 부탁엔 밤 부탁이 낄 수 있음
+  if (!world.units.length) world.greetDay = dailyKey(new Date());               // 갓 만든 섬: 첫 인사는 다음 날부터(첫날 안내를 가리지 않게)
   world.setDay(dailyKey(new Date()));                                           // 오늘의 부탁: 진짜 기기 날짜로(설정의 시간 배수·계절 바꿔 보기와 상관없음). 계절이 정해진 뒤에 고름
   // 알림 줄: 소식지와 같은 문장(news.js) + 알림에만 붙는 덧말. 차례로 보여 주는 알림(앞 알림·버튼 안내를 덮지 않음), 종류 = 색 띠
   // 플레이어 보상(ui/rewardFx.js rewardOf): 띠·큰 카드·+N이 크게 보여 주고 소리도 냄 → 알림 줄에는 안 띄우고 지난 알림에만(같은 소식 두 번 아님). small(세금·숙박비)은 알림 줄도 그대로
@@ -379,8 +384,10 @@ function welcomeBack(w) {
   const wishes = w.wishes.map(x => { const u = w.units.find(o => o.unitId === x.unitId), d = WISH_BY_ID[x.id]; return u && d ? { who: u.name, text: wishText(d, w, u, x) } : null; }).filter(Boolean);
   const letter = awayLetter(r, { post: !!w.postB(), news, wishes }), extra = awayGuestLines(came, left, mail, w.fame.islandName);
   if (extra.length) { letter.lines = letter.lines.filter(l => !/^별일 없이/.test(l)); letter.lines.splice(1, 0, ...extra); }   // 손님 소식이 있으면 「조용했어요」 줄은 뺌
-  return letter;
+  return { ...letter, onClose: greetSoon };                                       // 편지를 닫으면 오늘의 첫 인사
 }
+/** 💛 오늘의 첫 인사(World.greetToday): 실제 날짜마다 한 번, 갈매미가 은행 문 앞으로 와서 작은 물건을 줌. 보상 띠(rewardFx greet)가 알림을 맡음 */
+function greetSoon() { const w = world, hi = ready && w.doorHello?.(); setTimeout(() => { if (ready && world === w) { w.greetToday(dailyKey(new Date())); w.doorGull = null; } }, hi ? 3500 : 600); }   // 기다리던 갈매미가 먼저 한마디(doorHello) → 첫 인사
 const firstLoad = mount(savedWorld || World.create(7, Math.random, { wild: true }));   // 넓은 섬: 자연 + 공식은행 + 다 지은 작은 집 한 채(갈매미 0) → 🥚 소환으로 첫 갈매미(집 한 채에 한 마리)
 const backLetter = savedWorld ? welcomeBack(world) : null;                        // 다 불러온 뒤에 보여 줌
 setInterval(() => { if (ready && !document.hidden) saveNow(); }, 60000);
@@ -389,19 +396,19 @@ addEventListener("pagehide", () => { if (ready) saveNow(); });
 tools = new Tools({ world, scene, camera, dom: renderer.domElement, controls, chunks, buildingViews, onStatus: (t, opt) => hud?.status(t, opt || undefined) });
 const twoFinger = new TwoFinger({ dom: renderer.domElement, camera, controls });   // 두 손가락: 비틀면 돌리기, 벌리면 확대
 viewCam = new ViewCam({ camera, controls, mode: viewPref, portrait }); viewCam.init(); fitView();   // 가까운 비스듬히: 35°·30 m(가로 26 m)·90° 돌리기, 확대 9~55 m
-twoFinger.onTurn = dir => viewCam.turn(dir);                                   // 가까운 비스듬히(둘러보기·건설 모드 같음)에서 두 손가락을 45° 넘게 비틀면 90° 돌리기
+twoFinger.onTurn = dir => { if (viewCam.turn(dir)) hud?.turnFx(dir); };         // 가까운 비스듬히(둘러보기·건설 모드 같음)에서 두 손가락을 45° 넘게 비틀면 90° 돌리기(화면 돌리기 알약의 화살표도 살짝 돎)
 const lockView = () => { tools.viewLock = twoFinger.lock = viewCam.locked; tools.applyControls(); };
 const buildingThumbs = new BuildingThumbs(renderer);                            // 건설 갤러리의 건물 사진
 tools.stream = stream; lockView();                                         // 처음부터 조작 배치 적용(터치: 한 손가락 = 옮기기, 두 손가락 = 돌리기·확대 · 가까운 비스듬히는 왼쪽 끌기도 옮기기)
 hud = new Hud({ tools, world,
   onSave: () => saveNow(false),
-  onLoad: () => { try { const s = localStorage.getItem(SAVE_KEY); if (!s) return hud.status("저장한 섬이 없어요"); mount(World.fromJSON(JSON.parse(s))); hud.status("불러왔어요"); hud.showLetter(welcomeBack(world)); } catch (e) { hud.status("불러오지 못했어요: " + e.message); } },
+  onLoad: () => { try { const s = localStorage.getItem(SAVE_KEY); if (!s) return hud.status("저장한 섬이 없어요"); mount(World.fromJSON(JSON.parse(s))); hud.status("불러왔어요"); const L = welcomeBack(world); hud.showLetter(L); if (!L) greetSoon(); } catch (e) { hud.status("불러오지 못했어요: " + e.message); } },
   onReset: () => { mount(World.create(Math.floor(Math.random() * 1e6), Math.random, { wild: true })); cloud?.markReplace(); saveNow(); hud.setSummon(world); hud.status("새 섬을 만들었어요 · 🥚 소환으로 갈매미를 불러 보세요"); },
 });
 // 건설 모드에 들어가고 나와도 카메라는 그대로(플레이 시점 하나): 조작 배치만 tools.applyControls가 도구에 맞춤. 화면(HUD)은 hud.showMode가 맡음
-hud.onViewTurn = dir => viewCam.turn(dir); hud.thumbs = buildingThumbs;   // ⟲ ⟳ · Z X: 가까운 비스듬히(둘러보기·건설 모드)에서 90°
+hud.onViewTurn = dir => viewCam.turn(dir); hud.thumbs = buildingThumbs;   // 화면 돌리기 알약 · Z X: 가까운 비스듬히(둘러보기·건설 모드)에서 90°
 hud.onCamMode = m => { if (!viewCam.setMode(m)) return viewCam.mode; saveViewPref((k, v) => localStorage.setItem(k, v), m); fitView(); lockView(); hud.setCamMode(m);
-  hud.status(m === "near" ? "시점: 가까운 비스듬히 · ⟲ ⟳(Z·X)로 90°씩 돌려요" : "시점: 자유 회전 · 끌어서 돌리고 기울여요", { kind: "info" }); return m; };
+  hud.status(m === "near" ? "시점: 가까운 비스듬히 · 아래 화면 돌리기 단추나 Z X 키로 90°씩 돌려요" : "시점: 자유 회전 · 끌어서 돌리고 기울여요", { kind: "info" }); return m; };
 hud.setCamMode(viewCam.mode);
 const unitControl = new UnitControl({ dom: renderer.domElement, camera, controls, tools, getWorld: () => world, getUnitViews: () => unitViews,
   onStatus: t => hud.status(t), onFollow: u => { hud.showFollow(u); world.watchId = u ? u.unitId : null; } });
@@ -414,9 +421,10 @@ hud.onGift = (u, id) => world.giveGift(u, id);
 // 도장 가게(오늘의 부탁을 모두 들어주고 받은 도장으로 한정 가구나 귀한 선물 사기)
 hud.onStampBuy = id => { const ok = world.buyStamp(id);   // 산 물건은 보상 카드(stampBuy → rewards)가 크게 보여 줌 · 알림은 지난 알림에만
   if (ok) hud.logNote(stampBuyText(id, ok, josa), "good"); else hud.status(stampBuyText(id, ok, josa)); return ok; };   // 가구·귀한 선물 둘 다(예전엔 가구 표만 찾아 선물을 사면 TypeError)
+// 쓰다듬기는 횟수 제한 없이 짧은 쉬는 시간(bond.js PET_COOL_MS, 실제 시간): 안내 글에도 남은 횟수·초 같은 숫자는 없음(♥ 둘레 동그라미로 보여 줌)
 hud.onPet = u => { const r = world.pet(u); if (r.ok) sfx.chime([880, 1047], 0.06, 0.1);
-  if (r.ok && !r.thanks.length) hud.status(r.left ? `♥ ${josa(u.name, "을", "를")} 쓰다듬었어요. 오늘 ${r.left}번 더 할 수 있어요` : `♥ ${josa(u.name, "을", "를")} 쓰다듬었어요. 오늘은 여기까지예요`);
-  else if (!r.ok) hud.status(r.reason === "cap" ? `${josa(u.name, "은", "는")} 오늘 충분히 쓰다듬어 줬어요. 내일 또 해요` : `지금은 ${josa(u.name, "을", "를")} 쓰다듬을 수 없어요`);
+  if (r.ok && !r.thanks.length) hud.status(r.bond && r.bondLeft === 0 ? `♥ ${josa(u.name, "을", "를")} 쓰다듬었어요. 오늘 정은 가득 들었어요. 그래도 쓰다듬으면 좋아해요` : `♥ ${josa(u.name, "을", "를")} 쓰다듬었어요`);
+  else if (!r.ok) hud.status(r.reason === "cool" ? `${josa(u.name, "은", "는")} 잠깐 쉬는 중이에요. 하트 둘레 동그라미가 다 차면 또 쓰다듬어 줘요` : `지금은 ${josa(u.name, "을", "를")} 쓰다듬을 수 없어요`);
   return r; };
 addEventListener("keydown", e => { if (e.code !== "Space" || e.repeat || e.target?.tagName === "INPUT" || roomView?.isOpen) return; if (tugNow()) e.preventDefault(); });
 // 집 꾸미기(방 화면): 섬 화면 대신 방을 그림. 마을 시간은 계속 흐름
@@ -444,7 +452,7 @@ hud.hasSave = () => { try { return !!localStorage.getItem(SAVE_KEY); } catch { r
 installKeys({ hud, tools, roomView });
 // ☁️ 계정 저장: 💾 저장 앱 맨 위 카드. 받은 계정 섬은 여기서 올림(다녀온 사이 편지는 계정 판마다 한 번만 — cloudSync.awayFor)
 cloud = installCloud({ hud, saveKey: SAVE_KEY, gridW: GRID_W, getWorld: () => world, saveLocal: () => saveNow(), fromJSON: j => World.fromJSON(j),
-  mountPulled: (w, awayBase) => { mount(w); world.savedAt = awayBase; hud.setSummon(world); hud.showLetter(welcomeBack(world)); saveNow(); } });   // 받은 섬을 바로 이 기기에도(savedAt 새로 → 다시 열어도 보상 두 번 없음)
+  mountPulled: (w, awayBase) => { mount(w); world.savedAt = awayBase; hud.setSummon(world); const L = welcomeBack(world); hud.showLetter(L); if (!L) greetSoon(); saveNow(); } });   // 받은 섬을 바로 이 기기에도(savedAt 새로 → 다시 열어도 보상 두 번 없음)
 // 🎟 판(무료·유료)과 ⏩ 배속(유료판 전용, 마을 진행 ×1·×2·×3). 판은 systems/edition.js 한 곳에서만 읽고 씀(지금은 설정에서 고름, 나중엔 계정 값이 우선)
 const edition = createEdition();
 hud.edition = edition; hud.syncEdition();
@@ -454,12 +462,17 @@ hud.onDecorate = b => { unitControl.setFollow(null, true); roomView.open(world, 
 const powerRange = new PowerRange({ scene, camera, controls, getWorld: () => world, card: document.getElementById("houseCard") });   // 풍차 전기 범위 고리(풍차를 누르거나 풍차·가로등 자리를 고를 때)
 // 땅을 한 번 누름: ✨ 반짝이가 있으면 먼저 줍고(손가락 판정 지름 48px 이상 또는 1.2칸 안) 카드는 안 엶. 갈매미를 누른 것은 unitControl이 먼저 받음
 // 건물이면 카드: 집·공사장·밭·의원·잡화점은 hud(bldView.js), 풍차는 powerRange, 전기 없는 가로등·가게는 noPower(열린 카드면 까닭만 덧붙임)
+// 🗼 등대(모델이나 문 앞 🗝 열쇠 표)를 누르면: 왜 꺼져 있고 무엇을 하면 켜지는지 한 줄(world/story.js lighthouseNote), 비밀 수첩이 생긴 뒤면 알림을 눌러 수첩으로
 unitControl.onTapGround = (c, e) => {
   const s = (e && sparkleView?.hit(e.clientX, e.clientY, camera, renderer.domElement)) || world.sparkleNear(c.gx, c.gz);
   if (s && world.pickSparkle(s.id)) { hud.houseCard(null); powerRange.tap(null); noPower.tap(null); return; }   // 빈 땅을 누른 것처럼 열린 카드는 닫음
   const id = world.grid.get(c.x, c.z)?.occupiedId, b = id && world.buildings.get(id), hb = !b && world.harbor?.();
+  if (!b && e && storyFx.hit(e.clientX, e.clientY, renderer.domElement)) {
+    hud.houseCard(null); powerRange.tap(null); noPower.tap(null);
+    const n = lighthouseNote(world.storyOff ? null : world.story, world, newsDay(world.time)); hud.status(n.text, { kind: "info", at: n.app ? { app: n.app } : null }); return;
+  }
   if (hb && (world.modules.some(m => m.id === id && m.defId === "pier") || Math.hypot(c.x - hb.x, c.z - hb.z) <= 1.5)) { hud.guestCard(null); powerRange.tap(null); noPower.tap(null); return; }   // ⛵ 부두(지형지물 부두나 손님이 내리는 바닷가)를 누르면 부두 카드
-  hud.houseCard(b || null); powerRange.tap(b || null, tools.ray.ray, c); noPower.tap(powerRange.sel ? null : b || null); };
+  hud.houseCard(b || null); powerRange.tap(b || null, tools.ray.ray, c); if (powerRange.sel) hud.moveBtnFor(powerRange.sel); noPower.tap(powerRange.sel ? null : b || null); };   // 풍차 카드에도 ↔ 옮기기
 const noPower = new NoPowerBadges({ camera, overlay, getWorld: () => world, getViews: () => buildingViews, card: document.getElementById("houseCard") });   // 전기 범위 밖 가로등·등불 건물 위 「전기 없음」 말풍선
 // 첫 탭 규칙(갈매미·땅보다 먼저): 💤 꿈방울을 누르면 터뜨려 잠꼬대 → ✨ 반짝이를 누르면 줍기. 아니면 unitControl이 하던 대로(갈매미 따라가기·땅 누르기)
 unitControl.onTapFirst = e => {
@@ -520,7 +533,7 @@ Promise.all([assetsLoad, charPool.ready]).then(() => {
   if (world.renamed?.length) hud.status(`🏷 갈매미들이 이름을 갖게 됐어요. ${world.renamed.map(r => `${josa(r.form, "은", "는")} ${r.to}`).join(", ")}. 카드에서 이름을 누르면 바꿀 수 있어요`, { kind: "good", queue: true, full: true });
   if (loadProgress.failed) hud.status(`모델 ${loadProgress.failed}개를 못 불러와 임시 모양으로 보여요`, { kind: "warn", queue: true, full: true });
   else if (loadProgress.done < loadProgress.total) hud.status("아직 그림을 받고 있어요. 받는 대로 바뀌어요", { queue: true, full: true });
-  hud.showLetter(backLetter);
+  hud.showLetter(backLetter); if (!backLetter && resumed) greetSoon();          // 편지가 없으면 바로 오늘의 첫 인사(편지가 있으면 닫은 뒤)
   cloud.start();                                   // 계정 확인(같은 출처 /village3d/에서만 · 아니면 요청 없이 꺼짐)
   hud.coach.start({ fresh: !resumed });           // 처음 안내 3단계(새 섬일 때 · 편지·처음 알림이 지나간 뒤 말풍선이 뜸)
   loadingEl.classList.add("done"); setTimeout(() => { loadingEl.hidden = true; }, 450);
@@ -581,6 +594,7 @@ function frame() {
 let fastDays = 0, fastPrevH = -1;                                              // '빠르게(1분=1시간)'는 날짜가 오늘에 고정된 채 시각만 돌아서, 자정을 넘길 때마다 하루씩 더한 시계를 숙박 키에 넘김
 function tickClock() {
   world.isNight = (daylight.night ?? 0) > 0.5;                                 // 밤(해가 진 뒤): 잠은 기력으로(chrono.js) — 밤엔 아침형이, 낮엔 야행성이 피로가 1.5배로 쌓임
+  if (world.isNight && ready) hud?.coach?.night(world);                        // 첫 밤 안내(목수가 있고 풍차가 없을 때 한 번, coach.js)
   if (daylight.time) {
     const t = daylight.time, h = t.getHours() + t.getMinutes() / 60, fast = daylight.mode === "fast";
     if (fast && fastPrevH >= 0 && h < fastPrevH - 12) fastDays++; fastPrevH = fast ? h : -1;
@@ -614,7 +628,7 @@ function frameBody() {
   tickClock();
   weatherViews.update(dt, world.weather.kind, controls.target); sfx.ambience(world.weather.kind, dt);
   seasonLook.update(dt, world.season, world.weather.kind, world.snow); footprints.update(dt, world); leaves.update(dt, world.season, world.weather.kind, controls.target);
-  if (now - lastSeason > 1000) { lastSeason = now; world.setSeason(seasonNow()); world.festKey = festivalKey(new Date()); world.setDay(dailyKey(new Date()));
+  if (now - lastSeason > 1000) { lastSeason = now; world.setSeason(seasonNow()); world.festKey = festivalKey(new Date()); if (world.setDay(dailyKey(new Date())) && ready) greetSoon();   // 켜 둔 채 날짜가 바뀌어도 첫 인사
     world.boatClock = clockOf(new Date()); world.boatHold = !!hud.coach?.step; }   // ⛵ 배 시계: 진짜 기기 날짜·시각(시간 배수·계절 바꿔 보기와 상관없음) · 처음 안내 중엔 첫 배를 미룸
   followSun();                                                                  // 해(달) 방향은 시간대에 따라, 그림자 범위는 보는 곳을 따라
   if (now - lastToon > 700) { toon.sweep(); lastToon = now; }   // 새로 생긴 모델도 툰으로
@@ -623,6 +637,7 @@ function frameBody() {
   buildingViews.updateConstruction(dt, controls.target);
   tickFountains(dt, renderer.domElement.height);                                 // 분수 물·물방울 시간(셰이더가 움직임) · 물방울 크기는 그리는 화면 높이로
   evolveFx.update(world, dt);
+  gullTags.update(dt, world, unitViews, camera, innerWidth, innerHeight, { mode: hud.uiPrefs?.tags, build: tools.mode !== "view", follow: unitControl.follow, form: document.documentElement.dataset.form, night: (daylight.night ?? 0) > 0.5 });   // 말풍선보다 먼저(말풍선이 이름표 위로)
   lifeViews.update(dt, camera, innerWidth, innerHeight);
   sparkleView.update(dt, world, camera, innerHeight);
   boatViews.update(dt, camera, innerWidth, innerHeight);                         // ⛵ 손님·배·부두 배지
@@ -638,6 +653,7 @@ function frameBody() {
   minimap.update(dt); tools.tick();                  // 십자선 모드: 화면 가운데 칸
   const lim = SOFT - GRID_W; controls.target.x = THREE.MathUtils.clamp(controls.target.x, -lim, lim); controls.target.z = THREE.MathUtils.clamp(controls.target.z, -lim, lim);   // 섬 밖 바다로도 감(끝없는 세계). 아주 먼 곳(소프트 한계)만 막음
   controls.update(); viewCam.tick(now);   // 가까운 비스듬히: 90° 방향·거리별 각도 지킴(건설 모드도 같음)
+  hud.setHeading(viewCam.orbit().yaw);    // 화면 돌리기 알약의 나침반(바뀔 때만 DOM을 고침)
   keepCameraAboveGround();
   buildingViews.updateBadges(camera, innerWidth, innerHeight); noPower.update(innerWidth, innerHeight); spendFx.update(innerWidth, innerHeight);
   if (now - lastHud > 200) { const hb = showOverviewBtn({ len: camera.position.distanceTo(controls.target), following: !!unitControl.follow, portrait: portrait(), homeLen: viewHomeLen(viewCam.mode, portrait()), mode: tools.mode, inRoom: roomView.isOpen, away: Math.hypot(controls.target.x - HOME_TARGET.x, controls.target.z - HOME_TARGET.z) }); if (homeBtn.hidden === hb) homeBtn.hidden = !hb; }

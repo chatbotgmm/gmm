@@ -1,7 +1,7 @@
 // 오늘의 부탁(순수 계산: 화면·기기 시계를 모름).
 // 실제 날짜 열쇠 "YYYY-MM-DD"(화면이 기기 날짜로 넣어 줌)마다 부탁 DAILY_COUNT개를 고름. 고르는 난수는 날짜 열쇠로만 만듦(월드 난수를 쓰지 않음).
 // 부탁은 내가 직접 할 수 있는 일만: 월드가 알리는 일(emit)을 세어서 나아감. 이 마을에서 아직 할 수 없는 부탁(ok가 false)은 고르지 않음.
-// 모두 들어주면 도장 하나(world.stamps) → 도장 가게에서 한정 가구(STAMP_SHOP)나 귀한 선물(STAMP_GIFTS)로 바꿈. 날짜가 바뀌면 새 부탁으로(못 끝낸 부탁은 사라짐).
+// 모두 들어주면 도장 하나(world.stamps)와 금고에 🪙STAMP_COINS → 도장 가게에서 한정 가구(STAMP_SHOP)나 귀한 선물(STAMP_GIFTS)로 바꿈. 날짜가 바뀌면 새 부탁으로(못 끝낸 부탁은 사라짐).
 import { BUILDINGS, FISH, ITEMS, UNITS } from "../data/catalog.js";
 import { seededRandom } from "../util.js";
 import { PAVED } from "./roads.js";
@@ -10,6 +10,7 @@ import { rankNeed } from "./rank.js";
 import { available } from "./furniture.js";
 
 export const DAILY_COUNT = 3;            // 하루에 고르는 부탁 수
+export const STAMP_COINS = 20;           // 도장을 받을 때 금고에 함께 들어오는 동전(World.vaultBonus — 금고가 말라도 손쓸 길)
 
 /** 손으로 놓을 가구가 있는 다 지은 집이 있나(그 집 창고 또는 마을 가방) — 없으면 「가구 놓기」 부탁은 못 들어주니 고르지 않음(편의성 점검 10번) */
 const furniReady = w => [...w.buildings.values()].some(b => BUILDINGS[b.defId].house && w.isDone(b) && Object.keys(available(w, b)).length > 0);
@@ -33,7 +34,7 @@ export const DAILY_POOL = [
   { id: "furniture", icon: "🛋", need: 1, text: () => "아무 집에나 가구 하나 놓기",
     ok: furniReady, hit: (ev, e) => ev === "furniture" && e?.kind === "place" ? 1 : 0 },
   { id: "summon", icon: "🥚", need: 1, text: () => "새 갈매미 한 마리 부르기",
-    ok: w => w.units.length < Math.min(4, UNITS.length) && (w.summonInfo?.().can ?? true), hit: ev => ev === "unitAdded" ? 1 : 0 },
+    ok: w => w.units.length > 0 && w.units.length < Math.min(4, UNITS.length) && (w.summonInfo?.().can ?? true), hit: ev => ev === "unitAdded" ? 1 : 0 },   // 갈매미가 없는 새 섬은 고르지 않음: 첫 갈매미는 처음 안내에서 부르니 저절로 끝나 버림
   { id: "seasonFish", icon: "🎣", need: 1, group: "fish", text: w => `제철 물고기 한 마리 낚기(${seasonFish(w).map(f => f.name).join("·")})`,
     ok: w => canFish(w) && seasonFish(w).length > 0, hit: (ev, e) => ev === "fish" && e?.fish?.season ? 1 : 0 },
   { id: "fish3", icon: "🐟", need: 3, group: "fish", text: () => "물고기 3마리 낚기",
@@ -42,10 +43,13 @@ export const DAILY_POOL = [
     ok: canFish, hit: ev => ev === "tug" ? 1 : 0 },
   // 🌙 밤 부탁: 부탁을 고르는 때가 저녁 밤(기기 시계, 해가 진 뒤 ~ 자정)일 때만 고름 → 저녁에 켠 사람에게만(그날 밤이 자정까지 남아 있음).
   //  자정~새벽은 고르지 않음: 자정에 날짜가 바뀌며 고른 부탁이 그날 낮까지 남아, 낮에만 하는 사람의 도장을 막지 않게(hour를 모르면 밤만 봄)
-  { id: "nightSparkle", icon: "🌙", need: 2, text: () => "밤에 가로등 둘레에서 반짝이 2개 줍기",
+  //  밤 반짝이는 한 번에 1개(sparkles.js SPARKLE_NIGHT_MAX)라 1개 줍기(예전 2개: 다음 회차 300초를 기다려야 해서 줄임)
+  { id: "nightSparkle", icon: "🌙", need: 1, text: () => "밤에 가로등 둘레에서 반짝이 줍기",
     ok: w => w.isNight === true && !(Number.isFinite(w.hour) && w.hour < 12), hit: (ev, e) => ev === "sparkle" && e?.item?.sparkleTime === "night" ? 1 : 0 },
 ];
 const DAILY_BY_ID = Object.fromEntries(DAILY_POOL.map(d => [d.id, d]));
+/** 부탁 id → 묶음(같은 묶음은 하루에 하나만 — World.topUpDaily가 덧붙일 때도) */
+export const DAILY_GROUP = Object.fromEntries(DAILY_POOL.filter(d => d.group).map(d => [d.id, d.group]));
 
 // 도장 가게: 도장으로만 바꾸는 한정 가구(ITEMS의 stamp = 도장 값). 사면 내 가방(world.items)으로 → 🏠 집 꾸미기에서 아무 집에나 놓음
 export const STAMP_SHOP = ITEMS.filter(i => i.stamp > 0);
@@ -62,11 +66,11 @@ export function hashText(s) { let h = 0x811c9dc5; for (const ch of String(s)) { 
 
 /** 그날의 부탁을 고름: 날짜 열쇠로 목록을 섞고, 지금 할 수 있는 것을 앞에서부터(같은 묶음은 하나만) DAILY_COUNT개.
  *  돌려주는 값: { key, reqs: [{ id, icon, text, need, have }], stamped: 도장을 받았는가 } (할 수 있는 게 모자라면 그만큼만) */
-export function rollDaily(key, w) {
+export function rollDaily(key, w, count = DAILY_COUNT) {
   const rnd = seededRandom(hashText(key)), list = [...DAILY_POOL], reqs = [], groups = new Set();
   for (let i = list.length - 1; i > 0; i--) { const k = Math.floor(rnd() * (i + 1)); [list[i], list[k]] = [list[k], list[i]]; }
   for (const d of list) {
-    if (reqs.length >= DAILY_COUNT) break;
+    if (reqs.length >= count) break;
     if ((d.group && groups.has(d.group)) || !d.ok(w)) continue;
     if (d.group) groups.add(d.group);
     reqs.push({ id: d.id, icon: d.icon, text: d.text(w), need: d.need, have: 0 });
@@ -90,7 +94,9 @@ export const dailyAllDone = daily => !!daily && daily.reqs.length > 0 && daily.r
 export function dailyFromSave(j) {
   if (!j || typeof j.key !== "string" || !Array.isArray(j.reqs)) return null;
   const reqs = j.reqs.filter(r => r && DAILY_BY_ID[r.id] && typeof r.text === "string").slice(0, DAILY_COUNT).map(r => { const d = DAILY_BY_ID[r.id];
-    return { id: d.id, icon: d.icon, text: r.text, need: d.need, have: Math.max(0, Math.min(d.need, r.have | 0)) }; });
+    // 저장 뒤 need가 바뀐 부탁(밤 반짝이 2 → 1): 글이 마을과 상관없으면(text 인자 없음) 지금 글로 · 저장 때 못 채운 것은 한 칸 남김 → 다음 줍기에 끝나며 도장이 평소처럼
+    const was = r.have | 0, changed = (r.need | 0) > 0 && (r.need | 0) !== d.need; let have = Math.max(0, Math.min(d.need, was)); if (changed && r.need > was && have >= d.need) have = d.need - 1;
+    return { id: d.id, icon: d.icon, text: changed && d.text.length === 0 ? d.text() : r.text, need: d.need, have }; });
   return { key: j.key, reqs, stamped: !!j.stamped };
 }
 /** 저장에서 읽은 도장 가게에서 산 것(예전 저장엔 없음 → 빈 것): { 물건 id: 산 개수 } */

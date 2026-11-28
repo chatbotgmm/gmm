@@ -3,8 +3,6 @@ import { GROUND_TYPES, UnitState } from "../data/types.js";
 import { GROUND_STYLE, BUILDINGS, JOBS, RARITY, FISH, ITEMS, UNITS, FURNITURE } from "../data/catalog.js";
 import * as J from "../world/jobs.js";
 import * as M from "../units/mind.js";
-import { chronoLabel, chronoNote } from "../units/chrono.js";
-import { TRIBES } from "../data/catalog.js";
 import * as E from "../world/economy.js";
 import { QUALITY, ORDER, QUALITY_NOTE } from "../render/quality.js";
 import { starsText, starNeedText } from "../world/fame.js";
@@ -17,21 +15,22 @@ import { residentsText, residentsOf } from "../world/homes.js";
 import { DONATE_KINDS, DONATE_GIFTS, donatedCount } from "../world/aquarium.js";
 import { MEDALS, MEDAL_GIFTS, fishMedal, medalLine } from "../world/medals.js";
 import { newsDay } from "../world/news.js";
-import { BOND_STAGES, bondStage, bondHearts, GIFT_CAT_NAME, giftDef, petsLeft, PET_DAILY } from "../world/bond.js";
+import { GIFT_CAT_NAME, giftDef } from "../world/bond.js";
 import { stashTotals } from "../world/belongings.js";
 import { SKY_EVENTS } from "../world/skywatch.js";
 import { DAILY_COUNT } from "../world/daily.js";
 import { CoachMarks } from "./coach.js";
 import { josa } from "../util.js";
-import { moreBox, vaultChipOf, townChipOf, tempChipOf } from "./hudParts.js";
+import { moreBox, vaultChipOf, townChipOf, tempChipOf, hungerCall, HUNGER_CHIP } from "./hudParts.js";
 import { makeSpendSum, chipSpendText, countAt, VF_SUM_MS, VF_COUNT_MS, VF_FLASH_MS } from "./vaultFx.js";
 import { bankAppHtml, printAsk, printPick } from "./monView.js";
-import { VIEW, setAdv, moodFace } from "./viewPrefs.js";
+import { VIEW, setAdv } from "./viewPrefs.js";
 import { appsVisible } from "./appUnlock.js";
 import { planInfo, bridgeInfo, planHtml, cardMeta } from "./buildView.js";
 import { summonHtml, summonButton } from "./summonView.js";
 import { bldKindOf, siteCardOf, fieldCardOf, clinicCardOf, shopCardOf, shopTabDefault } from "./bldView.js";
-import { stateLabelOf, gullFlags, bodyTempOf, gullChips, gullMoreHtml, giftPickHtml, stampShopHtml, stampShopKey, stampBadge, formLineOf, evoBoxHtml, FORM_ICONS } from "./gullView.js";
+import { TAG_MODE_DEFAULT, tagMode } from "./nameTagRules.js";
+import { stateLabelOf, giftPickHtml, giftSwaps, GIFT_IN_MIN, stampShopHtml, stampShopKey, stampBadge, FORM_ICONS, petButtonOf, gullCardOf, gullMiniLine, gullDetailParts } from "./gullView.js";
 import { mountUpgrade, hideUpgrade } from "./upgradeView.js";
 import { townAppHtml, marketAppHtml, priceCellHtml, dailyHead, wishListHtml, decorHeadHtml, relHeadHtml, relLegendHtml, dexCounts, dexHeadHtml, newsAppHtml, toastHtml } from "./appViews.js";
 import { readGridPref, saveGridPref } from "./gridView.js";
@@ -41,6 +40,8 @@ import { storyAppHtml, storyBadge } from "./storyView.js";
 import { STORY_LETTER } from "../data/story.js";
 import { cardSide } from "../systems/buildSpot.js";
 import { NATURE_GROUPS, natureToolsFor, natureCard, natureAction, moveInfo, moveHtml } from "./natureView.js";
+import { relocInfo, relocHtml } from "./moveView.js";
+import { camTurnSvg, compassSvg, objTurnSvg, northDeg, northLabel, rotChanged } from "./rotIcons.js";
 
 /** ⏩ 배속 설명은 여기 한 곳에만 둠(설정의 배속 줄 · 도움말 #speedHelp) */
 export const SPEED_NOTE = "갈매미 걸음과 일, 공사, 밭 일이 빨라져요. 해와 날짜는 실제 시각을 따라요.";
@@ -57,7 +58,7 @@ const hudFormNow = (k = 1) => { const w = innerWidth / k, h = innerHeight / k; r
 // ---- 화면 맞춤 설정: 이 기기(브라우저)에만 기억하고 섬 저장과는 다른 칸에 둠. 배율은 galmaemiman-uiscale(%), 나머지는 galmaemiman-uiprefs
 const UI_SCALE_KEY = "galmaemiman-uiscale", UI_PREFS_KEY = "galmaemiman-uiprefs";
 const UI_SCALE_RANGE = [75, 150, 130];                                           // 가장 작게 · 가장 크게 · 터치 화면에서 가장 크게(%)
-const UI_PREFS_DEFAULT = { keyhint: "auto", hand: "right", motion: "auto", vibe: "on", adv: "off" };   // adv: 🔧 자세히 보기(관리자) off|on — 중앙은행 창구·세금·물가·숫자   // 키 힌트 auto|on|off · 손 right|left · 움직임 auto(기기 설정)|reduce|full · 진동 on|off
+const UI_PREFS_DEFAULT = { keyhint: "auto", hand: "right", motion: "auto", vibe: "on", adv: "off", tags: TAG_MODE_DEFAULT };   // tags: 🏷 갈매미 이름표 near(가까이 볼 때)|always|off (ui/nameTagRules.js)   // adv: 🔧 자세히 보기(관리자) off|on — 중앙은행 창구·세금·물가·숫자   // 키 힌트 auto|on|off · 손 right|left · 움직임 auto(기기 설정)|reduce|full · 진동 on|off
 const uiCoarse = () => matchMedia("(pointer: coarse)").matches;
 // 작은 화면은 덜 키움: 배율로 나눈 짧은 변이 300px 밑으로 가면 칩·카드·미니맵이 서로 덮음(320px 폭 130% = 246px) → 390px는 130%, 360px는 120%, 330px 미만은 100%까지
 const uiScaleMax = () => { const lim = Math.floor(Math.min(innerWidth, innerHeight) / 15) * 5; return Math.min(uiCoarse() ? UI_SCALE_RANGE[2] : UI_SCALE_RANGE[1], lim < 110 ? 100 : lim); };
@@ -84,7 +85,7 @@ export class Hud {
     this.initUiPrefs();
     this.coach = new CoachMarks(this);                                               // 처음 안내(3단계 말풍선 · 처음 여는 앱 안내)
     // 도구 버튼: [아이콘, 이름, 휴대폰용 짧은 이름]. 건설 모드에서만 보이고, 맨 앞 ✓ 완료(view)를 누르면 평소 화면으로
-    const modes = [["view", "✓", "완료", "완료"], ["paint", "🖌", "바닥 칠하기", "칠하기"], ["height", "⛰", "높이", "높이"], ["build", "🏠", "건물 짓기", "짓기"], ["demolish", "🧹", "철거", "철거"], ["nature", "🌳", "자연·지형", "자연"]];
+    const modes = [["view", "✓", "완료", "완료"], ["paint", "🖌", "바닥 칠하기", "칠하기"], ["height", "⛰", "높이", "높이"], ["build", "🏠", "건물 짓기", "짓기"], ["demolish", "🧹", "철거", "철거"], ["nature", "🌳", "자연·지형", "자연"], ["move", "↔", "건물 옮기기", "옮기기"]];
     this.modeBtns = modes.map(([m, icon, label, short]) => { const b = this.toolBtn(m === "view" ? "done" : "", icon, label, short); b.dataset.mode = m; bar.appendChild(b);
       b.onclick = () => tools.setMode(m, m === "paint" ? (this.lastPaint || GROUND_TYPES[1]) : m === "build" ? (this.lastBuild || "house") : m === "height" ? (this.lastHeight || "raise") : m === "nature" ? (this.lastNature || "auto") : null); return b; });
     this.modeBtns[0].setAttribute("aria-label", "완료 — 건설 모드 끝내기");
@@ -95,7 +96,7 @@ export class Hud {
     // 한 줄 건물 갤러리: 마우스 휠(세로)을 옆으로 밀기로 — 옆으로 넘칠 때만, 아래위로 넘치는 트레이(가로 폰 세로 열)는 그대로
     sub.addEventListener("wheel", e => { if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || sub.scrollWidth <= sub.clientWidth + 1 || sub.scrollHeight > sub.clientHeight + 1) return;
       sub.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 32 : 1); e.preventDefault(); }, { passive: false });
-    // ---- 보조 줄(#ebar): 분류 칩(건물 짓기) · 철거 안내 · 보조 버튼(✋ 화면 이동 · ↶ ↷ · 🎯 십자선 · ⟲ ⟳ 화면 돌리기). 한 번만 만들고 도구에 따라 보이기만 바꿈
+    // ---- 보조 줄(#ebar): 분류 칩(건물 짓기) · 철거 안내 · 보조 버튼(✋ 화면 이동 · ↶ ↷ · 🎯 십자선 · 화면 돌리기 알약). 한 번만 만들고 도구에 따라 보이기만 바꿈
     const ebar = document.getElementById("ebar"), aux = el("div", "eaux");
     const auxBtn = (id, icon, label, tip) => { const b = el("button", "abtn", icon); if (id) b.id = id; b.setAttribute("aria-label", label); b.dataset.tip = tip; aux.appendChild(b); return b; };
     this.buildCat = "all"; this.ecats = el("div", "ecats"); this.ecats.setAttribute("role", "group"); this.ecats.setAttribute("aria-label", "건물 분류");
@@ -114,28 +115,33 @@ export class Hud {
     // ▦ 격자: 건설 모드 땅 위 칸 경계선 켜기·끄기(G). 처음엔 켜짐, 고른 것은 기억(main.js가 gridOn을 읽어 땅 셰이더 세기만 바꿈)
     this.gridOn = readGridPref(k => localStorage.getItem(k));
     this.gridBtn = auxBtn("gridBtn", "▦", "격자 보기", "칸 경계 격자선 켜기·끄기"); this.gridBtn.classList.add("grid");
-    // 세로 폰: 보조 줄에 44px 칸 일곱 개(✋ ↶ ↷ 🎯 ▦ ⟲ ⟳)가 안 들어가(320px에서 ✋가 잘림) 같은 단추를 위 칩 줄(지도 옆)에 둠 — 어느 쪽이 보일지는 CSS(data-form)
+    // 세로 폰: 보조 줄에 44px 칸 일곱 개(✋ ↶ ↷ 🎯 ▦ + 화면 돌리기 두 칸)가 안 들어가(320px에서 ✋가 잘림) 같은 단추를 위 칩 줄(지도 옆)에 둠 — 어느 쪽이 보일지는 CSS(data-form)
     this.gridChip = el("button", "", "▦"); this.gridChip.id = "gridChip"; this.gridChip.setAttribute("aria-label", "격자 보기"); this.gridChip.dataset.tip = "칸 경계 격자선 켜기·끄기 (G)"; this.gridChip.hidden = true;
     document.getElementById("mapBtn")?.before(this.gridChip);
     const gridSync = () => { for (const b of [this.gridBtn, this.gridChip]) { b.classList.toggle("on", this.gridOn); b.setAttribute("aria-pressed", String(this.gridOn)); } };
     this.gridBtn.onclick = this.gridChip.onclick = () => { this.gridOn = !this.gridOn; gridSync(); saveGridPref((k, v) => localStorage.setItem(k, v), this.gridOn); };
     gridSync();
-    // ⟲ ⟳: 건설 모드에서도 둘러보기와 같은 시점 — 가까운 비스듬히면 이 버튼(Z · X)으로 90°씩 돌려 봄(자유 회전이면 숨김: 오른쪽 끌기·두 손가락으로 돌림)
-    this.viewBtns = [auxBtn("viewL", "⟲", "화면을 왼쪽으로 90° 돌리기", "화면을 왼쪽으로 90° 돌려요"), auxBtn("viewR", "⟳", "화면을 오른쪽으로 90° 돌리기", "화면을 오른쪽으로 90° 돌려요")];
-    this.viewBtns[0].onclick = () => this.onViewTurn?.(-1); this.viewBtns[1].onclick = () => this.onViewTurn?.(1);
-    // 둘러보기의 ⟲ ⟳(가까운 비스듬히 시점일 때만): 아래 🔨·📱 줄 가운데 — 건설 모드의 것과 같은 onViewTurn(Z · X), 같은 카메라
-    this.turnBox = el("div", ""); this.turnBox.id = "turnBox"; this.turnBox.hidden = true; this.turnBox.setAttribute("role", "group"); this.turnBox.setAttribute("aria-label", "화면 돌리기");
-    for (const [id, icon, dir, side] of [["turnL", "⟲", -1, "왼쪽"], ["turnR", "⟳", 1, "오른쪽"]]) {
-      const b = el("button", "", icon); b.id = id; b.setAttribute("aria-label", `화면을 ${side}으로 90° 돌리기`); b.dataset.tip = `화면을 ${side}으로 90° 돌려요 · 두 손가락으로 비틀어도 돼요`; b.onclick = () => this.onViewTurn?.(dir); this.turnBox.appendChild(b); }
-    document.body.appendChild(this.turnBox); this.camMode = "near";
+    // 화면 돌리기 알약(카메라): [왼쪽 | 나침반 | 오른쪽] 한 덩어리. 땅 위로 도는 화살표 + 빨간 끝이 북쪽인 나침반 — 건물 돌리기(주황 고리, 확인 카드)와 모양·색이 다름.
+    //  둘러보기는 아래 🔨·📱 줄 가운데(#turnBox), 건설 모드는 보조 줄 오른쪽 끝(#viewPill). 둘 다 가까운 비스듬히일 때만(자유 회전이면 숨김: 끌기·두 손가락으로 돌림). 같은 onViewTurn(Z · X)
+    const camPill = (pillId, [lId, rId], half) => {
+      const g = el("div", "camPill"); g.id = pillId; g.hidden = true; g.setAttribute("role", "group"); g.setAttribute("aria-label", "화면 돌리기");
+      const mk = (id, dir, side) => { const b = el("button", half); b.id = id; b.dataset.dir = dir; b.innerHTML = camTurnSvg(dir); b.setAttribute("aria-label", `화면을 ${side}으로 90° 돌리기`);
+        b.dataset.tip = `화면을 ${side}으로 90° 돌려요. 두 손가락으로 비틀어도 돼요`; b.onclick = () => { this.turnFx(dir); this.onViewTurn?.(dir); }; return b; };
+      const c = el("span", "cpCompass"); c.setAttribute("role", "img"); c.setAttribute("aria-label", northLabel(0)); c.dataset.tip = "나침반: 빨간 끝이 북쪽, 지도의 위쪽이에요"; c.innerHTML = compassSvg();
+      g.append(mk(lId, -1, "왼쪽"), c, mk(rId, 1, "오른쪽")); return g;
+    };
+    this.viewPill = camPill("viewPill", ["viewL", "viewR"], "abtn cpHalf"); aux.appendChild(this.viewPill);
+    this.turnBox = camPill("turnBox", ["turnL", "turnR"], "cpHalf"); document.body.appendChild(this.turnBox); this.camMode = "near";
+    this.camPills = [this.viewPill, this.turnBox]; this.compasses = this.camPills.map(g => g.querySelector(".cpCompass"));
     document.getElementById("segCam")?.addEventListener("click", e => { const b = e.target.closest?.("button[data-v]"); if (b) this.setCamMode(this.onCamMode?.(b.dataset.v) ?? b.dataset.v); });
     ebar.append(this.ecats, this.ehint, aux);
     tools.onMode = (m, arg) => this.showMode(m, arg);
-    // 건물 자리를 정하면 🔨 건설 / ↻ 돌리기 / ✕ 취소 막대(지을 수 없는 자리면 건설 버튼 꺼짐)
+    // 건물 자리를 정하면 🔨 건설 / 돌리기 / ✕ 취소 막대(지을 수 없는 자리면 건설 버튼 꺼짐)
     const cf = document.getElementById("confirm"), cfBuild = document.getElementById("cfBuild");
     tools.onPlan = (on, ok, plan) => {
-      cf.hidden = !on; cfBuild.disabled = !ok;                                       // 자리: CSS(--dock-b, 세로 폰은 아래 도구 막대 바로 위)
+      const live = !cf.hidden && on; cf.hidden = !on; cfBuild.disabled = !ok;        // 자리: CSS(--dock-b, 세로 폰은 아래 도구 막대 바로 위)
       this.planNow = on ? plan || null : null; this.drawPlan();                      // 설계비·금고·재료 요약(금고가 바뀌면 update가 다시 셈)
+      if (rotChanged(live, this.rotSeen, tools.rot)) this.rotFx(); this.rotSeen = tools.rot;   // 단추 · R 키로 돌렸으면 고리가 한 번 휙
       queueMicrotask(() => this.placeConfirm());                                    // 고스트를 다 옮긴 뒤(refresh가 끝난 뒤) 카드 자리를 봄
     };
     // 못 짓는 자리를 눌렀는데 옆에도 빈 자리가 없음: 까닭을 주황 알림으로 + 확인 카드를 한 번 흔듦(그냥 날아가지 않게 · 편의성 점검 4번)
@@ -144,7 +150,9 @@ export class Hud {
     const cfInfo = document.getElementById("cfInfo");                                // 휴대폰: 둘째 줄(재료·짓는 이)은 한 줄로 줄여 두고 누르면 펼침
     cfInfo.onclick = () => { const open = cfInfo.dataset.open !== "1"; cfInfo.dataset.open = open ? "1" : "0"; cfInfo.setAttribute("aria-expanded", String(open)); };
     cfInfo.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); cfInfo.onclick(); } };
-    document.getElementById("cfRot").onclick = () => tools.rotate();
+    // 건물 돌리기: 주황 고리 + 작은 집. 누를 때마다(R 키도) 시계 방향 90°, 고리가 한 번 휙 돎(rotFx)
+    this.cfRot = document.getElementById("cfRot"); this.cfRot.classList.add("rotObj"); this.cfRot.innerHTML = `${objTurnSvg()}<span class="rl">돌리기</span>`;
+    this.cfRot.setAttribute("aria-label", "건물 방향 돌리기"); this.cfRot.dataset.tip = "건물을 시계 방향으로 90° 돌려요"; this.cfRot.onclick = () => tools.rotate();
     document.getElementById("cfCancel").onclick = () => tools.clearPlan();
     tools.onBrush = n => this.brushBtns?.forEach(b => b.classList.toggle("on", +b.dataset.brush === n));
     this.instantBuild = false;
@@ -162,8 +170,10 @@ export class Hud {
     this.tugBtn = document.getElementById("tugBtn"); this.tugBtn.onclick = () => this.onTug?.();   // 찌 당기기(따라가는 갈매미에게 입질이 왔을 때만 보임)
     // 선물·쓰다듬기: 버튼은 카드의 행동 줄에(뼈대를 한 번만 만드니 누르는 중에 사라지지 않음), 선물 고르는 판만 카드 위에 뜸
     this.bondBar = document.getElementById("bondBar"); this.giftPick = document.getElementById("giftPick"); this.giftBtn = document.getElementById("giftBtn"); this.petBtn = document.getElementById("petBtn");
-    this.giftBtn.onclick = () => { this.giftPick.hidden = !this.giftPick.hidden; if (!this.giftPick.hidden) { this.drawGifts(); this.coach?.moment("gift"); } };
-    this.petBtn.onclick = () => { if (!this.follow) return; this.onPet?.(this.follow); this.showBond(this.follow); };   // 남은 횟수는 바로 고침(글자판은 1초에 5번만 그림)
+    this.giftBtn.onclick = () => { this.giftPick.hidden = !this.giftPick.hidden; if (!this.giftPick.hidden) { this.drawGifts(); this.placeGift(); this.coach?.moment("gift"); } this.showBond(this.follow); };
+    this.petBtn.onclick = () => { if (!this.follow) return; this.onPet?.(this.follow); this.showBond(this.follow); };   // 쉬는 동그라미는 바로 고침(글자판은 1초에 5번만 그림) · 쉬는 동안 눌러도 안내 한 줄(aria-disabled, 꺼 두지 않음)
+    this.petRing = this.petBtn.querySelector(".pet-ring"); this.petText = this.petBtn.querySelector(".pet-t");
+    this.petRing?.addEventListener("animationend", () => this.petBtn.classList.remove("pop"));
     this.buildInfoCard();
     this.giftPick.onclick = e => { const b = e.target.closest?.("[data-gift]"), u = this.follow; if (!b || !u) return; this.onGift?.(u, b.dataset.gift); this.drawGifts(); };
     const zb = document.getElementById("zones"); zb.onclick = () => { zb.classList.toggle("off"); const on = !zb.classList.contains("off"); zb.setAttribute("aria-pressed", String(on)); this.onZones?.(on); };
@@ -176,6 +186,7 @@ export class Hud {
       if (!await this.confirm({ title: "🏝 새 섬을 만들까요?", body: "지금 섬과 갈매미들은 사라져요. 되돌릴 수 없어요.", ok: "새 섬 만들기", danger: true })) return;
       onReset(); this.closePhone(); };
     this.list = document.getElementById("units"); this.stats = document.getElementById("stats"); this.msg = document.getElementById("msg");
+    this.buildGullDetail();                                                         // 🐦 갈매미 앱: 목록 줄 · 카드 「자세히 ›」 → 그 갈매미 상세
     // 알림: 버튼 안내(바로 바꿈) + 차례로 보여 주는 알림(최대 3개 대기) · 지난 알림 30개(이번에 켠 동안만, 저장 안 함)
     this.toastQ = []; this.toastCur = null; this.noteLog = [];
     document.getElementById("logOpen").onclick = () => this.openApp("log", "news");
@@ -269,8 +280,10 @@ export class Hud {
     if (this.uiAuto !== auto) { this.uiAuto = auto; if (auto === 1) root.style.removeProperty("--ui-auto"); else root.style.setProperty("--ui-auto", String(auto)); }
     const f = hudFormNow(k); this.form = f; this.phoneForm = f === "portrait" || f === "landscape";
     if (root.dataset.form !== f) root.dataset.form = f;
-    root.toggleAttribute("data-narrow", f === "medium" && innerWidth / k < 900);   // 중간 화면 가운데 좁은 창(건설 판을 한 칸으로)
+    root.toggleAttribute("data-narrow", f === "medium" ? innerWidth / k < 1100 : f === "wide" && innerWidth / k < 1240);   // 도구 탭과 보조 줄이 한 줄에 다 안 들어가는 창: 중간 화면은 보조 줄을 탭 위 한 줄로, 넓은 화면 앞쪽은 탭을 짧은 이름으로(키 힌트까지 보이면 ✋ ↶ ↷와 화면 돌리기 알약이 탭을 덮던 것 — 1920 화면 반쪽 창 960px 등)
     root.toggleAttribute("data-short", !this.phoneForm && innerHeight / k < 1000);  // 키가 아주 크지 않은 태블릿·PC 창은 건물 갤러리를 한 줄로(건설 판이 화면 높이의 4분의 1을 넘지 않게)
+    root.toggleAttribute("data-tight", f === "portrait" && innerWidth / k < 380);   // 좁은 세로 폰(360폭, 또는 390폭을 크게 한 화면): 도구 막대는 아이콘만(CSS)
+    root.toggleAttribute("data-chipfit", f === "portrait" && innerWidth / k <= 320); // 위쪽 칩이 한 줄에 안 들어가는 세로 폰(320폭, 360폭 115%부터, 390폭 130%): 칩 글자를 한 단계 낮춤(CSS) — 칩이 두 줄이 되어 🏝 전체 보기가 펼친 카드를 덮던 것
   }
   // ---- 화면 맞춤 설정(글자·버튼 크기 · 키 힌트 · 왼손 배치 · 움직임 줄이기 · 진동)
   /** 저장해 둔 값을 읽어 바로 적용(첫 화면이 그려지기 전) */
@@ -288,6 +301,7 @@ export class Hud {
     $("uiScaleUp").onclick = () => this.setUiScale(this.uiScale + 5);
     $("uiScaleReset").onclick = () => this.setUiScale(100);
     $("segKeyhint").onclick = e => { const b = e.target.closest?.("button[data-v]"); if (b) this.setUiPref("keyhint", b.dataset.v); };
+    $("segTags").onclick = e => { const b = e.target.closest?.("button[data-v]"); if (b) this.setUiPref("tags", tagMode(b.dataset.v)); };
     $("motionBtn").onclick = () => this.setUiPref("motion", document.documentElement.dataset.motion === "reduce" ? "full" : "reduce");
     $("leftHand").onclick = () => this.setUiPref("hand", this.uiPrefs.hand === "left" ? "right" : "left");
     $("vibeBtn").onclick = () => { this.setUiPref("vibe", this.uiPrefs.vibe === "off" ? "on" : "off"); if (this.uiPrefs.vibe === "on") try { navigator.vibrate?.(12); } catch { /* 무시 */ } };
@@ -326,6 +340,7 @@ export class Hud {
     $("uiScaleDown").disabled = this.uiScale <= UI_SCALE_RANGE[0]; $("uiScaleUp").disabled = this.uiScale >= max; $("uiScaleReset").disabled = this.uiScale === 100;
     $("uiScaleNote").textContent = `75%~${max}%. 이 기기에만 기억하고, 섬 저장과는 따로예요.${this.uiAuto > 1 ? ` 큰 화면이라 기본 크기를 ${Math.round(this.uiAuto * 100)}%로 맞춰 뒀어요.` : ""}`;
     for (const b of $("segKeyhint").children) { const on = b.dataset.v === root.dataset.keyhint; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
+    for (const b of $("segTags").children) { const on = b.dataset.v === tagMode(this.uiPrefs.tags); b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
     const sw = (id, on) => { const b = $(id); b.classList.toggle("off", !on); b.setAttribute("aria-pressed", String(on)); };
     sw("motionBtn", root.dataset.motion === "reduce"); sw("leftHand", root.dataset.hand === "left"); sw("vibeBtn", root.dataset.vibe !== "off"); sw("advBtn", root.dataset.adv === "on");
   }
@@ -335,11 +350,31 @@ export class Hud {
     this.bankHtmlNow = this.townHtmlNow = this.marketHtmlNow = this.wishHtmlNow = this.newsKey = this.infoMoreHtml = null; this.appsKey = null;
     if (this.world && this.phone) { this.drawApps(); if (!this.phone.hidden) this.refreshApp(); this.drawMoneyChips?.(); }
   }
-  /** 평소 시점(가까운 비스듬히 near · 자유 회전 free): 설정 칸의 ✓ · 둘러보기 ⟲ ⟳ 보이기 · html[data-cam] */
+  /** 화면 돌리기 알약: 둘러보기는 #turnBox, 건설 모드는 보조 줄의 #viewPill — 둘 다 가까운 비스듬히일 때만. 안의 단추도 hidden(키 Z · X는 보이는 단추만 누름) */
+  showCamPills(mode) {
+    const near = this.camMode === "near", vis = (g, on) => { g.hidden = !on; for (const b of g.querySelectorAll("button")) b.hidden = !on; };
+    vis(this.viewPill, near && mode !== "view"); vis(this.turnBox, near && mode === "view");
+  }
+  /** 화면을 돌릴 때 잠깐: 누른 쪽 화살표가 그 방향으로 살짝 돎(단추 · Z X · 두 손가락 비틀기). 움직임 줄이기면 CSS가 끔 */
+  turnFx(dir) {
+    for (const g of this.camPills) { const b = g.querySelector(`button[data-dir="${dir > 0 ? 1 : -1}"]`); if (!b) continue; b.classList.remove("spin"); void b.offsetWidth; b.classList.add("spin"); }
+    clearTimeout(this.spinT); this.spinT = setTimeout(() => { for (const g of this.camPills) for (const b of g.querySelectorAll(".spin")) b.classList.remove("spin"); }, 450);
+  }
+  /** 매 프레임(main.js): 카메라 방위 → 나침반 바늘(--hd) · 읽어 주기. 거의 그대로면 아무것도 안 함(돌아가는 동안만 DOM을 고침) */
+  setHeading(yaw) {
+    const d = northDeg(yaw); if (this.hdNow != null && Math.abs(d - this.hdNow) < 0.3) return; this.hdNow = d;
+    for (const g of this.camPills) g.style.setProperty("--hd", `${d.toFixed(1)}deg`);
+    const lab = northLabel(yaw); if (lab !== this.hdLab) { this.hdLab = lab; for (const c of this.compasses) c.setAttribute("aria-label", lab); }
+  }
+  /** 건물을 돌렸을 때 잠깐: 확인 카드 돌리기 단추의 고리가 시계 방향으로 한 번 휙(움직임 줄이기면 CSS가 끔) */
+  rotFx() {
+    const b = this.cfRot; b.classList.remove("spin"); void b.offsetWidth; b.classList.add("spin");
+    clearTimeout(this.rotT); this.rotT = setTimeout(() => b.classList.remove("spin"), 450);
+  }
+  /** 평소 시점(가까운 비스듬히 near · 자유 회전 free): 설정 칸의 ✓ · 화면 돌리기 알약 보이기 · html[data-cam] */
   setCamMode(m) {
     this.camMode = m === "free" ? "free" : "near"; document.documentElement.dataset.cam = this.camMode;
-    this.turnBox.hidden = this.tools.mode !== "view" || this.camMode !== "near";
-    for (const b of this.viewBtns) b.hidden = this.tools.mode === "view" || this.camMode !== "near";
+    this.showCamPills(this.tools.mode);
     const seg = document.getElementById("segCam"); if (seg) for (const b of seg.children) { const on = b.dataset.v === this.camMode; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
   }
   /** 섬에서 건물을 눌렀을 때 작은 카드(저절로 닫히지 않음: ✕ · 빈 땅 누르기 · 도구 바꾸기 · 갈매미 따라가기).
@@ -348,7 +383,7 @@ export class Hud {
   houseCard(b) {
     const c = document.getElementById("houseCard"), x = c.querySelector(".hcx"), w = this.world, kind = b ? bldKindOf(b, w) : null;
     this.cardB = kind ? b : null; this.cardKind = kind; this.cardParts = []; this.cardGuest = null;
-    x.textContent = ""; if (!x.hidden) x.hidden = true;
+    x.textContent = ""; if (!x.hidden) x.hidden = true; this.moveBtnFor(kind ? b : null);
     if (kind === "clinic") mountUpgrade(c, this, w, b, x); else hideUpgrade(c);   // 병원: 종합병원 업그레이드 단추(ui/upgradeView.js) · 다른 카드엔 남지 않게
     if (!kind) { delete c.dataset.kind; c.hidden = true; return; }
     c.dataset.kind = kind; c.setAttribute("aria-label", BUILDINGS[b.defId].name);
@@ -367,7 +402,7 @@ export class Hud {
     const c = document.getElementById("houseCard"), x = c.querySelector(".hcx"), w = this.world;
     if (!id) this.islandRen = false;                                               // 부두 카드를 새로 열면 이름 칸은 접힘
     const card = id ? guestCardOf(w, id) : pierCardOf(w); if (!card) { this.guestCard(null); return; }
-    hideUpgrade(c); this.cardB = null; this.cardKind = null; this.cardParts = []; this.cardGuest = id || "pier";
+    hideUpgrade(c); this.moveBtnFor(null); this.cardB = null; this.cardKind = null; this.cardParts = []; this.cardGuest = id || "pier";
     x.textContent = ""; c.dataset.kind = id ? "guest" : "pier"; c.setAttribute("aria-label", id ? "손님" : "부두");
     c.querySelector(".go").hidden = true; c.querySelector(".hx").onclick = () => { c.hidden = true; this.cardGuest = null; };
     c.querySelector("b").textContent = card.title; c.querySelector("span").textContent = card.sub;
@@ -383,6 +418,12 @@ export class Hud {
     const x = c.querySelector(".hcx"), P = this.cardParts;
     card.parts.forEach((h, i) => { let d = x.children[i]; if (!d) { d = el("div", "hcp"); x.appendChild(d); } if (P[i] !== h) { P[i] = h; d.innerHTML = h; } });
     while (x.children.length > card.parts.length) { x.lastChild.remove(); P.length = card.parts.length; }
+  }
+  /** 건물 카드의 「↔ 옮기기」: 옮길 수 있는 건물이면 보이고, 누르면 카드를 닫고 건설 모드 ↔ 옮기기로 그 건물을 든 채 들어감(풍차 카드는 main.js가 powerRange 다음에 부름) */
+  moveBtnFor(b) {
+    const c = document.getElementById("houseCard"), mv = c.querySelector(".mv"); if (!mv) return;
+    const ok = !!b && !this.world.moveBlock(b); mv.hidden = !ok;
+    mv.onclick = ok ? () => { c.hidden = true; this.tools.setMode("move", b.id); } : null;
   }
   /** 🏵 도장 가게(소원 앱의 가게 접기를 펼친 채로): 건물 카드·가구 없는 방에서 */
   openStampShop() { this.openPhone(); this.openApp("wish"); const d = document.querySelector("#dailyBody details.sshop"); if (d) { d.open = true; d.scrollIntoView?.({ block: "nearest" }); } }
@@ -448,7 +489,7 @@ export class Hud {
       const got = w.print(n);                                                       // 금고 칩 +n은 main.js의 monPrint가 띄움
       this.status(got ? (VIEW.adv ? `🖨 새 돈 🪙${got}을 찍어 금고에 넣었어요 · 오늘 더 🪙${w.printLeft()}` : `🖨 동전 🪙${got}을 찍어 금고에 넣었어요`) : "🖨 오늘은 더 찍을 수 없어요", { kind: got ? "good" : "warn" });
     }
-    else if (act === "rate") { if (w.setRate(v) && v !== mi.rate) this.status(`🏦 금리 ${mi.rate}% → ${v}% · 내일부터 저금·이자에 들어가요`, { kind: "info" }); }
+    else if (act === "rate") { if (w.setRate(v) && v !== mi.rate) this.status(`🏦 금리 ${mi.rate}% → ${v}% · 마을의 다음 날부터 저금과 이자에 들어가요`, { kind: "info" }); }
     else if (act === "auto") w.setAuto(v === 1);
     else if (act === "issue") w.setIssue(v);
     else if (act === "gift") { const sum = w.giftAll(); this.status(sum ? `🎁 금고에서 모두에게 🪙${Math.round(sum / Math.max(1, w.units.length))}씩 나눠 줬어요` : "🎁 금고가 모자라거나 오늘은 이미 나눠 줬어요", { kind: sum ? "good" : "warn" }); }
@@ -531,6 +572,7 @@ export class Hud {
   openMenu() { if (this.phone.hidden) { this.phone.hidden = false; this.sfx?.play("phoneOpen", { vol: 0.5 }); } this.openApp("menu"); this.drawQuick(); }
   /** ‹ 뒤로 · Esc 한 단계: 앱 → (메뉴·소식지에서 왔으면 그곳, 아니면 홈) → 닫기 */
   phoneBackStep() {
+    if (this.app === "gulls" && this.gullSel != null) { this.gullSel = null; this.showGullPage(); return; }   // 갈매미 상세 → 목록
     if (this.app == null || this.app === "menu") this.closePhone();
     else this.openApp(this.appFrom || null);
   }
@@ -554,6 +596,7 @@ export class Hud {
     for (const [k, id] of Object.entries(pages)) document.getElementById(id).hidden = String(app) !== k;
     document.getElementById("phoneTitle").textContent = titles[app];
     document.getElementById("phoneBack").hidden = app === null || app === "menu";
+    this.gullSel = null; if (app === "gulls") this.showGullPage();                  // 갈매미 앱은 목록부터(상세는 openGullDetail이 이 뒤에 고름)
     if (app === "dex") this.drawDex();                                              // 도감은 열 때 한 번만 그림(읽는 중에 튀지 않게)
     if (app === "settings") { this.showSetTab(this.setTab); this.drawInstant?.(); this.syncEdition(); }
     this.coach?.appHint(app, document.getElementById(pages[app]));                 // 처음 여는 앱이면 맨 위에 짧은 안내 한 번
@@ -741,14 +784,19 @@ export class Hud {
   /** 시세 칸: 지금 값 + 지난 기록과 비교한 화살표 + 작은 그래프(20초마다 한 점, 최근 16분) */
   priceCell(k) { return priceCellHtml(this.world, k); }
   setWorld(world) {
-    this.world = world; this.list.innerHTML = "";
-    // 줄마다: 직업 아이콘 · 이름(희귀도 색) · 하는 일 · 포만감
+    this.world = world; this.drawGullRows();
+    if (this.gullSel != null) { this.gullSel = null; this.showGullPage(); }           // 새 섬·불러오기: 보던 갈매미 상세는 닫고 목록으로
+    this.follow = null; this.seen = null; this.badgeKey = null; this.trayKey = null;   // 새 섬·불러오기: 배지 기준 · 건물 갤러리도 새로
+  }
+  /** 🐦 갈매미 목록 줄(직업 아이콘 · 이름(희귀도 색) · 하는 일 · 포만감). 줄을 누르면 그 갈매미 상세(따라가기는 상세의 👀 단추) */
+  drawGullRows() {
+    const world = this.world; this.list.innerHTML = "";
     this.rows = world.units.map(u => { const r = el("div", "row"), nm = el("span", "nm");
       nm.append(el("span", "job", JOBS[u.job]?.icon ?? ""), u.name); nm.style.color = RARITY[u.rarity]?.color;
       nm.dataset.tip = `${RARITY[u.rarity]?.name} ${JOBS[u.job]?.name}: ${JOBS[u.job]?.desc}`;
-      r.append(nm, el("span", "act"), el("span", "coins"), el("span", "full"));
-      r.onclick = () => { this.onUnitFollow?.(u); this.closePhone(); }; this.list.appendChild(r); return r; });   // 목록 줄: 따라가던 갈매미를 다시 눌러도 풀지 않고 가까이(그만은 카드 ✕)
-    this.follow = null; this.seen = null; this.badgeKey = null; this.trayKey = null;   // 새 섬·불러오기: 배지 기준 · 건물 갤러리도 새로
+      r.append(nm, el("span", "act"), el("span", "coins"), el("span", "full"), el("span", "go", "›"));
+      r.onclick = () => this.openGullDetail(u); this.list.appendChild(r); return r; });
+    this.rows.forEach((r, i) => r.classList.toggle("on", world.units[i] === this.follow));
   }
   /** 트레이의 묶음 하나(작은 이름 + 버튼들). 버튼을 담을 칸을 돌려줌 */
   trayGroup(label) { const g = el("div", "tgrp"), box = el("div", "tgb"); g.setAttribute("role", "group"); g.setAttribute("aria-label", label); g.append(el("span", "lab", label), box); this.sub.appendChild(g); return box; }
@@ -764,12 +812,14 @@ export class Hud {
     const p = this.planNow, box = document.getElementById("cfInfo"), w = this.world;
     if (!p || !box) { if (box && box.innerHTML) { box.innerHTML = ""; this.planHtmlNow = ""; } return; }
     let info;
-    if (p.move) info = moveInfo(w, p.move, w.moveLandmark(p.move, p.ax, p.az, p.rot, { dry: true }));   // 🚚 지형지물 옮기기(dry: 아무것도 안 바꿈)
+    if (p.relocate) info = relocInfo(w, w.buildings.get(p.relocate), w.moveBuilding(p.relocate, p.ax, p.az, p.rot, { dry: true }));   // ↔ 건물 옮기기(dry: 아무것도 안 바꿈)
+    else if (p.move) info = moveInfo(w, p.move, w.moveLandmark(p.move, p.ax, p.az, p.rot, { dry: true }));   // 🚚 지형지물 옮기기(dry: 아무것도 안 바꿈)
     else if (p.bridge) info = bridgeInfo(w, p.ok, p.water);
     else info = planInfo(w, p.defId, w.check(p.defId, p.ax, p.az, p.rot));
-    const html = p.move ? moveHtml(info) : planHtml(info);
-    const goText = p.move ? "🚚 옮기기" : "🔨 건설", cfGo = document.getElementById("cfBuild"); if (cfGo.firstChild?.nodeType === 3 && cfGo.firstChild.nodeValue !== goText) cfGo.firstChild.nodeValue = goText;   // 키 힌트(.kbd)는 그대로
+    const html = p.relocate ? relocHtml(info) : p.move ? moveHtml(info) : planHtml(info);
+    const goText = p.relocate ? "↔ 옮기기" : p.move ? "🚚 옮기기" : "🔨 건설", cfGo = document.getElementById("cfBuild"); if (cfGo.firstChild?.nodeType === 3 && cfGo.firstChild.nodeValue !== goText) cfGo.firstChild.nodeValue = goText;   // 키 힌트(.kbd)는 그대로
     if (html !== this.planHtmlNow) { this.planHtmlNow = html; box.innerHTML = html; }
+    const rl = p.move ? "방향 돌리기" : "건물 방향 돌리기"; if (this.cfRot.getAttribute("aria-label") !== rl) { this.cfRot.setAttribute("aria-label", rl); this.cfRot.dataset.tip = p.move ? "시계 방향으로 90° 돌려요" : "건물을 시계 방향으로 90° 돌려요"; }   // 지형지물(동굴·등대·선착장)은 그냥 방향(풍선 도움말도)
     const cfBuild = document.getElementById("cfBuild"); if (cfBuild.disabled !== !info.ok) cfBuild.disabled = !info.ok;
     box.parentElement.classList.toggle("bad", !info.ok);
   }
@@ -824,13 +874,13 @@ export class Hud {
     const terrain = mode === "paint" || mode === "height", nature = mode === "nature", sub = this.sub;
     if (!terrain && this.tools.cross) this.tools.setCross(false);                   // 십자선은 칠하기·높이에서만(켜 둔 채 짓기로 가면 누르기가 안 먹던 것)
     // 보조 줄: 도구에 맞는 것만
-    this.ecats.hidden = mode !== "build"; this.ehint.hidden = mode !== "demolish"; this.crossBtn.hidden = !terrain; this.crossBtn.classList.toggle("on", this.tools.cross);
+    this.ecats.hidden = mode !== "build"; this.ehint.hidden = mode !== "demolish" && mode !== "move";
+    if (!this.ehint.hidden) { this.ehint.textContent = mode === "move" ? "↔ 건물을 들고 자리를 눌러요" : "🧹 건물을 누르면 철거할지 한 번 더 물어요"; this.ehint.dataset.mode = mode; } this.crossBtn.hidden = !terrain; this.crossBtn.classList.toggle("on", this.tools.cross);
     const tap = tapTool(mode, nature ? natureAction(arg).kind : null);             // 톡 = 고르기 · 끌기 = 화면 옮기기 도구: ✋가 필요 없음(켜 둔 채 오면 끔 — 켜져 있으면 톡이 안 먹음)
     if (tap && this.tools.hand) this.tools.setHand(false);
     this.handBtn.hidden = mode === "view" || tap;
-    this.undoBtns[0].hidden = this.undoBtns[1].hidden = !terrain && !nature && mode !== "build"; this.undoBtns[0].disabled = !this.tools.history.length; this.undoBtns[1].disabled = !this.tools.redoStack.length;   // 짓기에서도 ↶: 방금 놓은 공사장을 무름(편의성 점검 8번)
-    for (const b of this.viewBtns) b.hidden = mode === "view" || this.camMode !== "near";   // 건설 모드의 ⟲ ⟳ · 둘러보기는 turnBox(둘 다 가까운 비스듬히일 때만)
-    this.turnBox.hidden = mode !== "view" || this.camMode !== "near";
+    this.undoBtns[0].hidden = this.undoBtns[1].hidden = !terrain && !nature && mode !== "build" && mode !== "move"; this.undoBtns[0].disabled = !this.tools.history.length; this.undoBtns[1].disabled = !this.tools.redoStack.length;   // 짓기에서도 ↶: 방금 놓은 공사장을 무름(편의성 점검 8번)
+    this.showCamPills(mode);
     this.auxSep.hidden = this.handBtn.hidden && this.undoBtns[0].hidden && this.crossBtn.hidden;   // 앞에 단추가 없으면 칸막이도 숨김
     this.gridBtn.hidden = this.gridChip.hidden = mode === "view";                   // ▦ 격자(G)도 건설 모드에서만
     // 트레이: 같은 도구 안에서 고르기만 했으면 밀어 둔 자리를 지킴
@@ -855,9 +905,10 @@ export class Hud {
     if (mode === "build") {
       this.lastBuild = arg;
       if (!this.world.units.some(u => u.job === "builder")) this.status("🔨 건축 갈매미가 있어야 지을 수 있어요 · 🥚 소환으로 불러 보세요");
-      this.drawBuildTray(arg);                                                      // ↻ 돌리기는 자리를 정하면 뜨는 확인 막대에(R 키는 그대로) · ⚡ 바로 완공은 설정 → 🛠 개발자
+      this.drawBuildTray(arg);                                                      // 건물 돌리기는 자리를 정하면 뜨는 확인 막대에(R 키는 그대로) · ⚡ 바로 완공은 설정 → 🛠 개발자
     }
     if (mode === "demolish") this.status("🧹 철거: 없앨 건물을 톡 누르면 철거할지 한 번 더 물어요 · 끌면 화면 이동 · 다 지은 건물은 되돌릴 수 없어요");
+    if (mode === "move" && !this.tools.lift) this.status("↔ 옮기기: 건물을 톡 눌러 들고, 놓을 자리를 톡 눌러요. 공짜고 ↶로 되돌려요");
     if (keep) { sub.scrollLeft = keep[0]; sub.scrollTop = keep[1]; }
     else { sub.scrollLeft = sub.scrollTop = 0; }                                    // 다른 도구로 바꾸면 처음부터(세로 폰: 높이에서 밀어 둔 채 칠하기로 오면 「바닥」 묶음이 왼쪽 밖에 숨던 것)
     if (!keep && nature) { const c = this.natCards?.find(x => x.dataset.nat === arg); if (c && (c.offsetLeft + c.offsetWidth > sub.clientWidth || c.offsetTop + c.offsetHeight > sub.clientHeight)) { sub.scrollLeft = Math.max(0, c.offsetLeft - 8); sub.scrollTop = Math.max(0, c.offsetTop - 8); } }   // 들어올 때: 고른 도구가 보이게
@@ -935,14 +986,33 @@ export class Hud {
     if (on) b.style.setProperty("--tug", `${Math.max(0.1, secs).toFixed(2)}s`);   // 줄어드는 줄은 실제로 남은 시간만큼(자리는 CSS: 카드 바로 위)
     b.hidden = !on; this.giftBtn.disabled = on; if (on) { this.giftPick.hidden = true; this.coach?.moment("tug"); }   // 당기는 동안 선물 판은 비켜 줌(같은 자리)
   }
-  /** 🎁 선물 고르는 판(카드 바로 위, 당기기 버튼과 같은 자리라 그동안은 비켜 줌)과 ♥ 쓰다듬기 남은 횟수. 자주 불러도 바뀔 때만 손댐 */
+  /** 🎁 선물 고르는 판(카드 바로 위, 당기기 버튼과 같은 자리라 그동안은 비켜 줌)과 ♥ 쓰다듬기 쉬는 동그라미(gullView petButtonOf). 자주 불러도 바뀔 때만 손댐 */
   showBond(u) {
     const on = !!u && this.tugBtn.hidden, bar = this.bondBar;
     if (!on || u !== this.bondU) this.giftPick.hidden = true;                       // 다른 갈매미로 바꾸면 고르는 판은 닫음
-    this.bondU = u; if (bar.hidden === on) bar.hidden = !on; if (!u) return;       // 자리는 CSS(카드 바로 위, 가로 폰은 카드 옆)
-    const left = petsLeft(u, newsDay(this.world.time)), away = !!u.insideBuildingId || u.state === UnitState.Held, label = left ? `♥ 쓰다듬기 ${left}/${PET_DAILY}` : "♥ 내일 또 만나요";
-    if (this.petBtn.textContent !== label) this.petBtn.textContent = label;
-    if (this.petBtn.disabled !== (!left || away)) this.petBtn.disabled = !left || away;
+    this.bondU = u; if (bar.hidden === on) bar.hidden = !on;                         // 자리는 CSS(카드 바로 위, 가로 폰은 카드 옆)
+    const gp = this.giftPick, gx = String(!gp.hidden); if (this.giftBtn.getAttribute("aria-expanded") !== gx) this.giftBtn.setAttribute("aria-expanded", gx);
+    if (gp.parentElement === this.info && (gp.hidden || this.info.classList.contains("mini") || this.form === "landscape")) this.bondBar.prepend(gp);   // 카드 안에 넣어 둔 판: 닫거나 카드를 접으면 제자리(카드 위)로
+    if (!u) return;
+    const away = !!u.insideBuildingId || u.state === UnitState.Held || !!u.sailing, now = this.world.nowMs?.() ?? Date.now(), p = petButtonOf(u, now, away), b = this.petBtn;
+    const fill = p.fill.toFixed(3); if (this.petRing && this.petRing.style.getPropertyValue("--pet") !== fill) this.petRing.style.setProperty("--pet", fill);   // 동그라미가 차는 정도(CSS conic-gradient)
+    if (b.classList.contains("cool") !== p.cool) { if (!p.cool && u === this.petU) b.classList.add("pop"); b.classList.toggle("cool", p.cool); }   // 같은 갈매미가 다 쉬었으면 ♥가 톡(다른 갈매미로 바꿀 때는 안 함)
+    this.petU = u;
+    if (this.petText && this.petText.textContent !== p.text) this.petText.textContent = p.text;
+    if (b.getAttribute("aria-label") !== p.aria) b.setAttribute("aria-label", p.aria);
+    const dis = p.cool ? "true" : "false"; if (b.getAttribute("aria-disabled") !== dis) b.setAttribute("aria-disabled", dis);
+    if (b.disabled !== p.disabled) b.disabled = p.disabled;
+    const petFirst = !p.cool && !p.disabled; if (b.classList.contains("iprime") !== petFirst || this.giftBtn.classList.contains("iprime") === petFirst) { b.classList.toggle("iprime", petFirst); this.giftBtn.classList.toggle("iprime", !petFirst); }   // 처음부터 쉬는 중·집 안이어도 선물에 강조색   // 주요 행동: 쓰다듬기(쉬는 중·집 안이면 선물). 자리는 그대로, 강조색만 옮김
+  }
+  /** 선물 판 자리(가독성 개편 #31): 카드 위에 쌓은 카드 + 판이 화면 60%를 넘으면 판을 카드 안(알약·세 칸·성장 노트 자리, 행동 줄 위)으로 옮김 — 이름·지금·행동 줄은 그대로.
+   *  열 때 한 번만 잼(열어 둔 동안 오가지 않게). 가로 폰은 판이 카드 옆이라 그대로 */
+  placeGift() {
+    const gp = this.giftPick, c = this.info;
+    if (gp.hidden || c.hidden || c.classList.contains("mini") || this.form === "landscape" || gp.parentElement === c || !this.ic?.acts) return;
+    const h = gp.getBoundingClientRect().height;
+    if (!giftSwaps(c.getBoundingClientRect().top, h, innerHeight)) return;
+    c.insertBefore(gp, this.ic.acts);
+    if (gp.getBoundingClientRect().height < h * GIFT_IN_MIN) this.bondBar.prepend(gp);   // 카드 안에서 판이 카드 위에 있을 때보다 훨씬 낮아지면(360×640을 크기 120%로: 115 → 38px, 고를 선물이 안 보임) 카드 위 그대로
   }
   /** 선물 고르는 판: 내 주머니(주운 반짝이·도장 선물·답례 물건). 조금 친해지면(하트 1개부터) 좋아하는 것을 ♥로 앞에(gullView.js giftPickHtml) */
   drawGifts() {
@@ -989,7 +1059,7 @@ export class Hud {
     }
     box = fold("dex.bag", "🎁 가방", `${cnt.bag}/${cnt.bagAll}`);
     sec("", ITEMS, i => w.items[i.id] || 0,
-      i => i.furniture ? "가구 · 🏠 집 꾸미기에서 아무 집에나 놓기" : i.gift ? `선물 · ${GIFT_CAT_NAME[giftDef(i.id)?.cat] || "선물거리"}` : `🪙${i.price}${held[i.id] ? ` · 갈매미들이 ${held[i.id]} 가짐` : ""}`);
+      i => i.furniture ? "가구 · 🏠 집 꾸미기에서 아무 집에나 놓기" : i.rareOf ? `🌟 드문 반짝이 · ${GIFT_CAT_NAME[giftDef(i.id)?.cat] || "선물거리"}` : i.gift ? `선물 · ${GIFT_CAT_NAME[giftDef(i.id)?.cat] || "선물거리"}` : `🪙${i.price}${held[i.id] ? ` · 갈매미들이 ${held[i.id]} 가짐` : ""}`);
     {                                                                              // 하늘 기록: 드문 하늘을 본 횟수
       box = fold("dex.sky", "🌈 하늘 기록", `${cnt.sky}/${cnt.skyAll}`); const g = el("div", "dexgrid skydex");
       for (const [k, d] of Object.entries(SKY_EVENTS)) { const n = w.skySeen[k] || 0, c = el("div", "dexcell" + (n ? "" : " unknown")); c.dataset.sky = k;
@@ -998,6 +1068,7 @@ export class Hud {
     }
     box = fold("dex.note", "ℹ️ 도감 읽는 법", "");
     box.append(el("p", "dim", "🎁 주머니에 모은 반짝이와 도장 선물은 갈매미를 따라가며 건네요. 갈매미가 모은 것은 그 갈매미의 소지품이에요."));
+    box.append(el("p", "dim", "🌟 분홍빛으로 반짝이는 것은 드문 반짝이예요. 일곱 번에 한 번쯤 보통 반짝이 대신 귀한 모습으로 나와요."));
     box.append(el("p", "dim", "계절 물고기와 물건은 그 계절에만 나와요. 물건은 갈매미가 낚시하거나 바닷가에서 먹이를 잡다가 주워요."));
   }
   setQuality(mode) { if (!mode) return; for (const b of this.qBox.children) b.classList.toggle("on", b.dataset.q === mode); document.getElementById("qualityNote").textContent = QUALITY_NOTE[mode]; }
@@ -1093,9 +1164,10 @@ export class Hud {
       if ((p.wt.dataset.tone || null) !== t.tone) { if (t.tone) p.wt.dataset.tone = t.tone; else delete p.wt.dataset.tone; } }
     this.drawGoal(small);
     if (this.app === "wish" || this.app === "market") { this.appT = (this.appT || 0) + 1; if (this.appT % 5 === 0) this.refreshApp(); }
-    const hungry = w.units.filter(u => (u.full ?? 80) < J.HUNGRY).sort((a, b) => a.full - b.full)[0];
-    this.hungry = hungry; this.alertBtn.hidden = !hungry; if (hungry) this.alertBtn.textContent = `😣 ${hungry.name} 배고파요`;
+    const hungry = hungerCall(w, J.HUNGRY);                                         // 배고파요 칩: 내가 손쓸 수 있을 때만(시장·저장고가 없을 때) — 있으면 갈매미가 알아서 먹으러 감
+    this.hungry = hungry; this.alertBtn.hidden = !hungry; if (hungry) cardPut(this.alertBtn, HUNGER_CHIP);
     if (!this.phone.hidden && this.app && this.app !== "gulls" && this.app !== "dex" && this.app !== "menu") this.refreshApp();
+    if (!this.phone.hidden && this.app === "gulls" && this.gullSel != null) { this.gdT = (this.gdT || 0) + 1; if (this.gdT % 5 === 0) this.drawGullDetail(); }   // 갈매미 상세: 1초에 한 번, 바뀐 때만
     w.units.forEach((u, i) => { if (!this.rows[i]) return; const b = u.insideBuildingId && w.buildings.get(u.insideBuildingId);
       this.rows[i].querySelector(".act").textContent = b ? (u.useFurni ? `🏠 ${FURNITURE[u.useFurni.id].useLabel}` : `${BUILDINGS[b.defId].name} 안`) : stateLabelOf(u);
       this.rows[i].querySelector(".coins").textContent = w.economy ? `🪙${u.coins || 0}${u.home ? " 🏠" : ""}` : "";
@@ -1132,47 +1204,38 @@ export class Hud {
     if (c.dataset.tip !== v.tip) { c.dataset.tip = v.tip; c.setAttribute("aria-label", v.tip); }
     if (this.chipTown.hidden !== !eco) this.chipTown.hidden = !eco; if (eco) cardPut(this.chipTown, townChipOf(supply, this.form));
   }
-  // ---- 따라가기 카드(#info): 뼈대는 한 번만 만들고, 그 뒤로는 글자와 막대 길이만 고침(누르는 중에 다시 그려져 누름이 사라지지 않게)
+  // ---- 따라가기 카드(#info): 뼈대는 한 번만 만들고, 그 뒤로는 글자·색만 고침(누르는 중에 다시 그려져 누름이 사라지지 않게).
+  //      가독성 개편(#31): 이름 → 지금 하는 일(가장 큰 글) → 경고 알약 최대 2개 → 기분·배·기운 세 칸 → 🌱 성장 노트 링크 → 행동(주요 1 + 보조 3).
+  //      나머지는 갈매폰 갈매미 상세(openGullDetail · gullView gullDetailHtml)로. 숫자는 🔧 자세히 보기(관리자)를 켰을 때만
   buildInfoCard() {
     const c = this.info, k = this.ic = {}; c.textContent = "";
     const head = el("div", "ihead"), meta = el("div", "imeta"), body = el("div", "ibody"), acts = el("div", "iacts");
-    k.name = el("b"); k.job = el("span", "jobtag"); k.hearts = el("span", "hearts"); k.sub = el("span", "dim isub"); meta.append(k.name, k.job, k.hearts, k.sub);
+    k.name = el("b", "iname"); k.sub = el("span", "isub"); k.job = el("span", "ijob"); k.hearts = el("span", "hearts"); k.stage = el("span", "istage");
+    k.hearts.setAttribute("aria-hidden", "true"); k.sub.append(k.job, k.hearts, k.stage);   // 「🔨 건축가 · ♥♡♡ 아는 사이」(하트는 단계 낱말이 읽어 줌)
+    k.mini = el("span", "imini");                                                   // 접힌 카드 둘째 줄(gullMiniLine)
+    meta.append(k.name, k.sub, k.mini);
     k.tog = el("button", "itog ghost"); k.tog.type = "button";
     k.tog.innerHTML = `<svg viewBox="0 0 24 24" width="1.1em" height="1.1em" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;   // 펼친 카드는 아래 꺾쇠(접기), 접힌 카드는 위 꺾쇠(펼치기) — 돌리기는 CSS
     k.x = el("button", "ix ghost", "✕"); k.x.type = "button"; k.x.setAttribute("aria-label", "따라가기 그만"); k.x.dataset.tip = "따라가기 그만";
     head.append(meta, k.tog, k.x);
-    const doing = el("div", "doing"); k.doing = el("span"); k.note = el("span", "warn"); doing.append(k.doing, k.note);
-    // 체온 칸(막대 줄 맨 앞 — 5개 막대의 빈 칸을 채워 카드가 높아지지 않게): 39° 이하 파랑·굵게 🥶 · 41° 이상 주황 🥵(색만으로 알리지 않게)
-    const temp = k.temp = { row: el("div", "need itemp"), label: el("span", "", "체온"), track: el("i"), fill: el("b"), num: el("em") };
-    temp.track.appendChild(temp.fill); temp.row.append(temp.label, temp.track, temp.num);
-    const needs = el("div", "needs"); needs.appendChild(temp.row); k.bars = ["만족도", "포만감", "피로도", "친구", "재미"].map(label => {
-      const row = el("div", "need"), track = el("i"), fill = el("b"), num = el("em"); track.appendChild(fill); row.append(el("span", "", label), track, num); needs.appendChild(row); return { track, fill, num }; });
-    // 칩 줄: 🪙 개인 돈 · 🏠 집/대출 · 💸 밀린 품삯 · 🧣 입은 옷 · 🤧 병 · 📦 짐(빈 칸은 숨김)
-    const chips = k.chips = el("div", "ichips"); k.chip = {}; for (const key of ["coin", "home", "wage", "wear", "sick", "load"]) { const sp = el("span"); sp.dataset.chip = key; k.chip[key] = sp; chips.appendChild(sp); }
-    // [자세히 보기]: 만족도 내역 · 소지품 · 가방 · 가진 옷 · 면역 · 좋아하는 일(처음엔 닫힘, 이번 실행 동안 펼침을 기억). 요약 줄은 한 번만 만들고 안쪽만 바뀔 때 고침
-    const more = k.more = el("details", "more imore"), sum = el("summary"); k.moreN = el("span", "more-n"); sum.append(el("span", "more-t", "자세히 보기"), k.moreN);
-    k.moreB = el("div", "more-b"); more.append(sum, k.moreB); more.open = !!this.infoMoreOpen;
-    more.addEventListener("toggle", () => { this.infoMoreOpen = more.open; this.infoMoreHtml = null; if (more.open) this.syncInfo(); });
-    // 모습·성향 줄 + 성장 칸(evolve.js: 변신 전 = 성향 ??? · 관찰 노트 · 요즘 모습 · 예고 · 성향 맞히기 칩) · 이름을 누르면 이름 바꾸기
-    k.form = el("div", "iform"); k.evo = el("div", "ievo");
-    k.ren = el("form", "iren"); k.ren.hidden = true; k.renIn = el("input"); k.renIn.maxLength = 8; k.renIn.setAttribute("aria-label", "새 이름, 8자까지"); k.renIn.placeholder = "새 이름, 8자까지";
-    const renOk = el("button", "", "확인"), renNo = el("button", "ghost", "취소"); renOk.type = "submit"; renNo.type = "button"; k.renWhy = el("span", "dim"); k.ren.append(k.renIn, renOk, renNo, k.renWhy);
-    k.ren.onsubmit = e => { e.preventDefault(); const u = this.follow; if (!u) return; const r = this.world.renameGull(u.unitId, k.renIn.value);
-      if (!r.ok) { cardPut(k.renWhy, r.reason); return; } k.ren.hidden = true; this.status(`🏷 이제 ${r.name}예요`, { kind: "good" }); this.setWorld(this.world); this.showFollow(u); };   // 목록 줄 이름을 새로 쓰되(setWorld) 보던 카드는 그대로(setWorld가 follow를 비움)
-    renNo.onclick = () => { k.ren.hidden = true; };
-    k.name.classList.add("iname"); k.name.tabIndex = 0; k.name.setAttribute("role", "button"); k.name.dataset.tip = "이름을 누르면 바꿀 수 있어요";
-    k.name.onclick = () => { const u = this.follow; if (!u) return; k.ren.hidden = !k.ren.hidden; if (!k.ren.hidden) { if (!this.infoOpen) { this.infoOpen = true; this.syncInfo(); } k.renIn.value = u.name; cardPut(k.renWhy, ""); k.renIn.focus(); k.renIn.select(); } };   // 접힌 카드(휴대폰 기본)면 펼쳐서 입력 칸이 보이게
-    k.name.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); k.name.onclick(); } };   // role=button이라 키보드로도
-    k.evo.onclick = e => { const b = e.target.closest?.("[data-guess]"), u = this.follow; if (!b || !u) return; if (this.world.guessDisp(u.unitId, b.dataset.guess)) { this.evoHtml = null; this.syncInfo(); this.status("🎯 변신하는 날 맞았는지 알려 줄게요", { kind: "info" }); } };
-    body.append(k.ren, k.form, doing, k.evo, needs, chips, more);
-    // 행동 줄: 관계 먼저, 그다음 선물 · 쓰다듬기 · 집 보기
+    k.form = el("p", "iform");                                                      // 변신한 갈매미만: 「💧 물방울 · 낚시꾼 천직 ✓」
+    k.now = el("p", "inow");                                                        // 지금 하는 일(카드에서 이름 다음으로 큰 글)
+    k.pills = el("div", "ipills"); k.pillEls = [el("span", "ipill"), el("span", "ipill")];
+    k.growPill = el("button", "ipill igrow"); k.growPill.type = "button";          // 변신 예고: 「🌱 성향 맞히기 ›」 → 상세의 성장 노트
+    k.pills.append(...k.pillEls, k.growPill);
+    k.cells = el("div", "icells"); k.cell = ["mood", "full", "energy"].map(key => { const d = el("div", "icell"), i = el("span", "ic-i"), w = el("b", "ic-w"), l = el("span", "ic-l"), n = el("em");
+      d.dataset.k = key; i.setAttribute("aria-hidden", "true"); l.append(document.createTextNode(""), n); d.append(i, w, l); k.cells.appendChild(d); return { d, i, w, l: l.firstChild, n }; });
+    k.grow = el("button", "ilink"); k.grow.type = "button";                         // 「🌱 성장 노트 · 단서 N ›」
+    const colL = el("div", "icol icol-l"), colR = el("div", "icol icol-r"); colL.append(k.form, k.now, k.pills); colR.append(k.cells, k.grow); body.append(colL, colR);   // 가로 폰은 두 단(왼쪽 이름·지금·알약 · 오른쪽 세 칸), 그 밖은 한 줄로 이어짐
+    // 행동 줄: ♥ 쓰다듬기 · 🎁 선물 · 💞 관계 · 자세히 ›. 자리는 늘 그대로(쉬는 동안 바뀌는 것은 강조색뿐 — 같은 자리를 또 누르다 다른 단추가 눌리지 않게)
     k.rel = el("button", "", "💞 관계"); k.rel.type = "button"; k.rel.dataset.tip = "이 갈매미의 친구 사이를 관계도에서 봐요";
-    k.goHome = el("button", "", "🏠 집 보기"); k.goHome.type = "button"; k.goHome.dataset.tip = "이 갈매미의 집으로 화면을 옮겨요";
-    acts.append(k.rel, this.giftBtn, this.petBtn, k.goHome); c.append(head, body, acts);
-    k.tog.onclick = () => { this.infoOpen = !this.infoOpen; if (this.infoEdit) this.infoWas = this.infoOpen; this.syncInfo(); };
+    k.more = el("button", "imore", "자세히 ›"); k.more.type = "button"; k.more.dataset.tip = "갈매폰에서 이 갈매미의 성장 노트·몸 상태·살림을 봐요";
+    acts.append(this.petBtn, this.giftBtn, k.rel, k.more); c.append(head, body, acts); k.acts = acts;
+    k.tog.onclick = () => { this.infoOpen = !this.infoOpen; if (this.infoEdit) this.infoWas = this.infoOpen; this.syncInfo(); };   // 선물 판을 연 채 다시 펼치면 판 자리도 다시 정함(syncInfo)
     k.x.onclick = () => { if (this.follow) this.onUnitClick?.(this.follow); };       // 따라가기 그만(카드도 닫힘)
     k.rel.onclick = () => { const u = this.follow; if (!u) return; this.relSel = u.unitId; if (this.phone.hidden) this.openPhone(); this.openApp("rel"); };
-    k.goHome.onclick = () => { const u = this.follow, b = u && u.home && this.world.buildings.get(u.home); if (b) this.onGoto?.(b); };
+    k.more.onclick = () => { if (this.follow) this.openGullDetail(this.follow); };
+    k.grow.onclick = k.growPill.onclick = () => { if (this.follow) this.openGullDetail(this.follow, "growth"); };
   }
   /** 카드의 값만 고침. 1초에 5번(update) + 접기·모드가 바뀔 때 바로. 접혀 있어도 머리줄은 계속 고침 */
   syncInfo() {
@@ -1181,34 +1244,66 @@ export class Hud {
     if (this.infoOpen === undefined) this.infoOpen = !this.phoneForm;                // 휴대폰은 접힌 채(⌃로 펼침)
     const editing = document.body.dataset.mode === "edit";                          // 건설 모드(모든 화면): 저절로 한 줄로 접어 건설 판·섬을 가리지 않게, 끝내면 보던 대로
     if (editing !== !!this.infoEdit) { this.infoEdit = editing; if (editing) { this.infoWas = this.infoOpen; this.infoOpen = false; } else if (this.infoWas !== undefined) this.infoOpen = this.infoWas; }
-    const open = this.infoOpen, job = JOBS[u.job], full = u.full ?? 80, sat = u.sat ?? 50;
-    const bIn = u.insideBuildingId && w.buildings.get(u.insideBuildingId), doing = bIn ? `${BUILDINGS[bIn.defId].name} 안` : stateLabelOf(u);
+    const open = this.infoOpen, cd = gullCardOf(u, w), reopen = open && c.classList.contains("mini");   // 접힌 카드를 다시 펼침(⌄ · 건설을 끝냄): 열어 둔 선물 판 자리를 다시 정함(끝에서 placeGift)
     if (c.classList.contains("mini") === open) c.classList.toggle("mini", !open);
-    cardPut(k.name, `${u.title ? u.title + " " : ""}${u.name}`); cardPut(k.job, `${job.icon} ${job.name}`); cardPut(k.hearts, bondHearts(u.bond));
-    const stage = BOND_STAGES[bondStage(u.bond)].name; if (k.hearts.title !== stage) k.hearts.title = stage;
+    cardPut(k.name, cd.name); cardPut(k.job, `${cd.job} · `); cardPut(k.hearts, cd.hearts); cardPut(k.stage, ` ${cd.stage}`);
     const exp = String(open); if (k.tog.getAttribute("aria-expanded") !== exp) { k.tog.setAttribute("aria-expanded", exp); k.tog.setAttribute("aria-label", open ? "카드 접기" : "카드 펼치기"); k.tog.dataset.tip = open ? "접기" : "펼치기"; }   // 카드는 아래에 붙어 있어 위로 펼쳐지고 아래로 접힘
-    const homeB = u.home && w.buildings.get(u.home); if (k.goHome.hidden !== !homeB) k.goHome.hidden = !homeB;
-    const flags = gullFlags(u);                                                     // 🤧 아픔 · 🥶 추움 · 💸 밀린 품삯 — 접혀 있어도 맨 앞에 보이게
-    if (!open) { cardPut(k.sub, `${flags ? flags + " " : ""}${doing} · ${VIEW.adv ? `😊${Math.round(sat)} 🍗${Math.round(full)}` : `${moodFace(sat)}${full < J.HUNGRY ? " 🍗 배고파요" : ""}`}`); this.showBond(u); return; }   // 쉬운 보기: 숫자 대신 얼굴과 낱말
-    const r = RARITY[u.rarity], n = u.needs || {}, fav = M.favorite(u), bf = M.bestFriend(u, w.units), tr = TRIBES[u.tribe];
-    cardPut(k.sub, `${tr ? `${tr.icon} ${u.tribe} · ` : ""}${r.name} · ${chronoLabel(u)}`);   // 체질: 🌅 아침형(밤에 더 빨리 지침) · 🌙 야행성(낮에)
-    const note = J.isLazy(u) ? "배불러 게을러요" : full < J.HUNGRY ? "배고파요" : chronoNote(u, w);   // 급한 것(게으름·배고픔)이 없으면 체질 영향("밤이라 더 빨리 지쳐요")
-    cardPut(k.doing, doing);   /* 펼친 카드는 🤧·💸 칩과 체온 줄이 따로 알림 */ cardPut(k.note, note ? ` · ${note}` : "");
-    cardPut(k.form, formLineOf(u));
-    const eh = evoBoxHtml(u, w); if (eh !== this.evoHtml || k.evo.dataset.u !== u.unitId) { this.evoHtml = eh; k.evo.dataset.u = u.unitId; k.evo.innerHTML = eh; } if (k.evo.hidden !== !eh) k.evo.hidden = !eh;
-    const bt = bodyTempOf(u), tp = k.temp; if (tp.row.hidden !== !bt) tp.row.hidden = !bt;
-    if (bt) { const wd = `${bt.pct}%`; if (tp.fill.style.width !== wd) tp.fill.style.width = wd; cardPut(tp.num, VIEW.adv ? bt.text : bt.word || "알맞아요"); cardPut(tp.label, `${bt.tone === "cold" ? "🥶" : bt.tone === "hot" ? "🥵" : ""}체온`); tp.row.title = bt.word ? `체온 ${bt.text} · ${bt.word}` : `체온 ${bt.text}`;
-      if ((tp.row.dataset.tone || null) !== bt.tone) { if (bt.tone) tp.row.dataset.tone = bt.tone; else delete tp.row.dataset.tone; } }
-    const energy = n.energy ?? 100, vals = [[sat, sat < 35], [Math.min(100, full), full < J.HUNGRY], [100 - energy, energy < 25], [n.social ?? 0, false], [n.fun ?? 0, false]];
-    vals.forEach(([v, low], i) => { const b = k.bars[i], wd = `${Math.max(0, Math.min(100, v)).toFixed(0)}%`;
-      if (b.fill.style.width !== wd) b.fill.style.width = wd; if (b.track.classList.contains("low") !== low) b.track.classList.toggle("low", low); cardPut(b.num, String(Math.round(v))); });
-    const ch = gullChips(u, w); let any = false;
-    for (const [key, sp] of Object.entries(k.chip)) { const t = ch[key] || ""; cardPut(sp, t); if (sp.hidden !== !t) sp.hidden = !t; any ||= !!t; }
-    if (k.chips.hidden !== !any) k.chips.hidden = !any;
-    const nStash = Object.values(u.stash || {}).reduce((a, n) => a + Math.max(0, n || 0), 0); cardPut(k.moreN, nStash ? `소지품 ${nStash}` : "");
-    if (k.more.open) {                                                             // 펼쳤을 때만 안쪽을 만들고, 글이 같으면 손대지 않음
-      const html = gullMoreHtml(u, w, { fav: fav ? M.ACTIVITY_NAME[fav] : "", friend: bf ? `${M.FRIEND_STAGES[M.friendStage(M.affinity(u, bf))].name}: ${bf.name}` : "" });
-      if (html !== this.infoMoreHtml) { this.infoMoreHtml = html; k.moreB.innerHTML = html; } }
-    this.showBond(u);
+    cardPut(k.mini, gullMiniLine(u, w, cd));                                        // 접힌 카드: 급한 알약 하나 또는 기분 얼굴
+    if (!open) { this.showBond(u); return; }
+    cardPut(k.form, cd.form); if (k.form.hidden !== !cd.form) k.form.hidden = !cd.form;
+    cardPut(k.now, cd.now);
+    let pi = 0, grow = null;
+    for (const p of cd.pills) { if (p.act) { grow = p; continue; } const e = k.pillEls[pi++]; cardPut(e, p.text); if (e.dataset.tone !== p.tone) e.dataset.tone = p.tone; if (e.hidden) e.hidden = false; }
+    for (; pi < k.pillEls.length; pi++) if (!k.pillEls[pi].hidden) k.pillEls[pi].hidden = true;
+    if (k.growPill.hidden !== !grow) k.growPill.hidden = !grow;
+    if (grow) { cardPut(k.growPill, grow.text); if (k.growPill.getAttribute("aria-label") !== grow.aria) k.growPill.setAttribute("aria-label", grow.aria); }
+    if (k.pills.hidden !== !cd.pills.length) k.pills.hidden = !cd.pills.length;
+    cd.cells.forEach((v, i) => { const e = k.cell[i]; cardPut(e.i, v.icon); cardPut(e.w, v.word); if (e.l.nodeValue !== v.label) e.l.nodeValue = v.label;
+      const num = VIEW.adv ? ` ${v.num}` : ""; cardPut(e.n, num); if (e.n.hidden !== !num) e.n.hidden = !num; if (e.d.dataset.tone !== v.tone) e.d.dataset.tone = v.tone; });
+    cardPut(k.grow, cd.growth); if (k.grow.hidden !== !!grow) k.grow.hidden = !!grow;   // 성향 맞히기 알약이 뜨면 같은 곳으로 가는 링크는 숨김
+    this.showBond(u); if (reopen) this.placeGift();                                  // 선물 판을 연 채 건설에 갔다 오면 판이 카드 위에 쌓여 화면 61~71%를 덮던 것
   }
+  // ---- 갈매폰 갈매미 상세: 카드의 「자세히 ›」·「🌱 성장 노트 ›」·갈매미 목록 줄이 모두 이 화면으로(가독성 개편 #31 결정 ①). 모양은 #46에서 입힘
+  buildGullDetail() {
+    const page = document.getElementById("pageGulls"), box = this.gdBox = el("div", "gd-box"); box.id = "gullDetail"; box.hidden = true;
+    const acts = el("div", "gd-acts"); this.gdFollow = el("button", "go", "👀 따라가기"); this.gdFollow.type = "button"; this.gdRename = el("button", "", "✏ 이름 바꾸기"); this.gdRename.type = "button";
+    acts.append(this.gdFollow, this.gdRename);
+    const ren = this.gdRen = el("form", "gd-ren"); ren.hidden = true; const inp = this.gdRenIn = el("input"); inp.maxLength = 8; inp.setAttribute("aria-label", "새 이름, 8자까지"); inp.placeholder = "새 이름, 8자까지";
+    const ok = el("button", "go", "확인"), no = el("button", "ghost", "취소"); ok.type = "submit"; no.type = "button"; this.gdRenWhy = el("span", "dim"); ren.append(inp, ok, no, this.gdRenWhy);
+    this.gdHead = el("div", "gd gd-h"); this.gdBody = el("div", "gd"); box.append(this.gdHead, acts, ren, this.gdBody); page.appendChild(box);   // 머리(핵심) → 따라가기·이름 바꾸기 → 성장 노트·몸 상태·살림·이 갈매미는
+    const sel = () => this.world.units.find(o => o.unitId === this.gullSel);
+    this.gdFollow.onclick = () => { const u = sel(); if (!u) return; this.closePhone(); if (this.tools.mode !== "view") this.tools.setMode("view"); this.onUnitFollow?.(u); };   // 목록 줄이 하던 일(따라가기 + 가까이)
+    this.gdRename.onclick = () => { const u = sel(); if (!u) return; ren.hidden = !ren.hidden; if (!ren.hidden) { inp.value = u.name; cardPut(this.gdRenWhy, ""); inp.focus(); inp.select(); } };
+    no.onclick = () => { ren.hidden = true; };
+    ren.onsubmit = e => { e.preventDefault(); const u = sel(); if (!u) return; const r = this.world.renameGull(u.unitId, inp.value);
+      if (!r.ok) { cardPut(this.gdRenWhy, r.reason); return; } ren.hidden = true; this.status(`🏷 이제 ${r.name}예요`, { kind: "good" }); this.drawGullRows(); this.drawGullDetail(true); if (this.ic) this.syncInfo(); };
+    this.gdBox.addEventListener("click", e => { const u = sel(); if (!u) return;
+      const g = e.target.closest?.("[data-guess]"); if (g) { if (this.world.guessDisp(u.unitId, g.dataset.guess)) { this.drawGullDetail(true); this.status("🎯 변신하는 날 맞았는지 알려 줄게요", { kind: "info" }); } return; }
+      if (e.target.closest?.('[data-gd="home"]')) { const b = u.home && this.world.buildings.get(u.home); if (b) { this.closePhone(); this.onGoto?.(b); } } });
+  }
+  /** 갈매폰 → 🐦 갈매미 → 그 갈매미 상세. section = "growth"면 🌱 성장 노트로 내려 줌 */
+  openGullDetail(u, section = null) {
+    if (!u) return;
+    if (this.phone.hidden) this.openPhone();
+    this.openApp("gulls", this.app === "gulls" ? null : this.app);
+    this.gullSel = u.unitId; this.gdRen.hidden = true; this.showGullPage();
+    if (section === "growth") requestAnimationFrame(() => document.getElementById("gdGrowth")?.scrollIntoView({ block: "start" }));
+  }
+  /** 갈매미 앱 안: 목록 ↔ 상세(gullSel). 제목은 상세면 그 갈매미 이름 */
+  showGullPage() {
+    const u = this.gullSel != null ? this.world.units.find(o => o.unitId === this.gullSel) : null; if (!u) this.gullSel = null;
+    this.list.hidden = !!u; this.gdBox.hidden = !u;
+    document.getElementById("phoneTitle").textContent = u ? `🐦 ${u.title ? u.title + " " : ""}${u.name}` : "🐦 갈매미";
+    if (u) { this.drawGullDetail(true); if (this.sbody) this.sbody.scrollTop = 0; }
+  }
+  /** 상세 다시 그리기: 글이 같으면 손대지 않음(1초에 한 번 불러도 누름·펼침이 끊기지 않게) */
+  drawGullDetail(force = false) {
+    const u = this.gullSel != null && this.world.units.find(o => o.unitId === this.gullSel); if (!u) return;
+    const fav = M.favorite(u), bf = M.bestFriend(u, this.world.units);
+    const d = gullDetailParts(u, this.world, { fav: fav ? M.ACTIVITY_NAME[fav] : "", friend: bf ? `${bf.name}, ${M.FRIEND_STAGES[M.friendStage(M.affinity(u, bf))].name}` : "", more: (k, t, h, o) => this.more(k, t, h, o) });
+    if (force || d.head !== this.gdHeadHtml) { this.gdHeadHtml = d.head; this.gdHead.innerHTML = d.head; cardPut(document.getElementById("phoneTitle"), `🐦 ${u.title ? u.title + " " : ""}${u.name}`); }   // 제목: 이름을 바꾸면 바로
+    if (force || d.body !== this.gdHtml) { this.gdHtml = d.body; this.gdBody.innerHTML = d.body; }
+    const following = this.follow === u, ft = following ? "👀 따라가는 중" : "👀 따라가기"; cardPut(this.gdFollow, ft);
+  }
+
 }

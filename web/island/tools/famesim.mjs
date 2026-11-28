@@ -4,7 +4,10 @@
 //    반한 손님은 집이 있으면 주민으로 · 집이 남으면 소환(손님 침대 하나는 남김) · 축제 철이면 축제 장식을 모아 축제 열기.
 //  · 짓기는 진짜처럼: 설계비는 금고에서(모자라면 못 지음) · 건축가가 시간을 들여 지음 · 한 번 접속에 놓는 것은 builds개까지. 재료(나무·돌·철)만 넉넉히 채워 둠.
 //    건물 둘레엔 골목 한 칸을 남기고(갈매미·공사장이 갇히지 않게) · 짓는 중인 공사장이 SITES_MAX개면 기다림 · 못 놓은 목표는 30초 뒤 다시 봄
-//  · 알아 둘 것: 하루 15분만 켜는 섬은 가끔 건축가가 배고픔·잠·추위로 집 안에 머물러 공사가 멈춤(손님과 상관없음: 배를 끄고 돌려도 같음) → 그 섬은 ★가 늦음
+//  · 알아 둘 것: 하루 15분만 켜는 섬은 가끔 건축가가 배고픔·잠·추위로 집 안에 머물러 공사가 멈춤(손님과 상관없음: 배를 끄고 돌려도 같음) → 그 섬은 ★가 늦음.
+//    다녀온 사이 공사(World.awayBuild)가 생긴 뒤로는 거의 없음.
+//  · 쓰다듬기는 실제 90초 쉬는 시간(bond.js PET_COOL_MS)을 시뮬 시계(w.realNow)로 셈. 쓰다듬는 때는 접속 처음 2분 + 쉬는 시간 × pets
+//    (예전 하루 횟수 상한 때와 같은 정이 쌓이게. 2분만 두면 정이 느려 ♥♥♥ 둘째 비밀 · 등대 등불이 늦고 ★4·★5가 60일을 넘기도 함)
 //  · 사용: node tools/famesim.mjs [light|heavy|all] [날 수=45] [씨앗 수=3] [dt=0.5]   (씨앗마다 자식 프로세스 하나, 코어 수만큼 함께 · FAMESIM_PAR=n)
 //    출력: 씨앗마다 별에 닿은 날(첫날은 분) · 하루 평균 손님 · 손님당 평판 · 마지막 상태, 그리고 가운데 값(가장 빠른~가장 늦은) 표
 //    손잡이: FAME_NEED=2,20,90,180,300(문턱 바꿔 보기) · VERBOSE=1(날마다 한 줄) · FAME_TRACE=1,2(그날 일을 초 단위로)
@@ -18,6 +21,7 @@ import { pickGoal } from "../src/ui/goalLine.js";
 import { festivalKey, festivalOf } from "../src/world/festival.js";
 import { seasonOf } from "../src/world/season.js";
 import { BUILDINGS } from "../src/data/catalog.js";
+import { PET_COOL_MS } from "../src/world/bond.js";
 
 export const PROFILES = {
   // 가볍게: 하루 한 번 저녁 7시에 15분 · 손님 바람·소원은 1분쯤 뒤에, 열에 일곱만 · 반짝이는 반쯤 · 쓰다듬기 한 번 · 이틀에 새 건물 하나
@@ -63,8 +67,9 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
   const P = PROFILES[profileName], prng = seededRandom(seed * 977 + 13);
   let w = World.create(seed * 131, seededRandom(seed), { wild: true }); fill(w);
   const at = {}, rows = [], stat = { arrive: 0, leave: 0, guestRep: 0, settle: 0, mail: 0 };
-  let day = 0, sessT = 0, totalOpen = 0, plazaN = 0, decoN = 0, festDone = {}; const kindFail = new Set();
+  let day = 0, sessT = 0, totalOpen = 0, plazaN = 0, decoN = 0, festDone = {}, clockMs = dateOf(START).getTime() - 12 * 3600e3; const kindFail = new Set();
   const hook = ww => {
+    ww.realNow = () => clockMs;                                                   // 쓰다듬기 쉬는 시간(실제 90초)은 시뮬 시계로: 기기 시계면 하루 접속이 몇 초에 끝나 첫 번째 말고는 늘 「쉬는 중」
     ww.on("guestArrive", e => { stat.arrive += e.n; }); ww.on("guestLeave", e => { stat.leave++; stat.guestRep += e.rep; }); ww.on("guestSettle", () => { stat.settle++; });
     ww.on("starUp", e => { if (!at[e.stars]) at[e.stars] = day === 0 ? `d1 ${(sessT / 60).toFixed(1)}분` : `d${day + 1}`; });
     if (TRACE && TRACE.has(day + 1)) {                                          // FAME_TRACE=1,2 → 그날 일을 초 단위로 찍음(속도가 이상할 때 원인 찾기)
@@ -95,7 +100,7 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
       } else { w.boatClock = { key, hour }; w.festKey = festivalKey(date); w.setSeason?.(seasonOf(date)); w.setDay?.(key); w.boatHold = true; w.summon(); }
       let goal = null, goalT = 0, didKind = false, didHouse = 0, festWait = 0; BUDGET = P.builds; fill(w); kindFail.clear();
       for (sessT = 0; sessT < secs; sessT += dt) {
-        w.boatClock = { key, hour: hour + sessT / 3600 };
+        w.boatClock = { key, hour: hour + sessT / 3600 }; clockMs = date.getTime() + ((hour - 12) * 3600 + sessT) * 1000;   // dateOf = 그날 낮 12시
         if (day === 0 && si === 0) {                                               // 첫날: 안내(약 90초) 동안은 첫 배를 미룸 · 2분에 집 하나 더 + 소환 · 2분 반에 장식 하나
           if (sessT >= 90) w.boatHold = false;
           if (Math.abs(sessT - 120) < dt / 2) { house(); if (w.summonInfo().can) w.summon(); }
@@ -105,7 +110,7 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
         // 습관: 반짝이 · 쓰다듬기 · 고칠 곳 · 반한 손님 · 소환
         if (Math.floor(sessT / 20) !== Math.floor((sessT - dt) / 20)) {
           for (const s of [...w.sparkles]) if (s.story || prng() < P.spark * 0.3) w.pickSparkle(s.id);
-          if (sessT < 120) for (const u of w.units) for (let k = 0; k < P.pets; k++) if (prng() < 0.25) w.pet(u);
+          if (sessT < 120 + PET_COOL_MS / 1000 * P.pets) for (const u of w.units) for (let k = 0; k < P.pets; k++) if (prng() < 0.25) w.pet(u);
           const s = w.story; if (s && ST.storyStarted(s) && !s.ended) { const c = ST.restoreCheck(s, w, s.chapter); if (c.ok) w.storyRestore(s.chapter);
             else if (c.rows.some(r => r.icon === "🧩" && r.ok) && c.rows.some(r => r.icon === "💡" && !r.ok) && want(`cave:${s.chapter}`, sessT)) { handled(`cave:${s.chapter}`); const f = w.landmarkFront("cave"); if (f) for (let i = 0; i < 2; i++) placeNear(w, "streetlamp", f.x, f.z, 1, 4); } }   // 동굴 밝히기: 입구 둘레 가로등
           for (const g of [...w.guests]) if (g.delight && GU.settleCheck(w, g).ok && want(`settle:${g.gid}`, sessT)) { handled(`settle:${g.gid}`); w.guestSettle(g.gid); }

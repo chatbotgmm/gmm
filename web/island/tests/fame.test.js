@@ -14,7 +14,8 @@ test("별 표: 문턱 0·2·20·90·180·300(tools/famesim.mjs로 맞춤), 이�
   assert.equal(FA.STARS.length, 6); assert.equal(FA.MAX_STARS, 5);
   assert.deepEqual(FA.STARS.map(s => s.need), [0, 2, 20, 90, 180, 300]);
   assert.deepEqual(FA.STARS.map(s => s.name), STAR_NAMES);
-  for (const id of ["cafe", "clinic", "fountain", "windmill"]) assert.ok(FA.STARS[1].unlock.includes(id), id);
+  for (const id of ["cafe", "clinic", "fountain"]) assert.ok(FA.STARS[1].unlock.includes(id), id);
+  for (const s of FA.STARS) assert.ok(!s.unlock.includes("windmill"), `★${s.n}: 풍차는 처음부터(★0) 지을 수 있어 별 해금에 없음`);
   for (const id of ["shop", "post", "aquarium", "hospital"]) assert.ok(FA.STARS[2].unlock.includes(id), id);
   assert.deepEqual(FA.STARS[3].unlock, ["manor"]); assert.deepEqual(FA.STARS[4].unlock, []); assert.deepEqual(FA.STARS[5].unlock, []);
   for (const [id, t] of Object.entries(STAR_REQ_TEXT)) { assert.ok(t.label.length <= 18, id); assert.doesNotMatch(t.label, /[()（）\d]/, `${id}: 괄호·숫자 없음`); }
