@@ -11,6 +11,8 @@
 //  · 사용: node tools/famesim.mjs [light|heavy|all] [날 수=45] [씨앗 수=3] [dt=0.5]   (씨앗마다 자식 프로세스 하나, 코어 수만큼 함께 · FAMESIM_PAR=n)
 //    출력: 씨앗마다 별에 닿은 날(첫날은 분) · 하루 평균 손님 · 손님당 평판 · 마지막 상태, 그리고 가운데 값(가장 빠른~가장 늦은) 표
 //    손잡이: FAME_NEED=2,20,90,180,300(문턱 바꿔 보기) · VERBOSE=1(날마다 한 줄) · FAME_TRACE=1,2(그날 일을 초 단위로)
+//    FAME_NIGHT=1: 접속 시각으로 밤낮(world.isNight)과 시각(world.hour)을 넣음(화면 main.js tickClock과 같은 규칙). 없으면 예전처럼 밤낮을 모름
+//    → 저녁 7시에 켜는 가볍게는 늘 밤, 열심히는 아침 낮 + 저녁 밤. 밤 행동(잠 피로·밤 나들이·어둠 무서움)이 별 속도에 주는 영향을 볼 때
 import { World } from "../src/world/World.js";
 import { seededRandom } from "../src/util.js";
 import * as BT from "../src/world/boats.js";
@@ -22,6 +24,11 @@ import { festivalKey, festivalOf } from "../src/world/festival.js";
 import { seasonOf } from "../src/world/season.js";
 import { BUILDINGS } from "../src/data/catalog.js";
 import { PET_COOL_MS } from "../src/world/bond.js";
+import { sunPosition } from "../src/world/sun.js";
+
+const NIGHT = !!process.env.FAME_NIGHT;
+/** FAME_NIGHT: 시뮬 시계(ms) → 밤인가·몇 시인가(main.js tickClock: 해 높이 2°→−6° 중간 넘으면 밤) */
+const clockNight = (w, ms) => { const t = new Date(ms); w.isNight = (2 - sunPosition(t).elev) / 8 > 0.5; w.hour = t.getHours() + t.getMinutes() / 60; };
 
 export const PROFILES = {
   // 가볍게: 하루 한 번 저녁 7시에 15분 · 손님 바람·소원은 1분쯤 뒤에, 열에 일곱만 · 반짝이는 반쯤 · 쓰다듬기 한 번 · 이틀에 새 건물 하나
@@ -101,6 +108,7 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
       let goal = null, goalT = 0, didKind = false, didHouse = 0, festWait = 0; BUDGET = P.builds; fill(w); kindFail.clear();
       for (sessT = 0; sessT < secs; sessT += dt) {
         w.boatClock = { key, hour: hour + sessT / 3600 }; clockMs = date.getTime() + ((hour - 12) * 3600 + sessT) * 1000;   // dateOf = 그날 낮 12시
+        if (NIGHT) clockNight(w, clockMs);
         if (day === 0 && si === 0) {                                               // 첫날: 안내(약 90초) 동안은 첫 배를 미룸 · 2분에 집 하나 더 + 소환 · 2분 반에 장식 하나
           if (sessT >= 90) w.boatHold = false;
           if (Math.abs(sessT - 120) < dt / 2) { house(); if (w.summonInfo().can) w.summon(); }
