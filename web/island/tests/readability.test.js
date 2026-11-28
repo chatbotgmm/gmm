@@ -158,6 +158,7 @@ test("터치 글자 한 단계(결정 ③): 터치 기기만 13/15/16/19 · 칸 
   assert.match(html, /#info \.isub \{ font-size: var\(--ic-sub\);/);
   assert.match(html, /:where\(html\[data-form="portrait"\]\) #info \.ibody:has\(\.ipill:not\(\[hidden\], \.igrow\) \+ \.ipill:not\(\[hidden\], \.igrow\)\) \.ilink \{ display: none; \}/, "360×640: 알약 둘이면 성장 노트 링크 접음");
   assert.match(html, /#houseCard \.bc-who, #houseCard \.bc-go \{[^}]*white-space: normal;/, "잡화점 긴 단추가 카드 밖으로 안 나감");
+  assert.match(html, /\.gd-guess button \{[^}]*white-space: normal;/, "성향 맞히기 칸이 좁으면 두 줄(크기 120~130%에서 「손재주」가 옆 칸에 겹치던 것)");
 });
 
 test("선물 판 자리(2-3): 카드 위에 쌓아 화면 60%를 넘으면 카드 안(알약·세 칸 자리)으로 · 판의 지금 자리 대신 카드 위 끝과 판 높이로 셈", () => {

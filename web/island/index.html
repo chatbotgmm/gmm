@@ -161,7 +161,7 @@
   .gd .gd-form { font-weight: 700; color: #6a4c2c; } .gd .gd-soon { font-weight: 700; color: var(--c-ok-ink); } .gd .gd-rule { color: var(--c-ink-2); }
   .gd-notes b { font-size: var(--fs-body); } .gd-notes ul { margin: calc(2*var(--u)) 0 var(--s-2); padding-left: 1.2em; font-size: var(--fs-body); }
   .gd-guess { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-1); margin-top: var(--s-1); }   /* 성향 맞히기 8칸: 4×2, 누르는 칸 44px */
-  .gd-guess button { min-width: 0; min-height: var(--hit-sm); padding: 0 calc(4*var(--u)); font-size: var(--fs-sm); border-radius: var(--r-pill); }
+  .gd-guess button { min-width: 0; min-height: var(--hit-sm); padding: 0 calc(4*var(--u)); font-size: var(--fs-sm); border-radius: var(--r-pill); white-space: normal; line-height: var(--lh-tight); }   /* 칸이 좁으면 「🔨 / 손재주」 두 줄(터치 글자 15px에 크기 120~130%면 「손재주」가 칸 밖으로 나가 옆 칸에 겹쳤음) */
   .gd-tbl td { font-size: var(--fs-body); vertical-align: top; } .gd-tbl td:first-child { width: 7.2em; white-space: nowrap; color: var(--c-ink-2); } .gd-tbl td:last-child { text-align: left; overflow-wrap: anywhere; }
   .gd-why { margin-top: var(--s-2) !important; } .gd-go { width: 100%; margin-top: var(--s-2); min-height: var(--hit); }
   :where(html[data-form="medium"], html[data-form="wide"]) #info { max-height: 72dvh; display: flex; flex-direction: column; } :where(html[data-form="medium"], html[data-form="wide"]) #info .ibody { min-height: 0; overflow-y: auto; overflow-x: clip; overscroll-behavior: contain; }   /* 자세히를 펼쳐도 카드는 화면 72%까지 — 넘으면 몸만 스크롤(머리줄·행동 줄은 늘 보임) */
