@@ -2,7 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Grid } from "../src/world/Grid.js";
-import { GroundType, UnitState } from "../src/data/types.js";
+import { GroundType, UnitState, createUnitAIState } from "../src/data/types.js";
+import { CompLabels } from "../src/world/chunkComps.js";
+import { _pokeApi } from "../src/units/unitBrain.js";
 import { connectMask, tileVariant, tilePieces, N, E, S, W } from "../src/world/autotile.js";
 import { findPath } from "../src/world/pathfinding.js";
 import { footprint, checkPlacement, anchorFor } from "../src/world/placement.js";
@@ -1761,4 +1763,20 @@ test("새 넓은 섬엔 늘 공식은행: 가운데가 울퉁불퉁한 섬(흙�
   const b = placeTownBank(w); assert.ok(b && w.bankB() === b, "땅을 골라 은행을 놓음");
   assert.ok(b.cells.every(([x, z]) => g.get(x, z).elevation === 0), "은행 칸은 높이 0");
   assert.ok(Math.hypot(b.x - 18, b.z - 18) <= 16);
+});
+
+test("바닷가 먹이 잡기(먹을 것도 파는 갈매미도 없을 때): 가장 가까운 물가가 걸어서 못 가는 곳(울타리에 갇힌 웅덩이)이면 걸어서 이어진 바다 물가로 감", () => {
+  const g = new Grid(60, 60, 60);
+  for (let z = 0; z < 60; z++) for (let x = 0; x < 60; x++) if (x < 10 || x > 49 || z < 10 || z > 49) g.setElevation(x, z, -1);   // 섬(10~49칸) 둘레는 바다
+  g.setElevation(39, 30, -1);                                                            // 갈매미(30,30) 쪽 웅덩이: 물가 칸(8칸)이 바다 물가(19칸)보다 훨씬 가까움
+  const fence = []; for (let z = 27; z <= 33; z++) for (let x = 36; x <= 42; x++) if (Math.max(Math.abs(x - 39), Math.abs(z - 30)) === 3) fence.push([x, z]);
+  g.occupy(fence, "fence", { kind: "module", walkable: false });                         // 웅덩이를 빙 둘러 막음(건물에 갇힌 물가처럼)
+  const labels = new CompLabels(g), w = { grid: g, time: 0, compAt: (x, z) => labels.at(x, z) };
+  assert.notEqual(w.compAt(30, 30), w.compAt(38, 30), "웅덩이 물가는 다른 덩어리");
+  const u = createUnitAIState("u1", "보리", 30.5, 30.5);
+  assert.ok(_pokeApi.startActivity(u, "shore", w, seededRandom(1)), "걸어서 이어진 물가로");
+  assert.equal(u.state, UnitState.GoShore); assert.deepEqual([u.goal.x, u.goal.z, u.shoreDir], [49, 11, [1, 0]], "바다 물가(웅덩이 물가가 아님)");
+  assert.ok(findPath(g, 30, 30, u.goal.x, u.goal.z), "걸어서 감");
+  // 예전처럼 가장 가까운 물가 하나만 보면(덩어리를 모름) 갇힌 웅덩이 물가를 골라 길이 없어 실패 → 먹을 길이 없음
+  assert.equal(_pokeApi.startActivity(createUnitAIState("u2", "콩", 30.5, 30.5), "shore", { grid: g, time: 0 }, seededRandom(1)), false);
 });

@@ -455,10 +455,13 @@ function startActivityInner(u, kind, world, rnd) {
       return true;
     }
     case "shore": {                                                               // 바닷가에서 직접 먹이 잡기(먹을 것도 살 곳도 없을 때)
-      const [sx, sz] = cellOf(u); let best = null;
+      // 걸어서 이어진 땅(같은 덩어리 compAt)의 물가만 고름: 예전엔 가장 가까운 물가 한 칸만 보고 그 칸으로 길이 없으면(건물에 갇힌 물가·절벽 아래·작은 섬) 그대로 실패 →
+      //  파는 갈매미도 저장고도 없으면 먹을 길이 하나도 없어, 추운 날엔 집에 들어가 몸 녹이기 ↔ 나와서 먹기 실패를 되풀이하며 포만감 0으로 굶음(famesim 가볍게 씨앗 1, 6~7일째 건축가: 가장 가까운 물가가 다른 덩어리)
+      const [sx, sz] = cellOf(u), home = world.compAt ? world.compAt(sx, sz) : -1; let best = null;
       for (let r = 1; r < 40 && !best; r++) for (let dz = -r; dz <= r && !best; dz++) for (let dx = -r; dx <= r; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
         const x = sx + dx, z = sz + dz; if (!g.isWalkable(x, z) || g.get(x, z)?.occupiedId) continue;
+        if (home >= 0 && world.compAt(x, z) !== home) continue;
         const w2 = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([ax, az]) => g.isWater(x + ax, z + az)); if (w2) { best = [x, z, w2]; break; }
       }
       if (!best || !startPath(u, world, best[0], best[1])) return false;

@@ -10,6 +10,7 @@ import * as BK from "../src/world/bank.js";
 import * as P from "../src/world/population.js";
 import * as D from "../src/world/daily.js";
 import { newsFor } from "../src/world/news.js";
+import { WISH_BY_ID } from "../src/world/wishes.js";
 
 const fresh = (rndSeed = 3) => World.create(7, seededRandom(rndSeed), { wild: true });
 /** 은행 문에서 걸어갈 수 있는 빈 자리(자리 규칙만 봄: 금고·갈매미·등급과 상관없이) */
@@ -64,22 +65,31 @@ test("소환: 갈매미 수 < 다 지은 집 수일 때만 · 언제나 🥚 기
   assert.ok(w.addUnitByName("미니")); assert.equal(w.units.length, 3); assert.equal(w.summonInfo().gulls, 3);
 });
 
-test("직업 차례: 건축가 → 목수 → (시장) 상인 → (밭) 농부 → (낚시터) 낚시꾼 → 나무꾼 → 광부 → 가장 적은 직업 · 모두 기본 모습 · 상한은 집 자리와 maxGulls뿐(9마리에 묶이지 않음)", () => {
+test("직업 차례: 건축가 → 목수 → (먹을 것을 만드는 갈매미가 없으면) 농부 → (시장) 상인 → (밭) 농부 → (낚시터) 낚시꾼 → 나무꾼 → 광부 → 가장 적은 직업 · 모두 기본 모습 · 상한은 집 자리와 maxGulls뿐(9마리에 묶이지 않음)", () => {
   assert.equal(P.jobForSummon([]), "builder");
   const u = (...jobs) => jobs.map(job => ({ job }));
   assert.equal(P.jobForSummon(u("builder")), "carpenter");
-  assert.equal(P.jobForSummon(u("builder", "carpenter")), "lumberjack", "시설이 없으면 나무꾼");
-  assert.equal(P.jobForSummon(u("builder", "carpenter"), { market: true, field: true, dock: true }), "merchant");
-  assert.equal(P.jobForSummon(u("builder", "carpenter", "merchant"), { market: true, field: true, dock: true }), "farmer");
+  // 셋째: 먹을 것을 만드는 갈매미(농부·낚시꾼)가 없으면 밭·낚시터가 아직 없어도 농부(예전엔 「시설이 없으면 나무꾼」이라 넓은 섬이 며칠 동안 음식 0)
+  assert.equal(P.jobForSummon(u("builder", "carpenter")), "farmer", "시설이 없어도 농부(밭 소원을 빎)");
+  assert.equal(P.jobForSummon(u("builder", "carpenter"), { dock: true }), "fisher", "낚시터만 있으면 낚시꾼");
+  assert.equal(P.jobForSummon(u("builder", "carpenter"), { field: true, dock: true }), "farmer", "밭이 있으면 농부");
+  assert.equal(P.jobForSummon(u("builder", "carpenter"), { market: true, field: true, dock: true }), "farmer", "시장이 있어도 먹을 것이 먼저");
+  assert.equal(P.jobForSummon(u("builder", "carpenter", "farmer"), { market: true, field: true, dock: true }), "merchant");
   assert.equal(P.jobForSummon(u("builder", "carpenter", "merchant", "farmer"), { market: true, field: true, dock: true }), "fisher");
-  assert.equal(P.jobForSummon(u("builder", "carpenter", "lumberjack")), "miner");
-  assert.equal(P.jobForSummon(u("builder", "carpenter", "lumberjack", "miner")), "fisher", "가장 적은 직업(해변에서도 낚시)"); assert.equal(P.jobForSummon(u("builder", "carpenter", "lumberjack", "miner", "fisher")), "builder", "같으면 건축가");
+  assert.equal(P.jobForSummon(u("builder", "carpenter", "fisher")), "lumberjack", "낚시꾼도 먹을 것을 만드는 갈매미");
+  assert.equal(P.jobForSummon(u("builder", "carpenter", "farmer")), "lumberjack", "시설이 없으면 그다음은 나무꾼");
+  assert.equal(P.jobForSummon(u("builder", "carpenter", "farmer", "lumberjack")), "miner");
+  assert.equal(P.jobForSummon(u("builder", "carpenter", "farmer", "lumberjack", "miner")), "fisher", "가장 적은 직업(밭이 없으면 농부는 빼고 셈)"); assert.equal(P.jobForSummon(u("builder", "carpenter", "farmer", "lumberjack", "miner", "fisher")), "builder", "같으면 건축가");
+  // 안전망: 셋째 자리만이 아니라 언제든. 예전 차례로 먹을 것을 만드는 갈매미 없이 커진 섬(예전 저장)도 다음 소환은 농부
+  assert.equal(P.jobForSummon(u("builder", "carpenter", "lumberjack", "miner", "merchant"), { market: true }), "farmer", "예전 저장: 다음은 농부");
+  assert.equal(P.jobForSummon(u("builder", "carpenter", "lumberjack", "miner", "builder", "carpenter", "lumberjack"), { market: true, dock: true }), "fisher", "예전 저장 · 낚시터만 있음");
+  assert.equal(P.jobForSummon(u("lumberjack", "miner")), "builder", "건축가가 먼저(집을 지어야 다음 갈매미가 옴)");
   const w = fresh(5); for (let k = 0; k < 11; k++) ready(w);                     // 보통 집 12채
   assert.equal(w.summonInfo().houses, 12);
   const got = []; for (let g; (g = w.summon());) got.push(g);
   assert.equal(got.length, 12, "9마리 넘게"); assert.ok(got.every(g => g.form === "기본")); assert.equal(new Set(got.map(g => g.name)).size, 12, "이름은 모두 다름");
   assert.equal(new Set(got.slice(0, 8).map(g => g.disp)).size, 8);
-  assert.deepEqual(got.slice(0, 4).map(g => g.job), ["builder", "carpenter", "lumberjack", "miner"]);
+  assert.deepEqual(got.slice(0, 5).map(g => g.job), ["builder", "carpenter", "farmer", "lumberjack", "miner"], "셋째는 농부: 넓은 섬은 음식 0에서 시작");
   let info = w.summonInfo(); assert.deepEqual([info.can, info.needHouse], [false, true]);
   w.maxGulls = 12; ready(w); info = w.summonInfo(); assert.equal(info.can, false); assert.match(info.reason, new RegExp(P.REASON_FULL)); assert.equal(info.left, 0);
   // 순수 계산: 자이언트의 집에 사는 자이언트는 보통 집 자리를 안 셈 · 아직 이사 못 한 자이언트는 셈
@@ -87,6 +97,22 @@ test("직업 차례: 건축가 → 목수 → (시장) 상인 → (밭) 농부 �
   assert.equal(P.summonInfoFor([{ job: "builder" }, { form: "자이언트", home: 3 }], done, true).gulls, 1);
   assert.equal(P.summonInfoFor([{ job: "builder" }, { form: "자이언트", home: 1 }], done, true).gulls, 2);
   assert.deepEqual([P.houseSlots(done), P.houseCount(done)], [3, 2], "자이언트의 집은 보통 자리 아님 · 2층집은 두 자리");
+});
+
+test("먹을 것 먼저: 넓은 섬은 음식 0 · 농부·낚시꾼 없음으로 시작 → 셋째 농부가 「밭」 소원을 빌 수 있고, 밭을 지으면 그 농부가 거둠", () => {
+  const w = fresh(); ready(w); ready(w);
+  assert.equal(w.units.reduce((s, u) => s + (u.inv?.food || 0) + (u.inv?.fish || 0), 0) + (w.res.food || 0) + (w.granary || 0), 0, "창고·가방 음식 0으로 시작");
+  const jobs = [w.summon(), w.summon(), w.summon()].map(g => g.job);
+  assert.deepEqual(jobs, ["builder", "carpenter", "farmer"]);
+  assert.equal(WISH_BY_ID.field.ok(w), true, "밭 없는 농부 → 밭 소원");
+  ready(w, "field"); assert.equal(WISH_BY_ID.field.ok(w), false); assert.equal(WISH_BY_ID.field.done(w), true);
+  ready(w); assert.equal(w.summon().job, "lumberjack", "먹을 것을 만드는 갈매미가 있으면 예전 차례(시장이 없으니 나무꾼)");
+  // 예전 저장(예전 차례로 건축가·목수·나무꾼·광부만 있는 섬): 불러와도 직업은 그대로, 다음 소환만 농부(안전망)
+  const old = fresh(); for (let k = 0; k < 3; k++) ready(old);
+  ["builder", "carpenter", "lumberjack", "miner"].forEach(job => { old.summon().job = job; });
+  const back = World.fromJSON(JSON.parse(JSON.stringify(old.serialize(Date.now()))), seededRandom(1));
+  assert.deepEqual(back.units.map(u => u.job), ["builder", "carpenter", "lumberjack", "miner"], "불러와도 직업 그대로");
+  ready(back); assert.equal(back.summonInfo().nextJob, "farmer"); assert.equal(back.summon().job, "farmer");
 });
 
 test("철거·예전 저장: 집이 갈매미보다 적어져도 갈매미는 그대로, 새 소환만 막힘(집이 갈매미보다 많아지면 다시 됨)", () => {
