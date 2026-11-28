@@ -12,6 +12,7 @@ import { MEDALS } from "../world/medals.js";
 import { josa } from "../util.js";
 import { VIEW } from "./viewPrefs.js";
 import { DISP_INFO, GROWTH_LABEL, topGrowth, rarityName } from "../world/evolve.js";
+import { STAR_CHANGES, STAR_MOMENT, DEX_TEXT } from "../data/guests.js";
 /** 모습 아이콘(카드·도감) */
 export const FORM_EMOJI = { "기본": "🥚", "물방울": "💧", "그림자": "🌑", "불씨": "🔥", "목수": "🪚", "꽃": "🌼", "황금": "👑", "자이언트": "🗿", "미니": "🐣" };
 
@@ -53,9 +54,10 @@ export function rewardOf(ev, a, world) {
       return { tier: "big", icon: itemIcon(it), title: got(it.name), line: `${why} · ${FURNI_LINE}`, to: "bag", snd: "fanfare", key: `${ev}:${it.id}` }; }
     case "festivalEnd": { const it = a.item; if (!it) return null;
       return { tier: "big", icon: itemIcon(it), title: got(it.name), line: `🎉 ${a.def?.name ?? "축제"} 기념 · ${FURNI_LINE}`, to: "bag", snd: "fanfare", key: `fest:${it.id}` }; }
-    case "starUp": { const def = a.def; if (!def) return null;
-      const unlock = (a.unlock || def.unlock || []).map(id => BUILDINGS[id]?.name).filter(Boolean);
-      return { tier: "big", icon: "⭐", title: `★${a.stars} ${def.name}`, line: unlock.length ? `🔓 새 건물: ${unlock.join(", ")}` : "⭐ 소문이 더 멀리 퍼졌어요", to: null, snd: "fanfare", key: `star:${a.stars}` }; }
+    case "starUp": { const def = a.def; if (!def) return null;   // 큰 카드: 별 이름 + 세상에 생긴 것(간판·돛단배·여객선·아치·동상) + 새 건물
+      const unlock = (a.unlock || def.unlock || []).map(id => BUILDINGS[id]?.name).filter(Boolean), change = (STAR_CHANGES[a.stars] || "").replace("{name}", world?.fame?.statue?.name ?? "갈매미");
+      const line = [change || "⭐ 소문이 더 멀리 퍼졌어요", unlock.length ? `🔓 새 건물 ${unlock.join(", ")}` : ""].filter(Boolean).join(". ");
+      return { tier: "big", icon: a.stars >= 5 ? "🗿" : "⭐", ...(a.stars >= 5 ? { kick: `${STAR_MOMENT.top} 🌟` } : {}), title: `★${a.stars} ${def.name}`, line, to: null, snd: "fanfare", key: `star:${a.stars}` }; }
     case "dailyDone": {
       if (a.all) return { tier: "big", icon: "💮", title: "도장 획득!", line: `📋 오늘의 부탁 모두 완료 · 모은 도장 ${a.stamps ?? 1}개`, to: "bag", snd: "fanfare", key: "dailyAll" };
       return { tier: "medium", icon: a.req?.icon || "📋", title: "오늘의 부탁 완료!", line: `${a.req?.text ?? ""}${a.left ? ` · ${a.left}개 남음` : ""}`.trim(), to: null, snd: "chime", key: `daily:${a.req?.id ?? ""}` }; }
@@ -98,6 +100,10 @@ export function rewardOf(ev, a, world) {
       return { tier: "medium", icon: "✨", title: `${g.name}의 꿈이 이뤄졌어요!`, line: "소문이 더 멀리 퍼져요", to: null, snd: "chime", key: `gwish:${g.gid}` }; }
     case "guestDelight": { const g = a.g; if (!g || a.away) return null;   // away: 다녀온 사이 편지에 적은 떠남(띠 없이)
       return { tier: "medium", icon: "💗", title: `${josa(g.name, "이", "가")} 반했어요!`, line: "바라는 것을 모두 들어줬어요", to: null, snd: "chime", key: `gdelight:${g.gid}` }; }
+    case "guestSettle": { const u = a.u; if (!u) return null;   // 손님이 주민이 됨(중간 보상: ★3과 ★4 사이 빈자리를 채움)
+      return { tier: "medium", icon: "🏠", title: `${josa(u.name, "이", "가")} 주민이 됐어요!`, line: "손님으로 왔다가 눌러살기로 했어요", to: null, snd: "chime", key: `gsettle:${u.unitId}` }; }
+    case "guestMeet": { const g = a.g; if (!g || a.away) return null;   // 처음 보는 모습의 손님(도감 「만남」)
+      return { tier: "medium", icon: FORM_EMOJI[a.form] || "⛵", title: `처음 보는 ${a.form} 손님!`, line: `📖 ${DEX_TEXT.newForm}`, to: null, snd: "glint", key: `gmeet:${a.form}` }; }
     case "guestLeave": { const it = a.item, g = a.g; if (!it || !g || a.away) return null;
       return { tier: "medium", icon: itemIcon(it), title: got(nameOf(it)), line: `👋 ${josa(g.name, "이", "가")} 두고 간 선물 · 🎁 내 주머니로`, to: "bag", snd: "glint", key: `gleave:${g.gid}` }; }
     case "tax": case "lodging": { const n = Math.floor(a.total || 0); if (!(n > 0) || !world?.economy) return null;   // 금고로 들어오는 돈: 작게(마을 하루에 한 번씩이라 잦지 않지만 늘 들어오는 돈)
@@ -106,7 +112,7 @@ export function rewardOf(ev, a, world) {
   }
 }
 /** 이 이벤트들은 보상 화면이 알림을 맡음(알림 줄에는 안 띄우고 지난 알림에만 남김). small(세금·숙박비)은 알림 줄 한 줄도 그대로 */
-export const REWARD_EVENTS = ["storyPiece", "storyRestore", "storyEnd", "storySeed", "storyPostcard", "sparkle", "stampBuy", "medalGift", "donateGift", "festivalEnd", "starUp", "dailyDone", "bondStage", "wishDone", "fussSolved", "donate", "fishRecord", "tax", "lodging", "evolve", "giantMove", "guestPay", "guestWish", "guestDelight", "guestLeave"];
+export const REWARD_EVENTS = ["storyPiece", "storyRestore", "storyEnd", "storySeed", "storyPostcard", "sparkle", "stampBuy", "medalGift", "donateGift", "festivalEnd", "starUp", "dailyDone", "bondStage", "wishDone", "fussSolved", "donate", "fishRecord", "tax", "lodging", "evolve", "giantMove", "guestPay", "guestWish", "guestDelight", "guestLeave", "guestSettle", "guestMeet"];
 
 /** small 합치기: add(r, now) → 새로 띄울 것인지 합친 것인지. due(now) → 합치기가 끝나 날릴 것들 [{ to, n, icon, line }] */
 export function makeSmallSum(win = RF_SUM_MS) {

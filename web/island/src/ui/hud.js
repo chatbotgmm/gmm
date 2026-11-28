@@ -10,6 +10,7 @@ import { QUALITY, ORDER, QUALITY_NOTE } from "../render/quality.js";
 import { starsText, starNeedText } from "../world/fame.js";
 import { pickGoal, goalStatus, goalLineText, goalListHtml } from "./goalLine.js";
 import { pierCardOf, guestCardOf } from "./guestView.js";
+import { SETTLE_TEXT } from "../data/guests.js";
 import { SEASONS } from "../world/season.js";
 import * as Fu from "../world/furniture.js";
 import { residentsText, residentsOf } from "../world/homes.js";
@@ -242,6 +243,9 @@ export class Hud {
     // 자세히 보기 접기(details.more): 펼침을 이번 실행 동안 기억(저장 안 함) → 앱이 5Hz로 다시 그려도 펼친 채. toggle은 거품이 안 올라와서 잡는 단계(capture)에서 들음
     this.moreOpen = new Map();
     { const hx = document.querySelector("#houseCard .hcx"); hx.addEventListener("click", e => this.bldCardClick(e));   // 건물 카드 안 단추(칸을 다시 그려도 그대로)
+      hx.addEventListener("submit", e => { const f = e.target.closest?.("form[data-form=island]"); if (!f) return; e.preventDefault();   // 🪧 섬 이름 바꾸기(부두 카드)
+        const r = this.world.renameIsland(f.querySelector("input")?.value); if (!r.ok) { cardPut(f.querySelector(".bc-why"), r.reason); return; }
+        this.islandRen = false; this.syncGuestCard(); this.status(`🪧 부두 간판에 「${r.name}」 이름을 걸었어요`, { kind: "good", now: true }); });
       // 누르는 동안(+ 뗀 뒤 0.3초)은 칸을 다시 그리지 않음: 누름과 뗌 사이에 단추·접기 줄이 바뀌면 그 누름이 사라짐(환자 남은 시간은 1초마다 바뀜)
       // 뗌은 문서 전체에서 들음: 마우스를 누른 채 카드 밖으로 끌고 가 떼도 칸이 멈춘 채로 남지 않게
       hx.addEventListener("pointerdown", () => { this.cardPress = Infinity; }); for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, () => { if (this.cardPress === Infinity) this.cardPress = performance.now() + 300; }, true); }
@@ -361,6 +365,7 @@ export class Hud {
   /** ⛵ 부두 카드 · 🧳 손님 카드(guestView.js): 건물 카드 칸을 같이 씀(누를 때마다 하나만). id = 손님 gid, 없으면 부두 */
   guestCard(id = null) {
     const c = document.getElementById("houseCard"), x = c.querySelector(".hcx"), w = this.world;
+    if (!id) this.islandRen = false;                                               // 부두 카드를 새로 열면 이름 칸은 접힘
     const card = id ? guestCardOf(w, id) : pierCardOf(w); if (!card) { this.guestCard(null); return; }
     hideUpgrade(c); this.cardB = null; this.cardKind = null; this.cardParts = []; this.cardGuest = id || "pier";
     x.textContent = ""; c.dataset.kind = id ? "guest" : "pier"; c.setAttribute("aria-label", id ? "손님" : "부두");
@@ -372,7 +377,8 @@ export class Hud {
   syncGuestCard(card = null) {
     const c = document.getElementById("houseCard"), id = this.cardGuest, w = this.world; if (!id || c.hidden) return;
     if (!card && this.cardPress && performance.now() < this.cardPress) return;
-    if (!card) { card = id === "pier" ? pierCardOf(w) : guestCardOf(w, id); if (!card) { this.guestCard(null); return; } }
+    if (!card) { card = id === "pier" ? pierCardOf(w, { ren: !!this.islandRen }) : guestCardOf(w, id); if (!card) { this.guestCard(null); return; } }
+    if (card.title && c.querySelector("b").textContent !== card.title) c.querySelector("b").textContent = card.title;   // 섬 이름을 바꾸면 제목도
     if (c.querySelector("span").textContent !== card.sub) c.querySelector("span").textContent = card.sub;
     const x = c.querySelector(".hcx"), P = this.cardParts;
     card.parts.forEach((h, i) => { let d = x.children[i]; if (!d) { d = el("div", "hcp"); x.appendChild(d); } if (P[i] !== h) { P[i] = h; d.innerHTML = h; } });
@@ -410,6 +416,10 @@ export class Hud {
     if (this.cardGuest) { const act = t.dataset.act; this.cardPress = 0;           // ⛵ 부두·손님 카드
       if (act === "guest") this.guestCard(t.dataset.id); else if (act === "pier") this.guestCard(null);
       else if (act === "gxz") { this.leaveRoom?.(); if (this.tools?.mode !== "view") this.tools?.setMode("view"); this.onGotoXZ?.(+t.dataset.x, +t.dataset.z); }
+      else if (act === "settle") { const u = w.guestSettle(t.dataset.id); if (!u) { this.syncGuestCard(); return; }   // 🏠 [좋아요]: 주민이 됨 → 카드를 닫고 그 갈매미를 따라감
+        document.getElementById("houseCard").hidden = true; this.cardGuest = null; this.status(SETTLE_TEXT.done.replace("{name}", josa(u.name, "이", "가")), { kind: "good", now: true }); this.onUnitFollow?.(u); }
+      else if (act === "later") { document.getElementById("houseCard").hidden = true; this.cardGuest = null; }   // [다음에]: 카드만 닫음(떠날 때까지 다시 물을 수 있음)
+      else if (act === "ren" || act === "renNo") { this.islandRen = act === "ren"; this.syncGuestCard(); if (this.islandRen) { const i = document.querySelector("#houseCard .bc-ren input"); i?.focus(); i?.select(); } }
       return; }
     if (!b) return;
     const act = t.dataset.act; this.cardPress = 0;                                 // 누름은 끝났음: 이 단추가 바꾼 칸은 바로 다시 그림(0.3초 막기를 풀어 탭·당번 결과가 늦지 않게)
@@ -912,7 +922,7 @@ export class Hud {
   }
   /** 🥚 소환 페이지: 지금 부를 수 있는 수(인구 = 집 수) · 단추(못 부르면 꺼짐 + 까닭) · 다음 갈매미 · 자이언트 안내 · 자세히. 글이 같으면 안 씀(5Hz 갱신에 누름·펼침이 끊기지 않게) */
   setSummon(world) {
-    const info = world.summonInfo(), btn = summonButton(info), v = summonHtml(info, world.units, (k, t, h, o) => this.more(k, t, h, o), world.formsSeen, [...world.buildings.values()]);
+    const info = world.summonInfo(), btn = summonButton(info), v = summonHtml(info, world.units, (k, t, h, o) => this.more(k, t, h, o), world.formsSeen, [...world.buildings.values()], new Set(Object.keys(world.fame?.forms || {})));
     if (this.summonBtn.textContent !== btn.text) this.summonBtn.textContent = btn.text;
     if (this.summonBtn.disabled !== btn.disabled) this.summonBtn.disabled = btn.disabled;
     const why = document.getElementById("summonWhy"), whyText = v.giantOnly ? "" : btn.why; if (why.textContent !== whyText) why.textContent = whyText; why.hidden = !whyText;

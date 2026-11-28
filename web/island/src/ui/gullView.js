@@ -6,6 +6,7 @@
 //  · gullMoreHtml: [자세히 보기] 안쪽(만족도 내역 · 소지품 · 가방 · 가진 옷 · 면역 · 좋아하는 일·단짝)
 //  · giftPickHtml: 🎁 선물 판(내 주머니 개수 · 취향 · 주머니 목록 — 좋아하는 것 ♥ 먼저, 도장 선물 ⭐ 정 ×2)
 //  · stampShopHtml · stampBuyText: 📋 도장 가게(🎁 귀한 선물 8 · 🛋 한정 가구 4)와 산 뒤 안내 글
+import { SETTLE_TEXT } from "../data/guests.js";
 import { UnitState } from "../data/types.js";
 import { BUILDINGS, FURNITURE, PERSONA, CLOTHES, CLOTHES_ORDER } from "../data/catalog.js";
 import { residentsOf } from "../world/homes.js";
@@ -94,6 +95,10 @@ export function gullChips(u, world) {
 export const FORM_ICONS = { "기본": "🥚", "물방울": "💧", "그림자": "🌑", "불씨": "🔥", "목수": "🪚", "꽃": "🌼", "황금": "👑", "자이언트": "🗿", "미니": "🐣" };
 /** 모습 줄: 변신 전 "🥚 기본 갈매미, 성향은 아직 몰라요" · 변신 뒤 "💧 물방울 갈매미, 🌊 물가 성향. 낚시꾼 일이 잘 맞아요" · 든든한 기본 */
 export function formLineOf(u) {
+  const line = formLineBase(u);
+  return u.came?.home ? `${line}. ${SETTLE_TEXT.came.replace("{home}", u.came.home)}` : line;   // 🏠 손님에서 주민이 된 갈매미: 「조개섬에서 온 손님이었어요」
+}
+function formLineBase(u) {
   const f = formOf(u), icon = FORM_ICONS[f] || "🥚";
   if (!u.evo) return `${icon} ${f} 갈매미, 성향은 아직 몰라요`;
   const d = DISP_INFO[u.disp], fj = JOBS[formJob(f)], disp = d ? `, ${d.icon} ${d.name} 성향` : "";

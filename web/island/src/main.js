@@ -21,7 +21,7 @@ import { Toon } from "./render/toon.js";
 import { BuildingViews, UnitViews, ModuleViews, setGroundShade } from "./render/views.js";
 import { BoatViews } from "./render/boats.js";
 import { clockOf, MAX_GUESTS } from "./world/boats.js";
-import { awayGuestLines } from "./world/guests.js";
+import { awayGuestLines, takeMail } from "./world/guests.js";
 import { LifeViews } from "./render/life.js";
 import { Decor } from "./render/decor.js";
 import { WeatherViews } from "./render/weather.js";
@@ -235,7 +235,7 @@ function mount(w) {
   { const w = world, apply = s => { if (world === w) w.applyCharacterProfiles(s.chars, WALK_SCALE, RUN_SCALE); };   // 갈매미 몸 크기·걸음(목록을 받은 뒤 · 마을 시간은 갈매미를 다 받은 뒤에야 흐름)
     if (charPool.set) apply(charPool.set); else charPool.setReady.then(apply); }
   world.on("unitAdded", u => { hud?.setWorld(world); hud?.setSummon(world); if (tools?.mode === "build") hud.showMode("build", hud.lastBuild);
-    hud?.status(`🥚 ${josa(u.name, "이", "가")} 마을에 왔어요. ${u.tribe} 종족 ${josa(JOBS[u.job]?.name ?? u.job, "이에요", "예요")}`, { kind: "good", queue: true, at: noteTarget(u) });
+    if (!u.came) hud?.status(`🥚 ${josa(u.name, "이", "가")} 마을에 왔어요. ${u.tribe} 종족 ${josa(JOBS[u.job]?.name ?? u.job, "이에요", "예요")}`, { kind: "good", queue: true, at: noteTarget(u) });   // 손님에서 주민이 된 갈매미는 손님 카드 [좋아요]가 상태 줄로 대답
     if (world.units.length <= 1) hud?.status(`🔍 ${SEARCH_TIP}`, { queue: true }); });
   world.winterYear = winterYearOf(daylight.now());                              // 첫 프레임의 마을 계산보다 먼저(첫눈을 본 겨울과 견줄 해)
   world.festKey = festivalKey(new Date());                                      // 계절 축제 열쇠: 진짜 기기 날짜로(설정의 계절 바꿔 보기·시간 배수와 상관없음)
@@ -365,9 +365,10 @@ function welcomeBack(w) {
   if (!r) return null;
   w.boatClock = clockOf(new Date()); w.awayLeft = [];                              // ⛵ 꺼 둔 동안 지나간 배·떠날 준비가 된 손님: 편지에 적고 알림 줄엔 다시 안 띄움
   const came = w.stepBoats(0, { away: true }), left = w.awayLeft; w.awayLeft = null;
+  const mail = takeMail(w.fame, w.boatClock.key);                                 // 💌 손님 엽서: 다음 날 이후 편지에 한 장(밀린 것은 다음 편지로)
   saveNow();                                       // 쳐 준 것을 바로 저장: 저장 전에 다시 불러와도 편지·낚은 물고기를 또 받지 않게
   const wishes = w.wishes.map(x => { const u = w.units.find(o => o.unitId === x.unitId), d = WISH_BY_ID[x.id]; return u && d ? { who: u.name, text: wishText(d, w, u, x) } : null; }).filter(Boolean);
-  const letter = awayLetter(r, { post: !!w.postB(), news, wishes }), extra = awayGuestLines(came, left);
+  const letter = awayLetter(r, { post: !!w.postB(), news, wishes }), extra = awayGuestLines(came, left, mail, w.fame.islandName);
   if (extra.length) { letter.lines = letter.lines.filter(l => !/^별일 없이/.test(l)); letter.lines.splice(1, 0, ...extra); }   // 손님 소식이 있으면 「조용했어요」 줄은 뺌
   return letter;
 }

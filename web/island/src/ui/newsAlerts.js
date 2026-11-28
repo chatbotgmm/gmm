@@ -39,11 +39,11 @@ export const ALERTS = {
   deflation: { kind: "warn", app: "mon" },
   priceStable: { kind: "good", snd: "bell" },
   monStart: { kind: "info", app: "mon" },
-  // ⛵ 배 도착: 마을 하루에 한 줄만(다녀온 사이 편지에 이미 쓴 배는 quietAlert가 거름). 바람 ✓·반했어요·떠남은 줄 없이(SILENT · 머리 위 ✨와 보상 띠)
+  // ⛵ 배 도착: 마을 하루에 한 줄만(다녀온 사이 편지에 이미 쓴 배는 quietAlert가 거름). 바람 ✓·반했어요·떠남·주민 되기·처음 보는 모습·섬 이름은 줄 없이(SILENT · 머리 위 ✨와 보상 띠 · 누른 일은 상태 줄이 대답)
   guestArrive: { kind: "good", daily: true },   // 소리는 main.js hookSounds의 뱃고동 하나(종과 겹치지 않게)
 };
 /** 일부러 알림 줄에 안 띄우는 소식(소식지에는 실림): 세금·숙박비 영수증은 금고 칩의 작은 +N(rewardFx small)과 소식지로 충분 · 설계비는 건설 도구가 상태 줄에 이미 씀 · 병원 접수·쓰러져 실려 감은 소식지만(쓰러짐 알림 한 줄이 이미 알림) */
-export const SILENT = ["tax", "lodging", "fee", "clinicVisit", "faintCarried", "monIssue", "monRate", "monGift", "monPrint", "capFull", "monAuto", "guestWish", "guestDelight", "guestLeave"];   // 중앙은행 손잡이(찍기·예산·금리·축하)는 플레이어가 누른 일 → 판의 상태 줄이 대답(hud.bankClick), 예산 참·자동 바꿈은 잦아서 소식지에만
+export const SILENT = ["tax", "lodging", "fee", "clinicVisit", "faintCarried", "monIssue", "monRate", "monGift", "monPrint", "capFull", "monAuto", "guestWish", "guestDelight", "guestLeave", "guestSettle", "guestMeet", "islandName"];   // 중앙은행 손잡이(찍기·예산·금리·축하)는 플레이어가 누른 일 → 판의 상태 줄이 대답(hud.bankClick), 예산 참·자동 바꿈은 잦아서 소식지에만
 
 /** 🔧 자세히 보기(관리자)에서만 알림 줄에 띄우는 살림 속사정: 물가 사태·중앙은행 창구·대출·품삯 하나하나. 쉬운 보기(기본)에서는 지난 알림에만 남김
  *  (금고가 바닥나 품삯이 밀리는 일은 vaultShort 한 줄이 이미 알림 — 손쓸 길은 은행 앱의 🖨 동전 찍기) */

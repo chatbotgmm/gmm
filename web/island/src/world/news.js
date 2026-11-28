@@ -53,6 +53,9 @@ const NEWS_MAKERS = {
   guestWish: ({ g, wish }, w) => { if (!g || !wish) return null; const l = wishLabel(w, g, wish).label; return { icon: "✨", text: `${g.name}의 바람 「${l}」${josa(l, "을", "를").slice(l.length)} 들어줬어요`, weight: 1 }; },
   guestDelight: ({ g }) => g ? { icon: "💗", text: `${josa(g.name, "이", "가")} 이 섬에 반했어요`, weight: 4 } : null,
   guestLeave: ({ g, item }) => g ? { icon: "👋", text: `${josa(g.name, "이", "가")} 떠났어요. 소문을 내 줄 거예요${item ? `. 선물로 ${josa(item.name, "을", "를")} 두고 갔어요` : ""}`, weight: 2 } : null,
+  guestSettle: ({ u, g }) => u ? { icon: "🏠", text: `${g?.home ? `${g.home}에서 온 ` : ""}손님 ${josa(u.name, "이", "가")} 우리 마을 주민이 됐어요`, weight: 6 } : null,
+  guestMeet: ({ g, form }) => g ? { icon: "⛵", text: `처음 보는 ${form} 갈매미 ${josa(g.name, "이", "가")} 손님으로 왔어요`, weight: 3 } : null,
+  islandName: ({ name }) => name ? { icon: "🪧", text: `부두 간판에 섬 이름 「${name}」${josa(name, "을", "를").slice(name.length)} 걸었어요`, weight: 2 } : null,
   friendship: ({ a, b, stage }) => { const d = FRIEND_STAGES[stage]; return { icon: d.icon, text: `${josa(a.name, "과", "와")} ${josa(b.name, "이", "가")} ${josa(d.name, "이", "가")} 됐어요!`, weight: stage >= 2 ? 5 : 3 }; },
   // 나와의 정: 선물(알림 줄에만) · 하트 단계에 처음 닿아 받은 답례
   gift: ({ u, item, tier }) => ({ icon: "🎁", text: `${u.name}에게 ${josa(item.name, "을", "를")} 선물했어요. "${GIFT_TIERS[tier].say}"`, weight: 0 }),

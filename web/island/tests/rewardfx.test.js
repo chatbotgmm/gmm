@@ -22,7 +22,9 @@ test("rewardOf: 받는 것마다 알맞은 단계", () => {
   assert.equal(R.rewardOf("festivalEnd", { item: item("festWinter"), def: { name: "겨울 축제" } }).tier, "big");
   assert.equal(R.rewardOf("festivalEnd", { item: null, def: { name: "겨울 축제" } }), null, "기념품이 없으면 보상 아님");
   assert.equal(R.rewardOf("stampBuy", { item: { id: "stampRug", name: "도장 무늬 깔개", furniture: "stampRug" } }).tier, "big");
-  const rk = R.rewardOf("starUp", { stars: 2, def: STARS[2], unlock: STARS[2].unlock }); assert.equal(rk.tier, "big"); assert.match(rk.line, /새 건물/); assert.equal(rk.title, "★2 바다 건너까지 소문난 마을"); assert.equal(R.rewardOf("starUp", { stars: 4, def: STARS[4] }).line, "⭐ 소문이 더 멀리 퍼졌어요", "건물 해금이 없는 별");
+  const rk = R.rewardOf("starUp", { stars: 2, def: STARS[2], unlock: STARS[2].unlock }); assert.equal(rk.tier, "big"); assert.match(rk.line, /새 건물/); assert.equal(rk.title, "★2 바다 건너까지 소문난 마을"); assert.equal(R.rewardOf("starUp", { stars: 4, def: STARS[4] }).line, "🎏 부두 앞에 환영 아치가 섰어요", "건물 해금이 없는 별은 세상 변화 한 줄만");
+  assert.match(rk.line, /돛단배/, "별마다 세상 변화(돛단배)"); const r5 = R.rewardOf("starUp", { stars: 5, def: STARS[5] }, { fame: { statue: { name: "보리", form: "기본" } } }); assert.match(r5.line, /보리 동상/); assert.match(r5.kick, /유명한 마을/);
+  assert.equal(R.rewardOf("guestSettle", { g: {}, u: { name: "보리", unitId: "u10" } }).tier, "medium", "손님이 주민이 됨: 중간 띠"); assert.equal(R.rewardOf("guestMeet", { g: {}, form: "꽃", away: true }), null, "다녀온 사이는 띠 없이"); assert.equal(R.rewardOf("guestMeet", { g: {}, form: "꽃" }).tier, "medium");
   assert.equal(R.rewardOf("dailyDone", { all: true, stamps: 3, req: { text: "x" } }).tier, "big", "부탁을 다 들어주면 도장 카드");
   assert.equal(R.rewardOf("dailyDone", { all: false, req: { id: "pet", icon: "♥", text: "쓰다듬기" }, left: 2 }).tier, "medium");
   assert.equal(R.rewardOf("bondStage", { u, stage: 1, gift: { id: "bottle", name: "유리병 편지" } }).tier, "medium");

@@ -4,9 +4,11 @@
 //  · 평판은 이미 있는 일에서 옴: 주민 소원 +1, 계절 축제 +3, 이야기 고치기 +2, 떠나는 손님(바람마다 +1~2 · 반했어요 +1, world/guests.js).
 //  · 해금·물가·축제는 예전 등급 번호로 그대로 돌아감: world.rank = min(3, 별). 저장에도 rank를 계속 씀(옛 클라이언트가 열어도 해금이 같음).
 //  · 손님 조건(첫 손님·반했어요·주민이 된 손님·손님 종류)은 GUESTS_READY일 때 들어감. false로 돌리면 빠지고 ★1의 「첫 손님」만 「소원 하나 들어주기」로 대신함.
+//  · 「모습 N종」은 우리 마을에 산 모습(world.formsSeen)과 손님으로 만난 모습(fame.forms)을 합쳐 셈(knownForms).
+//  · ★1이 되면 섬 이름 간판이 섬(기본 이름 ISLAND_DEFAULT, 부두 카드·별 화면에서 바꿀 수 있음). ★5가 되면 첫 갈매미 동상(fame.statue).
 import { BUILDINGS } from "../data/catalog.js";
 import { STAR_NAMES, STAR_REQ_TEXT } from "../data/guests.js";
-import { formOf, BASE_FORM } from "./evolve.js";
+import { formOf, BASE_FORM, FORMS } from "./evolve.js";
 import { storyLampLit } from "./story.js";
 import { festivalOf } from "./festival.js";
 
@@ -18,6 +20,8 @@ export const GUESTS_READY = true;
 export const REP = { wish: 1, festival: 3, restore: 2 };
 /** 꾸민 광장: 장식 PLAZA_DECO개가 한 장식 둘레 PLAZA_RADIUS칸 안에(축제 광장 셈법에서 「축제 장식만」 거름을 뺌) */
 export const PLAZA_DECO = 4, PLAZA_RADIUS = 6;
+/** 섬 이름: ★1부터 부두 간판에. 아직 안 지었으면 이 이름 */
+export const ISLAND_DEFAULT = "갈매미섬";
 /** 옛 저장 옮기기: 등급 번호 → 평판 */
 export const MIGRATE_REP = [0, 3, 15, 45];
 /** 건물 종류에서 빼는 것: 새 섬에 처음부터 있는 은행 */
@@ -44,6 +48,8 @@ export const plazaCount = w => decoClusters(w).filter(n => n >= PLAZA_DECO).leng
 export const buildingKinds = w => new Set(fameDone(w).filter(([d]) => !d.deco && !FAME_KIND_SKIP.has(d.id)).map(([d]) => d.id)).size;
 export const decoCount = w => fameDone(w).filter(([d]) => d.deco).length;
 export const evolvedCount = w => (w.units || []).filter(u => formOf(u) !== BASE_FORM).length;
+/** 마을이 아는 모습: 우리 마을에 산 모습 + 손님으로 만난 모습(새 Set) */
+export const knownForms = w => new Set([...(w.formsSeen || []), ...Object.keys(w.fame?.forms || {})]);
 
 const FAME_COUNT = {
   wishes: w => w.wishDone || 0,
@@ -53,7 +59,7 @@ const FAME_COUNT = {
   plaza: w => Math.min(PLAZA_DECO, decoClusters(w)[0] || 0),          // 광장 하나: 가장 큰 무리의 장식 수(진행도 3/4가 보이게)
   plazas: plazaCount,
   evolved: evolvedCount,
-  forms: w => w.formsSeen?.size || 0,
+  forms: w => knownForms(w).size,
   festivals: w => w.fame?.festivals || 0,
   chapter: w => w.story?.chapter || 0,
   lamp: w => (storyLampLit(w.story) ? 1 : 0),
@@ -102,15 +108,22 @@ export const reqHave = (w, r) => FAME_COUNT[r.kind]?.(w) ?? 0;
 // ---- 상태
 export function newFame() {
   return { v: FAME_VERSION, rep: 0, stars: 0, starDay: [], met: {}, festivals: 0, hosted: 0, delighted: 0, settled: 0, kinds: {}, islandName: null,
-    lastSlot: "", firstBoat: false, firstWait: 0, nextGuest: 0 };   // 배(boats.js): 마지막으로 쓴 배 열쇠 · 첫 배가 왔나 · 첫 배를 기다린 마을 시간 · 손님 번호
+    lastSlot: "", firstBoat: false, firstWait: 0, nextGuest: 0,   // 배(boats.js): 마지막으로 쓴 배 열쇠 · 첫 배가 왔나 · 첫 배를 기다린 마을 시간 · 손님 번호
+    forms: {}, dry: 0, mail: [], settleDay: "", statue: null };   // 손님으로 만난 모습 · 못 본 모습 손님이 안 온 수 · 보낼 엽서 · 손님이 주민이 된 날(기기 날짜) · ★5 동상 { name, form }
 }
 const fameInt = v => Math.max(0, Math.floor(+v || 0));
+const FAME_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** 저장에서 읽은 엽서(guests.js postcardOf 모양): 모양이 맞는 것만, 6장까지 */
+const mailOf = list => (Array.isArray(list) ? list : []).filter(m => m && typeof m.line === "string" && typeof m.name === "string").slice(-6).map(m => ({
+  gid: String(m.gid || "").slice(0, 12), name: m.name.slice(0, 12), home: typeof m.home === "string" ? m.home.slice(0, 12) : "", kind: typeof m.kind === "string" ? m.kind.slice(0, 16) : "traveler",
+  line: m.line.slice(0, 80), after: FAME_KEY_RE.test(m.after || "") ? m.after : "", ...(m.delight ? { delight: 1 } : {}), ...(m.bundle ? { bundle: 1 } : {}) }));
 const FAME_KNOWN_REQ = new Set(FAME_STAR_DEFS.flatMap(s => s.reqs.flatMap(r => [r.id, r.stand?.id].filter(Boolean))));
 /** 저장에서 읽은 별 기록. fame이 없는 옛 저장(등급만 있음): 별 = 등급, 평판 = MIGRATE_REP, 연 축제 수 = 축제 도장 수, 기억한 조건은 비움(지금 참인 것은 첫 판정에서 기억) */
 export function fameFromSave(j, { rank = 0, festivals = null } = {}) {
   const f = newFame(), r = Math.max(0, Math.min(3, rank | 0));
   if (!j || typeof j !== "object") {
     f.stars = r; f.rep = MIGRATE_REP[r]; f.festivals = Object.keys(festivals && typeof festivals === "object" ? festivals : {}).length;
+    if (r >= 1) f.islandName = ISLAND_DEFAULT;                                    // 이미 ★1 이상: 기본 이름 간판(부두 카드에서 바꿀 수 있음)
     return f;
   }
   f.rep = fameInt(j.rep); f.stars = Math.min(MAX_STARS, fameInt(j.stars));
@@ -120,11 +133,17 @@ export function fameFromSave(j, { rank = 0, festivals = null } = {}) {
   for (const k of Object.keys(j.kinds && typeof j.kinds === "object" ? j.kinds : {})) if (j.kinds[k]) f.kinds[k] = true;
   f.islandName = typeof j.islandName === "string" && j.islandName.trim() ? j.islandName.trim().slice(0, 8) : null;
   f.lastSlot = typeof j.lastSlot === "string" ? j.lastSlot.slice(0, 16) : ""; f.firstBoat = !!j.firstBoat; f.firstWait = Math.max(0, +j.firstWait || 0); f.nextGuest = fameInt(j.nextGuest);   // 1단계 저장엔 없음 → 곧 첫 배
+  for (const k of Object.keys(j.forms && typeof j.forms === "object" ? j.forms : {})) if (j.forms[k] && FORMS.includes(k)) f.forms[k] = true;   // 2단계 저장엔 없음 → 빈 것
+  f.dry = fameInt(j.dry); f.settleDay = typeof j.settleDay === "string" ? j.settleDay.slice(0, 16) : "";
+  f.mail = mailOf(j.mail);
+  f.statue = j.statue && typeof j.statue === "object" && typeof j.statue.name === "string" && FORMS.includes(j.statue.form) ? { name: j.statue.name.slice(0, 12), form: j.statue.form } : null;
+  if (f.stars >= 1 && !f.islandName) f.islandName = ISLAND_DEFAULT;               // 옛 저장(이미 ★1 이상): 기본 이름 간판
   return f;
 }
 /** 저장할 모양 */
 export const fameToSave = f => ({ v: FAME_VERSION, rep: f.rep, stars: f.stars, starDay: f.starDay.slice(), met: { ...f.met }, festivals: f.festivals, hosted: f.hosted, delighted: f.delighted, settled: f.settled, kinds: { ...f.kinds }, islandName: f.islandName,
-  lastSlot: f.lastSlot || "", firstBoat: !!f.firstBoat, firstWait: Math.round((f.firstWait || 0) * 10) / 10, nextGuest: f.nextGuest || 0 });
+  lastSlot: f.lastSlot || "", firstBoat: !!f.firstBoat, firstWait: Math.round((f.firstWait || 0) * 10) / 10, nextGuest: f.nextGuest || 0,
+  forms: { ...(f.forms || {}) }, dry: f.dry || 0, mail: (f.mail || []).map(m => ({ ...m })), settleDay: f.settleDay || "", statue: f.statue ? { ...f.statue } : null });
 /** 예전 등급 번호(해금·물가·축제가 읽음) */
 export const rankOfStars = stars => Math.min(3, Math.max(0, stars | 0));
 /** 평판 더하기(음수는 무시: 평판은 내려가지 않음) */

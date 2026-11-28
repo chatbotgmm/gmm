@@ -8,16 +8,18 @@
 //  · 떠나기는 배 시간표와 떼어 냄: 켜 둔 시간으로 묵는 손님 STAY_BED초, 당일 손님 STAY_DAY초(묵는 손님이 다 이뤘으면 STAY_DAY초)가 지나면 떠날 준비 →
 //    부두로 걸어가 작은 배를 타고 떠남. 준비된 채 저장했으면 다음에 열 때 새 손님보다 먼저 떠남.
 //  · 떠날 때 평판(① +1 · ② +1 · ③ +2 · 다 이루면 반했어요 +1)과 작은 선물 하나(이룬 것이 있으면, 내 주머니로). 못 이뤄도 벌은 없음.
+//  · 반한 손님은 「여기 살고 싶대요」(settleCheck): 모습·이름 그대로 주민이 됨(World.guestSettle). 평판을 넉넉히 준 손님은 다음 날 이후 엽서(postcardOf → 다녀온 사이 편지).
+//  · 도감: 손님으로 만난 모습은 fame.forms(「만남」), 주민이 된 모습은 world.formsSeen(「우리 마을」). 별 조건 「모습 N종」은 둘을 합쳐 셈(fame.js knownForms).
 import { BUILDINGS, ITEMS, FISH } from "../data/catalog.js";
-import { GUEST_KINDS, HOMETOWNS, WISH_TEXT, BUILD_TEXT, SPOT_TEXT, GUEST_TEXT } from "../data/guests.js";
+import { GUEST_KINDS, HOMETOWNS, WISH_TEXT, BUILD_TEXT, SPOT_TEXT, GUEST_TEXT, POSTCARDS, POSTCARD_HEAD, POSTCARD_BUNDLE } from "../data/guests.js";
 import { seededRandom, josa } from "../util.js";
 import { pickName } from "../data/gullNames.js";
 import { formOf, BASE_FORM, FORMS, RARE_FORMS } from "./evolve.js";
 import * as P from "./population.js";
 import { allFurniture } from "./furniture.js";
 import { storyLampLit } from "./story.js";
-import { plazaCount, decoClusters, decoCount, PLAZA_DECO } from "./fame.js";
-import { FIRST_SLOT, MAX_GUESTS } from "./boats.js";
+import { plazaCount, decoClusters, decoCount, PLAZA_DECO, knownForms, ISLAND_DEFAULT } from "./fame.js";
+import { FIRST_SLOT, MAX_GUESTS, shiftKey, validKey } from "./boats.js";
 
 export const GUEST_FEE = 4;                 // 묵는 손님 하룻밤 숙박비(🪙): 주민 숙박비(2)보다 조금 비쌈. 섬 밖 돈이라 금고만 채움
 export const STAY_BED = 600, STAY_DAY = 300; // 떠날 준비까지 켜 둔 시간(초): 묵는 손님 마을 하루 · 당일 손님 반나절
@@ -28,6 +30,8 @@ export const DECO_R = 6;                    // 장식 둘레 바람: 이 칸 수
 export const WISH_REP = { 1: 1, 2: 1, 3: 2 }, DELIGHT_REP = 1;
 export const GUEST_STAY_PICK = 0.6;         // ②③을 고를 때 「머무는 동안」 일을 고를 확률(둘 다 있을 때)
 export const KIND_BY_ID = Object.fromEntries(GUEST_KINDS.map(k => [k.id, k]));
+export const FORM_PITY = 5;                 // ★4부터: 못 본 모습 손님이 이만큼 이어서 안 오면 다음 손님은 못 본 모습(운이 나빠도 도감이 끝나게)
+export const POSTCARD_REP = 2, MAIL_MAX = 6; // 엽서: 평판을 이만큼 준 손님 · 밀린 엽서는 이만큼까지(오래된 것부터 버림)
 
 // ---- 난수: 섬 씨앗 + 열쇠 문자열 해시(월드 난수와 따로)
 export function guestHash(seed, key, salt = 0) {
@@ -109,12 +113,13 @@ export function findHarbor(w) {
 }
 
 // ---- 손님 모습·종류·이름
-/** 별에 따라 모습 나누기: ★0~1 기본 55% · 마을이 본 모습 45%(본 게 기본뿐이면 모두 기본) · ★2부터 아직 못 본 보통 모습 25% · ★3부터 자이언트·미니 각 4% */
-export function guestForm(w, rnd) {
+/** 별에 따라 모습 나누기: ★0~1 기본 55% · 마을이 아는 모습 45%(아는 게 기본뿐이면 모두 기본) · ★2부터 아직 모르는 보통 모습 25% · ★3부터 자이언트·미니 각 4%
+ *  아는 모습 = 우리 마을에 산 모습 + 손님으로 만난 모습(known, 없으면 knownForms) */
+export function guestForm(w, rnd, known = knownForms(w)) {
   const s = w.fame?.stars || 0, r1 = rnd(), r2 = rnd(), r3 = rnd(), r4 = rnd();
   if (s >= 3 && r1 < 0.08) return r1 < 0.04 ? "자이언트" : "미니";
-  const seen = FORMS.filter(f => w.formsSeen?.has?.(f) && f !== BASE_FORM && !RARE_FORMS.has(f));
-  const unseen = FORMS.filter(f => f !== BASE_FORM && !RARE_FORMS.has(f) && !w.formsSeen?.has?.(f));
+  const seen = FORMS.filter(f => known.has(f) && f !== BASE_FORM && !RARE_FORMS.has(f));
+  const unseen = FORMS.filter(f => f !== BASE_FORM && !RARE_FORMS.has(f) && !known.has(f));
   if (s >= 2 && unseen.length && r2 < 0.25) return guPick(unseen, () => r4);
   if (seen.length && r3 >= 0.55) return guPick(seen, () => r4);
   return BASE_FORM;
@@ -222,13 +227,18 @@ export function checkWishes(w, g) {
 }
 
 // ---- 손님 만들기
-/** 배 한 척 손님 n명(같은 섬 씨앗·열쇠 → 같은 이름·모습·종류·고향). 바라는 것은 숙소를 정한 뒤에(pickWishes) */
+/** 배 한 척 손님 n명(같은 섬 씨앗·열쇠 → 같은 이름·모습·종류·고향). 바라는 것은 숙소를 정한 뒤에(pickWishes)
+ *  ★4부터 못 본 모습이 FORM_PITY명 이어서 안 나오면 다음 손님은 못 본 모습(fame.dry · 손님 난수 안에서) */
 export function makeGuests(w, slot, n) {
-  const seed = w.seed ?? 7, rnd = guestRng(seed, slot, 0x5107), out = [], taken = guTaken(w), first = slot === FIRST_SLOT;
+  const seed = w.seed ?? 7, rnd = guestRng(seed, slot, 0x5107), out = [], taken = guTaken(w), first = slot === FIRST_SLOT, known = knownForms(w), f = w.fame;
   for (let i = 0; i < n; i++) {
-    const kind = first ? GUEST_KINDS[0] : guestKind(w, rnd), form = first ? BASE_FORM : guestForm(w, rnd);
+    const kind = first ? GUEST_KINDS[0] : guestKind(w, rnd);
+    let form = first ? BASE_FORM : guestForm(w, rnd, known);
+    if (!first && (f.stars || 0) >= 4) { const unseen = FORMS.filter(o => !known.has(o));
+      if (unseen.length) { if ((f.dry || 0) >= FORM_PITY && known.has(form)) form = guPick(unseen, rnd); f.dry = known.has(form) ? (f.dry || 0) + 1 : 0; } }
+    known.add(form);
     const name = pickName(guestHash(seed, slot, i + 1), taken); taken.push(name);
-    const gid = `g${(w.fame.nextGuest = (w.fame.nextGuest || 0) + 1)}`;
+    const gid = `g${(f.nextGuest = (f.nextGuest || 0) + 1)}`;
     out.push({ gid, name, home: guPick(HOMETOWNS, rnd), kind: kind.id, form, slot, arrived: w.time || 0, stayed: 0, bed: null, paid: null, ready: false, delight: false, wishes: [], first });
   }
   return out;
@@ -279,12 +289,58 @@ export const delightSay = (g = null, rnd = g?.rng) => { const t = g && rnd ? kin
 /** 손님 카드 둘째 줄: 「조개섬에서 온 미식가」 */
 export const guestHomeText = g => GUEST_TEXT.homeOf.replace("{home}", g.home || "").replace("{kind}", KIND_BY_ID[g.kind]?.name || "손님");
 
+// ---- 주민 되기(반했어요 → 「여기 살고 싶대요」 → [좋아요]는 World.guestSettle)
+/** 「오늘」 열쇠: 실제 기기 날짜(배 시계). 시계가 없으면(시험) 마을 날 */
+export const settleDayKey = w => (validKey(w.boatClock?.key) ? w.boatClock.key : `v${Math.floor(Math.max(0, w.time || 0) / 600) + 1}`);
+/** 주민이 될 수 있나: { ok, why } · why = gone(떠남·배 안) | notYet(아직 안 반함) | today(오늘 이미 한 명) | full(갈매미 상한) | giant(빈 자이언트의 집 없음) | room(보통 집 자리 없음)
+ *  보통 집 자리 = 집 자리 − 보통 갈매미 수(묵던 침대도 그 자리라 그대로 셈 · 소환과 같은 셈) */
+export function settleCheck(w, g) {
+  if (!g || !w.guests.includes(g) || g.state === "boat" || g.onBoat) return { ok: false, why: "gone" };
+  if (!g.delight) return { ok: false, why: "notYet" };
+  if (w.fame?.settleDay === settleDayKey(w)) return { ok: false, why: "today" };
+  const info = w.summonInfo(); if (!(info.left > 0)) return { ok: false, why: "full" };
+  if (P.SPECIAL_HOME[g.form]) { if (!guDone(w).some(b => b.defId === P.SPECIAL_HOME[g.form] && !b.owner)) return { ok: false, why: "giant" }; }
+  else if (info.gated ? !(info.free > 0) : !(info.count > 0)) return { ok: false, why: "room" };
+  return { ok: true, why: "" };
+}
+
+// ---- 엽서(다녀온 사이 편지에 한 장씩)
+/** 떠난 손님의 엽서(평판을 POSTCARD_REP 넘게 줬으면): { gid, name, home, kind, line, after(이 날짜부터 편지에), delight } · 아니면 null. 글은 손님마다 같은 답 */
+export function postcardOf(w, g, rep) {
+  if (!g || !(rep >= POSTCARD_REP)) return null;
+  const list = POSTCARDS[g.kind] || POSTCARDS.traveler; if (!list?.length) return null;
+  const line = guPick(list, guestRng(w.seed ?? 7, g.gid, 0x9c0d)), key = w.boatClock?.key;
+  return { gid: g.gid, name: g.name, home: g.home, kind: g.kind, line, after: validKey(key) ? shiftKey(key, 1) : "", ...(g.delight ? { delight: 1 } : {}) };
+}
+/** 엽서 넣기(MAIL_MAX장까지, 넘치면 오래된 것부터) */
+export function queueMail(f, card) { if (!f || !card) return; (f.mail ||= []).push(card); if (f.mail.length > MAIL_MAX) f.mail.splice(0, f.mail.length - MAIL_MAX); }
+/** 오늘(today = 기기 날짜) 받을 수 있는 엽서 한 장을 꺼냄 · 없으면 null. 날짜를 모르면 아무거나 첫 장 */
+export function takeMail(f, today) {
+  const list = f?.mail || [], i = list.findIndex(m => !m.after || !validKey(today) || m.after <= today); if (i < 0) return null;
+  return list.splice(i, 1)[0];
+}
+/** 엽서 → 편지 줄 */
+export function postcardLine(m, islandName = null) {
+  if (!m) return "";
+  const line = String(m.line || "").replace(/\{island\}/g, islandName || ISLAND_DEFAULT);
+  if (m.bundle) return `${POSTCARD_BUNDLE.head} "${line || POSTCARD_BUNDLE.line}"`;
+  return `${POSTCARD_HEAD.replace("{name}", josa(m.name || "손님", "이", "가")).replace("{home}", m.home || "먼 섬")} "${line}"`;
+}
+/** ★5 축하 엽서 묶음(그동안 다녀간 손님들, 다음 날 이후 편지에) */
+export const bundleMail = w => ({ gid: "all", name: "손님들", home: "", kind: "traveler", line: POSTCARD_BUNDLE.line, after: validKey(w.boatClock?.key) ? shiftKey(w.boatClock.key, 1) : "", bundle: 1 });
+/** ★5 동상의 주인공: 마을에 가장 먼저 온 갈매미(온 날 · 번호 차례) { name, form } */
+export function statueOf(w) {
+  const no = u => +String(u.unitId).slice(1) || 0, u = (w.units || []).slice().sort((a, b) => (a.bornDay ?? 0) - (b.bornDay ?? 0) || no(a) - no(b))[0];
+  return u ? { name: u.name, form: formOf(u) } : { name: "갈매미", form: BASE_FORM };
+}
+
 // ---- 다녀온 사이 편지 줄
-/** came: 꺼 둔 동안 지나간 배로 온 손님 · left: 떠날 준비가 된 채 기다리다 떠난 손님 [{ g, item }] → 편지 줄 */
-export function awayGuestLines(came = [], left = []) {
+/** came: 꺼 둔 동안 지나간 배로 온 손님 · left: 떠날 준비가 된 채 기다리다 떠난 손님 [{ g, item }] · mail: 이번 편지에 넣을 엽서 한 장 → 편지 줄 */
+export function awayGuestLines(came = [], left = [], mail = null, islandName = null) {
   const out = [];
   for (const { g, item } of left) out.push(`👋 ${josa(g.name, "이", "가")} 떠나며 소문을 내 주기로 했어요.${item ? ` 선물로 ${josa(item.name, "을", "를")} 두고 갔어요.` : ""}`);
   if (came.length) out.push(`⛵ 배가 다녀갔어요. ${came.map(g => g.name).join(", ")}${josa(came[came.length - 1].name, "이", "가").slice(came[came.length - 1].name.length)} 부두에서 기다려요.`);
+  if (mail) out.push(postcardLine(mail, islandName));
   return out;
 }
 
