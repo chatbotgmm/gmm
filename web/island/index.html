@@ -198,6 +198,7 @@
   #giftPick p { margin: 0 0 calc(6*var(--u)); } #giftPick .gifts { display: flex; flex-wrap: wrap; gap: calc(5*var(--u)); } #giftPick .gifts button { min-height: max(calc(38*var(--u)), var(--hit-sm)); font-size: var(--fs-sm); }
   /* 선물 판이 카드 안(카드 위에 쌓으면 화면 60%를 넘을 때 — hud.js placeGift · gullView.js giftSwaps): 알약·세 칸·성장 노트 자리에 들어감. 이름·지금·행동 줄은 그대로, 🎁 선물을 다시 누르면 닫히고 카드가 돌아옴 */
   #info:has(> #giftPick:not([hidden])) .ibody :is(.iform, .ipills, .icells, .ilink) { display: none; }
+  #info:has(> #giftPick:not([hidden])) .ibody { flex-shrink: 0; }   /* 지금 줄은 줄이지 않고 판이 줄어 스크롤(360×640에서 선물 4가지면 카드가 45%에 닿아 「쉬는 중」이 24px 중 19px만 보였음) */
   #info > #giftPick { flex: 0 1 auto; min-height: 0; max-height: none; margin-top: var(--s-2); padding: var(--s-2) 0 calc(4*var(--u)); border-radius: 0; background: none; box-shadow: none; border-top: 1px dashed var(--c-line-strong); }
   #info .iacts #giftBtn[aria-expanded="true"]:not(.iprime) { background: var(--c-accent-soft); box-shadow: inset 0 0 0 calc(2*var(--u)) var(--c-accent-strong); }   /* 판이 열려 있음(다시 누르면 닫힘) */
   #info .iacts #giftBtn.iprime[aria-expanded="true"] { box-shadow: inset 0 0 0 calc(2*var(--u)) #fff8; }

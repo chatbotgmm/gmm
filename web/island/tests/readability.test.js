@@ -170,6 +170,7 @@ test("선물 판 자리(2-3): 카드 위에 쌓아 화면 60%를 넘으면 카�
   assert.equal(G.giftSwaps(320, 0, 640), false, "판이 안 보이면 옮기지 않음");
   const html = src("index.html"), hud = src("src/ui/hud.js");
   assert.match(html, /#info:has\(> #giftPick:not\(\[hidden\]\)\) \.ibody :is\(\.iform, \.ipills, \.icells, \.ilink\) \{ display: none; \}/, "판이 카드 안이면 알약·세 칸·링크 자리를 내줌(이름·지금·행동 줄은 그대로)");
+  assert.match(html, /#info:has\(> #giftPick:not\(\[hidden\]\)\) \.ibody \{ flex-shrink: 0; \}/, "판이 카드 안이면 지금 줄은 줄이지 않고 판이 줄어 스크롤");
   assert.match(html, /#info > #giftPick \{[^}]*max-height: none;/, "카드 안에서는 카드 높이(45dvh) 안에서만 줄어듦 — --info-h를 쓰는 판 높이 식과 엇물리지 않게");
   assert.match(hud, /placeGift\(\) \{[\s\S]{0,400}this\.form === "landscape"/, "가로 폰은 판이 카드 옆이라 옮기지 않음");
   assert.match(hud, /gp\.parentElement === this\.info && \(gp\.hidden \|\| this\.info\.classList\.contains\("mini"\)/, "닫거나 카드를 접으면 판은 제자리로");
