@@ -160,9 +160,10 @@ export class CoachMarks {
       for (const sel of ["#tugBtn"]) { const e = document.querySelector(sel); if (!e || e.hidden || !e.getClientRects().length) continue;
         const q = e.getBoundingClientRect(); if (q.width >= 2 && q.top < bottom && q.bottom > top && q.right > b.left && q.left < b.right) lim = Math.min(lim, q.top); }
       if (lim < Infinity) { const up = `${Math.round(Math.max(8, lim - b.height - 8))}px`; if (box.style.top !== up) box.style.top = up; } }
-    // 따라가기 카드·선물 판·건물 카드를 가리면: 펼친 안내는 그 위로 올려 보고, 그래도 가리거나 접힌 알약이면 잠깐 숨김(비키면 다시 보임) — 가독성 개편 #31
+    // 따라가기 카드·선물 판·건물 카드를 가리면: 접힌 알약은 잠깐 숨김(비키면 다시 보임), 펼친 안내는 위쪽 칩·알림·🏝 전체 보기를 덮지 않는 데까지만 올림(자리가 없으면 제자리) — 가독성 개편 #31
     const avoid = ["#info", "#giftPick", "#houseCard"].map(sel => { const e = document.querySelector(sel); return e && !e.hidden && e.getClientRects().length ? e.getBoundingClientRect() : null; });
-    const r = box.getBoundingClientRect(), d = coachDodge(r, avoid, box.classList.contains("cfold"));
+    const block = ["#chips", "#msg", "#minimap", "#homeBtn"].map(sel => { const e = document.querySelector(sel); return e && !e.hidden && e.getClientRects().length ? e.getBoundingClientRect() : null; });
+    const r = box.getBoundingClientRect(), d = coachDodge(r, avoid, box.classList.contains("cfold"), 8, block);
     if (Math.round(d.top) !== Math.round(r.top)) box.style.top = `${Math.round(d.top)}px`;
     if (box.classList.contains("cout") !== d.hide) box.classList.toggle("cout", d.hide);
   }

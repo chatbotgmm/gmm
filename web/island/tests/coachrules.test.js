@@ -31,12 +31,18 @@ test("접힌 알약은 주제로(가독성 개편 #31): 선물·입질·방·처
   assert.equal(coachTopic("x", "글만 있는 안내"), "처음이에요"); assert.equal(coachTopic(null), "처음이에요");
 });
 
-test("카드·선물 판을 가리면: 펼친 안내는 그 위로 올리고, 자리가 없거나 접힌 알약이면 숨김", () => {
+test("카드·선물 판을 가리면: 펼친 안내는 그 위로 올리고(자리가 없으면 제자리), 접힌 알약은 숨김", () => {
   const card = { left: 12, right: 512, top: 117, bottom: 316 }, gift = { left: 520, right: 850, top: 188, bottom: 316 };
   assert.deepEqual(coachDodge({ left: 600, right: 800, top: 96, bottom: 150 }, [card, null]), { top: 96, hide: false }, "안 겹치면 그대로");
   assert.deepEqual(coachDodge({ left: 202, right: 642, top: 96, bottom: 178 }, [card, gift], false), { top: 117 - 82 - 8, hide: false }, "가로 폰 펼친 안내: 카드 위로");
-  assert.deepEqual(coachDodge({ left: 202, right: 642, top: 96, bottom: 178 }, [{ ...card, top: 60 }], false), { top: 96, hide: true }, "올릴 자리가 없으면 숨김");
+  assert.deepEqual(coachDodge({ left: 202, right: 642, top: 96, bottom: 178 }, [{ ...card, top: 60 }], false), { top: 96, hide: false }, "올릴 자리가 없으면 제자리(펼친 안내는 숨기지 않음 — 「펼치기」를 눌렀는데 사라지면 안 되고, 처음 안내 단계는 꼭 보여야 함)");
   assert.deepEqual(coachDodge({ left: 300, right: 520, top: 96, bottom: 148 }, [card], true), { top: 96, hide: true }, "접힌 알약은 올리지 않고 숨김(위쪽 칩을 덮지 않게)");
   const low = { left: 12, right: 348, top: 300, bottom: 560 }, high = { left: 12, right: 348, top: 180, bottom: 290 };
   assert.equal(coachDodge({ left: 40, right: 320, top: 150, bottom: 250 }, [low, high], false).top, 180 - 100 - 8, "쌓인 둘(선물 판 위·카드 아래) 중 위의 것 위로");
+  const chips = { left: 440, right: 736, top: 18, bottom: 50 }, tip = { left: 202, right: 642, top: 108, bottom: 200 };
+  assert.deepEqual(coachDodge(tip, [card, gift], false, 8, [chips]), { top: 108, hide: false }, "가로 폰: 올린 자리가 위쪽 칩(금고·시간)을 덮으면 올리지 않고 제자리");
+  assert.deepEqual(coachDodge({ ...tip, bottom: 164 }, [card, gift], true, 8, [chips]), { top: 108, hide: true }, "접힌 알약은 숨김");
+  assert.deepEqual(coachDodge({ left: 202, right: 642, top: 96, bottom: 178 }, [card, gift], false, 8, [null, { left: 734, right: 832, top: 108, bottom: 152 }]), { top: 117 - 82 - 8, hide: false }, "옆에 있는 단추는 상관없음");
+  class Rect { constructor(l, t, r, b) { this.l = l; this.t = t; this.r = r; this.b = b; } get left() { return this.l; } get top() { return this.t; } get right() { return this.r; } get bottom() { return this.b; } }
+  assert.deepEqual(coachDodge(new Rect(202, 108, 642, 200), [new Rect(12, 118, 512, 316)], false, 8, [new Rect(440, 18, 736, 50)]), { top: 108, hide: false }, "DOMRect처럼 값이 게터여도(getBoundingClientRect) 올린 자리가 칩과 겹치는지 셈");
 });
