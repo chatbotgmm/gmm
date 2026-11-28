@@ -774,6 +774,8 @@
   #coach .cmain { display: flex; align-items: flex-end; gap: var(--s-2); flex-wrap: wrap; }
   #coach.cfold { display: flex; align-items: center; gap: var(--s-2); padding-top: calc(4*var(--u)); padding-bottom: calc(4*var(--u)); } #coach.cfold .ctext { display: none; }   /* 「처음이에요」 몇 초 뒤: 한 줄로 접힘(coachRules.js) */
   #coach .cexp[hidden] { display: none; }
+  #coach.cfold .cstep { font-size: var(--fs-sm); color: var(--c-ink); }   /* 접힌 알약의 주제(「🎁 선물 안내」 — coachRules.js coachTopic)는 본문 글씨 색으로 */
+  #coach.cout { visibility: hidden; }   /* 따라가기 카드·선물 판·건물 카드를 가리는 동안은 숨김(coachRules.js coachDodge) */
   #coach .ctext { flex: 1 1 calc(170*var(--u)); margin: calc(2*var(--u)) 0 calc(2*var(--u)); font-size: var(--fs-body); line-height: var(--lh-body); overflow-wrap: anywhere; }
   #coach .cok { margin-left: auto; }
   #coach button { flex: none; pointer-events: auto; min-height: var(--hit-sm); padding: calc(4*var(--u)) calc(12*var(--u)); font-size: var(--fs-sm); }

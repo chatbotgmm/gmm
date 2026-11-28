@@ -14,3 +14,25 @@ export function pickMoment(queue, ctx) { return queue.find(k => momentShowable(k
 
 /** 접을까: 처음 보인 때(since)에서 COACH_FOLD_MS가 지났고 펼쳐 두기(keep)를 안 눌렀으면 */
 export function momentFolded(since, now, keep = false, ms = COACH_FOLD_MS) { return !keep && since != null && now - since >= ms; }
+
+/** 접힌 알약에 쓰는 주제(가독성 개편 #31): 「처음이에요」만으로는 무슨 안내인지 몰라서. 모르는 안내는 글 맨 앞 그림 + 「안내」 */
+export const COACH_TOPIC = Object.freeze({ room: "🛋 방 꾸미기 안내", tug: "🎣 낚시 안내", gift: "🎁 선물 안내", done: "🔨 첫 공사 안내" });
+export function coachTopic(kind, text = "") {
+  if (COACH_TOPIC[kind]) return COACH_TOPIC[kind];
+  const m = /^\p{Extended_Pictographic}️?/u.exec(String(text || "").trim());
+  return m ? `${m[0]} 안내` : "처음이에요";
+}
+
+const coachHit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+/** 말풍선(box)이 따라가기 카드·선물 판·건물 카드(avoid)를 가리면: 펼친 안내는 그 위로 올려 보고(minTop 밑으로는 안 감), 그래도 가리거나 접힌 알약이면 숨김.
+ *  box·avoid: { left, top, right, bottom }(화면 px). 결과 { top, hide } — 겹치지 않게 되면 다시 보임(부르는 쪽이 0.4초마다 다시 셈) */
+export function coachDodge(box, avoid, folded, minTop = 8) {
+  const rs = avoid.filter(Boolean);
+  if (!rs.some(r => coachHit(box, r))) return { top: box.top, hide: false };
+  if (!folded) {
+    const h = box.bottom - box.top, col = rs.filter(r => r.left < box.right - 1 && box.left < r.right - 1);   // 위아래로 겹칠 수 있는 것(같은 세로 띠)
+    const top = Math.min(...col.map(r => r.top)) - h - 8;
+    if (top >= minTop && !rs.some(r => coachHit({ ...box, top, bottom: top + h }, r))) return { top, hide: false };
+  }
+  return { top: box.top, hide: true };
+}
