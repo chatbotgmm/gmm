@@ -93,3 +93,15 @@ test("결정성: 별 판정은 월드 난수(w.rnd · wrnd)를 쓰지 않음", (
   assert.ok(a.fame.stars >= 1);
   assert.equal(a.rnd(), b.rnd()); assert.equal(a.wrnd(), b.wrnd());
 });
+
+test("검토: 축제 소원은 축제 끝 +3으로만 셈(소원 +1과 겹치지 않음) · 장식 무리 셈은 장식이 바뀌면 다시 셈", () => {
+  const w = fresh();
+  w.emit("wishDone", { wish: { id: "festival", unitId: w.units[0].unitId }, u: w.units[0], def: { id: "festival", text: "축제 하자!", icon: "🎉" } });
+  assert.equal(w.fame.rep, 0, "축제 소원 자체는 0");
+  w.fameOf("wishDone", { wish: { id: "market" } }); assert.equal(w.fame.rep, 1);
+  for (let i = 0; i < 4; i++) assert.ok(placeNear(w, "flowerbed"));
+  assert.equal(FA.plazaCount(w), 1); assert.deepEqual(FA.decoClusters(w), [4]);
+  const one = [...w.buildings.values()].find(b => b.defId === "flowerbed"); w.removeBuilding?.(one.id) ?? w.buildings.delete(one.id);
+  assert.deepEqual(FA.decoClusters(w), [3], "치우면 다시 셈"); assert.equal(FA.plazaCount(w), 0);
+  const a = FA.decoClusters(w); a.push(99); assert.deepEqual(FA.decoClusters(w), [3], "돌려준 배열을 고쳐도 기억은 그대로");
+});

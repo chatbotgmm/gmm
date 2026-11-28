@@ -27,8 +27,12 @@ const FAME_KIND_SKIP = new Set(["bank"]);
 const fameDone = w => { const out = []; for (const b of w.buildings?.values?.() || []) if (w.isDone(b)) { const d = BUILDINGS[b.defId]; if (d) out.push([d, b]); } return out; };
 const fameMid = b => { const xs = b.cells.map(c => c[0]), zs = b.cells.map(c => c[1]); return [xs.reduce((a, c) => a + c, 0) / xs.length + 0.5, zs.reduce((a, c) => a + c, 0) / zs.length + 0.5]; };
 /** 장식 무리: 가장 많이 모인 무리부터 하나씩 떼어 냄 → 무리마다 장식 수(큰 순) */
+//  장식이 많으면 셈이 무거움(장식 300개에 수십 ms) → 장식 자리가 그대로면 지난 결과를 씀(목표 줄 1초 · 별 판정 2초마다 부름)
+const FAME_CLUSTER_MEMO = new WeakMap();
 export function decoClusters(w) {
-  let pts = fameDone(w).filter(([d]) => d.deco).map(([, b]) => fameMid(b)); const out = [];
+  let pts = fameDone(w).filter(([d]) => d.deco).map(([, b]) => fameMid(b));
+  const key = pts.join(";"), memo = FAME_CLUSTER_MEMO.get(w); if (memo && memo.key === key) return memo.out.slice();
+  const out = []; FAME_CLUSTER_MEMO.set(w, { key, out });
   while (pts.length) {
     let best = [];
     for (const [cx, cz] of pts) { const near = pts.filter(([x, z]) => Math.hypot(x - cx, z - cz) <= PLAZA_RADIUS); if (near.length > best.length) best = near; }
@@ -62,7 +66,7 @@ const FAME_COUNT = {
 /** 지금 플레이어가 손쓸 수 있나(목표 줄이 「기다리면 돼요」로 쓸지). 시간·이야기·계절에 묶인 것은 false */
 const FAME_ACT = {
   wishes: w => (w.wishes?.length || 0) > 0,
-  gulls: w => w.summonInfo?.().can ?? true,
+  gulls: w => { const i = w.summonInfo?.(); return !i || i.can || !!i.needHouse; },   // 집이 모자라도 집을 지으면 되니 손쓸 수 있음(상한에 닿았을 때만 false)
   deco: () => true, kinds: () => true, plaza: () => true, plazas: () => true,
   festivals: w => { const f = festivalOf(w.festKey); return !!f && !w.festivals?.[f.key] && (w.rank || 0) >= 1; },
 };

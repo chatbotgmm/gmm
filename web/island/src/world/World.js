@@ -1252,7 +1252,7 @@ export class World {
   // ---- ⭐ 별(fame.js): 평판은 이미 있는 일에서(주민 소원 · 축제 · 이야기 고치기). 난수를 쓰지 않음
   fameOf(ev, a) {
     const f = this.fame; if (!f) return;
-    if (ev === "wishDone") FA.addRep(f, FA.REP.wish);
+    if (ev === "wishDone") { if (a?.wish?.id !== "festival") FA.addRep(f, FA.REP.wish); }   // 축제 소원은 축제가 끝날 때 +3으로 한 번만 셈
     else if (ev === "festivalEnd") { FA.addRep(f, FA.REP.festival); f.festivals++; }
     else if (ev === "storyRestore") FA.addRep(f, FA.REP.restore);
   }

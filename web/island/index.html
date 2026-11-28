@@ -705,6 +705,7 @@
   #stat > * { display: block; max-width: calc(280*var(--u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: var(--hit-sm); text-align: center; }
   #chips > :is(#goalLine, #alert) { display: block; max-width: min(calc(260*var(--u)), calc(100vw - var(--safe-l) - var(--safe-r))); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     padding-top: 0; padding-bottom: 0; line-height: calc(var(--hit-sm) - 2 * var(--cb)); }
+  #chips > #goalLine { max-width: min(calc(320*var(--u)), calc(100vw - var(--safe-l) - var(--safe-r))); }   /* 목표 줄 「🌱 변신을 기다리는 중  ★2까지 1개 남음 ›」이 잘리지 않게 */
   #info .imeta > :is(b, .jobtag) { max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #info .hearts { white-space: nowrap; }
   #info .iacts button { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   :where(html[data-form="landscape"]) #coach { max-width: min(calc(440*var(--u)), calc(100vw - var(--safe-l) - var(--safe-r) - var(--edit-w))); }

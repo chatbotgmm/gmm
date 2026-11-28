@@ -12,7 +12,9 @@ import * as ST from "../world/story.js";
 
 const glEsc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 /** 손쓸 수 없는 별 조건 → 기다림 글 */
-const GOAL_WAIT_LABEL = { evolved: GOAL_TEXT.waitEvolve, festivals: GOAL_TEXT.waitFestival, chapter: GOAL_TEXT.waitStory, lamp: GOAL_TEXT.waitStory, ended: GOAL_TEXT.waitStory };
+/** 기다림 줄의 아이콘(조건 아이콘 📖 대신 무엇을 기다리는지) */
+const GOAL_WAIT_ICON = { evolved: "🌱", forms: "🌱", wishes: "💭", festivals: "🎪", chapter: "🗝", lamp: "🗝", ended: "🗝" };
+const GOAL_WAIT_LABEL = { evolved: GOAL_TEXT.waitEvolve, forms: GOAL_TEXT.waitEvolve, wishes: GOAL_TEXT.waitWish, festivals: GOAL_TEXT.waitFestival, chapter: GOAL_TEXT.waitStory, lamp: GOAL_TEXT.waitStory, ended: GOAL_TEXT.waitStory };
 
 /** 이야기 후보: 고칠 곳이 열렸으면 「등대 문 고치기」, 아직이면 조각 찾기(손쓸 수 없음) · 이야기가 없거나 끝났으면 null */
 export function storyGoal(w) {
@@ -53,7 +55,7 @@ export function pickGoal(w, prev = null) {
   if (info.rows.every(r => r.done)) return info.repOk ? { id: "ready", kind: "wait", icon: "⭐", label: `★${info.n} ${GOAL_TEXT.ready}`, star: info.n }
     : { id: "rep", kind: "wait", icon: "⭐", label: GUESTS_READY ? GOAL_TEXT.repGuests : GOAL_TEXT.repWishes, star: info.n };
   const near = c.S.slice().sort((a, b) => b.ratio - a.ratio)[0];
-  return { id: `wait:${near.req}`, kind: "wait", icon: near.icon, label: GOAL_WAIT_LABEL[near.reqKind] || near.label, star: info.n, left: c.S.length };
+  return { id: `wait:${near.req}`, kind: "wait", icon: GOAL_WAIT_ICON[near.reqKind] || near.icon, label: GOAL_WAIT_LABEL[near.reqKind] || near.label, star: info.n, left: c.S.length };
 }
 
 /** 목표 줄 글. done: 막 이룬 목표(✓) · small: 휴대폰(앞의 「★2까지」를 뺌) */
@@ -61,7 +63,7 @@ export function goalLineText(g, { small = false, done = false } = {}) {
   if (!g) return "";
   const head = done ? "✓ " : "", tail = " ›";
   if (g.kind === "star") return `${head}${small ? "" : `★${g.star}까지  `}${g.icon} ${g.label}  ${done ? g.need : g.have}/${g.need}${tail}`;
-  if (g.kind === "wait" && g.left) return `${head}${g.icon} ${g.label}  ★${g.star}까지 ${g.left}개 남음${tail}`;
+  if (g.kind === "wait" && g.left) return `${head}${g.icon} ${g.label}  ${small ? "" : `★${g.star}까지 `}${g.left}개 남음${tail}`;
   if (g.kind === "wait" && g.star && !small) return `${head}${g.icon} ${g.label}  ★${g.star}까지${tail}`;
   return `${head}${g.icon} ${g.label}${tail}`;
 }

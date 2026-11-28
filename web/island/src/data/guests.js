@@ -46,7 +46,8 @@ export const GOAL_TEXT = {
   repWishes: "소원을 더 들어줘요",          // 손님이 아직 없을 때
   ready: "준비됐어요",                     // ★2 준비됐어요
   wait: "기다리면 돼요",
-  waitEvolve: "변신을 기다리는 중",
+  waitEvolve: "변신을 기다리는 중",            // 변신한 갈매미·여러 모습 조건
+  waitWish: "소원을 기다리는 중",            // 소원 조건인데 지금 빈 소원이 없을 때
   waitStory: "비밀 수첩 조각을 찾는 중",
   waitFestival: "다음 축제를 기다리는 중",
   top: "유명한 마을이 됐어요",
