@@ -125,6 +125,31 @@
   #info .itemp[data-tone="hot"] i b { background: #e07a1f; } #info .itemp[data-tone="hot"] > :is(em, span) { color: #a8510c; font-weight: 700; }
   #info .ichips[hidden], #info .ichips span[hidden] { display: none; } #info .ichips span[data-chip="sick"], #info .ichips span[data-chip="wage"] { background: var(--c-danger-soft); color: var(--c-danger-ink); font-weight: 600; }
   #info .imore { margin-top: calc(2*var(--u)); } #info .imore .more-b { font-size: var(--fs-cap); } #info .imore .gm-sec { margin: 0 0 calc(6*var(--u)); } #info .imore .gm-sec > b { display: block; font-size: var(--fs-sm); margin-bottom: calc(2*var(--u)); } #info .imore p { margin: 0; } #info .imore .vrows { width: 100%; }
+  /* ===== 갈매폰 갈매미 상세(카드의 「자세히 ›」·「🌱 성장 노트 ›」·목록 줄): 머리(카드와 같은 핵심) → 👀 따라가기 · ✏ 이름 바꾸기 → 성장 노트 · 몸 상태 · 살림 · 이 갈매미는. 앱 모양은 #46에서 ===== */
+  #units[hidden], #gullDetail[hidden], .gd-ren[hidden] { display: none; } .row .go { margin-left: var(--s-1); color: var(--c-ink-2); font-size: var(--fs-title); line-height: 1; }
+  .gd-h { padding: var(--s-3); border-radius: var(--r-md); background: var(--c-surface-2); }
+  .gd-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-2); } .gd-name { font-size: calc(var(--fs-title) + 2*var(--u)); font-weight: 800; }
+  .gd-sub { font-size: var(--fs-sm); color: var(--c-ink-2); } .gd .hearts { color: #c2185b; letter-spacing: 1px; }
+  .gd-now { margin: var(--s-2) 0; font-size: var(--fs-title); font-weight: 600; line-height: var(--lh-tight); } .gd-lab { margin-right: var(--s-1); font-size: var(--fs-sm); font-weight: 400; color: var(--c-ink-2); }
+  .gd-pills { display: flex; flex-wrap: wrap; gap: var(--s-1); margin: 0 0 var(--s-2); }
+  .gpill { display: inline-flex; align-items: center; min-height: calc(28*var(--u)); box-sizing: border-box; padding: calc(3*var(--u)) calc(10*var(--u)); border-radius: var(--r-pill); font-size: calc(var(--fs-body) + 1*var(--u)); font-weight: 700; line-height: var(--lh-tight); background: var(--c-surface); }
+  .gpill[data-tone="danger"] { background: var(--c-danger-soft); color: var(--c-danger-ink); } .gpill[data-tone="low"] { background: var(--c-low-bg); color: var(--c-low-ink); } .gpill[data-tone="grow"] { background: var(--c-ok-bg); color: var(--c-ok-ink); }
+  .gpill[data-tone="cold"] { background: #e2edf9; color: var(--c-cold); } .gpill[data-tone="hot"] { background: #fdebd6; color: var(--c-hot); } .gpill[data-tone="info"] { font-weight: 600; }
+  .gd-cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-1); }
+  .gcell { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; padding: calc(6*var(--u)) calc(4*var(--u)); border-radius: var(--r-md); background: var(--c-surface); text-align: center; line-height: var(--lh-tight); }
+  .gcell .gc-i { font-size: var(--fs-icon); line-height: 1.1; } .gcell .gc-w { font-size: calc(var(--fs-body) + 1*var(--u)); font-weight: 800; } .gcell .gc-l { font-size: var(--fs-sm); color: var(--c-ink-2); } .gcell em { font-style: normal; }
+  .gcell[data-tone="ok"] { background: var(--c-ok-bg); } .gcell[data-tone="ok"] .gc-w { color: var(--c-ok-ink); } .gcell[data-tone="low"] { background: var(--c-low-bg); } .gcell[data-tone="low"] .gc-w { color: var(--c-low-ink); }
+  .gcell[data-tone="empty"] { background: var(--c-empty-bg); } .gcell[data-tone="empty"] .gc-w { color: var(--c-empty-ink); }
+  .gd-acts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); margin: var(--s-3) 0; } .gd-acts button { min-height: var(--hit); font-size: var(--fs-body); }
+  .gd-ren { display: flex; flex-wrap: wrap; gap: var(--s-1); align-items: center; margin: 0 0 var(--s-3); } .gd-ren input { flex: 1; min-width: 7em; min-height: var(--hit); font: inherit; padding: 0 calc(6*var(--u)); border-radius: var(--r-sm); border: 1px solid #d9c3a5; } .gd-ren button { min-height: var(--hit); }
+  .gd-sec { margin: 0 0 var(--s-3); } .gd-sec h4 { margin: var(--s-3) 0 var(--s-1); font-size: var(--fs-title); }
+  .gd :is(.gd-sec, .more-b) p { margin: 0 0 var(--s-1); font-size: var(--fs-body); line-height: var(--lh-body); }
+  .gd .gd-form { font-weight: 700; color: #6a4c2c; } .gd .gd-soon { font-weight: 700; color: var(--c-ok-ink); } .gd .gd-rule { color: var(--c-ink-2); }
+  .gd-notes b { font-size: var(--fs-body); } .gd-notes ul { margin: calc(2*var(--u)) 0 var(--s-2); padding-left: 1.2em; font-size: var(--fs-body); }
+  .gd-guess { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-1); margin-top: var(--s-1); }   /* 성향 맞히기 8칸: 4×2, 누르는 칸 44px */
+  .gd-guess button { min-width: 0; min-height: var(--hit-sm); padding: 0 calc(4*var(--u)); font-size: var(--fs-sm); border-radius: var(--r-pill); }
+  .gd-tbl td { font-size: var(--fs-body); vertical-align: top; } .gd-tbl td:first-child { width: 7.2em; white-space: nowrap; color: var(--c-ink-2); } .gd-tbl td:last-child { text-align: left; overflow-wrap: anywhere; }
+  .gd-why { margin-top: var(--s-2) !important; } .gd-go { width: 100%; margin-top: var(--s-2); min-height: var(--hit); }
   :where(html[data-form="medium"], html[data-form="wide"]) #info { max-height: 72dvh; display: flex; flex-direction: column; } :where(html[data-form="medium"], html[data-form="wide"]) #info .ibody { min-height: 0; overflow-y: auto; overflow-x: clip; overscroll-behavior: contain; }   /* 자세히를 펼쳐도 카드는 화면 72%까지 — 넘으면 몸만 스크롤(머리줄·행동 줄은 늘 보임) */
   #giftPick .gp-head { font-size: var(--fs-sm); } #giftPick .gifts small { font-size: var(--fs-cap); color: var(--c-ink-2); }
   .sgroups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(260*var(--u))), 1fr)); gap: 0 calc(14*var(--u)); } .sgroup h5 { margin: calc(8*var(--u)) 0 calc(2*var(--u)); font-size: var(--fs-sm); } .sgroup h5 .dim { font-weight: 400; font-size: var(--fs-cap); }   /* 넓으면(PC) 두 묶음 나란히 */
