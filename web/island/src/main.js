@@ -477,7 +477,7 @@ function makeFuss(w) {
   return f;
 }
 // 🎁 플레이어 보상 화면: 반짝이·선물·기념 가구·등급·부탁·소원·소동은 띠나 큰 카드로, 세금·숙박비는 금고 칩으로 날아가는 +N(ui/rewardFx.js · rewardView.js)
-rewards = new RewardView({ sfx, hud }); rewards.isBusy = () => juice.busy;   // 완공·알 깨기를 보여 주는 동안 새 큰 카드는 잠깐 미룸
+rewards = new RewardView({ sfx, hud }); rewards.isBusy = () => juice.busy; rewards.coins = (n, to, amt, hit) => juice.coins(n, to, amt, hit);   // 완공·알 깨기를 보여 주는 동안 새 큰 카드는 잠깐 미룸 · +N은 동전 연속으로
 hud.onUnitClick = u => unitControl.setFollow(unitControl.follow === u ? null : u);   // 카드 ✕·키보드(Esc): 같은 갈매미면 그만(다가갔으면 원래 거리로)
 hud.onUnitFollow = u => unitControl.followClose(u);                                   // 목록 줄·건물 카드 「따라가기」·배고픔 칩: 늘 따라가기 + 10 m로 가까이(편의성 점검 1·2번)
 // 🏝 마을 전체 보기(편의성 점검 9번): 오른쪽 위 단추(가까이 보거나 따라갈 때만 보임) · ☰ 메뉴. 처음 시점의 높이·거리·중심으로(보던 방향은 그대로)

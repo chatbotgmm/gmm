@@ -7,7 +7,7 @@
 //  · 카메라: preRender에서 camera.zoom만 잠깐 바꾸고 postRender에서 되돌림(「강하게」 흔들기만 setViewOffset + #overlay 같은 px)
 //  · 쉬면 비용 0: 살아 있는 파편·연출이 없으면 풀은 숨기고 update는 몇 줄만 봄
 import * as THREE from "three";
-import { JU_LEVEL, JU_RECIPES, JU_EVENTS, juRecipe, juCam, juRate, juCombo, juRamp, juFatigue, JuQueue, juBind, juTierOf, juCellsBox } from "../ui/juiceRules.js";
+import { JU_LEVEL, JU_RECIPES, JU_EVENTS, juRecipe, juCam, juRate, juCombo, juRamp, juFatigue, JuQueue, juBind, juTierOf, juCellsBox, juCoinCount } from "../ui/juiceRules.js";
 import { juCurveAt, juSquash, JU_EASE } from "../ui/juiceEase.js";
 import { juHaptic } from "../ui/haptics.js";
 import { JuPoints, JuRings, juAtlas, juColor } from "./juiceBurst.js";
@@ -37,7 +37,7 @@ function juEggTex() {
 export class Juice {
   constructor({ scene, camera, renderer, sfx, quality, overlay }) {
     Object.assign(this, { scene, camera, renderer, sfx, quality, overlay }); this.shadows = quality;   // shadows: 그림자 지도 다시 그리기(kickShadow) — 시험이 quality를 바꿔 끼워도 그대로
-    this.q = new JuQueue(64); this.rate = juRate(); this.combo = juCombo(POKE_COMBO_GAP * 1000, 7); this.fatigue = juFatigue(); this.petCombo = juCombo(3000, 7);
+    this.q = new JuQueue(64); this.rate = juRate(); this.combo = juCombo(POKE_COMBO_GAP * 1000, 7); this.fatigue = juFatigue(); this.petCombo = juCombo(3000, 7); this.coinCombo = juCombo(1200, 7);
     this.level = 1; this.calm = false; this.levelKey = ""; this.mode = ""; this.R = {};
     this.units = new Map(); this.blds = new Map(); this.later = []; this.eggs = []; this.expects = [];
     this.busyUntil = 0; this.animating = false; this.last = 0; this.t = 0; this.now = 0; this.timeScale = 1; this.pPress = null; this.pHeld = null; this.charge = -1;
@@ -62,6 +62,7 @@ export class Juice {
     for (const o of [this.points.obj, this.rings.obj, this.eggMesh]) this.precompile(o);   // 처음 쓰는 순간 셰이더를 만드느라 멈칫하지 않게(알 흔들림이 한 프레임에 지나가던 것)
     this.unbind = juBind(world, (key, id, x, z, s, h) => this.push(key, id, x, z, s, h), JU_EVENTS_H);
     refs.lifeViews.muted = i => !!refs.unitViews.views[i]?.juHidden;               // 알 단계: 말풍선 숨김(이름표는 nameTags가 v.juHidden을 봄)
+    this.ensureFx();                                                                // DOM 동전 풀(🪙 글꼴을 한 번 그려 둠)
   }
   /** 리스너 → 큐(쌓기만). 소환 기대는 그 자리에서 맞춤(소환 사건은 소환 단추를 누른 그 호출 안에서 바로 오므로) */
   push(key, id, x, z, s = 0, h = 0) {
@@ -245,6 +246,7 @@ export class Juice {
     }
     this.sound("twinkle", { pos: { x: hp.x, z: hp.z }, vol: 0.9 * (0.5 + 0.5 * k), rate: 2 ** ((Math.random() * 30 - 15) / 1200), rateVar: 0 });
     if (player && !merged) { this.doPunch(this.camPct("done", true)); this.haptic("success", { k }); }
+    const bd = v.badge; if (bd && !this.calm) { bd.classList.remove("juPop"); void bd.offsetWidth; bd.classList.add("juPop"); this.later_(320, () => bd.classList.remove("juPop")); }   // 배지(🪧 매물 값)가 1.2 → 1로 톡
   }
 
   // ---- 7 🧹 철거: 건물은 바로 떼고(views.remove 그대로), 그 자리에 발자국만 한 먼지 구름으로 가림 · 무너지는 소리는 🧹 확인(expect)일 때만, 아니면 작은 whoosh + 먼지 3
@@ -304,6 +306,47 @@ export class Juice {
     this.sound("paint", { pos: { x, z }, vol: 0.25, rate: 1.3 });
     this.haptic("pat", { hand: true, k });
     return true;
+  }
+
+  // ---- 8 🪙 동전 연속(rewardView.flyNumber가 부름): +N은 그 자리에서 톡 커졌다 작아지고, 동전 k개(금액 1~7개, DOM 풀)가 45 ms씩 엇갈려 520 ms 곡선으로 금고 칩에.
+  //      닿을 때마다 plink(오음 음계, 1.2초 안 다음 +N은 이어서) + 칩 톡(1.12 → 1) + onHit(i, k)로 숫자를 n/k씩. 마지막은 tap 진동(손이 닿은 지 2초 안일 때만).
+  //      끄기·움직임 줄이기·풀이 모자라면 false(부른 쪽이 예전대로 — 움직임 줄이기는 숫자만)
+  coins(numEl, toEl, amount, onHit) {
+    if (!this.on || this.calm || !toEl || !numEl?.animate || typeof document === "undefined") return false;
+    const fx = this.ensureFx(), free = this.coinEls.filter(c => !c.busy); let k = Math.min(free.length, juCoinCount(amount, { tier: this.mode, level: this.level }));
+    if (!(k > 0)) return false;
+    const nr = numEl.getBoundingClientRect(), tr = toEl.getBoundingClientRect(), now = this.t, vol = this.fatigue("coin", now);
+    const fx0 = nr.left + nr.width / 2, fy0 = nr.top + nr.height * 0.4, tx = tr.left + tr.width / 2, ty = tr.top + tr.height / 2, LAUNCH = 620, GAP = 45, MS = 520;
+    numEl.animate([{ transform: "translate(0, 24px) scale(.4)", opacity: 0 }, { transform: "scale(1.2)", opacity: 1, offset: 0.15 }, { transform: "scale(1)", opacity: 1, offset: 0.4 },
+      { transform: "scale(1)", opacity: 1, offset: 0.62 }, { transform: "scale(.2)", opacity: 0 }], { duration: 1000, easing: "ease-out", fill: "both" });
+    fx.hidden = false; let done = 0;
+    for (let i = 0; i < k; i++) {
+      const c = free[i], el = c.el; c.busy = true;
+      const sx = fx0 + (Math.random() - 0.5) * 24, sy = fy0 + (Math.random() - 0.5) * 16, side = (i % 2 ? 1 : -1) * (24 + Math.random() * 12);   // 옆으로 ±30 px 곡선(번갈아)
+      const mx = (sx + tx) / 2, my = (sy + ty) / 2, L = Math.hypot(tx - sx, ty - sy) || 1, cx = mx + (-(ty - sy) / L) * side, cy = my + ((tx - sx) / L) * side - 30;
+      const kf = []; for (let j = 0; j <= 8; j++) { const t = j / 8, p = JU_EASE.inOutSine(t), q = 1 - p, x = q * q * sx + 2 * q * p * cx + p * p * tx, y = q * q * sy + 2 * q * p * cy + p * p * ty;
+        kf.push({ transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%) scale(${(t < 0.12 ? 0.5 + t / 0.12 * 0.6 : 1.1 - 0.4 * t).toFixed(3)})`, opacity: t < 0.08 ? t / 0.08 : 1, offset: t }); }
+      el.hidden = false;
+      const a = el.animate(kf, { duration: MS, delay: LAUNCH + i * GAP, easing: "linear", fill: "both" });
+      const hit = () => {
+        if (!c.busy) return; c.busy = false; el.hidden = true; a.cancel?.();
+        const last = ++done >= k;
+        const step = this.coinCombo("coin", this.t); if (this.rate("plink", this.t)) this.sound("plink", { f: 1319 * juRamp(step), vol: 0.9 * vol, rateVar: 0, volVar: 0.08, bus: "ui", pri: 3 });
+        toEl.classList.remove("juTap"); void toEl.offsetWidth; toEl.classList.add("juTap");
+        try { onHit?.(i, k, last); } catch (e) { console.warn("동전 날기 실패(계속 진행):", e?.message || e); }
+        if (last) { this.haptic("tap", { k: vol }); if (!this.coinEls.some(o => o.busy)) fx.hidden = true; }
+      };
+      a.onfinish = hit; a.oncancel = () => { if (c.busy) hit(); };
+    }
+    return true;
+  }
+  /** DOM 동전 풀(#juiceFx — 쉴 때는 숨김): 8개를 미리 만들어 transform·opacity만 바꿈. 🪙 글꼴은 처음 한 번 그려 둠(첫 동전이 늦게 뜨지 않게) */
+  ensureFx() {
+    if (this.fx) return this.fx;
+    const fx = this.fx = document.getElementById("juiceFx") || document.body.appendChild(Object.assign(document.createElement("div"), { id: "juiceFx" })); fx.setAttribute("aria-hidden", "true");
+    this.coinEls = []; for (let i = 0; i < 8; i++) { const el = document.createElement("i"); el.className = "juCoin"; el.textContent = "🪙"; fx.appendChild(el); this.coinEls.push({ el, busy: false }); }
+    fx.classList.add("warm"); requestAnimationFrame?.(() => requestAnimationFrame(() => { fx.classList.remove("warm"); if (!this.coinEls.some(o => o.busy)) { fx.hidden = true; for (const o of this.coinEls) o.el.hidden = true; } }));
+    return fx;
   }
 
   // ---- 5 🥚 소환: 알 흔들림 2번(450 ms) → 1.15배 → 깨짐(껍데기·별·pop) → 갈매미 0 → 1 스프링 + 펀치 · 시트가 열려 있으면 닫힐 때까지(최대 10초)

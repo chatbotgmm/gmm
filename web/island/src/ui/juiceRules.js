@@ -62,6 +62,12 @@ export const JU_RECIPES = {
   unbuild: { tier: "hand", bursts: [{ kind: "puff", n: [2, 3, 4], at: "edge" }], sfx: [["whoosh", {}]] },                    // 기대하지 않은 철거(↶ 되돌리기 등): 작은 whoosh + 먼지 3
   saw:     { tier: "bg", bursts: [{ kind: "saw", n: [3, 4, 5] }, { kind: "spark", n: [0, 1, 2] }] },                         // 🔨 망치질 톱밥(화면 중심 20 m 안, 초당 4번)
 };
+/** 🪙 동전 연속(+N → 금고 칩): 금액에 따라 1~7개(1, 2~3, 4~7, 8~15 … 64 이상 7), 화질 칸 L/M/H 3·5·7과 JU_TIER.coins로 자름. 강하게 ×1.5 */
+export const JU_COINS = [3, 5, 7];
+export function juCoinCount(amount, { tier = "medium", level = 1 } = {}) {
+  const T = juTierOf(tier), cap = Math.max(1, Math.min(T.coins, Math.floor(JU_COINS[T.col] * (level > 1 ? 1.5 : 1))));
+  const n = Math.max(1, Math.floor(+amount || 0)); return Math.max(1, Math.min(cap, 1 + Math.floor(Math.log2(n))));
+}
 // 쿵 종류만 「강하게」 흔들기(트라우마 ≤ 0.3)
 const JU_SQ_MAX = 0.22;
 

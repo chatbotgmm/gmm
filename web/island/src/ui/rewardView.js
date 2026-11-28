@@ -102,6 +102,7 @@ export class RewardView {
     const land = () => { n.remove(); if (s.to === "vault") this.hud?.vaultSpent?.(s.n, { count: true }); this.bump(s.to, 700); this.sfx?.play?.("coins", { vol: 0.7 }); };
     const t = this.target(s.to);
     if (this.calm || !t || !n.animate) { n.classList.add("still"); setTimeout(land, 900); return; }
+    if (this.coinRun(n, s)) return;                                                 // 🪙 동전 연속(효과가 켜져 있으면): 숫자는 그 자리에서 작아지고 동전이 칩에 닿을 때마다 숫자를 나눠 올림
     const r = n.getBoundingClientRect(), dx = t.x - (r.left + r.width / 2), dy = t.y - (r.top + r.height / 2);
     const a = n.animate([
       { transform: "translate(0, 24px) scale(.4)", opacity: 0 },
@@ -110,5 +111,15 @@ export class RewardView {
       { transform: `translate(${dx}px, ${dy}px) scale(.3)`, opacity: 0.85 },
     ], { duration: RF_FLY_MS, easing: "cubic-bezier(.5,0,.75,.4)" });
     a.onfinish = land; a.oncancel = land;
+  }
+  /** 🪙 동전 연속(render/juice.js coins — main.js가 this.coins를 이어 줌): 동전이 금고 칩에 닿을 때마다 칩 숫자를 n/k씩 올리고(그동안 칩 옆 +합),
+   *  마지막 동전에 숫자 세기 끝 + 칩 튐 + 동전 소리. 효과 끄기·움직임 줄이기면 false(예전 날기) */
+  coinRun(n, s) {
+    let hits = 0, got = 0; if (s.to === "vault" && this.coins) this.hud?.holdVault?.(s.n, 2600);   // 날아가는 동안 칩은 들어오기 전 값(동전이 닿을 때마다 나눠 올림)
+    return !!this.coins?.(n, this.targetEl(s.to), s.n, (i, k) => {
+      const last = ++hits >= k, want = last ? s.n : Math.round(s.n * hits / k), d = want - got; got = want;
+      if (s.to === "vault") { this.hud?.vaultSpent?.(d, { count: last }); if (!last) this.hud?.holdVault?.(s.n - got, 1600); }
+      if (last) { n.remove(); this.bump(s.to, 700); this.sfx?.play?.("coins", { vol: 0.7 }); }
+    });
   }
 }

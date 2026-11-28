@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { JU_LEVEL, JU_TIER, JU_PAL, JU_RECIPES, JU_RATES, JU_EVENTS, juLevelOf, juRecipe, juCam, juRate, juCombo, juRamp, JU_SCALE, juFatigue, JuSlots, JuQueue, juCellsBox } from "../src/ui/juiceRules.js";
+import { JU_LEVEL, JU_TIER, JU_PAL, JU_RECIPES, JU_RATES, JU_EVENTS, juLevelOf, juRecipe, juCam, juRate, juCombo, juRamp, JU_SCALE, juFatigue, JuSlots, JuQueue, juCoinCount, juCellsBox } from "../src/ui/juiceRules.js";
 import { juCurveAt } from "../src/ui/juiceEase.js";
 import { JU_HAPTIC, juHapticPattern, juMakeHaptics as makeHaptics } from "../src/ui/haptics.js";
 import { juVoicePick } from "../src/audio/sfx.js";
@@ -128,6 +128,14 @@ test("정적 검사: 주스 파일은 월드 난수·emit·몸짓 값을 안 쓰
   assert.ok(!/world\.on\("[^"]+",[^\n]*juice\./.test(main), "main.js world.on 안에서 주스를 부르지 않음");
 });
 
+test("🪙 동전 연속: 금액 1 → 1개, 2~3 → 2, 4~7 → 3 … 화질 칸 L/M/H 3·5·7과 JU_TIER.coins(DOM 풀 8) 안", () => {
+  assert.deepEqual([1, 2, 3, 4, 7, 8, 15, 16].map(n => juCoinCount(n)), [1, 2, 2, 3, 3, 4, 4, 5]);
+  assert.equal(juCoinCount(0), 1); assert.equal(juCoinCount(NaN), 1); assert.equal(juCoinCount(-5), 1);
+  for (const tier of TIERS) for (const level of [1, 1.5]) { const c = juCoinCount(1e6, { tier, level }); assert.ok(c >= 1 && c <= JU_TIER[tier].coins && c <= 8, `${tier} ${level} ${c}`); }
+  assert.equal(juCoinCount(1e6, { tier: "low" }), 3); assert.equal(juCoinCount(1e6, { tier: "medium" }), 5); assert.equal(juCoinCount(1e6, { tier: "high" }), 7);
+  assert.ok(juCoinCount(1e6, { tier: "high", level: 1.5 }) > juCoinCount(1e6, { tier: "high" }), "강하게는 더 많이");
+});
+
 test("철거·망치질 사건: 칸 상자(가운데·큰 변), 문 칸 · 쓰다듬기·철거 처방(하트·먼지 구름·고개 저음)", () => {
   assert.deepEqual(juCellsBox({ id: "b", cells: [[10, 20], [11, 20], [12, 20], [10, 21], [11, 21], [12, 21]] }), ["b", 11.5, 21, 3]);
   assert.deepEqual(juCellsBox({ id: "c", x: 4, z: 6 }), ["c", 4.5, 6.5, 1], "칸이 없으면 앵커 한 칸");
@@ -142,3 +150,19 @@ test("철거·망치질 사건: 칸 상자(가운데·큰 변), 문 칸 · 쓰�
   const q = new JuQueue(2); const r = q.push("buildingRemoved", "b", 1.5, 2, 9, 3, 2.4); assert.deepEqual([r.s, r.h, r.t], [3, 2.4, 9]); q.push("x", 1, 0, 0, 0); assert.equal(q.shift().s, 3);
 });
 
+test("CSS(index.html 끝 주스 묶음): 단추 규칙은 :where() + 낱 속성뿐(.rwBox 카드 날기를 덮지 않음), 끄기·움직임 줄이기·기기 설정이면 안 걸림", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8"), i = html.indexOf("✨ 게임 주스(render/juice.js)"); assert.ok(i > 0, "주스 CSS 묶음");
+  const block = html.slice(i, html.indexOf("</style>", i));
+  const media = block.indexOf("@media (prefers-reduced-motion: no-preference)"); assert.ok(media > 0, "기기 움직임 줄이기면 통째로 빠짐");
+  const rules = block.split("\n").filter(l => /\bbutton\b/.test(l) && /\{/.test(l) && !/^\s*\/\*/.test(l));
+  assert.ok(rules.length >= 2, "단추 규칙");
+  for (const l of rules) {
+    assert.match(l, /^\s*:where\(html:not\(\[data-juice="off"\]\):not\(\[data-motion="reduce"\]\)\) button/, `특이도 0,0,1: ${l.trim().slice(0, 80)}`);
+    const body = l.slice(l.indexOf("{") + 1, l.lastIndexOf("}")); assert.ok(!/(^|[;\s])transition\s*:/.test(body), `줄임 글 transition: 금지(낱 속성만) ${body.trim().slice(0, 60)}`);
+    assert.ok(!/(^|[;\s])transition-property\s*:/.test(body), "속성 목록은 기본 button 것을 그대로");
+  }
+  assert.ok(block.indexOf("button {") > media && block.indexOf("#phone:not([hidden])") > media, "단추·폰 열림은 media 안");
+  for (const l of block.split("\n").filter(l => /^\s*:where\(/.test(l))) assert.match(l, /data-juice="off"/, "주스 규칙은 모두 끄기를 봄");
+  assert.match(html, /\.rwBox \{[^}]*transition: transform \.5s cubic-bezier\(\.5,0,\.8,\.4\), opacity \.5s ease-in;/, ".rwBox 날기 전환은 그대로");
+  assert.match(html, /^\s*button \{[^}]*transition: transform var\(--t-fast\) var\(--ease\), filter var\(--t-fast\) var\(--ease\);/m, "기본 button 속성 목록(transform, filter) 그대로");
+});
