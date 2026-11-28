@@ -162,7 +162,7 @@ test("터치 글자 한 단계(결정 ③): 터치 기기만 13/15/16/19 · 칸 
 });
 
 test("선물 판 자리(2-3): 카드 위에 쌓아 화면 60%를 넘으면 카드 안(알약·세 칸 자리)으로 · 판의 지금 자리 대신 카드 위 끝과 판 높이로 셈", () => {
-  assert.equal(G.GIFT_SWAP, 0.6);
+  assert.equal(G.GIFT_SWAP, 0.6); assert.equal(G.GIFT_IN_MIN, 0.6);
   assert.equal(G.giftSwaps(320, 96, 640), true, "360×640: 카드 위 320 · 판 96 → 판 위 끝 218, 화면 66%");
   assert.equal(G.giftSwaps(468, 128, 844), true, "390×844 터치 글자: 판 위 끝 334, 60.4%");
   assert.equal(G.giftSwaps(476, 107, 844), false, "390×844 예전 글자: 판 위 끝 363, 57% — 그대로 카드 위");
@@ -173,6 +173,7 @@ test("선물 판 자리(2-3): 카드 위에 쌓아 화면 60%를 넘으면 카�
   assert.match(html, /#info:has\(> #giftPick:not\(\[hidden\]\)\) \.ibody \{ flex-shrink: 0; \}/, "판이 카드 안이면 지금 줄은 줄이지 않고 판이 줄어 스크롤");
   assert.match(html, /#info > #giftPick \{[^}]*max-height: none;/, "카드 안에서는 카드 높이(45dvh) 안에서만 줄어듦 — --info-h를 쓰는 판 높이 식과 엇물리지 않게");
   assert.match(hud, /placeGift\(\) \{[\s\S]{0,400}this\.form === "landscape"/, "가로 폰은 판이 카드 옆이라 옮기지 않음");
+  assert.match(hud, /c\.insertBefore\(gp, this\.ic\.acts\);\s*if \(gp\.getBoundingClientRect\(\)\.height < h \* GIFT_IN_MIN\) this\.bondBar\.prepend\(gp\);/, "카드 안에서 판이 카드 위에 있을 때의 60%도 안 되면 도로 카드 위(360×640 크기 120%: 115 → 38px)");
   assert.match(hud, /gp\.parentElement === this\.info && \(gp\.hidden \|\| this\.info\.classList\.contains\("mini"\)/, "닫거나 카드를 접으면 판은 제자리로");
   assert.match(hud, /reopen = open && c\.classList\.contains\("mini"\)[\s\S]{0,4000}this\.showBond\(u\); if \(reopen\) this\.placeGift\(\);/, "접힌 카드가 다시 펼쳐지면(⌄ · 건설을 끝냄) 판 자리를 다시 정함 — 선물 판을 연 채 건설에 갔다 오면 카드 위에 쌓여 60%를 넘던 것");
 });

@@ -267,6 +267,8 @@ export const GIFT_SWAP = 0.6;
 /** cardTop: 카드 위 끝(px) · panelH: 판 높이 · vh: 화면 높이. 판을 카드 바로 위(gap)에 쌓았을 때 판 위 끝부터 화면 아래까지(카드 · 그 밑 🔨·📱 줄 포함)가 화면 GIFT_SWAP를 넘으면 true.
  *  판의 지금 자리를 쓰지 않음: 카드를 막 펼친 때는 판이 아직 접힌 카드 위에 있어서 */
 export const giftSwaps = (cardTop, panelH, vh, gap = 6) => vh > 0 && panelH > 0 && vh - (cardTop - gap - panelH) > vh * GIFT_SWAP;
+/** 카드 안으로 옮긴 판이 카드 위에 있을 때 높이의 이만큼도 안 되면 도로 카드 위로(카드가 45%에 닿아 판이 몇 십 px로 눌리는 큰 글자 화면) */
+export const GIFT_IN_MIN = 0.6;
 
 export function giftPickHtml(u, world) {
   const p = personaOf(u) || {}, know = bondStage(u.bond) >= 1, names = c => c.map(k => GIFT_CAT_NAME[k]).filter(Boolean).join(", ");

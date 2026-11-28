@@ -27,7 +27,7 @@ import { planInfo, bridgeInfo, planHtml, cardMeta } from "./buildView.js";
 import { summonHtml, summonButton } from "./summonView.js";
 import { bldKindOf, siteCardOf, fieldCardOf, clinicCardOf, shopCardOf, shopTabDefault } from "./bldView.js";
 import { TAG_MODE_DEFAULT, tagMode } from "./nameTagRules.js";
-import { stateLabelOf, giftPickHtml, giftSwaps, stampShopHtml, stampShopKey, stampBadge, FORM_ICONS, petButtonOf, gullCardOf, gullMiniLine, gullDetailParts } from "./gullView.js";
+import { stateLabelOf, giftPickHtml, giftSwaps, GIFT_IN_MIN, stampShopHtml, stampShopKey, stampBadge, FORM_ICONS, petButtonOf, gullCardOf, gullMiniLine, gullDetailParts } from "./gullView.js";
 import { mountUpgrade, hideUpgrade } from "./upgradeView.js";
 import { townAppHtml, marketAppHtml, priceCellHtml, dailyHead, wishListHtml, decorHeadHtml, relHeadHtml, relLegendHtml, dexCounts, dexHeadHtml, newsAppHtml, toastHtml } from "./appViews.js";
 import { readGridPref, saveGridPref } from "./gridView.js";
@@ -971,7 +971,10 @@ export class Hud {
   placeGift() {
     const gp = this.giftPick, c = this.info;
     if (gp.hidden || c.hidden || c.classList.contains("mini") || this.form === "landscape" || gp.parentElement === c || !this.ic?.acts) return;
-    if (giftSwaps(c.getBoundingClientRect().top, gp.getBoundingClientRect().height, innerHeight)) c.insertBefore(gp, this.ic.acts);
+    const h = gp.getBoundingClientRect().height;
+    if (!giftSwaps(c.getBoundingClientRect().top, h, innerHeight)) return;
+    c.insertBefore(gp, this.ic.acts);
+    if (gp.getBoundingClientRect().height < h * GIFT_IN_MIN) this.bondBar.prepend(gp);   // 카드 안에서 판이 카드 위에 있을 때보다 훨씬 낮아지면(360×640을 크기 120%로: 115 → 38px, 고를 선물이 안 보임) 카드 위 그대로
   }
   /** 선물 고르는 판: 내 주머니(주운 반짝이·도장 선물·답례 물건). 조금 친해지면(하트 1개부터) 좋아하는 것을 ♥로 앞에(gullView.js giftPickHtml) */
   drawGifts() {
