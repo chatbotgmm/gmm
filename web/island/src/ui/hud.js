@@ -38,7 +38,7 @@ import { tapTool } from "../systems/pressKind.js";
 import { atKey, atParse, atLabel, furniGuideHtml, quickLabels } from "./qolViews.js";
 import { storyAppHtml, storyBadge } from "./storyView.js";
 import { STORY_LETTER } from "../data/story.js";
-import { cardSide } from "../systems/buildSpot.js";
+import { cardSideNext } from "../systems/buildSpot.js";
 import { NATURE_GROUPS, natureToolsFor, natureCard, natureAction, moveInfo, moveHtml } from "./natureView.js";
 import { relocInfo, relocHtml } from "./moveView.js";
 import { camTurnSvg, compassSvg, objTurnSvg, northDeg, northLabel, rotChanged } from "./rotIcons.js";
@@ -1108,7 +1108,7 @@ export class Hud {
     if (side === "bottom") this.cfBottom = { left: r.left, right: r.right, top: r.top, bottom: r.bottom };   // 아래에 있을 때 자리를 기억(위로 옮긴 뒤에도 견줄 수 있게)
     const bot = this.cfBottom || { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
     const t0 = document.getElementById("chips").getBoundingClientRect().bottom + 56, top = { left: bot.left, right: bot.right, top: t0, bottom: t0 + (bot.bottom - bot.top) };
-    const want = cardSide(g, bot, top);
+    const want = cardSideNext(side, g, bot, top, !!this.tools.plan?.follow);         // 마우스를 따라오는 동안은 그대로(커서가 다가가면 카드가 달아나지 않게)
     if (want !== side) { if (want === "top") cf.dataset.side = "top"; else delete cf.dataset.side; }
   }
   /** 알림 대상으로 가기: 갈매미는 따라가기(+ 가까이), 건물은 그 건물로 + 카드. 건설 모드·방 안이면 먼저 둘러보기로. 이미 없으면 안내 */
