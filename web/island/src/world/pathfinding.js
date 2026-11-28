@@ -3,6 +3,7 @@
 //    포장 칸으로 들어가는 걸음 값이 ROAD_COST배라서, 조금 돌아가더라도 길로 감(갈매미가 길 위로 다님).
 //    길로 돌아가는 길도 찾도록 어림값(h)을 ROAD_H배로 줄임(ROAD_COST까지 줄이면 늘 가장 싼 길이지만 넓은 들판에서 훑는 칸이 크게 늚).
 //  · 포장 칸이 없거나, 포장 칸을 감싼 네모가 출발~도착 네모(+ROAD_NEAR칸 + 거리의 1/4)와 안 겹치면 예전과 똑같이 찾음.
+//  · 밤 불빛 길(lit: world/nightLight.js pathLight)도 같은 생각: 밤에 어둠을 무서워하는 갈매미는 불빛 칸 걸음 값이 lit.mult배(배울수록 작음). 넘기지 않으면 예전과 똑같음.
 const DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]];
 
 class Heap {                                   // f 값이 가장 작은 칸을 먼저 꺼내는 이진 힙
@@ -34,11 +35,19 @@ function roadsNear(grid, paved, sx, sz, gx, gz) {
   return b[0] <= Math.max(sx, gx) + m && b[2] >= Math.min(sx, gx) - m && b[1] <= Math.max(sz, gz) + m && b[3] >= Math.min(sz, gz) - m;
 }
 
-/** (sx,sz)에서 (gx,gz)까지 칸 목록(출발 칸 제외). 못 가면 null. paved: 포장 칸 번호 모음({ has, size, keys }, 없으면 걸음 값이 다 같음) */
-export function findPath(grid, sx, sz, gx, gz, maxNodes = 6000, paved = null) {
+/** 밤 불빛 길(world/nightLight.js pathLight: { has, size, mult, box })을 셈할까: 불빛 칸 네모가 출발~도착 네모(+여유)와 겹침 */
+function litNear(lit, sx, sz, gx, gz) {
+  if (!lit || !lit.size || !lit.box || !(lit.mult < 1)) return false;
+  const b = lit.box, m = ROAD_NEAR + Math.max(Math.abs(gx - sx), Math.abs(gz - sz)) / 4;
+  return b[0] <= Math.max(sx, gx) + m && b[2] >= Math.min(sx, gx) - m && b[1] <= Math.max(sz, gz) + m && b[3] >= Math.min(sz, gz) - m;
+}
+
+/** (sx,sz)에서 (gx,gz)까지 칸 목록(출발 칸 제외). 못 가면 null. paved: 포장 칸 번호 모음({ has, size, keys }, 없으면 걸음 값이 다 같음)
+ *  lit: 밤 불빛 길(없으면 null). 불빛 칸으로 들어가는 걸음 값 × lit.mult(포장도로와 같은 생각, 둘 다면 싼 쪽 하나만). 어림값 배율은 max(ROAD_H, lit.mult) */
+export function findPath(grid, sx, sz, gx, gz, maxNodes = 6000, paved = null, lit = null) {
   if (!grid.inBounds(gx, gz) || !grid.isWalkable(gx, gz)) return null;
   if (sx === gx && sz === gz) return [];
-  const road = roadsNear(grid, paved, sx, sz, gx, gz), hw = road ? ROAD_H : 1;
+  const road = roadsNear(grid, paved, sx, sz, gx, gz), light = litNear(lit, sx, sz, gx, gz), hw = Math.min(road ? ROAD_H : 1, light ? Math.max(ROAD_H, lit.mult) : 1);
   const h = (x, z) => { const dx = Math.abs(x - gx), dz = Math.abs(z - gz); return hw * (Math.max(dx, dz) + (Math.SQRT2 - 1) * Math.min(dx, dz)); };
   const g = new Map(), from = new Map(), open = new Heap(), start = grid.index(sx, sz), goal = grid.index(gx, gz);
   g.set(start, 0); open.push({ i: start, x: sx, z: sz, f: h(sx, sz) });
@@ -57,7 +66,7 @@ export function findPath(grid, sx, sz, gx, gz, maxNodes = 6000, paved = null) {
       const nx = cur.x + dx, nz = cur.z + dz;
       if (!grid.canStep(cur.x, cur.z, nx, nz)) continue;
       if (dx && dz && !(grid.canStep(cur.x, cur.z, nx, cur.z) && grid.canStep(cur.x, cur.z, cur.x, nz))) continue;
-      const ni = grid.index(nx, nz), ng = cg + (road && paved.has(ni) ? cost * ROAD_COST : cost);
+      const ni = grid.index(nx, nz), ng = cg + cost * Math.min(road && paved.has(ni) ? ROAD_COST : 1, light && lit.has(ni) ? lit.mult : 1);
       if (ng < (g.get(ni) ?? Infinity)) { g.set(ni, ng); from.set(ni, cur.i); open.push({ i: ni, x: nx, z: nz, f: ng + h(nx, nz) }); }
     }
   }
