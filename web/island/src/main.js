@@ -235,7 +235,7 @@ function mount(w) {
   { const w = world, apply = s => { if (world === w) w.applyCharacterProfiles(s.chars, WALK_SCALE, RUN_SCALE); };   // 갈매미 몸 크기·걸음(목록을 받은 뒤 · 마을 시간은 갈매미를 다 받은 뒤에야 흐름)
     if (charPool.set) apply(charPool.set); else charPool.setReady.then(apply); }
   world.on("unitAdded", u => { hud?.setWorld(world); hud?.setSummon(world); if (tools?.mode === "build") hud.showMode("build", hud.lastBuild);
-    { const t = `🥚 ${josa(u.name, "이", "가")} 마을에 왔어요. ${u.tribe} 종족 ${josa(JOBS[u.job]?.name ?? u.job, "이에요", "예요")}`; if (juice.quiet("summon")) hud?.logNote(t, "good", noteTarget(u)); else hud?.status(t, { kind: "good", queue: true, at: noteTarget(u) }); }   // 주스: 알 깨기 + 카드가 보여 줌 → 지난 알림에만
+    { const t = `🥚 ${josa(u.name, "이", "가")} 마을에 왔어요. ${u.tribe} 종족 ${josa(JOBS[u.job]?.name ?? u.job, "이에요", "예요")}`; if (juice.claim("summon") && juice.quiet("summon")) hud?.logNote(t, "good", noteTarget(u)); else hud?.status(t, { kind: "good", queue: true, at: noteTarget(u) }); }   // 주스: 플레이어가 누른 소환만 알 깨기 + 카드가 보여 줌 → 지난 알림에만(손님 정착 등 기대하지 않은 새 갈매미는 알림 그대로)
     if (world.units.length <= 1) hud?.status(`🔍 ${SEARCH_TIP}`, { queue: true }); });
   world.winterYear = winterYearOf(daylight.now());                              // 첫 프레임의 마을 계산보다 먼저(첫눈을 본 겨울과 견줄 해)
   world.festKey = festivalKey(new Date());                                      // 계절 축제 열쇠: 진짜 기기 날짜로(설정의 계절 바꿔 보기·시간 배수와 상관없음)
