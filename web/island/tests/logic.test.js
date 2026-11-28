@@ -395,7 +395,7 @@ test("종족: 10종족·직업·희귀도(지금은 모두 일반)가 일과 건
   assert.ok(J.hammerPower({ job: "carpenter", rarity: "rare" }) > J.hammerPower(by("기본")), "목수(희귀)는 일반 건축가보다 빨리 지음");
   assert.ok(J.canBuild(by("기본"), BUILDINGS.house) && !J.canBuild(by("미니"), BUILDINGS.house) && !J.canBuild(by("기본"), BUILDINGS.cafe), "집은 건축가만");
   assert.ok(!J.canBuild(by("기본"), BUILDINGS.market), "시설은 목수만");
-  assert.match(w.check("cafe", 38, 26, 0).reason, /마을 등급이 🏘 어촌이 되면/);                     // 카페는 마을 등급으로 열림
+  assert.match(w.check("cafe", 38, 26, 0).reason, /별 1개 마을이 되면/);                     // 카페는 첫 별로 열림
   assert.equal(w.check("cottage", 38, 26, 0).ok, true);
   // 희귀도가 오르면 배율과 지을 수 있는 건물이 늘어남
   const boss = { ...by("기본"), rarity: "epic" };
@@ -593,19 +593,20 @@ test("가격 변동: 상인 창고에 쌓이면 원자재 값이 내려가고, �
   assert.ok(w.priceHist.length >= 1, "20초마다 시세 기록");
 });
 
-test("마을 등급: 점수(갈매미·집·시설·소원)가 기준을 넘으면 오르고, 축하금·새 건물이 열림", async () => {
-  const { RANKS, rankScore } = await import("../src/world/rank.js");
+test("마을 별: 조건(소원·갈매미·장식)과 평판 문턱을 넘으면 첫 별 → rank 1, 축하금·새 건물이 열림", async () => {
+  const FA = await import("../src/world/fame.js");
   const w = World.create(7, seededRandom(1), { wild: true, firstGull: true }); w.instantBuild = true;
-  assert.equal(w.rank, 0); assert.equal(rankScore(w).score, 10 + 10 + 4 + 2, "갈매미 1(10) + 배부름(10) + 섬에 있던 첫 집(빈 집 4 + 기본 가구 아늑함 2)");
+  assert.equal(w.rank, 0); assert.equal(w.fame.stars, 0); assert.equal(w.fame.rep, 0);
   const spot = (def) => { const c = w.center; for (let r = 4; r < 40; r++) for (let k = 0; k < 64; k++) { const a = k / 64 * 6.28, x = Math.floor(c.x + Math.cos(a) * r), z = Math.floor(c.z + Math.sin(a) * r); if (w.check(def, x, z, 0).ok) return [x, z]; } return null; };
-  assert.equal(spot("cafe"), null, "갯마을에선 카페를 못 지음");
-  w.addUnitByName("목수"); w.addUnitByName("미니"); w.addUnitByName("황금");          // 4마리 = 40 + 배부름 10
-  for (const d of ["market", "field"]) { const q = spot(d); w.placeBuilding(d, q[0], q[1], 0, null, 1e9); }   // 시설 2 = 16
-  const coins = w.units.map(u => u.coins || 0); w.stepRank();
-  assert.ok(rankScore(w).score >= RANKS[1].need, `점수 ${rankScore(w).score}`); assert.equal(w.rank, 1, "어촌");
+  assert.equal(spot("cafe"), null, "별이 없으면 카페를 못 지음");
+  w.addUnitByName("목수"); w.addUnitByName("미니"); { const q = spot("bench"); w.placeBuilding("bench", q[0], q[1], 0, null, 1e9); }
+  w.stepRank(); assert.equal(w.fame.stars, 0, "소원과 평판이 아직");
+  w.wishDone = 2; w.fame.rep = 2;
+  const coins = w.units.map(u => u.coins || 0), ev = []; w.on("starUp", e => ev.push(e)); w.stepRank();
+  assert.equal(w.fame.stars, 1); assert.equal(w.rank, 1, "rank = min(3, 별)"); assert.equal(ev.length, 1); assert.equal(ev[0].def.name, FA.STARS[1].name);
   w.units.forEach((u, i) => assert.equal(u.coins, coins[i] + 5, "축하금"));
-  assert.ok(spot("cafe"), "어촌부터 카페"); assert.equal(spot("manor"), null, "큰 집은 섬 도시부터");
-  const back = World.fromJSON(JSON.parse(JSON.stringify(w.serialize())), seededRandom(2)); assert.equal(back.rank, 1, "저장됨");
+  assert.ok(spot("cafe"), "첫 별부터 카페"); assert.equal(spot("manor"), null, "큰 집은 별 3개부터");
+  const back = World.fromJSON(JSON.parse(JSON.stringify(w.serialize())), seededRandom(2)); assert.equal(back.rank, 1, "저장됨"); assert.equal(back.fame.stars, 1);
 });
 
 test("저장고: 농부·어부의 남는 음식을 은행이 사서 쌓고, 배고픈 갈매미는 사거나 나눠 받음", async () => {
@@ -884,13 +885,12 @@ test("관계도: 1~8마리를 그림 안 원 위에 놓고, 호감이 0보다 �
   assert.deepEqual(M.relationGraph(us).links.map(l => [l.a, l.b, l.stage]), [[0, 1, 2], [0, 2, 1], [1, 3, 0]]);
 });
 
-test("소원: 단짝 옆집에 살고 싶어요 — 둘 다 가까운 집이 생기면 이루어지고, 못 이루게 되면 접음. 단짝 쌍은 등급 점수", async () => {
-  const { WISH_BY_ID, NEIGHBOR_DIST, areNeighbors, wishText } = await import("../src/world/wishes.js"); const { rankScore } = await import("../src/world/rank.js");
+test("소원: 단짝 옆집에 살고 싶어요 — 둘 다 가까운 집이 생기면 이루어지고, 못 이루게 되면 접음", async () => {
+  const { WISH_BY_ID, NEIGHBOR_DIST, areNeighbors, wishText } = await import("../src/world/wishes.js");
   const w = World.create(7, seededRandom(1), { wild: true, firstGull: true }); w.instantBuild = true; w.addUnitByName("목수"); w.addUnitByName("미니");
-  const [a, b, c] = w.units, d = WISH_BY_ID.neighbor, score0 = rankScore(w).score;
+  const [a, b, c] = w.units, d = WISH_BY_ID.neighbor;
   assert.equal(d.ok(w, a), false, "단짝이 없으면 안 빎");
   w.befriend(a, b, 8); assert.equal(d.ok(w, a), true); assert.equal(d.ok(w, c), false);
-  assert.equal(rankScore(w).score, score0 + 3, "단짝 한 쌍 = 3점");
   const wish = { id: "neighbor", unitId: a.unitId, base: d.base(w, a), age: 0 }; assert.equal(wish.base, b.unitId);
   assert.equal(wishText(d, w, a, wish), `${b.name} 옆집에 살고 싶어`); assert.equal(wishText(WISH_BY_ID.home, w, a, null), "내 집이 생기면 좋겠다");
   const sites = []; const c0 = w.center;
@@ -949,12 +949,12 @@ test("소식지: 기억할 만한 일만 날짜별로 모으고, 하루 머릿�
   w.emit("fish", { u: a, fish: { name: "멸치", rarity: "common" }, item: null }); assert.equal(w.newsLog.length, 1, "흔한 물고기는 싣지 않음");
   w.emit("fish", { u: a, fish: { name: "참치", rarity: "epic" }, item: null }); assert.match(w.newsLog.at(-1).text, /^기본이 참치를 낚았어요!$/);
   w.befriend(a, b, 8); assert.match(w.newsLog.at(-1).text, /단짝이 됐어요/); assert.equal(w.newsLog.at(-1).icon, "💞");
-  w.emit("rank", { rank: 1, def: { icon: "🏘", name: "어촌", unlock: [] } });
+  w.emit("starUp", { stars: 1, def: { name: "소문이 나기 시작한 마을", unlock: [] } });
   w.emit("buildingDone", { defId: "house" }); w.emit("buildingDone", { defId: "house" });
   assert.equal(w.newsLog.filter(e => e.text === "작은 집이 다 지어졌어요").length, 1, "같은 날 같은 소식은 한 번만");
   for (const e of w.newsLog) assert.deepEqual(Object.keys(e).sort(), ["day", "icon", "t", "text", "weight"]);
   let pages = N.newsPages(w.newsLog);
-  assert.equal(pages.length, 1); assert.equal(pages[0].day, 1); assert.match(pages[0].heads[0].text, /마을 등급이 올랐어요/, "가장 큰 일이 맨 위");
+  assert.equal(pages.length, 1); assert.equal(pages[0].day, 1); assert.match(pages[0].heads[0].text, /마을에 별이 하나 늘었어요/, "가장 큰 일이 맨 위");
   assert.equal(pages[0].heads.length, N.NEWS_HEADLINES); assert.equal(pages[0].more, 1, "폭풍은 머릿기사에서 밀림");
   // 계절이 바뀌면 소식, 다음 날로 넘어가면 새 쪽(새 날이 먼저)
   w.time = N.NEWS_DAY_SECS + 5; w.setSeason("winter"); w.setWeather("snow");
@@ -1083,7 +1083,7 @@ test("수족관: 물고기 크기는 난수 없이 범위 안에서 정해지고
 
 test("수족관: 있을 때만 처음 낚은 희귀 이상 한 마리를 기증하고(팔지 않음), 3·6종·전설만 빼고 모두 기증하면 기념 가구를 준다", async () => {
   const { FISH, ITEMS, BUILDINGS } = await import("../src/data/catalog.js"); const A = await import("../src/world/aquarium.js");
-  const { RANKS, rankScore } = await import("../src/world/rank.js");
+  const { RANKS } = await import("../src/world/rank.js");
   assert.equal(BUILDINGS.aquarium.rank, 2); assert.ok(RANKS[2].unlock.includes("aquarium")); assert.equal(BUILDINGS.aquarium.asset, "assets/props/aquarium_{T}.glb"); assert.equal(BUILDINGS.aquarium.lit, true);
   const byId = id => FISH.find(f => f.id === id), rares = A.DONATE_KINDS, noLegend = rares.filter(f => f.rarity !== "legend");
   assert.ok(rares.every(f => f.rarity !== "common") && rares.length === FISH.filter(f => f.rarity !== "common").length);
@@ -1099,10 +1099,9 @@ test("수족관: 있을 때만 처음 낚은 희귀 이상 한 마리를 기증�
     for (let i = 0; i < FISH.length; i++) { if (FISH[i] === f) { seq[0] = (acc + ws[i] / 2) / tot; break; } acc += ws[i]; } let k = 0; return w.landFish(u, () => seq[k++]); };
   let r = land("flatfish"); assert.equal(r.fish.id, "flatfish"); assert.equal(r.donated, false); assert.equal(u.stash.flatfish, 1); assert.deepEqual(w.donated, {});
   assert.equal(w.donateFish(byId("flatfish")), null, "수족관이 없으면 기증 안 함");
-  const base = rankScore(w).score; w.rank = 2;
+  w.rank = 2;
   let at = null; const c = w.center; for (let rr = 2; rr < 30 && !at; rr++) for (let dz = -rr; dz <= rr && !at; dz++) for (let dx = -rr; dx <= rr && !at; dx++) if (w.placeBuilding("aquarium", c.x + dx, c.z + dz, 0, null, 1e9).ok) at = [c.x + dx, c.z + dz];
   assert.ok(at); assert.ok(w.aquariumB());
-  assert.equal(rankScore(w).score, base + 8, "수족관은 시설 점수");
   assert.ok(w.canEnter(u, w.aquariumB()), "누구나 구경");
   // 수족관이 생기기 전에 아껴 둔 보물: 상인이 팔 때 한 마리는 기증, 나머지만 팖
   w.treasures.flatfish = 3; const news0 = w.newsLog.length, coins0 = w.res.coins, ev = []; w.on("donate", e => ev.push(e)); w.on("donateGift", e => ev.push(e));
@@ -1113,7 +1112,6 @@ test("수족관: 있을 때만 처음 낚은 희귀 이상 한 마리를 기증�
   r = land("octopus"); assert.equal(r.fish.id, "octopus"); assert.equal(r.donated, true); assert.equal(w.treasures.octopus || 0, 0); assert.equal(w.collection.octopus, 1);
   r = land("octopus"); assert.equal(r.donated, false); assert.equal(u.stash.octopus, 1);
   r = land("anchovy"); assert.equal(r.fish.id, "anchovy"); assert.equal(r.donated, false); assert.equal(w.donated.anchovy, undefined);
-  assert.equal(rankScore(w).score, base + 8 + 2 * A.DONATE_SCORE, "기증한 종류마다 등급 점수");
   // 3번째 종류 → 표류목 의자(마을 가방 = 집 꾸미기에서 놓는 길)
   w.items = {}; r = land("tuna"); assert.equal(r.donated, true); assert.deepEqual(r.gifts.map(g => g.item.id), ["chair"]); assert.equal(w.items.chair, 1); assert.equal(w.donateGifts, 1);
   // catchFish는 알림까지: 기증·선물 소식
@@ -1543,7 +1541,7 @@ test("도장 가게·저장: 도장으로 한정 가구를 사고, 날짜·나�
   j.stamps = -4; assert.equal(World.fromJSON(j, seededRandom(3)).stamps, 0);
 });
 
-test("여덟 가지 함께: 친구·소식지·찌 당기기·수족관·선물·하늘·축제·오늘의 부탁을 한 마을에서 겪고 저장 → 불러와도 그대로(등급 점수 같고, 도장·답례·기증·축제를 또 받지 않음)", async () => {
+test("여덟 가지 함께: 친구·소식지·찌 당기기·수족관·선물·하늘·축제·오늘의 부탁을 한 마을에서 겪고 저장 → 불러와도 그대로(별 기록 같고, 도장·답례·기증·축제를 또 받지 않음)", async () => {
   const { FISH } = await import("../src/data/catalog.js"); const { friendStage, affinity } = await import("../src/units/mind.js");
   const { w, spots } = festTown(); w.addUnitByName("목수"); w.rank = 3; w.festKey = "2026-autumn"; w.winterYear = 2026; w.setSeason("autumn"); w.setDay("2026-11-25");
   const c = w.center; let aq = null; for (let x = Math.floor(c.x) - 14; x < c.x + 14 && !aq; x++) for (let z = Math.floor(c.z) - 14; z < c.z + 14 && !aq; z++) if (w.check("aquarium", x, z, 0).ok) aq = w.placeBuilding("aquarium", x, z, 0).building;
@@ -1568,7 +1566,7 @@ test("여덟 가지 함께: 친구·소식지·찌 당기기·수족관·선물�
   const j = JSON.parse(JSON.stringify(w.serialize(123))), w2 = World.fromJSON(j, seededRandom(3)); w2.festKey = w.festKey; w2.winterYear = 2026; w2.setSeason("autumn");
   for (const u of w2.units) { u.full = 80; u.needs = { ...w.units.find(o => o.name === u.name).needs }; } w2.updateRoads();
   assert.equal(w2.setDay("2026-11-25"), false); assert.deepEqual(w2.daily, w.daily); assert.equal(w2.stamps, 1);
-  assert.deepEqual(w2.score().parts, w.score().parts, "등급 점수의 모든 줄이 같음");
+  assert.deepEqual(w2.fame, w.fame, "별 기록이 같음");
   assert.deepEqual(w2.donated, w.donated); assert.deepEqual(w2.skySeen, w.skySeen); assert.deepEqual(w2.newsLog, w.newsLog); assert.deepEqual(w2.festival, w.festival); assert.equal(w2.wishDone, w.wishDone);
   const a2 = w2.units.find(u => u.name === a.name), b2 = w2.units.find(u => u.name === b.name), seen2 = {}; for (const ev of ["friendship", "donate", "bondStage", "festival", "dailyDone", "wish"]) w2.on(ev, () => { seen2[ev] = (seen2[ev] || 0) + 1; });
   assert.equal(friendStage(affinity(a2, b2)), 2); assert.equal(a2.bond, a.bond); assert.equal(w2.pet(a2).ok, false, "오늘 쓰다듬기는 다 씀");

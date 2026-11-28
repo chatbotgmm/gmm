@@ -155,7 +155,7 @@ function hookSounds(w) {
   w.on("furnitureBought", e => sfx.play("bag", { pos: at(e.u) }));
   w.on("beachcomb", e => sfx.chime([1047, 1319], 0.07, 0.14));
   w.on("wishDone", () => { if (!rewards) sfx.chime([784, 988, 1175, 1568], 0.1, 0.2); });   // 보상 화면(rewards)이 있으면 그쪽이 소리도 냄
-  w.on("rank", () => { if (!rewards) sfx.fanfare(); });
+  w.on("starUp", () => { if (!rewards) sfx.fanfare(); });
   w.on("unitAdded", () => { if (ready) sfx.summon(); });
   w.on("custom", e => { if (e.op === "undo") return; const p = at(e); if (e.op === "dig" || e.op === "fill") sfx.splash(p, e.op === "dig" ? 0.6 : 0.35);   // 꾸미기: 파기·메우기 첨벙, 놓기·옮기기 툭, 치우기 도끼(되돌리기는 tools.onUndoSound가 한 번만 냄)
     else sfx.play(e.op === "remove" ? "chop" : "place", { pos: p, vol: 0.7 }); });
@@ -282,7 +282,7 @@ function mount(w) {
   world.on("wish", ({ wish, u }) => { const d = WISH_BY_ID[wish.id]; post("wish", `💭 ${u.name}: "${wishText(d, world, u, wish)}"`, "info", noteTarget(u)); });
   world.on("friendship", e => { say("friendship", e); if (e.stage >= 2) sfx.chime([659, 784, 988], 0.09, 0.16); });
   world.on("wishLost", ({ wish, u, def }) => post("wishLost", `💭 ${u.name}: "${wishText(def, world, u, wish)}" 소원은 접었어요`, "warn", noteTarget(u)));
-  world.on("rank", e => { say("rank", e); if (tools?.mode === "build") hud.showMode("build", hud.lastBuild); });
+  world.on("starUp", e => { say("starUp", e); if (tools?.mode === "build") hud.showMode("build", hud.lastBuild); });
   world.on("beachcomb", e => say("beachcomb", e));
   // 🌟 변신: 시작하면 상태 줄 "[보러 가기]"(누르면 그 갈매미를 따라감 · 카메라를 억지로 끌고 가지 않음) · 끝나면 큰 카드(rewardFx)와 소식 · 자이언트 이사·집 기다림
   world.on("evolveStart", e => { if (unitControl?.follow !== e.u) hud?.status(`✨ ${e.u.name}에게 무슨 일이…? [보러 가기]`, { kind: "good", at: noteTarget(e.u), now: true }); sfx.chime([784, 988, 1319, 1568], 0.08, 0.12); });

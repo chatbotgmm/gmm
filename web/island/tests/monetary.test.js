@@ -8,7 +8,6 @@ import { newsDay, NEWS_DAY_SECS } from "../src/world/news.js";
 import * as MON from "../src/world/monetary.js";
 import * as E from "../src/world/economy.js";
 import { satisfaction } from "../src/world/roads.js";
-import { rankScore } from "../src/world/rank.js";
 import { dayFlow, todayOf, IN_NAMES, OUT_NAMES } from "../src/ui/bankView.js";
 
 const nextDay = w => { w.time = newsDay(w.time) * NEWS_DAY_SECS + 1; w.stepBank(); };
@@ -248,13 +247,11 @@ test("옛 저장(중앙은행 없음): 돈은 그대로(안 깎음) + 4일 적�
   assert.equal(World.create(7, seededRandom(3)).monOn(), false, "경제 없는 예전 섬은 규칙 꺼짐");
 });
 
-test("🎁 축하 나눠주기는 하루 한 번 round(10 × P), 금고에서(모자라면 안 함) · 물가 안정 3일이면 마을 점수 +10 · 값이 2% 넘게 오르면 만족 −5", () => {
+test("🎁 축하 나눠주기는 하루 한 번 round(10 × P), 금고에서(모자라면 안 함) · 값이 2% 넘게 오르면 만족 −5", () => {
   const { w, mon } = town(); mon.P = 1.26; const n = w.units.length, iss0 = w.bank.issued; w.bank.vault = 13 * n - 1;
   assert.equal(w.giftAll(), 0, "금고가 모자라면 안 함"); w.bank.vault = 500;
   assert.equal(w.giftAll(), 13 * n); assert.equal(w.giftAll(), 0, "같은 날 두 번 안 됨"); assert.equal(w.bank.issued, iss0, "새 돈 0"); assert.equal(w.bank.vault, 500 - 13 * n);
   nextDay(w); assert.ok(w.giftAll() > 0, "다음 날 다시");
-  const base = rankScore(w).parts.find(p => p[0].includes("물가 안정")); assert.ok(base, "점수 줄이 있음");
-  mon.stableRun = 3; assert.equal(rankScore(w).parts.find(p => p[0].includes("물가 안정"))[3], MON.STABLE_SCORE);
   mon.pi = 0.025; assert.ok(satisfaction(w, w.units[0]).parts.some(p => p[0].includes("값이 자꾸") && p[1] === MON.SAT_PRICEUP));
   mon.pi = 0.01; assert.ok(!satisfaction(w, w.units[0]).parts.some(p => p[0].includes("값이 자꾸")));
 });

@@ -22,7 +22,8 @@ import * as E from "./economy.js";
 import * as S from "./season.js";
 import { WISHES, WISH_BY_ID, WISH_REWARD } from "./wishes.js";
 import { dreamWishId } from "./dreams.js";
-import { RANKS, RANK_REWARD, rankScore, rankNeed } from "./rank.js";
+import { RANK_REWARD, rankNeed } from "./rank.js";
+import * as FA from "./fame.js";
 import * as F from "./furniture.js";
 import * as RD from "./roads.js";
 import * as PW from "./power.js";
@@ -153,7 +154,9 @@ export class World {
     // 시세: 상인이 사는 원자재 값·음식 값(5초마다 다시 셈) · 지난 값(20초마다 하나, 48개)
     this.prices = { ...E.MARKET_BUY, food: E.FOOD_PRICE }; this.priceHist = extra.priceHist || []; this.priceClock = 0; this.histClock = 0;
     this.snow = extra.snow || 0;                                                  // 쌓인 눈(0~1): 겨울에 눈이 오면 늘고 봄·비에 녹음
-    this.rank = extra.rank || 0; this.rankClock = 0;                               // 마을 등급(오르기만 함)
+    // ⭐ 별(fame.js): 평판·별·기억한 조건(예전 저장엔 없음 → 등급에서 옮김) · rank = 예전 등급 번호 = min(3, 별)(해금·물가·축제가 읽음, 오르기만 함)
+    this.fame = FA.fameFromSave(extra.fame, { rank: extra.rank || 0, festivals: extra.festivals });
+    this.rank = Math.max(extra.rank || 0, FA.rankOfStars(this.fame.stars)); this.rankClock = 0;
     this.granary = extra.granary || 0;                                            // 저장고에 쌓인 음식
     // 소식지: 기억할 만한 일 { day, t, icon, text, weight } · 마지막으로 알린 계절 · 저장한 실제 시각(밖에서 넣어 줌, 다녀온 사이 편지용)
     this.newsLog = newsFromSave(extra.newsLog); this.newsSeason = extra.newsSeason ?? null; this.savedAt = Number.isFinite(extra.savedAt) ? extra.savedAt : null;
@@ -397,7 +400,7 @@ export class World {
   /** 성향 맞히기(카드 칩): 변신할 때 맞혔으면 도장 하나 */
   guessDisp(unitId, disp) { const u = this.units.find(o => o.unitId === unitId); if (!u || u.evo || !EV.DISPS.includes(disp)) return false; u.guess = disp; return true; }
   on(ev, fn) { (this.listeners[ev] ||= []).push(fn); }
-  emit(ev, arg) { this.growthOf(ev, arg); this.noteNews(ev, arg); for (const fn of this.listeners[ev] || []) fn(arg); this.noteDaily(ev, arg); if (STORY_EVENTS.has(ev)) this.storyEvent(ev, arg); }
+  emit(ev, arg) { this.growthOf(ev, arg); this.fameOf(ev, arg); this.noteNews(ev, arg); for (const fn of this.listeners[ev] || []) fn(arg); this.noteDaily(ev, arg); if (STORY_EVENTS.has(ev)) this.storyEvent(ev, arg); }
   // ---- 오늘의 부탁(daily.js)
   /** 실제 날짜 열쇠(YYYY-MM-DD)를 받음: 날짜가 바뀌었으면(처음이면) 새 부탁을 고름 → 나아간 것은 처음부터, 못 끝낸 부탁은 사라짐. 새로 골랐으면 true */
   setDay(key) { if (!key || this.daily?.key === key) return false; this.daily = rollDaily(key, this); return true; }
@@ -1181,7 +1184,7 @@ export class World {
     return [[a.x, a.z], [b.x, b.z]];
   }
 
-  // ---- 실내 꾸미기: 잡화점(마을 등급 항구 마을)에서 집주인이 자기 돈으로 가구를 사서 자기 집에 놓음(낸 돈은 은행으로 = 회수)
+  // ---- 실내 꾸미기: 잡화점(별 2개 마을)에서 집주인이 자기 돈으로 가구를 사서 자기 집에 놓음(낸 돈은 은행으로 = 회수)
   shopB() { for (const b of this.buildings.values()) if (b.defId === "shop" && this.isDone(b)) return b; return null; }
   buyFurniture(u, id) {
     const def = FURNITURE[id], home = u.home && this.buildings.get(u.home);
@@ -1246,15 +1249,22 @@ export class World {
     for (const u of this.units) { const s = RD.satisfaction(this, u, net); u.sat = s.value; u.satParts = s.parts; }
   }
   avgSat() { return this.units.reduce((a, u) => a + (u.sat ?? 50), 0) / Math.max(1, this.units.length); }
-  // ---- 마을 등급
-  score() { return rankScore(this); }
-  stepRank() {
-    const s = rankScore(this).score;
-    while (this.rank < RANKS.length - 1 && s >= RANKS[this.rank + 1].need) {
-      this.rank++; if (this.economy) for (const u of this.units) this.issue(u, RANK_REWARD);
-      this.emit("rank", { rank: this.rank, def: RANKS[this.rank] });
+  // ---- ⭐ 별(fame.js): 평판은 이미 있는 일에서(주민 소원 · 축제 · 이야기 고치기). 난수를 쓰지 않음
+  fameOf(ev, a) {
+    const f = this.fame; if (!f) return;
+    if (ev === "wishDone") FA.addRep(f, FA.REP.wish);
+    else if (ev === "festivalEnd") { FA.addRep(f, FA.REP.festival); f.festivals++; }
+    else if (ev === "storyRestore") FA.addRep(f, FA.REP.restore);
+  }
+  /** 별 판정(2초마다): 조건 기억 → 오를 수 있으면 오름. 오를 때마다 rank 맞추기 · 갈매미마다 축하금 · "starUp" */
+  stepStars() {
+    for (const n of FA.judgeStars(this)) {
+      this.fame.starDay[n] = newsDay(this.time); this.rank = Math.max(this.rank, FA.rankOfStars(n));
+      if (this.economy) for (const u of this.units) this.issue(u, RANK_REWARD);
+      this.emit("starUp", { stars: n, def: FA.STARS[n], unlock: FA.STARS[n].unlock });
     }
   }
+  stepRank() { this.stepStars(); }
 
   // ---- 저장고(겨울 대비): 은행이 남는 음식을 사서 쌓아 두고, 배고픈 갈매미에게 시세대로 팔거나(돈 없고 아주 배고프면) 나눠 줌
   granaryB() { for (const b of this.buildings.values()) if (BUILDINGS[b.defId].storehouse && this.isDone(b)) return b; return null; }
@@ -2036,7 +2046,7 @@ export class World {
     if (r.cells.some(([x, z]) => this.isPlot(x, z))) return { ...r, ok: false, reason: "밭에는 지을 수 없어요" };
     if (def.fixed) return { ...r, ok: false, reason: `${def.name}은 하나뿐이에요` };
     if (def.winterOnly && this.season !== "winter") return { ...r, ok: false, reason: `${def.name}은 겨울에만 만들 수 있어요` };
-    if (rankNeed(def) > this.rank) return { ...r, ok: false, reason: `🏅 마을 등급이 ${RANKS[rankNeed(def)].icon} ${RANKS[rankNeed(def)].name}이 되면 지을 수 있어요` };
+    if (rankNeed(def) > this.rank) return { ...r, ok: false, reason: `${FA.starNeedText(rankNeed(def))} 되면 지을 수 있어요` };
     const job = def.builtBy || "builder", word = { builder: "건축", carpenter: "목수" }[job] || job;
     if (!this.units.some(u => u.job === job)) return { ...r, ok: false, reason: `${word} 갈매미가 있어야 지을 수 있어요. 🥚 소환으로 불러요` };
     if (!this.builderFor(def)) return { ...r, ok: false, reason: `${RARITY[["", "common", "rare", "epic", "legend"][def.tier]].name} 이상 건축가가 있어야 지을 수 있어요` };
@@ -2124,7 +2134,7 @@ export class World {
     const fail = (reason, extra = {}) => ({ ok: false, reason, to: to || null, fee: extra.fee ?? (to ? this.upgradeFee(to.id) : 0), spot: extra.spot || null });
     if (!to) return fail("업그레이드할 수 없는 건물이에요");
     if (!this.isDone(b)) return fail(`${def.name}을 다 지은 뒤에 업그레이드할 수 있어요`);
-    if (rankNeed(to) > this.rank) return fail(`🏅 마을 등급이 ${RANKS[rankNeed(to)].icon} ${RANKS[rankNeed(to)].name}이 되면 업그레이드할 수 있어요`);
+    if (rankNeed(to) > this.rank) return fail(`${FA.starNeedText(rankNeed(to))} 되면 업그레이드할 수 있어요`);
     const job = to.builtBy || "builder", word = { builder: "건축", carpenter: "목수" }[job] || job;
     if (!this.units.some(u => u.job === job) || !this.builderFor(to)) return fail(`${word} 갈매미가 있어야 지을 수 있어요. 🥚 소환으로 불러요`);
     const spot = this.upgradeSpot(b, to); if (!spot) return fail(`${to.name}이 들어갈 자리를 못 찾았어요`);
@@ -2509,7 +2519,7 @@ export class World {
       plots: this.plots.map(({ x, z, stage, t, grow, moisture }) => ({ x, z, stage, t, grow, moisture: Math.round((moisture ?? 1) * 1000) / 1000 })),
       gulls: 1, minClient: "gulls1", nextGullNo: this.nextGullNo, gullsMade: this.gullsMade, formsSeen: [...this.formsSeen], evoDay: this.evoDay,
       evoPending: [...new Set(this.evoPending.concat(this.units.filter(u => u.evoFx && !u.evo).map(u => u.unitId)))],   // 연출 첫 절반(모습이 바뀌기 전)에 저장해도 차례를 잃지 않게
-      units: this.units.map(u => ({ id: u.unitId, name: u.name, form: EV.formOf(u), disp: u.disp || null, growth: Object.fromEntries(Object.entries(u.growth || {}).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])), ...(u.growthP && Object.values(u.growthP).some(v => v > 0) ? { gp: Object.fromEntries(Object.entries(u.growthP).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])) } : {}), born: u.bornDay ?? 0, evo: u.evo || null, job: u.job, rarity: u.rarity, tribe: u.tribe, ...(u.title ? { title: u.title } : {}), ...(u.guess ? { guess: u.guess } : {}), ...(u.guessHit ? { guessHit: 1 } : {}), x: Math.round(u.x * 100) / 100, z: Math.round(u.z * 100) / 100, coins: u.coins || 0, saved: u.saved || 0, inv: u.inv, home: u.home || null, raw: u.raw, goods: u.goods, friends: friendsToIds(u, this.units), bond: u.bond || 0, bondGifts: u.bondGifts || 0, petDay: u.petDay || 0, petN: u.petN || 0, lodgeNight: u.lodgeNight || null, cheer: Math.round(u.cheer || 0), stash: u.stash || {}, loan: u.loan || null, wageOwed: u.wageOwed || 0, loanRefused: !!u.loanRefused, bodyT: Math.round((u.bodyT ?? CLIM.BODY_NORMAL) * 10) / 10, feltCold: u.feltCold || 0, clothes: u.clothes || [], wear: u.wear || CLO.emptyWear(), sick: u.sick ? { kind: u.sick.kind, left: Math.round(u.sick.left), med: !!u.sick.med } : null, immune: Math.round(u.immune || 0), wet: Math.round((u.wet || 0) * 100) / 100 })), healthStats: this.healthStats, keep: this.keep, bank: this.bank, wild: !!this.wild, weather: this.weather, wishDone: this.wishDone, rank: this.rank, granary: this.granary, wishes: this.wishes, priceHist: this.priceHist, time: this.time, snow: this.snow, newsLog: this.newsLog, newsSeason: this.newsSeason, savedAt, donated: this.donated, fishRecord: this.fishRecord, donateGifts: this.donateGifts, medalGifts: this.medalGifts,
+      units: this.units.map(u => ({ id: u.unitId, name: u.name, form: EV.formOf(u), disp: u.disp || null, growth: Object.fromEntries(Object.entries(u.growth || {}).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])), ...(u.growthP && Object.values(u.growthP).some(v => v > 0) ? { gp: Object.fromEntries(Object.entries(u.growthP).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])) } : {}), born: u.bornDay ?? 0, evo: u.evo || null, job: u.job, rarity: u.rarity, tribe: u.tribe, ...(u.title ? { title: u.title } : {}), ...(u.guess ? { guess: u.guess } : {}), ...(u.guessHit ? { guessHit: 1 } : {}), x: Math.round(u.x * 100) / 100, z: Math.round(u.z * 100) / 100, coins: u.coins || 0, saved: u.saved || 0, inv: u.inv, home: u.home || null, raw: u.raw, goods: u.goods, friends: friendsToIds(u, this.units), bond: u.bond || 0, bondGifts: u.bondGifts || 0, petDay: u.petDay || 0, petN: u.petN || 0, lodgeNight: u.lodgeNight || null, cheer: Math.round(u.cheer || 0), stash: u.stash || {}, loan: u.loan || null, wageOwed: u.wageOwed || 0, loanRefused: !!u.loanRefused, bodyT: Math.round((u.bodyT ?? CLIM.BODY_NORMAL) * 10) / 10, feltCold: u.feltCold || 0, clothes: u.clothes || [], wear: u.wear || CLO.emptyWear(), sick: u.sick ? { kind: u.sick.kind, left: Math.round(u.sick.left), med: !!u.sick.med } : null, immune: Math.round(u.immune || 0), wet: Math.round((u.wet || 0) * 100) / 100 })), healthStats: this.healthStats, keep: this.keep, bank: this.bank, wild: !!this.wild, weather: this.weather, wishDone: this.wishDone, rank: this.rank, fame: FA.fameToSave(this.fame), granary: this.granary, wishes: this.wishes, priceHist: this.priceHist, time: this.time, snow: this.snow, newsLog: this.newsLog, newsSeason: this.newsSeason, savedAt, donated: this.donated, fishRecord: this.fishRecord, donateGifts: this.donateGifts, medalGifts: this.medalGifts,
       skySeen: this.skySeen, firstSnowYear: this.firstSnowYear, beachSeen: this.beachSeen,
       festival: this.festival, festivals: this.festivals,
       daily: this.daily, stamps: this.stamps, stampBought: this.stampBought,

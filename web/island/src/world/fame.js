@@ -1,0 +1,150 @@
+// 별(마을 평판): 마을 등급을 대신하는 큰 목표(순수 계산: 화면·기기 시계·난수를 모름).
+//  · 별 하나 = 평판 문턱 + 이름 붙은 조건 2~4개. 조건을 다 채우고 평판이 문턱을 넘은 순간 오름. 내려가지 않음.
+//  · 조건은 한 번 참이 되면 기억함(fame.met). 장식을 치워도 빼앗지 않음.
+//  · 평판은 이미 있는 일에서 옴: 주민 소원 +1, 계절 축제 +3, 이야기 고치기 +2. 2단계부터 손님 몫이 더해짐.
+//  · 해금·물가·축제는 예전 등급 번호로 그대로 돌아감: world.rank = min(3, 별). 저장에도 rank를 계속 씀(옛 클라이언트가 열어도 해금이 같음).
+//  · 손님(2단계)이 아직 없어서 손님 조건은 GUESTS_READY가 false인 동안 빠짐. ★1의 「첫 손님」만 「소원 하나 들어주기」로 임시로 대신함(첫 별을 보장).
+import { BUILDINGS } from "../data/catalog.js";
+import { STAR_NAMES, STAR_REQ_TEXT } from "../data/guests.js";
+import { formOf, BASE_FORM } from "./evolve.js";
+import { storyLampLit } from "./story.js";
+import { festivalOf } from "./festival.js";
+
+export const FAME_VERSION = 1;
+export const MAX_STARS = 5;
+/** 손님(배)이 들어왔나. 2단계에서 true로 */
+export const GUESTS_READY = false;
+/** 평판이 오는 곳 */
+export const REP = { wish: 1, festival: 3, restore: 2 };
+/** 꾸민 광장: 장식 PLAZA_DECO개가 한 장식 둘레 PLAZA_RADIUS칸 안에(축제 광장 셈법에서 「축제 장식만」 거름을 뺌) */
+export const PLAZA_DECO = 4, PLAZA_RADIUS = 6;
+/** 옛 저장 옮기기: 등급 번호 → 평판 */
+export const MIGRATE_REP = [0, 3, 15, 45];
+/** 건물 종류에서 빼는 것: 새 섬에 처음부터 있는 은행 */
+const FAME_KIND_SKIP = new Set(["bank"]);
+
+// ---- 셈(조건 kind → 지금 값)
+const fameDone = w => { const out = []; for (const b of w.buildings?.values?.() || []) if (w.isDone(b)) { const d = BUILDINGS[b.defId]; if (d) out.push([d, b]); } return out; };
+const fameMid = b => { const xs = b.cells.map(c => c[0]), zs = b.cells.map(c => c[1]); return [xs.reduce((a, c) => a + c, 0) / xs.length + 0.5, zs.reduce((a, c) => a + c, 0) / zs.length + 0.5]; };
+/** 장식 무리: 가장 많이 모인 무리부터 하나씩 떼어 냄 → 무리마다 장식 수(큰 순) */
+export function decoClusters(w) {
+  let pts = fameDone(w).filter(([d]) => d.deco).map(([, b]) => fameMid(b)); const out = [];
+  while (pts.length) {
+    let best = [];
+    for (const [cx, cz] of pts) { const near = pts.filter(([x, z]) => Math.hypot(x - cx, z - cz) <= PLAZA_RADIUS); if (near.length > best.length) best = near; }
+    out.push(best.length); pts = pts.filter(p => !best.includes(p));
+  }
+  return out;
+}
+export const plazaCount = w => decoClusters(w).filter(n => n >= PLAZA_DECO).length;
+export const buildingKinds = w => new Set(fameDone(w).filter(([d]) => !d.deco && !FAME_KIND_SKIP.has(d.id)).map(([d]) => d.id)).size;
+export const decoCount = w => fameDone(w).filter(([d]) => d.deco).length;
+export const evolvedCount = w => (w.units || []).filter(u => formOf(u) !== BASE_FORM).length;
+
+const FAME_COUNT = {
+  wishes: w => w.wishDone || 0,
+  gulls: w => w.units?.length || 0,
+  deco: decoCount,
+  kinds: buildingKinds,
+  plaza: w => Math.min(PLAZA_DECO, decoClusters(w)[0] || 0),          // 광장 하나: 가장 큰 무리의 장식 수(진행도 3/4가 보이게)
+  plazas: plazaCount,
+  evolved: evolvedCount,
+  forms: w => w.formsSeen?.size || 0,
+  festivals: w => w.fame?.festivals || 0,
+  chapter: w => w.story?.chapter || 0,
+  lamp: w => (storyLampLit(w.story) ? 1 : 0),
+  ended: w => (w.story?.ended ? 1 : 0),
+  hosted: w => w.fame?.hosted || 0,
+  delighted: w => w.fame?.delighted || 0,
+  settled: w => w.fame?.settled || 0,
+  guestKinds: w => Object.keys(w.fame?.kinds || {}).length,
+};
+/** 지금 플레이어가 손쓸 수 있나(목표 줄이 「기다리면 돼요」로 쓸지). 시간·이야기·계절에 묶인 것은 false */
+const FAME_ACT = {
+  wishes: w => (w.wishes?.length || 0) > 0,
+  gulls: w => w.summonInfo?.().can ?? true,
+  deco: () => true, kinds: () => true, plaza: () => true, plazas: () => true,
+  festivals: w => { const f = festivalOf(w.festKey); return !!f && !w.festivals?.[f.key] && (w.rank || 0) >= 1; },
+};
+export const reqAct = (w, r) => !!FAME_ACT[r.kind]?.(w);
+
+// ---- 별 표(문턱과 조건). 글은 data/guests.js
+const fameReq = (id, kind, need, extra = {}) => ({ id, kind, need, ...extra });
+const FAME_STAR_DEFS = [
+  { need: 0, reqs: [] },
+  { need: 2, reqs: [fameReq("s1.guest", "hosted", 1, { guest: true, stand: fameReq("s1.guest.p", "wishes", 1) }), fameReq("s1.gulls", "gulls", 2), fameReq("s1.deco", "deco", 1)] },
+  { need: 15, reqs: [fameReq("s2.kinds", "kinds", 6), fameReq("s2.plaza", "plaza", PLAZA_DECO), fameReq("s2.wishes", "wishes", 3), fameReq("s2.evolved", "evolved", 1)] },
+  { need: 45, reqs: [fameReq("s3.forms", "forms", 4), fameReq("s3.festival", "festivals", 1), fameReq("s3.chapter", "chapter", 2), fameReq("s3.delight", "delighted", 3, { guest: true })] },
+  { need: 100, reqs: [fameReq("s4.kinds", "kinds", 10), fameReq("s4.plazas", "plazas", 2), fameReq("s4.settled", "settled", 2, { guest: true }), fameReq("s4.lamp", "lamp", 1)] },
+  { need: 200, reqs: [fameReq("s5.forms", "forms", 7), fameReq("s5.gulls", "gulls", 12), fameReq("s5.ended", "ended", 1), fameReq("s5.kinds", "guestKinds", 6, { guest: true })] },
+];
+/** 별 n에서 새로 지을 수 있는 건물(def.rank = n, 건설 메뉴에 있는 것·업그레이드로 생기는 것). ★4·5는 건물 해금 없음 */
+export const unlockOf = n => (n >= 1 && n <= 3 ? Object.values(BUILDINGS).filter(d => (d.rank || 0) === n && (d.menu !== false || d.upgradeFrom)).map(d => d.id) : []);
+export const STARS = FAME_STAR_DEFS.map((s, n) => ({ n, name: STAR_NAMES[n], icon: "⭐", need: s.need, reqs: s.reqs, unlock: unlockOf(n) }));
+/** 별 줄: ★★☆☆☆ */
+export const starsText = n => "★".repeat(Math.max(0, Math.min(MAX_STARS, n | 0))) + "☆".repeat(MAX_STARS - Math.max(0, Math.min(MAX_STARS, n | 0)));
+/** 「별 2개 마을이 되면」 같은 잠금 글의 앞부분 */
+export const starNeedText = n => `⭐ 별 ${n}개 마을이`;
+
+/** 지금 쓰는 조건(손님이 아직 없으면 손님 조건은 빼고, 대신할 것이 있으면 그것으로) + 글 */
+export function liveReqs(n, ready = GUESTS_READY) {
+  const s = STARS[n]; if (!s) return [];
+  return s.reqs.map(r => (!r.guest || ready ? r : r.stand || null)).filter(Boolean).map(r => ({ ...r, ...(STAR_REQ_TEXT[r.id] || { icon: "⭐", label: r.id }) }));
+}
+/** 조건 하나의 지금 값 */
+export const reqHave = (w, r) => FAME_COUNT[r.kind]?.(w) ?? 0;
+
+// ---- 상태
+export function newFame() {
+  return { v: FAME_VERSION, rep: 0, stars: 0, starDay: [], met: {}, festivals: 0, hosted: 0, delighted: 0, settled: 0, kinds: {}, islandName: null };
+}
+const fameInt = v => Math.max(0, Math.floor(+v || 0));
+const FAME_KNOWN_REQ = new Set(FAME_STAR_DEFS.flatMap(s => s.reqs.flatMap(r => [r.id, r.stand?.id].filter(Boolean))));
+/** 저장에서 읽은 별 기록. fame이 없는 옛 저장(등급만 있음): 별 = 등급, 평판 = MIGRATE_REP, 연 축제 수 = 축제 도장 수, 기억한 조건은 비움(지금 참인 것은 첫 판정에서 기억) */
+export function fameFromSave(j, { rank = 0, festivals = null } = {}) {
+  const f = newFame(), r = Math.max(0, Math.min(3, rank | 0));
+  if (!j || typeof j !== "object") {
+    f.stars = r; f.rep = MIGRATE_REP[r]; f.festivals = Object.keys(festivals && typeof festivals === "object" ? festivals : {}).length;
+    return f;
+  }
+  f.rep = fameInt(j.rep); f.stars = Math.min(MAX_STARS, fameInt(j.stars));
+  f.starDay = (Array.isArray(j.starDay) ? j.starDay : []).slice(0, MAX_STARS + 1).map(v => (v == null ? null : fameInt(v)));
+  for (const k of Object.keys(j.met && typeof j.met === "object" ? j.met : {})) if (j.met[k] === true && FAME_KNOWN_REQ.has(k)) f.met[k] = true;
+  for (const k of ["festivals", "hosted", "delighted", "settled"]) f[k] = fameInt(j[k]);
+  for (const k of Object.keys(j.kinds && typeof j.kinds === "object" ? j.kinds : {})) if (j.kinds[k]) f.kinds[k] = true;
+  f.islandName = typeof j.islandName === "string" && j.islandName.trim() ? j.islandName.trim().slice(0, 8) : null;
+  return f;
+}
+/** 저장할 모양 */
+export const fameToSave = f => ({ v: FAME_VERSION, rep: f.rep, stars: f.stars, starDay: f.starDay.slice(), met: { ...f.met }, festivals: f.festivals, hosted: f.hosted, delighted: f.delighted, settled: f.settled, kinds: { ...f.kinds }, islandName: f.islandName });
+/** 예전 등급 번호(해금·물가·축제가 읽음) */
+export const rankOfStars = stars => Math.min(3, Math.max(0, stars | 0));
+/** 평판 더하기(음수는 무시: 평판은 내려가지 않음) */
+export function addRep(f, n) { if (n > 0) f.rep += n; return f.rep; }
+
+/** 판정: 아직 안 오른 별의 조건 가운데 지금 참인 것을 기억하고, 오를 수 있는 만큼 별을 올림. 새로 오른 별 번호 목록 */
+export function judgeStars(w, ready = GUESTS_READY) {
+  const f = w.fame, memo = {};
+  const have = r => (memo[r.kind] ??= reqHave(w, r));
+  for (let n = f.stars + 1; n <= MAX_STARS; n++) for (const r of liveReqs(n, ready)) if (!f.met[r.id] && have(r) >= r.need) f.met[r.id] = true;
+  const ups = [];
+  while (f.stars < MAX_STARS) {
+    const n = f.stars + 1;
+    if (f.rep < STARS[n].need || !liveReqs(n, ready).every(r => f.met[r.id])) break;
+    f.stars = n; ups.push(n);
+  }
+  return ups;
+}
+
+/** 다음 별 조건의 줄: [{ id, kind, icon, label, have, need, done, act }]. 다 오른 섬은 빈 목록 */
+export function nextStarRows(w, ready = GUESTS_READY) {
+  const f = w.fame, n = f.stars + 1; if (n > MAX_STARS) return [];
+  return liveReqs(n, ready).map(r => { const done = !!f.met[r.id], h = reqHave(w, r);
+    return { id: r.id, kind: r.kind, icon: r.icon, label: r.label, have: done ? r.need : Math.min(h, r.need), need: r.need, done, act: !done && reqAct(w, r) }; });
+}
+/** 다음 별까지: { n, def, rows, repHave, repNeed, repOk, ready(조건과 평판이 다 참) } · 다 오른 섬은 null */
+export function nextStarInfo(w, ready = GUESTS_READY) {
+  const n = w.fame.stars + 1; if (n > MAX_STARS) return null;
+  const rows = nextStarRows(w, ready), repNeed = STARS[n].need, repHave = w.fame.rep;
+  return { n, def: STARS[n], rows, repHave, repNeed, repOk: repHave >= repNeed, ready: repHave >= repNeed && rows.every(r => r.done) };
+}

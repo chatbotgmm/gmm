@@ -285,7 +285,7 @@ export class RoomView {
         if (bag) bt.dataset.tip = `${roomFurniSource(av[id].item)}, 마을 가방에 있어요`;
         bt.onclick = () => this.startPlace(id); list.appendChild(bt); }
       if (!ids.length) { list.classList.add("empty");                                                             // 가구가 없으면: 어디서 얻는지 + 🏵 도장 가게 바로가기(편의성 점검 10번) · 바닥·벽지는 탭에서 바꿀 수 있음
-        list.appendChild(rel("span", "dim", `놓을 가구가 없어요. ${w.shopB() ? "집주인이 돈이 모이면 잡화점에서 사 와요." : "항구 마을이 되어 잡화점이 생기면 집주인이 가구를 사 와요."} 도장 가게나 낚시, 축제에서 얻은 가구도 놓을 수 있어요.`));
+        list.appendChild(rel("span", "dim", `놓을 가구가 없어요. ${w.shopB() ? "집주인이 돈이 모이면 잡화점에서 사 와요." : "별 2개 마을이 되어 잡화점이 생기면 집주인이 가구를 사 와요."} 도장 가게나 낚시, 축제에서 얻은 가구도 놓을 수 있어요.`));
         if (this.onShop) { const sb = rel("button", "go", "🏵 도장 가게 보기"); sb.onclick = () => { this.close(); this.onShop(); }; list.appendChild(sb); } }
     } else {
       const table = this.tab === "floor" ? FLOORS : WALLPAPERS, key = this.tab === "floor" ? "floor" : "wallpaper";

@@ -64,7 +64,7 @@ export class RewardView {
   }
   hideBan() { if (this.ban.hidden) return; this.ban.classList.remove("on"); this.ban.classList.add("off"); clearTimeout(this.banT); this.banT = setTimeout(() => { if (this.ban.classList.contains("off")) this.ban.hidden = true; }, 260); }
   showBig(r) {
-    this.kick.textContent = r.kick || (r.key?.startsWith("rank") ? "🎊 축하해요! 🎊" : "✨ 보상 획득 ✨");
+    this.kick.textContent = r.kick || (r.key?.startsWith("star") ? "🎊 축하해요! 🎊" : "✨ 보상 획득 ✨");
     this.card.classList.toggle("story", !!r.story);                                // 🗝 이야기 카드: 밤하늘 색 + 긴 글
     this.ico.textContent = r.icon; this.title.textContent = r.title + (r.count > 1 ? ` ×${r.count}` : ""); this.line.textContent = r.line || "";
     this.conf.textContent = ""; if (!this.calm) for (const p of confetti(28, ++this.seed, Math.min(260, innerWidth * 0.42))) { const i = rwEl("i"); i.style.cssText = `--dx:${p.dx}px;--dy:${p.dy}px;--r:${p.rot}deg;--d:${p.delay}ms;--h:${p.hue}`; this.conf.appendChild(i); }

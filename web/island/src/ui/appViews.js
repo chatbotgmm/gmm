@@ -1,6 +1,6 @@
 // 갈매폰 나머지 앱 화면(화면 연결 10단계 · 가독성 마무리). 순수: DOM을 모름 → node 시험 가능. hud.js가 HTML을 받아 바뀐 때만 넣음.
 //  앱마다 맨 위에 핵심 요약(sumHead: 큰 숫자·굵은 한 줄·막대) + 한눈 칸(factRow), 세부(표·규칙 설명·목록)는 자세히 보기 접기(more)로.
-//  · 마을: 지금 등급 · 다음 등급까지 남은 점수 막대 · 겨울까지 며칠 · 저장고(비면 경고색) · 축제 → 접기: 점수 내역(큰 순·0점 흐리게) · 다음 등급 · 축제 · 겨울 대비 · 등급별 건물
+//  · 마을 별: 별 줄과 평판 막대 · 겨울까지 며칠 · 저장고(비면 경고색) · 축제 → 다음 별 조건(펼침) → 접기: 다음 별이 되면 · 축제 · 겨울 대비 · 별마다 열리는 건물
 //  · 시장: 음식 값 · 팔리는 집 수 · 상인 돈 → 접기: 시세 · 팔리는 집 · 음식 · 집 주인
 //  · 소원: 오늘의 부탁 n/3 · 도장 · 소원 수(머리) / 소원 목록은 짧게, 들어주는 법(힌트)은 접기
 //  · 집 꾸미기: 다 지은 집 수 · 가장 아늑한 집 → 접기: 꾸미는 법
@@ -10,7 +10,8 @@
 //  · 토스트: toastParts — 아이콘 + 핵심 낱말 굵게, 마을 소식의 긴 꼬리말은 지난 알림에서만
 import * as E from "../world/economy.js";
 import { BUILDINGS, JOBS, FISH, ITEMS } from "../data/catalog.js";
-import { RANKS, RANK_REWARD, rankScore, unlockName } from "../world/rank.js";
+import { starHeadHtml, starReqsHtml, starNextHtml, starTableHtml, starNote } from "./starView.js";
+import { nextStarInfo } from "../world/fame.js";
 import { FESTIVAL_RANK, FESTIVAL_NEED, FESTIVAL_RADIUS, festivalOf, festivalGift, festivalPlaza, festivalStamps } from "../world/festival.js";
 import { SEASONS } from "../world/season.js";
 import { WISH_BY_ID, WISH_REWARD, wishText } from "../world/wishes.js";
@@ -44,11 +45,7 @@ export function granaryFact(w) {
 }
 /** 마을 앱 HTML. today: 기기 날짜(Date) · more: 펼침을 기억하는 접기(hud.more) */
 export function townAppHtml(w, { today = new Date(), more = avMore } = {}) {
-  const { score, parts } = rankScore(w), cur = RANKS[w.rank], nxt = RANKS[w.rank + 1], BN = unlockName;
-  const frac = nxt ? Math.max(0, Math.min(1, (score - cur.need) / (nxt.need - cur.need))) : 1;
-  const head = sumHead({ icon: cur.icon, big: nxt && score < nxt.need ? `${fmtNum(score)} / ${fmtNum(nxt.need)}` : fmtNum(score), label: cur.name,
-    lineHtml: !nxt ? "가장 높은 등급이에요 🎉" : score >= nxt.need ? `곧 ${avEsc(nxt.icon)} <b>${avEsc(nxt.name)}</b>${avRo(nxt.name)} 올라요 🎉` : `다음 ${avEsc(nxt.icon)} ${avEsc(nxt.name)}까지 <b>${fmtNum(nxt.need - score)}점</b>`, bar: frac });
-
+  const head = starHeadHtml(w), info = nextStarInfo(w);
   const toWinter = daysToWinter(today, w.season), gr = granaryFact(w);
   const fNow = festivalOf(w.festKey), fOn = w.festival && festivalOf(w.festival.id), plaza = festivalPlaza(w), fGift = fNow && festivalGift(fNow.key);
   const fFact = fOn ? { icon: "🎪", text: VIEW.adv ? `축제 중! ${Math.max(0, Math.ceil(w.festival.t))}초` : `축제 중! ${festLeft(w.festival.t)}`, tone: "ok" }
@@ -60,15 +57,11 @@ export function townAppHtml(w, { today = new Date(), more = avMore } = {}) {
     gr, fFact,
   ]);
 
-  const scoreH = valueRows(parts.map(([name, n, per, pts]) => [name, pts, VIEW.adv ? `${n} × ${per} = ${pts}` : `${fmtNum(pts)}점`])) +
-    `<p class="dim">갈매미와 집, 시설이 늘고 소원을 들어줄수록 점수가 올라요.</p>`;
-  const nextH = nxt ? `<p>${nxt.need}점을 넘어 ${nxt.icon} <b>${avEsc(nxt.name)}</b>${josa(nxt.name, "이", "가").slice(nxt.name.length)} 되면</p><ul class="av-list">${nxt.unlock.map(u => `<li>🔓 ${avEsc(BN(u))} 건설</li>`).join("")}<li>🪙 갈매미마다 축하금 ${RANK_REWARD}</li></ul>` : "";
-
   const stamps = festivalStamps(w.festivals);
   const fLine = fOn ? `<b>${fOn.def.icon} ${fOn.def.name}</b>가 열리고 있어요! ${VIEW.adv ? `남은 시간 <b>${Math.max(0, Math.ceil(w.festival.t))}초</b>` : `<b>${festLeft(w.festival.t)}</b>`} · 함께한 갈매미 ${w.festival.who.length}마리`
     : !fNow ? `<span class="dim">축제 달력을 읽는 중이에요.</span>`
     : w.festivals[fNow.key] ? `올해 <b>${fNow.def.icon} ${fNow.def.name}</b>는 잘 치렀어요. 다음 계절에 또 만나요!`
-    : w.rank < FESTIVAL_RANK ? `<span class="dim">🔒 마을 등급이 ${RANKS[FESTIVAL_RANK].icon} ${RANKS[FESTIVAL_RANK].name}이 되면 계절마다 축제를 열 수 있어요.</span>`
+    : w.rank < FESTIVAL_RANK ? `<span class="dim">🔒 첫 별을 받으면 계절마다 축제를 열 수 있어요.</span>`
     : `<b>${fNow.def.icon} ${fNow.def.name}</b> 준비 중 · 광장 장식 <b>${Math.min(plaza.n, FESTIVAL_NEED)} / ${FESTIVAL_NEED}</b><br><span class="dim">🏠 건설에서 ${Object.values(BUILDINGS).filter(d => d.festive).map(d => d.name).join(", ")} 같은 축제 장식을 ${FESTIVAL_RADIUS}칸 안에 ${FESTIVAL_NEED}개 모으면 "축제 하자!" 소원이 이루어져요${plaza.ok ? " · 광장은 다 모였어요! 새 장식을 하나만 더 놓으면 열려요" : ""}${fGift ? ` · 끝나면 🎁 ${fGift.name}` : ""}</span>`;
   const festH = `<p id="festNow">${fLine}</p><div class="stamps" id="festStamps">${stamps.map(x => `<span class="stamp" data-fest="${x.key}">${x.def.icon}<small>${x.year} ${SEASONS[x.season].name}</small></span>`).join("") || `<span class="dim">아직 찍은 축제 도장이 없어요.</span>`}</div>`;
   const fNote = fOn ? "열리는 중" : !fNow || w.rank < FESTIVAL_RANK ? "🔒" : w.festivals[fNow.key] ? "올해 끝" : `${Math.min(plaza.n, FESTIVAL_NEED)}/${FESTIVAL_NEED}`;
@@ -77,16 +70,15 @@ export function townAppHtml(w, { today = new Date(), more = avMore } = {}) {
     `<ul class="av-list"><li>${SEASONS.winter.icon} 밭이 절반 속도로 자라요</li><li>🍗 배가 1.25배 빨리 고파요</li><li>🪙 음식 값이 올라요</li></ul>` +
     (w.granaryB?.() ? `<p>🏚 저장고 음식 <b>${w.granary}</b> / ${E.GRANARY_MAX}</p><p class="dim">농부와 어부가 남는 음식을 🪙${E.GRANARY_BUY}에 팔아 쌓아요. 배고픈 갈매미는 사 먹고, 돈이 없으면 나눠 받아요.</p>`
       : `<p class="dim">저장고가 없어요. 🪚 목수가 있으면 🏠 건설에서 <b>저장고</b>를 지을 수 있어요.</p>`);
-  const ranksH = `<table class="tbl">${RANKS.slice(1).map((r, i) => `<tr${w.rank >= i + 1 ? "" : ` class="zero"`}><td>${w.rank >= i + 1 ? "✅" : "🔒"} ${r.icon} ${r.name} · ${r.need}점</td><td>${r.unlock.map(BN).join(", ")}</td></tr>`).join("")}</table>`;
 
   const finder = bldFinderRows(w);                                                 // 🔎 건물 찾기(편의성 점검 7번): 줄을 누르면 그 건물로 + 카드
   return head + facts +
     more("town.find", "🔎 건물 찾기", bldFinderHtml(finder), { note: `${finder.length}채` }) +
-    more("town.score", "📊 점수 내역", scoreH, { note: `${fmtNum(score)}점` }) +
-    (nxt ? more("town.next", "🔓 다음 등급이 되면", nextH, { note: `${nxt.unlock.length + 1}가지` }) : "") +
+    more("town.reqs", info ? `⭐ 다음 별까지` : "⭐ 별", starReqsHtml(w), { open: true, note: info ? `${info.rows.filter(r => r.done).length}/${info.rows.length}` : "" }) +
+    (info && info.def.unlock.length ? more("town.next", "🔓 다음 별이 되면", starNextHtml(w), { note: `${info.def.unlock.length}가지` }) : "") +
     more("town.fest", "🎪 계절 축제", festH, { note: fNote }) +
     more("town.winter", "❄️ 겨울 대비", winterH, { note: toWinter > 0 ? `${toWinter}일` : "겨울" }) +
-    more("town.ranks", "🏅 등급별 건물", ranksH, { note: `${w.rank} / ${RANKS.length - 1}` });
+    more("town.ranks", "⭐ 별마다 열리는 건물", starTableHtml(w), { note: starNote(w) });
 }
 
 // ---- 🛒 시장

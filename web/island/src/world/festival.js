@@ -1,12 +1,12 @@
 // 계절 축제의 날(순수 계산: 화면·기기 시계를 모름).
-// 실제 계절마다 한 번(열쇠 = 해 + 계절, 화면이 기기 날짜로 world.festKey에 넣어 줌), 마을 등급이 어촌 이상이면 "축제 하자!" 소원이 생김.
+// 실제 계절마다 한 번(열쇠 = 해 + 계절, 화면이 기기 날짜로 world.festKey에 넣어 줌), 마을 별이 하나 이상이면 "축제 하자!" 소원이 생김.
 // 축제 장식(BUILDINGS의 festive) FESTIVAL_NEED개가 그중 하나의 둘레 FESTIVAL_RADIUS칸 안에 모이면 거기가 광장 → 축제가 FESTIVAL_SECS초(마을 시간) 열림.
 // 축제가 끝나면 함께한 갈매미는 한동안 기분이 좋고(만족도), 마을 가방에 그 계절 한정 가구가 하나 들어옴.
 import { BUILDINGS, ITEMS } from "../data/catalog.js";
 import { seasonOf } from "./season.js";
 import { winterYearOf } from "./skywatch.js";
 
-export const FESTIVAL_RANK = 1;          // 마을 등급이 이 번호(어촌 = 두 번째 등급) 이상이어야 소원이 생김
+export const FESTIVAL_RANK = 1;          // world.rank(= min(3, 별))가 이 번호 이상이어야 소원이 생김 → 별 하나부터
 export const FESTIVAL_NEED = 4;          // 광장이 되려면 모여야 하는 축제 장식 수
 export const FESTIVAL_RADIUS = 6;        // 한 장식 둘레 이 칸 수 안에 모여 있어야 함
 export const FESTIVAL_SECS = 180;        // 축제가 열리는 시간(마을 시간, 초)

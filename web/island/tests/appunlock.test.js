@@ -41,7 +41,7 @@ test("쉬운 보기: 물가·대출·품삯 알림은 지난 알림에만, 금�
 test("소식지: 세금·숙박비·물가 소식은 eco 표시 → 쉬운 보기에서 거르고 자세히 보기면 보임 · 저장을 거쳐도 표시가 남음", () => {
   const w = fresh(); w.newsLog = [];
   const tax = newsFor("tax", { total: 3, n: 2 }, w); assert.equal(tax.eco, true);
-  assert.equal(newsFor("rank", { def: { icon: "🏅", name: "어촌" } }, w).eco, undefined);
+  assert.equal(newsFor("starUp", { stars: 1, def: { name: "소문이 나기 시작한 마을" } }, w).eco, undefined);
   addNews(w.newsLog, 10, tax); addNews(w.newsLog, 11, { icon: "🏠", text: "작은 집이 다 지어졌어요", weight: 3 });
   w.newsLog = newsFromSave(JSON.parse(JSON.stringify(w.newsLog))); assert.equal(w.newsLog[0].eco, true);
   assert.ok(!/세금/.test(newsAppHtml(w))); assert.match(newsAppHtml(w), /작은 집/);

@@ -42,7 +42,7 @@ test("업그레이드 못 함: 업그레이드 길 없음 · 짓는 중 · 등�
   assert.match(w.upgradeCheck(house).reason, /업그레이드할 수 없는 건물/);
   assert.equal(w.upgradeCheck(cl).ok, true, w.upgradeCheck(cl).reason);
   cl.hits = 0; assert.match(w.upgradeCheck(cl).reason, /일반병원을 다 지은 뒤에/); cl.hits = cl.need;
-  w.rank = 1; assert.match(w.upgradeCheck(cl).reason, /⚓ 항구 마을이 되면 업그레이드할 수 있어요/); w.rank = 2;
+  w.rank = 1; assert.match(w.upgradeCheck(cl).reason, /별 2개 마을이 되면 업그레이드할 수 있어요/); w.rank = 2;
   doc.job = "fisher"; assert.match(w.upgradeCheck(cl).reason, /목수 갈매미가 있어야/); doc.job = "carpenter";
   const fee = w.upgradeCheck(cl).fee; assert.equal(fee, BK.scaled(40, w.priceMult()), "설계비 40 × 물가");
   w.bank.vault = fee - 1; const r = w.upgradeCheck(cl); assert.equal(r.ok, false); assert.equal(r.reason, BK.feeReason(fee, fee - 1)); w.bank.vault = 500;
@@ -118,7 +118,7 @@ test("화면 단추(ui/upgradeView.js): 글·꺼짐·사유 · 확인창 글", (
   const house = [...w.buildings.values()].find(b => b.defId === "house"); assert.equal(upgradeButtonInfo(w, house).show, false);
   const fee = w.upgradeCheck(cl).fee, on = upgradeButtonInfo(w, cl);
   assert.deepEqual([on.show, on.disabled, on.text, on.why], [true, false, `🏥 종합병원으로 업그레이드 · 설계비 🪙${fee}`, ""]);
-  w.rank = 1; const off = upgradeButtonInfo(w, cl); assert.equal(off.disabled, true); assert.match(off.why, /항구 마을이 되면/); w.rank = 2;
+  w.rank = 1; const off = upgradeButtonInfo(w, cl); assert.equal(off.disabled, true); assert.match(off.why, /별 2개 마을이 되면/); w.rank = 2;
   const ask = upgradeAsk(w, cl); assert.equal(ask.title, "🏥 종합병원으로 업그레이드할까요?");
   assert.match(ask.body, /5×4칸으로 넓혀/); assert.match(ask.body, /침대 3 → 6개/); assert.match(ask.body, new RegExp(`설계비 🪙${fee}을 금고에서`));
 });

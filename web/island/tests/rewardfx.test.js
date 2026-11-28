@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as R from "../src/ui/rewardFx.js";
 import { ITEMS } from "../src/data/catalog.js";
-import { RANKS } from "../src/world/rank.js";
+import { STARS } from "../src/world/fame.js";
 import { World } from "../src/world/World.js";
 import { setAdv } from "../src/ui/viewPrefs.js";
 /** 🔧 자세히 보기(관리자)를 켠 채로 fn을 돌림(끝나면 쉬운 보기로 되돌림) */
@@ -22,7 +22,7 @@ test("rewardOf: 받는 것마다 알맞은 단계", () => {
   assert.equal(R.rewardOf("festivalEnd", { item: item("festWinter"), def: { name: "겨울 축제" } }).tier, "big");
   assert.equal(R.rewardOf("festivalEnd", { item: null, def: { name: "겨울 축제" } }), null, "기념품이 없으면 보상 아님");
   assert.equal(R.rewardOf("stampBuy", { item: { id: "stampRug", name: "도장 무늬 깔개", furniture: "stampRug" } }).tier, "big");
-  const rk = R.rewardOf("rank", { rank: 2, def: RANKS[2] }); assert.equal(rk.tier, "big"); assert.match(rk.line, /새 건물/);
+  const rk = R.rewardOf("starUp", { stars: 2, def: STARS[2], unlock: STARS[2].unlock }); assert.equal(rk.tier, "big"); assert.match(rk.line, /새 건물/); assert.equal(rk.title, "★2 바다 건너까지 소문난 마을"); assert.equal(R.rewardOf("starUp", { stars: 4, def: STARS[4] }).line, "⭐ 소문이 더 멀리 퍼졌어요", "건물 해금이 없는 별");
   assert.equal(R.rewardOf("dailyDone", { all: true, stamps: 3, req: { text: "x" } }).tier, "big", "부탁을 다 들어주면 도장 카드");
   assert.equal(R.rewardOf("dailyDone", { all: false, req: { id: "pet", icon: "♥", text: "쓰다듬기" }, left: 2 }).tier, "medium");
   assert.equal(R.rewardOf("bondStage", { u, stage: 1, gift: { id: "bottle", name: "유리병 편지" } }).tier, "medium");

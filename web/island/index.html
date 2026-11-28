@@ -66,7 +66,7 @@
   #chips > span, #chips > button { min-height: var(--hit-sm); min-width: var(--hit-sm); box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; }
   #chips > span { background: var(--c-hud); border-radius: var(--r-md); padding: calc(5*var(--u)) var(--s-2); font-size: var(--fs-body); box-shadow: var(--e-1); font-variant-numeric: tabular-nums; }
   #alert { background: var(--c-danger-soft); color: var(--c-danger-ink); font-weight: 600; }
-  #chipWish { background: var(--c-warm); color: var(--c-warm-ink); font-weight: 600; } #chipRank { font-weight: 600; }
+  #goalLine { background: var(--c-warm); color: var(--c-warm-ink); font-weight: 600; } #chipRank { font-weight: 600; letter-spacing: -0.05em; }
   /* 터치: 칩은 보이는 높이 32px 그대로, 투명 테두리로 누르는 칸만 44px(줄 사이가 12px 비어 보여서 옆 칩을 잘못 누르지 않음) */
   @media (any-pointer: coarse) { #chips > span, #chips > button { border: calc(6*var(--u)) solid transparent; background-clip: padding-box; box-shadow: inset 0 0 0 1px rgba(40,30,10,.10); } }
   .stamps { display: flex; flex-wrap: wrap; gap: var(--gap); margin: calc(4*var(--u)) 0 calc(8*var(--u)); }   /* 계절 축제 도장 */
@@ -418,7 +418,7 @@
   html[data-form="portrait"] { --mm-w: calc(128*var(--u)); } html[data-form="landscape"] { --mm-w: calc(112*var(--u)); }
   html body[data-mode="browse"] #top, body[data-mode="edit"] #editBtn { display: none; }   /* html을 붙여 화면 모양별 #top { display } 규칙(세로 폰의 flex)보다 세게: 평소 화면에 건설 판이 비쳐 보이던 것 */
   :where(html[data-form="portrait"], html[data-form="landscape"]) body[data-mode="edit"] #phoneBtn { display: none; }   /* 휴대폰: 건설 중엔 📱 숨김(✓ 완료로 돌아오면 다시) */
-  body[data-mode="edit"] :is(#stat > :not(#chipVault), #chipWish) { display: none; }   /* 건설 중엔 상태 묶음을 내 금고만(설계비·품삯이 여기서 나감) */
+  body[data-mode="edit"] :is(#stat > :not(#chipVault), #goalLine) { display: none; }   /* 건설 중엔 상태 묶음을 내 금고만(설계비·품삯이 여기서 나감) */
   /* 🔨 건설(평소의 건설 입구): 아래 왼쪽 엄지 자리 */
   #editBtn { position: fixed; left: var(--safe-l); bottom: var(--row-b); z-index: var(--z-context); height: var(--corner-h); padding: 0 calc(16*var(--u)); font-size: var(--fs-body); font-weight: 700;
     border-radius: var(--r-lg); background: var(--c-surface); box-shadow: var(--e-2), inset 0 0 0 calc(2*var(--u)) var(--c-accent); }
@@ -703,7 +703,7 @@
   :where(html[data-form="portrait"], html[data-form="landscape"]) #tools .tbtn .ts { align-self: stretch; text-align: center; }
   #chips { --cb: 0px; } @media (any-pointer: coarse) { #chips { --cb: calc(6*var(--u)); } }
   #stat > * { display: block; max-width: calc(280*var(--u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: var(--hit-sm); text-align: center; }
-  #chips > :is(#chipWish, #alert) { display: block; max-width: min(calc(260*var(--u)), calc(100vw - var(--safe-l) - var(--safe-r))); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  #chips > :is(#goalLine, #alert) { display: block; max-width: min(calc(260*var(--u)), calc(100vw - var(--safe-l) - var(--safe-r))); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     padding-top: 0; padding-bottom: 0; line-height: calc(var(--hit-sm) - 2 * var(--cb)); }
   #info .imeta > :is(b, .jobtag) { max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #info .hearts { white-space: nowrap; }
   #info .iacts button { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
@@ -978,7 +978,7 @@
 <div id="msg" hidden role="status" aria-live="polite"></div>
 <button id="editBtn" data-tip="건설 모드: 바닥 칠하기·높이·건물 짓기·철거 (숫자 2~5)">🔨 건설</button>
 <!-- 위 오른쪽: 상태 묶음(시각·날씨·돈·등급·갈매미) + 지도·메뉴, 둘째 줄엔 소원·배고픔 알림 -->
-<div id="chips"><div id="stat" role="group" aria-label="마을 상태"><button id="chipTime" data-tip="⏩ 배속 (F)">☀️</button><button id="chipWeather" data-tip="계절·날씨·기온 보기"><span class="wl">🍂</span><span class="wt"></span></button><button id="chipVault" data-tip="내 금고: 설계비와 품삯을 내는 내 돈. 누르면 🏦 은행"><span class="vs"><span class="vv">🏦 0</span><span class="vt"></span></span></button><button id="chipTown" data-tip="마을 돈: 갈매미들이 가진 동전을 모두 더한 값이에요. 누르면 🏦 은행">🪙 0</button><button id="chipRank" data-tip="마을 등급·겨울 대비">🛖</button><span id="chipPop">🐦 0</span></div><button id="mapBtn" data-tip="미니맵 보이기/숨기기">🗺 지도</button><button id="menuBtn" aria-label="메뉴" data-tip="메뉴: 설정·저장·도움말·지난 알림">☰</button><i class="brk" aria-hidden="true"></i><button id="chipWish" hidden></button><button id="alert" hidden></button></div>
+<div id="chips"><div id="stat" role="group" aria-label="마을 상태"><button id="chipTime" data-tip="⏩ 배속 (F)">☀️</button><button id="chipWeather" data-tip="계절·날씨·기온 보기"><span class="wl">🍂</span><span class="wt"></span></button><button id="chipVault" data-tip="내 금고: 설계비와 품삯을 내는 내 돈. 누르면 🏦 은행"><span class="vs"><span class="vv">🏦 0</span><span class="vt"></span></span></button><button id="chipTown" data-tip="마을 돈: 갈매미들이 가진 동전을 모두 더한 값이에요. 누르면 🏦 은행">🪙 0</button><button id="chipRank" data-tip="마을 별과 겨울 대비">☆☆☆☆☆</button><span id="chipPop">🐦 0</span></div><button id="mapBtn" data-tip="미니맵 보이기/숨기기">🗺 지도</button><button id="menuBtn" aria-label="메뉴" data-tip="메뉴: 설정·저장·도움말·지난 알림">☰</button><i class="brk" aria-hidden="true"></i><button id="goalLine" hidden></button><button id="alert" hidden></button></div>
 <div id="info" hidden role="region" aria-label="따라가는 갈매미"></div>
 <button id="tugBtn" hidden aria-keyshortcuts="Space">🎣 당기기!</button>
 <div id="bondBar" hidden><div id="giftPick" hidden></div><div class="brow"><button id="giftBtn" data-tip="주머니에 모은 반짝이와 도장 선물 가운데 골라 건네요">🎁 선물</button><button id="petBtn" data-tip="쓰다듬으면 정이 조금씩 들어요. 하루에 몇 번까지">♥ 쓰다듬기</button></div></div><!-- 두 버튼은 켜질 때 따라가기 카드의 행동 줄로 옮겨짐(hud.js buildInfoCard) -->
@@ -988,9 +988,9 @@
     <div class="head"><button id="phoneBack" class="ghost" hidden>‹ 뒤로</button><b id="phoneTitle">📱 갈매폰</b><button id="phoneClose" class="ghost sx" aria-label="닫기">✕</button></div>
     <div class="sbody">
     <div id="pageHome" class="page"><div id="stats" class="dim"></div><div class="apps">
-      <div class="dock" aria-label="자주 쓰는 앱"><button data-app="wish"><span>💭</span>소원·부탁</button><button data-app="gulls"><span>🐦</span>갈매미</button><button data-app="news"><span>📰</span>소식지</button><button data-app="dex"><span>📖</span>도감</button></div>
+      <div class="dock" aria-label="자주 쓰는 앱"><button data-app="wish"><span>🎯</span>목표·소원</button><button data-app="gulls"><span>🐦</span>갈매미</button><button data-app="news"><span>📰</span>소식지</button><button data-app="dex"><span>📖</span>도감</button></div>
       <section class="agroup"><h5>🐦 주민</h5><div class="agrid"><button data-app="rel"><span>💞</span>관계도</button><button data-app="summon"><span>🥚</span>소환</button><button data-app="decor"><span>🛋</span>꾸미기</button><button data-app="story" hidden><span>🗝</span>비밀</button></div></section>
-      <section class="agroup"><h5>🏘 마을 살림</h5><div class="agrid"><button data-app="town"><span>🏅</span>마을</button><button data-app="bank"><span>🏦</span>은행</button><button data-app="market"><span>🛒</span>시장</button><button data-app="build" hidden><span>🏠</span>건설</button></div></section>
+      <section class="agroup"><h5>🏘 마을 살림</h5><div class="agrid"><button data-app="town"><span>⭐</span>마을 별</button><button data-app="bank"><span>🏦</span>은행</button><button data-app="market"><span>🛒</span>시장</button><button data-app="build" hidden><span>🏠</span>건설</button></div></section>
       <section class="agroup"><h5>⚙ 갈매폰</h5><div class="agrid"><button data-app="files"><span>💾</span>저장</button><button data-app="settings"><span>⚙</span>설정</button><button data-app="help"><span>❓</span>도움말</button></div></section>
     </div></div>
     <div id="pageMenu" class="page" hidden><div class="mlist"><div class="mquick" role="group" aria-label="빠른 켜고 끄기"><button id="qSound" aria-pressed="true">🔊 소리: 켬</button><button id="qSpeed" hidden>⏩ 배속 ×1</button></div><button data-go="close" class="go">▶ 계속하기</button><button data-go="settings">⚙ 설정</button><button data-go="files">💾 저장 · 불러오기</button><button data-go="help">❓ 도움말 · 단축키</button><button data-go="log">🔔 지난 알림</button><button data-go="overview">🏝 마을 전체 보기</button><button data-go="home">📱 갈매폰 열기</button></div></div>
@@ -1033,7 +1033,7 @@
     </div>
     <div id="pageDecor" class="page" hidden><div id="decorBody"></div></div>
     <div id="pageTown" class="page" hidden><div id="townBody"></div></div>
-    <div id="pageWish" class="page" hidden><div id="dailyBody"></div><div id="wishBody"></div></div>
+    <div id="pageWish" class="page" hidden><div id="goalBody"></div><div id="wishBody"></div><div id="dailyBody"></div></div>
     <div id="pageRel" class="page" hidden><div id="relBody"></div></div>
     <div id="pageStory" class="page" hidden><div id="storyBody"></div></div>
     <div id="pageNews" class="page" hidden><button id="logOpen" class="ghost">🔔 지난 알림 보기</button><div id="newsBody"></div></div>
@@ -1052,7 +1052,7 @@
         <p>↶ 방금 놓은 공사장은 갈매미가 재료를 쓰기 전까지 되돌릴 수 있고, 설계비도 다 돌아와요. 그 뒤에는 🧹 철거만 되고, 다 짓기 전이면 설계비만 돌려받아요.</p>
         <p>🛣 돌길이나 나무 데크로 집과 🛒 시장, 🏦 은행을 이어 주면 그 집 갈매미가 기뻐해요. 포장된 길에서는 걸음도 빨라져요. 흙길은 포장으로 치지 않아요.</p></details>
       <details class="hsec"><summary>🐦 갈매미</summary><p>갈매미를 누르면 따라가고, 꾹 눌러 끌면 옮겨져요. 나무나 낚시터, 공사장 가까이 내려놓으면 바로 그 일을 시작해요.</p><p>💭 소원을 들어주면 갈매미가 기뻐하고 은행이 축하금을 줘요.</p><p>📋 오늘의 부탁은 날마다 세 개씩 와요. 모두 들어주면 도장을 하나 받고, 도장은 🏪 도장 가게에서 귀한 선물이나 한정 가구로 바꿔요.</p><p>🌙 해가 지면 갈매미들은 집에 가서 자요. 그림자와 불씨는 밤에 일하고 낮에 자요. 일하다 지치면 벤치나 침대에서 쉬어요.</p><p>🔧 살기 불편한 갈매미는 스스로 집 앞 마당을 고르고, 시장과 은행까지 돌길을 깔고, 벤치나 화단을 주문해요.</p><p>🛋 집을 누르면 들어가서 가구를 놓을 수 있어요. 집주인도 돈이 모이면 잡화점에서 가구를 사 와요.</p></details>
-      <details class="hsec"><summary>🏘 마을 살림</summary><p>🔨 공사를 하면 🏦 은행이 품삯을 줘요. 나무꾼과 광부는 캔 것을 🛒 시장의 상인에게 팔고, 상인은 목재나 석재로 다듬어 은행에 팔아요. 갈매미들은 번 동전으로 음식을 사고 집을 사요. 동전이 없으면 물건끼리 바꿔요.</p><p>🏅 갈매미와 집, 시설이 늘고 소원을 들어줄수록 마을 등급이 올라요. 등급이 오르면 카페, 잡화점, 우체국, 큰 집을 지을 수 있어요.</p><p>🌷 벤치와 화단, 분수가 집 가까이 있으면 갈매미가 좋아해요. 겨울엔 눈사람도요.</p><p>⚡ 풍차 발전소 둘레에만 전기가 들어와요. 가로등과 집 창문은 전기가 닿아야 밤에 켜져요. 풍차를 누르면 전기가 닿는 곳이 보여요.</p><p>☕ 카페가 가까우면 갈매미가 즐거워하고 친구도 잘 사귀어요. ✉ 우체국이 있으면 소원이 더 자주 오고 축하금도 두 배예요.</p><p>📱 갈매폰 앱은 쓸 일이 생기면 하나씩 생겨요. 첫 공사를 하면 🏦 은행, 갈매미가 셋이 되면 💞 관계도, 처음 무언가를 모으면 📖 도감이 생겨요. 세금, 물가, 대출 같은 속사정은 ⚙ 설정의 🌤 게임에서 🔧 자세히 보기를 켜면 보여요.</p><p>🗺 본섬 둘레에 작은 섬이 다섯 있어요. 가까운 숲섬, 바위섬, 들판섬에는 🪚 목수가 다리를 놓고, 먼 야자섬과 조개섬에는 선착장을 지어 배로 가요.</p></details>
+      <details class="hsec"><summary>🏘 마을 살림</summary><p>🔨 공사를 하면 🏦 은행이 품삯을 줘요. 나무꾼과 광부는 캔 것을 🛒 시장의 상인에게 팔고, 상인은 목재나 석재로 다듬어 은행에 팔아요. 갈매미들은 번 동전으로 음식을 사고 집을 사요. 동전이 없으면 물건끼리 바꿔요.</p><p>⭐ 마을의 소문이 퍼지면 별이 올라요. 위쪽 🎯 목표 줄이 다음에 할 일을 알려 주고, 누르면 다음 별까지 남은 일이 보여요. 별이 오르면 카페, 잡화점, 우체국, 큰 집을 지을 수 있어요.</p><p>🌷 벤치와 화단, 분수가 집 가까이 있으면 갈매미가 좋아해요. 겨울엔 눈사람도요.</p><p>⚡ 풍차 발전소 둘레에만 전기가 들어와요. 가로등과 집 창문은 전기가 닿아야 밤에 켜져요. 풍차를 누르면 전기가 닿는 곳이 보여요.</p><p>☕ 카페가 가까우면 갈매미가 즐거워하고 친구도 잘 사귀어요. ✉ 우체국이 있으면 소원이 더 자주 오고 축하금도 두 배예요.</p><p>📱 갈매폰 앱은 쓸 일이 생기면 하나씩 생겨요. 첫 공사를 하면 🏦 은행, 갈매미가 셋이 되면 💞 관계도, 처음 무언가를 모으면 📖 도감이 생겨요. 세금, 물가, 대출 같은 속사정은 ⚙ 설정의 🌤 게임에서 🔧 자세히 보기를 켜면 보여요.</p><p>🗺 본섬 둘레에 작은 섬이 다섯 있어요. 가까운 숲섬, 바위섬, 들판섬에는 🪚 목수가 다리를 놓고, 먼 야자섬과 조개섬에는 선착장을 지어 배로 가요.</p></details>
       <details class="hsec"><summary>⏩ 배속 · 🎟 이용권</summary><p>⏩ 위쪽 시간 칩을 누르거나 F 키를 누르면 ×1, ×2, ×3으로 바뀌어요.</p><p id="speedHelp"></p><p>🎟 ⚙ 설정 맨 위에서 무료와 유료 가운데 골라요. 무료로 바꾸면 배속이 ×1로 돌아가요.</p></details>
       <details class="hsec"><summary>🗝 갈매미섬의 비밀</summary><p>둘째 날, 섬 끝 등대 발치에 🗝 이야기 반짝이가 생겨요. 주우면 📱 <b>🗝 비밀</b> 수첩이 생겨요. 장마다 조각 세 개를 모아 고칠 곳을 고치면 다음 이야기가 열려요.</p><p>조각은 반짝이, 갈매미가 털어놓는 말, 하늘, 편지, 수족관, 작은 섬에서 나와요. 이야기 반짝이는 줍기 전까지 사라지지 않아요. 막히면 이틀 뒤 수첩의 힌트가 더 자세해져요.</p></details>
       <details class="hsec"><summary>🍂 계절·수집</summary><p>계절은 기기 날짜를 따라요. 봄엔 밭이 빨리 자라고 가을엔 더 많이 거둬요. 겨울엔 밭이 느리고 갈매미가 쉽게 배고파져요. 비는 밭과 낚시에 좋고, 폭풍이 치면 낚시를 못 해요.</p><p>❄️ 겨울에 눈이 오면 지붕과 나무 위까지 쌓였다가 봄비에 녹아요. 눈과 모래 위에는 발자국이 남아요.</p><p>🏚 저장고를 지으면 남는 음식이 쌓여서 겨울에 배고픈 갈매미를 먹여요. 📖 도감에는 그 계절에만 나오는 물고기와 물건이 있어요.</p></details>

@@ -39,7 +39,7 @@ export const WISHES = [
     ok: w => w.units.length >= 3, done: (w, u, wish) => builtCount(w, d => d.house) > wish.base, base: w => builtCount(w, d => d.house) },
   { id: "storehouse", icon: "🏚", text: "겨울 오기 전에 먹을 걸 쟁여 둬야 하는데", hint: "🪚 목수가 저장고를 지어요",
     ok: w => (w.season === "autumn" || w.season === "winter") && !builtAny(w, d => d.storehouse), done: w => builtAny(w, d => d.storehouse) },
-  { id: "cafe", icon: "☕", text: "수다 떨 카페가 있으면 매일 갈 텐데", hint: "🏘 어촌이 되면 지을 수 있어요",
+  { id: "cafe", icon: "☕", text: "수다 떨 카페가 있으면 매일 갈 텐데", hint: "⭐ 첫 별을 받으면 지을 수 있어요",
     ok: w => w.rank >= 1 && !builtAny(w, d => d.id === "cafe"), done: w => builtAny(w, d => d.id === "cafe") },
   // 가로등은 풍차 전기가 닿아야 켜짐: 풍차가 선 뒤에만 빌고, 불 켜진(전기 닿는) 가로등이 있어야 이루어짐
   { id: "lamp", icon: "🏮", text: "밤길이 깜깜해. 가로등 하나만 켜져 있어도…", hint: "🔨 풍차 전기가 닿는 곳에 가로등을 지어요. 풍차를 누르면 닿는 곳이 보여요",
@@ -49,7 +49,7 @@ export const WISHES = [
     done: (w, u) => { const b = u.home && w.buildings.get(u.home); return !!b && allFurniture(b).some(o => o.id === "bed" || o.id === "shellBed"); } },
   { id: "bench", icon: "🪑", text: "걷다가 앉을 데가 없네…", hint: "🔨 건축가가 벤치를 지어요",
     ok: w => w.units.length >= 3 && !builtAny(w, d => d.id === "bench"), done: w => builtAny(w, d => d.id === "bench") },
-  { id: "power", icon: "⚡", text: "밤에도 창문이 환했으면", hint: "🪚 어촌이 되면 목수가 풍차 발전소를 지어요. 둘레의 등불과 창이 켜져요",
+  { id: "power", icon: "⚡", text: "밤에도 창문이 환했으면", hint: "🪚 첫 별을 받으면 목수가 풍차 발전소를 지어요. 둘레의 등불과 창이 켜져요",
     ok: (w, u) => w.rank >= 1 && !!u.home && !builtAny(w, d => d.power), done: w => builtAny(w, d => d.power) },
   { id: "giant", icon: "🏯", text: "내 몸에 맞는 큰 집이 필요해", hint: "🔨 자이언트의 집을 지어 주세요",
     ok: (w, u) => formOf(u) === "자이언트" && !inGiantHouse(w, u), done: (w, u) => inGiantHouse(w, u) },

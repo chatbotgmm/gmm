@@ -73,7 +73,7 @@ export function bankHtml(w, more = (k, t, h, o) => moreBox(k, t, h, o)) {
   const r = w.res || {};
   const goods = `<table class="tbl">${E.RAW.map(k => `<tr><td>${E.ITEM_ICON[k]} ${E.PROCESSED_NAME[k]}</td><td>창고 ${r[k] || 0}개 · 🪙${E.BANK_PROCESSED[k]}</td></tr>`).join("")}</table>` +
     `<p class="dim">상인이 가공품을 가져오면 은행이 금고 돈으로 사요. 창고의 가공품은 공사 재료로 써요.</p>` +
-    `<h4>🏘 마을 성장 ×${pi.mult.toFixed(2)}</h4><p class="dim">마을 등급과 집, 시설이 늘수록 설계비와 집값이 조금씩 올라요.${pi.nextAt ? ` ${pi.nextAt}채째에 한 번 더 올라요.` : ""}${mi ? ` 물가 ${mi.index}도 함께 곱해요.` : ""}</p>`;
+    `<h4>🏘 마을 성장 ×${pi.mult.toFixed(2)}</h4><p class="dim">마을 별과 집, 시설이 늘수록 설계비와 집값이 조금씩 올라요.${pi.nextAt ? ` ${pi.nextAt}채째에 한 번 더 올라요.` : ""}${mi ? ` 물가 ${mi.index}도 함께 곱해요.` : ""}</p>`;
 
   return head + sub +
     more("bank.today", "📒 오늘 장부", ledger, { note: `+${fmtNum(t.inSum)} · −${fmtNum(t.outSum)}` }) +

@@ -7,7 +7,8 @@ import { chronoLabel, chronoNote } from "../units/chrono.js";
 import { TRIBES } from "../data/catalog.js";
 import * as E from "../world/economy.js";
 import { QUALITY, ORDER, QUALITY_NOTE } from "../render/quality.js";
-import { RANKS } from "../world/rank.js";
+import { starsText, starNeedText } from "../world/fame.js";
+import { pickGoal, goalStatus, goalLineText, goalListHtml } from "./goalLine.js";
 import { SEASONS } from "../world/season.js";
 import * as Fu from "../world/furniture.js";
 import { residentsText, residentsOf } from "../world/homes.js";
@@ -244,7 +245,7 @@ export class Hud {
       // 뗌은 문서 전체에서 들음: 마우스를 누른 채 카드 밖으로 끌고 가 떼도 칸이 멈춘 채로 남지 않게
       hx.addEventListener("pointerdown", () => { this.cardPress = Infinity; }); for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, () => { if (this.cardPress === Infinity) this.cardPress = performance.now() + 300; }, true); }
     document.addEventListener("toggle", e => { const d = e.target; if (d instanceof HTMLDetailsElement && d.classList.contains("more") && d.dataset.more) this.moreOpen.set(d.dataset.more, d.open); }, true);
-    this.wishBtn = document.getElementById("chipWish"); this.wishBtn.onclick = () => { this.openPhone(); this.openApp("wish"); };
+    this.goalBtn = document.getElementById("goalLine"); this.goalBtn.onclick = () => { this.openPhone(); this.openApp("wish"); };   // 🎯 다음 목표 한 줄(💭 소원 칩 자리) → 목표 목록(소원 앱 맨 위)
     this.seasonBtn = document.getElementById("seasonMode");                       // 이제 라벨(고르기는 옆 #segSeason)
     addEventListener("resize", () => this.setForm());
     this.setWorld(world); this.showMode("view");
@@ -513,7 +514,7 @@ export class Hud {
     this.app = app; this.appFrom = app == null || app === "menu" ? null : from;
     if (app && this.appBtns?.[app]) this.appOpened(app);                           // 칩·카드로 먼저 열어도 그 뒤로 앱 칸에 늘 보임 · 「새 앱」 표시는 열면 사라짐
     const pages = { null: "pageHome", menu: "pageMenu", log: "pageLog", gulls: "pageGulls", bank: "pageBank", market: "pageMarket", summon: "pageSummon", files: "pageFiles", settings: "pageSettings", help: "pageHelp", wish: "pageWish", town: "pageTown", decor: "pageDecor", rel: "pageRel", news: "pageNews", dex: "pageDex", story: "pageStory" };
-    const titles = { null: "📱 갈매폰", menu: "☰ 메뉴", log: "🔔 지난 알림", gulls: "🐦 갈매미", bank: "🏦 은행", market: "🛒 시장", summon: "🥚 소환", files: "💾 저장", settings: "⚙ 설정", help: "❓ 도움말", wish: "💭 소원 · 오늘의 부탁", town: "🏅 마을", decor: "🛋 집 꾸미기", rel: "💞 관계도", news: "📰 소식지", dex: "📖 도감 · 가방", story: "🗝 비밀 수첩" };
+    const titles = { null: "📱 갈매폰", menu: "☰ 메뉴", log: "🔔 지난 알림", gulls: "🐦 갈매미", bank: "🏦 은행", market: "🛒 시장", summon: "🥚 소환", files: "💾 저장", settings: "⚙ 설정", help: "❓ 도움말", wish: "🎯 목표 · 소원", town: "⭐ 마을 별", decor: "🛋 집 꾸미기", rel: "💞 관계도", news: "📰 소식지", dex: "📖 도감 · 가방", story: "🗝 비밀 수첩" };
     for (const [k, id] of Object.entries(pages)) document.getElementById(id).hidden = String(app) !== k;
     document.getElementById("phoneTitle").textContent = titles[app];
     document.getElementById("phoneBack").hidden = app === null || app === "menu";
@@ -558,6 +559,7 @@ export class Hud {
       const html = townAppHtml(w, { today: this.today?.() || new Date(), more: (k, t, h, o) => this.more(k, t, h, o) }), body = document.getElementById("townBody");
       if (this.townHtmlNow !== html) { this.townHtmlNow = html; body.innerHTML = html; }   // 핵심 요약 + 접기(appViews.js) · 바뀐 때만
     } else if (this.app === "wish") {
+      { const html = goalListHtml(w), gb = document.getElementById("goalBody"); if (gb && this.goalListNow !== html) { this.goalListNow = html; gb.innerHTML = html; } }
       this.drawDaily();
       const html = wishListHtml(w, { more: (k, t, h, o) => this.more(k, t, h, o) }), body = document.getElementById("wishBody");
       if (this.wishHtmlNow !== html) { this.wishHtmlNow = html; body.innerHTML = html; }
@@ -746,7 +748,7 @@ export class Hud {
     const w = this.world, upFrom = def.upgradeFrom && BUILDINGS[def.upgradeFrom], rankLock = (def.rank || 0) > w.rank, locked = rankLock || !!upFrom || !w.builderFor(def), tierName = RARITY[["", "common", "rare", "epic", "legend"][def.tier]].name;
     const who = def.builtBy === "carpenter" ? "🪚 목수" : "🔨 건축가", size = `${def.footprint.w}×${def.footprint.d}`;
     const cost = Object.entries(def.cost || {}).filter(([, n]) => n > 0).map(([k, n]) => `${E.ITEM_ICON[k] ?? k}${n}`).join(" ") || "재료 없음";
-    const why = upFrom ? `${upFrom.name}에서 업그레이드${rankLock ? ` · ${RANKS[def.rank].icon} ${RANKS[def.rank].name}부터` : ""}` : rankLock ? `${RANKS[def.rank].icon} ${RANKS[def.rank].name}부터` : locked ? `${who} 필요` : def.winterOnly && w.season !== "winter" ? "❄️ 겨울에만" : "";   // 잠긴 이유는 글자로(🔒 딱지는 사진 위에)
+    const why = upFrom ? `${upFrom.name}에서 업그레이드${rankLock ? ` · ★${def.rank}부터` : ""}` : rankLock ? `★${def.rank}부터` : locked ? `${who} 필요` : def.winterOnly && w.season !== "winter" ? "❄️ 겨울에만" : "";   // 잠긴 이유는 글자로(🔒 딱지는 사진 위에)
     const b = el("button", "bcard" + (locked ? " locked" : "")); b.dataset.build = def.id; b.dataset.cat = buildCatOf(def);
     // 사진: 미리 찍어 둔 그림을 먼저, 못 읽으면 그 자리에서 찍어 줌(그동안은 빈 칸이 반짝임). 한 번 만든 <img>는 다시 그려도 그대로 씀
     this.thumbImgs ||= new Map(); let pic = this.thumbImgs.get(def.id);
@@ -761,8 +763,8 @@ export class Hud {
     if (why) { meta.textContent = why; b.dataset.why = why; } else { meta.innerHTML = m.html; meta.dataset.html = m.html; b.classList.toggle("short", m.short); }
     b.append(pic, el("span", "bsz", size), el("span", "bnm", def.name), meta); if (locked) b.append(el("span", "block", "🔒"));
     b.setAttribute("aria-label", why ? `${def.name}, ${size}칸, 재료 ${cost}, ${locked ? "잠김: " : ""}${why}` : `${def.name}, ${size}칸, ${m.text}`);
-    b.dataset.tip = `${def.name} ${size}칸 · ${w.economy ? `설계비 🪙${m.fee} · ` : ""}재료 ${cost} · ${def.tier > 1 ? tierName + " 이상 " : ""}${who}가 지어요${def.note ? ` · ${def.note}` : ""}${def.price ? ` · 다 지으면 시장에서 🪙${w.economy ? w.housePrice(def.id) : def.price}에 팔려요` : ""}${rankLock ? ` · 🏅 ${RANKS[def.rank].icon} ${josa(RANKS[def.rank].name, "이", "가")} 되면 열려요` : locked ? " · 지금은 못 지어요" : ""}`;
-    b.onclick = upFrom ? () => this.status(`${def.name}은 바로 못 지어요 · 다 지은 ${upFrom.name}을 눌러 업그레이드해요${rankLock ? ` (${RANKS[def.rank].icon} ${RANKS[def.rank].name}부터)` : ""}`, { kind: "info" }) : () => this.tools.setMode("build", def.id); return b;
+    b.dataset.tip = `${def.name} ${size}칸 · ${w.economy ? `설계비 🪙${m.fee} · ` : ""}재료 ${cost} · ${def.tier > 1 ? tierName + " 이상 " : ""}${who}가 지어요${def.note ? ` · ${def.note}` : ""}${def.price ? ` · 다 지으면 시장에서 🪙${w.economy ? w.housePrice(def.id) : def.price}에 팔려요` : ""}${rankLock ? ` · ${starNeedText(def.rank)} 되면 열려요` : locked ? " · 지금은 못 지어요" : ""}`;
+    b.onclick = upFrom ? () => this.status(`${def.name}은 바로 못 지어요 · 다 지은 ${upFrom.name}을 눌러 업그레이드해요${rankLock ? ` · ★${def.rank}부터` : ""}`, { kind: "info" }) : () => this.tools.setMode("build", def.id); return b;
   }
   /** 건물 갤러리: 잠금·계절이 바뀔 때만 카드를 다시 만들고, 고르기만 했으면 표시만 바꿈(사진이 깜빡이지 않고 밀어 둔 자리도 그대로) */
   drawBuildTray(arg) {
@@ -942,7 +944,7 @@ export class Hud {
       });
     {                                                                              // 수족관 기증 현황(물고기 도감 바로 아래)
       const have = donatedCount(w.donated), next = DONATE_GIFTS[w.donateGifts], gift = next && ITEMS.find(i => i.id === next.item);
-      box.append(el("p", "dim aqua", !w.aquariumB() && !have ? "🐠 항구 마을이 되어 수족관을 지으면, 처음 낚은 귀한 물고기를 한 마리씩 기증해요."
+      box.append(el("p", "dim aqua", !w.aquariumB() && !have ? "🐠 별 2개 마을이 되어 수족관을 지으면, 처음 낚은 귀한 물고기를 한 마리씩 기증해요."
         : `🐠 수족관 기증 ${have}/${DONATE_KINDS.length}종 · ${next ? `다음 기념 선물: ${next.label} 기증하면 ${gift?.name ?? "선물"}` : "기념 선물을 모두 받았어요!"}`));
     }
     {                                                                              // 금메달 기념 가구(기증 현황 아래)
@@ -1046,14 +1048,14 @@ export class Hud {
     if (!VIEW.adv) cardPut(this.chipPop, w.units.length ? (small ? `🐦${w.units.length} ${face}` : `🐦 ${w.units.length} · ${face}`) : (small ? "🐦0" : "🐦 0"));   // 쉬운 보기: 마릿수와 기분 얼굴만(숫자는 🔧 자세히 보기)
     else cardPut(this.chipPop, small ? `🐦${w.units.length} ${face}${sat.toFixed(0)}${this.form === "portrait" ? "" : ` ${mood}${avg.toFixed(0)}`}` : `🐦 ${w.units.length} · ${face} ${sat.toFixed(0)} · ${mood} ${avg.toFixed(0)}`);
     { const tip = VIEW.adv ? "갈매미 수 · 평균 만족도 · 평균 포만감" : "갈매미 수 · 마을 기분"; if (this.chipPop.dataset.tip !== tip) this.chipPop.dataset.tip = tip; }   // "만족" 낱말은 툴팁으로(금고·마을 돈 칸이 늘어 한 줄에 들어가게)
-    cardPut(document.getElementById("chipRank"), small ? RANKS[w.rank].icon : `${RANKS[w.rank].icon} ${RANKS[w.rank].name}`);   // 같은 글이면 안 씀
+    cardPut(document.getElementById("chipRank"), small ? `★${w.fame?.stars ?? 0}` : starsText(w.fame?.stars ?? 0));   // ⭐ 별 칩(같은 글이면 안 씀)
     const mb = document.getElementById("mapBtn"), mt = small ? "🗺" : "🗺 지도";       // 글자만 바꿈(키 힌트 칸은 그대로)
     if (mb.firstChild?.nodeType === 3) { if (mb.firstChild.nodeValue !== mt) mb.firstChild.nodeValue = mt; } else mb.prepend(mt);
     if (this.timeLabel) this.drawTimeChip();   // 휴대폰: 아이콘과 시각 사이 띄어쓰기 없이(칸 하나 아낌)
     if (this.weatherLabel) { const p = this.chipParts, t = tempChipOf(w.air, this.form);   // 휴대폰: 아이콘 + 기온만(🍂☀️ 3°) · 그 밖: 이름까지 + 3°C(4°C 이하 파랑 · 24°C 이상 주황)
       cardPut(p.wl, small ? this.weatherLabel().replace(/ [가-힣]+(?= · |$)/g, "").replace(/ · /g, "") : `${this.weatherLabel()} ·`); cardPut(p.wt, t.text);
       if ((p.wt.dataset.tone || null) !== t.tone) { if (t.tone) p.wt.dataset.tone = t.tone; else delete p.wt.dataset.tone; } }
-    const nw = this.world.wishes.length; this.wishBtn.hidden = !nw; this.wishBtn.textContent = small ? `💭${nw}` : `💭 소원 ${nw}`;
+    this.drawGoal(small);
     if (this.app === "wish" || this.app === "market") { this.appT = (this.appT || 0) + 1; if (this.appT % 5 === 0) this.refreshApp(); }
     const hungry = w.units.filter(u => (u.full ?? 80) < J.HUNGRY).sort((a, b) => a.full - b.full)[0];
     this.hungry = hungry; this.alertBtn.hidden = !hungry; if (hungry) this.alertBtn.textContent = `😣 ${hungry.name} 배고파요`;
@@ -1065,6 +1067,21 @@ export class Hud {
       f.className = "full" + ((u.full ?? 80) < J.HUNGRY ? " hungry" : (u.full ?? 0) > J.OVERFULL ? " lazy" : ""); });
     this.syncInfo();                                                               // 따라가는 갈매미 카드(값만 고침)
     this.syncBldCard();                                                            // 건물 카드(공사장·밭·의원·잡화점): 바뀐 칸만
+  }
+  /** 🎯 다음 목표 한 줄(goalLine.js): 1초마다 봄. 한 번 고른 목표는 이뤄지거나 없어질 때까지 그대로 · 이루면 ✓를 1.2초 보이고 다음으로(따로 보상 띠 없음)
+   *  처음 안내 중·건설 중·폰이 열렸을 때는 숨김 */
+  drawGoal(small) {
+    const w = this.world, btn = this.goalBtn; if (!btn) return;
+    if (this.goalWorld !== w) { this.goalWorld = w; this.goal = null; this.goalAt = 0; this.goalFlash = false; this.goalText = ""; }
+    const now = performance.now();
+    if (now >= (this.goalAt || 0) || this.goalSmall !== small) {
+      this.goalAt = now + 1000; this.goalSmall = small;
+      if (this.goal && !this.goalFlash && goalStatus(w, this.goal) === "done") { this.goalFlash = true; this.goalAt = now + 1200; this.goalText = goalLineText(this.goal, { small, done: true }); }
+      else { this.goalFlash = false; this.goal = pickGoal(w, this.goal); this.goalText = goalLineText(this.goal, { small }); }
+    }
+    const hide = !!this.coach?.step || document.body.dataset.mode === "edit" || !this.phone.hidden || !this.goalText;
+    if (btn.hidden !== hide) btn.hidden = hide;
+    if (!hide) cardPut(btn, this.goalText);
   }
   /** 금고 칩 글(금고 값 vault로) */
   vaultChip(vault) { const w = this.world, bk = w.bank || {}, eco = !!w.economy; return vaultChipOf({ economy: eco, vault, owed: bk.owed ?? 0, state: eco && w.vaultState ? w.vaultState() : "ok", coins: w.res?.coins ?? 0 }, this.form); }

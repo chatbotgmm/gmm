@@ -53,9 +53,9 @@ export function rewardOf(ev, a, world) {
       return { tier: "big", icon: itemIcon(it), title: got(it.name), line: `${why} · ${FURNI_LINE}`, to: "bag", snd: "fanfare", key: `${ev}:${it.id}` }; }
     case "festivalEnd": { const it = a.item; if (!it) return null;
       return { tier: "big", icon: itemIcon(it), title: got(it.name), line: `🎉 ${a.def?.name ?? "축제"} 기념 · ${FURNI_LINE}`, to: "bag", snd: "fanfare", key: `fest:${it.id}` }; }
-    case "rank": { const def = a.def; if (!def) return null;
-      const unlock = (def.unlock || []).map(id => BUILDINGS[id]?.name).filter(Boolean);
-      return { tier: "big", icon: def.icon || "🏅", title: `마을 등급 UP! ${def.name}`, line: unlock.length ? `🔓 새 건물: ${unlock.join(", ")}` : "🏅 마을이 한층 자랐어요", to: null, snd: "fanfare", key: `rank:${a.rank}` }; }
+    case "starUp": { const def = a.def; if (!def) return null;
+      const unlock = (a.unlock || def.unlock || []).map(id => BUILDINGS[id]?.name).filter(Boolean);
+      return { tier: "big", icon: "⭐", title: `★${a.stars} ${def.name}`, line: unlock.length ? `🔓 새 건물: ${unlock.join(", ")}` : "⭐ 소문이 더 멀리 퍼졌어요", to: null, snd: "fanfare", key: `star:${a.stars}` }; }
     case "dailyDone": {
       if (a.all) return { tier: "big", icon: "💮", title: "도장 획득!", line: `📋 오늘의 부탁 모두 완료 · 모은 도장 ${a.stamps ?? 1}개`, to: "bag", snd: "fanfare", key: "dailyAll" };
       return { tier: "medium", icon: a.req?.icon || "📋", title: "오늘의 부탁 완료!", line: `${a.req?.text ?? ""}${a.left ? ` · ${a.left}개 남음` : ""}`.trim(), to: null, snd: "chime", key: `daily:${a.req?.id ?? ""}` }; }
@@ -97,7 +97,7 @@ export function rewardOf(ev, a, world) {
   }
 }
 /** 이 이벤트들은 보상 화면이 알림을 맡음(알림 줄에는 안 띄우고 지난 알림에만 남김). small(세금·숙박비)은 알림 줄 한 줄도 그대로 */
-export const REWARD_EVENTS = ["storyPiece", "storyRestore", "storyEnd", "storySeed", "storyPostcard", "sparkle", "stampBuy", "medalGift", "donateGift", "festivalEnd", "rank", "dailyDone", "bondStage", "wishDone", "fussSolved", "donate", "fishRecord", "tax", "lodging", "evolve", "giantMove"];
+export const REWARD_EVENTS = ["storyPiece", "storyRestore", "storyEnd", "storySeed", "storyPostcard", "sparkle", "stampBuy", "medalGift", "donateGift", "festivalEnd", "starUp", "dailyDone", "bondStage", "wishDone", "fussSolved", "donate", "fishRecord", "tax", "lodging", "evolve", "giantMove"];
 
 /** small 합치기: add(r, now) → 새로 띄울 것인지 합친 것인지. due(now) → 합치기가 끝나 날릴 것들 [{ to, n, icon, line }] */
 export function makeSmallSum(win = RF_SUM_MS) {

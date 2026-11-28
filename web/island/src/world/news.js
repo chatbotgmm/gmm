@@ -45,7 +45,7 @@ const NEWS_MAKERS = {
   giantMove: ({ u }) => ({ icon: "🗿", text: `${josa(u.name, "이", "가")} 자이언트의 집으로 이사했어요`, weight: 3 }),
   rename: ({ from, to }) => ({ icon: "🏷", text: `${josa(from, "이", "가")} 이제 ${to}예요`, weight: 0 }),
   wishDone: ({ wish, u, def }, w) => ({ icon: "♥", text: `${u.name}의 소원 "${wishText(def, w, u, wish)}"이 이루어졌어요!`, weight: 5 }),
-  rank: ({ def }) => ({ icon: "🏅", text: `마을 등급이 올랐어요: ${def.icon} ${def.name}!`, weight: 8 }),
+  starUp: ({ stars, def }) => ({ icon: "⭐", text: `마을에 별이 하나 늘었어요. ★${stars} ${def.name}`, weight: 8 }),
   friendship: ({ a, b, stage }) => { const d = FRIEND_STAGES[stage]; return { icon: d.icon, text: `${josa(a.name, "과", "와")} ${josa(b.name, "이", "가")} ${josa(d.name, "이", "가")} 됐어요!`, weight: stage >= 2 ? 5 : 3 }; },
   // 나와의 정: 선물(알림 줄에만) · 하트 단계에 처음 닿아 받은 답례
   gift: ({ u, item, tier }) => ({ icon: "🎁", text: `${u.name}에게 ${josa(item.name, "을", "를")} 선물했어요. "${GIFT_TIERS[tier].say}"`, weight: 0 }),

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { World } from "../src/world/World.js";
 import { seededRandom } from "../src/util.js";
-import { RANKS } from "../src/world/rank.js";
+import { STARS } from "../src/world/fame.js";
 import { NEWS_DAY_SECS } from "../src/world/news.js";
 import { FRIEND_STAGES } from "../src/units/mind.js";
 import { factRow } from "../src/ui/hudParts.js";
@@ -17,33 +17,29 @@ const fresh = () => World.create(7, seededRandom(3), { wild: true, firstGull: tr
 const details = html => [...html.matchAll(/<details class="more" data-more="([^"]+)"( open)?/g)].map(m => [m[1], !!m[2]]);
 const first = (html, re) => html.search(re);
 
-test("마을: 머리(등급·점수/다음 점수·남은 점수·막대)가 맨 앞, 한눈 칸(겨울·저장고), 세부는 여섯 접기(처음엔 닫힘 · 맨 앞은 🔎 건물 찾기)", () => {
+test("마을 별: 머리(별 줄·이름·평판 막대)가 맨 앞, 한눈 칸(겨울·저장고), 다음 별 조건은 펼침 · 나머지는 접힘(맨 앞은 🔎 건물 찾기)", () => {
   const w = fresh(), html = withAdv(() => townAppHtml(w, { today: new Date(2026, 10, 26) }));
   assert.equal(first(html, /<div class="sum"/), 0, "맨 앞은 핵심 요약 머리");
-  assert.ok(!/ × \d+ = /.test(townAppHtml(w, { today: new Date(2026, 10, 26) })), "쉬운 보기: 점수 내역에 곱셈 셈 없이 점수만");
-  const nxt = RANKS[w.rank + 1];
-  assert.match(html, new RegExp(`class="sum-big">\\d+ / ${nxt.need}<`), "큰 숫자: 점수 / 다음 등급 점수");
-  assert.match(html, /다음 .+까지 <b>\d+점<\/b>/);
+  assert.match(html, /class="sum-big">☆☆☆☆☆</, "큰 글: 별 줄");
+  assert.match(html, /이름 없는 섬/);
+  assert.match(html, new RegExp(`평판 <b>0 / ${STARS[1].need}</b>`), "평판은 별 화면에서만");
   assert.match(html, /role="progressbar"/);
   assert.match(html, /class="facts".*❄️ 겨울까지 5일/, "11월 26일 → 12월 1일까지 5일");
   assert.match(html, /🏚 저장고 없음/);
-  assert.deepEqual(details(html).map(d => d[0]), ["town.find", "town.score", "town.next", "town.fest", "town.winter", "town.ranks"]);
-  assert.ok(details(html).every(d => !d[1]), "처음엔 모두 접힘");
+  assert.deepEqual(details(html), [["town.find", false], ["town.reqs", true], ["town.next", false], ["town.fest", false], ["town.winter", false], ["town.ranks", false]]);
   assert.ok(html.indexOf("id=\"festNow\"") > html.indexOf('data-more="town.fest"'), "축제 줄은 접기 안쪽");
-  // 점수 내역: 0점 줄은 흐리게(.zero) + 맨 아래
-  const sc = html.slice(html.indexOf('data-more="town.score"'), html.indexOf('data-more="town.next"'));
-  const rows = [...sc.matchAll(/<tr( class="zero")?><td>[^<]*<\/td><td>[^<]*= (\d+)<\/td>/g)].map(m => [!!m[1], +m[2]]);
-  assert.ok(rows.length >= 3);
-  for (const [z, v] of rows) assert.equal(z, v === 0, "0점이면 흐리게");
-  for (let i = 1; i < rows.length; i++) assert.ok(rows[i - 1][1] >= rows[i][1], "점수 큰 순");
+  const reqs = html.slice(html.indexOf('data-more="town.reqs"'), html.indexOf('data-more="town.next"'));
+  assert.equal((reqs.match(/class="dreq/g) || []).length, 3, "★1 조건 세 줄");
+  assert.match(reqs, /갈매미 소원 들어주기/, "손님이 오기 전에는 첫 손님 대신 소원");
+  assert.doesNotMatch(html, /점수/, "등급 점수 내역은 없앰");
+  assert.doesNotMatch(html, /\(/, "괄호 없음");
 });
 
-test("마을 머리: 점수가 다음 등급 점수를 넘었는데 아직 등급이 오르기 전(stepRank 2초 주기)이면 「점수 / 더 낮은 문턱」 대신 점수만", () => {
-  const w = fresh(); w.wishDone = 10; w.rank = 0;   // 이룬 소원 10 × 6 = 60점 더 → 어촌 문턱(60)을 넘음
-  const html = townAppHtml(w, { today: new Date(2026, 10, 26) }), nxt = RANKS[1];
-  assert.ok(+html.match(/class="sum-big">(\d+)</)[1] >= nxt.need, "점수만 크게");
-  assert.doesNotMatch(html, /sum-big">\d+ \/ /);
-  assert.match(html, /곧 .+<b>어촌<\/b>으로 올라요/, "어촌 + 으로(받침)");
+test("마을 별 머리: 조건과 평판이 다 찼는데 아직 판정 전이면 「곧 별이 하나 늘어요」 · 다 모으면 가장 유명한 마을", () => {
+  const w = fresh(); w.wishDone = 2; w.fame.rep = 2; w.addUnitByName("미니"); w.fame.met = { "s1.guest.p": true, "s1.gulls": true, "s1.deco": true };
+  assert.match(townAppHtml(w, { today: new Date(2026, 10, 26) }), /곧 별이 하나 늘어요/);
+  w.fame.stars = 5; const top = townAppHtml(w, { today: new Date(2026, 10, 26) });
+  assert.match(top, /가장 유명한 마을이에요/); assert.match(top, /★★★★★/); assert.doesNotMatch(top, /town\.next/);
   assert.equal(avRo("항구 마을"), "로"); assert.equal(avRo("섬 도시"), "로"); assert.equal(avRo("어촌"), "으로");
 });
 

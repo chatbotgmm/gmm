@@ -11,7 +11,7 @@ export const KEY_LIST = [
   { code: ["Digit6", "Numpad6"], key: "6", what: "🌳 자연·지형", sel: '#tools [data-mode="nature"]' },
   { code: ["KeyP"], key: "P", what: "📱 갈매폰 열기·닫기", sel: "#phoneBtn" },
   { code: ["KeyM"], key: "M", what: "🗺 미니맵 켜기·끄기", sel: "#mapBtn" },
-  { code: ["KeyJ"], key: "J", what: "💭 소원 · 오늘의 부탁", app: "wish" },
+  { code: ["KeyJ"], key: "J", what: "🎯 목표 · 소원 · 오늘의 부탁", app: "wish" },
   { code: ["KeyN"], key: "N", what: "📰 소식지", app: "news" },
   { code: ["KeyK"], key: "K", what: "💞 관계도", app: "rel" },
   { code: ["KeyL"], key: "L", what: "📖 도감 · 가방", app: "dex" },
@@ -50,7 +50,7 @@ export function installKeys({ hud, tools, roomView }) {
   const kbdOf = el => el?.dataset?.kbd || "";
   // 칩·도구 막대는 글자가 바뀌어 힌트를 못 붙이는 곳 → 툴팁에 키를 적음
   const tipDefault = (sel, t) => { const b = document.querySelector(sel); if (b && !b.dataset.tip && !b.title) b.dataset.tip = t; };
-  tipDefault("#chipWish", "갈매미의 소원 · 오늘의 부탁 (J)"); tipDefault("#phoneBtn", "갈매폰: 소원·갈매미·소식지·도감과 마을 앱");
+  tipDefault("#goalLine", "다음 목표 · 누르면 목표 목록 (J)"); tipDefault("#phoneBtn", "갈매폰: 소원·갈매미·소식지·도감과 마을 앱");
   for (const [sel] of KEY_HINTS.slice(0, 5)) { const b = document.querySelector(sel); if (b) b.dataset.tip = b.getAttribute("aria-label") || ""; }   // 도구 버튼: 이름 (숫자)
 
   // ---- 열린 창
