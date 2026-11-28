@@ -415,10 +415,12 @@ export class Tools {
     this.buildingViews.setHighlight(b.id);
     const ok = this.onConfirm ? await this.onConfirm(demolishAsk({ name: def.name, done, fee: done ? 0 : b.fee || 0, owner: owner?.name || "", loan: owner?.loan?.left || 0 })) : true;
     if (!ok || w !== this.world || w.buildings.get(b.id) !== b) { this.refresh(); return; }
+    this.juExpect?.("demolish", b.id);                                              // 주스: 이 철거는 🧹로 한 것(무너지는 소리 · ↶ 되돌리기와 나눔, render/juice.js)
     const u = w.undoBuild(b.id); let fee = u.ok ? u.refund : 0;                    // 확인창을 띄운 사이 다 지어졌을 수도 있어 지금 값으로(실제로 돌려받은 만큼만 알림에)
     if (!u.ok) { b.refunded = 0; w.removeBuilding(b.id); fee = b.refunded || 0; }  // 중앙은행: 이미 건축가에게 간 설계비는 그 갈매미가 가진 만큼만 돌아옴(World.removeBuilding → b.refunded)
     this.history = this.history.filter(h => !(h.kind === "build" && h.ids.includes(b.id))); this.onHistory?.();
-    this.refresh(); this.onStatus(`🧹 ${josa(def.name, "을", "를")} 철거했어요${fee ? ` · 설계비 🪙${fee} 돌려받음` : ""}`);
+    this.refresh(); if (this.quiet?.("demolish")) { if (fee) this.onStatus(`🪙${fee} 돌려받음`); return; }   // 먼지 구름·무너지는 소리가 대신 보여 줌 → 돌려받은 동전만
+    this.onStatus(`🧹 ${josa(def.name, "을", "를")} 철거했어요${fee ? ` · 설계비 🪙${fee} 돌려받음` : ""}`);
   }
   /** 짓기를 되돌리기 목록에 넣음(놓은 것 중 ↶로 무를 수 있는 것만). 넣었으면 그 항목 */
   pushBuild(name, list) {

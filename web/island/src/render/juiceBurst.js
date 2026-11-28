@@ -44,6 +44,10 @@ export const JU_BURSTS = {
   star:  { cell: JU_CELL.star,  cols: ["gold", "ochre", "cream", "coral"], s: [0.16, 0.26], grow: 0.25, life: [0.7, 0.95], out: [0.4, 1.1], up: [1.4, 2.8], grav: -2.5, drag: 1.1, a: 1, add: 0.4, spin: 3 },   // add 0.4: 반쯤만 더해 금빛이 하얗게 바래지 않게
   shell: { cell: JU_CELL.shell, cols: ["cream", "cream", "ochre"], s: [0.07, 0.11], grow: 0.9, life: [0.6, 0.85], out: [0.9, 1.7], up: [1.6, 2.6], grav: -9, drag: 0.5, a: 1, add: 0, spin: 10 },
   drop:  { cell: JU_CELL.drop,  cols: ["sky", "sky", "cream"], s: [0.06, 0.1], grow: 0.7, life: [0.45, 0.65], out: [0.5, 1.1], up: [1.8, 2.9], grav: -9, drag: 0.3, a: 0.85, add: 0, spin: 0 },
+  heart: { cell: JU_CELL.heart, cols: ["rose", "rose", "rose", "cream"], s: [0.15, 0.21], grow: 1.15, life: [0.8, 1.0], out: [0.05, 0.2], up: [0.55, 0.85], grav: 0, drag: 1.4, a: 1, add: 0, spin: 0, upright: true, wob: 0.22 },   // 머리 위에서 좌우로 흔들리며(1.5 Hz) 떠오름
+  cloud: { cell: JU_CELL.puff,  cols: ["cream", "cream", "dust", "cream"], s: [1.1, 1.6], grow: 1.45, life: [0.9, 1.3], out: [0.25, 0.7], up: [0.15, 0.5], grav: -0.3, drag: 2, a: 0.5, add: 0, spin: 0.6, big: true },   // 철거 먼지 구름: 건물이 서 있던 부피를 짙게 덮음(풀밭에서 보이게 크림 위주 · 보통 혼합 0.5 이하)
+  saw:   { cell: JU_CELL.chip,  cols: ["ochre", "ochre", "cream"], s: [0.07, 0.11], grow: 0.8, life: [0.35, 0.5], out: [0.5, 1.1], up: [1.2, 2.0], grav: -9, drag: 0.5, a: 0.95, add: 0, spin: 10 },   // 망치질 톱밥
+  spark: { cell: JU_CELL.glow,  cols: ["cream", "gold"], s: [0.07, 0.1], grow: 0.4, life: [0.18, 0.28], out: [0.6, 1.4], up: [1.0, 1.8], grav: -6, drag: 1, a: 1, add: 1, spin: 0 },   // 망치 작은 불꽃(더하기 혼합은 빛에만)
 };
 const juRand = (a, b) => a + Math.random() * (b - a);
 
@@ -52,10 +56,11 @@ attribute vec4 aCol; attribute vec4 aMisc;
 uniform float uScale; uniform float uMinPx; uniform float uMaxPx; uniform float uFogNear; uniform float uFogFar;
 varying vec4 vCol; varying vec2 vCell; varying float vRot; varying float vAdd;
 void main() {
-  vCol = aCol; vRot = aMisc.z; vAdd = aMisc.w; vCell = vec2(mod(aMisc.y, 4.0), floor(aMisc.y / 4.0));
+  float big = step(15.5, aMisc.y), cell = aMisc.y - 16.0 * big;                 // 칸 번호 + 16 = 큰 알(철거 먼지 구름: 화면 상한 3배)
+  vCol = aCol; vRot = aMisc.z; vAdd = aMisc.w; vCell = vec2(mod(cell, 4.0), floor(cell / 4.0));
   vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
   float s = aMisc.x * uScale / max(0.1, -mv.z);
-  gl_PointSize = aMisc.x > 0.0 ? clamp(s, uMinPx, uMaxPx) : 0.0;
+  gl_PointSize = aMisc.x > 0.0 ? clamp(s, uMinPx, uMaxPx * (1.0 + 2.0 * big)) : 0.0;
   vCol.a *= 1.0 - smoothstep(uFogNear, uFogFar, -mv.z);
 }`;
 const JU_PT_FS = `
@@ -71,7 +76,7 @@ void main() {
 /** 점 파편 풀(링 버퍼). spawn은 할당 없음 */
 export class JuPoints {
   constructor(cap, tex) {
-    this.cap = cap; this.slots = new JuSlots(cap);
+    this.cap = cap; this.slots = new JuSlots(cap); this.wx = 1; this.wz = 0;          // wx·wz: 하트가 좌우로 흔들릴 방향(화면 오른쪽, juice.update가 매 프레임)
     const geo = new THREE.BufferGeometry();
     this.pos = new Float32Array(cap * 3); this.col = new Float32Array(cap * 4); this.misc = new Float32Array(cap * 4);
     geo.setAttribute("position", new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
@@ -83,11 +88,11 @@ export class JuPoints {
       uniforms: { uMap: { value: tex }, uScale: { value: 600 }, uMinPx: { value: 6 }, uMaxPx: { value: 48 }, uFogNear: { value: 1e5 }, uFogFar: { value: 2e5 } } });
     const P = this.obj = new THREE.Points(geo, this.mat); P.frustumCulled = false; P.renderOrder = 6; P.visible = false; P.userData.noToon = true; P.matrixAutoUpdate = false; P.castShadow = false; P.name = "juicePoints";
     const f = n => new Float32Array(cap * n);
-    this.vel = f(3); this.age = f(1); this.life = f(1); this.s0 = f(1); this.s1 = f(1); this.a0 = f(1); this.vrot = f(1); this.grav = f(1); this.drag = f(1); this.ymax = f(1); this.rgb = f(3);
+    this.vel = f(3); this.age = f(1); this.life = f(1); this.s0 = f(1); this.s1 = f(1); this.a0 = f(1); this.vrot = f(1); this.grav = f(1); this.drag = f(1); this.ymax = f(1); this.rgb = f(3); this.wob = f(1); this.wph = f(1);   // wob: 좌우 흔들림 세기(m/s, 하트)
   }
   /** 한 알: (위치, 속도, 수명, 크기 시작·끝, 불투명, 색 rgb 배열, 칸, 회전·회전 속도, 중력, 끌림, 더하기, 위 상한) */
-  spawn(x, y, z, vx, vy, vz, life, s0, s1, a, rgb, cell, rot, vrot, grav, drag, add, ymax) {
-    const i = this.slots.alloc(), i3 = i * 3, i4 = i * 4;
+  spawn(x, y, z, vx, vy, vz, life, s0, s1, a, rgb, cell, rot, vrot, grav, drag, add, ymax, wob = 0) {
+    const i = this.slots.alloc(), i3 = i * 3, i4 = i * 4; this.wob[i] = wob; this.wph[i] = Math.random() * 6.283;
     this.pos[i3] = x; this.pos[i3 + 1] = y; this.pos[i3 + 2] = z; this.vel[i3] = vx; this.vel[i3 + 1] = vy; this.vel[i3 + 2] = vz;
     this.age[i] = 0; this.life[i] = life; this.s0[i] = s0; this.s1[i] = s1; this.a0[i] = a; this.vrot[i] = vrot; this.grav[i] = grav; this.drag[i] = drag; this.ymax[i] = ymax;
     this.rgb[i3] = rgb[0]; this.rgb[i3 + 1] = rgb[1]; this.rgb[i3 + 2] = rgb[2];
@@ -95,8 +100,8 @@ export class JuPoints {
     this.misc[i4] = s0; this.misc[i4 + 1] = cell; this.misc[i4 + 2] = rot; this.misc[i4 + 3] = add;
     this.obj.visible = true;
   }
-  /** 모양(JU_BURSTS) n알을 (x, y, z) 둘레에. rad: 퍼지는 반지름(m), edge: { w, d, rot }면 네모 둘레에서, col: 색 이름 덮어쓰기, ymax: 위 상한(월드 y), k: 크기 배율 */
-  burst(style, n, x, y, z, { rad = 0.2, edge = null, col = null, ymax = 1e5, k = 1, calm = false, speed = 1 } = JU_NOOPT) {
+  /** 모양(JU_BURSTS) n알을 (x, y, z) 둘레에. rad: 퍼지는 반지름(m), edge: { w, d, rot }면 네모 둘레에서, col: 색 이름 덮어쓰기, ymax: 위 상한(월드 y), k: 크기 배율, vol: 높이 0~vol(m) 사이에 흩어 냄(철거 먼지 구름) */
+  burst(style, n, x, y, z, { rad = 0.2, edge = null, col = null, ymax = 1e5, k = 1, calm = false, speed = 1, vol = 0 } = JU_NOOPT) {
     const S = JU_BURSTS[style]; if (!S || !(n > 0)) return;
     for (let j = 0; j < n; j++) {
       let px = x, pz = z, dx, dz;
@@ -108,8 +113,8 @@ export class JuPoints {
       } else { const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * rad; dx = Math.cos(a); dz = Math.sin(a); px = x + dx * r; pz = z + dz * r; }
       const out = calm ? 0 : juRand(S.out[0], S.out[1]) * speed, up = calm ? 0 : juRand(S.up[0], S.up[1]) * speed, s0 = juRand(S.s[0], S.s[1]) * k;
       const rgb = juColor(col || S.cols[(Math.random() * S.cols.length) | 0]);
-      this.spawn(px, y + (style === "puff" ? 0.12 : 0.05), pz, dx * out, up, dz * out, juRand(S.life[0], S.life[1]) * (calm ? 0.8 : 1), s0, s0 * S.grow, S.a, rgb, S.cell,
-        Math.random() * 6.283, calm ? 0 : (Math.random() - 0.5) * 2 * S.spin, calm ? 0 : S.grav, S.drag, S.add, ymax);
+      this.spawn(px, y + (style === "cloud" ? 0.45 : style === "puff" ? 0.12 : 0.05) + (vol ? Math.random() * vol : 0), pz, dx * out, up, dz * out, juRand(S.life[0], S.life[1]) * (calm ? 0.8 : 1), s0, s0 * S.grow, S.a, rgb, S.cell + (S.big ? 16 : 0),
+        S.upright ? (Math.random() - 0.5) * 0.5 : Math.random() * 6.283, calm ? 0 : (Math.random() - 0.5) * 2 * S.spin, calm ? 0 : S.grav, S.drag, S.add, ymax, calm ? 0 : S.wob || 0);
     }
   }
   update(dt) {
@@ -124,6 +129,7 @@ export class JuPoints {
       pos[i3] += vel[i3] * dt; pos[i3 + 2] += vel[i3 + 2] * dt; let y = pos[i3 + 1] + vel[i3 + 1] * dt;
       if (y > this.ymax[i]) { y = this.ymax[i]; if (vel[i3 + 1] > 0) vel[i3 + 1] = 0; }
       pos[i3 + 1] = y;
+      if (this.wob[i]) { const sw = Math.sin(a * 9.4248 + this.wph[i]), w = sw * this.wob[i] * dt; pos[i3] += w * this.wx; pos[i3 + 2] += w * this.wz; misc[i4 + 2] = sw * 0.3; }   // 좌우 1.5 Hz로 흔들리며 몸도 살짝 기울임
       misc[i4] = this.s0[i] + (this.s1[i] - this.s0[i]) * f; misc[i4 + 2] += this.vrot[i] * dt;
       col[i4 + 3] = this.a0[i] * Math.min(1, a / 0.05) * (1 - f) * (1 - f * 0.4);   // 톡 나타났다가 옅어짐
     }

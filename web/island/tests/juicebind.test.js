@@ -21,6 +21,7 @@ function play(w, steps = 2000) {
     if (i === 700) w.finishAll();
     if (i === 720) w.summon();
     if (i === 900) { const s = spotFor(w, "bench"); if (s) w.placeBuilding("bench", s[0], s[1], 0); }
+    if (i === 1300) { const b = [...w.buildings.values()].find(b => b.defId === "bench"); if (b) w.removeBuilding(b.id); }   // 🧹 철거(buildingRemoved)
     w.update(1 / 30);
   }
   return JSON.stringify(w.serialize(1));
@@ -29,10 +30,10 @@ function play(w, steps = 2000) {
 test("같은 씨앗: 주스(juBind + 큐)를 붙인 월드와 안 붙인 월드의 2000스텝 뒤 저장이 같음", () => {
   const plain = play(World.create(7, seededRandom(5), { wild: true }));
   const w = World.create(7, seededRandom(5), { wild: true }), q = new JuQueue(64), seen = new Map();
-  const off = juBind(w, (key, id, x, z) => { q.push(key, id, x, z, 0); seen.set(key, (seen.get(key) || 0) + 1); });
+  const off = juBind(w, (key, id, x, z, s, h) => { q.push(key, id, x, z, 0, s, h); seen.set(key, (seen.get(key) || 0) + 1); });
   const juiced = play(w);
   assert.equal(juiced, plain, "저장이 같아야 함");
-  assert.ok(seen.get("unitAdded") >= 2 && seen.get("buildingAdded") >= 1 && seen.get("buildingDone") >= 1, `사건을 받음 ${JSON.stringify([...seen])}`);
+  assert.ok(seen.get("unitAdded") >= 2 && seen.get("buildingAdded") >= 1 && seen.get("buildingDone") >= 1 && seen.get("buildingRemoved") >= 1, `사건을 받음 ${JSON.stringify([...seen])}`);
   off(); for (const ev of Object.keys(JU_EVENTS)) assert.equal((w.listeners[ev] || []).length, (World.create(7, seededRandom(5), { wild: true }).listeners[ev] || []).length, `구독 해제 ${ev}`);
 });
 
@@ -52,4 +53,15 @@ test("⏩ ×3 흉내: 한 프레임에 사건이 쏟아져도 큐는 고정 크�
   const w = World.create(7, seededRandom(2), { wild: true }), q = new JuQueue(64), buf = q.buf; juBind(w, (k, id, x, z) => q.push(k, id, x, z, 0));
   for (let i = 0; i < 300; i++) w.emit("buildingDone", { id: `b${i}`, x: i, z: 0 });
   assert.equal(q.size, 64); assert.equal(q.buf, buf); assert.equal(q.dropped, 236);
+});
+
+test("철거 사건: 칸 가운데·큰 변만 큐에(뷰·건물 참조 없음) · 손으로 부른 망치질도 쌓기만", () => {
+  const w = World.create(7, seededRandom(4), { wild: true }), q = new JuQueue(8), got = [];
+  juBind(w, (k, id, x, z, s, h) => { got.push([k, id, x, z, s]); q.push(k, id, x, z, 0, s, h); });
+  w.summon(); const sp = spotFor(w, "house"); assert.ok(sp, "자리"); const r = w.placeBuilding("house", sp[0], sp[1], 0); assert.ok(r.ok, r.reason);   // 건축 갈매미가 있어야 지음
+  const b = r.building, fp = BUILDINGS.house.footprint;
+  w.removeBuilding(b.id);
+  const rm = got.find(g => g[0] === "buildingRemoved"); assert.ok(rm, "철거 사건");
+  assert.equal(rm[1], b.id); assert.equal(rm[2], sp[0] + fp.w / 2); assert.equal(rm[3], sp[1] + fp.d / 2); assert.equal(rm[4], Math.max(fp.w, fp.d));
+  for (const r of q.buf) for (const v of Object.values(r)) assert.ok(v === null || typeof v !== "object", "큐 칸에는 글·숫자만");
 });

@@ -149,7 +149,7 @@ function hookSounds(w) {
   w.on("treeHit", t => sfx.play("chop", { pos: at(t) }));
   w.on("treeFell", e => sfx.play("creak", { pos: at(e.tree), vol: 0.8, rate: 0.8 }));
   w.on("oreHit", o => sfx.play("mine", { pos: at(o), vol: 0.7, rate: 0.75 }));
-  w.on("buildingProgress", b => sfx.play("hammer", { pos: at(b.door), vol: 0.55, rate: 1.1 }));
+  w.on("buildingProgress", b => sfx.play("hammer", { pos: at(b.door), vol: 0.55, rate: juice.on ? 1 + 0.25 * Math.min(1, b.hits / b.need) : 1.1 }));   // 주스: 다 지어 갈수록 망치 음이 오름(1.0 → 1.25)
   w.on("buildingAdded", b => { if (ready) sfx.play("place", { pos: at(b.door) }); if (b.door) w.grid.markDirty(b.door.x, b.door.z); });   // 문 앞 밟힌 땅 색(groundChunks.js)
   w.on("buildingRemoved", b => { if (b.door) w.grid.markDirty(b.door.x, b.door.z); });
   w.on("buildingMoved", ({ b, from }) => { sfx.play("place", { pos: at(b.door) }); for (const d of [b.door, from.door]) w.grid.markDirty(d.x, d.z); for (const [x, z] of [...from.cells, ...b.cells]) w.grid.markDirty(x, z); });   // ↔ 옮기기: 문 앞 밟힌 땅 색 · 건물 밑 땅
@@ -405,8 +405,8 @@ hud.onGift = (u, id) => world.giveGift(u, id);
 hud.onStampBuy = id => { const ok = world.buyStamp(id);   // 산 물건은 보상 카드(stampBuy → rewards)가 크게 보여 줌 · 알림은 지난 알림에만
   if (ok) hud.logNote(stampBuyText(id, ok, josa), "good"); else hud.status(stampBuyText(id, ok, josa)); return ok; };   // 가구·귀한 선물 둘 다(예전엔 가구 표만 찾아 선물을 사면 TypeError)
 // 쓰다듬기는 횟수 제한 없이 짧은 쉬는 시간(bond.js PET_COOL_MS, 실제 시간): 안내 글에도 남은 횟수·초 같은 숫자는 없음(♥ 둘레 동그라미로 보여 줌)
-hud.onPet = u => { const r = world.pet(u); if (r.ok) sfx.chime([880, 1047], 0.06, 0.1);
-  if (r.ok && !r.thanks.length) hud.status(r.bond && r.bondLeft === 0 ? `♥ ${josa(u.name, "을", "를")} 쓰다듬었어요. 오늘 정은 가득 들었어요. 그래도 쓰다듬으면 좋아해요` : `♥ ${josa(u.name, "을", "를")} 쓰다듬었어요`);
+hud.onPet = u => { const r = world.pet(u), j = juice.pet(u, r, !!poke?.sulking(u)); if (r.ok && !j) sfx.chime([880, 1047], 0.06, 0.1);   // 주스: 몸 출렁·하트·pat 진동·나무 종이 「쓰다듬었어요」를 대신함
+  if (r.ok && !r.thanks.length) { if (r.bond && r.bondLeft === 0) hud.status(j ? "♥ 오늘 정은 가득 들었어요. 그래도 쓰다듬으면 좋아해요" : `♥ ${josa(u.name, "을", "를")} 쓰다듬었어요. 오늘 정은 가득 들었어요. 그래도 쓰다듬으면 좋아해요`); else if (!j) hud.status(`♥ ${josa(u.name, "을", "를")} 쓰다듬었어요`); }
   else if (!r.ok) hud.status(r.reason === "cool" ? `${josa(u.name, "은", "는")} 잠깐 쉬는 중이에요. 하트 둘레 동그라미가 다 차면 또 쓰다듬어 줘요` : `지금은 ${josa(u.name, "을", "를")} 쓰다듬을 수 없어요`);
   return r; };
 addEventListener("keydown", e => { if (e.code !== "Space" || e.repeat || e.target?.tagName === "INPUT" || roomView?.isOpen) return; if (tugNow()) e.preventDefault(); });

@@ -53,6 +53,14 @@ export const JU_RECIPES = {
              ring: { r0: 0.15, r1: 0.6, ms: 360, fade: 360, col: "cream", a: 0.7, thick: 0.18 },
              sfx: [["pop", {}], ["twinkle", { at: 80 }]], haptic: ["success", 0], cam: "mid", busy: 1600, keep: true },
   arrive:  { tier: "small", sq: [[[0, 0], [70, 0.08], [150, -0.1, "outBack"]], [240, 0.5]], bursts: [{ kind: "puff", n: [3, 4, 6] }] },
+  pet:     { tier: "hand", sq: [[[0, 0], [100, 0.12, "outQuad"], [240, -0.06]], [200, 0.5]], bursts: [{ kind: "heart", n: [3, 5, 7] }],   // ♥ 쓰다듬기: 몸 출렁 + 부비 기울임 ±6° 2번(500 ms) + 하트
+             wig: { deg: 6, n: 2, ms: 500 }, sfx: [["chime", { family: "wood" }], ["paint", { rate: 1.3, vol: 0.25 }]], haptic: ["pat", 0] },
+  petNo:   { tier: "hand", wig: { deg: 5, n: 2, ms: 300 }, sfx: [["bonk", { vol: 0.6 }]] },                                    // 쉬는 중: 고개 저음 + 작은 bonk(글은 하나만)
+  demolish: { tier: "mid", bursts: [{ kind: "cloud", n: [10, 18, 26], at: "edge" }, { kind: "chip", n: [4, 6, 8] }],         // 🧹 철거: 건물은 바로 떼고 먼지 펑으로 가림(늦게 떼지 않음 — 옮기기·되돌리기가 같은 remove를 지남)
+             ring: { r: "foot", k: 1.25, r0k: 0.6, ms: 420, fade: 420, col: "dust", a: 0.55, thick: 0.2 },
+             sfx: [["crumble", { vol: 1 }], ["creak", { rate: 0.7, vol: 0.5 }], ["thud", { at: 220 }]], haptic: ["thud", 0], shake: 0.15 },
+  unbuild: { tier: "hand", bursts: [{ kind: "puff", n: [2, 3, 4], at: "edge" }], sfx: [["whoosh", {}]] },                    // 기대하지 않은 철거(↶ 되돌리기 등): 작은 whoosh + 먼지 3
+  saw:     { tier: "bg", bursts: [{ kind: "saw", n: [3, 4, 5] }, { kind: "spark", n: [0, 1, 2] }] },                         // 🔨 망치질 톱밥(화면 중심 20 m 안, 초당 4번)
 };
 // 쿵 종류만 「강하게」 흔들기(트라우마 ≤ 0.3)
 const JU_SQ_MAX = 0.22;
@@ -81,12 +89,12 @@ export function juRecipe(key, ctx = {}) {
   return {
     key, tier: r.tier, sq, drop: calm || !r.drop ? null : { ...r.drop }, fall: calm || !r.fall ? null : { ...r.fall }, tilt: calm ? 0 : 1,
     freeze: calm ? 0 : r.freeze || 0, bursts, ring: r.ring ? { ...r.ring, a: (r.ring.a ?? 0.7) * (calm ? 0.8 : 1) } : null,
-    sfx: r.sfx || [], haptic: r.haptic || null, cam, shake, busy: r.busy || 0, combo: !!r.combo, keep: !!r.keep, calm,
+    sfx: r.sfx || [], haptic: r.haptic || null, cam, shake, busy: r.busy || 0, combo: !!r.combo, keep: !!r.keep, calm, wig: calm || !r.wig ? null : { ...r.wig },
   };
 }
 
 /** 초당 예산: limits = { 종류: [횟수, 창 ms] } → (종류, 지금 ms) => 통과 여부. 표에 없는 종류는 늘 통과. 할당 없음(종류마다 시각 링) */
-export const JU_RATES = { dust: [6, 1000], chip: [4, 1000], plink: [10, 1000], heart: [2, 1000], star: [3, 1000], punch: [1, 1500], vignette: [1, 2000], haptic: [8, 1000] };
+export const JU_RATES = { dust: [6, 1000], chip: [4, 1000], saw: [4, 1000], plink: [10, 1000], heart: [2, 1000], star: [3, 1000], punch: [1, 1500], vignette: [1, 2000], haptic: [8, 1000] };
 export function juRate(limits = JU_RATES) {
   const st = {}; for (const [k, [n, ms]] of Object.entries(limits)) st[k] = { n: Math.max(1, n), ms, t: new Float64Array(Math.max(1, n)).fill(-1e15), i: 0 };
   return (kind, now) => { const s = st[kind]; if (!s) return true; if (now - s.t[s.i] < s.ms) return false; s.t[s.i] = now; s.i = (s.i + 1) % s.n; return true; };
@@ -112,12 +120,12 @@ export class JuSlots {
   free(i) { if (this.live[i]) { this.live[i] = 0; this.alive--; } }
   clear() { this.live.fill(0); this.alive = 0; this.next = 0; }
 }
-/** 사건 링 큐: 미리 만든 칸에 { key, id, x, z, t }만. 넘치면 가장 오래된 것을 버림(dropped). shift()가 돌려준 칸은 다음 push 전까지만 씀 */
+/** 사건 링 큐: 미리 만든 칸에 { key, id, x, z, s, h, t }만(s·h: 크기 — 철거한 건물의 큰 변 칸 수·높이 m). 넘치면 가장 오래된 것을 버림(dropped). shift()가 돌려준 칸은 다음 push 전까지만 씀 */
 export class JuQueue {
-  constructor(cap = 64) { this.cap = cap; this.buf = Array.from({ length: cap }, () => ({ key: "", id: null, x: 0, z: 0, t: 0 })); this.head = 0; this.size = 0; this.dropped = 0; }
-  push(key, id, x, z, t) {
+  constructor(cap = 64) { this.cap = cap; this.buf = Array.from({ length: cap }, () => ({ key: "", id: null, x: 0, z: 0, s: 0, h: 0, t: 0 })); this.head = 0; this.size = 0; this.dropped = 0; }
+  push(key, id, x, z, t, s = 0, h = 0) {
     if (this.size === this.cap) { this.head = (this.head + 1) % this.cap; this.size--; this.dropped++; }
-    const r = this.buf[(this.head + this.size) % this.cap]; r.key = key; r.id = id; r.x = +x || 0; r.z = +z || 0; r.t = t; this.size++; return r;
+    const r = this.buf[(this.head + this.size) % this.cap]; r.key = key; r.id = id; r.x = +x || 0; r.z = +z || 0; r.s = +s || 0; r.h = +h || 0; r.t = t; this.size++; return r;
   }
   shift() { if (!this.size) return null; const r = this.buf[this.head]; this.head = (this.head + 1) % this.cap; this.size--; return r; }
   clear() { this.head = 0; this.size = 0; }
@@ -128,13 +136,22 @@ export const JU_EVENTS = {
   buildingAdded: b => [b.id, b.x, b.z],
   buildingMoved: e => [e.b.id, e.b.x, e.b.z],
   buildingDone: b => [b.id, b.x, b.z],
+  buildingRemoved: b => juCellsBox(b),                                             // 철거(뷰는 이미 떼어짐): 칸 가운데(격자)와 큰 변 칸 수
+  buildingProgress: b => [b.id, b.door?.x ?? b.x, b.door?.z ?? b.z],               // 망치질: 문 칸
   unitAdded: u => [u.unitId, u.x, u.z],
 };
-/** push(key, id, x, z). 돌려줌: 구독 해제 함수 */
+/** 건물 칸들의 가운데(격자 좌표)와 큰 변 칸 수 → [id, x, z, s]. 칸이 없으면 앵커 한 칸 */
+export function juCellsBox(b) {
+  const c = b.cells; if (!c?.length) return [b.id, (+b.x || 0) + 0.5, (+b.z || 0) + 0.5, 1];
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const p of c) { const x = p[0] ?? p.x, z = p[1] ?? p.z; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+  return [b.id, (x0 + x1 + 1) / 2, (z0 + z1 + 1) / 2, Math.max(x1 - x0, z1 - z0) + 1];
+}
+/** push(key, id, x, z, s, h). 돌려줌: 구독 해제 함수 */
 export function juBind(world, push, events = JU_EVENTS) {
   const fns = [];
   for (const [ev, pick] of Object.entries(events)) {
-    const fn = a => { try { const p = pick(a); push(ev, p[0], p[1], p[2]); } catch (e) { try { console.warn("주스 사건 처리 실패(계속 진행):", ev, e?.message || e); } catch { /* 무시 */ } } };
+    const fn = a => { try { const p = pick(a); push(ev, p[0], p[1], p[2], p[3], p[4]); } catch (e) { try { console.warn("주스 사건 처리 실패(계속 진행):", ev, e?.message || e); } catch { /* 무시 */ } } };
     world.on(ev, fn); fns.push([ev, fn]);
   }
   return () => { for (const [ev, fn] of fns) { const L = world.listeners?.[ev]; if (L) { const i = L.indexOf(fn); if (i >= 0) L.splice(i, 1); } } };

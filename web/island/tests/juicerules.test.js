@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { JU_LEVEL, JU_TIER, JU_PAL, JU_RECIPES, JU_RATES, juLevelOf, juRecipe, juCam, juRate, juCombo, juRamp, JU_SCALE, juFatigue, JuSlots, JuQueue } from "../src/ui/juiceRules.js";
+import { JU_LEVEL, JU_TIER, JU_PAL, JU_RECIPES, JU_RATES, JU_EVENTS, juLevelOf, juRecipe, juCam, juRate, juCombo, juRamp, JU_SCALE, juFatigue, JuSlots, JuQueue, juCellsBox } from "../src/ui/juiceRules.js";
 import { juCurveAt } from "../src/ui/juiceEase.js";
 import { JU_HAPTIC, juHapticPattern, juMakeHaptics as makeHaptics } from "../src/ui/haptics.js";
 import { juVoicePick } from "../src/audio/sfx.js";
@@ -127,3 +127,18 @@ test("정적 검사: 주스 파일은 월드 난수·emit·몸짓 값을 안 쓰
   assert.equal((main.match(/world\.on\("/g) || []).length, 43, "main.js world.on( 수(newsalerts 시험이 긁음) — 주스 구독은 주스 파일 안에서");
   assert.ok(!/world\.on\("[^"]+",[^\n]*juice\./.test(main), "main.js world.on 안에서 주스를 부르지 않음");
 });
+
+test("철거·망치질 사건: 칸 상자(가운데·큰 변), 문 칸 · 쓰다듬기·철거 처방(하트·먼지 구름·고개 저음)", () => {
+  assert.deepEqual(juCellsBox({ id: "b", cells: [[10, 20], [11, 20], [12, 20], [10, 21], [11, 21], [12, 21]] }), ["b", 11.5, 21, 3]);
+  assert.deepEqual(juCellsBox({ id: "c", x: 4, z: 6 }), ["c", 4.5, 6.5, 1], "칸이 없으면 앵커 한 칸");
+  assert.deepEqual(JU_EVENTS.buildingProgress({ id: "p", x: 1, z: 2, door: { x: 3, z: 4 } }), ["p", 3, 4]);
+  for (const ev of ["buildingAdded", "buildingMoved", "buildingDone", "buildingRemoved", "buildingProgress", "unitAdded"]) assert.ok(JU_EVENTS[ev], ev);
+  const pet = juRecipe("pet", { level: 1, tier: "medium" }); assert.equal(pet.bursts[0].kind, "heart"); assert.equal(pet.bursts[0].n, 5); assert.ok(pet.wig.deg === 6 && pet.wig.n === 2);
+  assert.equal(juRecipe("pet", { level: 1, calm: true, tier: "medium" }).wig, null, "움직임 줄이기: 기울임 없음");
+  assert.equal(juRecipe("petNo", { level: 1, calm: true, tier: "medium" }).wig, null);
+  const d = juRecipe("demolish", { level: 1, tier: "medium" }); assert.deepEqual(d.bursts.map(b => [b.kind, b.n]), [["cloud", 18], ["chip", 6]]); assert.equal(d.cam, null, "철거는 카메라 안 씀"); assert.equal(d.shake, 0);
+  assert.ok(juRecipe("demolish", { level: 1.5, tier: "high" }).shake > 0, "강하게만 흔들기");
+  assert.deepEqual(juRecipe("saw", { level: 1, tier: "low" }).bursts.map(b => b.kind), ["saw"], "낮음은 불꽃 없음");
+  const q = new JuQueue(2); const r = q.push("buildingRemoved", "b", 1.5, 2, 9, 3, 2.4); assert.deepEqual([r.s, r.h, r.t], [3, 2.4, 9]); q.push("x", 1, 0, 0, 0); assert.equal(q.shift().s, 3);
+});
+

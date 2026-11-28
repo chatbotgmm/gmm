@@ -7,7 +7,7 @@
 //  · 카메라: preRender에서 camera.zoom만 잠깐 바꾸고 postRender에서 되돌림(「강하게」 흔들기만 setViewOffset + #overlay 같은 px)
 //  · 쉬면 비용 0: 살아 있는 파편·연출이 없으면 풀은 숨기고 update는 몇 줄만 봄
 import * as THREE from "three";
-import { JU_LEVEL, JU_RECIPES, juRecipe, juCam, juRate, juCombo, juRamp, juFatigue, JuQueue, juBind, juTierOf } from "../ui/juiceRules.js";
+import { JU_LEVEL, JU_RECIPES, JU_EVENTS, juRecipe, juCam, juRate, juCombo, juRamp, juFatigue, JuQueue, juBind, juTierOf, juCellsBox } from "../ui/juiceRules.js";
 import { juCurveAt, juSquash, JU_EASE } from "../ui/juiceEase.js";
 import { juHaptic } from "../ui/haptics.js";
 import { JuPoints, JuRings, juAtlas, juColor } from "./juiceBurst.js";
@@ -19,6 +19,7 @@ import { POKE_COMBO_GAP } from "../units/poke.js";
 const JU_POKE_NOTES = { poke: [784, 988], sleep: [392, 330], sulk: [440, 370], sulkStart: [523, 440, 370], zoom: [659, 880, 1175] };   // main.js POKE_SFX와 같은 음(나무 소리 + 오음 음계로 오름)
 const JU_HELD_TIPS = 3, JU_HELD_KEY = "galmaemiman-juice-held";             // 「들었어요」 안내는 처음 3번만(이 기기에만 셈, 저장에는 안 넣음)
 const JU_DEG = Math.PI / 180;
+const JU_EVENTS_H = { ...JU_EVENTS, buildingRemoved: b => { const r = juCellsBox(b); r.push(BUILDINGS[b.defId]?.height ?? 2); return r; } };   // 철거: 칸 가운데·큰 변 + 높이(먼지 구름을 건물 부피만큼)
 const _juV = new THREE.Vector3(), _juS = new THREE.Sphere(), _juF = new THREE.Frustum(), _juM = new THREE.Matrix4(), _juQ = new THREE.Quaternion(), _juA = new THREE.Vector3(), _juP = new THREE.Vector3(), _juSc = new THREE.Vector3(), _juSq = { sy: 1, sxz: 1 };
 
 /** 알 모양(아래가 원점, 높이 0.42 m — 기본 시점 30 m에서도 보이게): 위로 갈수록 살짝 좁은 구 */
@@ -36,7 +37,7 @@ function juEggTex() {
 export class Juice {
   constructor({ scene, camera, renderer, sfx, quality, overlay }) {
     Object.assign(this, { scene, camera, renderer, sfx, quality, overlay }); this.shadows = quality;   // shadows: 그림자 지도 다시 그리기(kickShadow) — 시험이 quality를 바꿔 끼워도 그대로
-    this.q = new JuQueue(64); this.rate = juRate(); this.combo = juCombo(POKE_COMBO_GAP * 1000, 7); this.fatigue = juFatigue();
+    this.q = new JuQueue(64); this.rate = juRate(); this.combo = juCombo(POKE_COMBO_GAP * 1000, 7); this.fatigue = juFatigue(); this.petCombo = juCombo(3000, 7);
     this.level = 1; this.calm = false; this.levelKey = ""; this.mode = ""; this.R = {};
     this.units = new Map(); this.blds = new Map(); this.later = []; this.eggs = []; this.expects = [];
     this.busyUntil = 0; this.animating = false; this.last = 0; this.t = 0; this.now = 0; this.timeScale = 1; this.pPress = null; this.pHeld = null; this.charge = -1;
@@ -59,13 +60,14 @@ export class Juice {
     this.clearAll(); this.syncLevel(true);
     this.ensureEgg(); root.add(this.points.obj, this.rings.obj, this.eggMesh);
     for (const o of [this.points.obj, this.rings.obj, this.eggMesh]) this.precompile(o);   // 처음 쓰는 순간 셰이더를 만드느라 멈칫하지 않게(알 흔들림이 한 프레임에 지나가던 것)
-    this.unbind = juBind(world, (key, id, x, z) => this.push(key, id, x, z));
+    this.unbind = juBind(world, (key, id, x, z, s, h) => this.push(key, id, x, z, s, h), JU_EVENTS_H);
     refs.lifeViews.muted = i => !!refs.unitViews.views[i]?.juHidden;               // 알 단계: 말풍선 숨김(이름표는 nameTags가 v.juHidden을 봄)
   }
   /** 리스너 → 큐(쌓기만). 소환 기대는 그 자리에서 맞춤(소환 사건은 소환 단추를 누른 그 호출 안에서 바로 오므로) */
-  push(key, id, x, z) {
+  push(key, id, x, z, s = 0, h = 0) {
     if (key === "unitAdded" && this.take("summon")) key = "egg";
-    this.q.push(key, id, x, z, this.t);
+    else if (key === "buildingRemoved") key = this.take("demolish", id) ? "demolish" : "unbuild";   // 🧹로 철거한 것만 무너지는 소리(↶ 되돌리기·↔ 옮기기는 아님 — 옮기기는 buildingRemoved를 안 냄)
+    this.q.push(key, id, x, z, this.t, s, h);
   }
   /** 다음 사건을 「플레이어가 한 일」로 기대(소환 → 알 깨기). id가 있으면 그 물체만, ms 안에만 */
   expect(kind, id = null, ms = 10000) { const now = this.t; this.expects = this.expects.filter(e => e.until > now); this.expects.push({ kind, id, until: now + ms }); }
@@ -76,12 +78,12 @@ export class Juice {
   quiet(kind) {
     if (!this.on) return false;
     if (kind === "held") { if (this.heldTips >= JU_HELD_TIPS) return true; this.heldTips++; try { localStorage.setItem(JU_HELD_KEY, String(this.heldTips)); } catch { /* 무시 */ } return false; }
-    return kind === "follow" || kind === "moved" || kind === "summon" || kind === "build";
+    return kind === "follow" || kind === "moved" || kind === "summon" || kind === "build" || kind === "demolish" || kind === "pet";
   }
   ui() { return this.refs?.ui?.() || {}; }
   hook() {
     const { unitControl: uc, tools } = this.ui(); if (!uc || !tools) return;
-    uc.quiet = k => this.quiet(k); tools.quiet = k => this.quiet(k); this.hooked = true;
+    uc.quiet = k => this.quiet(k); tools.quiet = k => this.quiet(k); tools.juExpect = (k, id) => this.expect(k, id, 3000); this.hooked = true;   // juExpect: 🧹 철거 확인(tools.askDemolish)
   }
 
   // ---------------------------------------------------------------- 세기·화질
@@ -128,7 +130,7 @@ export class Juice {
     if (!this.on || !this.world || !this.refs?.ready?.()) { this.q.clear(); return; }
     if (!this.hooked) this.hook();
     this.camera.updateMatrixWorld(); _juM.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse); _juF.setFromProjectionMatrix(_juM);
-    this.domino = 0; let r; while ((r = this.q.shift())) this.event(r.key, r.id, now - r.t);
+    this.domino = 0; let r; while ((r = this.q.shift())) this.event(r, now - r.t);
     this.pollInput(now, dt);
     if (this.later.length) for (let i = 0; i < this.later.length; i++) { const l = this.later[i]; if (l.at <= now) { this.later.splice(i--, 1); try { l.fn(); } catch (e) { console.warn("주스 연출 실패(계속 진행):", e?.message || e); } } }
     if (this.eggs.length) this.stepEggs(now);
@@ -139,6 +141,7 @@ export class Juice {
       u.uScale.value = this.renderer.domElement.height / (2 * Math.tan(this.camera.fov * JU_DEG / 2)) / Math.max(1e-3, this.camera.zoom);
       u.uMinPx.value = 6 * pr; u.uMaxPx.value = this.T.px * pr;                     // 화면 6 px 이상 · 화질 상한 이하(폰 1.5~2배 화면에서도)
       if (fog) { u.uFogNear.value = fog.near; u.uFogFar.value = fog.far; }
+      if (this.points.slots.alive) { const e = this.camera.matrixWorld.elements, l = Math.hypot(e[0], e[2]) || 1; this.points.wx = e[0] / l; this.points.wz = e[2] / l; }   // 화면 오른쪽(땅 위)
       this.points.update(dt); this.rings.update(dt);
     }
   }
@@ -165,10 +168,13 @@ export class Juice {
   doShake(tr) { if (tr > 0) this.shake = { t0: this.now, tr }; }
 
   // ---------------------------------------------------------------- 사건
-  event(key, id, age) {
+  event(r, age) {
+    const key = r.key, id = r.id;
     if (key === "buildingAdded") this.onPlace(id, false, age);
     else if (key === "buildingMoved") this.onPlace(id, true, age);
     else if (key === "buildingDone") this.onDone(id);
+    else if (key === "buildingProgress") this.onHammer(id);
+    else if (key === "demolish" || key === "unbuild") this.onRemove(key, r.x, r.z, r.s, r.h);
     else if (key === "egg") this.onEgg(id, true);
     else if (key === "unitAdded") this.onArrive(id);
   }
@@ -177,7 +183,7 @@ export class Juice {
   ust(u) {
     let st = this.units.get(u.unitId);
     if (!st) this.units.set(u.unitId, st = { u, v: null, sq: null, sqT0: 0, sqK: 1, loopA: 0, dyFrom: 0, dyT0: 0, dyMs: 0, tilt: 0, tiltV: 0, tiltT: 0, trem: 0,
-      held: false, lastY: 0, lastX: 0, lastZ: 0, vx: 0, vz: 0, ox: 0, oz: 0, rx: 0, rz: 0, hidden: false, rev: 0, freeze: 0, landAt: 0, landed: null, fail: 0, blob0: 0, touched: false });
+      held: false, lastY: 0, lastX: 0, lastZ: 0, vx: 0, vz: 0, ox: 0, oz: 0, rx: 0, rz: 0, hidden: false, rev: 0, freeze: 0, landAt: 0, landed: null, fail: 0, blob0: 0, touched: false, wig: null });
     st.u = u; return st;
   }
   bst(id, v) {
@@ -239,6 +245,65 @@ export class Juice {
     }
     this.sound("twinkle", { pos: { x: hp.x, z: hp.z }, vol: 0.9 * (0.5 + 0.5 * k), rate: 2 ** ((Math.random() * 30 - 15) / 1200), rateVar: 0 });
     if (player && !merged) { this.doPunch(this.camPct("done", true)); this.haptic("success", { k }); }
+  }
+
+  // ---- 7 🧹 철거: 건물은 바로 떼고(views.remove 그대로), 그 자리에 발자국만 한 먼지 구름으로 가림 · 무너지는 소리는 🧹 확인(expect)일 때만, 아니면 작은 whoosh + 먼지 3
+  onRemove(kind, gx, gz, size, h) {
+    const x = toWorldX(gx), z = toWorldZ(gz), sh = this.world.standHeight(gx, gz), y = Number.isFinite(sh) ? Math.max(sh, -0.18) : 0, foot = Math.max(1, size) / 2, ht = Math.max(1, h || 2);
+    const seen = this.seen(x, y + ht / 2, z, foot + ht / 2);
+    if (kind === "unbuild") {
+      const rec = this.R.unbuild; this.sound("whoosh", { pos: { x, z }, vol: 1 }); this.shadows?.kickShadow?.();
+      if (seen && rec && this.rate("dust", this.now)) for (const bu of rec.bursts) this.points.burst(bu.kind, this.count(bu.n), x, y, z, { edge: { w: size, d: size, rot: 0 }, calm: this.calm });
+      return;
+    }
+    this.shadows?.kickShadow?.();                                                   // 그림자 지도도 지금 다시(사라진 건물 그림자가 남지 않게)
+    const rec = this.R.demolish, k = this.fatigue("demolish", this.now); if (!rec) return;
+    this.sound("crumble", { pos: { x, z }, vol: 0.6 + 0.4 * k }); this.sound("creak", { pos: { x, z }, vol: 0.5 * (0.6 + 0.4 * k), rate: 0.7 });
+    this.later_(220, () => this.sound("thud", { pos: { x, z }, vol: 0.6 + 0.4 * k, rateVar: 0.06 }));
+    this.haptic("thud", { hand: true, k }); this.doShake(rec.shake);
+    if (!seen) return;
+    if (rec.ring) this.ring(x, y + 0.03, z, foot * rec.ring.r0k, foot * rec.ring.k + 0.3, rec.ring.ms, rec.ring.fade, rec.ring.col, rec.ring.a, rec.ring.thick);
+    for (const bu of rec.bursts) {
+      const n = this.count(bu.n, k);
+      if (bu.kind === "cloud") {                                                     // 60 %는 건물이 서 있던 부피 안에서(사라지는 프레임을 가림), 나머지는 발자국 둘레 땅에서
+        const inner = Math.ceil(n * 0.6); this.points.burst("cloud", inner, x, y, z, { rad: foot * 0.6, vol: ht * 0.7, calm: this.calm });
+        this.points.burst("cloud", n - inner, x, y, z, { edge: { w: size, d: size, rot: 0 }, calm: this.calm });
+      } else this.points.burst(bu.kind, n, x, y + 0.2, z, { rad: foot * 0.7, calm: this.calm });
+    }
+  }
+
+  // ---- 10 🔨 망치질: 톱밥 + 작은 불꽃(배경 단계 — 화면 중심 20 m 안·화면 안·초당 4번, ⏩ ×2·×3이면 소리만). 망치 음 오르기는 main.js hookSounds가
+  onHammer(id) {
+    if ((this.ui().hud?.edition?.speed || 1) > 1) return;
+    const b = this.world.buildings.get(id), v = this.refs.buildingViews.views.get(id), rec = this.R.saw; if (!b || !v || v.home || !rec || !b.door) return;
+    const hp = v.holder.position, dx = toWorldX(b.door.x + 0.5), dz = toWorldZ(b.door.z + 0.5), x = dx + (hp.x - dx) * 0.35, z = dz + (hp.z - dz) * 0.35, y = (this.blds.get(id)?.baseY ?? hp.y) + 0.45;   // 문에서 건물 쪽으로 조금(망치가 닿는 벽)
+    const tg = this.sfx?.listener?.target; if (tg && Math.hypot(x - tg.x, z - tg.z) > 20) return;
+    if (!this.seen(x, y, z, 0.6) || !this.rate("saw", this.now)) return;
+    for (const bu of rec.bursts) this.points.burst(bu.kind, this.count(bu.n), x, y, z, { rad: 0.25, ymax: y + 1.2, calm: this.calm });
+  }
+
+  // ---- 6 ♥ 쓰다듬기(main.js hud.onPet이 부름): 몸 출렁 + 부비 기울임 + 하트 + pat 진동 + 나무 종(3초 안에 이어 쓰다듬으면 오음 음계로) + 천 소리.
+  //      쉬는 중이면 고개 저음 + 작은 bonk(글은 하나만). 삐친 중이면 등 돌린 그대로(기울임 없음) 하트 2개. 소리를 냈으면 true
+  pet(u, r, sulk = false) {
+    if (!this.on || !u || !r || !this.world?.units.includes(u)) return false;
+    const st = this.ust(u), now = this.t, x = toWorldX(u.x), z = toWorldZ(u.z);
+    if (!r.ok) {
+      if (r.reason !== "cool") return false;
+      const rec = this.R.petNo; if (rec?.wig) st.wig = { t0: now, ms: rec.wig.ms, amp: rec.wig.deg * JU_DEG, n: rec.wig.n };
+      this.sound("bonk", { pos: { x, z }, vol: 0.6 }); return true;
+    }
+    const rec = this.R.pet, k = this.fatigue("pet", now), n = this.petCombo("pet", now), h = Math.max(0.6, u.height ?? 0.8 * (u.scale || 1));
+    this.playSq(st, rec, now);
+    if (rec.wig && !sulk) st.wig = { t0: now + 60, ms: rec.wig.ms, amp: rec.wig.deg * JU_DEG, n: rec.wig.n };
+    if (this.rate("heart", now)) {                                                 // 하트는 머리 양옆에서(가운데는 이름표·말풍선 자리라 가려짐) 번갈아 떠오름
+      const e = this.camera.matrixWorld.elements, l = Math.hypot(e[0], e[2]) || 1, rx = e[0] / l, rz = e[2] / l, w = 0.3 + 0.12 * Math.sqrt(u.scale || 1);
+      for (const bu of rec.bursts) { const n = sulk ? Math.min(2, bu.n) : this.count(bu.n, k); for (let j = 0; j < n; j++) { const sd = (j % 2 ? 1 : -1) * (w + 0.06 * (j >> 1));
+        this.points.burst(bu.kind, 1, x + rx * sd, u.y + h * (0.7 + 0.08 * (j >> 1)), z + rz * sd, { rad: 0.05, ymax: u.y + h * 1.55, calm: this.calm }); } }
+    }
+    try { this.sfx?.chime([880, 1047].map(f => f * juRamp(n)), 0.06, 0.1 * (0.6 + 0.4 * k), { family: "wood", cents: 15, pri: 2 }); } catch { /* 무시 */ }
+    this.sound("paint", { pos: { x, z }, vol: 0.25, rate: 1.3 });
+    this.haptic("pat", { hand: true, k });
+    return true;
   }
 
   // ---- 5 🥚 소환: 알 흔들림 2번(450 ms) → 1.15배 → 깨짐(껍데기·별·pop) → 갈매미 0 → 1 스프링 + 펀치 · 시트가 열려 있으면 닫힐 때까지(최대 10초)
@@ -425,6 +490,7 @@ export class Juice {
     if (st.trem >= 120 && !st.held && this.pPress && (this.pPress.unit === u || this.pPress.near === u) && !this.calm) {   // 길게 누르는 동안 몸 떨림 ±1.5° → ±3°(14 Hz)
       const f = Math.min(1, (st.trem - 120) / (LONG_MS - 120)); tilt += (1.5 + 1.5 * JU_EASE.outQuad(f)) * JU_DEG * Math.sin(2 * Math.PI * 14 * now / 1000); active = true;
     } else st.trem = 0;
+    if (st.wig) { const f = (now - st.wig.t0) / st.wig.ms; if (f >= 1) st.wig = null; else if (f >= 0) { tilt += st.wig.amp * Math.sin(2 * Math.PI * st.wig.n * f) * (1 - f); active = true; } else active = true; }   // 부비부비·고개 저음(옆으로 흔들기, 끝으로 갈수록 작게)
     if (Math.abs(st.tilt) > 1e-4 || Math.abs(st.tiltV) > 1e-3) active = true;
     // 화면 떨어짐(놓은 뒤): 높이는 중력처럼(inQuad), 옆으로 어긋난 만큼은 빨리 맞춤(outQuad)
     let dy = 0, ox = st.held ? st.ox : 0, oz = st.held ? st.oz : 0;
