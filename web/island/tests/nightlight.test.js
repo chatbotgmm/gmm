@@ -15,6 +15,7 @@ import { POWER_RANGE } from "../src/world/power.js";
 import { UnitState as US } from "../src/data/types.js";
 import * as J from "../src/world/jobs.js";
 import { AUTO_CAP_DAY } from "../src/world/evolve.js";
+import { gullDetailHtml } from "../src/ui/gullView.js";
 
 /** 넓은 섬(은행 · 빈 집 b2 · 기본 갈매미 u1) + 풍차(94,98) — 모두 다 지은 채 */
 function town({ mill = true } = {}) {
@@ -238,7 +239,7 @@ test("밤 나들이: 전기 들어온 카페(7~24시)·불 켜진 벤치·불빛
   run(s.w, 20, 0.1); assert.notEqual(s.u.activity, "nightOut", "자는 갈매미는 안 감");
 });
 
-test("「🌙 밤길」 한 줄과 말풍선 글: 배운 만큼만 · 야행성은 괜찮다고 · 배운 게 적으면 빈 글 · 괄호·가운뎃점 없음", () => {
+test("갈매폰 「🌙 밤길」 한 줄: 배운 만큼만 · 야행성은 괜찮다고 · 배운 게 적으면 줄 없음 · 괄호·가운뎃점 없음", () => {
   assert.equal(NL.lightLineOf({ name: "기본", lightLove: 0.05 }), "", "배운 게 적으면 줄 없음(반야행 기본을 드러내지 않음)");
   assert.equal(NL.lightLineOf({ name: "기본", disp: "night", lightLove: 0 }), "");
   assert.match(NL.lightLineOf({ name: "기본", lightLove: 0.3 }), /불빛 쪽으로/);
@@ -246,6 +247,9 @@ test("「🌙 밤길」 한 줄과 말풍선 글: 배운 만큼만 · 야행성�
   assert.equal(NL.lightLineOf({ name: "그림자", form: "그림자" }), "어두워도 괜찮아요");
   const all = [...Object.values(NL.FEAR_SAY).flat(), ...NL.CALM_SAY, NL.LEARN_SAY, ...Object.values(NL.NIGHT_SAY), NL.lightLineOf({ lightLove: 0.3 }), NL.lightLineOf({ lightLove: 0.9 }), NL.lightLineOf({ form: "불씨" })];
   for (const t of all) assert.ok(!/[()\[\]（）·]/.test(t), t);
+  const { w, u } = town(); u.lightLove = 0.7;
+  assert.match(gullDetailHtml(u, w), /🌙 밤길<\/td><td>밤엔 불빛 곁을 따라 다녀요/);
+  u.lightLove = 0; assert.ok(!/🌙 밤길/.test(gullDetailHtml(u, w)), "배운 게 없으면 줄이 없음");
 });
 
 test("코드가 주석에 묻히지 않음(nightLight.js · pathfinding.js)", () => {
