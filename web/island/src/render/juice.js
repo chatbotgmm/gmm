@@ -39,7 +39,7 @@ function juEggTex() {
 export class Juice {
   constructor({ scene, camera, renderer, sfx, quality, overlay }) {
     Object.assign(this, { scene, camera, renderer, sfx, quality, overlay }); this.shadows = quality;   // shadows: 그림자 지도 다시 그리기(kickShadow) — 시험이 quality를 바꿔 끼워도 그대로
-    this.q = new JuQueue(64); this.rate = juRate(); this.combo = juCombo(POKE_COMBO_GAP * 1000, 7); this.fatigue = juFatigue(); this.petCombo = juCombo(3000, 7); this.coinCombo = juCombo(1200, 7);
+    this.q = new JuQueue(64); this.rate = juRate(); this.combo = juCombo(POKE_COMBO_GAP * 1000, 7); this.fatigue = juFatigue(); this.petCombo = juCombo(3000, 7); this.coinRuns = juCombo(1200, 2);
     this.level = 1; this.calm = false; this.levelKey = ""; this.mode = ""; this.R = {};
     this.units = new Map(); this.blds = new Map(); this.later = []; this.eggs = []; this.expects = [];
     this.busyUntil = 0; this.animating = false; this.last = 0; this.t = 0; this.now = 0; this.timeScale = 1; this.pPress = null; this.pHeld = null; this.charge = -1;
@@ -106,6 +106,7 @@ export class Juice {
   precompile(o) { if (!o || !this.renderer?.compile) return; const vis = o.visible; try { o.visible = true; this.renderer.compile(o, this.camera, this.scene); } catch { /* 다음에 그릴 때 만듦 */ } o.visible = vis; }
   ensureEgg() {
     if (this.eggMesh) return; const m = new THREE.MeshLambertMaterial({ color: 0xffffff, map: juEggTex() }); m.userData.noToon = true;
+    m.emissive.set(0xfff3d6); m.emissiveIntensity = 0.28;   // 건물 그늘에서도 회색 돌이 아니라 따뜻한 알로 읽히게(살짝 스스로 빛남)
     const M = this.eggMesh = new THREE.InstancedMesh(juEggGeo(), m, 3); M.frustumCulled = false; M.name = "juiceEgg"; M.visible = false; M.count = 0; M.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   }
   setQuality(mode) {
@@ -149,11 +150,11 @@ export class Juice {
     }
   }
   later_(ms, fn) { if (this.later.length > 64) this.later.shift(); this.later.push({ at: this.t + ms, fn }); }
-  /** 카메라 금지 조건까지 본 펀치 %(없으면 null) */
-  camPct(key, onScreen = true) {
+  /** 카메라 금지 조건까지 본 펀치 %(없으면 null). ownFollow: 주스가 데려간 따라가기(소환 알)는 「따라가는 중 반」에서 뺌 */
+  camPct(key, onScreen = true, ownFollow = false) {
     const { unitControl: uc, tools } = this.ui(), q = this.quality;
     if (q && q.ema > 25) return null;                                              // 느린 기기: 펀치 끔
-    return juCam(JU_RECIPES[key]?.cam, { level: this.level, calm: this.calm, tier: this.mode, onScreen, following: !!uc?.follow,
+    return juCam(JU_RECIPES[key]?.cam, { level: this.level, calm: this.calm, tier: this.mode, onScreen, following: !!uc?.follow && !ownFollow,
       touching: this.down.size > 0 || !!uc?.press || !!uc?.held, buildMode: !!tools && tools.mode !== "view", room: document.body.classList.contains("inroom") });
   }
   /** 파편 수: 처방 × 피로 × 느린 기기 반 */
@@ -168,7 +169,12 @@ export class Juice {
   sound(name, opts) { try { this.sfx?.play(name, opts); } catch { /* 소리 실패는 무시 */ } }
   haptic(kind, opt) { juHaptic(kind, opt); }
   doPunch(pct) { if (!pct || !this.rate("punch", this.now)) return; this.punch = { t0: this.now, pct }; }
-  doShake(tr) { if (tr > 0) this.shake = { t0: this.now, tr }; }
+  /** 「강하게」 흔들기: 처방이 미리 풀린 값이라 손가락·건설 모드·방 안은 여기서 다시 봄(카메라 금지 조건 — 짓기 확정·🧹 철거는 건설 모드라 흔들지 않음) */
+  doShake(tr) {
+    if (!(tr > 0)) return; const { unitControl: uc, tools } = this.ui();
+    if (this.down.size > 0 || uc?.press || uc?.held || (tools && tools.mode !== "view") || document.body.classList.contains("inroom")) return;
+    this.shake = { t0: this.now, tr };
+  }
 
   // ---------------------------------------------------------------- 사건
   event(r, age) {
@@ -311,13 +317,13 @@ export class Juice {
   }
 
   // ---- 8 🪙 동전 연속(rewardView.flyNumber가 부름): +N은 그 자리에서 톡 커졌다 작아지고, 동전 k개(금액 1~7개, DOM 풀)가 45 ms씩 엇갈려 520 ms 곡선으로 금고 칩에.
-  //      닿을 때마다 plink(오음 음계, 1.2초 안 다음 +N은 이어서) + 칩 톡(1.12 → 1) + onHit(i, k)로 숫자를 n/k씩. 마지막은 tap 진동(손이 닿은 지 2초 안일 때만).
+  //      닿을 때마다 plink(오음 음계로 한 칸씩, 1.2초 안 다음 +N은 한두 칸 높게 시작) + 칩 톡(1.12 → 1) + onHit(i, k)로 숫자를 n/k씩. 마지막은 tap 진동(손이 닿은 지 2초 안일 때만).
   //      끄기·움직임 줄이기·풀이 모자라면 false(부른 쪽이 예전대로 — 움직임 줄이기는 숫자만)
   coins(numEl, toEl, amount, onHit) {
     if (!this.on || this.calm || !toEl || !numEl?.animate || typeof document === "undefined") return false;
     const fx = this.ensureFx(), free = this.coinEls.filter(c => !c.busy); let k = Math.min(free.length, juCoinCount(amount, { tier: this.mode, level: this.level }));
     if (!(k > 0)) return false;
-    const nr = numEl.getBoundingClientRect(), tr = toEl.getBoundingClientRect(), now = this.t, vol = this.fatigue("coin", now);
+    const nr = numEl.getBoundingClientRect(), tr = toEl.getBoundingClientRect(), now = this.t, vol = this.fatigue("coin", now), run = this.coinRuns("coin", now);   // run: 1.2초 안에 이어진 +N이면 한두 칸 높게 시작(잇달아 들어와도 꼭대기 음에 머물지 않음)
     const fx0 = nr.left + nr.width / 2, fy0 = nr.top + nr.height * 0.4, tx = tr.left + tr.width / 2, ty = tr.top + tr.height / 2, LAUNCH = 620, GAP = 45, MS = 520;
     numEl.animate([{ transform: "translate(0, 24px) scale(.4)", opacity: 0 }, { transform: "scale(1.2)", opacity: 1, offset: 0.15 }, { transform: "scale(1)", opacity: 1, offset: 0.4 },
       { transform: "scale(1)", opacity: 1, offset: 0.62 }, { transform: "scale(.2)", opacity: 0 }], { duration: 1000, easing: "ease-out", fill: "both" });
@@ -332,8 +338,8 @@ export class Juice {
       const a = el.animate(kf, { duration: MS, delay: LAUNCH + i * GAP, easing: "linear", fill: "both" });
       const hit = () => {
         if (!c.busy) return; c.busy = false; el.hidden = true; a.cancel?.();
-        const last = ++done >= k;
-        const step = this.coinCombo("coin", this.t); if (this.rate("plink", this.t)) this.sound("plink", { f: 1319 * juRamp(step), vol: 0.9 * vol, rateVar: 0, volVar: 0.08, bus: "ui", pri: 3 });
+        const step = Math.min(7, run + done), last = ++done >= k;                  // 한 번의 +N 안에서 동전마다 한 칸씩 오름
+        if (this.rate("plink", this.t)) this.sound("plink", { f: 1319 * juRamp(step), vol: 0.9 * vol, rateVar: 0, volVar: 0.08, bus: "ui", pri: 3 });
         toEl.classList.remove("juTap"); void toEl.offsetWidth; toEl.classList.add("juTap");
         try { onHit?.(i, k, last); } catch (e) { console.warn("동전 날기 실패(계속 진행):", e?.message || e); }
         if (last) { this.haptic("tap", { k: vol }); if (!this.coinEls.some(o => o.busy)) fx.hidden = true; }
@@ -424,7 +430,7 @@ export class Juice {
     const h = Math.max(0.6, u.height ?? 0.8);
     for (const bu of rec.bursts) this.points.burst(bu.kind, this.count(bu.n), x, y + 0.15, z, { rad: 0.15, ymax: y + h * 1.5, calm: this.calm, speed: bu.kind === "star" ? 0.8 : 1 });
     this.sfx?.summon(); this.sound("pop", { pos: { x, z }, vol: 1 }); this.later_(80, () => this.sound("twinkle", { pos: { x, z }, vol: 0.9 }));
-    if (st.egg.player) this.doPunch(this.camPct("crack", this.seen(x, y + 0.4, z)));
+    if (st.egg.player) this.doPunch(this.camPct("crack", this.seen(x, y + 0.4, z), true));   // 따라가기는 알이 데려간 것이고 깨질 때는 이미 닿아 있음 → 반으로 줄이지 않음(1.5 %)
     this.haptic("success", {});
     this.busyUntil = Math.max(this.busyUntil, this.now + (rec.busy || 1600) - 510);
   }
@@ -509,7 +515,7 @@ export class Juice {
     const col = l.surface === "snow" ? "cream" : l.surface === "sand" ? "ochre" : null;
     for (const bu of rec.bursts) this.points.burst(bu.kind, this.count(bu.n, k), x, u.y, z, { rad: 0.25, col, calm: this.calm });
     this.sound("thud", { pos: { x, z }, vol: (l.surface ? 0.2 : 0.35) / 0.3 * (0.6 + 0.4 * k), rateVar: 0.08 }); this.haptic("thud", { hand: true, k });
-    this.doShake(rec.shake);
+    this.doShake(rec.shake * k);                                                    // 되풀이하면 흔들기도 피로만큼 작게
   }
 
   // ---- 2 톡·연타(main.js onPoke가 부름): act에 맞춘 폴짝(hop·flee만 늘임), 처음 고르면 발밑 고리, 나무 소리 오음 음계, 5번째 별 + pop. 소리를 냈으면 true
@@ -527,6 +533,7 @@ export class Juice {
     }
     if (first) { const s = this.R.select.ring; this.ring(x, u.y + 0.03, z, s.r0 * Math.sqrt(u.scale || 1), s.r1 * Math.sqrt(u.scale || 1), s.ms, s.fade, s.col, s.a, s.thick, s.hold); }
     const notes = JU_POKE_NOTES[r.kind] || JU_POKE_NOTES.poke, up = r.kind === "poke" ? juRamp(n) : 1;
+    if (r.kind !== "poke") this.combo = juCombo(POKE_COMBO_GAP * 1000, 7);           // 뛰어놀기·삐침으로 연타가 끝나면 음계도 처음부터(다음 연타가 다시 오르며 쌓이게 — 꼭대기에 머물지 않음)
     try { this.sfx?.chime(notes.map(f => f * up), 0.07, 0.08, { family: "wood", cents: 15, pri: 2 }); } catch { /* 무시 */ }
     return true;
   }

@@ -40,11 +40,11 @@ export function juAtlas() {
 // 파편 모양(속도 m/s, 크기 m, 수명 s). calm(움직임 줄이기)이면 그 자리에서 옅어지기만
 export const JU_BURSTS = {
   puff:  { cell: JU_CELL.puff,  cols: ["dust", "cream", "dust"], s: [0.32, 0.5], grow: 1.8, life: [0.5, 0.8], out: [0.5, 1.1], up: [0.25, 0.6], grav: -0.6, drag: 2.6, a: 0.42, add: 0, spin: 1 },
-  chip:  { cell: JU_CELL.chip,  cols: ["dust", "sage", "dust"], s: [0.07, 0.12], grow: 0.8, life: [0.45, 0.65], out: [0.9, 1.9], up: [1.6, 2.6], grav: -9, drag: 0.4, a: 0.95, add: 0, spin: 9 },
+  chip:  { cell: JU_CELL.chip,  cols: ["dust", "cream", "dust"], s: [0.07, 0.12], grow: 0.8, life: [0.45, 0.65], out: [0.9, 1.9], up: [1.6, 2.6], grav: -9, drag: 0.4, a: 0.95, add: 0, spin: 9 },
   star:  { cell: JU_CELL.star,  cols: ["gold", "ochre", "cream", "coral"], s: [0.16, 0.26], grow: 0.25, life: [0.7, 0.95], out: [0.4, 1.1], up: [1.4, 2.8], grav: -2.5, drag: 1.1, a: 1, add: 0.4, spin: 3 },   // add 0.4: 반쯤만 더해 금빛이 하얗게 바래지 않게
   shell: { cell: JU_CELL.shell, cols: ["cream", "cream", "ochre"], s: [0.07, 0.11], grow: 0.9, life: [0.6, 0.85], out: [0.9, 1.7], up: [1.6, 2.6], grav: -9, drag: 0.5, a: 1, add: 0, spin: 10 },
   drop:  { cell: JU_CELL.drop,  cols: ["sky", "sky", "cream"], s: [0.06, 0.1], grow: 0.7, life: [0.45, 0.65], out: [0.5, 1.1], up: [1.8, 2.9], grav: -9, drag: 0.3, a: 0.85, add: 0, spin: 0 },
-  heart: { cell: JU_CELL.heart, cols: ["rose", "rose", "rose", "cream"], s: [0.15, 0.21], grow: 1.15, life: [0.8, 1.0], out: [0.05, 0.2], up: [0.55, 0.85], grav: 0, drag: 1.4, a: 1, add: 0, spin: 0, upright: true, wob: 0.22 },   // 머리 위에서 좌우로 흔들리며(1.5 Hz) 떠오름
+  heart: { cell: JU_CELL.heart, cols: ["rose", "rose", "rose", "cream"], s: [0.24, 0.32], grow: 1.15, life: [0.8, 1.0], out: [0.05, 0.2], up: [0.55, 0.85], grav: 0, drag: 1.4, a: 1, add: 0, spin: 0, upright: true, wob: 0.22 },   // 머리 위에서 좌우로 흔들리며(1.5 Hz) 떠오름
   cloud: { cell: JU_CELL.puff,  cols: ["cream", "cream", "dust", "cream"], s: [1.1, 1.6], grow: 1.45, life: [0.9, 1.3], out: [0.25, 0.7], up: [0.15, 0.5], grav: -0.3, drag: 2, a: 0.5, add: 0, spin: 0.6, big: true },   // 철거 먼지 구름: 건물이 서 있던 부피를 짙게 덮음(풀밭에서 보이게 크림 위주 · 보통 혼합 0.5 이하)
   saw:   { cell: JU_CELL.chip,  cols: ["ochre", "ochre", "cream"], s: [0.07, 0.11], grow: 0.8, life: [0.35, 0.5], out: [0.5, 1.1], up: [1.2, 2.0], grav: -9, drag: 0.5, a: 0.95, add: 0, spin: 10 },   // 망치질 톱밥
   spark: { cell: JU_CELL.glow,  cols: ["cream", "gold"], s: [0.07, 0.1], grow: 0.4, life: [0.18, 0.28], out: [0.6, 1.4], up: [1.0, 1.8], grav: -6, drag: 1, a: 1, add: 1, spin: 0 },   // 망치 작은 불꽃(더하기 혼합은 빛에만)

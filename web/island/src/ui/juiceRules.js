@@ -37,14 +37,14 @@ export const JU_RECIPES = {
   combo5:  { tier: "small", bursts: [{ kind: "star", n: [4, 6, 8] }], sfx: [["pop", { vol: 0.9 }], ["twinkle", { at: 60 }]], haptic: ["pop", 0], combo: true },
   lift:    { tier: "hand", sq: [[[0, 0], [120, -0.14, "outBack"]], [160, 0.5]], sfx: [["whoop", { rateVar: 0.06 }]], haptic: ["lift", 0] },
   land:    { tier: "hand", fall: { ms: 160, ease: "inQuad" }, sq: [[[0, 0], [45, 0.18]], [260, 0.45]], freeze: 60,
-             ring: { r0: 0.12, r1: 0.5, ms: 300, fade: 300, col: "dust", a: 0.55, thick: 0.22 }, bursts: [{ kind: "chip", n: [4, 6, 10] }],
-             sfx: [["thud", { vol: 0.35, rateVar: 0.08 }]], haptic: ["thud", 0], shake: 0.12 },
+             ring: { r0: 0.15, r1: 0.7, ms: 320, fade: 320, col: "cream", a: 0.6, thick: 0.2 }, bursts: [{ kind: "chip", n: [4, 6, 10] }],   // 크림 고리 0.7 m: 흙색 0.5 m는 발밑 그림자 안에 묻혀 풀밭에서 거의 안 보였음
+             sfx: [["thud", { vol: 0.35, rateVar: 0.08 }]], haptic: ["thud", 0], shake: 0.2 },
   landFail: { tier: "hand", sq: [[[0, 0], [50, 0.1], [100, 0], [150, 0.1], [200, 0], [250, 0.1], [300, 0]], null], sfx: [["bonk"]], haptic: ["warn", 0] },
   splash:  { tier: "hand", bursts: [{ kind: "drop", n: [6, 8, 12] }], ring: { r0: 0.15, r1: 0.7, ms: 420, fade: 420, col: "sky", a: 0.6, thick: 0.16 } },
   place:   { tier: "hand", drop: { dy: 0.35, ms: 180, ease: "inQuad" }, sq: [[[0, 0], [50, 0.12]], [220, 0.5]],
              ring: { r: "foot", k: 1, r0k: 0.55, ms: 300, fade: 300, col: "dust", a: 0.5, thick: 0.14 },
              bursts: [{ kind: "puff", n: [8, 14, 20], at: "edge" }, { kind: "chip", n: [0, 4, 6] }],
-             sfx: [["thud", { at: 180, vol: 0.8, rateVar: 0.06 }]], haptic: ["thud", 180], shake: 0.1 },
+             sfx: [["thud", { at: 180, vol: 0.8, rateVar: 0.06 }]], haptic: ["thud", 180], shake: 0.2 },
   done:    { tier: "mid", sq: [[[0, 0], [70, 0.1], [210, -0.12, "outBack"]], [200, 0.42]],
              ring: { r: "foot", k: 1.2, r0k: 0.5, ms: 500, fade: 500, col: "gold", a: 0.75, thick: 0.12 },
              bursts: [{ kind: "star", n: [12, 20, 28] }, { kind: "puff", n: [4, 6, 10], at: "edge" }],
@@ -58,7 +58,7 @@ export const JU_RECIPES = {
   petNo:   { tier: "hand", wig: { deg: 5, n: 2, ms: 300 }, sfx: [["bonk", { vol: 0.6 }]] },                                    // 쉬는 중: 고개 저음 + 작은 bonk(글은 하나만)
   demolish: { tier: "mid", bursts: [{ kind: "cloud", n: [10, 18, 26], at: "edge" }, { kind: "chip", n: [4, 6, 8] }],         // 🧹 철거: 건물은 바로 떼고 먼지 펑으로 가림(늦게 떼지 않음 — 옮기기·되돌리기가 같은 remove를 지남)
              ring: { r: "foot", k: 1.25, r0k: 0.6, ms: 420, fade: 420, col: "dust", a: 0.55, thick: 0.2 },
-             sfx: [["crumble", { vol: 1 }], ["creak", { rate: 0.7, vol: 0.5 }], ["thud", { at: 220 }]], haptic: ["thud", 0], shake: 0.15 },
+             sfx: [["crumble", { vol: 1 }], ["creak", { rate: 0.7, vol: 0.5 }], ["thud", { at: 220 }]], haptic: ["thud", 0], shake: 0.2 },
   unbuild: { tier: "hand", bursts: [{ kind: "puff", n: [2, 3, 4], at: "edge" }], sfx: [["whoosh", {}]] },                    // 기대하지 않은 철거(↶ 되돌리기 등): 작은 whoosh + 먼지 3
   saw:     { tier: "bg", bursts: [{ kind: "saw", n: [3, 4, 5] }, { kind: "spark", n: [0, 1, 2] }] },                         // 🔨 망치질 톱밥(화면 중심 20 m 안, 초당 4번)
 };
@@ -68,7 +68,7 @@ export function juCoinCount(amount, { tier = "medium", level = 1 } = {}) {
   const T = juTierOf(tier), cap = Math.max(1, Math.min(T.coins, Math.floor(JU_COINS[T.col] * (level > 1 ? 1.5 : 1))));
   const n = Math.max(1, Math.floor(+amount || 0)); return Math.max(1, Math.min(cap, 1 + Math.floor(Math.log2(n))));
 }
-// 쿵 종류만 「강하게」 흔들기(트라우마 ≤ 0.3)
+// 쿵 종류만 「강하게」 흔들기(트라우마 ≤ 0.3 → 화면 짧은 변의 0.6 %: 폰 약 2 px · PC 약 5 px. 0.1~0.15는 1 px도 안 돼 보이지 않았음)
 const JU_SQ_MAX = 0.22;
 
 /** 금지 조건 → 펀치 %(못 쓰면 null). ctx: { level, calm, tier, touching, buildMode, room, following, onScreen } */
