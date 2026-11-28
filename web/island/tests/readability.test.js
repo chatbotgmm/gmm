@@ -146,3 +146,14 @@ test("화면 연결: 카드 행동 줄은 쓰다듬기 · 선물 · 관계 · �
   assert.match(html, /html\[data-form="landscape"\] \{ --info-w: min\(calc\(500\*var\(--u\)\), 60vw\); \}/);
   assert.match(html, /:where\(html\[data-form="medium"\], html\[data-form="wide"\]\) :is\(#info, #bondBar\) \{ width: min\(calc\(420\*var\(--u\)\)/);
 });
+
+test("터치 글자 한 단계(결정 ③): 터치 기기만 13/15/16/19 · 칸 크기는 그대로 · 낮은 세로 폰 카드는 몸이 스크롤되지 않게 접음", () => {
+  const html = src("index.html");
+  assert.match(html, /@media \(any-pointer: coarse\) \{ :root \{ --fs-cap: calc\(13\*var\(--u\)\); --fs-sm: calc\(15\*var\(--u\)\); --fs-body: calc\(16\*var\(--u\)\); --fs-title: calc\(19\*var\(--u\)\); \} \}/);
+  assert.match(html, /--fs-cap: calc\(12\*var\(--u\)\); --fs-sm: calc\(13\*var\(--u\)\); --fs-body: calc\(14\*var\(--u\)\); --fs-title: calc\(17\*var\(--u\)\);/, "마우스·PC는 그대로");
+  assert.ok(!/@media \(any-pointer: coarse\) \{ :root \{[^}]*--fs-[a-z]+:[^}]*--hit/.test(html), "글자 규칙에 누르는 칸 크기를 섞지 않음");
+  assert.match(html, /--ic-sub: max\(var\(--fs-cap\), calc\(13\*var\(--u\)\)\);/, "머리 둘째 줄 13px(「사이」만 떨어지지 않게)");
+  assert.match(html, /#info \.isub \{ font-size: var\(--ic-sub\);/);
+  assert.match(html, /:where\(html\[data-form="portrait"\]\) #info \.ibody:has\(\.ipill:not\(\[hidden\], \.igrow\) \+ \.ipill:not\(\[hidden\], \.igrow\)\) \.ilink \{ display: none; \}/, "360×640: 알약 둘이면 성장 노트 링크 접음");
+  assert.match(html, /#houseCard \.bc-who, #houseCard \.bc-go \{[^}]*white-space: normal;/, "잡화점 긴 단추가 카드 밖으로 안 나감");
+});

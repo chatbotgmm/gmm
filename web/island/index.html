@@ -96,14 +96,14 @@
   .tbl { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; } .tbl td { padding: calc(4*var(--u)) calc(2*var(--u)); border-bottom: 1px dashed var(--c-line); }
   .tbl td:last-child { text-align: right; } h4 { margin: calc(10*var(--u)) 0 calc(4*var(--u)); font-size: var(--fs-body); }
   /* 따라가기 카드: 머리줄(이름 · 직업 · ⌃ 접기 · ✕ 그만) / 몸(욕구 막대 · 칩) / 행동 줄(관계 · 선물 · 쓰다듬기 · 집 보기). 뼈대는 한 번만 만들고 값만 고침 */
-  /* ===== 따라가기 카드(가독성 개편 #31): 이름 19 굵게 → 지금 17(600, 이름 다음으로 큼) → 알약 15 → 세 칸(낱말 15 굵게 + 이름 13) → 행동. 카드 안 글은 13px 밑으로 안 내려감
+  /* ===== 따라가기 카드(가독성 개편 #31): 이름 19 굵게 → 지금 17(600, 이름 다음으로 큼) → 알약 15 → 세 칸(낱말 15 굵게 + 이름 13) → 행동. 터치는 글자 토큰이 한 단계 커서 21 · 19 · 17 · 17/15. 카드 안 글은 13px 밑으로 안 내려감
      크기는 글자 토큰에서 셈(토큰이 오르면 위계를 지킨 채 함께 오름). 숫자는 🔧 자세히 보기(관리자)에서만(hud.js가 넣음) ===== */
-  #info { --ic-name: calc(var(--fs-title) + 2*var(--u)); --ic-now: var(--fs-title); --ic-word: calc(var(--fs-body) + 1*var(--u)); --ic-cap: var(--fs-sm); }
+  #info { --ic-name: calc(var(--fs-title) + 2*var(--u)); --ic-now: var(--fs-title); --ic-word: calc(var(--fs-body) + 1*var(--u)); --ic-cap: var(--fs-sm); --ic-sub: max(var(--fs-cap), calc(13*var(--u))); }   /* 머리 둘째 줄(직업 · 하트 · 사이)은 13px: 터치 글자가 한 단계 커져도 「사이」만 다음 줄로 떨어지지 않게 */
   #info .ihead { display: flex; align-items: center; gap: var(--gap); }
   #info, .gd { word-break: keep-all; overflow-wrap: anywhere; }   /* 낱말 가운데서 줄이 안 끊기게(「아주 좋아/요」 · 「손/재주」), 한 낱말이 칸보다 길 때만 끊음 */
   #info .imeta { flex: 1; min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--s-2); }
   #info .iname { font-size: var(--ic-name); font-weight: 800; line-height: var(--lh-tight); overflow-wrap: anywhere; }
-  #info .isub { font-size: var(--ic-cap); color: var(--c-ink-2); line-height: var(--lh-tight); } #info .hearts { color: #c2185b; letter-spacing: 1px; }   /* 하트 5.6:1 */
+  #info .isub { font-size: var(--ic-sub); color: var(--c-ink-2); line-height: var(--lh-tight); } #info .hearts { color: #c2185b; letter-spacing: 1px; }   /* 하트 5.6:1 */
   #info .imini { display: none; }
   #info .ihead button { flex: none; min-width: var(--hit-sm); min-height: var(--hit-sm); padding: 0; font-size: var(--fs-body); font-weight: 700; border-radius: var(--r-md); touch-action: manipulation; }
   #info .itog svg { display: block; margin: auto; pointer-events: none; transition: transform var(--t-med) var(--ease); } #info.mini .itog svg { transform: rotate(180deg); }
@@ -170,7 +170,7 @@
     background: var(--c-surface); border-radius: var(--r-md); padding: calc(8*var(--u)) calc(10*var(--u)); font-size: var(--fs-sm); line-height: var(--lh-body); box-shadow: var(--e-1); box-sizing: border-box; }   /* 불투명: 뒤의 이름표·말풍선이 비치지 않게 */
   /* PC·태블릿(가운데·넓은 화면): 카드 폭 420px, 기준 글 16px(이름 22 · 지금 19 · 낱말 16 · 작은 글 14) — 큰 화면에서 12~14px로 너무 작던 것 */
   :where(html[data-form="medium"], html[data-form="wide"]) :is(#info, #bondBar) { width: min(calc(420*var(--u)), calc(100% - calc(100*var(--u)))); }
-  :where(html[data-form="medium"], html[data-form="wide"]) #info { font-size: calc(var(--fs-body) + 2*var(--u)); --ic-name: calc(var(--fs-title) + 5*var(--u)); --ic-now: calc(var(--fs-title) + 2*var(--u)); --ic-word: calc(var(--fs-body) + 2*var(--u)); --ic-cap: calc(var(--fs-sm) + 1*var(--u)); }
+  :where(html[data-form="medium"], html[data-form="wide"]) #info { font-size: calc(var(--fs-body) + 2*var(--u)); --ic-name: calc(var(--fs-title) + 5*var(--u)); --ic-now: calc(var(--fs-title) + 2*var(--u)); --ic-word: calc(var(--fs-body) + 2*var(--u)); --ic-cap: calc(var(--fs-sm) + 1*var(--u)); --ic-sub: calc(var(--fs-sm) + 1*var(--u)); }
   /* 찌 당기기: 따라가기 카드 바로 위의 큰 버튼(입질 동안만), 아래 줄이 줄어들며 남은 시간을 알려 줌. 흰 글자가 읽히게 진한 주황 */
   #tugBtn { position: fixed; left: var(--safe-l); bottom: calc(var(--info-b) + var(--info-h) + calc(8*var(--u))); z-index: var(--z-context); min-width: calc(150*var(--u)); min-height: calc(56*var(--u)); padding: calc(10*var(--u)) calc(22*var(--u)) calc(14*var(--u)); font-size: var(--fs-h); font-weight: 700;
     color: var(--c-on-accent); background: var(--c-accent-strong); border: calc(3*var(--u)) solid #fff; border-radius: var(--r-lg); box-shadow: var(--e-2); overflow: hidden; touch-action: manipulation; animation: tugPulse .45s ease-in-out infinite alternate; }
@@ -263,7 +263,7 @@
   #houseCard .hcx .sum { margin: 0; } #houseCard .hcp:empty { display: none; }
   #houseCard .hcx p { margin: 0; } #houseCard .bc-line, #houseCard .bc-note, #houseCard .bc-warn { font-size: var(--fs-sm); line-height: 1.4; } #houseCard .bc-note { color: var(--c-ink-2); }
   #houseCard .bc-warn { color: var(--c-danger-ink); font-weight: 700; } #houseCard .bc-sub { display: block; font-size: var(--fs-sm); margin: var(--s-1) 0 2px; }
-  #houseCard .bc-who, #houseCard .bc-go { width: 100%; text-align: left; } #houseCard .bc-tbl { width: 100%; font-size: var(--fs-sm); } #houseCard .bc-tbl td:last-child { text-align: right; white-space: nowrap; }
+  #houseCard .bc-who, #houseCard .bc-go { width: 100%; text-align: left; white-space: normal; word-break: keep-all; }   /* 긴 한 줄 단추는 두 줄로(터치 글자 15px에서 잡화점 「📋 도장 가게에서 …」가 카드 밖으로 나가던 것) */ #houseCard .bc-tbl { width: 100%; font-size: var(--fs-sm); } #houseCard .bc-tbl td:last-child { text-align: right; white-space: nowrap; }
   #houseCard .bc-plots td:nth-child(2) { white-space: nowrap; } #houseCard .bc-moist { display: inline-block; vertical-align: middle; width: calc(34*var(--u)); height: calc(7*var(--u)); border-radius: 4px; background: var(--c-line); overflow: hidden; }
   #houseCard .bc-moist i { display: block; height: 100%; background: #3d8fd6; } #houseCard .bc-moist[data-tone="low"] i { background: #d6a03d; } #houseCard .bc-moist[data-tone="dry"] i { background: #d6603d; }
   #houseCard .bc-beds, #houseCard .bc-list, #houseCard .bc-shop { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm); }
@@ -382,8 +382,8 @@
   :where(html[data-form="landscape"]) #info:not(.mini) .ibody { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-2) var(--s-3); align-items: start; }   /* 왼쪽: 모습·지금·알약 · 오른쪽: 세 칸(제 글 폭만큼, 남는 폭은 알약 둘이 한 줄에 들게 왼쪽에) */
   :where(html[data-form="landscape"]) #info .icol-l:has(.ipill:not([hidden], .igrow) + .ipill:not([hidden], .igrow)) .iform { display: none; }   /* 알약 둘이 두 줄이 되면 낮은 화면에서 둘째 알약이 잘려 반쯤만 보였음 → 알약이 둘이면 모습 줄(상세 🌱 성장 노트에 있음)을 접음 */
   :where(html[data-form="landscape"]) #info:not(.mini) .icol { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
-  :where(html[data-form="landscape"]) #info:not(.mini) .imeta { padding-right: calc(140*var(--u)); }   /* 🌱 성장 노트 링크는 머리줄 오른쪽(⌄ ✕ 앞)에 — 낮은 화면에서 몸이 밀리지 않게 */
-  :where(html[data-form="landscape"]) #info:not(.mini) :is(.ilink, .igrow) { position: absolute; top: calc(8*var(--u)); right: calc(10*var(--u) + 2*var(--hit-sm) + 2*var(--gap)); margin: 0; max-width: calc(140*var(--u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* 성향 맞히기 알약도 같은 자리(둘은 함께 뜨지 않음) */
+  :where(html[data-form="landscape"]) #info:not(.mini) .imeta { padding-right: calc(160*var(--u)); }   /* 🌱 성장 노트 링크는 머리줄 오른쪽(⌄ ✕ 앞)에 — 낮은 화면에서 몸이 밀리지 않게 */
+  :where(html[data-form="landscape"]) #info:not(.mini) :is(.ilink, .igrow) { position: absolute; top: calc(8*var(--u)); right: calc(10*var(--u) + 2*var(--hit-sm) + 2*var(--gap)); margin: 0; max-width: calc(160*var(--u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* 성향 맞히기 알약도 같은 자리(둘은 함께 뜨지 않음). 160: 터치 글자 17px에서 「🌱 성향 맞히기 ›」가 잘리지 않게 */
   :where(html[data-form="landscape"]) #info .icells { grid-template-columns: minmax(0, 1fr); gap: calc(3*var(--u)); }   /* 세 칸 → 세 줄(이름 · 얼굴 · 낱말) */
   :where(html[data-form="landscape"]) #info .icell { flex-direction: row; justify-content: flex-start; gap: var(--s-2); padding: calc(2*var(--u)) var(--s-2); }
   :where(html[data-form="landscape"]) #info .ic-l { order: -1; min-width: 2.4em; text-align: left; } :where(html[data-form="landscape"]) #info .ic-i { font-size: var(--ic-word); }
@@ -396,7 +396,9 @@
   @media (max-height: 700px) { :where(html[data-form="portrait"]) #info .icells { display: flex; flex-wrap: wrap; gap: calc(4*var(--u)); }
     :where(html[data-form="portrait"]) #info .icell { flex-direction: row; gap: calc(3*var(--u)); padding: calc(3*var(--u)) calc(6*var(--u)); border-radius: var(--r-pill); }
     :where(html[data-form="portrait"]) #info .ic-i { font-size: var(--ic-word); } :where(html[data-form="portrait"]) #info .ic-l { font-size: 0; } :where(html[data-form="portrait"]) #info .ic-l em { margin-left: calc(2*var(--u)); font-size: var(--ic-cap); }
-    :where(html[data-form="portrait"]) #info .ibody { gap: calc(6*var(--u)); } :where(html[data-form="portrait"]) #info .icol-l:has(.ipill:not([hidden], .igrow) + .ipill:not([hidden], .igrow)) .iform { display: none; } }   /* 알약 둘이 두 줄이면 🌱 성장 노트 링크가 반쯤 잘렸음(변신한 갈매미) → 가로 폰처럼 모습 줄을 접고 사이를 좁힘 */
+    :where(html[data-form="portrait"]) #info .ibody { gap: calc(6*var(--u)); } :where(html[data-form="portrait"]) #info .icol-l:has(.ipill:not([hidden], .igrow) + .ipill:not([hidden], .igrow)) .iform { display: none; }   /* 알약 둘이 두 줄이면 🌱 성장 노트 링크가 반쯤 잘렸음(변신한 갈매미) → 가로 폰처럼 모습 줄을 접고 사이를 좁힘 */
+    :where(html[data-form="portrait"]) #info .icells { --ic-word: var(--fs-sm); }   /* 한 줄 알약 셋은 15px(터치 글자를 키운 뒤 셋째 알약이 둘째 줄로 떨어지던 것) */
+    :where(html[data-form="portrait"]) #info .ibody:has(.ipill:not([hidden], .igrow) + .ipill:not([hidden], .igrow)) .ilink { display: none; } }   /* 알약이 둘이면 🌱 성장 노트 링크도 접음(같은 곳이 「자세히 ›」 상세 맨 위에 있음) — 터치 글자를 키운 뒤 360×640에서 몸이 스크롤되지 않게 */
   :where(html[data-form="landscape"]) #bondBar { bottom: var(--info-b); left: calc(var(--safe-l) + var(--info-w) + calc(8*var(--u))); width: min(calc(330*var(--u)), calc(100% - var(--info-w) - calc(110*var(--u)))); }
   :where(html[data-form="landscape"]) body:has(#minimap:not([hidden])) #bondBar { width: min(calc(330*var(--u)), calc(100% - var(--safe-l) - var(--info-w) - var(--safe-r) - var(--mm-space) - calc(8*var(--u)))); }   /* 미니맵을 켰으면 선물 판이 그 왼쪽까지만 */
   /* ===== 3단계: 키보드·포인터 — 키 힌트(.kbd, 마우스·키보드일 때만), 툴팁(#tip), 확인창(#ask), 단축키 표 ===== */
@@ -507,7 +509,7 @@
   body[data-mode="edit"] { --info-b: var(--row-b); }
   html[data-form="portrait"] body { --corner-h: var(--hit); }
   html:not([data-form="landscape"]) body[data-mode="edit"] { --dock-b: calc(var(--dock-h) + var(--s-2)); }   /* 건설 HUD가 아래에 있는 화면(세로 폰·태블릿·PC): 그 위로 */
-  html[data-form="landscape"] body[data-mode="edit"] { --edit-w: calc(286*var(--u)); }   /* 가로 폰: 왼쪽 레일 + 세로 열의 폭만큼 비켜 줌 */
+  html[data-form="landscape"] body[data-mode="edit"] { --edit-w: calc(294*var(--u)); }   /* 가로 폰: 왼쪽 레일 + 세로 열의 폭만큼 비켜 줌 */
   body:has(#minimap:not([hidden])) { --mm-space: calc(var(--mm-w) + var(--s-2)); }
   html[data-form="portrait"] { --mm-w: calc(128*var(--u)); } html[data-form="landscape"] { --mm-w: calc(112*var(--u)); }
   html body[data-mode="browse"] #top, body[data-mode="edit"] #editBtn { display: none; }   /* html을 붙여 화면 모양별 #top { display } 규칙(세로 폰의 flex)보다 세게: 평소 화면에 건설 판이 비쳐 보이던 것 */
@@ -633,7 +635,7 @@
     grid-template-columns: auto auto; grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "tools ebar" "tools sub"; gap: var(--gap); align-items: start; justify-content: start; }
   html[data-form="landscape"] #top > .bar { pointer-events: auto; background: var(--c-hud); border-radius: var(--r-md); box-shadow: var(--e-1); padding: var(--s-1); }
   html[data-form="landscape"] #tools { flex-direction: column; } html[data-form="landscape"] #ebar { justify-self: start; }
-  html[data-form="landscape"] #sub, html[data-form="landscape"] #sub[data-kind="build"] { width: calc(212*var(--u)); max-height: 100%; overflow-x: hidden; overflow-y: auto; align-self: start; }
+  html[data-form="landscape"] #sub, html[data-form="landscape"] #sub[data-kind="build"] { width: calc(220*var(--u)); max-height: 100%; overflow-x: hidden; overflow-y: auto; align-self: start; }   /* 220: 갤러리 카드가 세로 폰과 같은 104px — 터치 글자 13px에서 「🪙26 · 🪵1 🪨1」이 말줄임되지 않게(예전 212) */
   html[data-form="landscape"] #sub[data-kind="build"] { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: 1fr 1fr; grid-auto-rows: calc(92*var(--u)); }
   html[data-form="landscape"] #sub[data-kind="nature"] { flex-wrap: wrap; overflow-x: hidden; overflow-y: auto; } html[data-form="landscape"] #sub .tgb .ncard { width: calc(100*var(--u)); min-width: 0; padding-left: calc(2*var(--u)); padding-right: calc(2*var(--u)); }
   html[data-form="landscape"] #sub .tgrp + .tgrp { padding-left: 0; border-left: 0; } html[data-form="landscape"] #sub .tgrp { max-width: 100%; } html[data-form="landscape"] #sub .tgb { flex-wrap: wrap; }
@@ -698,7 +700,7 @@
     --safe-t: max(var(--s-3), env(safe-area-inset-top, 0px)); --safe-r: calc(max(var(--s-3), env(safe-area-inset-right, 0px)) + var(--hud-inset-x));
     --safe-b: max(var(--s-3), env(safe-area-inset-bottom, 0px)); --safe-l: calc(max(var(--s-3), env(safe-area-inset-left, 0px)) + var(--hud-inset-x));
     --safe-sheet: max(var(--s-4), env(safe-area-inset-top, 0px)) max(var(--s-4), env(safe-area-inset-right, 0px)) max(var(--s-4), env(safe-area-inset-bottom, 0px)) max(var(--s-4), env(safe-area-inset-left, 0px));
-    --chips-l: calc(440*var(--u));   /* 가로 폰의 칩 묶음 최대 폭(평소엔 상태 묶음 + 🗺 + ☰가 한 줄, 건설 중엔 돈만 남아 좁아짐 → 도구 막대 자리) */
+    --chips-l: calc(480*var(--u));   /* 가로 폰의 칩 묶음 최대 폭(평소엔 상태 묶음 + 🗺 + ☰가 한 줄, 건설 중엔 돈만 남아 좁아짐 → 도구 막대 자리). 480: 터치 글자 13px + 🔧 자세히 보기 숫자에서 ☰가 둘째 줄로 밀려 칩 묶음이 한 줄 높아지고 가로 폰 카드가 그만큼 낮아지던 것(예전 440) */
     /* 그림자 3단계 */
     --e-1: 0 1px calc(3*var(--u)) rgba(40,30,10,.16); --e-2: 0 calc(3*var(--u)) calc(10*var(--u)) rgba(40,30,10,.20); --e-3: 0 calc(10*var(--u)) calc(30*var(--u)) rgba(40,30,10,.26);
     /* 층(아래 → 위). 월드 라벨 < 방 터치 < 방 말풍선 < HUD(칩·카드·미니맵) < 십자선 < 방 판 < 문맥 버튼(📱·당기기·칠하기·집 카드) < 확인 막대 < 시트(도감, 폰은 +1) < 편지 모달 < 알림 < 툴팁 < 로딩 */
@@ -716,6 +718,8 @@
   }
   /* 터치: 누르는 칸 48px(최소 44px), 칸 사이 8px. 글자·버튼 크기를 줄여도 누르는 칸은 44px 밑으로 안 줄어듦 */
   @media (any-pointer: coarse) { :root { --hit: max(44px, calc(48*var(--u))); --hit-sm: max(44px, calc(44*var(--u))); --hit-gap: calc(8*var(--u)); } }
+  /* 터치 기기: 글자만 한 단계 크게(가독성 개편 #31 결정 ③ — 12/13/14/17 → 13/15/16/19). 칸·여백 크기는 그대로, 설정의 「크기」 75~130%는 이 위에 곱해짐 */
+  @media (any-pointer: coarse) { :root { --fs-cap: calc(13*var(--u)); --fs-sm: calc(15*var(--u)); --fs-body: calc(16*var(--u)); --fs-title: calc(19*var(--u)); } }
   @media (prefers-reduced-motion: reduce) { :root { --t-fast: 0ms; --t-med: 0ms; } }
   /* ===== 7단계: 화면 맞춤 설정(이 기기에만 기억) — html[data-motion|data-hand|data-keyhint]는 hud.js가 붙임 ===== */
   html[data-motion="full"] { --t-fast: 120ms; --t-med: 200ms; }   /* 설정에서 일부러 켠 움직임은 기기 설정보다 앞섬 */
