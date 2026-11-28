@@ -959,7 +959,7 @@ export class Hud {
     if (b.getAttribute("aria-label") !== p.aria) b.setAttribute("aria-label", p.aria);
     const dis = p.cool ? "true" : "false"; if (b.getAttribute("aria-disabled") !== dis) b.setAttribute("aria-disabled", dis);
     if (b.disabled !== p.disabled) b.disabled = p.disabled;
-    const petFirst = !p.cool && !p.disabled; if (b.classList.contains("iprime") !== petFirst) { b.classList.toggle("iprime", petFirst); this.giftBtn.classList.toggle("iprime", !petFirst); }   // 주요 행동: 쓰다듬기(쉬는 중·집 안이면 선물). 자리는 그대로, 강조색만 옮김
+    const petFirst = !p.cool && !p.disabled; if (b.classList.contains("iprime") !== petFirst || this.giftBtn.classList.contains("iprime") === petFirst) { b.classList.toggle("iprime", petFirst); this.giftBtn.classList.toggle("iprime", !petFirst); }   // 처음부터 쉬는 중·집 안이어도 선물에 강조색   // 주요 행동: 쓰다듬기(쉬는 중·집 안이면 선물). 자리는 그대로, 강조색만 옮김
   }
   /** 선물 고르는 판: 내 주머니(주운 반짝이·도장 선물·답례 물건). 조금 친해지면(하트 1개부터) 좋아하는 것을 ♥로 앞에(gullView.js giftPickHtml) */
   drawGifts() {

@@ -130,6 +130,7 @@ test("화면 연결: 카드 행동 줄은 쓰다듬기 · 선물 · 관계 · �
   assert.match(hud, /k\.grow\.onclick = k\.growPill\.onclick = \(\) => \{ if \(this\.follow\) this\.openGullDetail\(this\.follow, "growth"\); \}/);
   assert.match(hud, /r\.onclick = \(\) => this\.openGullDetail\(u\)/, "목록 줄 → 상세(따라가기는 상세의 👀 단추)");
   assert.match(hud, /const petFirst = !p\.cool && !p\.disabled;/);
+  assert.match(hud, /b\.classList\.contains\("iprime"\) !== petFirst \|\| this\.giftBtn\.classList\.contains\("iprime"\) === petFirst/, "처음 따라갈 때부터 쉬는 중·집 안이면 선물에 강조색");
   assert.ok(!/"피로도"|"포만감"|"만족도", "포만감"/.test(hud), "막대 이름 줄 없음");
   assert.ok(!/k\.name\.onclick/.test(hud), "이름 누르면 이름 바꾸기(28×21px 칸) 없음 → 상세의 ✏ 단추");
   assert.match(html, /#info \.iacts button \{ min-width: 0; min-height: max\(calc\(44\*var\(--u\)\), var\(--hit-sm\)\)/);
