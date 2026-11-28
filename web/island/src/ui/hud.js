@@ -1173,7 +1173,7 @@ export class Hud {
     k.rel = el("button", "", "💞 관계"); k.rel.type = "button"; k.rel.dataset.tip = "이 갈매미의 친구 사이를 관계도에서 봐요";
     k.more = el("button", "imore", "자세히 ›"); k.more.type = "button"; k.more.dataset.tip = "갈매폰에서 이 갈매미의 성장 노트·몸 상태·살림을 봐요";
     acts.append(this.petBtn, this.giftBtn, k.rel, k.more); c.append(head, body, acts); k.acts = acts;
-    k.tog.onclick = () => { this.infoOpen = !this.infoOpen; if (this.infoEdit) this.infoWas = this.infoOpen; this.syncInfo(); this.placeGift(); };   // 선물 판을 연 채 다시 펼치면 판 자리도 다시 정함
+    k.tog.onclick = () => { this.infoOpen = !this.infoOpen; if (this.infoEdit) this.infoWas = this.infoOpen; this.syncInfo(); };   // 선물 판을 연 채 다시 펼치면 판 자리도 다시 정함(syncInfo)
     k.x.onclick = () => { if (this.follow) this.onUnitClick?.(this.follow); };       // 따라가기 그만(카드도 닫힘)
     k.rel.onclick = () => { const u = this.follow; if (!u) return; this.relSel = u.unitId; if (this.phone.hidden) this.openPhone(); this.openApp("rel"); };
     k.more.onclick = () => { if (this.follow) this.openGullDetail(this.follow); };
@@ -1186,7 +1186,7 @@ export class Hud {
     if (this.infoOpen === undefined) this.infoOpen = !this.phoneForm;                // 휴대폰은 접힌 채(⌃로 펼침)
     const editing = document.body.dataset.mode === "edit";                          // 건설 모드(모든 화면): 저절로 한 줄로 접어 건설 판·섬을 가리지 않게, 끝내면 보던 대로
     if (editing !== !!this.infoEdit) { this.infoEdit = editing; if (editing) { this.infoWas = this.infoOpen; this.infoOpen = false; } else if (this.infoWas !== undefined) this.infoOpen = this.infoWas; }
-    const open = this.infoOpen, cd = gullCardOf(u, w);
+    const open = this.infoOpen, cd = gullCardOf(u, w), reopen = open && c.classList.contains("mini");   // 접힌 카드를 다시 펼침(⌄ · 건설을 끝냄): 열어 둔 선물 판 자리를 다시 정함(끝에서 placeGift)
     if (c.classList.contains("mini") === open) c.classList.toggle("mini", !open);
     cardPut(k.name, cd.name); cardPut(k.job, `${cd.job} · `); cardPut(k.hearts, cd.hearts); cardPut(k.stage, ` ${cd.stage}`);
     const exp = String(open); if (k.tog.getAttribute("aria-expanded") !== exp) { k.tog.setAttribute("aria-expanded", exp); k.tog.setAttribute("aria-label", open ? "카드 접기" : "카드 펼치기"); k.tog.dataset.tip = open ? "접기" : "펼치기"; }   // 카드는 아래에 붙어 있어 위로 펼쳐지고 아래로 접힘
@@ -1203,7 +1203,7 @@ export class Hud {
     cd.cells.forEach((v, i) => { const e = k.cell[i]; cardPut(e.i, v.icon); cardPut(e.w, v.word); if (e.l.nodeValue !== v.label) e.l.nodeValue = v.label;
       const num = VIEW.adv ? ` ${v.num}` : ""; cardPut(e.n, num); if (e.n.hidden !== !num) e.n.hidden = !num; if (e.d.dataset.tone !== v.tone) e.d.dataset.tone = v.tone; });
     cardPut(k.grow, cd.growth); if (k.grow.hidden !== !!grow) k.grow.hidden = !!grow;   // 성향 맞히기 알약이 뜨면 같은 곳으로 가는 링크는 숨김
-    this.showBond(u);
+    this.showBond(u); if (reopen) this.placeGift();                                  // 선물 판을 연 채 건설에 갔다 오면 판이 카드 위에 쌓여 화면 61~71%를 덮던 것
   }
   // ---- 갈매폰 갈매미 상세: 카드의 「자세히 ›」·「🌱 성장 노트 ›」·갈매미 목록 줄이 모두 이 화면으로(가독성 개편 #31 결정 ①). 모양은 #46에서 입힘
   buildGullDetail() {

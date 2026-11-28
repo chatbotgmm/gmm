@@ -170,6 +170,7 @@ test("선물 판 자리(2-3): 카드 위에 쌓아 화면 60%를 넘으면 카�
   assert.match(html, /#info > #giftPick \{[^}]*max-height: none;/, "카드 안에서는 카드 높이(45dvh) 안에서만 줄어듦 — --info-h를 쓰는 판 높이 식과 엇물리지 않게");
   assert.match(hud, /placeGift\(\) \{[\s\S]{0,400}this\.form === "landscape"/, "가로 폰은 판이 카드 옆이라 옮기지 않음");
   assert.match(hud, /gp\.parentElement === this\.info && \(gp\.hidden \|\| this\.info\.classList\.contains\("mini"\)/, "닫거나 카드를 접으면 판은 제자리로");
+  assert.match(hud, /reopen = open && c\.classList\.contains\("mini"\)[\s\S]{0,4000}this\.showBond\(u\); if \(reopen\) this\.placeGift\(\);/, "접힌 카드가 다시 펼쳐지면(⌄ · 건설을 끝냄) 판 자리를 다시 정함 — 선물 판을 연 채 건설에 갔다 오면 카드 위에 쌓여 60%를 넘던 것");
 });
 
 test("건설 화면(2-4): 갈래 탭은 밀어 숨기지 않고 줄바꿈 · 좁은 세로 폰 도구 막대는 아이콘만(이름은 aria-label) · 칸 44px", () => {
