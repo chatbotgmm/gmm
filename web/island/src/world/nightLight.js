@@ -34,10 +34,10 @@ export const LIGHT_SOURCES = [
   { id: "building", test: def => !!def.lit || !!def.house, r: BUILD_LIT_R, at: "door" },
 ];
 
-/** 켜진 등대 원천(없으면 null): 🗝 3장 「등대 등불」을 고쳤을 때만(화면 storyFx.js가 daylight.lampLit에 넣는 것과 같은 storyLampLit) */
-function lighthouseSource(world) {
-  if (!storyLampLit(world.story)) return null;
-  const m = world.landmark?.("lighthouse"); if (!m?.cells?.length) return null;
+/** 켜진 등대 모듈(없으면 null): 🗝 3장 「등대 등불」을 고쳤을 때만(화면 storyFx.js가 daylight.lampLit에 넣는 것과 같은 storyLampLit) */
+const litLighthouse = world => { if (!storyLampLit(world.story)) return null; const m = world.landmark?.("lighthouse"); return m?.cells?.length ? m : null; };
+/** 등대 원천: 차지한 칸들의 가운데에서 LH_LIT_R */
+function lighthouseSource(m) {
   let x = 0, z = 0; for (const [cx, cz] of m.cells) { x += cx + 0.5; z += cz + 0.5; }
   return { kind: "lighthouse", x: x / m.cells.length, z: z / m.cells.length, r: LH_LIT_R };
 }
@@ -48,11 +48,11 @@ function paint(grid, lit, s) {
     const i = grid.index(x, z), v = 1 - d / s.r; if (v > (lit.get(i) || 0)) lit.set(i, v);
   }
 }
-/** 빛 지도 { key, src: 원천 목록, lit: Map(칸 번호 → 세기 0~1), cells: [[x, z, 세기]], box: [x0, z0, x1, z1] | null }.
- *  건물·전기(world.powerRev, 건물 수)·등대(켜짐·자리)가 그대로면 지난 것을 그대로 돌려줌 */
+/** 빛 지도 { rev, n, lh, grid, src: 원천 목록, lit: Map(칸 번호 → 세기 0~1), cells: [[x, z, 세기]], box: [x0, z0, x1, z1] | null }.
+ *  건물·전기(world.powerRev, 건물 수)·등대(켜짐·첫 칸 자리)가 그대로면 지난 것을 그대로 돌려줌. 갈매미마다 매 프레임 불려서 맞춰 볼 때 새 객체·글을 안 만듦 */
 export function lightMap(world) {
-  const lh = lighthouseSource(world), key = `${world.powerRev}|${world.buildings.size}|${lh ? `${lh.x},${lh.z}` : "-"}`;
-  const c = world._light; if (c && c.key === key && c.grid === world.grid) return c;
+  const m = litLighthouse(world), lh = m ? m.cells[0][0] * 65536 + m.cells[0][1] : -1, c = world._light;
+  if (c && c.rev === world.powerRev && c.n === world.buildings.size && c.lh === lh && c.grid === world.grid) return c;
   const src = [];
   for (const b of world.buildings.values()) {
     const def = BUILDINGS[b.defId]; if (!usesPower(def)) continue;
@@ -60,12 +60,12 @@ export function lightMap(world) {
     const p = s.at === "door" && b.door ? { x: b.door.x + 0.5, z: b.door.z + 0.5 } : centerOf(b);
     src.push({ kind: s.id, x: p.x, z: p.z, r: s.r, id: b.id });
   }
-  if (lh) src.push(lh);
+  if (m) src.push(lighthouseSource(m));
   const g = world.grid, lit = new Map(); for (const s of src) paint(g, lit, s);
   const cells = []; let box = null;
   for (const [i, v] of lit) { const x = g.xOf(i), z = g.zOf(i); cells.push([x, z, v]);
     if (!box) box = [x, z, x, z]; else { if (x < box[0]) box[0] = x; if (z < box[1]) box[1] = z; if (x > box[2]) box[2] = x; if (z > box[3]) box[3] = z; } }
-  return (world._light = { key, grid: g, src, lit, cells, box });
+  return (world._light = { rev: world.powerRev, n: world.buildings.size, lh, grid: g, src, lit, cells, box });
 }
 /** 칸 (x, z)의 빛 세기 0~1(밤인지와 상관없이: 밤에 켜질 빛) */
 export const litLevel = (world, x, z) => world.grid.inBounds(x, z) ? lightMap(world).lit.get(world.grid.index(x, z)) || 0 : 0;
