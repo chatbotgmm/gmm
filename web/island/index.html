@@ -33,7 +33,8 @@
   /* 확인창 요약(화면 연결 3단계): 핵심 한 줄(이름 · 설계비 · 금고 → 낸 뒤) 크게 + 재료·짓는 이 작게. 못 지으면 '🚫 착공 불가' 띠 */
   #cfInfo { min-width: 0; font-size: var(--fs-body); line-height: var(--lh-tight); font-variant-numeric: tabular-nums; } #cfInfo:empty { display: none; }
   #cfInfo .cf-main { font-size: var(--fs-title); font-weight: 600; } #cfInfo .cf-nw { white-space: nowrap; }
-  #cfInfo .cf-sub { margin-top: calc(2*var(--u)); font-size: var(--fs-cap); color: var(--c-ink-2); } #cfInfo .cf-have { color: var(--c-ink-2); font-size: var(--fs-cap); }
+  #cfInfo .cf-vault { margin-top: calc(2*var(--u)); font-size: var(--fs-sm); } #cfInfo .cf-vault b { font-weight: 700; }   /* 둘째 줄: 금고 → 낸 뒤(buildView.js planHtml) */
+  #cfInfo .cf-sub { margin-top: calc(2*var(--u)); font-size: var(--fs-cap); color: var(--c-ink-2); } #cfInfo .cf-mat.short { color: var(--c-danger-ink); font-weight: 700; }   /* 재료 「🪵4/56 있음」: 창고가 모자라면 빨간 글 */
   #cfInfo .cf-bad { margin-top: var(--s-1); padding: var(--s-1) var(--s-2); border-radius: var(--r-sm); background: var(--c-danger-soft); color: var(--c-danger-ink); font-size: var(--fs-sm); font-weight: 600; }
   #cfInfo .cf-hint { font-weight: 400; font-size: var(--fs-cap); }
   #cfInfo { cursor: pointer; border-radius: var(--r-sm); } #cfInfo:not(:empty) { min-height: var(--hit-sm); }   /* 누르면 펼치는 칸: 한 줄로 접혀도 누르는 칸은 44px(터치) */
@@ -634,6 +635,12 @@
   html[data-form="portrait"] #sub .ncard { min-height: 0; flex: 1 1 auto; }   /* 한 줄 88px 안: 묶음 이름 + 카드 */
   html[data-form="portrait"] #ebar .ecats { padding-right: calc(14*var(--u)); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - calc(14*var(--u))), transparent); mask-image: linear-gradient(to right, #000 calc(100% - calc(14*var(--u))), transparent); }   /* 분류 칩이 더 있으면 옆으로 밀기(끝이 흐려짐) */
   html[data-form="portrait"] #ebar .ecats button { padding: 0 calc(6*var(--u)); }
+  /* 건물 갈래 탭(가독성 개편 #31): 옆으로 밀어 숨기지 않고 다 보이게 — 세로 폰은 보조 줄 위에 한 줄을 통째로(360폭에서 5개 중 2개, 390폭에서 3개만 보이던 것), 가로 폰은 줄바꿈 */
+  html[data-form="portrait"] #ebar:has(> .ecats:not([hidden])) { flex-wrap: wrap; row-gap: var(--s-1); }   /* 탭이 보일 때만(철거·옮기기 안내 글은 예전처럼 한 줄 안에서 줄어듦) */
+  html[data-form="portrait"] #ebar .ecats { flex: 1 0 100%; flex-wrap: wrap; overflow-x: visible; padding-right: 0; -webkit-mask-image: none; mask-image: none; }
+  /* 좁은 세로 폰(폭 ÷ 크기 380px 밑 — hud.js setForm의 data-tight): 도구 막대는 아이콘만(「칠하…」·「옮기…」로 잘리던 것). 이름은 읽어 주기(aria-label)에 그대로, 칸은 44px 이상 */
+  html[data-form="portrait"][data-tight] #tools .tbtn .ts { display: none; } html[data-form="portrait"][data-tight] #tools .tbtn .ti { font-size: var(--fs-icon-lg); }
+  html[data-form="portrait"][data-tight] #tools { gap: 2px; } html[data-form="portrait"][data-tight] #top { padding: calc(3*var(--u)); }
   html[data-form="portrait"] #ebar .abtn { padding: 0; }
   /* 가로 폰: 왼쪽 레일(도구) + 그 옆 세로 열(트레이), 위에 보조 줄. 빈 곳은 뒤의 섬이 그대로 눌림 */
   html[data-form="landscape"] #top { top: var(--safe-t); right: auto; margin: 0; width: auto; max-width: none; background: none; box-shadow: none; padding: 0; pointer-events: none;
@@ -644,7 +651,7 @@
   html[data-form="landscape"] #sub[data-kind="build"] { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: 1fr 1fr; grid-auto-rows: calc(92*var(--u)); }
   html[data-form="landscape"] #sub[data-kind="nature"] { flex-wrap: wrap; overflow-x: hidden; overflow-y: auto; } html[data-form="landscape"] #sub .tgb .ncard { width: calc(100*var(--u)); min-width: 0; padding-left: calc(2*var(--u)); padding-right: calc(2*var(--u)); }
   html[data-form="landscape"] #sub .tgrp + .tgrp { padding-left: 0; border-left: 0; } html[data-form="landscape"] #sub .tgrp { max-width: 100%; } html[data-form="landscape"] #sub .tgb { flex-wrap: wrap; }
-  html[data-form="landscape"] #ebar .ecats { max-width: calc(236*var(--u)); } html[data-form="landscape"] #ebar .ehint { max-width: calc(220*var(--u)); }
+  html[data-form="landscape"] #ebar .ecats { max-width: calc(272*var(--u)); flex-wrap: wrap; overflow-x: visible; }   /* 272: 터치 글자 15px에서 갈래 탭 다섯이 한 줄(예전 236은 「교통」이 잘림), 더 늘면 줄바꿈 */ html[data-form="landscape"] #ebar .ehint { max-width: calc(220*var(--u)); }
   html[data-form="landscape"] body[data-mode="edit"] :is(#info, #tugBtn) { left: calc(var(--safe-l) + var(--edit-w)); } html[data-form="landscape"] body[data-mode="edit"] #tugBtn { bottom: calc(var(--info-b) + var(--info-h) + calc(8*var(--u))); }
   html[data-form="landscape"] body[data-mode="edit"] #info { width: min(calc(360*var(--u)), calc(100vw - var(--safe-l) - var(--safe-r) - var(--edit-w))); }
   body[data-mode="edit"] :is(#bondBar, #info .iacts) { display: none; }   /* 건설 중엔(모든 화면) 카드를 한 줄로 — 행동 줄·선물 판은 접어 둠 */

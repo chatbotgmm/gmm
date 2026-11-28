@@ -171,3 +171,13 @@ test("선물 판 자리(2-3): 카드 위에 쌓아 화면 60%를 넘으면 카�
   assert.match(hud, /placeGift\(\) \{[\s\S]{0,400}this\.form === "landscape"/, "가로 폰은 판이 카드 옆이라 옮기지 않음");
   assert.match(hud, /gp\.parentElement === this\.info && \(gp\.hidden \|\| this\.info\.classList\.contains\("mini"\)/, "닫거나 카드를 접으면 판은 제자리로");
 });
+
+test("건설 화면(2-4): 갈래 탭은 밀어 숨기지 않고 줄바꿈 · 좁은 세로 폰 도구 막대는 아이콘만(이름은 aria-label) · 칸 44px", () => {
+  const html = src("index.html"), hud = src("src/ui/hud.js");
+  assert.match(html, /html\[data-form="portrait"\] #ebar:has\(> \.ecats:not\(\[hidden\]\)\) \{ flex-wrap: wrap;/, "세로 폰: 탭이 보조 줄 위 한 줄을 통째로");
+  assert.match(html, /html\[data-form="portrait"\] #ebar \.ecats \{ flex: 1 0 100%; flex-wrap: wrap; overflow-x: visible;/);
+  assert.match(html, /html\[data-form="landscape"\] #ebar \.ecats \{ max-width: calc\(272\*var\(--u\)\); flex-wrap: wrap; overflow-x: visible; \}/);
+  assert.match(hud, /root\.toggleAttribute\("data-tight", f === "portrait" && innerWidth \/ k < 380\)/, "크기(%)를 나눈 폭으로 판단 — 390폭도 크게 하면 아이콘만");
+  assert.match(html, /html\[data-form="portrait"\]\[data-tight\] #tools \.tbtn \.ts \{ display: none; \}/);
+  assert.match(hud, /b\.setAttribute\("aria-label", label\)/, "아이콘만이어도 도구 이름은 읽어 줌");
+});

@@ -1,7 +1,7 @@
 // 건설 확인창(#cfInfo)·건물 갤러리 카드 아래 글(순수: DOM을 모름 → node 시험 가능). hud.js가 HTML을 받아 넣음.
 //  · planInfo: 정해 둔 자리 하나의 설계비·금고·재료·짓는 이·집값·못 짓는 까닭(world.check 결과 r를 받음)
 //  · bridgeInfo: 다리 줄(칸마다 설계비) — 금고가 모자라면 앞 몇 칸만 놓이는지
-//  · planHtml: 두 줄(핵심 한 줄 크게 + 재료·짓는 이 작게). 못 지으면 '🚫 착공 불가' 띠 + 까닭
+//  · planHtml: 두 줄(이름·설계비 / 금고 → 낸 뒤) + 재료·짓는 이 작게. 못 지으면 '🚫 착공 불가' 띠 + 까닭
 //  · cardMeta: 갤러리 카드 아래 글 '🪙10 · 🪵1'(금고보다 비싸면 빨간 숫자)
 import { BUILDINGS } from "../data/catalog.js";
 import * as BK from "../world/bank.js";
@@ -47,20 +47,21 @@ export function bridgeInfo(w, okN, waterN) {
     mats: k ? materialsOf(w, "bridge", k) : [], who: bvWhoOf(BUILDINGS.bridge) };
 }
 
-/** #cfInfo 안쪽 HTML(두 줄 + 못 지으면 띠) */
+/** #cfInfo 안쪽 HTML: 두 줄(「작은 집 설계비 🪙17」 / 「금고 2,398 → 2,381」) + 못 지으면 띠 + 작은 줄(재료 「🪵4/56 있음」 · 짓는 이 · 집값) */
 export function planHtml(info) {
   const coin = n => `🪙${fmtNum(n)}`;
-  let main;
   const nw = t => `<span class="cf-nw">${t}</span>`;   // 좁은 폭에서 '🪙'과 숫자, '금고 60 → 50'이 줄 사이로 갈라지지 않게(덩어리째 다음 줄로)
-  if (info.kind === "bridge") main = `<b>🌉 다리 ${info.n}칸</b>` + (info.eco ? ` · ${nw(`설계비 합 <b>${coin(info.total)}</b>`)} · ${nw(`금고 ${coin(info.vault)}${info.k ? ` → <b>${coin(info.after)}</b>` : ""}`)}` : "");
-  else main = `<b>${bvEsc(info.name)}</b>` + (info.eco ? ` · ${nw(`설계비 <b>${coin(info.fee)}</b>`)} · ${nw(`금고 ${coin(info.vault)}${info.ok ? ` → <b>${coin(info.after)}</b>` : ""}`)}` : "");
-  const mats = info.mats.length ? `재료 ${info.mats.map(([ic, n, have]) => `${ic}${n}${info.eco ? `<span class="cf-have"> 창고 ${have}</span>` : ""}`).join(" ")}` : "";
+  const main = info.kind === "bridge" ? `<b>🌉 다리 ${info.n}칸</b>` + (info.eco ? ` ${nw(`설계비 합 <b>${coin(info.total)}</b>`)}` : "")
+    : `<b>${bvEsc(info.name)}</b>` + (info.eco ? ` ${nw(`설계비 <b>${coin(info.fee)}</b>`)}` : "");
+  const go = info.kind === "bridge" ? info.k > 0 : info.ok;   // 지을 수 있을 때만 낸 뒤 금고(→)
+  const vault = info.eco ? `<div class="cf-vault">${nw(`금고 ${fmtNum(info.vault)}${go ? ` → <b>${fmtNum(info.after)}</b>` : ""}`)}</div>` : "";
+  const mats = info.mats.length ? `재료 ${info.mats.map(([ic, n, have]) => info.eco ? `<span class="cf-mat${have < n ? " short" : ""}">${ic}${n}/${have}</span>` : `${ic}${n}`).join(" ")}${info.eco ? " 있음" : ""}` : "";   // 「🪵4/56 있음」 = 드는 수 / 창고에 있는 수(모자라면 빨간 글)
   const sub = [mats, info.who, info.sell ? `다 지으면 🪙${fmtNum(info.sell)}에 팔려요` : "", info.freeWhy ? `설계비 🪙0: ${info.freeWhy}` : "",
     info.kind === "bridge" && info.k && info.k < info.n ? `금고가 모자라 앞 ${info.k}칸만 놓여요` : ""].filter(Boolean).join(" · ");
   const lack = info.fee - info.vault;   // 돈만 모자랄 때: 숫자는 위 줄에 있으니 모자란 만큼만(긴 까닭 글은 상태 줄에 그대로 뜸)
   const why = info.moneyShort ? `금고가 🪙${fmtNum(lack)} 모자라요` : bvEsc(info.reason);
   const bad = info.ok ? "" : `<div class="cf-bad"><b>🚫 착공 불가</b> · ${why}${info.moneyShort ? `<span class="cf-hint"> · ${MONEY_HINT}</span>` : ""}</div>`;
-  return `<div class="cf-main">${main}</div>${bad}${sub ? `<div class="cf-sub">${sub}</div>` : ""}`;
+  return `<div class="cf-main">${main}</div>${vault}${bad}${sub ? `<div class="cf-sub">${sub}</div>` : ""}`;
 }
 
 /** 갤러리 카드 아래 글: { html, text, short }. 경제가 없으면 재료만 */

@@ -276,6 +276,7 @@ export class Hud {
     if (root.dataset.form !== f) root.dataset.form = f;
     root.toggleAttribute("data-narrow", f === "medium" ? innerWidth / k < 1100 : f === "wide" && innerWidth / k < 1240);   // 도구 탭과 보조 줄이 한 줄에 다 안 들어가는 창: 중간 화면은 보조 줄을 탭 위 한 줄로, 넓은 화면 앞쪽은 탭을 짧은 이름으로(키 힌트까지 보이면 ✋ ↶ ↷와 화면 돌리기 알약이 탭을 덮던 것 — 1920 화면 반쪽 창 960px 등)
     root.toggleAttribute("data-short", !this.phoneForm && innerHeight / k < 1000);  // 키가 아주 크지 않은 태블릿·PC 창은 건물 갤러리를 한 줄로(건설 판이 화면 높이의 4분의 1을 넘지 않게)
+    root.toggleAttribute("data-tight", f === "portrait" && innerWidth / k < 380);   // 좁은 세로 폰(360폭, 또는 390폭을 크게 한 화면): 도구 막대는 아이콘만(CSS)
   }
   // ---- 화면 맞춤 설정(글자·버튼 크기 · 키 힌트 · 왼손 배치 · 움직임 줄이기 · 진동)
   /** 저장해 둔 값을 읽어 바로 적용(첫 화면이 그려지기 전) */
