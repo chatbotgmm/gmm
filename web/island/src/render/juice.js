@@ -213,8 +213,8 @@ export class Juice {
       if (this.refs.buildingViews.views.get(id) !== v) return;
       if (!def.field) this.sqB(id, v, rec);
       this.dust(b, v, def, (moved ? 0.6 : 1) * k);
-      if (!idx) { this.sound("thud", { pos: { x: hp.x, z: hp.z }, vol: 0.3 * (0.6 + 0.4 * k), rateVar: 0.06 }); this.haptic("thud", { hand: true, k }); }
-      else this.sound("thud", { pos: { x: hp.x, z: hp.z }, vol: 0.22, rateVar: 0.06, rate: 1 + idx * 0.04 });
+      if (!idx) { this.sound("thud", { pos: { x: hp.x, z: hp.z }, vol: 0.8 * (0.6 + 0.4 * k), rateVar: 0.06 }); this.haptic("thud", { hand: true, k }); }   // 0.8: 놓는 소리(place) 180 ms 뒤 둘째 박 — 폰 스피커에서도 들리게(합성 thud에 중음 겹)
+      else this.sound("thud", { pos: { x: hp.x, z: hp.z }, vol: 0.55, rateVar: 0.06, rate: 1 + idx * 0.04 });
       this.doShake(rec.shake);
       if (instant) this.donePop(b, v, def, false, true);                          // 놓자마자 다 지어짐: 쿵과 완공을 한 번에
     });

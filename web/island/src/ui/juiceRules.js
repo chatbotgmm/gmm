@@ -44,7 +44,7 @@ export const JU_RECIPES = {
   place:   { tier: "hand", drop: { dy: 0.35, ms: 180, ease: "inQuad" }, sq: [[[0, 0], [50, 0.12]], [220, 0.5]],
              ring: { r: "foot", k: 1, r0k: 0.55, ms: 300, fade: 300, col: "dust", a: 0.5, thick: 0.14 },
              bursts: [{ kind: "puff", n: [8, 14, 20], at: "edge" }, { kind: "chip", n: [0, 4, 6] }],
-             sfx: [["thud", { at: 180, vol: 0.3, rateVar: 0.06 }]], haptic: ["thud", 180], shake: 0.1 },
+             sfx: [["thud", { at: 180, vol: 0.8, rateVar: 0.06 }]], haptic: ["thud", 180], shake: 0.1 },
   done:    { tier: "mid", sq: [[[0, 0], [70, 0.1], [210, -0.12, "outBack"]], [200, 0.42]],
              ring: { r: "foot", k: 1.2, r0k: 0.5, ms: 500, fade: 500, col: "gold", a: 0.75, thick: 0.12 },
              bursts: [{ kind: "star", n: [12, 20, 28] }, { kind: "puff", n: [4, 6, 10], at: "edge" }],

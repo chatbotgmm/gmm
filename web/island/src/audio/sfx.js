@@ -41,8 +41,8 @@ export class Sfx {
     if (this.ctx) { this.ctx.resume?.(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     const c = this.ctx = new AC(); this.master = c.createGain(); this.master.gain.value = this.on ? this.volume : 0; this.master.connect(c.destination);
-    const lim = this.limiter = c.createDynamicsCompressor();                       // 겹친 소리가 터지지 않게(−10 dB부터 8:1)
-    lim.threshold.value = -10; lim.knee.value = 6; lim.ratio.value = 8; lim.attack.value = 0.003; lim.release.value = 0.2; lim.connect(this.master);
+    const lim = this.limiter = c.createDynamicsCompressor();                       // 겹친 소리가 터지지 않게(−4 dB부터 8:1). −10 dB면 브라우저가 붙이는 보정 이득(약 +5 dB)으로 작은 종소리는 커지고 큰 파일 소리는 눌려 효과 끄기의 소리 균형이 예전과 달라졌음
+    lim.threshold.value = -4; lim.knee.value = 6; lim.ratio.value = 8; lim.attack.value = 0.003; lim.release.value = 0.2; lim.connect(this.master);
     this.bus = { ui: c.createGain(), sfx: c.createGain(), amb: c.createGain() };
     this.bus.ui.connect(lim); this.bus.sfx.connect(lim); this.bus.amb.connect(this.master);
     this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -114,18 +114,20 @@ export class Sfx {
 const JU_CHIME = {
   bell:  { t1: "sine", a: 1, dur: 0.5, h: 2, t2: "triangle", b: 0.25, dur2: 0.3 },
   glass: { t1: "triangle", a: 0.9, dur: 0.25, h: 3, t2: "sine", b: 0.3, dur2: 0.2 },
-  wood:  { t1: "sine", a: 1, dur: 0.18, h: 4, t2: "sine", b: 0.2, dur2: 0.06 },
+  wood:  { t1: "sine", a: 1.35, dur: 0.18, h: 4, t2: "sine", b: 0.27, dur2: 0.06 },
   soft:  { t1: "sine", a: 0.8, dur: 0.5, h: 1.5, t2: "sine", b: 0.08, dur2: 0.3 },
 };
 // 합성 소리(play 이름으로 부름): make(sfx, 시각, 크기 k, 배율 r, 나갈 gain, f)
+//  크기는 파일 소리(place·click −14~−21 dB)보다 작고 종소리(−28~−33 dB)와 같은 줄에 맞춤(폰 스피커 흉내 = 400 Hz 고역 통과로 잰 50 ms RMS).
+//  thud는 저음(150 → 52 Hz)만으로는 폰 스피커에서 안 들려서 중음 노크(380 → 170 Hz 삼각파)와 닿는 소리(잡음 1.1 kHz → 260 Hz)를 겹침
 const JU_SYNTH = {
-  pop:     { dur: 0.09, make: (s, t, k, r, o) => { s.sweep(900 * r, 300 * r, t, 0.07, 0.18 * k, "sine", o); s.noiseBurst(t, 0.015, 0.06 * k, 2000, 2400, 1.2, o); } },
-  thud:    { dur: 0.16, make: (s, t, k, r, o) => { s.sweep(120 * r, 48 * r, t, 0.14, 0.3 * k, "sine", o, 0.004); s.noiseBurst(t, 0.12, 0.18 * k, 300, 80, 0.7, o, "lowpass"); } },
-  whoop:   { dur: 0.12, make: (s, t, k, r, o) => s.sweep(320 * r, 720 * r, t, 0.11, 0.08 * k, "sine", o, 0.02) },
-  plink:   { dur: 0.1, make: (s, t, k, r, o, f) => { const F = (f || 1319) * r; s.tone(F, t, 0.09, 0.1 * k, "triangle", o); s.tone(2 * F, t, 0.05, 0.04 * k, "sine", o); } },
-  twinkle: { dur: 0.3, make: (s, t, k, r, o) => { [1319, 1568, 1760].forEach((f, i) => s.tone(f * r, t + i * 0.045, 0.18, 0.07 * k, "triangle", o)); } },
-  bonk:    { dur: 0.1, make: (s, t, k, r, o) => s.sweep(240 * r, 170 * r, t, 0.09, 0.1 * k, "sine", o) },
+  pop:     { dur: 0.09, make: (s, t, k, r, o) => { s.sweep(1000 * r, 320 * r, t, 0.07, 0.63 * k, "sine", o); s.noiseBurst(t, 0.02, 0.28 * k, 2200, 2600, 1.2, o); } },
+  thud:    { dur: 0.16, make: (s, t, k, r, o) => { s.sweep(150 * r, 52 * r, t, 0.15, 0.7 * k, "sine", o, 0.004); s.sweep(380 * r, 170 * r, t, 0.09, 1.05 * k, "triangle", o, 0.003); s.noiseBurst(t, 0.06, 1.12 * k, 1100 * r, 260 * r, 0.9, o); } },
+  whoop:   { dur: 0.12, make: (s, t, k, r, o) => s.sweep(300 * r, 760 * r, t, 0.12, 0.45 * k, "triangle", o, 0.02) },
+  plink:   { dur: 0.1, make: (s, t, k, r, o, f) => { const F = (f || 1319) * r; s.tone(F, t, 0.09, 0.53 * k, "triangle", o); s.tone(2 * F, t, 0.05, 0.17 * k, "sine", o); } },
+  twinkle: { dur: 0.3, make: (s, t, k, r, o) => { [1319, 1568, 1760].forEach((f, i) => s.tone(f * r, t + i * 0.045, 0.18, 0.21 * k, "triangle", o)); } },
+  bonk:    { dur: 0.12, make: (s, t, k, r, o) => { s.sweep(430 * r, 260 * r, t, 0.1, 0.42 * k, "triangle", o); s.sweep(220 * r, 150 * r, t, 0.11, 0.35 * k, "sine", o); } },
   crumble: { dur: 0.4, make: (s, t, k, r, o) => { s.noiseBurst(t, 0.38, 0.3 * k, 700, 120, 0.8, o, "lowpass"); for (const at of [0.06, 0.14, 0.23]) s.sweep(110 * r, 50 * r, t + at, 0.1, 0.12 * k, "sine", o); } },
-  whoosh:  { dur: 0.19, make: (s, t, k, r, o) => s.noiseBurst(t, 0.18, 0.05 * k, 400 * r, 1600 * r, 1.4, o) },
-  tick:    { dur: 0.04, make: (s, t, k, r, o, f) => s.tone((f || 1568) * r, t, 0.03, 0.06 * k, "sine", o) },
+  whoosh:  { dur: 0.19, make: (s, t, k, r, o) => s.noiseBurst(t, 0.18, 1.68 * k, 500 * r, 1800 * r, 1, o) },
+  tick:    { dur: 0.04, make: (s, t, k, r, o, f) => s.tone((f || 1568) * r, t, 0.035, 0.84 * k, "triangle", o) },
 };
