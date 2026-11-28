@@ -323,11 +323,15 @@ export function postcardOf(w, g, rep) {
   const line = guPick(list, guestRng(w.seed ?? 7, g.gid, 0x9c0d)), key = w.boatClock?.key;
   return { gid: g.gid, name: g.name, home: g.home, kind: g.kind, line, after: validKey(key) ? shiftKey(key, 1) : "", ...(g.delight ? { delight: 1 } : {}) };
 }
-/** 엽서 넣기(MAIL_MAX장까지, 넘치면 오래된 것부터) */
-export function queueMail(f, card) { if (!f || !card) return; (f.mail ||= []).push(card); if (f.mail.length > MAIL_MAX) f.mail.splice(0, f.mail.length - MAIL_MAX); }
-/** 오늘(today = 기기 날짜) 받을 수 있는 엽서 한 장을 꺼냄 · 없으면 null. 날짜를 모르면 아무거나 첫 장 */
+/** 엽서 넣기(MAIL_MAX장까지, 넘치면 오래된 것부터 · ★5 축하 묶음은 버리지 않음: 손님이 편지보다 자주 떠나 엽서가 늘 밀리는 섬에서도 꼭 받게) */
+export function queueMail(f, card) {
+  if (!f || !card) return; const list = (f.mail ||= []); list.push(card);
+  while (list.length > MAIL_MAX) { const i = list.findIndex(m => !m.bundle); list.splice(i < 0 ? 0 : i, 1); }
+}
+/** 오늘(today = 기기 날짜) 받을 수 있는 엽서 한 장을 꺼냄(★5 축하 묶음이 받을 때가 됐으면 그것부터) · 없으면 null. 날짜를 모르면 아무거나 첫 장 */
 export function takeMail(f, today) {
-  const list = f?.mail || [], i = list.findIndex(m => !m.after || !validKey(today) || m.after <= today); if (i < 0) return null;
+  const list = f?.mail || [], due = m => !m.after || !validKey(today) || m.after <= today;
+  let i = list.findIndex(m => m.bundle && due(m)); if (i < 0) i = list.findIndex(due); if (i < 0) return null;
   return list.splice(i, 1)[0];
 }
 /** 엽서 → 편지 줄 */

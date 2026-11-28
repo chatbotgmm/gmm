@@ -92,7 +92,7 @@ export class PierDress {
     for (const p of this.parts) { this.root.remove(p.obj); p.obj.traverse(o => { if (!p.shared) o.geometry?.dispose?.(); for (const m of [].concat(o.material || [])) if (m !== this.glow) { m.map?.dispose?.(); m.dispose?.(); } }); }
     this.parts = []; this.growing = []; this.boat = null; this.flag = null; }
   /** 별이 막 올랐음: 그 별의 것이 하나씩 솟아남 */
-  grow(n) { this.pendingGrow = n; this.key = null; }
+  grow(n) { (this.pendingGrow ||= new Set()).add(n); this.key = null; }   // 한 번에 별 둘이 오르면(★4·★5 같은 판정) 둘 다 솟아남
   add(obj, star, x, z, y, yaw = 0) { obj.position.set(toWorldX(x + 0.5), y, toWorldZ(z + 0.5)); obj.rotation.y = yaw; this.root.add(obj); const p = { obj, star }; this.parts.push(p); return p; }
   /** 지금 별·부두 자리·섬 이름에 맞게 다시 놓음 */
   build() {
@@ -108,14 +108,15 @@ export class PierDress {
     if (d.arch) this.add(archModel(), 4, gx, gz, H(gx, gz), yawIn);
     if (d.statue && f.statue) { const sp = pdLand(w, [gx - sh.dir[0] * 2 - px * 2, gz - sh.dir[1] * 2 - pz * 2], 3, [sh.gate]); this.add(statueModel(f.statue.name, this.pool?.get?.(f.statue.form) || null), 5, sp[0], sp[1], H(sp[0], sp[1]), yawIn).shared = true; }   // 갈매미 모델과 지오메트리를 같이 씀 → 버리지 않음
     const g = this.pendingGrow; this.pendingGrow = null;
-    if (g) { let k = 0; for (const p of this.parts) if (p.star === g) { p.obj.scale.setScalar(0.001); this.growing.push({ obj: p.obj, t: -k++ * PD_GROW_GAP }); } }
+    if (g) { let k = 0; for (const p of this.parts) if (g.has(p.star)) { p.obj.scale.setScalar(0.001); this.growing.push({ obj: p.obj, t: -k++ * PD_GROW_GAP }); } }
   }
   /** 매 프레임. hideBoat: 들어오는 배 연출 중(매인 배를 숨김) */
   update(dt, { hideBoat = false } = {}) {
     const w = this.world, f = w.fame; if (!f) return;
     this.t += dt;
     if ((this.clock -= dt) <= 0 || this.key === null) {                               // 0.5초마다 자리·별·이름이 바뀌었나 봄(부두 자리는 격자가 그대로면 기억한 답)
-      this.clock = 0.5; const sh = pierShape(w), k = sh ? `${sh.key}|${f.stars}|${f.islandName}|${f.statue?.name ?? ""}` : "none";
+      this.clock = 0.5; const sh = pierShape(w), st = f.statue && starDress(f.stars || 0).statue ? `${f.statue.name}:${this.pool?.get?.(f.statue.form) ? 1 : 0}` : "";   // 동상: 그 모습 모델이 늦게 오면(불러온 섬의 첫 프레임) 받은 뒤 다시 놓음
+      const k = sh ? `${sh.key}|${f.stars}|${f.islandName}|${st}` : "none";
       if (k !== this.key) { this.key = k; this.build(); }
     }
     for (let i = this.growing.length - 1; i >= 0; i--) { const gr = this.growing[i]; gr.t += dt; const a = Math.max(0, Math.min(1, gr.t / PD_GROW_SECS)), e = a < 1 ? 1 - Math.pow(1 - a, 3) * (1 - a * 0.6) : 1;

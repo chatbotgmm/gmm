@@ -25,6 +25,8 @@ test("별마다 부두 꾸밈: 배 단계 0·2·3 · ★1 간판 · ★2 등불 
   assert.match(BOATS, /부두에 매인 배/, "들어온 배는 되돌아가지 않고 매인 배가 됨");
   assert.match(BOATS, /export const berthOff = /, "뱃머리 길이만큼 바다 쪽으로 물려 댐"); assert.match(DRESS, /berthOff\(b\)/, "매인 배도 같은 거리"); assert.match(BOATS, /inc\.off/, "들어오는 배도 끝에서 같은 자리로");
   assert.match(BOATS, /userData\.front = new THREE\.Box3\(\)\.setFromObject\(g\)\.max\.z/); assert.match(BOATS, /굴뚝/, "★3 여객선은 굴뚝 달린 배(돛 없음)");
+  assert.match(DRESS, /this\.pool\?\.get\?\.\(f\.statue\.form\) \? 1 : 0/, "동상 모습 모델이 늦게 오면(불러온 섬 첫 프레임) 받은 뒤 다시 놓음 → 둥근 돌 대신 갈매미 동상");
+  assert.match(DRESS, /grow\(n\) \{ \(this\.pendingGrow \|\|= new Set\(\)\)\.add\(n\)/, "한 번에 별 둘이 오르면 둘 다 솟아남");
 });
 
 test("부두 모양: 부두 지형지물이면 들머리는 마을 쪽 첫 판자 한 칸 뒤 땅 · 판자는 마을 쪽부터 · 넓은 섬 바닷가면 손님이 서는 칸 · 부두가 없으면 null", () => {

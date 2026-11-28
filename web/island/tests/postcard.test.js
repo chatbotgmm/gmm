@@ -63,3 +63,15 @@ test("★1이 되면 섬 이름 간판(기본 이름) · 바꾸기는 갈매미 
   assert.equal(w.fame.islandName, "솔바람섬");
   const j = JSON.parse(JSON.stringify(w.serialize(Date.now()))); delete j.fame; j.rank = 2; assert.equal(World.fromJSON(j, seededRandom(1)).fame.islandName, ISLAND_DEFAULT);
 });
+
+test("★5 축하 묶음은 엽서가 밀려도 버리지 않음(손님이 편지보다 자주 떠나는 섬) · 받을 때가 되면 다른 엽서보다 먼저", () => {
+  const f = { mail: [] }, pc = i => ({ gid: `g${i}`, name: `손님${i}`, home: "솔섬", kind: "traveler", line: "안녕", after: "2026-11-29" });
+  for (let i = 0; i < GU.MAIL_MAX; i++) GU.queueMail(f, pc(i));
+  GU.queueMail(f, { gid: "all", name: "손님들", home: "", kind: "traveler", line: POSTCARD_BUNDLE.line, after: "2026-12-01", bundle: 1 });
+  assert.equal(f.mail.length, GU.MAIL_MAX); assert.ok(f.mail.some(m => m.bundle), "꽉 차도 묶음은 남고 가장 오래된 엽서가 빠짐");
+  // 날마다 편지 한 통(엽서 한 장) · 그날 손님 둘이 엽서를 남김: 엽서는 늘 밀림
+  const got = []; let k = 100;
+  for (const day of ["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02"]) { const m = GU.takeMail(f, day); got.push(m?.bundle ? "묶음" : m?.gid); GU.queueMail(f, pc(k++)); GU.queueMail(f, pc(k++)); assert.ok(f.mail.length <= GU.MAIL_MAX); }
+  assert.equal(got[2], "묶음", `받을 날에 묶음부터: ${got.join(" ")}`); assert.ok(!got.slice(0, 2).includes("묶음"), "받을 날 전에는 안 옴");
+  assert.ok(!f.mail.some(m => m.bundle), "한 번만");
+});
