@@ -27,7 +27,7 @@ import { planInfo, bridgeInfo, planHtml, cardMeta } from "./buildView.js";
 import { summonHtml, summonButton } from "./summonView.js";
 import { bldKindOf, siteCardOf, fieldCardOf, clinicCardOf, shopCardOf, shopTabDefault } from "./bldView.js";
 import { TAG_MODE_DEFAULT, tagMode } from "./nameTagRules.js";
-import { stateLabelOf, giftPickHtml, stampShopHtml, stampShopKey, stampBadge, FORM_ICONS, petButtonOf, gullCardOf, gullMiniLine, gullDetailParts } from "./gullView.js";
+import { stateLabelOf, giftPickHtml, giftSwaps, stampShopHtml, stampShopKey, stampBadge, FORM_ICONS, petButtonOf, gullCardOf, gullMiniLine, gullDetailParts } from "./gullView.js";
 import { mountUpgrade, hideUpgrade } from "./upgradeView.js";
 import { townAppHtml, marketAppHtml, priceCellHtml, dailyHead, wishListHtml, decorHeadHtml, relHeadHtml, relLegendHtml, dexCounts, dexHeadHtml, newsAppHtml, toastHtml } from "./appViews.js";
 import { readGridPref, saveGridPref } from "./gridView.js";
@@ -167,7 +167,7 @@ export class Hud {
     this.tugBtn = document.getElementById("tugBtn"); this.tugBtn.onclick = () => this.onTug?.();   // 찌 당기기(따라가는 갈매미에게 입질이 왔을 때만 보임)
     // 선물·쓰다듬기: 버튼은 카드의 행동 줄에(뼈대를 한 번만 만드니 누르는 중에 사라지지 않음), 선물 고르는 판만 카드 위에 뜸
     this.bondBar = document.getElementById("bondBar"); this.giftPick = document.getElementById("giftPick"); this.giftBtn = document.getElementById("giftBtn"); this.petBtn = document.getElementById("petBtn");
-    this.giftBtn.onclick = () => { this.giftPick.hidden = !this.giftPick.hidden; if (!this.giftPick.hidden) { this.drawGifts(); this.coach?.moment("gift"); } };
+    this.giftBtn.onclick = () => { this.giftPick.hidden = !this.giftPick.hidden; if (!this.giftPick.hidden) { this.drawGifts(); this.placeGift(); this.coach?.moment("gift"); } this.showBond(this.follow); };
     this.petBtn.onclick = () => { if (!this.follow) return; this.onPet?.(this.follow); this.showBond(this.follow); };   // 쉬는 동그라미는 바로 고침(글자판은 1초에 5번만 그림) · 쉬는 동안 눌러도 안내 한 줄(aria-disabled, 꺼 두지 않음)
     this.petRing = this.petBtn.querySelector(".pet-ring"); this.petText = this.petBtn.querySelector(".pet-t");
     this.petRing?.addEventListener("animationend", () => this.petBtn.classList.remove("pop"));
@@ -950,7 +950,10 @@ export class Hud {
   showBond(u) {
     const on = !!u && this.tugBtn.hidden, bar = this.bondBar;
     if (!on || u !== this.bondU) this.giftPick.hidden = true;                       // 다른 갈매미로 바꾸면 고르는 판은 닫음
-    this.bondU = u; if (bar.hidden === on) bar.hidden = !on; if (!u) return;       // 자리는 CSS(카드 바로 위, 가로 폰은 카드 옆)
+    this.bondU = u; if (bar.hidden === on) bar.hidden = !on;                         // 자리는 CSS(카드 바로 위, 가로 폰은 카드 옆)
+    const gp = this.giftPick, gx = String(!gp.hidden); if (this.giftBtn.getAttribute("aria-expanded") !== gx) this.giftBtn.setAttribute("aria-expanded", gx);
+    if (gp.parentElement === this.info && (gp.hidden || this.info.classList.contains("mini") || this.form === "landscape")) this.bondBar.prepend(gp);   // 카드 안에 넣어 둔 판: 닫거나 카드를 접으면 제자리(카드 위)로
+    if (!u) return;
     const away = !!u.insideBuildingId || u.state === UnitState.Held || !!u.sailing, now = this.world.nowMs?.() ?? Date.now(), p = petButtonOf(u, now, away), b = this.petBtn;
     const fill = p.fill.toFixed(3); if (this.petRing && this.petRing.style.getPropertyValue("--pet") !== fill) this.petRing.style.setProperty("--pet", fill);   // 동그라미가 차는 정도(CSS conic-gradient)
     if (b.classList.contains("cool") !== p.cool) { if (!p.cool && u === this.petU) b.classList.add("pop"); b.classList.toggle("cool", p.cool); }   // 같은 갈매미가 다 쉬었으면 ♥가 톡(다른 갈매미로 바꿀 때는 안 함)
@@ -960,6 +963,13 @@ export class Hud {
     const dis = p.cool ? "true" : "false"; if (b.getAttribute("aria-disabled") !== dis) b.setAttribute("aria-disabled", dis);
     if (b.disabled !== p.disabled) b.disabled = p.disabled;
     const petFirst = !p.cool && !p.disabled; if (b.classList.contains("iprime") !== petFirst || this.giftBtn.classList.contains("iprime") === petFirst) { b.classList.toggle("iprime", petFirst); this.giftBtn.classList.toggle("iprime", !petFirst); }   // 처음부터 쉬는 중·집 안이어도 선물에 강조색   // 주요 행동: 쓰다듬기(쉬는 중·집 안이면 선물). 자리는 그대로, 강조색만 옮김
+  }
+  /** 선물 판 자리(가독성 개편 #31): 카드 위에 쌓은 카드 + 판이 화면 60%를 넘으면 판을 카드 안(알약·세 칸·성장 노트 자리, 행동 줄 위)으로 옮김 — 이름·지금·행동 줄은 그대로.
+   *  열 때 한 번만 잼(열어 둔 동안 오가지 않게). 가로 폰은 판이 카드 옆이라 그대로 */
+  placeGift() {
+    const gp = this.giftPick, c = this.info;
+    if (gp.hidden || c.hidden || c.classList.contains("mini") || this.form === "landscape" || gp.parentElement === c || !this.ic?.acts) return;
+    if (giftSwaps(c.getBoundingClientRect().top, gp.getBoundingClientRect().height, innerHeight)) c.insertBefore(gp, this.ic.acts);
   }
   /** 선물 고르는 판: 내 주머니(주운 반짝이·도장 선물·답례 물건). 조금 친해지면(하트 1개부터) 좋아하는 것을 ♥로 앞에(gullView.js giftPickHtml) */
   drawGifts() {
@@ -1161,8 +1171,8 @@ export class Hud {
     // 행동 줄: ♥ 쓰다듬기 · 🎁 선물 · 💞 관계 · 자세히 ›. 자리는 늘 그대로(쉬는 동안 바뀌는 것은 강조색뿐 — 같은 자리를 또 누르다 다른 단추가 눌리지 않게)
     k.rel = el("button", "", "💞 관계"); k.rel.type = "button"; k.rel.dataset.tip = "이 갈매미의 친구 사이를 관계도에서 봐요";
     k.more = el("button", "imore", "자세히 ›"); k.more.type = "button"; k.more.dataset.tip = "갈매폰에서 이 갈매미의 성장 노트·몸 상태·살림을 봐요";
-    acts.append(this.petBtn, this.giftBtn, k.rel, k.more); c.append(head, body, acts);
-    k.tog.onclick = () => { this.infoOpen = !this.infoOpen; if (this.infoEdit) this.infoWas = this.infoOpen; this.syncInfo(); };
+    acts.append(this.petBtn, this.giftBtn, k.rel, k.more); c.append(head, body, acts); k.acts = acts;
+    k.tog.onclick = () => { this.infoOpen = !this.infoOpen; if (this.infoEdit) this.infoWas = this.infoOpen; this.syncInfo(); this.placeGift(); };   // 선물 판을 연 채 다시 펼치면 판 자리도 다시 정함
     k.x.onclick = () => { if (this.follow) this.onUnitClick?.(this.follow); };       // 따라가기 그만(카드도 닫힘)
     k.rel.onclick = () => { const u = this.follow; if (!u) return; this.relSel = u.unitId; if (this.phone.hidden) this.openPhone(); this.openApp("rel"); };
     k.more.onclick = () => { if (this.follow) this.openGullDetail(this.follow); };

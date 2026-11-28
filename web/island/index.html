@@ -195,6 +195,11 @@
   html[data-motion="reduce"] #petBtn.pop .pet-ring b { animation: none; } @media (prefers-reduced-motion: reduce) { html:not([data-motion="full"]) #petBtn.pop .pet-ring b { animation: none; } }
   #giftPick { pointer-events: auto; background: var(--c-surface); border-radius: var(--r-md); padding: calc(8*var(--u)) calc(10*var(--u)); box-shadow: var(--e-1); font-size: var(--fs-cap); max-height: 34vh; max-height: 34dvh; overflow: auto; overscroll-behavior: contain; box-sizing: border-box; }
   #giftPick p { margin: 0 0 calc(6*var(--u)); } #giftPick .gifts { display: flex; flex-wrap: wrap; gap: calc(5*var(--u)); } #giftPick .gifts button { min-height: max(calc(38*var(--u)), var(--hit-sm)); font-size: var(--fs-sm); }
+  /* 선물 판이 카드 안(카드 위에 쌓으면 화면 60%를 넘을 때 — hud.js placeGift · gullView.js giftSwaps): 알약·세 칸·성장 노트 자리에 들어감. 이름·지금·행동 줄은 그대로, 🎁 선물을 다시 누르면 닫히고 카드가 돌아옴 */
+  #info:has(> #giftPick:not([hidden])) .ibody :is(.iform, .ipills, .icells, .ilink) { display: none; }
+  #info > #giftPick { flex: 0 1 auto; min-height: 0; max-height: none; margin-top: var(--s-2); padding: var(--s-2) 0 calc(4*var(--u)); border-radius: 0; background: none; box-shadow: none; border-top: 1px dashed var(--c-line-strong); }
+  #info .iacts #giftBtn[aria-expanded="true"]:not(.iprime) { background: var(--c-accent-soft); box-shadow: inset 0 0 0 calc(2*var(--u)) var(--c-accent-strong); }   /* 판이 열려 있음(다시 누르면 닫힘) */
+  #info .iacts #giftBtn.iprime[aria-expanded="true"] { box-shadow: inset 0 0 0 calc(2*var(--u)) #fff8; }
   #overlay { position: fixed; inset: 0; pointer-events: none; z-index: var(--z-overlay); overflow: hidden; }
   #top { z-index: var(--z-hud); }
   #cross { position: fixed; left: 50%; top: 50%; width: calc(34*var(--u)); height: calc(34*var(--u)); margin: calc(-17*var(--u)) 0 0 calc(-17*var(--u)); z-index: var(--z-cross); pointer-events: none; border: calc(2*var(--u)) solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.4), inset 0 0 0 1px rgba(0,0,0,.4); }

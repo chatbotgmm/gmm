@@ -262,6 +262,12 @@ export const likersOf = (cat, units = null) => cat === "best" ? ["모두"] : uni
   : Object.keys(PERSONA).filter(n => PERSONA[n].likes?.includes(cat));
 
 /** 🎁 선물 판. 하트 1개부터 취향을 알려 주고 좋아하는 것을 ♥ 표시로 앞에. 도장 선물은 ⭐ 정 ×2 */
+/** 선물 판을 카드 위에 쌓았을 때 카드 + 판이 화면에서 차지하는 몫이 이보다 크면 판을 카드 안(알약·세 칸 자리)으로 옮김(가독성 개편 #31 2-3) */
+export const GIFT_SWAP = 0.6;
+/** cardTop: 카드 위 끝(px) · panelH: 판 높이 · vh: 화면 높이. 판을 카드 바로 위(gap)에 쌓았을 때 판 위 끝부터 화면 아래까지(카드 · 그 밑 🔨·📱 줄 포함)가 화면 GIFT_SWAP를 넘으면 true.
+ *  판의 지금 자리를 쓰지 않음: 카드를 막 펼친 때는 판이 아직 접힌 카드 위에 있어서 */
+export const giftSwaps = (cardTop, panelH, vh, gap = 6) => vh > 0 && panelH > 0 && vh - (cardTop - gap - panelH) > vh * GIFT_SWAP;
+
 export function giftPickHtml(u, world) {
   const p = personaOf(u) || {}, know = bondStage(u.bond) >= 1, names = c => c.map(k => GIFT_CAT_NAME[k]).filter(Boolean).join(", ");
   const list = giftables(world).map((g, i) => ({ ...g, i, liked: know && giftTier(u, g.id) === 2 }))
