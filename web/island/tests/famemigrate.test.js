@@ -9,9 +9,9 @@ const town = () => { const w = World.create(7, seededRandom(4), { wild: true, fi
 /** 등급만 있던 시절의 저장처럼: fame을 지우고 rank를 넣음 */
 const oldSave = (w, rank, extra = {}) => { const j = JSON.parse(JSON.stringify(w.serialize(1))); delete j.fame; j.rank = rank; Object.assign(j, extra); return j; };
 
-test("fameFromSave: fame 없음 → 별 = 등급, 평판 = 0·3·15·45, 축제 수 = 도장 수, 기억한 조건은 비움", () => {
+test("fameFromSave: fame 없음 → 별 = 등급, 평판 = 0·3 그리고 ★2·★3 문턱, 축제 수 = 도장 수, 기억한 조건은 비움", () => {
   for (let r = 0; r <= 3; r++) { const f = FA.fameFromSave(undefined, { rank: r }); assert.equal(f.stars, r); assert.equal(f.rep, FA.MIGRATE_REP[r]); assert.deepEqual(f.met, {}); assert.equal(f.festivals, 0); }
-  assert.deepEqual(FA.MIGRATE_REP, [0, 3, 15, 45]);
+  assert.deepEqual(FA.MIGRATE_REP, [0, 3, FA.STARS[2].need, FA.STARS[3].need]);
   assert.equal(FA.fameFromSave(null, { rank: 9 }).stars, 3, "등급은 3까지");
   assert.equal(FA.fameFromSave(undefined, { rank: 1, festivals: { "2026-summer": true, "2026-autumn": true } }).festivals, 2);
   assert.ok(FA.fameFromSave(undefined, { rank: 1 }).rep >= FA.STARS[1].need, "★1 문턱이 2로 내려가 옮긴 평판이 넘침 없이 맞음");

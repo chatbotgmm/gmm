@@ -52,8 +52,8 @@ test("손쓸 수 없는 것만 남으면 「기다리면 돼요」 말투 · 남
   assert.equal(goalLineText(g), "🌱 변신을 기다리는 중  ★2까지 1개 남음 ›"); assert.equal(goalStatus(w, g), "gone", "기다림 줄은 늘 다시 고름");
   w.fame.met["s2.evolved"] = true; w.fame.rep = 7;
   g = pickGoal(w); assert.equal(g.id, "rep"); assert.equal(g.label, GOAL_TEXT.repGuests);
-  const line = goalLineText(g); assert.doesNotMatch(line, /평판|\b7\b|15/, "평판 숫자를 보이지 않음"); tidy(line);
-  w.fame.rep = 15; g = pickGoal(w); assert.equal(g.id, "ready"); assert.match(goalLineText(g), /★2 준비됐어요/);
+  const line = goalLineText(g); assert.doesNotMatch(line, new RegExp(`평판|\\b7\\b|${FA.STARS[2].need}`), "평판 숫자를 보이지 않음"); tidy(line);
+  w.fame.rep = FA.STARS[2].need; g = pickGoal(w); assert.equal(g.id, "ready"); assert.match(goalLineText(g), /★2 준비됐어요/);
   w.fame.stars = 5; g = pickGoal(w); assert.equal(g.id, "top"); assert.match(goalLineText(g), new RegExp(GOAL_TEXT.top));
 });
 

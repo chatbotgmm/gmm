@@ -10,9 +10,9 @@ const fresh = (seed = 3) => { const w = World.create(7, seededRandom(seed), { wi
 /** (cx, cz) 둘레에서 놓을 수 있는 첫 자리에 놓음 */
 const placeNear = (w, defId, cx = w.center.x, cz = w.center.z) => { for (let rr = 0; rr < 40; rr++) for (let dz = -rr; dz <= rr; dz++) for (let dx = -rr; dx <= rr; dx++) { if (Math.max(Math.abs(dx), Math.abs(dz)) !== rr) continue; const r = w.placeBuilding(defId, cx + dx, cz + dz, 0, null, 1e9); if (r.ok) return r.building; } return null; };
 
-test("별 표: 문턱 0·2·15·45·100·200, 이름은 data/guests.js, 해금은 ★1~3만 · 조건 글은 18자 안쪽, 괄호 없음", () => {
+test("별 표: 문턱 0·2·20·90·180·300(tools/famesim.mjs로 맞춤), 이름은 data/guests.js, 해금은 ★1~3만 · 조건 글은 18자 안쪽, 괄호 없음", () => {
   assert.equal(FA.STARS.length, 6); assert.equal(FA.MAX_STARS, 5);
-  assert.deepEqual(FA.STARS.map(s => s.need), [0, 2, 15, 45, 100, 200]);
+  assert.deepEqual(FA.STARS.map(s => s.need), [0, 2, 20, 90, 180, 300]);
   assert.deepEqual(FA.STARS.map(s => s.name), STAR_NAMES);
   for (const id of ["cafe", "clinic", "fountain", "windmill"]) assert.ok(FA.STARS[1].unlock.includes(id), id);
   for (const id of ["shop", "post", "aquarium", "hospital"]) assert.ok(FA.STARS[2].unlock.includes(id), id);
@@ -56,9 +56,9 @@ test("조건은 한 번 참이면 기억 · 장식을 치우고 갈매미가 줄
 test("한 번에 여러 별: 조건을 다 기억하고 평판이 넘으면 차례로 오르고 알림도 별마다 · rank는 3에서 멈춤", () => {
   const w = fresh(), ev = []; w.on("starUp", e => ev.push(e.stars));
   for (let n = 1; n <= 5; n++) for (const r of FA.liveReqs(n)) w.fame.met[r.id] = true;
-  w.fame.rep = 100; w.stepStars(); assert.deepEqual(ev, [1, 2, 3, 4]); assert.equal(w.rank, 3, "★4여도 rank 3");
-  w.fame.rep = 199; w.stepStars(); assert.equal(w.fame.stars, 4);
-  w.fame.rep = 200; w.stepStars(); assert.equal(w.fame.stars, 5); assert.equal(w.rank, 3); assert.equal(FA.nextStarInfo(w), null);
+  w.fame.rep = FA.STARS[4].need; w.stepStars(); assert.deepEqual(ev, [1, 2, 3, 4]); assert.equal(w.rank, 3, "★4여도 rank 3");
+  w.fame.rep = FA.STARS[5].need - 1; w.stepStars(); assert.equal(w.fame.stars, 4);
+  w.fame.rep = FA.STARS[5].need; w.stepStars(); assert.equal(w.fame.stars, 5); assert.equal(w.rank, 3); assert.equal(FA.nextStarInfo(w), null);
   assert.equal(FA.rankOfStars(5), 3); assert.equal(FA.rankOfStars(2), 2); assert.equal(FA.rankOfStars(0), 0);
   const r2 = fresh(); r2.rank = 2; r2.fame.stars = 0; r2.stepStars(); assert.equal(r2.rank, 2, "rank는 별 때문에 내려가지 않음(시험·옛 저장)");
 });

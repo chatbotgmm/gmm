@@ -20,6 +20,9 @@ import { SiteSpendFx } from "./render/spendFx.js";
 import { Toon } from "./render/toon.js";
 import { BuildingViews, UnitViews, ModuleViews, setGroundShade } from "./render/views.js";
 import { BoatViews } from "./render/boats.js";
+import { PierDress } from "./render/pierDress.js";
+import { Fireworks } from "./render/fireworks.js";
+import { STAR_MOMENT } from "./data/guests.js";
 import { clockOf, MAX_GUESTS } from "./world/boats.js";
 import { awayGuestLines, takeMail } from "./world/guests.js";
 import { LifeViews } from "./render/life.js";
@@ -134,7 +137,7 @@ const overlay = document.getElementById("overlay");
 const spendFx = new SiteSpendFx({ camera, overlay, getWorld: () => world, getViews: () => buildingViews });   // 건축에서 금고 돈이 나감: 공사장 위 🪙−n·설계비·품삯 밀림 + 칩에서 날아가는 🪙
 
 // ---------- 월드와 뷰(새 섬 / 불러오기 때 통째로 바꿈)
-let world, view, stream, waterWin, chunks, buildingViews, unitViews, lifeViews, sparkleView, boatViews = null, dreams, dreamView, poke, fuss, fussMs = null, worldRoot, waterDirty = false, lastWater = 0;
+let world, view, stream, waterWin, chunks, buildingViews, unitViews, lifeViews, sparkleView, boatViews = null, pierDress = null, fireworks = null, dreams, dreamView, poke, fuss, fussMs = null, worldRoot, waterDirty = false, lastWater = 0;
 // 화질(자동·높음·낮음): 해상도·그림자·지형 조각 수. 자동이면 느릴 때 해상도를 낮춤.
 // 효과음(Kenney RPG sounds CC0 + 합성). 화면 중심에서 가까운 일만 들림
 const sfx = new Sfx();
@@ -219,6 +222,8 @@ function mount(w) {
   world.maxGulls = quality.cfg.maxGulls ?? 20;                                  // 갈매미 상한은 화질 설정(population.js)
   world.maxGuests = quality.cfg.maxGuests ?? MAX_GUESTS; world.boatSkip = !!quality.cfg.boatLite;   // ⛵ 손님 상한·배 연출 생략도 화질 설정(boats.js)
   boatViews?.dispose(); boatViews = new BoatViews(worldRoot, world, overlay, charPool, { playAnim, walkScale: WALK_SCALE, speedBoost: SPEED_BOOST }); boatViews.setLite(world.boatSkip);   // ⛵ 손님 배·손님 갈매미·부두 배지
+  pierDress?.dispose(); pierDress = new PierDress(worldRoot, world, charPool);    // ⭐ 별마다 부두가 바뀜(매인 배·간판·등불·아치·동상)
+  fireworks?.dispose(); fireworks = new Fireworks(worldRoot, { lite: !!quality.cfg.boatLite }); fireworks.onBurst = () => sfx.chime([392, 523], 0.05, 0.05);   // 🎆 ★5가 된 날 밤
   unitViews = new UnitViews(worldRoot, world, charPool); unitViews.setShadowDist(quality.cfg.shadows ? quality.cfg.gullShadowDist : 0);
   lifeViews = new LifeViews(worldRoot, world, overlay); lifeViews.canTip = u => unitViews.canTip(u);   // 물 줄 때 물방울은 손의 물뿌리개 끝에서
   sparkleView?.dispose(); sparkleView = new SparkleView(worldRoot);             // ✨ 반짝이(world.sparkles) · 주운 것은 위로 떠오르며 사라짐
@@ -288,7 +293,11 @@ function mount(w) {
   world.on("wish", ({ wish, u }) => { const d = WISH_BY_ID[wish.id]; post("wish", `💭 ${u.name}: "${wishText(d, world, u, wish)}"`, "info", noteTarget(u)); });
   world.on("friendship", e => { say("friendship", e); if (e.stage >= 2) sfx.chime([659, 784, 988], 0.09, 0.16); });
   world.on("wishLost", ({ wish, u, def }) => post("wishLost", `💭 ${u.name}: "${wishText(def, world, u, wish)}" 소원은 접었어요`, "warn", noteTarget(u)));
-  world.on("starUp", e => { say("starUp", e); if (tools?.mode === "build") hud.showMode("build", hud.lastBuild); });
+  world.on("starUp", e => { say("starUp", e); if (tools?.mode === "build") hud.showMode("build", hud.lastBuild);
+    // ⭐ 큰 순간: 부두에 그 별의 것이 하나씩 솟아남 + 뱃고동 + 상태 줄 「[보러 가기]」(카메라를 억지로 끌지 않음) · ★1은 섬 이름 바꾸는 법 한 줄
+    pierDress?.grow(e.stars); sfx.chime([196, 196, 262], 0.35, 0.16); const h = world.harbor?.();
+    hud?.status(STAR_MOMENT.line, { kind: "good", at: h ? { x: h.x, z: h.z } : null, now: true });
+    if (e.stars === 1) hud?.status(STAR_MOMENT.name, { kind: "info", queue: true, at: h ? { x: h.x, z: h.z } : null }); });
   world.on("beachcomb", e => say("beachcomb", e));
   // 🌟 변신: 시작하면 상태 줄 "[보러 가기]"(누르면 그 갈매미를 따라감 · 카메라를 억지로 끌고 가지 않음) · 끝나면 큰 카드(rewardFx)와 소식 · 자이언트 이사·집 기다림
   world.on("evolveStart", e => { if (unitControl?.follow !== e.u) hud?.status(`✨ ${e.u.name}에게 무슨 일이…? [보러 가기]`, { kind: "good", at: noteTarget(e.u), now: true }); sfx.chime([784, 988, 1319, 1568], 0.08, 0.12); });
@@ -617,6 +626,7 @@ function frameBody() {
   lifeViews.update(dt, camera, innerWidth, innerHeight);
   sparkleView.update(dt, world, camera, innerHeight);
   boatViews.update(dt, camera, innerWidth, innerHeight);                         // ⛵ 손님·배·부두 배지
+  pierDress.update(dt, { hideBoat: !!boatViews.incoming }); fireworks.update(dt, world, world.harbor?.() || world.center);   // ⭐ 부두 꾸밈 · 🎆 ★5 밤 불꽃
   sparkleEdge.update(dt, ready && tools.mode === "view" && !roomView.isOpen, edgeBox);
   dreams.step(); poke.stepReal(performance.now()); dreamView.update(dt, world, dreams, camera, innerWidth, innerHeight);
   water.userData.tick(simT); water.userData.setRain(world.weather.kind === "rain" || world.weather.kind === "storm", dt); clouds.userData.tick(dt); clouds.position.set(controls.target.x, 0, controls.target.z);   // 구름은 보는 곳을 따라감
@@ -674,5 +684,5 @@ requestAnimationFrame(frame);
 // 자동 시험용 손잡이
 window.__island = { storyFx, sfx, edition, footprints, roomView, festaView, daylight, toon, quality, weatherViews, seasonLook, skyShow,
   sky: kind => kind === "firstSnow" ? world.firstSnow(true) : world.startSky(kind, true),   // 드문 하늘을 바로 띄워 보기: "rainbow" | "meteor" | "firstSnow"
-  setSeason: s => { seasonPick = s; world.setSeason(seasonNow()); }, get world() { return world; }, get chunks() { return chunks; }, get view() { return view; }, get stream() { return stream; }, get waterWin() { return waterWin; }, get tools() { return tools; }, get unitControl() { return unitControl; }, get sparkleView() { return sparkleView; }, get dreams() { return dreams; }, get dreamView() { return dreamView; }, get poke() { return poke; }, get fuss() { return fuss; }, get lifeViews() { return lifeViews; }, get moduleViews() { return moduleViews; }, get decor() { return decor; }, get unitViews() { return unitViews; }, get buildingViews() { return buildingViews; }, get hud() { return hud; }, get rewards() { return rewards; }, reward: (ev, arg) => { const r = rewardOf(ev, arg, world); if (r) rewards.push(r); return r; }, get cloud() { return cloud; }, camera, controls, renderer, scene, viewCam, twoFinger, thumbs: buildingThumbs,
+  setSeason: s => { seasonPick = s; world.setSeason(seasonNow()); }, get world() { return world; }, get chunks() { return chunks; }, get view() { return view; }, get stream() { return stream; }, get waterWin() { return waterWin; }, get tools() { return tools; }, get unitControl() { return unitControl; }, get sparkleView() { return sparkleView; }, get dreams() { return dreams; }, get dreamView() { return dreamView; }, get poke() { return poke; }, get fuss() { return fuss; }, get lifeViews() { return lifeViews; }, get moduleViews() { return moduleViews; }, get decor() { return decor; }, get unitViews() { return unitViews; }, get buildingViews() { return buildingViews; }, get boatViews() { return boatViews; }, get pierDress() { return pierDress; }, get fireworks() { return fireworks; }, get hud() { return hud; }, get rewards() { return rewards; }, reward: (ev, arg) => { const r = rewardOf(ev, arg, world); if (r) rewards.push(r); return r; }, get cloud() { return cloud; }, camera, controls, renderer, scene, viewCam, twoFinger, thumbs: buildingThumbs,
   run(seconds) { for (let i = 0, n = Math.round(seconds * 30); i < n; i++) world.update(1 / 30); } };

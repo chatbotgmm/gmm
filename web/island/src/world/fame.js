@@ -11,6 +11,7 @@ import { STAR_NAMES, STAR_REQ_TEXT } from "../data/guests.js";
 import { formOf, BASE_FORM, FORMS } from "./evolve.js";
 import { storyLampLit } from "./story.js";
 import { festivalOf } from "./festival.js";
+import { newsDay } from "./news.js";
 
 export const FAME_VERSION = 1;
 export const MAX_STARS = 5;
@@ -22,8 +23,6 @@ export const REP = { wish: 1, festival: 3, restore: 2 };
 export const PLAZA_DECO = 4, PLAZA_RADIUS = 6;
 /** 섬 이름: ★1부터 부두 간판에. 아직 안 지었으면 이 이름 */
 export const ISLAND_DEFAULT = "갈매미섬";
-/** 옛 저장 옮기기: 등급 번호 → 평판 */
-export const MIGRATE_REP = [0, 3, 15, 45];
 /** 건물 종류에서 빼는 것: 새 섬에 처음부터 있는 은행 */
 const FAME_KIND_SKIP = new Set(["bank"]);
 
@@ -80,18 +79,22 @@ const FAME_ACT = {
 export const reqAct = (w, r) => !!FAME_ACT[r.kind]?.(w);
 
 // ---- 별 표(문턱과 조건). 글은 data/guests.js
+//  문턱 2 · 20 · 90 · 180 · 300은 tools/famesim.mjs로 맞춤(배는 실제 하루 한 척): 가볍게 하는 플레이어(하루 15분) ★1 첫날 5~7분 · ★3 약 2주 · ★5 6~8주,
+//  열심히 하는 플레이어(하루 35분) ★3 약 10일 · ★5 4주 남짓. ★4·★5는 평판보다 조건(건물 종류·이야기·모습·주민)이 늦게 차는 일이 많음
 const fameReq = (id, kind, need, extra = {}) => ({ id, kind, need, ...extra });
 const FAME_STAR_DEFS = [
   { need: 0, reqs: [] },
   { need: 2, reqs: [fameReq("s1.guest", "hosted", 1, { guest: true, stand: fameReq("s1.guest.p", "wishes", 1) }), fameReq("s1.gulls", "gulls", 2), fameReq("s1.deco", "deco", 1)] },
-  { need: 15, reqs: [fameReq("s2.kinds", "kinds", 6), fameReq("s2.plaza", "plaza", PLAZA_DECO), fameReq("s2.wishes", "wishes", 3), fameReq("s2.evolved", "evolved", 1)] },
-  { need: 45, reqs: [fameReq("s3.forms", "forms", 4), fameReq("s3.festival", "festivals", 1), fameReq("s3.chapter", "chapter", 2), fameReq("s3.delight", "delighted", 3, { guest: true })] },
-  { need: 100, reqs: [fameReq("s4.kinds", "kinds", 10), fameReq("s4.plazas", "plazas", 2), fameReq("s4.settled", "settled", 2, { guest: true }), fameReq("s4.lamp", "lamp", 1)] },
-  { need: 200, reqs: [fameReq("s5.forms", "forms", 7), fameReq("s5.gulls", "gulls", 12), fameReq("s5.ended", "ended", 1), fameReq("s5.kinds", "guestKinds", 6, { guest: true })] },
+  { need: 20, reqs: [fameReq("s2.kinds", "kinds", 6), fameReq("s2.plaza", "plaza", PLAZA_DECO), fameReq("s2.wishes", "wishes", 3), fameReq("s2.evolved", "evolved", 1)] },
+  { need: 90, reqs: [fameReq("s3.forms", "forms", 4), fameReq("s3.festival", "festivals", 1), fameReq("s3.chapter", "chapter", 2), fameReq("s3.delight", "delighted", 3, { guest: true })] },
+  { need: 180, reqs: [fameReq("s4.kinds", "kinds", 10), fameReq("s4.plazas", "plazas", 2), fameReq("s4.settled", "settled", 2, { guest: true }), fameReq("s4.lamp", "lamp", 1)] },
+  { need: 300, reqs: [fameReq("s5.forms", "forms", 7), fameReq("s5.gulls", "gulls", 12), fameReq("s5.ended", "ended", 1), fameReq("s5.kinds", "guestKinds", 6, { guest: true })] },
 ];
 /** 별 n에서 새로 지을 수 있는 건물(def.rank = n, 건설 메뉴에 있는 것·업그레이드로 생기는 것). ★4·5는 건물 해금 없음 */
 export const unlockOf = n => (n >= 1 && n <= 3 ? Object.values(BUILDINGS).filter(d => (d.rank || 0) === n && (d.menu !== false || d.upgradeFrom)).map(d => d.id) : []);
 export const STARS = FAME_STAR_DEFS.map((s, n) => ({ n, name: STAR_NAMES[n], icon: "⭐", need: s.need, reqs: s.reqs, unlock: unlockOf(n) }));
+/** 옛 저장 옮기기: 등급 번호 → 평판(그 별의 문턱. ★1만 3: 옛 등급 문턱) */
+export const MIGRATE_REP = [0, 3, STARS[2].need, STARS[3].need];
 /** 별 줄: ★★☆☆☆ */
 export const starsText = n => "★".repeat(Math.max(0, Math.min(MAX_STARS, n | 0))) + "☆".repeat(MAX_STARS - Math.max(0, Math.min(MAX_STARS, n | 0)));
 /** 「별 2개 마을이 되면」 같은 잠금 글의 앞부분 */
@@ -174,4 +177,13 @@ export function nextStarInfo(w, ready = GUESTS_READY) {
   const n = w.fame.stars + 1; if (n > MAX_STARS) return null;
   const rows = nextStarRows(w, ready), repNeed = STARS[n].need, repHave = w.fame.rep;
   return { n, def: STARS[n], rows, repHave, repNeed, repOk: repHave >= repNeed, ready: repHave >= repNeed && rows.every(r => r.done) };
+}
+
+// ---- 별마다 부두가 바뀜(그림은 render/pierDress.js · render/fireworks.js)
+/** 이 별의 부두 꾸밈: 매인 배 모델 단계(0 쪽배 · 2 돛단배 · 3 여객선) · 간판 · 등불 줄과 말뚝 · 밤 불빛 · 아치 · 동상 */
+export const starDress = (stars = 0) => ({ boat: stars >= 3 ? 3 : stars >= 2 ? 2 : 0, sign: stars >= 1, lanterns: stars >= 2, glow: stars >= 3, arch: stars >= 4, statue: stars >= 5 });
+/** 불꽃을 켤 때인가: ★5 · 밤 · ★5가 된 마을 날이나 그다음 날 */
+export function fireworksOn(w) {
+  const f = w?.fame; if (!f || (f.stars || 0) < 5 || !w.isNight) return false;
+  const d = f.starDay?.[5]; return Number.isFinite(d) && newsDay(w.time) - d <= 1;
 }

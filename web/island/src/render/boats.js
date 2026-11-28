@@ -1,5 +1,5 @@
 // ⛵ 손님 배와 손님 갈매미 그리기(월드는 그림을 모름: world.boat · world.guests · "guestLeave"를 읽음).
-//  · 들어오는 배: world.boat.t가 남은 동안 먼 바다에서 부두 앞 물 칸까지 물길을 따라 들어옴 → 닿으면 잠깐 머물다 돌아감.
+//  · 들어오는 배: world.boat.t가 남은 동안 먼 바다에서 부두 앞 물 칸까지 물길을 따라 들어옴 → 닿으면 부두에 매인 배(pierDress.js)가 됨.
 //  · 떠나는 배: 손님이 떠나면 작은 쪽배가 그 손님을 태우고 먼 바다로(다녀온 사이에 떠난 손님은 그리지 않음).
 //  · 손님: 갈매미 모델을 마리마다 복제(charInstance.js — 주민과 같은 모습이어도 서로 빼앗지 않음). 배 안·묵는 집 안이면 안 그림. 머리 위 말풍선은 주민과 같은 .emote
 //  · 부두 위 ⛵ 배지: 손님이 있으면 손님 수. 배지·손님을 누르면 부두 카드·손님 카드(main.js onTapFirst → hit*)
@@ -13,26 +13,42 @@ import { placeEl, showEl } from "../util.js";
 import { BOAT_SECS } from "../world/boats.js";
 
 const _bv = new THREE.Vector3();
-export const BOAT_STAY = 3;                  // 들어온 배가 부두 앞에 머무는 시간(초)
 export const LEAVE_SECS = 9;                 // 떠나는 쪽배가 먼 바다로 사라지는 시간(초)
 export const BV_HIT_PX = 40, BADGE_HIT_PX = 36;
 export const BADGE_Y = 2.6;                 // ⛵ 배지 높이: 부두에 내린 손님 말풍선(머리 위 약 1)과 겹치지 않게 그 위로
 const BV_BLOB_GEO = new THREE.CircleGeometry(1, 16), BV_BLOB_MAT = new THREE.MeshBasicMaterial({ color: 0x1d2b14, transparent: true, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
 
-/** 손님 배 모델: 쪽배(별 0~1) → 돛단배(별 2) → 지붕 있는 여객선(별 3부터). 단순한 상자·원기둥으로 만듦 */
+/** 손님 배 모델: 쪽배(별 0~1) → 돛단배(별 2) → 굴뚝 달린 여객선(별 3부터). 단순한 상자·원기둥으로 만듦.
+ *  userData.front: 뱃머리 끝(모델 +z 쪽 길이). 뱃머리를 뭍 쪽으로 대므로 그만큼 바다 쪽으로 물려 댐(berthOff) */
 export function guestBoatModel(stars = 0) {
-  const g = new THREE.Group(), hull = boatModel(); hull.scale.setScalar(stars >= 3 ? 2.1 : 1.6); g.add(hull);
-  const white = new THREE.MeshStandardMaterial({ color: 0xf7f2e6, roughness: 0.85 }), wood = new THREE.MeshStandardMaterial({ color: 0x7a5236, roughness: 0.8 });
-  if (stars >= 2) {
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 1.5, 6), wood); mast.position.set(0, 0.85, -0.1); g.add(mast);
-    const shape = new THREE.Shape(); shape.moveTo(0, 0); shape.lineTo(0, 1.15); shape.lineTo(0.75, 0.05); shape.lineTo(0, 0);
-    const sail = new THREE.Mesh(new THREE.ShapeGeometry(shape), white); sail.material.side = THREE.DoubleSide; sail.position.set(0.02, 0.3, -0.1); sail.rotation.y = Math.PI / 2; g.add(sail);
+  const g = new THREE.Group(), M = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...extra });
+  if (stars >= 3) {                                                               // 여객선: 흰 배 몸 + 파란 띠 + 뾰족한 뱃머리 + 선실(창 줄) + 빨간 굴뚝
+    const white = M(0xf7f2e6), blue = M(0x3f7fb8), red = M(0xc9483a), win = M(0x2b3a4a, { emissive: 0xffd27a, emissiveIntensity: 0.25 });
+    const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+    add(new THREE.BoxGeometry(1.3, 0.5, 2.3), white, 0, 0.08, -0.25);
+    const bow = add(new THREE.CylinderGeometry(0.75, 0.75, 0.5, 3), white, 0, 0.08, 1.27); bow.scale.z = 0.9;   // 세모 기둥: 꼭짓점이 +z(뱃머리)
+    add(new THREE.BoxGeometry(1.33, 0.09, 2.33), blue, 0, 0.22, -0.25);
+    const band = add(new THREE.CylinderGeometry(0.77, 0.77, 0.09, 3), blue, 0, 0.22, 1.27); band.scale.z = 0.9;
+    add(new THREE.BoxGeometry(0.95, 0.46, 1.25), white, 0, 0.56, -0.45);
+    add(new THREE.BoxGeometry(0.97, 0.14, 1.1), win, 0, 0.62, -0.45);
+    add(new THREE.BoxGeometry(1.08, 0.07, 1.4), blue, 0, 0.82, -0.45);
+    add(new THREE.CylinderGeometry(0.13, 0.15, 0.42, 10), red, 0, 1.06, -0.85);
+    add(new THREE.CylinderGeometry(0.135, 0.135, 0.07, 10), M(0x2a2a2a), 0, 1.29, -0.85);
+  } else {
+    const hull = boatModel(); hull.scale.setScalar(1.6); g.add(hull);
+    if (stars >= 2) {                                                             // 돛단배: 돛대 + 세모 돛
+      const white = M(0xf7f2e6, { side: THREE.DoubleSide }), wood = M(0x7a5236);
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 1.5, 6), wood); mast.position.set(0, 0.85, -0.1); g.add(mast);
+      const shape = new THREE.Shape(); shape.moveTo(0, 0); shape.lineTo(0, 1.15); shape.lineTo(0.75, 0.05); shape.lineTo(0, 0);
+      const sail = new THREE.Mesh(new THREE.ShapeGeometry(shape), white); sail.position.set(0.02, 0.3, -0.1); sail.rotation.y = Math.PI / 2 + 0.45; g.add(sail);   // 돛을 한쪽으로 조금 틀어 위에서 봐도 돛 면이 보이게
+    }
   }
-  if (stars >= 3) { const cab = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.45, 0.9), white); cab.position.set(0, 0.42, 0.55); cab.castShadow = true; g.add(cab);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 1.0), new THREE.MeshStandardMaterial({ color: 0x3f7fb8, roughness: 0.7 })); roof.position.set(0, 0.68, 0.55); g.add(roof); }
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  g.userData.front = new THREE.Box3().setFromObject(g).max.z;
   return g;
 }
+/** 배를 댈 때 바다 쪽으로 물리는 거리: 뱃머리가 뭍 칸(배 대는 물 칸 가운데에서 0.5)을 덮지 않게 */
+export const berthOff = obj => Math.max(0, (obj?.userData?.front || 0) - 0.45);
 
 /** 부두 앞 물 칸에서 바다 쪽으로 물 칸만 따라 먼 곳까지(너비 우선, 섬 가운데에서 가장 먼 칸) → [[x, z]…] 바다 → 부두 차례. 못 찾으면 곧은 줄 */
 export function seaRoute(world, h, maxCells = 5000) {
@@ -116,13 +132,14 @@ export class BoatViews {
     // 들어오는 배
     const b = world.boat;
     if (b && b.t > 0 && !this.lite && (!this.incoming || this.incoming.slot !== b.slot)) {
-      const pts = this.route(); if (pts) { if (this.incoming) this.scene.remove(this.incoming.obj); const obj = guestBoatModel(b.stars || 0); this.scene.add(obj); this.incoming = { slot: b.slot, obj, pts, stay: BOAT_STAY, back: 0 }; }
+      const pts = this.route(); if (pts) { if (this.incoming) this.scene.remove(this.incoming.obj); const obj = guestBoatModel(b.stars || 0); this.scene.add(obj); this.incoming = { slot: b.slot, obj, pts, off: berthOff(obj) }; }
     }
     if (this.incoming) {
       const inc = this.incoming, tt = world.boat?.slot === inc.slot ? world.boat.t : 0;
-      let p; if (tt > 0) p = 1 - tt / BOAT_SECS; else if ((inc.stay -= dt) > 0) p = 1; else { inc.back += dt / LEAVE_SECS; p = 1 - inc.back; }
-      if (p <= 0 && tt <= 0) { this.scene.remove(inc.obj); this.incoming = null; }
-      else { const at = routeAt(inc.pts, p); inc.obj.position.set(toWorldX(at.x + 0.5), WATER_Y + Math.sin(now / 400) * 0.03, toWorldZ(at.z + 0.5)); inc.obj.rotation.y = at.heading + (inc.back > 0 ? Math.PI : 0); }
+      const p = tt > 0 ? 1 - tt / BOAT_SECS : 1;
+      if (tt <= 0) { this.scene.remove(inc.obj); this.incoming = null; }             // 닿으면 부두에 매인 배(render/pierDress.js)가 그 자리를 이어받음 → 되돌아가지 않음
+      else { const at = routeAt(inc.pts, p), k = inc.off * Math.min(1, p * 4);     // 끝에서 뱃머리만큼 물려 댐(매인 배와 같은 자리 → 바뀔 때 튀지 않음)
+        inc.obj.position.set(toWorldX(at.x + 0.5 - Math.sin(at.heading) * k), WATER_Y + Math.sin(now / 400) * 0.03, toWorldZ(at.z + 0.5 - Math.cos(at.heading) * k)); inc.obj.rotation.y = at.heading; }
     }
     // 떠나는 쪽배
     for (let i = this.leaving.length - 1; i >= 0; i--) {

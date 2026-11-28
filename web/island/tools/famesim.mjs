@@ -1,0 +1,190 @@
+// ⭐ 유명한 마을 속도 재기: 진짜 월드(World.js)를 돌려 가볍게 하는 플레이어와 열심히 하는 플레이어가 별 몇 개에 언제 닿는지 잼.
+//  · 배는 실제 하루에 한 번(boats.js BOAT_HOUR시). 접속마다 저장 → 다시 열기(fromJSON) → 다녀온 사이(applyAway) → 밀린 배를 그대로 탐
+//  · 플레이어 모델: 목표 줄(pickGoal)을 보고 손씀 + 손님·주민 소원을 조금 늦게(react초) 들어줌(완성률 done) + 반짝이 줍기 · 쓰다듬기 · 고칠 곳 고치기 ·
+//    반한 손님은 집이 있으면 주민으로 · 집이 남으면 소환(손님 침대 하나는 남김) · 축제 철이면 축제 장식을 모아 축제 열기.
+//  · 짓기는 진짜처럼: 설계비는 금고에서(모자라면 못 지음) · 건축가가 시간을 들여 지음 · 한 번 접속에 놓는 것은 builds개까지. 재료(나무·돌·철)만 넉넉히 채워 둠.
+//    건물 둘레엔 골목 한 칸을 남기고(갈매미·공사장이 갇히지 않게) · 짓는 중인 공사장이 SITES_MAX개면 기다림 · 못 놓은 목표는 30초 뒤 다시 봄
+//  · 알아 둘 것: 하루 15분만 켜는 섬은 가끔 건축가가 배고픔·잠·추위로 집 안에 머물러 공사가 멈춤(손님과 상관없음: 배를 끄고 돌려도 같음) → 그 섬은 ★가 늦음
+//  · 사용: node tools/famesim.mjs [light|heavy|all] [날 수=45] [씨앗 수=3] [dt=0.5]   (씨앗마다 자식 프로세스 하나, 코어 수만큼 함께 · FAMESIM_PAR=n)
+//    출력: 씨앗마다 별에 닿은 날(첫날은 분) · 하루 평균 손님 · 손님당 평판 · 마지막 상태, 그리고 가운데 값(가장 빠른~가장 늦은) 표
+//    손잡이: FAME_NEED=2,20,90,180,300(문턱 바꿔 보기) · VERBOSE=1(날마다 한 줄) · FAME_TRACE=1,2(그날 일을 초 단위로)
+import { World } from "../src/world/World.js";
+import { seededRandom } from "../src/util.js";
+import * as BT from "../src/world/boats.js";
+import * as GU from "../src/world/guests.js";
+import * as ST from "../src/world/story.js";
+import { STARS, nextStarInfo } from "../src/world/fame.js";
+import { pickGoal } from "../src/ui/goalLine.js";
+import { festivalKey, festivalOf } from "../src/world/festival.js";
+import { seasonOf } from "../src/world/season.js";
+import { BUILDINGS } from "../src/data/catalog.js";
+
+export const PROFILES = {
+  // 가볍게: 하루 한 번 저녁 7시에 15분 · 손님 바람·소원은 1분쯤 뒤에, 열에 일곱만 · 반짝이는 반쯤 · 쓰다듬기 한 번 · 이틀에 새 건물 하나
+  light: { sessions: [[19, 900]], react: 60, done: 0.7, spark: 0.5, pets: 1, kindEvery: 2, houseEvery: 1, builds: 4 },
+  // 열심히: 아침 8시 40분 25분(9시 배를 봄) + 저녁 8시 10분 · 25초 뒤에, 거의 다 · 반짝이 다 · 쓰다듬기 두 번 · 날마다 새 건물
+  heavy: { sessions: [[8.67, 1500], [20, 600]], react: 25, done: 0.95, spark: 1, pets: 2, kindEvery: 1, houseEvery: 0.5, builds: 7 },
+};
+const KIND_PLAN = ["market", "field", "dock", "storehouse", "cafe", "clinic", "windmill", "fountain", "post", "shop", "aquarium", "hospital", "stairs", "bench", "streetlamp", "cottage", "manor"];
+const DECO = ["flowerbed", "bench", "flowerbed", "streetlamp"];
+const FEST = ["bunting", "festLantern", "seasonDeco", "bunting"];
+const START = "2026-11-28";
+
+const TRACE = process.env.FAME_TRACE ? new Set(process.env.FAME_TRACE.split(",").map(Number)) : null;
+let BUDGET = Infinity;                                                          // 이번 접속에 더 놓을 수 있는 수
+const SITES_MAX = 3;                                                            // 짓는 중인 공사장이 이만큼이면 더 놓지 않고 기다림(진짜 플레이어도 공사가 밀리면 기다림)
+/** 놓은 건물이 길을 막나: 둘레 한 칸에 다른 건물이 붙었거나(골목이 사라져 갈매미·공사장이 갇힘) 문 앞이 은행과 이어지지 않음 */
+function blocksWay(w, b) {
+  const g = w.grid, own = new Set(b.cells.map(([x, z]) => `${x},${z}`));
+  for (const [x, z] of b.cells) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    if (own.has(`${x + dx},${z + dz}`)) continue; const o = g.get(x + dx, z + dz)?.occupiedId; if (o && o !== b.id && w.buildings.has(o)) return true; }
+  const bank = [...w.buildings.values()].find(o => o.defId === "bank"), at = w.compAt?.bind(w);
+  return !!(bank && at && b.door && at(bank.door.x, bank.door.z) !== at(b.door.x, b.door.z));
+}
+const canPlace = w => BUDGET > 0 && [...w.buildings.values()].filter(b => !w.isDone(b)).length < SITES_MAX;
+function placeNear(w, defId, cx, cz, r0 = 2, R = 46) {
+  if (!BUILDINGS[defId] || !canPlace(w)) return null;
+  for (let rr = r0; rr < R; rr++) for (let dz = -rr; dz <= rr; dz++) for (let dx = -rr; dx <= rr; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dz)) !== rr) continue;
+    const r = w.placeBuilding(defId, Math.floor(cx) + dx, Math.floor(cz) + dz, 0);
+    if (r.ok && blocksWay(w, r.building) && w.undoBuild(r.building.id).ok) continue;   // 골목을 남기고 놓음(다른 자리로)
+    if (r.ok) { BUDGET--; return r.building; }
+    if (r.reason && /금고|설계비|🪙|건축|목수|있어야|별 |하나뿐|겨울에만|업그레이드/.test(r.reason)) return null;   // 자리 탓이 아니면(돈·건축가·별) 그만
+  }
+  return null;
+}
+const fill = w => { w.res.wood = Math.max(w.res.wood || 0, 400); w.res.stone = Math.max(w.res.stone || 0, 400); w.res.iron = Math.max(w.res.iron || 0, 100); };
+const unlocked = (w, id) => BUILDINGS[id] && (BUILDINGS[id].rank || 0) <= (w.rank || 0) && BUILDINGS[id].menu !== false;
+const hasKind = (w, id) => [...w.buildings.values()].some(b => b.defId === id);
+const dateOf = key => { const [y, m, d] = key.split("-").map(Number); return new Date(y, m - 1, d, 12); };
+
+/** 한 섬을 days일 돌림 → { seed, profile, at: { 별: "d3" | "d1 6.2분" }, days: [...] } */
+export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null) {
+  const P = PROFILES[profileName], prng = seededRandom(seed * 977 + 13);
+  let w = World.create(seed * 131, seededRandom(seed), { wild: true }); fill(w);
+  const at = {}, rows = [], stat = { arrive: 0, leave: 0, guestRep: 0, settle: 0, mail: 0 };
+  let day = 0, sessT = 0, totalOpen = 0, plazaN = 0, decoN = 0, festDone = {}; const kindFail = new Set();
+  const hook = ww => {
+    ww.on("guestArrive", e => { stat.arrive += e.n; }); ww.on("guestLeave", e => { stat.leave++; stat.guestRep += e.rep; }); ww.on("guestSettle", () => { stat.settle++; });
+    ww.on("starUp", e => { if (!at[e.stars]) at[e.stars] = day === 0 ? `d1 ${(sessT / 60).toFixed(1)}분` : `d${day + 1}`; });
+    if (TRACE && TRACE.has(day + 1)) {                                          // FAME_TRACE=1,2 → 그날 일을 초 단위로 찍음(속도가 이상할 때 원인 찾기)
+      const tr = (k, f) => ww.on(k, e => console.log(`  [${profileName} s${seed} d${day + 1} ${Math.round(sessT)}초] ${k} ${f(e)} · 평판 ${ww.fame.rep} 별 ${ww.fame.stars}`));
+      tr("guestArrive", e => e.guests.map(g => `${g.name}${g.bed ? "(묵음)" : ""}`).join(",")); tr("guestLeave", e => `${e.g.name} +${e.rep}`); tr("wishDone", e => e.wish.id); tr("starUp", e => `★${e.stars}`);
+      tr("guestSettle", e => e.g.name); tr("festival", () => ""); tr("storyRestore", () => ""); }
+  };
+  const pend = new Map(), want = (k, t) => { if (!pend.has(k)) pend.set(k, t + P.react * (0.6 + prng() * 0.8)); return t >= pend.get(k) && pend.get(k) !== Infinity; };
+  const handled = k => pend.set(k, Infinity);
+  const house = () => placeNear(w, "house", w.center.x - 12 + (prng() * 6 | 0), w.center.z + 10, 2);
+  const newKind = () => { if (!canPlace(w)) return null; for (const id of KIND_PLAN) if (unlocked(w, id) && !hasKind(w, id) && !kindFail.has(id)) { const b = placeNear(w, id, w.center.x + 14, w.center.z - 8, 2); if (b) return b; kindFail.add(id); } return null; };   // 못 놓는 종류(자리·물가)는 이번 접속엔 건너뛰고 다음 것
+  const plaza = (n = 4) => {                                                     // 꾸민 광장: 한 자리에 장식 넷이 모일 때까지 그 자리에(장식 넷은 한 번 손쓴 셈) → 다 모이면 다음 자리
+    const at = () => { const a = plazaN * 2.1; return [w.center.x + Math.cos(a) * 16, w.center.z + Math.sin(a) * 16]; };
+    let [cx, cz] = at(); if (GU.decoNear(w, cx, cz, 5) >= n) { plazaN++; [cx, cz] = at(); }
+    BUDGET += n - 1; let k = 0; for (let i = 0; i < n; i++) if (placeNear(w, DECO[i % DECO.length], cx, cz, 1, 5)) k++; BUDGET -= Math.max(0, n - 1 - k); return k > 0; };
+  const deco = () => placeNear(w, "flowerbed", w.center.x + 4 + (decoN++ % 5), w.center.z + 4, 1);
+  hook(w);
+  for (day = 0; day < days; day++) {
+    const key = BT.shiftKey(START, day), date = dateOf(key);
+    for (let si = 0; si < P.sessions.length; si++) {
+      const [hour, secs] = P.sessions[si];
+      if (day > 0 || si > 0) {                                                    // 껐다가 다시 엶: 저장 → 불러오기 → 다녀온 사이 → 밀린 배
+        const gapH = si > 0 ? hour - P.sessions[si - 1][0] - P.sessions[si - 1][1] / 3600 : 24 - P.sessions[P.sessions.length - 1][0] - P.sessions[P.sessions.length - 1][1] / 3600 + hour;
+        w = World.fromJSON(JSON.parse(JSON.stringify(w.serialize(Date.now()))), seededRandom(seed * 7 + day * 3 + si)); hook(w); pend.clear();
+        w.boatClock = { key, hour }; w.festKey = festivalKey(date); w.setSeason?.(seasonOf(date)); w.setDay?.(key);
+        if (w.applyAway(gapH * 3600e3)) { w.awayLeft = []; w.stepBoats(0, { away: true }); w.awayLeft = null; if (GU.takeMail(w.fame, key)) stat.mail++; }
+        else w.stepBoats(0);
+      } else { w.boatClock = { key, hour }; w.festKey = festivalKey(date); w.setSeason?.(seasonOf(date)); w.setDay?.(key); w.boatHold = true; w.summon(); }
+      let goal = null, goalT = 0, didKind = false, didHouse = 0, festWait = 0; BUDGET = P.builds; fill(w); kindFail.clear();
+      for (sessT = 0; sessT < secs; sessT += dt) {
+        w.boatClock = { key, hour: hour + sessT / 3600 };
+        if (day === 0 && si === 0) {                                               // 첫날: 안내(약 90초) 동안은 첫 배를 미룸 · 2분에 집 하나 더 + 소환 · 2분 반에 장식 하나
+          if (sessT >= 90) w.boatHold = false;
+          if (Math.abs(sessT - 120) < dt / 2) { house(); if (w.summonInfo().can) w.summon(); }
+          if (Math.abs(sessT - 150) < dt / 2) deco();
+        }
+        w.update(dt);
+        // 습관: 반짝이 · 쓰다듬기 · 고칠 곳 · 반한 손님 · 소환
+        if (Math.floor(sessT / 20) !== Math.floor((sessT - dt) / 20)) {
+          for (const s of [...w.sparkles]) if (s.story || prng() < P.spark * 0.3) w.pickSparkle(s.id);
+          if (sessT < 120) for (const u of w.units) for (let k = 0; k < P.pets; k++) if (prng() < 0.25) w.pet(u);
+          const s = w.story; if (s && ST.storyStarted(s) && !s.ended) { const c = ST.restoreCheck(s, w, s.chapter); if (c.ok) w.storyRestore(s.chapter);
+            else if (c.rows.some(r => r.icon === "🧩" && r.ok) && c.rows.some(r => r.icon === "💡" && !r.ok) && want(`cave:${s.chapter}`, sessT)) { handled(`cave:${s.chapter}`); const f = w.landmarkFront("cave"); if (f) for (let i = 0; i < 2; i++) placeNear(w, "streetlamp", f.x, f.z, 1, 4); } }   // 동굴 밝히기: 입구 둘레 가로등
+          for (const g of [...w.guests]) if (g.delight && GU.settleCheck(w, g).ok && want(`settle:${g.gid}`, sessT)) { handled(`settle:${g.gid}`); w.guestSettle(g.gid); }
+          const info = w.summonInfo(); if (info.can && (info.free > 1 || w.units.length < 3)) w.summon();
+          // 축제: 철이면 축제 장식을 모아 엶
+          const fk = w.festKey; if (festivalOf(fk) && !w.festivals?.[fk] && !w.festival && (w.rank || 0) >= 1 && !festDone[fk] && want(`fest:${fk}`, sessT)) {
+            handled(`fest:${fk}`); festDone[fk] = true; BUDGET += 3; for (let i = 0; i < 4; i++) placeNear(w, FEST[i], w.center.x, w.center.z - 9, 1, 6); festWait = sessT + 60; }
+          if (festWait && sessT >= festWait && !w.festival) { festWait = 0; w.startFestival(w.festKey); }   // 축제 장식이 다 지어지면 엶
+        }
+        // 주민 소원
+        for (const x of w.wishes) { const k = `w:${x.unitId}:${x.id}`; if (!want(k, sessT)) continue; handled(k); if (prng() > P.done) continue;
+          const MAP = { market: "market", stairs: "stairs", field: "field", dock: "dock", bench: "bench", cafe: "cafe", power: "windmill", storehouse: "storehouse", lamp: "streetlamp" };
+          if (MAP[x.id] && unlocked(w, MAP[x.id])) placeNear(w, MAP[x.id], w.center.x + 10, w.center.z + 6, 2); else if (["friend", "houses", "home", "bed", "neighbor"].includes(x.id)) { house(); if (x.id === "friend" && w.summonInfo().can) w.summon(); }
+          else if (x.id === "giant") placeNear(w, "giantHouse", w.center.x - 16, w.center.z - 10, 2); }
+        // 손님 바람(②③)
+        for (const g of w.guests) for (const x of g.wishes) { if (x.done || x.slot < 2) continue; const k = `g:${g.gid}:${x.id}:${x.arg ?? ""}`; if (!want(k, sessT)) continue; handled(k); if (prng() > P.done) continue;
+          if (x.id === "newDeco") deco();
+          else if (x.id === "decoNear" && x.spot) for (let i = 0; i < (x.need || 2); i++) placeNear(w, DECO[i % 2], x.spot.x, x.spot.z, 1, 6);
+          else if (x.id === "newBuild") newKind() || (GU.bedsFree(w) < 2 && house());   // 새 종류가 없으면 집(손님 침대가 넉넉하면 이 바람은 넘김)
+          else if (x.id === "build" && unlocked(w, x.arg)) placeNear(w, x.arg, w.center.x + 10, w.center.z - 14, 2);
+          else if (x.id === "plaza") plaza();
+          else if (x.id === "bedFurni") { const b = w.buildings.get(x.house); if (b) { for (let i = 0; i < (x.need || 1); i++) (b.furniture ||= []).push({ id: "chair", x: i, z: 0 }); } }
+          else if (x.id === "harvest") { const p = w.plots?.[0]; if (p) p.stage = "ripe"; else placeNear(w, "field", w.center.x - 8, w.center.z - 12, 2); }
+          else if (x.id === "cocoa" || x.id === "greet") g.stayed = Math.max(g.stayed, GU.VISIT_SECS);
+        }
+        // 목표 줄을 보고 손씀(4초마다)
+        if ((goalT -= dt) <= 0) { goalT = 4; goal = pickGoal(w, goal);
+          const k = goal?.reqKind, gk = `goal:${goal?.id}:${goal?.have ?? ""}`;
+          if (goal?.kind === "star" && goal.act && want(gk, sessT)) { handled(gk); let ok = true;
+            if (k === "kinds" && (!didKind || P.kindEvery < 1)) { if (day % P.kindEvery === 0 || P.kindEvery <= 1) { ok = !!newKind(); didKind = ok; } }
+            else if (k === "plaza" || k === "plazas") ok = plaza();
+            else if (k === "deco") ok = !!deco();
+            else if (k === "gulls" && didHouse < 1 / P.houseEvery) { ok = !!house(); if (ok) didHouse++; if (w.summonInfo().can) w.summon(); }
+            if (!ok) pend.set(gk, sessT + 30);                                     // 못 놓았으면(이번 접속 몫을 다 씀 · 금고) 30초 뒤 다시: 진짜 플레이어도 목표 줄을 다시 봄
+          }
+        }
+        if (Math.abs(sessT - secs / 2) < dt / 2 && didHouse < 1 / P.houseEvery && w.summonInfo().free <= 0) { house(); didHouse++; }   // 하루 집 하나쯤(손님 침대가 늘어남)
+      }
+      totalOpen += secs;
+    }
+    const info = nextStarInfo(w);
+    rows.push({ day: day + 1, stars: w.fame.stars, rep: w.fame.rep, gulls: w.units.length, guests: w.guests.length, forms: new Set([...w.formsSeen, ...Object.keys(w.fame.forms || {})]).size,
+      chapter: w.story?.chapter ?? 0, vault: Math.round(w.bank?.vault ?? 0), sites: [...w.buildings.values()].filter(b => !w.isDone(b)).length, houses: [...w.buildings.values()].filter(b => b.defId === "house").length, kinds: info ? info.rows.map(r => `${r.kind}${r.done ? "✓" : `${r.have}/${r.need}`}`).join(" ") : "끝" });
+    if (log) log(profileName, seed, rows[rows.length - 1]);
+  }
+  return { seed, profile: profileName, at, rows, stat: { ...stat, perDay: +(stat.arrive / days).toFixed(2), repPerGuest: +(stat.guestRep / Math.max(1, stat.leave)).toFixed(2) } };
+}
+
+const dayNum = s => (s ? (s.startsWith("d1 ") ? 1 : +s.slice(1)) : Infinity);
+const median = xs => { const a = xs.slice().sort((p, q) => p - q); return a.length ? a[Math.floor((a.length - 1) / 2)] : Infinity; };
+/** 결과 표(마크다운): 별마다 가운데 날(가장 빠른~가장 늦은), 첫날이면 분 · 하루 손님 · 손님당 평판 · 마지막 날 별 */
+export function famesimTable(out, days) {
+  const names = [...new Set(out.map(r => r.profile))], lines = ["| 플레이어 | ★1 | ★2 | ★3 | ★4 | ★5 | 하루 손님 | 손님당 평판 | 마지막 날 별 |", "|---|---|---|---|---|---|---|---|---|"];
+  for (const name of names) { const rs = out.filter(r => r.profile === name);
+    const cell = n => { const ds = rs.map(r => dayNum(r.at[n])), d = median(ds), miss = ds.filter(x => !Number.isFinite(x)).length;
+      if (!Number.isFinite(d)) return `${days}일 안 됨`;
+      if (d === 1) { const m = rs.map(r => r.at[n]).filter(x => x?.startsWith("d1 ")).map(x => parseFloat(x.slice(3))); return `${median(m).toFixed(1)}분 (${Math.min(...m).toFixed(1)}~${Math.max(...m).toFixed(1)})`; }
+      const fin = ds.filter(Number.isFinite); return `${d}일 (${Math.min(...fin)}~${miss ? `${days}+` : Math.max(...fin)})`; };
+    lines.push(`| ${name} | ${[1, 2, 3, 4, 5].map(cell).join(" | ")} | ${median(rs.map(r => r.stat.perDay))} | ${median(rs.map(r => r.stat.repPerGuest))} | ${rs.map(r => r.rows.at(-1).stars).join(" ")} |`); }
+  return lines.join("\n");
+}
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const which = process.argv[2] || "all", days = +process.argv[3] || 45, seeds = +process.argv[4] || 3, dt = +process.argv[5] || 0.5;
+  if (process.env.FAME_NEED) process.env.FAME_NEED.split(",").map(Number).forEach((v, i) => { if (STARS[i + 1] && Number.isFinite(v)) STARS[i + 1].need = v; });   // 문턱 바꿔 보기: FAME_NEED=2,20,100,200,320
+  const verbose = process.env.VERBOSE ? (p, sd, row) => console.log(p, sd, JSON.stringify(row)) : null;
+  if (process.env.FAMESIM_ONE) {                                                // 자식 하나: 씨앗 하나만 돌려 결과 한 줄(JSON)
+    const [name, s] = process.env.FAMESIM_ONE.split(":"), t0 = Date.now(), r = simulate(name, days, +s, dt, verbose);
+    console.log("RESULT " + JSON.stringify({ ...r, secs: Math.round((Date.now() - t0) / 1000) }));
+  } else {                                                                      // 씨앗마다 자식 하나(코어 수만큼 함께) → 표
+    const { spawn } = await import("node:child_process"), os = await import("node:os");
+    const jobs = [], out = []; for (const name of which === "all" ? ["light", "heavy"] : [which]) for (let s = 1; s <= seeds; s++) jobs.push(`${name}:${s}`);
+    const runOne = job => new Promise(res => { let buf = ""; const ch = spawn(process.execPath, [process.argv[1], which, String(days), String(seeds), String(dt)], { env: { ...process.env, FAMESIM_ONE: job }, stdio: ["ignore", "pipe", "inherit"] });
+      ch.stdout.on("data", d => { buf += d; const k = buf.lastIndexOf("\n"); if (k < 0) return; for (const l of buf.slice(0, k).split("\n")) if (!l.startsWith("RESULT ")) console.log(l); else { const r = JSON.parse(l.slice(7)); out.push(r);
+        console.log(`${r.profile} seed${r.seed} (${r.secs}s)`, JSON.stringify(r.at), JSON.stringify(r.stat), "last:", JSON.stringify(r.rows.at(-1))); } buf = buf.slice(k + 1); });
+      ch.on("close", res); });
+    const par = Math.max(1, Math.min(jobs.length, +process.env.FAMESIM_PAR || os.cpus().length)); let next = 0;
+    await Promise.all(Array.from({ length: par }, async () => { while (next < jobs.length) await runOne(jobs[next++]); }));
+    out.sort((a, b) => a.profile.localeCompare(b.profile) || a.seed - b.seed);
+    console.log("\n" + famesimTable(out, days));
+    console.log(`문턱: ${STARS.slice(1).map(s => `★${s.n} ${s.need}`).join(" · ")} · ${days}일 · 씨앗 ${seeds}개`);
+  }
+}

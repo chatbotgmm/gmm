@@ -5,7 +5,7 @@
 //    ① 반가운 것 = 이미 마을에 있는 것(둘러보면 ✓) · ② 해 줄 수 있는 것 · ③ 꿈 ✨(조금 먼 것). ②③은 절반 넘게 「머무는 동안」 일(몇 번이고 다시 나옴 → 다 지은 섬에서도 바닥나지 않음)
 //  · 숙소 = 주인 없는 다 지은 보통 집(자이언트 손님은 자이언트의 집). 침대 수 = 집 자리 − 보통 갈매미 수(주민이 먼저). 모자라면 당일 손님.
 //  · 숙박비: 묵는 손님이 하룻밤(stayKey)마다 GUEST_FEE를 금고에 냄 = 섬 밖에서 들어오는 돈(장부 '손님 돈', 돈의 합 보존 규칙의 하나뿐인 예외 · 찍어내기와 따로 셈).
-//  · 떠나기는 배 시간표와 떼어 냄: 켜 둔 시간으로 묵는 손님 STAY_BED초, 당일 손님 STAY_DAY초(묵는 손님이 다 이뤘으면 STAY_DAY초)가 지나면 떠날 준비 →
+//  · 떠나기는 배 시간표와 떼어 냄: 켜 둔 시간으로 묵는 손님 STAY_BED초, 당일 손님 STAY_DAY초(묵는 손님이 다 이뤘으면 STAY_DAY초 · 다 이룬 첫 손님은 STAY_FIRST초)가 지나면 떠날 준비 →
 //    부두로 걸어가 작은 배를 타고 떠남. 준비된 채 저장했으면 다음에 열 때 새 손님보다 먼저 떠남.
 //  · 떠날 때 평판(① +1 · ② +1 · ③ +2 · 다 이루면 반했어요 +1)과 작은 선물 하나(이룬 것이 있으면, 내 주머니로). 못 이뤄도 벌은 없음.
 //  · 반한 손님은 「여기 살고 싶대요」(settleCheck): 모습·이름 그대로 주민이 됨(World.guestSettle). 평판을 넉넉히 준 손님은 다음 날 이후 엽서(postcardOf → 다녀온 사이 편지).
@@ -23,6 +23,7 @@ import { FIRST_SLOT, MAX_GUESTS, shiftKey, validKey } from "./boats.js";
 
 export const GUEST_FEE = 4;                 // 묵는 손님 하룻밤 숙박비(🪙): 주민 숙박비(2)보다 조금 비쌈. 섬 밖 돈이라 금고만 채움
 export const STAY_BED = 600, STAY_DAY = 300; // 떠날 준비까지 켜 둔 시간(초): 묵는 손님 마을 하루 · 당일 손님 반나절
+export const STAY_FIRST = 210;              // 첫 손님(안내 끝에 오는 첫 배)이 다 이뤘으면 이만큼: 첫날 ★1이 5~7분(tools/famesim.mjs)
 export const SEE_SECS = 12;                 // ① 반가운 것: 내리고 이만큼 둘러본 뒤 ✓
 export const VISIT_SECS = 90;               // 들러야 하는 바람(카페·인사)을 길이 막혀 못 가도 이만큼 머물면 ✓
 export const LEAVE_WAIT = 60;               // 떠날 준비가 된 뒤 부두에 못 닿아도 이만큼 지나면 떠남
@@ -110,6 +111,16 @@ export function findHarbor(w) {
     }
   }
   w.harborAt = { ver, at, src }; return at;
+}
+
+/** 부두 모양(별마다 부두 꾸밈 render/pierDress.js가 씀): { gate: 들머리 땅 칸, cells: 판자 칸(마을 쪽 → 바다 쪽), dir: 바다 쪽, perp: 옆, berth: 배 대는 물 칸 } · 부두가 없으면 null */
+export function pierShape(world) {
+  const h = world.harbor?.(); if (!h) return null;
+  const dir = [h.dx || 0, h.dz || 0], perp = [-dir[1], dir[0]], c = world.center, pier = world.landmark?.("pier");
+  let cells = [[h.x, h.z]];
+  if (pier?.cells?.some(([x, z]) => x === h.x && z === h.z)) cells = pier.cells.slice().sort((a, b) => Math.hypot(a[0] - c.x, a[1] - c.z) - Math.hypot(b[0] - c.x, b[1] - c.z));
+  const near = cells[0], gate = cells.length > 1 ? [near[0] - dir[0], near[1] - dir[1]] : near;
+  return { gate, cells, dir, perp, berth: [h.bx, h.bz], key: `${h.x},${h.z},${h.bx},${h.bz},${cells.length}` };
 }
 
 // ---- 손님 모습·종류·이름
@@ -272,7 +283,7 @@ export function bedsFree(w) {
   return Math.min(free.length, room);
 }
 /** 떠날 준비까지 남은 켜 둔 시간(초) · 다 이룬 묵는 손님은 당일 손님만큼만 */
-export const stayNeed = g => (g.bed && !g.wishes.every(x => x.done) ? STAY_BED : STAY_DAY);
+export const stayNeed = g => { const all = g.wishes.every(x => x.done); return g.first && all ? STAY_FIRST : g.bed && !all ? STAY_BED : STAY_DAY; };
 
 // ---- 선물
 /** 떠날 때 두고 가는 선물(이룬 바람이 하나라도 있으면): 종류의 선물 목록에서, 손님마다 같은 답 */
