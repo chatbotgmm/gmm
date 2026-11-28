@@ -614,7 +614,7 @@ const asleep = u => u.state === US.Sleep || u.state === US.Faint || (!!u.insideB
 export const BLOCKED_NAP = 20;
 /** 잠자리(밤잠·지쳐서 자는 잠 모두):
  *  · 다 지은 내 집이 있으면 늘 내 집(멀어도). 길이 막혀 못 가면 그 자리에서 졸며(u.nap) BLOCKED_NAP초마다 집 길을 다시 봄(뚫리면 깨서 집으로)
- *  · 집이 없으면(아직 못 삼) 주인 없는 다 지은 빈 집에서 손님으로(가까운 3채 중 갈 수 있는 곳, 주인은 안 됨)
+ *  · 집이 없으면(아직 못 삼) 주인 없는 다 지은 빈 집에서 손님으로(가까운 3채 중 갈 수 있는 곳, 주인은 안 됨 · 배로 온 손님이 묵는 집은 뒤로)
  *  · 그것도 없으면 밖에서 잠: 말풍선 + 만족도 하락(u.sleptOutAt → roads.js ROUGH_SAT, ROUGH_SECS 동안)
  *  남의 집·카페 같은 다른 건물에서는 자지 않음. 늘 true */
 function startSleep(u, world, rnd) {
@@ -628,7 +628,7 @@ function startSleep(u, world, rnd) {
     if (startPath(u, world, home.door.x, home.door.z)) return go(home, CH.offHours(u, world) ? (CH.isNocturnal(u) ? "해가 떴네… 자야지" : "졸려… 집에 가야지") : "졸려… 집에 가서 자야지");
     setIdle(u, rnd, world, BLOCKED_NAP); u.state = US.Sleep; u.nap = true; emote(u, "🏠 집에 가는 길이 막혔어… 잠깐만 졸자", 2.6); return true;
   }
-  const spare = [...world.buildings.values()].filter(b => b.id !== u.home && !b.owner && BUILDINGS[b.defId].house && world.isDone(b) && world.canFit(u, b)).sort((a, b) => d(a) - d(b)).slice(0, 3);   // "집"은 BUILDINGS.house(경제 없는 섬의 isHouse는 의원·시장·카페까지 들어가 손님 잠자리로 고르면 안 됨)
+  const spare = [...world.buildings.values()].filter(b => b.id !== u.home && !b.owner && BUILDINGS[b.defId].house && world.isDone(b) && world.canFit(u, b)).sort((a, b) => (a.guest ? 1 : 0) - (b.guest ? 1 : 0) || d(a) - d(b)).slice(0, 3);   // "집"은 BUILDINGS.house(경제 없는 섬의 isHouse는 의원·시장·카페까지 들어가 손님 잠자리로 고르면 안 됨)
   for (const b of spare) if (startPath(u, world, b.door.x, b.door.z)) return go(b, "🏠 빈 집에서 하룻밤 신세 좀 질게");
   setIdle(u, rnd, world, 10 + rnd() * 6); u.state = US.Sleep; u.nap = false;
   if (world.economy) u.sleptOutAt = world.time || 0;

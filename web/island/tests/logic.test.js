@@ -593,15 +593,15 @@ test("가격 변동: 상인 창고에 쌓이면 원자재 값이 내려가고, �
   assert.ok(w.priceHist.length >= 1, "20초마다 시세 기록");
 });
 
-test("마을 별: 조건(소원·갈매미·장식)과 평판 문턱을 넘으면 첫 별 → rank 1, 축하금·새 건물이 열림", async () => {
+test("마을 별: 조건(첫 손님·갈매미·장식)과 평판 문턱을 넘으면 첫 별 → rank 1, 축하금·새 건물이 열림", async () => {
   const FA = await import("../src/world/fame.js");
   const w = World.create(7, seededRandom(1), { wild: true, firstGull: true }); w.instantBuild = true;
   assert.equal(w.rank, 0); assert.equal(w.fame.stars, 0); assert.equal(w.fame.rep, 0);
   const spot = (def) => { const c = w.center; for (let r = 4; r < 40; r++) for (let k = 0; k < 64; k++) { const a = k / 64 * 6.28, x = Math.floor(c.x + Math.cos(a) * r), z = Math.floor(c.z + Math.sin(a) * r); if (w.check(def, x, z, 0).ok) return [x, z]; } return null; };
   assert.equal(spot("cafe"), null, "별이 없으면 카페를 못 지음");
   w.addUnitByName("목수"); w.addUnitByName("미니"); { const q = spot("bench"); w.placeBuilding("bench", q[0], q[1], 0, null, 1e9); }
-  w.stepRank(); assert.equal(w.fame.stars, 0, "소원과 평판이 아직");
-  w.wishDone = 2; w.fame.rep = 2;
+  w.stepRank(); assert.equal(w.fame.stars, 0, "첫 손님과 평판이 아직");
+  w.fame.hosted = 1; w.fame.rep = 2;
   const coins = w.units.map(u => u.coins || 0), ev = []; w.on("starUp", e => ev.push(e)); w.stepRank();
   assert.equal(w.fame.stars, 1); assert.equal(w.rank, 1, "rank = min(3, 별)"); assert.equal(ev.length, 1); assert.equal(ev[0].def.name, FA.STARS[1].name);
   w.units.forEach((u, i) => assert.equal(u.coins, coins[i] + 5, "축하금"));

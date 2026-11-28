@@ -24,6 +24,9 @@ import { WISHES, WISH_BY_ID, WISH_REWARD } from "./wishes.js";
 import { dreamWishId } from "./dreams.js";
 import { RANK_REWARD, rankNeed } from "./rank.js";
 import * as FA from "./fame.js";
+import * as GU from "./guests.js";
+import * as BT from "./boats.js";
+import { stepGuest } from "../units/guestBrain.js";
 import * as F from "./furniture.js";
 import * as RD from "./roads.js";
 import * as PW from "./power.js";
@@ -111,6 +114,8 @@ export function placeTownBank(w, R = 16) {
 }
 
 /** 이야기(story.js)가 듣는 월드 알림: 반짝이 줍기 · 하트 단계 · 쓰다듬기 · 기증 · 축제 끝 · 첫눈 · 무지개·유성우 */
+/** ★1부터 주민 대신 손님이 바라는 건물 소원(첫 시장·밭은 주민에게 남김: 처음 15분의 「소원 → 축하금」 고리) */
+export const GUEST_TAKES = new Set(["dock", "stairs", "storehouse", "cafe", "lamp", "bench", "power"]);
 const STORY_EVENTS = new Set(["sparkle", "bondStage", "pet", "donate", "festivalEnd", "firstSnow", "sky"]);
 export const SPEED_BOOST = 1.6;        // 섬은 마을보다 넓어서 걷기·달리기를 이만큼 빠르게(애니메이션도 같은 배율로 빨라짐)
 const START_WOOD = 6, START_STONE = 6;
@@ -157,6 +162,10 @@ export class World {
     // ⭐ 별(fame.js): 평판·별·기억한 조건(예전 저장엔 없음 → 등급에서 옮김) · rank = 예전 등급 번호 = min(3, 별)(해금·물가·축제가 읽음, 오르기만 함)
     this.fame = FA.fameFromSave(extra.fame, { rank: extra.rank || 0, festivals: extra.festivals });
     this.rank = Math.max(extra.rank || 0, FA.rankOfStars(this.fame.stars)); this.rankClock = 0;
+    // ⛵ 손님(guests.js · boats.js): 머무는 손님(units와 따로) · 배 시계(main.js가 기기 날짜·시각을 넣어 줌, 없으면 배가 안 옴 → 시험은 직접 넣음) · 안내 중이면 첫 배를 미룸 ·
+    //   화질 낮음이면 배 연출 없이 바로 닿음 · 손님 상한(화질) · 들어오는 배 연출 { slot, t } · 지난번 본 배 열쇠(불러온 뒤 처음이면 undefined → 지나간 배는 기다리는 손님으로) · 부두 자리 기억
+    this.guests = GU.guestsFromSave(extra.guests); this.boatClock = null; this.boatHold = false; this.boatSkip = false; this.maxGuests = BT.MAX_GUESTS;
+    this.boat = null; this.boatPrev = undefined; this.harborAt = null; this.guestClock = 0;
     this.granary = extra.granary || 0;                                            // 저장고에 쌓인 음식
     // 소식지: 기억할 만한 일 { day, t, icon, text, weight } · 마지막으로 알린 계절 · 저장한 실제 시각(밖에서 넣어 줌, 다녀온 사이 편지용)
     this.newsLog = newsFromSave(extra.newsLog); this.newsSeason = extra.newsSeason ?? null; this.savedAt = Number.isFinite(extra.savedAt) ? extra.savedAt : null;
@@ -877,7 +886,7 @@ export class World {
     if (!this.monOn()) return null; const mon = this.bank.mon;
     return { P: mon.P, index: MON.priceIndex(mon.P), pi: mon.pi, Pstar: mon.Pstar, step: mon.step, rate: mon.rate, auto: mon.auto, cap: mon.cap, left: this.monLeft(), used: mon.used, adapt: mon.adapt,
       pocket: this.moneySupply(), saved: this.units.reduce((a, u) => a + (u.saved || 0), 0), giftDone: mon.giftDay === newsDay(this.time), stable: mon.stableRun >= MON.STABLE_DAYS,
-      buyLeft: this.buyLeft(), printLeft: this.printLeft(), printed: this.bank.printed };
+      buyLeft: this.buyLeft(), printLeft: this.printLeft(), printed: this.bank.printed, guestIn: this.bank.guestIn || 0 };   // guestIn: 손님 숙박비(섬 밖 돈) 누계
   }
   /** 밤이 끝나면(아침, 숙박 키가 바뀜) 그 밤(+ 그날 낮잠) 숙박비 합계 소식 한 줄. 들어온 돈이 0(모두 공짜)이면 조용 — 동전 없는 첫 갈매미가 손님이면 매일 "🪙0" 줄이 뜸. 합계는 저장 안 함 */
   stepLodging() {
@@ -1266,6 +1275,74 @@ export class World {
   }
   stepRank() { this.stepStars(); }
 
+  // ---- ⛵ 배와 손님(boats.js · guests.js · units/guestBrain.js). 월드 난수를 쓰지 않음
+  /** 배: 첫 배(안내가 끝나고 곧) · 날마다 한 척(기기 시계 BOAT_HOUR시). 꺼 둔 동안 지나간 배는 손님만 부두에 남아 기다림.
+   *  away: 다녀온 사이 편지가 이 배를 이미 적음(알림 줄에 다시 안 띄움). 새로 온 손님 목록 */
+  stepBoats(dt, { away = false } = {}) {
+    if (this.boat && this.boat.t > 0) this.boat.t = Math.max(0, this.boat.t - dt);
+    const clock = this.boatClock, f = this.fame; if (!clock || !f) return [];
+    const came = [];
+    if (this.boatPrev === undefined) for (const g of this.guests.filter(o => o.ready)) this.guestDepart(g, { away: true });   // 떠날 준비가 된 채 저장한 손님: 새 손님보다 먼저 떠남
+    const due = BT.dueSlot(clock);
+    if (!f.lastSlot) f.lastSlot = due || "";                                         // 새 섬·옛 저장: 오늘 배는 첫 배가 대신함
+    else { const slot = BT.boatDue(f.lastSlot, clock); if (slot) { const live = this.boatPrev !== undefined; f.lastSlot = slot; came.push(...this.boatArrive(slot, BT.boatSize(f.stars), { live, away })); } }
+    if (!f.firstBoat && this.units.length && !this.boatHold) {
+      f.firstWait = (f.firstWait || 0) + dt;
+      if (f.firstWait >= BT.FIRST_BOAT_WAIT) { f.firstBoat = true; came.push(...this.boatArrive(BT.FIRST_SLOT, 1, { live: true, first: true, away })); }
+    }
+    this.boatPrev = due; return came;
+  }
+  /** 배 한 척이 닿음: 손님 n명(손님 상한까지) → 숙소 → 바라는 것 → 숙박비. 꽉 찼으면 아무도 안 내림 */
+  boatArrive(slot, n, { live = false, first = false, away = false } = {}) {
+    n = Math.min(n, Math.max(0, (this.maxGuests ?? BT.MAX_GUESTS) - this.guests.length)); if (!(n > 0)) return [];
+    const list = GU.makeGuests(this, slot, n), sail = live && !this.boatSkip && !!GU.findHarbor(this);
+    for (const g of list) { g.onBoat = sail; this.guests.push(g); }
+    GU.assignBeds(this);
+    for (const g of list) { g.wishes = GU.pickWishes(this, g, GU.wishRng(this, g), { first }); this.fame.hosted++; this.fame.kinds[g.kind] = true; this.guestPay(g); }
+    if (sail) this.boat = { slot, t: BT.BOAT_SECS, n: list.length, stars: this.fame.stars };
+    const h = GU.findHarbor(this); this.emit("guestArrive", { slot, guests: list, n: list.length, live: sail, first, away, go: h ? { x: h.x, z: h.z } : null });   // go: 알림을 누르면 부두로
+    return list;
+  }
+  /** 손님 숙박비: 묵는 손님이 하룻밤(stayKey)에 한 번 GUEST_FEE → 금고. 섬 밖 돈(장부 'guest' · bank.guestIn — 돈의 합 보존 규칙의 예외). 낸 돈 */
+  guestPay(g) {
+    if (!g?.bed || !this.economy) return 0; const key = this.stayKey(); if (g.paid === key) return 0; g.paid = key;
+    const n = GU.GUEST_FEE, bk = this.bank; bk.vault += n; bk.guestIn = (bk.guestIn || 0) + n; this.led("guest", n);
+    if (bk.vault >= BK.VAULT_REARM) bk.low = 0;
+    this.settleOwed(); this.emit("guestPay", { g, n, total: n }); return n;
+  }
+  /** 손님 한 프레임: 머리 → 켜 둔 시간 → 떠날 준비. 1초마다 바람 판정(✨) · 다 이루면 반했어요 · 새 밤이면 숙박비 */
+  stepGuests(dt) {
+    if (!this.guests.length) return;
+    for (const g of [...this.guests]) {
+      stepGuest(g, dt, this); if (!this.guests.includes(g) || g.state === "boat") continue;
+      g.stayed += dt;
+      if (!g.ready && g.stayed >= GU.stayNeed(g)) { g.ready = true; g.readyAt = g.stayed; }
+      if (g.ready && g.stayed - (g.readyAt ?? g.stayed) >= GU.LEAVE_WAIT) this.guestDepart(g);   // 부두에 못 닿아도 떠남
+    }
+    if ((this.guestClock += dt) < 1) return; this.guestClock = 0;
+    for (const g of [...this.guests]) {
+      if (g.state === "boat") continue;
+      for (const x of GU.checkWishes(this, g)) { const say = GU.wishLabel(this, g, x).say; g.say = say ? `✨ ${say}` : "✨"; g.sayT = 2.6; this.emit("guestWish", { g, wish: x }); }   // ✓는 머리 위 ✨ 말풍선(알림 줄 없음)
+      if (!g.delight && g.wishes.length && g.wishes.every(x => x.done)) { g.delight = true; this.fame.delighted++; g.say = GU.delightSay(); g.sayT = 3; this.emit("guestDelight", { g }); }
+      this.guestPay(g);
+    }
+  }
+  /** 손님이 떠남: 평판(이룬 바람 · 반했어요) · 작은 선물(내 주머니) · 숙소 비움. { rep, item } */
+  guestDepart(g, { away = false } = {}) {
+    const i = this.guests.indexOf(g); if (i < 0) return null;
+    for (const x of GU.checkWishes(this, g)) this.emit("guestWish", { g, wish: x });   // 떠나기 직전 한 번 더 판정(1초 판정 사이에 떠나도 이룬 것은 셈)
+    if (!g.delight && g.wishes.length && g.wishes.every(x => x.done)) { g.delight = true; this.fame.delighted++; this.emit("guestDelight", { g }); }
+    this.guests.splice(i, 1);
+    const rep = GU.guestRep(g); FA.addRep(this.fame, rep);
+    const item = GU.guestGift(this, g); if (item) this.items[item.id] = (this.items[item.id] || 0) + 1;
+    const b = g.bed && this.buildings.get(g.bed); if (b && b.guest === g.gid) b.guest = null;
+    this.emit("guestLeave", { g, rep, item, x: g.x, z: g.z, away });
+    if (away && this.awayLeft) this.awayLeft.push({ g, rep, item });              // 다녀온 사이 편지가 모아 감(main.js welcomeBack)
+    return { rep, item };
+  }
+  /** 부두 자리(손님이 내리고 떠나는 곳) */
+  harbor() { return GU.findHarbor(this); }
+
   // ---- 저장고(겨울 대비): 은행이 남는 음식을 사서 쌓아 두고, 배고픈 갈매미에게 시세대로 팔거나(돈 없고 아주 배고프면) 나눠 줌
   granaryB() { for (const b of this.buildings.values()) if (BUILDINGS[b.defId].storehouse && this.isDone(b)) return b; return null; }
   /** 갈매미 AI: 저장고에 음식을 팔러 가도 될까. 중앙은행이 켜진 섬은 금고 − BUY_KEEP × P로 1개(GRANARY_BUY)라도 살 수 있을 때만(못 사는데 가면 0개 팔고 문 앞에서 또 가기를 되풀이: MON-5 검토 60일 찍지 않음 씨앗 11·13·17에서 stockFood 호출 약 7만 번 중 99.9%가 0개) */
@@ -1391,7 +1468,7 @@ export class World {
     const free = this.units.filter(u => !this.wishOf(u));
     for (let k = 0; k < 6 && free.length; k++) {
       const ru = free[Math.floor(this.wrnd() * free.length)], u = (k === 0 && free.find(o => dreamWishId(o, this.time))) || ru;   // 꿈속 소원(dreams.js)을 본 갈매미가 먼저 · 난수 쓰는 순서는 그대로
-      const cands = WISHES.filter(d => !this.wishes.some(x => x.id === d.id) && d.ok(this, u));
+      const cands = WISHES.filter(d => !this.wishes.some(x => x.id === d.id) && d.ok(this, u) && !((this.fame?.stars || 0) >= 1 && GUEST_TAKES.has(d.id)));   // ★1부터 건물 소원은 손님이 바람(첫 시장·밭은 주민에게 남김)
       if (!cands.length) continue;
       const rd = cands[Math.floor(this.wrnd() * cands.length)], d = cands.find(c => c.id === dreamWishId(u, this.time)) || rd; u.dreamWish = null;
       const wish = { id: d.id, unitId: u.unitId, base: d.base ? d.base(this, u) : this.units.length, age: 0 };
@@ -2273,7 +2350,8 @@ export class World {
     if ((this.priceClock += dt) >= 5) { this.priceClock = 0; this.updatePrices(); this.tallyJobless(5); }
     if ((this.histClock += dt) >= 20) { this.histClock = 0; this.priceHist.push({ t: Math.round(this.time), ...this.prices }); if (this.priceHist.length > 48) this.priceHist.shift(); }
     this.stepWishes(dt); this.stepFestival(dt); this.stepBank(); this.stepLodging();
-    if ((this.rankClock += dt) >= 2) { this.rankClock = 0; this.updateRoads(); this.stepRank(); }
+    this.stepBoats(dt); this.stepGuests(dt);
+    if ((this.rankClock += dt) >= 2) { this.rankClock = 0; this.updateRoads(); if (this.guests.length) GU.assignBeds(this); this.stepRank(); }
     for (let i = this.timers.length - 1; i >= 0; i--) if ((this.timers[i].t -= dt) <= 0) { const f = this.timers[i].fn; this.timers.splice(i, 1); f(); }
     this.air = this.airNow();
     for (const u of this.units) { if (u.evoFx) { this.stepEvoFx(u, dt); continue; } updateUnit(u, dt, this, this.rnd); }   // 변신 연출 중(약 2.2초)엔 제자리에서 빙글
@@ -2519,7 +2597,7 @@ export class World {
       plots: this.plots.map(({ x, z, stage, t, grow, moisture }) => ({ x, z, stage, t, grow, moisture: Math.round((moisture ?? 1) * 1000) / 1000 })),
       gulls: 1, minClient: "gulls1", nextGullNo: this.nextGullNo, gullsMade: this.gullsMade, formsSeen: [...this.formsSeen], evoDay: this.evoDay,
       evoPending: [...new Set(this.evoPending.concat(this.units.filter(u => u.evoFx && !u.evo).map(u => u.unitId)))],   // 연출 첫 절반(모습이 바뀌기 전)에 저장해도 차례를 잃지 않게
-      units: this.units.map(u => ({ id: u.unitId, name: u.name, form: EV.formOf(u), disp: u.disp || null, growth: Object.fromEntries(Object.entries(u.growth || {}).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])), ...(u.growthP && Object.values(u.growthP).some(v => v > 0) ? { gp: Object.fromEntries(Object.entries(u.growthP).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])) } : {}), born: u.bornDay ?? 0, evo: u.evo || null, job: u.job, rarity: u.rarity, tribe: u.tribe, ...(u.title ? { title: u.title } : {}), ...(u.guess ? { guess: u.guess } : {}), ...(u.guessHit ? { guessHit: 1 } : {}), x: Math.round(u.x * 100) / 100, z: Math.round(u.z * 100) / 100, coins: u.coins || 0, saved: u.saved || 0, inv: u.inv, home: u.home || null, raw: u.raw, goods: u.goods, friends: friendsToIds(u, this.units), bond: u.bond || 0, bondGifts: u.bondGifts || 0, petDay: u.petDay || 0, petN: u.petN || 0, lodgeNight: u.lodgeNight || null, cheer: Math.round(u.cheer || 0), stash: u.stash || {}, loan: u.loan || null, wageOwed: u.wageOwed || 0, loanRefused: !!u.loanRefused, bodyT: Math.round((u.bodyT ?? CLIM.BODY_NORMAL) * 10) / 10, feltCold: u.feltCold || 0, clothes: u.clothes || [], wear: u.wear || CLO.emptyWear(), sick: u.sick ? { kind: u.sick.kind, left: Math.round(u.sick.left), med: !!u.sick.med } : null, immune: Math.round(u.immune || 0), wet: Math.round((u.wet || 0) * 100) / 100 })), healthStats: this.healthStats, keep: this.keep, bank: this.bank, wild: !!this.wild, weather: this.weather, wishDone: this.wishDone, rank: this.rank, fame: FA.fameToSave(this.fame), granary: this.granary, wishes: this.wishes, priceHist: this.priceHist, time: this.time, snow: this.snow, newsLog: this.newsLog, newsSeason: this.newsSeason, savedAt, donated: this.donated, fishRecord: this.fishRecord, donateGifts: this.donateGifts, medalGifts: this.medalGifts,
+      units: this.units.map(u => ({ id: u.unitId, name: u.name, form: EV.formOf(u), disp: u.disp || null, growth: Object.fromEntries(Object.entries(u.growth || {}).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])), ...(u.growthP && Object.values(u.growthP).some(v => v > 0) ? { gp: Object.fromEntries(Object.entries(u.growthP).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])) } : {}), born: u.bornDay ?? 0, evo: u.evo || null, job: u.job, rarity: u.rarity, tribe: u.tribe, ...(u.title ? { title: u.title } : {}), ...(u.guess ? { guess: u.guess } : {}), ...(u.guessHit ? { guessHit: 1 } : {}), x: Math.round(u.x * 100) / 100, z: Math.round(u.z * 100) / 100, coins: u.coins || 0, saved: u.saved || 0, inv: u.inv, home: u.home || null, raw: u.raw, goods: u.goods, friends: friendsToIds(u, this.units), bond: u.bond || 0, bondGifts: u.bondGifts || 0, petDay: u.petDay || 0, petN: u.petN || 0, lodgeNight: u.lodgeNight || null, cheer: Math.round(u.cheer || 0), stash: u.stash || {}, loan: u.loan || null, wageOwed: u.wageOwed || 0, loanRefused: !!u.loanRefused, bodyT: Math.round((u.bodyT ?? CLIM.BODY_NORMAL) * 10) / 10, feltCold: u.feltCold || 0, clothes: u.clothes || [], wear: u.wear || CLO.emptyWear(), sick: u.sick ? { kind: u.sick.kind, left: Math.round(u.sick.left), med: !!u.sick.med } : null, immune: Math.round(u.immune || 0), wet: Math.round((u.wet || 0) * 100) / 100 })), healthStats: this.healthStats, keep: this.keep, bank: this.bank, wild: !!this.wild, weather: this.weather, wishDone: this.wishDone, rank: this.rank, fame: FA.fameToSave(this.fame), guests: this.guests.map(GU.guestToSave), granary: this.granary, wishes: this.wishes, priceHist: this.priceHist, time: this.time, snow: this.snow, newsLog: this.newsLog, newsSeason: this.newsSeason, savedAt, donated: this.donated, fishRecord: this.fishRecord, donateGifts: this.donateGifts, medalGifts: this.medalGifts,
       skySeen: this.skySeen, firstSnowYear: this.firstSnowYear, beachSeen: this.beachSeen,
       festival: this.festival, festivals: this.festivals,
       daily: this.daily, stamps: this.stamps, stampBought: this.stampBought,
@@ -2559,6 +2637,7 @@ export class World {
     w.bank.owed = w.units.reduce((s, u) => s + (u.wageOwed || 0), 0);
     for (const b of w.buildings.values()) if (b.doctor && !w.units.some(u => u.unitId === b.doctor)) b.doctor = null;   // 마을에 없는 당번 의사는 비움
     w.tidyResidents();
+    GU.assignBeds(w);                                                             // 손님 숙소(b.guest는 저장 안 함 → 손님 목록에서 다시)
     for (const b of w.buildings.values()) if (b.feeHeld && w.isDone(b)) w.releaseFee(b);   // 다 지은 건물에 맡아 둔 설계비(⚡ 완공 고치기 전 저장): 갈매미를 다시 만든 뒤 건축가에게
     w.daily = dailyFromSave(j.daily);                                             // 오늘의 부탁은 다 만든 뒤에(불러오며 다시 놓는 건물을 세지 않게. 예전 저장엔 없음 → 화면이 날짜를 넣어 줄 때 새로 고름)
     // 반짝이: 아는 것만, 그사이 못 쓰게 된 칸은 버림(id는 새로 매김). 시계가 없으면(예전 저장) 첫 반짝이는 SPARKLE_FIRST초 뒤

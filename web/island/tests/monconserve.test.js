@@ -1,5 +1,5 @@
 // 돈의 합 보존(중앙은행 MON-5 × 편의성·2층집·쓰러짐·숙박비·보상): 돈의 합 M = 금고 + 주머니 + 예금 + 주문 공사 맡긴 돈 + 금고가 맡아 둔 설계비(feesHeld)는
-// 🖨 찍어내기(+)와 섬 꾸미기 값(−, payCustom)으로만 바뀜. 밀린 품삯(wageOwed)은 돈이 아니라 금고의 빚이라 M에 넣지 않음(갚을 때 금고 → 주머니).
+// 🖨 찍어내기(+) · ⛵ 손님 돈(+, 섬 밖 손님 숙박비 — 하나뿐인 예외, guestmoney.test.js) · 섬 꾸미기 값(−, payCustom)으로만 바뀜. 밀린 품삯(wageOwed)은 돈이 아니라 금고의 빚이라 M에 넣지 않음(갚을 때 금고 → 주머니).
 // 짓기 되돌리기(↶)는 공사가 시작되기 전에만 되므로 설계비가 아직 금고에 맡겨져 있음 → 금고·장부가 놓기 전과 정확히 같음. node --test tests/
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -27,9 +27,9 @@ function town() {
 }
 
 test("돈의 합: 찍기·짓기·↶ 되돌리기·철거·2층집 같이 살기·쓰러져 병원·숙박비·보상·꾸미기를 섞어 마을 6일 → M은 찍은 돈 − 꾸미기 값만큼만 바뀜", () => {
-  const w = town(), m0 = M(w), p0 = w.bank.printed, c0 = w.bank.custom || 0, iss0 = w.bank.issued;
+  const w = town(), m0 = M(w), p0 = w.bank.printed, c0 = w.bank.custom || 0, g0 = w.bank.guestIn || 0, iss0 = w.bank.issued;
   let adj = 0; const put = (u, k, n) => { adj += n - (u[k] || 0); u[k] = n; };   // 시험 받침으로 넣은·뺀 돈(게임이 만든 돈이 아님)은 따로 셈
-  const expect = msg => assert.equal(M(w) - m0 - adj, (w.bank.printed - p0) - ((w.bank.custom || 0) - c0), msg);
+  const expect = msg => assert.equal(M(w) - m0 - adj, (w.bank.printed - p0) + ((w.bank.guestIn || 0) - g0) - ((w.bank.custom || 0) - c0), msg);
   expect("시작");
 
   // 🖨 찍어내기 100 → 금고 +100(유일한 새 돈)

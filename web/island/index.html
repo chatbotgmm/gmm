@@ -207,6 +207,10 @@
   .badge .b2 { display: block; font-weight: 600; color: var(--c-ink-2); } .badge .b2[hidden] { display: none; }   /* 공사장 둘째 줄(준비 단계): 첫 줄보다 옅게 */
   .sickb { position: absolute; transform: translate(-50%, -100%); pointer-events: none; font-size: var(--fs-body); line-height: 1; padding: calc(3*var(--u)) calc(4*var(--u)); border-radius: var(--r-pill);
     background: #fffdf8; border: calc(2*var(--u)) solid #4a3a2a22; box-shadow: 0 calc(2*var(--u)) calc(5*var(--u)) rgba(40, 30, 20, .22); }   /* 아픈 갈매미 머리 위 🤧(말풍선이 뜨면 숨김) */
+  .harborBadge { position: absolute; transform: translate(-50%, -100%); pointer-events: none; font-size: var(--fs-sm); font-weight: 700; line-height: 1; padding: calc(4*var(--u)) calc(8*var(--u)); border-radius: var(--r-lg); background: #fffdf8; color: #2c4a63; box-shadow: var(--e-1); white-space: nowrap; }   /* ⛵ 부두 위 손님 수(render/boats.js) · 누르기는 main.js가 자리로 판정 */
+  .emote.guest { background: #f2f8ff; } .emote.guest::after { border-top-color: #f2f8ff; }   /* 🧳 손님 말풍선: 주민과 살짝 다른 하늘빛 */
+  #houseCard .bc-guests { display: flex; flex-direction: column; gap: var(--s-1); } #houseCard .bc-guest { justify-content: flex-start; text-align: left; gap: var(--s-1); } #houseCard .bc-guest em { margin-left: auto; font-style: normal; color: var(--c-ink-2); }
+  #houseCard .bc-wishes { display: flex; flex-direction: column; gap: 2px; } #houseCard .gw em { font-style: normal; color: var(--c-ink-2); margin-left: var(--s-1); } #houseCard .gw.done { color: var(--c-ink-2); }
   .soilw { position: absolute; transform: translate(-50%, -100%); pointer-events: none; font-size: var(--fs-body); line-height: 1; opacity: .92; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); }   /* 목마른 밭 칸 위 💧(가까울 때만) */
   /* 건축에서 금고 돈이 나감(render/spendFx.js): 공사장 위 「설계비 🪙−n」·「🪙−n」(빨간 글) · 「💸 품삯 밀림」(주황 경고) — 공사장 표시(.badge) 위에 떠오르며 옅어짐. 자리·투명도는 JS(바뀔 때만) */
   .vfx { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform, opacity; z-index: 2; }

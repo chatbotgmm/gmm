@@ -1,9 +1,9 @@
 // 별(마을 평판): 마을 등급을 대신하는 큰 목표(순수 계산: 화면·기기 시계·난수를 모름).
 //  · 별 하나 = 평판 문턱 + 이름 붙은 조건 2~4개. 조건을 다 채우고 평판이 문턱을 넘은 순간 오름. 내려가지 않음.
 //  · 조건은 한 번 참이 되면 기억함(fame.met). 장식을 치워도 빼앗지 않음.
-//  · 평판은 이미 있는 일에서 옴: 주민 소원 +1, 계절 축제 +3, 이야기 고치기 +2. 2단계부터 손님 몫이 더해짐.
+//  · 평판은 이미 있는 일에서 옴: 주민 소원 +1, 계절 축제 +3, 이야기 고치기 +2, 떠나는 손님(바람마다 +1~2 · 반했어요 +1, world/guests.js).
 //  · 해금·물가·축제는 예전 등급 번호로 그대로 돌아감: world.rank = min(3, 별). 저장에도 rank를 계속 씀(옛 클라이언트가 열어도 해금이 같음).
-//  · 손님(2단계)이 아직 없어서 손님 조건은 GUESTS_READY가 false인 동안 빠짐. ★1의 「첫 손님」만 「소원 하나 들어주기」로 임시로 대신함(첫 별을 보장).
+//  · 손님 조건(첫 손님·반했어요·주민이 된 손님·손님 종류)은 GUESTS_READY일 때 들어감. false로 돌리면 빠지고 ★1의 「첫 손님」만 「소원 하나 들어주기」로 대신함.
 import { BUILDINGS } from "../data/catalog.js";
 import { STAR_NAMES, STAR_REQ_TEXT } from "../data/guests.js";
 import { formOf, BASE_FORM } from "./evolve.js";
@@ -12,8 +12,8 @@ import { festivalOf } from "./festival.js";
 
 export const FAME_VERSION = 1;
 export const MAX_STARS = 5;
-/** 손님(배)이 들어왔나. 2단계에서 true로 */
-export const GUESTS_READY = false;
+/** 손님(배)이 들어왔나(2단계부터 true) */
+export const GUESTS_READY = true;
 /** 평판이 오는 곳 */
 export const REP = { wish: 1, festival: 3, restore: 2 };
 /** 꾸민 광장: 장식 PLAZA_DECO개가 한 장식 둘레 PLAZA_RADIUS칸 안에(축제 광장 셈법에서 「축제 장식만」 거름을 뺌) */
@@ -69,6 +69,7 @@ const FAME_ACT = {
   gulls: w => { const i = w.summonInfo?.(); return !i || i.can || !!i.needHouse; },   // 집이 모자라도 집을 지으면 되니 손쓸 수 있음(상한에 닿았을 때만 false)
   deco: () => true, kinds: () => true, plaza: () => true, plazas: () => true,
   festivals: w => { const f = festivalOf(w.festKey); return !!f && !w.festivals?.[f.key] && (w.rank || 0) >= 1; },
+  delighted: w => (w.guests?.length || 0) > 0,                                       // 손님이 있으면 바람을 들어줄 수 있음(없으면 배를 기다림)
 };
 export const reqAct = (w, r) => !!FAME_ACT[r.kind]?.(w);
 
@@ -100,7 +101,8 @@ export const reqHave = (w, r) => FAME_COUNT[r.kind]?.(w) ?? 0;
 
 // ---- 상태
 export function newFame() {
-  return { v: FAME_VERSION, rep: 0, stars: 0, starDay: [], met: {}, festivals: 0, hosted: 0, delighted: 0, settled: 0, kinds: {}, islandName: null };
+  return { v: FAME_VERSION, rep: 0, stars: 0, starDay: [], met: {}, festivals: 0, hosted: 0, delighted: 0, settled: 0, kinds: {}, islandName: null,
+    lastSlot: "", firstBoat: false, firstWait: 0, nextGuest: 0 };   // 배(boats.js): 마지막으로 쓴 배 열쇠 · 첫 배가 왔나 · 첫 배를 기다린 마을 시간 · 손님 번호
 }
 const fameInt = v => Math.max(0, Math.floor(+v || 0));
 const FAME_KNOWN_REQ = new Set(FAME_STAR_DEFS.flatMap(s => s.reqs.flatMap(r => [r.id, r.stand?.id].filter(Boolean))));
@@ -117,10 +119,12 @@ export function fameFromSave(j, { rank = 0, festivals = null } = {}) {
   for (const k of ["festivals", "hosted", "delighted", "settled"]) f[k] = fameInt(j[k]);
   for (const k of Object.keys(j.kinds && typeof j.kinds === "object" ? j.kinds : {})) if (j.kinds[k]) f.kinds[k] = true;
   f.islandName = typeof j.islandName === "string" && j.islandName.trim() ? j.islandName.trim().slice(0, 8) : null;
+  f.lastSlot = typeof j.lastSlot === "string" ? j.lastSlot.slice(0, 16) : ""; f.firstBoat = !!j.firstBoat; f.firstWait = Math.max(0, +j.firstWait || 0); f.nextGuest = fameInt(j.nextGuest);   // 1단계 저장엔 없음 → 곧 첫 배
   return f;
 }
 /** 저장할 모양 */
-export const fameToSave = f => ({ v: FAME_VERSION, rep: f.rep, stars: f.stars, starDay: f.starDay.slice(), met: { ...f.met }, festivals: f.festivals, hosted: f.hosted, delighted: f.delighted, settled: f.settled, kinds: { ...f.kinds }, islandName: f.islandName });
+export const fameToSave = f => ({ v: FAME_VERSION, rep: f.rep, stars: f.stars, starDay: f.starDay.slice(), met: { ...f.met }, festivals: f.festivals, hosted: f.hosted, delighted: f.delighted, settled: f.settled, kinds: { ...f.kinds }, islandName: f.islandName,
+  lastSlot: f.lastSlot || "", firstBoat: !!f.firstBoat, firstWait: Math.round((f.firstWait || 0) * 10) / 10, nextGuest: f.nextGuest || 0 });
 /** 예전 등급 번호(해금·물가·축제가 읽음) */
 export const rankOfStars = stars => Math.min(3, Math.max(0, stars | 0));
 /** 평판 더하기(음수는 무시: 평판은 내려가지 않음) */

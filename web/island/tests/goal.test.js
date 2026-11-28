@@ -45,13 +45,13 @@ test("흔들리지 않음: 고른 목표는 이뤄지거나 없어질 때까지 
   const g4 = { ...g3, wd: w.wishDone }; assert.equal(goalStatus(w, g4), "gone", "이룬 수가 안 늘었으면 접은 것");
 });
 
-test("손쓸 수 없는 것만 남으면 「기다리면 돼요」 말투 · 남은 개수 · 평판만 모자라면 「소원을 더 들어줘요」(평판 숫자는 안 보임)", () => {
+test("손쓸 수 없는 것만 남으면 「기다리면 돼요」 말투 · 남은 개수 · 평판만 모자라면 「손님을 더 맞이해요」(평판 숫자는 안 보임)", () => {
   const w = fresh(); w.fame.stars = 1; w.rank = 1;
   for (const r of FA.liveReqs(2)) if (r.id !== "s2.evolved") w.fame.met[r.id] = true;
   let g = pickGoal(w); assert.equal(g.kind, "wait"); assert.equal(g.label, GOAL_TEXT.waitEvolve); assert.equal(g.left, 1);
   assert.equal(goalLineText(g), "🌱 변신을 기다리는 중  ★2까지 1개 남음 ›"); assert.equal(goalStatus(w, g), "gone", "기다림 줄은 늘 다시 고름");
   w.fame.met["s2.evolved"] = true; w.fame.rep = 7;
-  g = pickGoal(w); assert.equal(g.id, "rep"); assert.equal(g.label, GOAL_TEXT.repWishes);
+  g = pickGoal(w); assert.equal(g.id, "rep"); assert.equal(g.label, GOAL_TEXT.repGuests);
   const line = goalLineText(g); assert.doesNotMatch(line, /평판|\b7\b|15/, "평판 숫자를 보이지 않음"); tidy(line);
   w.fame.rep = 15; g = pickGoal(w); assert.equal(g.id, "ready"); assert.match(goalLineText(g), /★2 준비됐어요/);
   w.fame.stars = 5; g = pickGoal(w); assert.equal(g.id, "top"); assert.match(goalLineText(g), new RegExp(GOAL_TEXT.top));
@@ -59,8 +59,8 @@ test("손쓸 수 없는 것만 남으면 「기다리면 돼요」 말투 · 남
 
 test("후보: 다 오른 섬은 별 후보 없음 · 이미 채운 조건은 후보에서 빠짐 · act는 조건마다", () => {
   const w = fresh(), c = goalCandidates(w);
-  assert.deepEqual(c.S.map(g => g.req).sort(), ["s1.deco", "s1.gulls", "s1.guest.p"].sort());
-  assert.equal(c.S.find(g => g.req === "s1.guest.p").act, false, "소원이 없으면 소원 조건은 손쓸 수 없음");
+  assert.deepEqual(c.S.map(g => g.req).sort(), ["s1.deco", "s1.gulls", "s1.guest"].sort());
+  assert.equal(c.S.find(g => g.req === "s1.guest").act, false, "첫 손님은 배를 기다림");
   assert.equal(c.S.find(g => g.req === "s1.deco").act, true);
   w.fame.met["s1.deco"] = true; assert.ok(!goalCandidates(w).S.some(g => g.req === "s1.deco"));
   w.fame.stars = 5; assert.deepEqual(goalCandidates(w).S, []); assert.equal(goalCandidates(w).info, null);
@@ -80,7 +80,10 @@ test("검토: 기다림 줄은 조건마다 기다림 말 · 모습 조건은 �
   let g = pickGoal(w); assert.equal(g.kind, "wait"); assert.equal(g.label, GOAL_TEXT.waitEvolve, "모습 N종은 변신으로 늘어남");
   assert.equal(goalLineText(g, { small: true }), "🌱 변신을 기다리는 중  1개 남음 ›", "아이콘도 기다리는 것으로");
   const w2 = fresh(); w2.addUnitByName("미니"); placeNear(w2, "bench"); w2.stepStars();
-  w2.wishes.length = 0; g = pickGoal(w2); assert.equal(g.kind, "wait"); assert.equal(g.label, GOAL_TEXT.waitWish);
+  w2.wishes.length = 0; g = pickGoal(w2); assert.equal(g.kind, "wait"); assert.equal(g.label, GOAL_TEXT.waitBoat, "첫 손님은 배를 기다림");
+  for (const t of [goalLineText(g), goalLineText(g, { small: true })]) { tidy(t); assert.ok([...t].length <= 26, t); }
+  w2.fame.stars = 1; w2.rank = 1; for (const r of FA.liveReqs(2)) if (r.id !== "s2.wishes") w2.fame.met[r.id] = true;
+  g = pickGoal(w2); assert.equal(g.kind, "wait"); assert.equal(g.label, GOAL_TEXT.waitWish, "빈 소원이 없으면 소원 기다림");
   for (const t of [goalLineText(g), goalLineText(g, { small: true })]) { tidy(t); assert.ok([...t].length <= 26, t); }
 });
 

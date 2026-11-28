@@ -18,7 +18,7 @@ export function starHeadHtml(w) {
 export function starReqsHtml(w) {
   const info = nextStarInfo(w); if (!info) return `<p class="dim">모든 별을 모았어요.</p>`;
   return `<p><b>★${info.n} ${starEsc(info.def.name)}</b></p>` + info.rows.map(r => `<div class="dreq${r.done ? " done" : ""}"><span class="ico">${r.done ? "✅" : r.icon}</span><div><div class="dtx"><span>${starEsc(r.label)}</span><em>${r.have} / ${r.need}</em></div><div class="rbar"><i style="width:${Math.round(r.have / r.need * 100)}%"></i></div></div></div>`).join("") +
-    `<p class="dim">조건은 한 번 채우면 기억해요. 평판은 소원을 들어주고 축제를 열고 등대 이야기를 고치면 올라요.</p>`;
+    `<p class="dim">조건은 한 번 채우면 기억해요. 평판은 손님의 바람과 갈매미 소원을 들어주고, 축제를 열고, 등대 이야기를 고치면 올라요.</p>`;
 }
 /** 다음 별이 되면: 새 건물 + 축하금 */
 export function starNextHtml(w) {

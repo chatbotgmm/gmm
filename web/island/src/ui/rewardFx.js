@@ -91,13 +91,22 @@ export function rewardOf(ev, a, world) {
       return { tier: "big", icon: "💌", kick: "🌟 이야기 완결 🌟", title: "보름의 답장", line: `🏮 등불지기 도장 · 🪑 ${josa(a.item?.name ?? "보름의 흔들의자", "을", "를")} 받았어요`, to: "bag", snd: "fanfare", key: "storyEnd", story: true, ms: RF_STORY_MS };
     case "storySeed": return { tier: "medium", icon: "🌟", title: `별씨 ${a.n ?? 1}/3`, line: "🗝 비밀 수첩에 모아 둬요", to: "bag", snd: "glint", key: "storySeed" };
     case "storyPostcard": return { tier: "medium", icon: "📮", title: "할머니 엽서가 왔어요", line: "🗝 비밀 수첩 → 엽서함", to: "bag", snd: "chime", key: `postcard:${a.key ?? ""}` };
+    // ⛵ 손님: 숙박비는 금고로 날아가는 +N · ③ 꿈 ✨과 반했어요는 띠 · 떠나며 두고 간 선물은 띠(내 주머니로). ①② ✓는 머리 위 ✨만(보상이 겹치지 않게)
+    case "guestPay": { const n = Math.floor(a.n || 0); if (!(n > 0) || !world?.economy) return null;
+      return { tier: "small", icon: "🪙", n, title: `+${n}`, line: VIEW.adv ? "손님 숙박비" : "금고에 들어온 돈", to: "vault", snd: "coins", key: "vault" }; }
+    case "guestWish": { const g = a.g, x = a.wish; if (!g || !x || x.slot !== 3) return null;
+      return { tier: "medium", icon: "✨", title: `${g.name}의 꿈이 이뤄졌어요!`, line: "소문이 더 멀리 퍼져요", to: null, snd: "chime", key: `gwish:${g.gid}` }; }
+    case "guestDelight": { const g = a.g; if (!g) return null;
+      return { tier: "medium", icon: "💗", title: `${josa(g.name, "이", "가")} 반했어요!`, line: "바라는 것을 모두 들어줬어요", to: null, snd: "chime", key: `gdelight:${g.gid}` }; }
+    case "guestLeave": { const it = a.item, g = a.g; if (!it || !g || a.away) return null;
+      return { tier: "medium", icon: itemIcon(it), title: got(nameOf(it)), line: `👋 ${josa(g.name, "이", "가")} 두고 간 선물 · 🎁 내 주머니로`, to: "bag", snd: "glint", key: `gleave:${g.gid}` }; }
     case "tax": case "lodging": { const n = Math.floor(a.total || 0); if (!(n > 0) || !world?.economy) return null;   // 금고로 들어오는 돈: 작게(마을 하루에 한 번씩이라 잦지 않지만 늘 들어오는 돈)
       return { tier: "small", icon: "🪙", n, title: `+${n}`, line: VIEW.adv ? (ev === "tax" ? "세금" : "숙박비") : "금고에 들어온 돈", to: "vault", snd: "coins", key: "vault" }; }
     default: return null;
   }
 }
 /** 이 이벤트들은 보상 화면이 알림을 맡음(알림 줄에는 안 띄우고 지난 알림에만 남김). small(세금·숙박비)은 알림 줄 한 줄도 그대로 */
-export const REWARD_EVENTS = ["storyPiece", "storyRestore", "storyEnd", "storySeed", "storyPostcard", "sparkle", "stampBuy", "medalGift", "donateGift", "festivalEnd", "starUp", "dailyDone", "bondStage", "wishDone", "fussSolved", "donate", "fishRecord", "tax", "lodging", "evolve", "giantMove"];
+export const REWARD_EVENTS = ["storyPiece", "storyRestore", "storyEnd", "storySeed", "storyPostcard", "sparkle", "stampBuy", "medalGift", "donateGift", "festivalEnd", "starUp", "dailyDone", "bondStage", "wishDone", "fussSolved", "donate", "fishRecord", "tax", "lodging", "evolve", "giantMove", "guestPay", "guestWish", "guestDelight", "guestLeave"];
 
 /** small 합치기: add(r, now) → 새로 띄울 것인지 합친 것인지. due(now) → 합치기가 끝나 날릴 것들 [{ to, n, icon, line }] */
 export function makeSmallSum(win = RF_SUM_MS) {

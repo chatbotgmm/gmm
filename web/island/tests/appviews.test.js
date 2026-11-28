@@ -30,13 +30,13 @@ test("마을 별: 머리(별 줄·이름·평판 막대)가 맨 앞, 한눈 칸(
   assert.ok(html.indexOf("id=\"festNow\"") > html.indexOf('data-more="town.fest"'), "축제 줄은 접기 안쪽");
   const reqs = html.slice(html.indexOf('data-more="town.reqs"'), html.indexOf('data-more="town.next"'));
   assert.equal((reqs.match(/class="dreq/g) || []).length, 3, "★1 조건 세 줄");
-  assert.match(reqs, /갈매미 소원 들어주기/, "손님이 오기 전에는 첫 손님 대신 소원");
+  assert.match(reqs, /첫 손님 맞이하기/, "★1은 첫 손님");
   assert.doesNotMatch(html, /점수/, "등급 점수 내역은 없앰");
   assert.doesNotMatch(html, /\(/, "괄호 없음");
 });
 
 test("마을 별 머리: 조건과 평판이 다 찼는데 아직 판정 전이면 「곧 별이 하나 늘어요」 · 다 모으면 가장 유명한 마을", () => {
-  const w = fresh(); w.wishDone = 2; w.fame.rep = 2; w.addUnitByName("미니"); w.fame.met = { "s1.guest.p": true, "s1.gulls": true, "s1.deco": true };
+  const w = fresh(); w.fame.hosted = 1; w.fame.rep = 2; w.addUnitByName("미니"); w.fame.met = { "s1.guest": true, "s1.gulls": true, "s1.deco": true };
   assert.match(townAppHtml(w, { today: new Date(2026, 10, 26) }), /곧 별이 하나 늘어요/);
   w.fame.stars = 5; const top = townAppHtml(w, { today: new Date(2026, 10, 26) });
   assert.match(top, /가장 유명한 마을이에요/); assert.match(top, /★★★★★/); assert.doesNotMatch(top, /town\.next/);

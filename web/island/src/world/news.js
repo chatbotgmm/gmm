@@ -10,6 +10,7 @@ import { BOND_STAGES, GIFT_TIERS } from "./bond.js";
 import { MEDALS } from "./medals.js";
 import { askNotice } from "./roadAsk.js";
 import { STEPS, STEP_NAME } from "./monetary.js";
+import { wishLabel, KIND_BY_ID } from "./guests.js";
 
 const stepName = v => STEP_NAME[STEPS.indexOf(v)] ?? `${v}`;
 
@@ -46,6 +47,12 @@ const NEWS_MAKERS = {
   rename: ({ from, to }) => ({ icon: "🏷", text: `${josa(from, "이", "가")} 이제 ${to}예요`, weight: 0 }),
   wishDone: ({ wish, u, def }, w) => ({ icon: "♥", text: `${u.name}의 소원 "${wishText(def, w, u, wish)}"이 이루어졌어요!`, weight: 5 }),
   starUp: ({ stars, def }) => ({ icon: "⭐", text: `마을에 별이 하나 늘었어요. ★${stars} ${def.name}`, weight: 8 }),
+  // ⛵ 손님(guests.js): 배 도착(알림 줄은 마을 하루 한 줄) · 바람 ✓ · 반했어요 · 떠남(소식지에만)
+  guestArrive: ({ n, first, away, guests }) => { if (!n) return null; const g = guests?.[0], kind = KIND_BY_ID[g?.kind]?.name ?? "손님";
+    return { icon: "⛵", text: first ? "첫 배가 들어왔어요. 손님을 맞이해요" : away ? `배가 다녀갔어요. 손님 ${n}마리가 부두에서 기다려요` : n === 1 && g ? `배를 타고 ${kind} ${josa(g.name, "이", "가")} 왔어요` : `배를 타고 손님 ${n}마리가 왔어요`, weight: first ? 5 : 3 }; },
+  guestWish: ({ g, wish }, w) => g && wish ? { icon: "✨", text: `${g.name}의 바람 「${wishLabel(w, g, wish).label}」을 들어줬어요`, weight: 1 } : null,
+  guestDelight: ({ g }) => g ? { icon: "💗", text: `${josa(g.name, "이", "가")} 이 섬에 반했어요`, weight: 4 } : null,
+  guestLeave: ({ g, item }) => g ? { icon: "👋", text: `${josa(g.name, "이", "가")} 떠났어요. 소문을 내 줄 거예요${item ? `. 선물로 ${josa(item.name, "을", "를")} 두고 갔어요` : ""}`, weight: 2 } : null,
   friendship: ({ a, b, stage }) => { const d = FRIEND_STAGES[stage]; return { icon: d.icon, text: `${josa(a.name, "과", "와")} ${josa(b.name, "이", "가")} ${josa(d.name, "이", "가")} 됐어요!`, weight: stage >= 2 ? 5 : 3 }; },
   // 나와의 정: 선물(알림 줄에만) · 하트 단계에 처음 닿아 받은 답례
   gift: ({ u, item, tier }) => ({ icon: "🎁", text: `${u.name}에게 ${josa(item.name, "을", "를")} 선물했어요. "${GIFT_TIERS[tier].say}"`, weight: 0 }),

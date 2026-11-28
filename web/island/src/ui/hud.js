@@ -9,6 +9,7 @@ import * as E from "../world/economy.js";
 import { QUALITY, ORDER, QUALITY_NOTE } from "../render/quality.js";
 import { starsText, starNeedText } from "../world/fame.js";
 import { pickGoal, goalStatus, goalLineText, goalListHtml } from "./goalLine.js";
+import { pierCardOf, guestCardOf } from "./guestView.js";
 import { SEASONS } from "../world/season.js";
 import * as Fu from "../world/furniture.js";
 import { residentsText, residentsOf } from "../world/homes.js";
@@ -342,7 +343,7 @@ export class Hud {
    *  b·span.dim·.go·.hx 구조는 그대로(noPower가 span 뒤에 「전기 없음」 까닭을 덧붙이고, powerRange가 풍차 카드로 씀). 카드 종류가 없는 건물이면 닫음 */
   houseCard(b) {
     const c = document.getElementById("houseCard"), x = c.querySelector(".hcx"), w = this.world, kind = b ? bldKindOf(b, w) : null;
-    this.cardB = kind ? b : null; this.cardKind = kind; this.cardParts = [];
+    this.cardB = kind ? b : null; this.cardKind = kind; this.cardParts = []; this.cardGuest = null;
     x.textContent = ""; if (!x.hidden) x.hidden = true;
     if (kind === "clinic") mountUpgrade(c, this, w, b, x); else hideUpgrade(c);   // 병원: 종합병원 업그레이드 단추(ui/upgradeView.js) · 다른 카드엔 남지 않게
     if (!kind) { delete c.dataset.kind; c.hidden = true; return; }
@@ -356,6 +357,26 @@ export class Hud {
     }
     const card = this.bldCardOf(b, kind); c.querySelector("b").textContent = card.title; c.querySelector("span").textContent = card.sub;
     x.hidden = false; c.hidden = false; this.syncBldCard(card);
+  }
+  /** ⛵ 부두 카드 · 🧳 손님 카드(guestView.js): 건물 카드 칸을 같이 씀(누를 때마다 하나만). id = 손님 gid, 없으면 부두 */
+  guestCard(id = null) {
+    const c = document.getElementById("houseCard"), x = c.querySelector(".hcx"), w = this.world;
+    const card = id ? guestCardOf(w, id) : pierCardOf(w); if (!card) { this.guestCard(null); return; }
+    hideUpgrade(c); this.cardB = null; this.cardKind = null; this.cardParts = []; this.cardGuest = id || "pier";
+    x.textContent = ""; c.dataset.kind = id ? "guest" : "pier"; c.setAttribute("aria-label", id ? "손님" : "부두");
+    c.querySelector(".go").hidden = true; c.querySelector(".hx").onclick = () => { c.hidden = true; this.cardGuest = null; };
+    c.querySelector("b").textContent = card.title; c.querySelector("span").textContent = card.sub;
+    x.hidden = false; c.hidden = false; this.syncGuestCard(card);
+  }
+  /** 부두·손님 카드 아래 칸: 바뀐 칸만(update 5Hz). 손님이 떠나면 부두 카드로 */
+  syncGuestCard(card = null) {
+    const c = document.getElementById("houseCard"), id = this.cardGuest, w = this.world; if (!id || c.hidden) return;
+    if (!card && this.cardPress && performance.now() < this.cardPress) return;
+    if (!card) { card = id === "pier" ? pierCardOf(w) : guestCardOf(w, id); if (!card) { this.guestCard(null); return; } }
+    if (c.querySelector("span").textContent !== card.sub) c.querySelector("span").textContent = card.sub;
+    const x = c.querySelector(".hcx"), P = this.cardParts;
+    card.parts.forEach((h, i) => { let d = x.children[i]; if (!d) { d = el("div", "hcp"); x.appendChild(d); } if (P[i] !== h) { P[i] = h; d.innerHTML = h; } });
+    while (x.children.length > card.parts.length) { x.lastChild.remove(); P.length = card.parts.length; }
   }
   /** 🏵 도장 가게(소원 앱의 가게 접기를 펼친 채로): 건물 카드·가구 없는 방에서 */
   openStampShop() { this.openPhone(); this.openApp("wish"); const d = document.querySelector("#dailyBody details.sshop"); if (d) { d.open = true; d.scrollIntoView?.({ block: "nearest" }); } }
@@ -385,7 +406,12 @@ export class Hud {
   }
   /** 건물 카드 안 단추(한 번만 붙임): 맡은 갈매미 따라가기 · 당번 정하기 · 잡화점 탭 · 도장 가게 바로가기 */
   bldCardClick(e) {
-    const t = e.target.closest?.("[data-act]"), b = this.cardB, w = this.world; if (!t || !b) return;
+    const t = e.target.closest?.("[data-act]"), b = this.cardB, w = this.world; if (!t) return;
+    if (this.cardGuest) { const act = t.dataset.act; this.cardPress = 0;           // ⛵ 부두·손님 카드
+      if (act === "guest") this.guestCard(t.dataset.id); else if (act === "pier") this.guestCard(null);
+      else if (act === "gxz") { this.leaveRoom?.(); if (this.tools?.mode !== "view") this.tools?.setMode("view"); this.onGotoXZ?.(+t.dataset.x, +t.dataset.z); }
+      return; }
+    if (!b) return;
     const act = t.dataset.act; this.cardPress = 0;                                 // 누름은 끝났음: 이 단추가 바꾼 칸은 바로 다시 그림(0.3초 막기를 풀어 탭·당번 결과가 늦지 않게)
     if (act === "follow") { const u = w.units.find(o => String(o.unitId) === t.dataset.id); if (u) this.onUnitFollow?.(u); return; }   // 따라가기만 + 가까이(다시 눌러도 안 풀림)
     if (act === "tab") { this.shopTab = t.dataset.tab; this.syncBldCard(); return; }
@@ -1067,6 +1093,7 @@ export class Hud {
       f.className = "full" + ((u.full ?? 80) < J.HUNGRY ? " hungry" : (u.full ?? 0) > J.OVERFULL ? " lazy" : ""); });
     this.syncInfo();                                                               // 따라가는 갈매미 카드(값만 고침)
     this.syncBldCard();                                                            // 건물 카드(공사장·밭·의원·잡화점): 바뀐 칸만
+    this.syncGuestCard();                                                          // ⛵ 부두·손님 카드: 바뀐 칸만
   }
   /** 🎯 다음 목표 한 줄(goalLine.js): 1초마다 봄. 한 번 고른 목표는 이뤄지거나 없어질 때까지 그대로 · 이루면 ✓를 1.2초 보이고 다음으로(따로 보상 띠 없음)
    *  처음 안내 중·건설 중·폰이 열렸을 때는 숨김 */

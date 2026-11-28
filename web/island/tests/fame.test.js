@@ -21,23 +21,23 @@ test("별 표: 문턱 0·2·15·45·100·200, 이름은 data/guests.js, 해금�
   assert.equal(FA.starsText(2), "★★☆☆☆"); assert.equal(FA.starsText(0), "☆☆☆☆☆"); assert.equal(FA.starsText(9), "★★★★★");
 });
 
-test("손님 조건: 손님이 오기 전에는 빠지고 ★1 첫 손님만 소원으로 대신함 · 비평 숫자(★1 갈매미 2·장식 1, ★5 모습 7종)", () => {
-  assert.equal(FA.GUESTS_READY, false);
-  assert.deepEqual(FA.liveReqs(1).map(r => [r.id, r.kind, r.need]), [["s1.guest.p", "wishes", 1], ["s1.gulls", "gulls", 2], ["s1.deco", "deco", 1]]);
-  assert.deepEqual(FA.liveReqs(1, true).map(r => r.id), ["s1.guest", "s1.gulls", "s1.deco"]);
+test("손님 조건: 2단계부터 손님 조건이 들어감(★1 첫 손님) · 끄면 ★1 첫 손님만 소원으로 대신함 · 비평 숫자(★1 갈매미 2·장식 1, ★5 모습 7종)", () => {
+  assert.equal(FA.GUESTS_READY, true);
+  assert.deepEqual(FA.liveReqs(1).map(r => [r.id, r.kind, r.need]), [["s1.guest", "hosted", 1], ["s1.gulls", "gulls", 2], ["s1.deco", "deco", 1]]);
+  assert.deepEqual(FA.liveReqs(1, false).map(r => r.id), ["s1.guest.p", "s1.gulls", "s1.deco"]);
   assert.deepEqual(FA.liveReqs(2).map(r => r.id), ["s2.kinds", "s2.plaza", "s2.wishes", "s2.evolved"], "평균 만족 대신 소원 세 번");
-  assert.ok(!FA.liveReqs(3).some(r => r.id === "s3.delight")); assert.ok(FA.liveReqs(3, true).some(r => r.id === "s3.delight"));
-  assert.ok(!FA.liveReqs(4).some(r => r.id === "s4.settled")); assert.ok(!FA.liveReqs(5).some(r => r.id === "s5.kinds"));
+  assert.ok(FA.liveReqs(3).some(r => r.id === "s3.delight")); assert.ok(!FA.liveReqs(3, false).some(r => r.id === "s3.delight"));
+  assert.ok(FA.liveReqs(4).some(r => r.id === "s4.settled")); assert.ok(FA.liveReqs(5).some(r => r.id === "s5.kinds"));
   assert.equal(FA.liveReqs(5).find(r => r.id === "s5.forms").need, 7);
-  for (let n = 1; n <= 5; n++) assert.ok(FA.liveReqs(n).length >= 2 && FA.liveReqs(n, true).length <= 4, `★${n} 조건 2~4줄`);
+  for (let n = 1; n <= 5; n++) assert.ok(FA.liveReqs(n, false).length >= 2 && FA.liveReqs(n).length <= 4, `★${n} 조건 2~4줄`);
 });
 
-test("첫 별: 소원 하나 · 갈매미 둘 · 장식 하나 · 평판 2 → ★1, rank 1, 축하금, starUp 한 번 · 다시 판정해도 그대로", () => {
+test("첫 별: 첫 손님 · 갈매미 둘 · 장식 하나 · 평판 2 → ★1, rank 1, 축하금, starUp 한 번 · 다시 판정해도 그대로", () => {
   const w = fresh(), ev = []; w.on("starUp", e => ev.push(e));
   w.stepStars(); assert.equal(w.fame.stars, 0);
   w.addUnitByName("미니"); assert.ok(placeNear(w, "bench")); w.stepStars();
-  assert.equal(w.fame.met["s1.gulls"], true); assert.equal(w.fame.met["s1.deco"], true); assert.equal(w.fame.stars, 0, "소원과 평판이 아직");
-  w.wishDone = 1; w.fameOf("wishDone"); w.stepStars(); assert.equal(w.fame.stars, 0, "평판 1 < 2");
+  assert.equal(w.fame.met["s1.gulls"], true); assert.equal(w.fame.met["s1.deco"], true); assert.equal(w.fame.stars, 0, "첫 손님과 평판이 아직");
+  w.fame.hosted = 1; w.fameOf("wishDone"); w.stepStars(); assert.equal(w.fame.stars, 0, "평판 1 < 2"); assert.equal(w.fame.met["s1.guest"], true);
   w.fameOf("wishDone"); const coins = w.units.map(u => u.coins || 0); w.stepStars();
   assert.equal(w.fame.stars, 1); assert.equal(w.rank, 1); assert.equal(ev.length, 1); assert.equal(ev[0].stars, 1); assert.deepEqual(ev[0].unlock, FA.STARS[1].unlock);
   w.units.forEach((u, i) => assert.equal(u.coins, coins[i] + 5));
@@ -48,8 +48,8 @@ test("첫 별: 소원 하나 · 갈매미 둘 · 장식 하나 · 평판 2 → �
 test("조건은 한 번 참이면 기억 · 장식을 치우고 갈매미가 줄어도 별은 내려가지 않음 · 평판은 내려가지 않음", () => {
   const w = fresh(); w.addUnitByName("미니"); const b = placeNear(w, "flowerbed"); w.stepStars();
   assert.ok(w.fame.met["s1.deco"]); w.removeBuilding(b.id); assert.equal(FA.decoCount(w), 0); w.stepStars(); assert.ok(w.fame.met["s1.deco"], "치워도 기억");
-  w.fame.rep = 2; w.wishDone = 1; w.stepStars(); assert.equal(w.fame.stars, 1);
-  w.units.pop(); w.wishDone = 0; w.stepStars(); assert.equal(w.fame.stars, 1, "내려가지 않음"); assert.equal(w.rank, 1);
+  w.fame.rep = 2; w.fame.hosted = 1; w.stepStars(); assert.equal(w.fame.stars, 1);
+  w.units.pop(); w.fame.hosted = 0; w.stepStars(); assert.equal(w.fame.stars, 1, "내려가지 않음"); assert.equal(w.rank, 1);
   assert.equal(FA.addRep(w.fame, -5), 2, "음수는 무시");
 });
 
@@ -89,7 +89,7 @@ test("셈: 건물 종류는 장식·은행을 빼고 · 꾸민 광장은 장식 
 test("결정성: 별 판정은 월드 난수(w.rnd · wrnd)를 쓰지 않음", () => {
   const a = fresh(11), b = fresh(11);
   a.addUnitByName("미니"); b.addUnitByName("미니"); placeNear(a, "bench"); placeNear(b, "bench");
-  for (let i = 0; i < 50; i++) { a.fame.rep += 1; a.wishDone = i; a.stepStars(); }
+  for (let i = 0; i < 50; i++) { a.fame.rep += 1; a.fame.hosted = i; a.stepStars(); }
   assert.ok(a.fame.stars >= 1);
   assert.equal(a.rnd(), b.rnd()); assert.equal(a.wrnd(), b.wrnd());
 });

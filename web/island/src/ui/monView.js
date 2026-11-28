@@ -53,7 +53,7 @@ export function flowWeek(w) {
   const g = k => s[k] || 0;
   return {
     days: L.length,
-    neu: [["🖨 새로 찍은 동전", g("printed")]],
+    neu: [["🖨 새로 찍은 동전", g("printed")], ["⛵ 손님 돈", g("guest")]],   // 손님 돈: 섬 밖에서 들어온 돈(찍은 돈과 같이 「새로 들어온 돈」)
     back: [["🧾 세금", g("tax")], ["🧺 은행 가게 저녁 장보기", g("evening")], ["🏠 집 계약금", g("house")], ["💳 대출 상환", g("repay")], ["🛏 숙박", g("lodging")],
       ["🏥 진료·약", g("clinic")], ["🧣 옷", g("clothes")], ["☕ 코코아와 가게", g("shop")], ["📦 그 밖", g("other") + g("refunds") + g("customBack") + g("seig")]],
     out: [["📐 설계비", g("fees")], ["🔨 품삯", g("wages")], ["🧺 가공품·저장고·소지품 매입", g("buy")], ["🐷 예금 이자", g("interest")], ["🎁 축하금·창업 자금", g("grant")]],
@@ -141,8 +141,8 @@ export function bankEasyHtml(w, more = (k, t, h, o) => moreBox(k, t, h, o), { ps
   if (mi) { const left = mi.printLeft, pick = printPick(pstep, left), need = state !== "ok";
     printBox = `<section class="mon-print bk-print"${need ? ` data-need="1"` : ""}><div class="mon-kh"><b>🖨 동전 찍기</b><span>${need ? "금고가 모자라면 동전을 찍어 채워요" : "금고가 모자랄 때 써요"}</span></div>` +
       `<button class="${need ? "go " : ""}mon-pbtn" data-mon="print" data-v="${pick ?? 0}"${pick ? "" : " disabled"}>${pick ? `🖨 🪙${pick} 찍기` : "🖨 오늘은 다 찍었어요"}</button></section>`; }
-  const v = t.inV, o = t.outV, back = Object.entries(v).filter(([k]) => !["printed", "refunds", "customBack"].includes(k)).reduce((s, [, n]) => s + n, 0);
-  const inRows = [["🛒 갈매미들이 낸 돈", back], ["🖨 찍은 동전", v.printed || 0], ["↩️ 돌려받은 설계비·꾸미기 값", (v.refunds || 0) + (v.customBack || 0)]];
+  const v = t.inV, o = t.outV, back = Object.entries(v).filter(([k]) => !["printed", "guest", "refunds", "customBack"].includes(k)).reduce((s, [, n]) => s + n, 0);
+  const inRows = [["🛒 갈매미들이 낸 돈", back], ["🖨 찍은 동전", v.printed || 0], ...(v.guest ? [["⛵ 손님 돈", v.guest]] : []), ["↩️ 돌려받은 설계비·꾸미기 값", (v.refunds || 0) + (v.customBack || 0)]];
   const outRows = [["📐 설계비", o.fees], ["🔨 품삯", o.wages], ["🌳 섬 꾸미기", o.custom], ["🏛 은행이 쓴 돈", o.buy + o.interest + o.grant]];
   const ledger = `<div class="bk-cols"><div><h4>들어온 돈</h4>${valueRows(inRows)}</div><div><h4>나간 돈</h4>${valueRows(outRows)}</div></div>`;
   const week = weekRows(w), top = Math.max(1, ...week.map(d => Math.max(d.inSum, d.outSum)));

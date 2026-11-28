@@ -10,13 +10,13 @@ import { sumHead, moreBox, valueRows, fmtNum } from "./hudParts.js";
 
 const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 /** 들어온 돈 몫 이름(장부 칸 → 글자). 'other' = returned − 몫 합(주문 장식 자재값 등) */
-export const IN_NAMES = { tax: "🧾 세금", house: "🏠 집 계약금", repay: "💳 대출 상환", clinic: "🏥 진료·약", clothes: "🧣 옷", shop: "☕ 코코아·저장고·가구", lodging: "🛏 빈 집 숙박비", evening: "🧺 은행 가게 저녁 장보기", other: "📦 그 밖에 자재값", seig: "🖨 가공품 수수료", printed: "🖨 새로 찍은 동전", refunds: "↩️ 공사 취소로 돌려받은 설계비" };
+export const IN_NAMES = { tax: "🧾 세금", house: "🏠 집 계약금", repay: "💳 대출 상환", clinic: "🏥 진료·약", clothes: "🧣 옷", shop: "☕ 코코아·저장고·가구", lodging: "🛏 빈 집 숙박비", evening: "🧺 은행 가게 저녁 장보기", other: "📦 그 밖에 자재값", seig: "🖨 가공품 수수료", printed: "🖨 새로 찍은 동전", guest: "⛵ 손님 돈", refunds: "↩️ 공사 취소로 돌려받은 설계비" };   // guest: 섬 밖 손님이 낸 돈(갈매미가 낸 돈과 따로)
 export const OUT_NAMES = { fees: "📐 설계비", wages: "🔨 품삯", custom: "🌳 섬 꾸미기", buy: "🧺 가공품·저장고·소지품 매입", interest: "🐷 예금 이자", grant: "🎁 축하금·창업 자금" };
 
 /** 하루 장부 → { inRows, outRows, inSum, outSum, lent }. 꾸미기 환불이 쓴 돈보다 많아 custom이 음수면 들어온 돈 쪽으로 */
 export function dayFlow(e) {
   const d = e || BK.ledgerDay(0), parts = BK.LEDGER_PARTS.reduce((s, k) => s + (d[k] || 0), 0);
-  const inV = { tax: d.tax || 0, ...Object.fromEntries(BK.LEDGER_PARTS.map(k => [k, d[k] || 0])), other: Math.max(0, (d.returned || 0) - parts), seig: d.seig || 0, printed: d.printed || 0, refunds: d.refunds || 0 };   // seig: 가공품 매입 수수료도 금고로 들어온 돈(날 끝 금고 거꾸로 셈이 맞게)
+  const inV = { tax: d.tax || 0, ...Object.fromEntries(BK.LEDGER_PARTS.map(k => [k, d[k] || 0])), other: Math.max(0, (d.returned || 0) - parts), seig: d.seig || 0, printed: d.printed || 0, guest: d.guest || 0, refunds: d.refunds || 0 };   // seig: 가공품 매입 수수료도 금고로 들어온 돈(날 끝 금고 거꾸로 셈이 맞게)
   const outV = { fees: d.fees || 0, wages: d.wages || 0, custom: Math.max(0, d.custom || 0), buy: d.buy || 0, interest: d.interest || 0, grant: d.grant || 0 };   // buy·interest·grant: 중앙은행이 금고에서 낸 돈(MON-5)
   if ((d.custom || 0) < 0) inV.customBack = -d.custom;
   const inRows = Object.entries(inV).map(([k, v]) => [k === "customBack" ? "🌳 꾸미기 되돌려 받음" : IN_NAMES[k], v]);

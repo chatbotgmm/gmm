@@ -4,7 +4,7 @@
 //  · 조건 글은 18자 안쪽, 숫자는 진행도에만 씀 → 글에는 숫자를 넣지 않음
 //  · 화폐는 동전 🪙
 //  · 갈매미 말풍선은 반말, 화면 안내는 해요체
-// 1단계에서는 별과 목표 줄 글만 있다. 손님 고향, 바라는 것, 엽서 글은 2단계에서 여기에 더한다.
+// 1단계: 별과 목표 줄 글. 2단계: 손님 종류, 고향, 바라는 것, 말풍선, 부두 카드 글. 엽서 글은 3단계에서 더한다.
 
 /** 별 이름: 별 화면 제목과 큰 카드 제목. 0번은 별이 없을 때 */
 export const STAR_NAMES = [
@@ -42,7 +42,7 @@ export const STAR_REQ_TEXT = {
 
 /** 목표 줄 글 */
 export const GOAL_TEXT = {
-  repGuests: "손님을 더 맞이해요",          // 별 조건은 다 됐고 평판만 모자랄 때 → 2단계부터
+  repGuests: "손님을 더 맞이해요",          // 별 조건은 다 됐고 평판만 모자랄 때
   repWishes: "소원을 더 들어줘요",          // 손님이 아직 없을 때
   ready: "준비됐어요",                     // ★2 준비됐어요
   wait: "기다리면 돼요",
@@ -50,6 +50,96 @@ export const GOAL_TEXT = {
   waitWish: "소원을 기다리는 중",            // 소원 조건인데 지금 빈 소원이 없을 때
   waitStory: "비밀 수첩 조각을 찾는 중",
   waitFestival: "다음 축제를 기다리는 중",
+  waitBoat: "배를 기다리는 중",              // 첫 손님·손님 종류 조건
+  waitGuest: "손님을 기다리는 중",           // 반했어요 조건인데 손님이 없을 때
+  waitSettle: "손님이 눌러살기를 기다리는 중",
   top: "유명한 마을이 됐어요",
   storyFix: "고치기",                      // 「등대 문 고치기」
+};
+
+// ---------------------------------------------------------------- 손님(2단계)
+//  손님은 배를 타고 와서 빈 집에 묵거나 당일로 둘러보고 떠남. 종류마다 좋아하는 바람과 말버릇이 다름.
+//  likes: 이 종류가 자주 바라는 것(바람 id, 건물을 보는 바람은 "see:카페 id"처럼). gifts: 떠날 때 두고 가는 선물 물건 id(catalog ITEMS의 gift 물건 → 내 주머니)
+//  arrive · happy · leave: 머리 위 말풍선(반말). {home}은 고향 이름으로 바뀜
+
+/** 손님 종류. from = 이 별부터 배에 섞임(처음부터 넷) */
+export const GUEST_KINDS = [
+  { id: "traveler", icon: "🧳", name: "여행객", from: 0, likes: ["seeSea", "newBuild", "decoNear", "see:fountain", "see:stairs"],
+    gifts: ["postcard", "seaglass", "shell"],
+    arrive: ["안녕! 구경 좀 할게", "{home}에서 왔어", "여기가 소문난 섬이구나"], happy: ["오길 잘했다!", "여기 좋다~", "와, 멋지다"], leave: ["잘 놀다 간다!", "또 올게!"] },
+  { id: "gourmet", icon: "🍙", name: "미식가", from: 0, likes: ["harvest", "cocoa", "fishCatch", "see:market", "see:cafe", "build:cafe", "build:market"],
+    gifts: ["acorn", "clover", "goby"],
+    arrive: ["맛있는 냄새가 나는데?", "배고파서 왔어", "{home}보다 맛있을까?"], happy: ["맛있다~", "이 맛이야!", "한 그릇 더!"], leave: ["그 맛 잊지 않을게", "배불러, 고마워!"] },
+  { id: "angler", icon: "🎣", name: "낚시 손님", from: 0, likes: ["fishCatch", "seasonFish", "see:dock", "see:aquarium", "build:dock", "build:aquarium", "seeSea"],
+    gifts: ["shell", "goby", "moonShell"],
+    arrive: ["입질 좋은 데 어디야?", "낚싯대 챙겨 왔어", "물 냄새 좋다"], happy: ["손맛 최고!", "월척이다!", "물이 맑네"], leave: ["다음엔 더 큰 걸 낚을래", "손맛 잊지 않을게"] },
+  { id: "photographer", icon: "📷", name: "사진가", from: 0, likes: ["night", "plaza", "decoNear", "newDeco", "see:fountain", "see:windmill", "see:flowerbed", "build:fountain", "build:streetlamp"],
+    gifts: ["starNote", "fireflyJar", "postcard"],
+    arrive: ["어디부터 찍을까", "빛이 좋다", "{home}에 보여 줄 사진 찍을래"], happy: ["찰칵! 예쁘다", "이건 꼭 찍어야 해", "한 장 더!"], leave: ["사진 잔뜩 찍었어", "이 섬 자랑하러 갈래"] },
+  { id: "gardener", icon: "🌷", name: "꽃 손님", from: 1, likes: ["decoNear", "newDeco", "harvest", "see:flowerbed", "see:field", "build:flowerbed", "build:field", "plaza"],
+    gifts: ["blossom", "clover", "acorn"],
+    arrive: ["꽃 냄새 맡으러 왔어", "흙 냄새 좋다", "꽃밭 있어?"], happy: ["꽃 예쁘다~", "향기 좋다", "잘 자랐네"], leave: ["꽃씨 두고 갈게", "꽃처럼 예쁜 섬이야"] },
+  { id: "storyteller", icon: "📖", name: "이야기꾼", from: 2, likes: ["greet", "night", "seeLight", "see:post", "build:post", "newBuild"],
+    gifts: ["starNote", "postcard", "glowWeed"],
+    arrive: ["재밌는 이야기 없어?", "{home} 이야기 들려줄까", "옛날 옛적에…"], happy: ["좋은 이야깃거리야", "적어 둬야지", "오, 그렇구나"], leave: ["이 섬 이야기 퍼뜨릴게", "다음 이야기도 기대해"] },
+];
+
+/** 고향: 「조개섬에서 온 몽돌」. 섬 이름만 적음 */
+export const HOMETOWNS = ["조개섬", "솔바람섬", "몽돌섬", "등대섬", "해무리섬", "갯바위섬", "노을섬", "산호섬", "버들섬", "달맞이섬", "파도섬", "소금섬"];
+
+/** 바라는 것 글: 손님 카드와 목표 줄에 그대로 나옴. 18자 안쪽, 숫자 없이. say = 이뤄질 때 머리 위 말풍선(반말)
+ *  {name}: 건물 이름 · 갈매미 이름 · 모습 이름 · 묵는 곳 이름으로 바뀜 */
+export const WISH_TEXT = {
+  see: { icon: "👀", label: "{name} 구경", say: "와, {name}다!" },
+  seeGull: { icon: "🐦", label: "{name} 갈매미 만나기", say: "{name} 갈매미다!" },
+  seeSea: { icon: "🌊", label: "바다 구경", say: "바다 냄새 좋다~" },
+  seeLight: { icon: "🗼", label: "등대 불빛 보기", say: "등대 불빛이다…" },
+  newDeco: { icon: "🌷", label: "새 장식 구경", say: "새 장식 예쁘다!" },
+  decoNear: { icon: "🌼", label: "{name} 둘레 꾸미기", say: "여기 예뻐졌다!" },
+  harvest: { icon: "🥕", label: "갓 딴 채소 맛보기", say: "아삭아삭 맛있다!" },
+  fishCatch: { icon: "🎣", label: "낚시 구경", say: "잡았다!" },
+  seasonFish: { icon: "🐟", label: "제철 물고기 보기", say: "제철 물고기다!" },
+  greet: { icon: "👋", label: "{name}와 인사하기", say: "안녕, 반가워!" },
+  cocoa: { icon: "☕", label: "카페 코코아 마시기", say: "코코아 따뜻하다~" },
+  bedFurni: { icon: "🛋", label: "묵는 집에 가구 놓기", say: "푹신하다~" },
+  newBuild: { icon: "🔨", label: "새 건물 짓는 구경", say: "뚝딱뚝딱 멋지다!" },
+  night: { icon: "🌙", label: "밤바다 보기", say: "밤바다 반짝인다…" },
+  build: { icon: "🏗", label: "{name}", say: "와, {name}다!" },
+  plaza: { icon: "⛲", label: "장식 가득한 광장 걷기", say: "광장 예쁘다!" },
+};
+/** 건물을 새로 바라는 글(build). 없으면 「건물 이름 보고 싶어요」 꼴로 */
+export const BUILD_TEXT = {
+  bench: "벤치에 앉아 쉬기", flowerbed: "화단 꽃 보기", streetlamp: "가로등 아래 걷기", fountain: "분수 보기", stairs: "높은 데서 바다 보기",
+  cafe: "카페에서 쉬기", market: "시장 구경", windmill: "풍차 구경", aquarium: "수족관 구경", post: "우체국에서 엽서 쓰기", shop: "잡화점 구경",
+  dock: "낚시터에서 낚시하기", storehouse: "저장고 구경", field: "밭 구경",
+};
+/** 장식 둘레 바람의 자리 이름 */
+export const SPOT_TEXT = { bed: "묵는 집", harbor: "부두", center: "광장" };
+
+/** 손님 말풍선(반말)과 카드 글 */
+export const GUEST_TEXT = {
+  dayGuest: "묵을 데가 있으면 더 있을 텐데…",
+  delight: "💗 여기 반했어!",
+  wishSpark: "✨",
+  homeOf: "{home}에서 온 {kind}",              // 손님 카드 둘째 줄
+  stayBed: "{house}에 묵어요",
+  stayDay: "묵을 집이 없어 오늘만 둘러봐요",
+  leaveSoon: "곧 떠나요",
+  leaveLater: "조금 더 있어요",
+  leaving: "배 타러 가는 중이에요",
+  onBoat: "배에서 내리는 중이에요",
+  delighted: "이 섬에 반했어요",
+};
+/** 부두 카드 글 */
+export const BOAT_TEXT = {
+  title: "부두",
+  nextToday: "다음 배는 오늘 {time}쯤 와요",
+  nextTomorrow: "오늘 배는 왔어요. 다음 배는 내일 {time}쯤",
+  firstSoon: "첫 배가 곧 들어와요",
+  beds: "빈 집 {n}채에 손님이 묵을 수 있어요",
+  noBeds: "빈 집이 없어 손님이 당일로 둘러봐요",
+  bedsFull: "빈 집마다 손님이 묵고 있어요",
+  none: "지금은 손님이 없어요",
+  full: "손님이 꽉 찼어요. 누가 떠나면 배가 다시 와요",
+  bedTip: "집을 비워 두면 손님이 묵고 숙박비를 내요",
 };
