@@ -1282,10 +1282,11 @@ export class World {
     if (this.boat && this.boat.t > 0) this.boat.t = Math.max(0, this.boat.t - dt);
     const clock = this.boatClock, f = this.fame; if (!clock || !f) return [];
     const came = [];
-    if (this.boatPrev === undefined) for (const g of this.guests.filter(o => o.ready)) this.guestDepart(g, { away: true });   // 떠날 준비가 된 채 저장한 손님: 새 손님보다 먼저 떠남
+    if (this.boatPrev === undefined) for (const g of this.guests.filter(o => o.ready)) this.guestDepart(g, { away });   // 떠날 준비가 된 채 저장한 손님: 새 손님보다 먼저 떠남(편지가 없는 짧은 비움이면 away=false → 쪽배·선물 띠가 보임)
     const due = BT.dueSlot(clock);
     if (!f.lastSlot) f.lastSlot = due || "";                                         // 새 섬·옛 저장: 오늘 배는 첫 배가 대신함
-    else { const slot = BT.boatDue(f.lastSlot, clock); if (slot) { const live = this.boatPrev !== undefined; f.lastSlot = slot; came.push(...this.boatArrive(slot, BT.boatSize(f.stars), { live, away })); } }
+    else { f.lastSlot = BT.clampSlot(f.lastSlot, clock); const slot = BT.boatDue(f.lastSlot, clock);   // clampSlot: 먼 앞날로 돌렸던 시계를 되돌려도 배가 몇 년씩 끊기지 않게
+      if (slot) { const live = this.boatPrev !== undefined; f.lastSlot = slot; came.push(...this.boatArrive(slot, BT.boatSize(f.stars), { live, away })); } }
     if (!f.firstBoat && this.units.length && !this.boatHold) {
       f.firstWait = (f.firstWait || 0) + dt;
       if (f.firstWait >= BT.FIRST_BOAT_WAIT) { f.firstBoat = true; came.push(...this.boatArrive(BT.FIRST_SLOT, 1, { live: true, first: true, away })); }
@@ -1316,22 +1317,23 @@ export class World {
     for (const g of [...this.guests]) {
       stepGuest(g, dt, this); if (!this.guests.includes(g) || g.state === "boat") continue;
       g.stayed += dt;
-      if (!g.ready && g.stayed >= GU.stayNeed(g)) { g.ready = true; g.readyAt = g.stayed; }
+      if (!g.ready && g.stayed >= GU.stayNeed(g)) { g.ready = true; g.readyAt = g.stayed; if (!(g.sayT > 0.5)) { const say = GU.kindLine(g, "leave", g.rng); if (say) { g.say = say; g.sayT = 2.6; } } }   // 떠날 준비: 종류마다 다른 작별 말(반말)
+      else if (g.ready && g.readyAt == null) g.readyAt = g.stayed;                  // 준비된 채 저장한 손님(readyAt은 저장 안 함): 불러온 때부터 LEAVE_WAIT를 셈
       if (g.ready && g.stayed - (g.readyAt ?? g.stayed) >= GU.LEAVE_WAIT) this.guestDepart(g);   // 부두에 못 닿아도 떠남
     }
     if ((this.guestClock += dt) < 1) return; this.guestClock = 0;
     for (const g of [...this.guests]) {
       if (g.state === "boat") continue;
       for (const x of GU.checkWishes(this, g)) { const say = GU.wishLabel(this, g, x).say; g.say = say ? `✨ ${say}` : "✨"; g.sayT = 2.6; this.emit("guestWish", { g, wish: x }); }   // ✓는 머리 위 ✨ 말풍선(알림 줄 없음)
-      if (!g.delight && g.wishes.length && g.wishes.every(x => x.done)) { g.delight = true; this.fame.delighted++; g.say = GU.delightSay(); g.sayT = 3; this.emit("guestDelight", { g }); }
+      if (!g.delight && g.wishes.length && g.wishes.every(x => x.done)) { g.delight = true; this.fame.delighted++; g.say = GU.delightSay(g); g.sayT = 3; this.emit("guestDelight", { g }); }
       this.guestPay(g);
     }
   }
   /** 손님이 떠남: 평판(이룬 바람 · 반했어요) · 작은 선물(내 주머니) · 숙소 비움. { rep, item } */
   guestDepart(g, { away = false } = {}) {
     const i = this.guests.indexOf(g); if (i < 0) return null;
-    for (const x of GU.checkWishes(this, g)) this.emit("guestWish", { g, wish: x });   // 떠나기 직전 한 번 더 판정(1초 판정 사이에 떠나도 이룬 것은 셈)
-    if (!g.delight && g.wishes.length && g.wishes.every(x => x.done)) { g.delight = true; this.fame.delighted++; this.emit("guestDelight", { g }); }
+    for (const x of GU.checkWishes(this, g)) this.emit("guestWish", { g, wish: x, away });   // 떠나기 직전 한 번 더 판정(1초 판정 사이에 떠나도 이룬 것은 셈) · away: 편지가 적는 떠남이면 띠 없이
+    if (!g.delight && g.wishes.length && g.wishes.every(x => x.done)) { g.delight = true; this.fame.delighted++; this.emit("guestDelight", { g, away }); }
     this.guests.splice(i, 1);
     const rep = GU.guestRep(g); FA.addRep(this.fame, rep);
     const item = GU.guestGift(this, g); if (item) this.items[item.id] = (this.items[item.id] || 0) + 1;

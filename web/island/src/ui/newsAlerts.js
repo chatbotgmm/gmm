@@ -40,7 +40,7 @@ export const ALERTS = {
   priceStable: { kind: "good", snd: "bell" },
   monStart: { kind: "info", app: "mon" },
   // ⛵ 배 도착: 마을 하루에 한 줄만(다녀온 사이 편지에 이미 쓴 배는 quietAlert가 거름). 바람 ✓·반했어요·떠남은 줄 없이(SILENT · 머리 위 ✨와 보상 띠)
-  guestArrive: { kind: "good", snd: "bell", daily: true },
+  guestArrive: { kind: "good", daily: true },   // 소리는 main.js hookSounds의 뱃고동 하나(종과 겹치지 않게)
 };
 /** 일부러 알림 줄에 안 띄우는 소식(소식지에는 실림): 세금·숙박비 영수증은 금고 칩의 작은 +N(rewardFx small)과 소식지로 충분 · 설계비는 건설 도구가 상태 줄에 이미 씀 · 병원 접수·쓰러져 실려 감은 소식지만(쓰러짐 알림 한 줄이 이미 알림) */
 export const SILENT = ["tax", "lodging", "fee", "clinicVisit", "faintCarried", "monIssue", "monRate", "monGift", "monPrint", "capFull", "monAuto", "guestWish", "guestDelight", "guestLeave"];   // 중앙은행 손잡이(찍기·예산·금리·축하)는 플레이어가 누른 일 → 판의 상태 줄이 대답(hud.bankClick), 예산 참·자동 바꿈은 잦아서 소식지에만

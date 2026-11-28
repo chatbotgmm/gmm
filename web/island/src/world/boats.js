@@ -33,6 +33,11 @@ export function dueSlot(clock) {
 export function boatDue(lastSlot, clock) {
   const s = dueSlot(clock); return s && s > (validKey(lastSlot) ? lastSlot : "") ? s : null;
 }
+/** 쓴 열쇠가 지금 시계보다 하루 넘게 앞(기기 시계를 먼 앞날로 돌렸다가 되돌림): 그 날짜까지 배가 끊기지 않게 지금 지나간 칸을 쓴 것으로 되돌림.
+ *  하루 앞까지는 그대로(되돌려서 같은 배를 두 번 받지 못하게). 시계가 이상하면 그대로 */
+export function clampSlot(lastSlot, clock) {
+  const s = dueSlot(clock); return s && validKey(lastSlot) && lastSlot > shiftKey(s, 1) ? s : lastSlot;
+}
 /** 다음 배가 오늘인가(부두 카드 글): 쓴 열쇠가 오늘이 아니고 아직 BOAT_HOUR 전이면 오늘 */
 export function nextBoatToday(lastSlot, clock) {
   if (!clock || !validKey(clock.key)) return false;

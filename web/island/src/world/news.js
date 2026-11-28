@@ -50,7 +50,7 @@ const NEWS_MAKERS = {
   // ⛵ 손님(guests.js): 배 도착(알림 줄은 마을 하루 한 줄) · 바람 ✓ · 반했어요 · 떠남(소식지에만)
   guestArrive: ({ n, first, away, guests }) => { if (!n) return null; const g = guests?.[0], kind = KIND_BY_ID[g?.kind]?.name ?? "손님";
     return { icon: "⛵", text: first ? "첫 배가 들어왔어요. 손님을 맞이해요" : away ? `배가 다녀갔어요. 손님 ${n}마리가 부두에서 기다려요` : n === 1 && g ? `배를 타고 ${kind} ${josa(g.name, "이", "가")} 왔어요` : `배를 타고 손님 ${n}마리가 왔어요`, weight: first ? 5 : 3 }; },
-  guestWish: ({ g, wish }, w) => g && wish ? { icon: "✨", text: `${g.name}의 바람 「${wishLabel(w, g, wish).label}」을 들어줬어요`, weight: 1 } : null,
+  guestWish: ({ g, wish }, w) => { if (!g || !wish) return null; const l = wishLabel(w, g, wish).label; return { icon: "✨", text: `${g.name}의 바람 「${l}」${josa(l, "을", "를").slice(l.length)} 들어줬어요`, weight: 1 }; },
   guestDelight: ({ g }) => g ? { icon: "💗", text: `${josa(g.name, "이", "가")} 이 섬에 반했어요`, weight: 4 } : null,
   guestLeave: ({ g, item }) => g ? { icon: "👋", text: `${josa(g.name, "이", "가")} 떠났어요. 소문을 내 줄 거예요${item ? `. 선물로 ${josa(item.name, "을", "를")} 두고 갔어요` : ""}`, weight: 2 } : null,
   friendship: ({ a, b, stage }) => { const d = FRIEND_STAGES[stage]; return { icon: d.icon, text: `${josa(a.name, "과", "와")} ${josa(b.name, "이", "가")} ${josa(d.name, "이", "가")} 됐어요!`, weight: stage >= 2 ? 5 : 3 }; },
@@ -76,7 +76,7 @@ const NEWS_MAKERS = {
   summonBlocked: ({ reason }) => reason ? { icon: "🥚", text: reason, weight: 0 } : null,
   loanPaid: ({ u }) => ({ icon: "🏠", text: `${josa(u.name, "이", "가")} 집값을 다 갚았어요`, weight: 3 }),
   loanRefused: ({ u }) => ({ icon: "🏦", text: `${josa(u.name, "은", "는")} 금고가 비어 집 대출을 못 받았어요`, weight: 0 }),
-  lodging: ({ total, n, free }) => total > 0 ? { icon: "🛏", text: `지난밤 ${n ? `손님 ${n}마리가 ` : ""}빈 집에 묵고 숙박비 🪙${total}을 냈어요`, weight: 1 } : null,
+  lodging: ({ total, n, free }) => total > 0 ? { icon: "🛏", text: `지난밤 ${n ? `집 없는 갈매미 ${n}마리가 ` : ""}빈 집에 묵고 숙박비 🪙${total}을 냈어요`, weight: 1 } : null,
   tax: ({ total, n }) => total ? { icon: "🏦", text: `갈매미 ${n}마리가 낸 세금 🪙${total}이 금고에 들어왔어요`, weight: 1 } : null,
   fee: ({ b, fee }) => BUILDINGS[b.defId] ? { icon: "🏦", text: `${BUILDINGS[b.defId].name} 설계비 🪙${fee}을 금고에서 냈어요`, weight: 0 } : null,
   wageOwed: ({ u, n }) => ({ icon: "💸", text: `${u.name}의 품삯 🪙${n}이 밀렸어요`, weight: 0 }),

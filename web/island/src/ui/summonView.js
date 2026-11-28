@@ -7,6 +7,7 @@ import { JOBS } from "../data/catalog.js";
 import { sumHead, moreBox } from "./hudParts.js";
 import { SPECIAL_HOME } from "../world/population.js";
 import { FORMS, RARE_FORMS, formOf } from "../world/evolve.js";
+import { BOAT_TEXT } from "../data/guests.js";
 
 const svEsc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 /** 먼저 오는 직업이 마을에 주는 것 */
@@ -38,6 +39,7 @@ export function summonHtml(info, units, more = (k, t, h, o) => moreBox(k, t, h, 
   const lines = [`<p class="sm-next">새 친구는 모두 <b>🥚 기본 갈매미</b>로 와요. 지내는 동안 무엇이 될지 몰라요</p>`];
   if (info.can && info.nextJob) { const j = JOBS[info.nextJob] || JOBS.builder, why = NEXT_WHY[j.id]; lines.push(`<p class="sm-next">다음 친구는 <b>${j.icon} ${svEsc(j.name)}</b> 일을 맡아요${why ? ` — ${why}` : ""}</p>`); }
   if (units.length <= 1) lines.push(`<p class="sm-tip">🔍 ${svEsc(SEARCH_TIP)}</p>`);
+  else if (info.gated && info.can) lines.push(`<p class="sm-tip">⛵ ${svEsc(BOAT_TEXT.bedTip)}</p>`);   // 빈 집 한 채를 두고 「소환할까, 손님을 재울까」(손님 침대 = 집 자리 − 갈매미 수)
   lines.push(dexHtml(seen || new Set(units.map(formOf))));
   const homeOf = u => buildings?.find?.(b => b.id === u.home);
   const waiting = units.filter(u => SPECIAL_HOME[formOf(u)] && homeOf(u)?.defId !== SPECIAL_HOME[formOf(u)]);

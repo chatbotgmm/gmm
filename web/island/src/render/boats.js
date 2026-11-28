@@ -16,6 +16,7 @@ const _bv = new THREE.Vector3();
 export const BOAT_STAY = 3;                  // 들어온 배가 부두 앞에 머무는 시간(초)
 export const LEAVE_SECS = 9;                 // 떠나는 쪽배가 먼 바다로 사라지는 시간(초)
 export const BV_HIT_PX = 40, BADGE_HIT_PX = 36;
+export const BADGE_Y = 2.6;                 // ⛵ 배지 높이: 부두에 내린 손님 말풍선(머리 위 약 1)과 겹치지 않게 그 위로
 const BV_BLOB_GEO = new THREE.CircleGeometry(1, 16), BV_BLOB_MAT = new THREE.MeshBasicMaterial({ color: 0x1d2b14, transparent: true, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
 
 /** 손님 배 모델: 쪽배(별 0~1) → 돛단배(별 2) → 지붕 있는 여객선(별 3부터). 단순한 상자·원기둥으로 만듦 */
@@ -131,7 +132,7 @@ export class BoatViews {
     // ⛵ 배지
     const hb = world.harbor?.(), n = world.guests.length;
     if (!hb || !n) { showEl(this.badge, false); this.badgeAt = null; return; }
-    _bv.set(toWorldX(hb.x + 0.5), world.standHeight(hb.x + 0.5, hb.z + 0.5) + 1.6, toWorldZ(hb.z + 0.5)); const dist = camera.position.distanceTo(_bv); _bv.project(camera);
+    _bv.set(toWorldX(hb.x + 0.5), world.standHeight(hb.x + 0.5, hb.z + 0.5) + BADGE_Y, toWorldZ(hb.z + 0.5)); const dist = camera.position.distanceTo(_bv); _bv.project(camera);
     const off = _bv.z > 1 || dist > 90 || Math.abs(_bv.x) > 1.2 || Math.abs(_bv.y) > 1.2; showEl(this.badge, !off);
     if (off) { this.badgeAt = null; return; }
     const t = `⛵ ${n}`; if (this.badge.textContent !== t) this.badge.textContent = t;

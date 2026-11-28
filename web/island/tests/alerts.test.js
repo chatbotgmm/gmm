@@ -54,3 +54,23 @@ test("실제 섬: 배 두 척(같은 마을 하루) → 도착 알림 한 줄 ·
   w.boatArrive("extra", 1); for (let t = 0; t < 60; t += 0.1) w.update(0.1);
   assert.ok(wishes >= 2, `바람 ${wishes}개 ✓`); assert.equal(lines.filter(e => e === "guestArrive").length, 1, lines.join(","));
 });
+
+test("main.js 알림 표 고리도 quietAlert를 거침: 다녀온 사이 편지에 적은 배는 섬을 불러올 때(📂·☁️) 알림 줄에 다시 안 뜨고 하루 한 줄도 안 씀", () => {
+  const loop = MAIN.match(/for \(const \[ev, a\] of Object\.entries\(ALERTS\)\) world\.on\(ev, arg => \{\n([^\n]*)\n/);
+  assert.ok(loop, "알림 표 고리"); assert.match(loop[1], /quietAlert\(ev, arg\)[^\n]*gate\(ev, arg/, "quietAlert가 gate보다 먼저");
+});
+
+test("③ 꿈이 마지막 바람이면 꿈 띠 대신 반했어요 띠 하나(같은 손님 띠 두 장 겹침 막기) · 다른 바람이 남았으면 꿈 띠", () => {
+  const w = fresh(), g = { gid: "gz", name: "몽돌", kind: "traveler", wishes: [{ id: "see", slot: 1, done: true }, { id: "newDeco", slot: 2, done: false }, { id: "night", slot: 3, done: true }] };
+  assert.equal(rewardOf("guestWish", { g, wish: g.wishes[2] }, w).tier, "medium", "② 남음 → 꿈 띠");
+  g.wishes[1].done = true; assert.equal(rewardOf("guestWish", { g, wish: g.wishes[2] }, w), null, "다 이룸 → 반했어요 띠가 맡음");
+  assert.equal(rewardOf("guestDelight", { g }, w).tier, "medium");
+});
+
+test("배 도착 소리는 뱃고동 하나(알림 줄 종과 겹치지 않음) · 편지에 적은 배는 조용 · 바람 소식 글은 받침에 맞는 을/를", () => {
+  assert.equal(ALERTS.guestArrive.snd, undefined, "알림 표엔 종 없음");
+  assert.match(MAIN, /w\.on\("guestArrive", e => \{ if \(e\.n && !e\.away\) sfx\.chime/, "뱃고동: 편지에 적은 배만 빼고 늘(화질 낮음도)");
+  const w = fresh(), g = { gid: "gq", name: "몽돌", kind: "traveler", wishes: [] };
+  const a = newsFor("guestWish", { g, wish: { id: "newDeco", slot: 2 } }, w).text, b = newsFor("guestWish", { g, wish: { id: "cocoa", slot: 2 } }, w).text;
+  assert.match(a, /「새 장식 구경」을 들어줬어요$/); assert.match(b, /「카페 코코아 마시기」를 들어줬어요$/);
+});

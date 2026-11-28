@@ -274,7 +274,8 @@ export function guestGift(w, g) {
 
 // ---- 말풍선(반말)
 export const kindLine = (g, k, rnd = Math.random) => { const list = KIND_BY_ID[g.kind]?.[k] || []; return list.length ? guPick(list, rnd).replace("{home}", g.home || "") : ""; };
-export const delightSay = () => GUEST_TEXT.delight;
+/** 반했어요 말풍선: 💗 + 종류마다 다른 기쁜 말(happy). 없으면 GUEST_TEXT.delight */
+export const delightSay = (g = null, rnd = g?.rng) => { const t = g && rnd ? kindLine(g, "happy", rnd) : ""; return t ? `💗 ${t}` : GUEST_TEXT.delight; };
 /** 손님 카드 둘째 줄: 「조개섬에서 온 미식가」 */
 export const guestHomeText = g => GUEST_TEXT.homeOf.replace("{home}", g.home || "").replace("{kind}", KIND_BY_ID[g.kind]?.name || "손님");
 

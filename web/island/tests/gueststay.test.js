@@ -122,3 +122,44 @@ test("★1부터 건물 소원(벤치·계단·카페·가로등·풍차·낚시
   for (let t = 0; t < 25; t += 0.5) back.update(0.5);
   assert.ok(got?.first, "곧 첫 배"); assert.equal(back.fame.lastSlot, "2026-11-28", "오늘 배는 첫 배가 대신함");
 });
+
+test("준비된 채 저장한 손님: 불러온 뒤 배 시계가 없어도 LEAVE_WAIT가 지나면 떠남(readyAt은 저장 안 함 → 불러온 때부터 셈)", () => {
+  const w = fresh(); const [g] = w.boatArrive("a", 1); run(w, 3); g.ready = true;
+  const j = JSON.parse(JSON.stringify(w.serialize(Date.now()))), w2 = World.fromJSON(j, seededRandom(9)); w2.boatClock = null;
+  const g2 = w2.guests[0]; assert.ok(g2.ready); assert.equal(g2.readyAt, undefined);
+  w2.update(0.1); assert.ok(Number.isFinite(g2.readyAt), "첫 판에 readyAt");
+  run(w2, GU.LEAVE_WAIT + 3); assert.ok(!w2.guests.includes(g2), "떠남");
+});
+
+test("소환 화면에 「집을 비워 두면 손님이 묵어요」 한 줄(빈 집 한 채를 두고 소환과 손님 재우기를 고름) · 부를 수 없으면 없음", async () => {
+  const { summonHtml } = await import("../src/ui/summonView.js"); const { BOAT_TEXT } = await import("../src/data/guests.js");
+  const w = fresh(); placeNear(w, "house"); placeNear(w, "house"); w.summon(); const i = w.summonInfo(); assert.equal(w.units.length, 2);
+  assert.ok(i.can && i.gated); assert.ok(summonHtml(i, w.units).mid.includes(BOAT_TEXT.bedTip));
+  assert.ok(!summonHtml({ ...i, can: false }, w.units).mid.includes(BOAT_TEXT.bedTip));
+});
+
+test("짧게 비운 뒤(편지 없음) 준비된 손님은 보이게 떠남: guestLeave away=false → 쪽배·선물 띠 · 편지가 적는 떠남(away)이면 꿈·반했어요·선물 띠 모두 없음", async () => {
+  const { rewardOf } = await import("../src/ui/rewardFx.js");
+  const w = fresh(); placeNear(w, "house"); const [g] = w.boatArrive("2026-11-28s", 1); run(w, 13); g.ready = true;
+  const j = JSON.parse(JSON.stringify(w.serialize(Date.now())));
+  const w2 = World.fromJSON(j, seededRandom(9)), left = []; w2.on("guestLeave", e => left.push(e));
+  w2.boatClock = { key: "2026-11-28", hour: 15 }; w2.update(0.1);                 // 불러온 뒤 첫 판(welcomeBack 편지 없음 = 10분 안쪽)
+  assert.equal(left.length, 1, "준비된 손님이 새 손님보다 먼저 떠남"); assert.equal(left[0].away, false, "편지가 없으니 보이게");
+  if (left[0].item) assert.equal(rewardOf("guestLeave", left[0], w2).to, "bag", "선물 띠");
+  const w3 = World.fromJSON(j, seededRandom(9)), ev = []; for (const e of ["guestLeave", "guestWish", "guestDelight"]) w3.on(e, a => ev.push([e, a]));
+  const g3 = w3.guests[0]; for (const x of g3.wishes) x.done = false; w3.isNight = true;   // 떠나기 직전 판정에서 바람이 새로 이뤄지게(밤바다·둘러보기)
+  for (const x of g3.wishes) if (x.id !== "seeSea" && x.id !== "see") x.done = true;
+  w3.boatClock = { key: "2026-11-28", hour: 15 }; w3.stepBoats(0, { away: true });
+  const leave = ev.find(([e]) => e === "guestLeave"); assert.ok(leave && leave[1].away, "편지가 적는 떠남");
+  for (const [e, a] of ev) { assert.equal(a.away, true, e); assert.equal(rewardOf(e, a, w3), null, `${e}: 편지가 적었으니 띠 없음`); }
+});
+
+test("종류마다 다른 반응 말풍선: 반했어요는 💗 + 그 종류의 기쁜 말 · 떠날 준비가 되면 그 종류의 작별 말(반말)", async () => {
+  const { GUEST_KINDS } = await import("../src/data/guests.js");
+  const w = fresh(); placeNear(w, "house"); const [g] = w.boatArrive("2026-11-28k", 1); run(w, 0.5);
+  const k = GUEST_KINDS.find(o => o.id === g.kind);
+  const say = GU.delightSay(g); assert.ok(say.startsWith("💗 "), say); assert.ok(k.happy.includes(say.slice(3)), `${g.kind}: ${say}`);
+  assert.equal(GU.delightSay(), "💗 여기 반했어!", "손님이 없으면 기본 글");
+  g.sayT = 0; g.stayed = GU.stayNeed(g) - 0.05; run(w, 0.25);
+  assert.ok(g.ready || !w.guests.includes(g)); assert.ok(k.leave.includes(g.say), `작별 말: ${g.say}`);
+});

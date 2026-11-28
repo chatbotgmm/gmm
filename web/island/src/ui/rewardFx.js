@@ -94,9 +94,9 @@ export function rewardOf(ev, a, world) {
     // ⛵ 손님: 숙박비는 금고로 날아가는 +N · ③ 꿈 ✨과 반했어요는 띠 · 떠나며 두고 간 선물은 띠(내 주머니로). ①② ✓는 머리 위 ✨만(보상이 겹치지 않게)
     case "guestPay": { const n = Math.floor(a.n || 0); if (!(n > 0) || !world?.economy) return null;
       return { tier: "small", icon: "🪙", n, title: `+${n}`, line: VIEW.adv ? "손님 숙박비" : "금고에 들어온 돈", to: "vault", snd: "coins", key: "vault" }; }
-    case "guestWish": { const g = a.g, x = a.wish; if (!g || !x || x.slot !== 3) return null;
+    case "guestWish": { const g = a.g, x = a.wish; if (!g || !x || x.slot !== 3 || a.away || (g.wishes?.length && g.wishes.every(o => o.done))) return null;   // ③이 마지막 바람이면 곧 뜨는 반했어요 띠 하나로(같은 손님 띠 두 장 겹침 막기)
       return { tier: "medium", icon: "✨", title: `${g.name}의 꿈이 이뤄졌어요!`, line: "소문이 더 멀리 퍼져요", to: null, snd: "chime", key: `gwish:${g.gid}` }; }
-    case "guestDelight": { const g = a.g; if (!g) return null;
+    case "guestDelight": { const g = a.g; if (!g || a.away) return null;   // away: 다녀온 사이 편지에 적은 떠남(띠 없이)
       return { tier: "medium", icon: "💗", title: `${josa(g.name, "이", "가")} 반했어요!`, line: "바라는 것을 모두 들어줬어요", to: null, snd: "chime", key: `gdelight:${g.gid}` }; }
     case "guestLeave": { const it = a.item, g = a.g; if (!it || !g || a.away) return null;
       return { tier: "medium", icon: itemIcon(it), title: got(nameOf(it)), line: `👋 ${josa(g.name, "이", "가")} 두고 간 선물 · 🎁 내 주머니로`, to: "bag", snd: "glint", key: `gleave:${g.gid}` }; }

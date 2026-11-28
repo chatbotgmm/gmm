@@ -76,3 +76,15 @@ test("손님이 꽉 차면 그날 배는 안 옴(알림·소식 없이 쓴 것�
   assert.equal(BT.MAX_GUESTS, 4); assert.equal(BT.MAX_GUESTS_LOW, 2);
   w.maxGuests = 3; assert.equal(w.boatArrive("x", 3).length, 1, "남은 자리만큼만");
 });
+
+test("시계를 먼 앞날로 돌렸다 되돌려도 배가 끊기지 않음: 쓴 열쇠가 하루 넘게 앞이면 지금 칸을 쓴 것으로 · 하루 앞까지는 그대로(같은 배 두 번 없음)", () => {
+  assert.equal(BT.clampSlot("2030-01-01", clock("2026-11-28", 10)), "2026-11-28", "몇 년 앞 → 오늘 칸을 쓴 것으로");
+  assert.equal(BT.clampSlot("2026-11-29", clock("2026-11-28", 10)), "2026-11-29", "하루 앞은 그대로");
+  assert.equal(BT.clampSlot("2026-11-27", clock("2026-11-28", 10)), "2026-11-27"); assert.equal(BT.clampSlot("", clock("2026-11-28", 10)), "");
+  assert.equal(BT.clampSlot("2030-01-01", null), "2030-01-01", "시계가 이상하면 그대로");
+  const w = afterFirst(fresh()); w.guests.length = 0; const got = []; w.on("guestArrive", e => got.push(e));
+  w.boatClock = clock("2030-05-05", 10); w.update(0.1); assert.equal(got.length, 1, "앞날로 돌리면 한 척");
+  w.boatClock = clock("2026-11-29", 10); w.update(0.1); assert.equal(got.length, 1, "되돌린 날엔 안 옴");
+  assert.equal(w.fame.lastSlot, "2026-11-29", "지금 칸을 쓴 것으로");
+  w.guests.length = 0; w.boatClock = clock("2026-11-30", 9.5); w.update(0.1); assert.equal(got.length, 2, "다음 날부터 다시 옴");
+});

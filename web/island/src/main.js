@@ -157,7 +157,7 @@ function hookSounds(w) {
   for (const ev of ["market", "bank", "foodSale", "granary"]) w.on(ev, e => sfx.play("coins", { pos: at(e.u || e.buyer), vol: 0.6 }));
   w.on("furnitureBought", e => sfx.play("bag", { pos: at(e.u) }));
   w.on("beachcomb", e => sfx.chime([1047, 1319], 0.07, 0.14));
-  w.on("guestArrive", e => { if (e.live) sfx.chime([196, 196, 262], 0.35, 0.16); });   // ⛵ 뱃고동(켜 둔 채 배가 들어올 때)
+  w.on("guestArrive", e => { if (e.n && !e.away) sfx.chime([196, 196, 262], 0.35, 0.16); });   // ⛵ 뱃고동 한 번(배가 들어올 때 · 화질 낮음처럼 연출 없이 닿아도). 다녀온 사이 편지에 적은 배는 조용 · 알림 줄 종(bell)은 겹치지 않게 안 씀
   w.on("wishDone", () => { if (!rewards) sfx.chime([784, 988, 1175, 1568], 0.1, 0.2); });   // 보상 화면(rewards)이 있으면 그쪽이 소리도 냄
   w.on("starUp", () => { if (!rewards) sfx.fanfare(); });
   w.on("unitAdded", () => { if (ready) sfx.summon(); });
@@ -270,7 +270,7 @@ function mount(w) {
   const gate = makeGate(), batches = new Map(), mine = world;
   const ring = (a, arg) => { const f = a.snd && ALERT_SND[a.snd]; if (f) f(arg?.u ? at(arg.u) : null); };
   for (const [ev, a] of Object.entries(ALERTS)) world.on(ev, arg => {
-    if (world !== mine || !hud || !gate(ev, arg, world.time)) return;
+    if (world !== mine || !hud || quietAlert(ev, arg) || !gate(ev, arg, world.time)) return;   // quietAlert: 다녀온 사이 편지에 이미 적은 배(⛵ guestArrive away)는 줄을 안 띄우고 하루 한 줄도 안 씀
     const text = alertLine(ev, arg, world); if (!text) return;
     if (big(ev, arg)) { hud.logNote(text, a.kind, noteTarget(arg)); return; }                     // ✨ 반짝이 줍기 등: 보상 띠가 대신 보여 주고 소리도 냄
     if (advOnlyAlert(ev, VIEW.adv)) { hud.logNote(text, a.kind, a.app ? { app: a.app } : noteTarget(arg)); return; }   // 쉬운 보기: 물가·대출·품삯 속사정은 지난 알림에만(⚙ 🔧 자세히 보기면 알림 줄에)
