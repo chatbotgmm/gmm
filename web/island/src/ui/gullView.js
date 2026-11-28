@@ -1,14 +1,12 @@
 // 갈매미 카드(따라가기 카드) · 선물 판 · 도장 가게의 글(순수: DOM을 모름 → node 시험 가능).
 //  · STATE_LABEL · stateLabelOf: 지금 하는 일 글귀(모든 UnitState)
-//  · bodyTempOf: 체온 줄(숫자 · 막대 · 색 상태 — 39° 이하 cold · 41° 이상 hot)
-//  · gullFlags: 접힌 카드 머리 앞에 붙는 상태 아이콘(🤧 아픔 · 🥶 꽁꽁/추움 · 💸 밀린 품삯)
-//  · gullChips: 펼친 카드 칩 줄(개인 돈 · 집/대출 · 밀린 품삯 · 입은 옷 · 병 · 공사 짐). 없는 칸은 빈 글(숨김)
-//  · gullMoreHtml: [자세히 보기] 안쪽(만족도 내역 · 소지품 · 가방 · 가진 옷 · 면역 · 좋아하는 일·단짝)
+//  · bodyTempOf: 체온(숫자 · 0~100 · 색 상태 — 39° 이하 cold · 41° 이상 hot)
+//  · gullChips: 살림 글(개인 돈 · 집/대출 · 밀린 품삯 · 입은 옷 · 병 · 공사 짐). 없는 칸은 빈 글 — 갈매미 상세가 씀
 //  · giftPickHtml: 🎁 선물 판(내 주머니 개수 · 취향 · 주머니 목록 — 좋아하는 것 ♥ 먼저, 도장 선물 ⭐ 정 ×2)
 //  · stampShopHtml · stampBuyText: 📋 도장 가게(🎁 귀한 선물 8 · 🛋 한정 가구 4)와 산 뒤 안내 글
 //  · petButtonOf: ♥ 쓰다듬기 단추 — 쉬는 동안 ♥ 둘레 동그라미가 차오르는 정도(숫자 없음)와 글·읽어 주는 이름
-//  · 가독성 개편(#31): gullPills(경고 알약 고르기, 최대 2개) · gullCellsOf(기분·배·기운 세 칸) · gullCardOf(카드에 남길 것) · gullMiniLine(접힌 카드 둘째 줄)
-//    · gullDetailHtml(갈매폰 갈매미 상세: 카드에 있는 것을 모두 — 성장 노트 · 몸 상태 · 살림 · 이 갈매미는)
+//  · 가독성 개편(#31): gullPills(경고 알약 고르기, 최대 2개) · gullCellsOf(기분·배·기운 세 칸) · gullCardOf(카드에 남는 것만) · gullMiniLine(접힌 카드 둘째 줄)
+//    · gullDetailHtml(갈매폰 갈매미 상세: 카드에서 뺀 것을 모두 — 성장 노트 · 몸 상태 · 살림 · 이 갈매미는)
 import { UnitState } from "../data/types.js";
 import { BUILDINGS, FURNITURE, PERSONA, CLOTHES, CLOTHES_ORDER } from "../data/catalog.js";
 import { residentsOf } from "../world/homes.js";
@@ -75,12 +73,6 @@ export function recoverWhereOf(u, world) {
 /** 병이 다 낫기까지 남은 초(지금 있는 곳 기준) */
 export const sickLeftOf = (u, world) => u.sick ? secsLeft(u.sick, recoverWhereOf(u, world)) : 0;
 
-/** 접힌 카드 머리 앞 아이콘: 🤧(아픔) · 🥶(체온 39° 이하) · 💸(밀린 품삯) */
-export function gullFlags(u) {
-  const st = Number.isFinite(u.bodyT) ? bodyState(u.bodyT) : null;
-  return `${u.sick ? (SICK[u.sick.kind] || SICK.cold).icon : ""}${st === "freeze" || st === "cold" ? "🥶" : ""}${(u.wageOwed || 0) > 0 ? "💸" : ""}`;
-}
-
 /** 체온 줄: { text: "38.6°", pct(막대 0~100: 37°→0 · 42°→100), tone: cold|hot|null, word } — 체온을 모르면 null */
 export function bodyTempOf(u) {
   if (!Number.isFinite(u.bodyT)) return null;
@@ -90,7 +82,7 @@ export function bodyTempOf(u) {
   return { text: `${t.toFixed(1)}°`, pct: Math.round(Math.max(0, Math.min(1, (t - 37) / 5)) * 100), tone, word, cold: COLD_AT, hot: HOT_AT };
 }
 
-/** 칩 줄: { coin, home, wage, wear, sick, load } — 글이 빈 칸은 숨김. economy가 없는 예전 섬은 돈·집 칸을 비움 */
+/** 살림 글: { coin, home, wage, wear, sick, load } — 빈 글은 그 줄을 뺌. economy가 없는 예전 섬은 돈·집 칸을 비움 */
 export function gullChips(u, world) {
   const eco = !!world.economy, homeB = u.home && world.buildings?.get(u.home), loan = eco ? world.loanInfo?.(u) : null;
   const wear = Object.values(u.wear || {}).filter(id => id && CLOTHES[id]).map(id => CLOTHES[id].icon).join("");
@@ -106,7 +98,7 @@ export function gullChips(u, world) {
   };
 }
 
-// ---- 모습·성향(evolve.js): 카드 머리 아래 한 줄 + 성장 칸(관찰 노트 · 요즘 모습 · 예고 · 성향 맞히기)
+// ---- 모습·성향(evolve.js): 갈매미 상세 🌱 성장 노트의 첫 줄(변신한 갈매미는 카드에 짧은 줄 formShortOf)
 export const FORM_ICONS = { "기본": "🥚", "물방울": "💧", "그림자": "🌑", "불씨": "🔥", "목수": "🪚", "꽃": "🌼", "황금": "👑", "자이언트": "🗿", "미니": "🐣" };
 /** 모습 줄: 변신 전 "🥚 기본 갈매미, 성향은 아직 몰라요" · 변신 뒤 "💧 물방울 갈매미, 🌊 물가 성향. 낚시꾼 일이 잘 맞아요" · 든든한 기본 */
 export function formLineOf(u) {
@@ -116,35 +108,6 @@ export function formLineOf(u) {
   if (u.evo.stayed) return `🪨 든든한 기본 갈매미${disp}`;
   return `${icon} ${f} 갈매미${disp}${fj ? `. ${fj.name} 일이 ${isCalling(f, u.job) ? "천직이에요 ✓" : "잘 맞아요"}` : ""}`;
 }
-/** 성장 칸 HTML(변신 전만): 🌱 예고 · 요즘 모습(가장 많이 쌓인 자란 방식) · 🔍 관찰 노트(최근 단서 3개) · 성향 맞히기 칩(data-guess). 변신했으면 "" */
-export function evoBoxHtml(u, world) {
-  if (u.evo || !u.disp) return "";
-  const out = [], soon = u.evoSoon != null && u.evoSoon === newsDay(world.time || 0);   // 전날 예고(evoJudge가 내일 차례를 표시한 날)
-  if (u.evoFx || (world.evoPending || []).includes(u.unitId)) out.push(`<p class="ie-soon">✨ 오늘 무언가 달라질 것 같아요!</p>`);
-  else if (soon) out.push(`<p class="ie-soon">🌱 곧 무언가 달라질 것 같아요</p>`);
-  const g = topGrowth(u.growth); out.push(`<p class="ie-grow">요즘: ${g ? gvEsc(GROWTH_LABEL[g]) : "아직 별일 없이 지내요"}</p>`);
-  const notes = (u.notes || []).slice().reverse();
-  out.push(`<div class="ie-notes"><b>🔍 관찰 노트</b>${notes.length ? `<ul>${notes.map(x => `<li>${gvEsc(x.text)}${x.n > 1 ? ` ×${x.n}` : ""}</li>`).join("")}</ul>` : `<p class="dim">하는 짓을 잘 보면 타고난 성향이 보여요</p>`}</div>`);
-  out.push(`<div class="ie-guess"><span class="dim">성향 맞히기${u.guess ? "" : " (변신할 때 맞히면 도장 +1)"}</span>${DISPS.map(d => `<button type="button" data-guess="${d}"${u.guess === d ? ` class="on" aria-pressed="true"` : ` aria-pressed="false"`}>${DISP_INFO[d].icon} ${DISP_INFO[d].name}</button>`).join("")}</div>`);
-  return out.join("");
-}
-/** [자세히 보기] 안쪽. extra: { fav: 좋아하는 일 이름, friend: "단짝: 꽃" 같은 글, eff } — 마음(mind.js)은 부르는 쪽이 계산해 넘김 */
-export function gullMoreHtml(u, world, extra = {}) {
-  const sec = (t, body) => `<div class="gm-sec"><b>${t}</b>${body}</div>`, out = [];
-  if (u.satParts?.length && VIEW.adv) out.push(sec("😊 만족도 내역", valueRows(u.satParts.map(([n, v]) => [n, v, `${v > 0 ? "+" : ""}${v}`]))));
-  else if (u.satParts?.length) { const good = u.satParts.filter(p => p[1] > 0 && p[0] !== "기본").map(p => gvEsc(p[0])), bad = u.satParts.filter(p => p[1] < 0).map(p => gvEsc(p[0]));   // 쉬운 보기: 점수 없이 좋은 것 · 아쉬운 것만
-    out.push(sec("😊 기분", `${good.length ? `<p>👍 ${good.join(" · ")}</p>` : ""}${bad.length ? `<p>👎 ${bad.join(" · ")}</p>` : ""}${good.length || bad.length ? "" : `<p class="dim">그냥 그래요</p>`}`)); }
-  const st = stashList(u);
-  out.push(sec("🎒 소지품", st.length ? `<p>${st.map(s => `${s.kind === "fish" ? "🐟" : "🎁"} ${gvEsc(s.name)} ×${s.n}${s.furniture ? ", 집에 둠" : ""}`).join(" · ")}</p>` : `<p class="dim">아직 모은 게 없어요</p>`));
-  if (world.economy) { const bag = ITEMS_ORDER.filter(k => u.inv?.[k]).map(k => `${ITEM_ICON[k]}${u.inv[k]}`).join(" ");
-    out.push(sec("👜 일감 가방", `<p${bag ? "" : ` class="dim"`}>${bag || "비었음"}</p>`)); }
-  const has = CLOTHES_ORDER.filter(id => (u.clothes || []).includes(id)).map(id => `${CLOTHES[id].icon} ${CLOTHES[id].name}`);
-  out.push(sec("🧣 가진 옷", `<p${has.length ? "" : ` class="dim"`}>${has.length ? has.join(" · ") : "없음 · 추워 보면 잡화점에서 스스로 사요"}</p>`));
-  if ((u.immune || 0) > 0) out.push(sec("🛡 면역", `<p>${VIEW.adv ? `${fmtLeft(u.immune)} 동안` : "한동안"} 감기에 안 걸려요</p>`));
-  out.push(`<p class="dim gm-foot">좋아하는 일: ${gvEsc(extra.fav || "아직 몰라")}${extra.friend ? ` · ${gvEsc(extra.friend)}` : ""} · ${effText(u.eff)}</p>`);
-  return out.join("");
-}
-
 // ---- 따라가기 카드(가독성 개편 #31): 이름 → 지금 하는 일 → 경고 알약(최대 2개) → 기분·배·기운 세 칸 → 행동.
 //      나머지(종족·등급·체질 · 모습 줄 · 성장 칸 · 체온 막대 · 친구·재미 · 칩 줄 · 자세히)는 갈매폰 갈매미 상세(gullDetailHtml)로
 /** 지금 하는 일(건물 안이면 "작은 집 안") */

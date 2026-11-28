@@ -38,6 +38,66 @@ const night = () => { const w = World.create(7, seededRandom(3), { wild: true })
   w.isNight = true; return { w, u }; };
 const cardText = c => JSON.stringify(c);
 
+test("알약 차례: 병 > 품삯 > 체온 > 배고픔 > 게으름 > 체질 > 변신 예고 · 카드는 앞의 2개만", () => {
+  const { w, u } = night();
+  Object.assign(u, { sick: { kind: "cold", left: 300, med: false }, wageOwed: 3, bodyT: 38.6, full: 20, evoSoon: newsDay(w.time || 0) });
+  assert.deepEqual(G.gullPills(u, w, Infinity).map(p => p.key), ["sick", "wage", "temp", "hungry", "chrono", "evo"]);
+  assert.deepEqual(G.gullPills(u, w).map(p => p.key), ["sick", "wage"], "카드는 2개");
+  u.full = 110; assert.ok(G.gullPills(u, w, Infinity).some(p => p.key === "lazy"), "배부르면 게으름(배고픔과 함께는 안 뜸)");
+  u.sick = null; u.wageOwed = 0; u.bodyT = 41.5; assert.deepEqual(G.gullPills(u, w).map(p => [p.key, p.tone]), [["temp", "hot"], ["lazy", "low"]]);
+  assert.deepEqual(G.PILL_ORDER, ["sick", "wage", "temp", "hungry", "lazy", "chrono", "evo"]);
+  for (const p of G.gullPills(u, w, Infinity)) assert.ok(!/[()]/.test(p.text), `한 줄 UI에 괄호 없음: ${p.text}`);
+});
+
+test("어긋나 보이던 둘(「🌅 아침형」 + 「요즘: 밤에 깨어 있어요」)은 카드에 함께 없음 — 카드엔 체질 알약 하나, 둘은 상세로 옮겨 감", () => {
+  const { w, u } = night(), c = G.gullCardOf(u, w), t = cardText(c);
+  assert.ok(!/아침형|야행성/.test(t), "체질 낱말은 카드에서 뺌"); assert.ok(!/밤에 깨어 있어요|요즘/.test(t), "성장 단서는 카드에서 뺌");
+  assert.deepEqual(c.pills.map(p => p.text), ["🌙 밤이라 더 빨리 지쳐요"], "기운이 실제로 더 빨리 닳으니 알약 하나");
+  assert.equal(c.now, "쉬는 중", "지금 하는 일 줄에는 체질 안내를 붙이지 않음");
+  const d = G.gullDetailHtml(u, w); assert.match(d, /🌅 아침형, 밤에 더 빨리 지쳐요/); assert.match(d, /요즘: 밤에 깨어 있어요/);
+  // 밤 성향이 숨은 기본 갈매미(halfNight)는 밤에 덜 지침 → 밤엔 체질 알약이 없고 낮엔 「낮이라」
+  u.disp = "night"; assert.ok(!G.gullPills(u, w, Infinity).some(p => p.key === "chrono"), "밤: 기운이 더 빨리 닳지 않으니 알약 없음");
+  w.isNight = false; assert.equal(G.gullPills(u, w, Infinity).find(p => p.key === "chrono")?.text, "☀ 낮이라 더 빨리 지쳐요");
+  assert.doesNotMatch(G.gullDetailHtml(u, w), /아침형, 밤에 더 빨리/, "상세 체질 줄도 사실만(성향 맞히기를 망치지 않게 덧붙이지 않음)");
+  u.state = UnitState.Sleep; assert.ok(!G.gullPills(u, w, Infinity).some(p => p.key === "chrono"), "자는 동안은 체질 알약 없음");
+});
+
+test("아픈 갈매미: 예전엔 「지금」 줄이 「밤이라 더 빨리 지쳐요」를 띄우고 🤧 감기는 칩 줄 맨 아래 → 이제 첫 알약 · 접힌 카드 맨 앞", () => {
+  const { w, u } = night(); u.sick = { kind: "cold", left: 300, med: false }; u.state = UnitState.GoToBuilding;
+  const c = G.gullCardOf(u, w);
+  assert.equal(c.pills[0].key, "sick"); assert.match(c.pills[0].text, /^🤧 감기 · (곧 나아요|조금 더 쉬어야 해요|한참 쉬어야 해요)$/);
+  assert.equal(c.pills[0].tone, "danger"); assert.equal(c.now, "건물로 가는 중");
+  assert.match(G.gullMiniLine(u, w, c), /^🤧 감기 · 건물로 가는 중$/);
+  u.sick.med = true; assert.match(G.gullCardOf(u, w).pills[0].text, /^🤧 감기 💊 · /);
+});
+
+test("기분·배·기운 세 칸: 낱말 + 색(ok · mid · low · empty), 기운은 높을수록 좋음(예전 「피로도」는 거꾸로) · 숫자는 부르는 쪽이 🔧에서만", () => {
+  const cell = (o, k) => G.gullCellsOf(o).find(c => c.key === k);
+  assert.deepEqual(G.gullCellsOf({ sat: 80, full: 80, needs: { energy: 90 } }).map(c => [c.label, c.word, c.tone]), [["기분", "아주 좋아요", "ok"], ["배", "든든해요", "ok"], ["기운", "쌩쌩해요", "ok"]]);
+  assert.equal(cell({ needs: { energy: 10 } }, "energy").word, "지쳤어요"); assert.equal(cell({ needs: { energy: 10 } }, "energy").tone, "empty");
+  assert.equal(cell({ needs: { energy: 40 } }, "energy").tone, "mid"); assert.equal(cell({ needs: { energy: 40 } }, "energy").num, 40);
+  assert.equal(cell({ sat: 20 }, "mood").word, "속상해요"); assert.equal(cell({ sat: 40 }, "mood").tone, "mid");
+  assert.equal(cell({ full: 110 }, "full").word, "배불러요"); assert.equal(cell({ full: 110 }, "full").tone, "low");
+  assert.equal(cell({ full: 20 }, "full").word, "배고파요"); assert.equal(cell({ full: 20 }, "full").tone, "empty");
+  const words = G.gullCellsOf({ sat: 0, full: 0, needs: { energy: 0 } }).concat(G.gullCellsOf({ sat: 100, full: 100, needs: { energy: 100 } })).map(c => c.word).join(" ");
+  assert.ok(!/\d/.test(words), "낱말에는 숫자 없음"); assert.ok(!/피로/.test(words + G.gullCellsOf({}).map(c => c.label).join("")));
+});
+
+test("카드에 남는 것: 이름 · 직업 · 하트와 사이 낱말 · 지금 · 알약 · 세 칸 · 성장 노트 링크(단서 N) — 변신 예고면 초록 「🌱 성향 맞히기 ›」", () => {
+  const { w, u } = night(); u.bond = 6; u.notes = [{ text: "공사장 둘레를 맴돌았어요", n: 2 }, { text: "밤늦게까지 깨어 있었어요", n: 1 }];
+  let c = G.gullCardOf(u, w);
+  assert.equal(c.name, "대패"); assert.match(c.job, /^\S+ \S+/); assert.equal(c.hearts, "♥♡♡"); assert.equal(c.stage, "아는 사이");
+  assert.equal(c.growth, "🌱 성장 노트 · 단서 2 ›"); assert.equal(c.form, "", "기본 갈매미는 모습 줄 없음");
+  assert.ok(!c.pills.some(p => p.key === "evo"));
+  u.evoSoon = newsDay(w.time || 0); c = G.gullCardOf(u, w);
+  const evo = c.pills.find(p => p.key === "evo"); assert.equal(evo.text, "🌱 성향 맞히기 ›"); assert.equal(evo.act, "growth"); assert.equal(evo.tone, "grow"); assert.match(evo.aria, /^곧 무언가 달라질 것 같아요/);
+  w.evoPending = [u.unitId]; assert.match(G.gullPills(u, w, Infinity).find(p => p.key === "evo").aria, /^오늘/);
+  // 변신한 갈매미: 모습 짧은 줄 하나, 성향 맞히기 없음
+  Object.assign(u, { evo: { day: 1 }, form: "물방울", job: "fisher", disp: "sea" }); c = G.gullCardOf(u, w);
+  assert.equal(c.form, "💧 물방울 · 낚시꾼 천직 ✓"); assert.ok(!c.pills.some(p => p.key === "evo")); assert.equal(c.growth, "🌱 성장 노트 ›");
+  u.job = "miner"; assert.equal(G.formShortOf(u), "💧 물방울 갈매미"); u.evo.stayed = true; assert.equal(G.formShortOf(u), "🪨 든든한 기본 갈매미");
+});
+
 test("갈매폰 갈매미 상세: 카드에서 뺀 것이 모두 보임(잃는 정보 0) · 성향 맞히기 칩 8개(data-guess) · 🏠 집 보기", () => {
   const { w, u } = night(), home = [...w.buildings.values()].find(b => b.defId === "house");
   Object.assign(u, { home: home.id, coins: 37, wageOwed: 2, wear: { neck: "scarf" }, clothes: ["scarf"], load: { wood: 3 }, stash: { tuna: 1 }, inv: { stone: 2 }, immune: 30,
@@ -63,10 +123,19 @@ test("갈매폰 갈매미 상세: 카드에서 뺀 것이 모두 보임(잃는 �
   const e = G.gullDetailHtml(u, w); assert.ok(!/data-guess/.test(e)); assert.match(e, /💧 물방울 갈매미, 🌊 물가 성향/);
 });
 
-test("화면 연결: 갈매폰 🐦 갈매미 목록 줄 → 그 갈매미 상세(‹ 뒤로 = 목록), 따라가기는 상세의 👀 단추 · 성향 맞히기 칩 44px 4×2", () => {
+test("화면 연결: 카드 행동 줄은 쓰다듬기 · 선물 · 관계 · 자세히(자리 고정, 강조색만 옮김) · 링크는 갈매폰 상세로 · 목록 줄도 상세로 · 누르는 칸 44px", () => {
   const hud = src("src/ui/hud.js"), html = src("index.html");
-  assert.match(hud, /r\.onclick = \(\) => this\.openGullDetail\(u\)/);
-  assert.match(hud, /if \(this\.app === "gulls" && this\.gullSel != null\) \{ this\.gullSel = null; this\.showGullPage\(\); return; \}/);
-  assert.match(hud, /this\.gdFollow\.onclick = \(\) => \{ const u = sel\(\); if \(!u\) return; this\.closePhone\(\);/);
+  assert.match(hud, /acts\.append\(this\.petBtn, this\.giftBtn, k\.rel, k\.more\)/);
+  assert.match(hud, /k\.more\.onclick = \(\) => \{ if \(this\.follow\) this\.openGullDetail\(this\.follow\); \}/);
+  assert.match(hud, /k\.grow\.onclick = k\.growPill\.onclick = \(\) => \{ if \(this\.follow\) this\.openGullDetail\(this\.follow, "growth"\); \}/);
+  assert.match(hud, /r\.onclick = \(\) => this\.openGullDetail\(u\)/, "목록 줄 → 상세(따라가기는 상세의 👀 단추)");
+  assert.match(hud, /const petFirst = !p\.cool && !p\.disabled;/);
+  assert.ok(!/"피로도"|"포만감"|"만족도", "포만감"/.test(hud), "막대 이름 줄 없음");
+  assert.ok(!/k\.name\.onclick/.test(hud), "이름 누르면 이름 바꾸기(28×21px 칸) 없음 → 상세의 ✏ 단추");
+  assert.match(html, /#info \.iacts button \{ min-width: 0; min-height: max\(calc\(44\*var\(--u\)\), var\(--hit-sm\)\)/);
   assert.match(html, /\.gd-guess \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/); assert.match(html, /\.gd-guess button \{ min-width: 0; min-height: var\(--hit-sm\);/);
+  assert.match(html, /#info \.hearts \{ color: #c2185b;/); assert.ok(!/#d6456e/.test(html), "옛 하트 색(4.09:1) 없음");
+  assert.match(html, /#info \{ --ic-name: calc\(var\(--fs-title\) \+ 2\*var\(--u\)\); --ic-now: var\(--fs-title\);/, "이름 19 · 지금 17(토큰에서 셈)");
+  assert.match(html, /html\[data-form="landscape"\] \{ --info-w: min\(calc\(500\*var\(--u\)\), 60vw\); \}/);
+  assert.match(html, /:where\(html\[data-form="medium"\], html\[data-form="wide"\]\) :is\(#info, #bondBar\) \{ width: min\(calc\(420\*var\(--u\)\)/);
 });
