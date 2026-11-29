@@ -11,7 +11,7 @@ import { FURNITURE } from "../data/catalog.js";
 import { size, landing, doorCell } from "../world/furniture.js";
 import { ARR_FRONT, arrKind, arrFrontCells, arrSide } from "../world/arrange.js";
 
-export const RL = {
+export const RLIFE = {
   OUT_ANIM: 2.2 * 1.6,      // 섬에서 쓰는 걷기 동작 배속(characters.js WALK_SCALE × World.js SPEED_BOOST): 이 배속으로 u.walkSpeed만큼 걸으면 발이 안 미끄러짐
   SPEED_K: 1.1,             // 방 안 걷기 = 섬 걷기(u.walkSpeed) × 이만큼(기본 갈매미 0.65칸/초). 0.78(0.46칸/초)로는 작은 집 현관에서 의자까지(5칸) 11초라
                             // 방문 대부분(가운데 9.5~10.5초)을 걷다 끝났음
@@ -161,7 +161,7 @@ export function rlPath(m, sx, sz, tx, tz, blocked = null) {
 }
 /** 곧은 길이 가구·벽에서 RADIUS 넘게 떨어져 있나(칸을 건너질러 걸어도 되나) */
 function clearLine(m, x0, z0, x1, z1) {
-  const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(len / 0.1)), r = RL.RADIUS;
+  const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(len / 0.1)), r = RLIFE.RADIUS;
   for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n;
     if (!okCell(m, Math.floor(x - r), Math.floor(z - r)) || !okCell(m, Math.floor(x + r), Math.floor(z - r)) || !okCell(m, Math.floor(x - r), Math.floor(z + r)) || !okCell(m, Math.floor(x + r), Math.floor(z + r))) return false; }
   return true;
@@ -250,7 +250,7 @@ export class RoomLife {
   }
   /** 시뮬에선 나감: 앉아 있으면 내려와서 입구로 걸어가 사라짐(나간 갈매미를 화면에 조금 더 — 짧은 방문도 드나드는 모습이 보이게) */
   leave(G) {
-    G.leaving = true; G.leaveT = RL.LEAVE_MAX; G.partner = null; this.setLabel(G, "", "");
+    G.leaving = true; G.leaveT = RLIFE.LEAVE_MAX; G.partner = null; this.setLabel(G, "", "");
     if (G.mode === "bed") { const s = G.spot; if (s) this.setPos(G, s.px, s.pz); else G.gone = true; G.mode = "stop"; }
     if (G.seat) return this.seatOut(G);
     this.goLeave(G);
@@ -307,7 +307,7 @@ export class RoomLife {
   /** 다른 갈매미가 수다하러 오는 중인가(오던 갈매미가 다른 데로 갔거나 나갔으면 아님) */
   wooed(o) { const c = o.chatBy; if (c && !c.gone && !c.leaving && c.spot?.kind === "chat" && c.spot.mate === o) return true; o.chatBy = null; return false; }
   /** (x, z) 둘레 SPACE 안에 다른 갈매미(앉은 갈매미 빼고)가 있나 */
-  crowded(G, x, z) { for (let i = 0; i < this.list.length; i++) { const o = this.list[i]; if (this.near(G, o) && !(o.seat && o.mode === "stop") && Math.hypot(o.x - x, o.z - z) < RL.SPACE) return true; } return false; }
+  crowded(G, x, z) { for (let i = 0; i < this.list.length; i++) { const o = this.list[i]; if (this.near(G, o) && !(o.seat && o.mode === "stop") && Math.hypot(o.x - x, o.z - z) < RLIFE.SPACE) return true; } return false; }
   pathLen(G) { const P = G.path; let L = 0, x = G.x, z = G.z; for (let i = 0; i < P.length; i += 2) { L += Math.hypot(P[i] - x, P[i + 1] - z); x = P[i]; z = P[i + 1]; } return L; }
   setStill(G) { G.spot = null; G.path = null; G.ax = G.cx; G.az = G.cz; }
   /** 빈 바닥 칸: 드나드는 칸(문 앞·계단 앞)은 빼고, 다른 갈매미가 없는 칸. near = 수다 상대(그 둘레 한 칸), 없으면 지금 자리에서 1~4칸 */
@@ -349,13 +349,13 @@ export class RoomLife {
       }
     }
   }
-  turnRate() { return this.calm ? RL.TURN_CALM : RL.TURN; }
+  turnRate() { return this.calm ? RLIFE.TURN_CALM : RLIFE.TURN; }
   /** goal 쪽으로 돎. 다 돌았으면 true */
   turn(G, goal, dt) { const d = wrapPi(goal - G.yaw), s = this.turnRate() * dt; if (Math.abs(d) <= s) { G.yaw = goal; return true; } G.yaw = wrapPi(G.yaw + Math.sign(d) * s); return false; }
   speed(G) {
-    const out = G.walkSpeed > 0 ? G.walkSpeed : 0.168 * RL.OUT_ANIM;              // 모델 정보가 없으면(시험) 기본 갈매미
-    const v = Math.min(RL.SPEED_MAX, Math.max(RL.SPEED_MIN, out * RL.SPEED_K)) * (this.calm ? RL.CALM_SPEED : 1);
-    G.walkAnim = Math.min(RL.ANIM_MAX, RL.OUT_ANIM * v / out); return v;
+    const out = G.walkSpeed > 0 ? G.walkSpeed : 0.168 * RLIFE.OUT_ANIM;              // 모델 정보가 없으면(시험) 기본 갈매미
+    const v = Math.min(RLIFE.SPEED_MAX, Math.max(RLIFE.SPEED_MIN, out * RLIFE.SPEED_K)) * (this.calm ? RLIFE.CALM_SPEED : 1);
+    G.walkAnim = Math.min(RLIFE.ANIM_MAX, RLIFE.OUT_ANIM * v / out); return v;
   }
   walkStep(G, dt) {
     const P = G.path; if (!P || G.pi >= P.length) return this.arrive(G);
@@ -365,8 +365,8 @@ export class RoomLife {
     G.cx = Math.floor(G.x); G.cz = Math.floor(G.z); G.ax = Math.floor(tx); G.az = Math.floor(tz);
     if (this.blocked(G, ux, uz)) {                                                // 가는 쪽 가까이에 다른 갈매미: 서서 기다림 → 길을 다시 → 그래도 막히면 다른 곳
       G.ax = G.cx; G.az = G.cz; G.waitT += dt; G.blockT += dt; if (G.blockT > 0.25) this.anim(G, "Idle", 1);
-      if (G.blockT > RL.WAIT_MAX || (G.leaving && G.blockT > 3)) { if (G.leaving) { G.gone = true; return; } G.blockT = 0; G.mode = "stop"; G.t = 0; G.act = "rest"; return; }
-      if (G.waitT > RL.WAIT_T) { const sp = G.spot, bt = G.blockT; if (sp && this.walkTo(G, sp)) G.blockT = bt; else { G.mode = "stop"; G.t = 0; } }
+      if (G.blockT > RLIFE.WAIT_MAX || (G.leaving && G.blockT > 3)) { if (G.leaving) { G.gone = true; return; } G.blockT = 0; G.mode = "stop"; G.t = 0; G.act = "rest"; return; }
+      if (G.waitT > RLIFE.WAIT_T) { const sp = G.spot, bt = G.blockT; if (sp && this.walkTo(G, sp)) G.blockT = bt; else { G.mode = "stop"; G.t = 0; } }
       return;
     }
     G.waitT = 0;
@@ -377,7 +377,7 @@ export class RoomLife {
   /** 걷는 쪽(ux, uz)으로 SPACE 안에 다른 갈매미가 있나(좌판에 앉은 갈매미는 가구 위라 빼고). 서로 마주 오면 둘 다 멈춰 길을 다시 찾음 */
   blocked(G, ux, uz) {
     for (let i = 0; i < this.list.length; i++) { const o = this.list[i]; if (!this.near(G, o) || (o.seat && o.mode !== "seatIn" && o.mode !== "seatOut")) continue;
-      const dx = o.x - G.x, dz = o.z - G.z, d = Math.hypot(dx, dz); if (d < RL.SPACE && ux * dx + uz * dz > 0.2 * d) return true; }
+      const dx = o.x - G.x, dz = o.z - G.z, d = Math.hypot(dx, dz); if (d < RLIFE.SPACE && ux * dx + uz * dz > 0.2 * d) return true; }
     return false;
   }
   arrive(G) {
@@ -397,7 +397,7 @@ export class RoomLife {
     if (this.claimed(G, s.x, s.z) || this.crowded(G, s.px, s.pz)) { G.mode = "stop"; G.t = 1; return; }   // 내려설 칸에 누가 있으면 좀 더 앉아 있음
     G.mode = "seatOut"; G.seatK = 0; G.cx = G.ax = s.x; G.cz = G.az = s.z; this.anim(G, "Idle", 1); }
   seatStep(G, dt) {
-    const s = G.spot, k = G.seatK = Math.min(1, G.seatK + dt / (RL.SEAT_T * (this.calm ? 1.5 : 1))), up = G.mode === "seatIn", e = k * k * (3 - 2 * k), a = up ? e : 1 - e;
+    const s = G.spot, k = G.seatK = Math.min(1, G.seatK + dt / (RLIFE.SEAT_T * (this.calm ? 1.5 : 1))), up = G.mode === "seatIn", e = k * k * (3 - 2 * k), a = up ? e : 1 - e;
     G.x = s.px + (s.seat.x - s.px) * a; G.z = s.pz + (s.seat.z - s.pz) * a; G.y = s.seat.y * a + Math.sin(Math.PI * k) * 0.12;
     if (k < 1) return;
     if (up) { this.sitNow(G, s); this.beginStop(G, s, false); return; }
@@ -406,7 +406,7 @@ export class RoomLife {
     this.choose(G);
   }
   // ---- 멈춰서 하기
-  dur(G, range) { let t = between(G.rnd, range); if (G.rnd() < RL.LINGER_P) t *= RL.LINGER_K; return t * (this.calm ? RL.CALM_LONG : 1); }
+  dur(G, range) { let t = between(G.rnd, range); if (G.rnd() < RLIFE.LINGER_P) t *= RLIFE.LINGER_K; return t * (this.calm ? RLIFE.CALM_LONG : 1); }
   beginStop(G, sp, first) {
     G.mode = "stop"; G.path = null; const main = G.main && sp?.o === G.main; G.visits++;
     if (G.role === "sleep" || G.role === "sick") { G.spot = sp; return this.hold(G); }
@@ -445,7 +445,7 @@ export class RoomLife {
     if (!mate || mate.gone || mate.leaving || mate.li !== G.li || Math.hypot((mate.seat ? mate.seat.x : mate.x) - G.x, (mate.seat ? mate.seat.z : mate.z) - G.z) > 2.2) return;   // 그사이 상대가 떠났으면 혼자 쉼
     const line = RL_CHAT[Math.floor(G.rnd() * RL_CHAT.length)]; G.partner = mate; G.chatLine = line; this.speak(G, line[0], 2.4); G.replyT = 1.4;
     G.yawGoal = yawTo(mate.x - G.x, mate.z - G.z); if (!mate.seat && mate.mode === "stop") mate.yawGoal = yawTo(G.x - mate.x, G.z - mate.z);
-    G.chatCD = between(G.rnd, RL.CHAT_CD); mate.chatCD = Math.max(mate.chatCD, G.chatCD); mate.t = Math.max(mate.t, 3);
+    G.chatCD = between(G.rnd, RLIFE.CHAT_CD); mate.chatCD = Math.max(mate.chatCD, G.chatCD); mate.t = Math.max(mate.t, 3);
   }
   reply(G) { const m = G.partner; G.partner = null; if (!m || m.gone || m.leaving || !G.chatLine) return; this.speak(m, G.chatLine[1], 2.4); }
   speak(G, text, t) { G.say = text; G.sayT = t; G.saySeq = (G.saySeq || 0) + 1; }

@@ -1,12 +1,12 @@
 // 방 안 갈매미 생활(render/roomLife.js) 시험: 칸 지도·길찾기·자리 고르기·씨앗 결정성·자는/아픈 갈매미 제자리·움직임 줄이기. node --test tests/
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { RoomLife, roomMap, rlPath, rlWaypoints, rlRng, rlSeed, bubbleFits, roleOf, RL } from "../src/render/roomLife.js";
+import { RoomLife, roomMap, rlPath, rlWaypoints, rlRng, rlSeed, bubbleFits, roleOf, RLIFE } from "../src/render/roomLife.js";
 import * as F from "../src/world/furniture.js";
 import { FURNITURE } from "../src/data/catalog.js";
 
 const DT = 1 / 30;
-const WALK = 0.168 * RL.OUT_ANIM;                                                   // 기본 갈매미의 섬 걷기 속도(World.applyProfile과 같은 셈)
+const WALK = 0.168 * RLIFE.OUT_ANIM;                                                   // 기본 갈매미의 섬 걷기 속도(World.applyProfile과 같은 셈)
 /** 자동 배치로 가구를 놓은 집 */
 function house(defId, ids) { const b = { defId, interior: {} }; F.room(b); for (const id of ids) F.autoPlace(null, b, id); return b; }
 const cottage = () => house("cottage", ["rug", "table", "chair", "sofa", "bookshelf", "plant", "floorLamp", "bed", "bed", "oven"]);
@@ -142,7 +142,7 @@ test("움직임 줄이기: 깡충·파닥파닥 없음, 더 느리게 걷고 더
   assert.ok(!c.acts.has("hop") && !c.acts.has("flap"), `줄이기 ${[...c.acts]}`);
   assert.ok(c.stops < n.stops * 0.8, `멈춘 횟수 ${n.stops} → ${c.stops}`);
   assert.ok(c.maxV < n.maxV * 0.8, `가장 빠른 걸음 ${n.maxV.toFixed(2)} → ${c.maxV.toFixed(2)}칸/초`);
-  assert.ok(n.maxV <= RL.SPEED_MAX + 1e-6 && n.maxV >= RL.SPEED_MIN * 0.9, `걸음 ${n.maxV}`);
+  assert.ok(n.maxV <= RLIFE.SPEED_MAX + 1e-6 && n.maxV >= RLIFE.SPEED_MIN * 0.9, `걸음 ${n.maxV}`);
 });
 
 test("몸 녹이는 갈매미: 오븐이 있는 층에서 오븐·앉을 곳 둘레만(깡충 없이)", () => {
@@ -160,9 +160,9 @@ test("나가기: 시뮬에서 나가면 입구까지 걸어가 사라짐(보는 
   life.sync([], ls, 3, 0);
   assert.equal(life.get("u2"), undefined, "2층 갈매미는 바로 사라짐");
   const G = life.get("u1"); assert.ok(G && G.leaving, "1층 갈매미는 걸어 나감");
-  let t = 0; while (life.get("u1") && t < RL.LEAVE_MAX + 2) { life.step(DT); t += DT; if (Math.round(t / DT) % 30 === 0) life.sync([], ls, 3 + t, 0); }
+  let t = 0; while (life.get("u1") && t < RLIFE.LEAVE_MAX + 2) { life.step(DT); t += DT; if (Math.round(t / DT) % 30 === 0) life.sync([], ls, 3 + t, 0); }
   assert.equal(life.get("u1"), undefined, `${t.toFixed(1)}초 뒤에도 남음`);
-  const e = life.maps[0].entry; assert.ok(Math.hypot(G.x - e.px, G.z - e.pz) < 0.6 || t >= RL.LEAVE_MAX, `입구에서 사라짐 ${G.x},${G.z}`);
+  const e = life.maps[0].entry; assert.ok(Math.hypot(G.x - e.px, G.z - e.pz) < 0.6 || t >= RLIFE.LEAVE_MAX, `입구에서 사라짐 ${G.x},${G.z}`);
 });
 
 test("가구를 옮기면 지도를 다시: 걷던 갈매미는 새 가구 칸을 피함", () => {
