@@ -38,7 +38,7 @@ export class BuildingViews {
     const model = await buildingModel(def, { ramp: b.ramp, season: this.world.season });
     if (this.views.get(b.id) !== v) return;                                       // 불러오는 사이 철거됐으면 버림
     holder.add(model); v.model = model; v.baseY = model.scale.y;
-    if (def.field && def.prop) poolFor(this.scene).add(model);                      // 밭 틀(칸마다 같은 모델)은 묶어 그림
+    if ((def.field && def.prop) || def.asset?.startsWith("assets/deco/")) poolFor(this.scene).add(model);   // 밭 틀(칸마다 같은 모델)·Kenney 장식(종류마다 같은 모양·재질)은 묶어 그림
     if (def.id === "bench") {                                                       // 좌판 높이를 모델에서 직접 잼(앉을 때 엉덩이를 맞춤): 칸 가운데(앞쪽으로 0.12)에서 위→아래 광선
       holder.updateMatrixWorld(true); const o = new THREE.Vector3(0, 5, 0.2).applyMatrix4(holder.matrixWorld);
       const hit = new THREE.Raycaster(o, new THREE.Vector3(0, -1, 0)).intersectObject(model, true)[0]; if (hit) b.seatY = hit.point.y;
@@ -98,7 +98,7 @@ export class BuildingViews {
     if (p) { v.home ||= { pos: v.holder.position.clone(), rot: v.holder.rotation.y }; v.holder.position.set(p.x, p.y, p.z); v.holder.rotation.y = p.angle; if (v.ground) v.ground.visible = false; return; }
     if (!v.home) return; v.holder.position.copy(v.home.pos); v.holder.rotation.y = v.home.rot; v.home = null; if (v.ground) v.ground.visible = true;
   }
-  remove(id) { const v = this.views.get(id); if (!v) return; this.scene.remove(v.holder); if (v.ground) this.scene.remove(v.ground); v.badge.remove(); this.views.delete(id); }
+  remove(id) { const v = this.views.get(id); if (!v) return; this.scene.remove(v.holder); poolFor(this.scene).remove(v.holder); if (v.ground) this.scene.remove(v.ground); v.badge.remove(); this.views.delete(id); }   // 묶어 그리던 모델(밭 틀·Kenney 장식)은 바로 빼기(기다리면 4프레임쯤 남아 보임)
   setHighlight(id) {                                                              // 철거 도구가 가리키는 건물을 붉게
     for (const [bid, v] of this.views) v.holder.traverse(o => { if (o.isMesh) {
       if (!o.userData.baseMat) o.userData.baseMat = o.material;
