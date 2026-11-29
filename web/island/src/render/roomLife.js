@@ -184,6 +184,8 @@ export function rlWaypoints(m, x0, z0, cells, px, pz, avoid = null) {
   if (!pts.length || Math.hypot(pts[pts.length - 2] - px, pts[pts.length - 1] - pz) > 0.01) pts.push(px, pz);
   return pts;
 }
+/** 앉은 갈매미(o)의 등 뒤쪽 점인가: 앉은 갈매미는 돌아보지 못하니 그쪽에선 말을 걸지 않음(뒤통수에 대고 수다 떠는 것처럼 보였음) */
+const behindSeat = (o, x, z) => { const s = o.seat; if (!s) return false; const dx = x - s.x, dz = z - s.z; return Math.sin(s.yaw) * dx + Math.cos(s.yaw) * dz < -0.1 * Math.hypot(dx, dz); };
 /** 시뮬 말풍선이 지금 보이는 것과 맞나: 책 읽기 말(📖, 📚)은 책장 앞에 있을 때만(쓰는 가구가 책장이어도 창가에 있으면 숨김) */
 export const bubbleFits = (text, G) => !(G && /^(📖|📚)/.test(text || "") && G.act !== "read");
 
@@ -324,7 +326,7 @@ export class RoomLife {
   freeFloor(G, near, reach = 1.6) {
     const m = this.maps[G.li], out = [], px = near ? (near.seat ? near.seat.x : near.x) : G.x, pz = near ? (near.seat ? near.seat.z : near.z) : G.z;
     for (let z = 0; z < m.d; z++) for (let x = 0; x < m.w; x++) {
-      if (!okCell(m, x, z) || m.keep[z * m.w + x] || this.claimed(G, x, z)) continue;
+      if (!okCell(m, x, z) || m.keep[z * m.w + x] || this.claimed(G, x, z) || (near && behindSeat(near, x + 0.5, z + 0.5))) continue;
       const dd = Math.max(Math.abs(x + 0.5 - px), Math.abs(z + 0.5 - pz));
       if (near ? dd > reach : (dd < 0.9 || dd > 3.2)) continue; out.push([x, z]);
     }
@@ -503,7 +505,7 @@ export class RoomLife {
     G.act = "chat"; G.t = this.dur(G, RL_DUR.chat); this.anim(G, "Idle", 1); this.labelFor(G);
     if (mate) mate.chatBy = null;
     G.chatWith = null;
-    if (!mate || mate.gone || mate.leaving || mate.mode !== "stop" || mate.li !== G.li || Math.hypot((mate.seat ? mate.seat.x : mate.x) - G.x, (mate.seat ? mate.seat.z : mate.z) - G.z) > 2.2) return;   // 그사이 상대가 떠났거나 걷는 중이면 혼자 쉼
+    if (!mate || mate.gone || mate.leaving || mate.mode !== "stop" || mate.li !== G.li || behindSeat(mate, G.x, G.z) || Math.hypot((mate.seat ? mate.seat.x : mate.x) - G.x, (mate.seat ? mate.seat.z : mate.z) - G.z) > 2.2) return;   // 그사이 상대가 떠났거나 걷는 중이면 혼자 쉼
     const line = RL_CHAT[Math.floor(G.rnd() * RL_CHAT.length)]; G.partner = mate; G.chatWith = mate; G.chatLine = line; this.speak(G, line[0], 2.4, true); G.replyT = 2.2;   // 대답은 첫 말이 거의 사라질 때(예전 1.4초: 가까이 선 둘의 말풍선이 1초 동안 겹쳐 읽기 어려웠음)
     G.yawGoal = yawTo(mate.x - G.x, mate.z - G.z); if (!mate.seat) mate.yawGoal = yawTo(G.x - mate.x, G.z - mate.z);
     G.chatCD = between(G.rnd, RLIFE.CHAT_CD); mate.chatCD = Math.max(mate.chatCD, G.chatCD); mate.t = Math.max(mate.t, G.t + 0.4);   // 상대도 수다가 끝날 때까지 그 자리에(예전 3초: 상대가 먼저 걸어가 혼자 수다 떨었음)

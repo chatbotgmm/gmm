@@ -226,3 +226,15 @@ test("방을 열 때 이미 쓰는 가구에 있던 갈매미: 멈춤이 끝나�
   }
   assert.equal(again, 0, `바로 같은 자리로 돌아감 ${again}/60`);
 });
+
+test("수다: 앉은 상대에게는 등 뒤가 아니라 앞이나 옆에서 말을 걺(앉은 갈매미는 돌아보지 못함)", () => {
+  let seated = 0, back = 0;
+  for (let s = 0; s < 8; s++) {
+    const b = house("cottage", ["table", "chair", "sofa", "bookshelf", "plant"]), ls = F.levels(b), life = new RoomLife(), seen = new Set();
+    const us = [unit("a" + s, { useFurni: ls[0].furniture.find(o => o.id === "chair") }), unit("b" + s, { useFurni: ls[0].furniture.find(o => o.id === "sofa") })];
+    run(life, us, ls, 300, l => { for (const G of l.list) if (G.chatWith?.seat && G.act === "chat" && G.sayT > 2.3 && !seen.has(G.id + G.saySeq)) { seen.add(G.id + G.saySeq); seated++;
+      const st = G.chatWith.seat, dx = G.x - st.x, dz = G.z - st.z; if (Math.sin(st.yaw) * dx + Math.cos(st.yaw) * dz < -0.1 * Math.hypot(dx, dz)) back++; } }, { time: 50 + s });
+  }
+  assert.ok(seated >= 5, `앉은 상대와 수다 ${seated}번`);
+  assert.equal(back, 0, `등 뒤에서 ${back}번`);
+});
