@@ -1,9 +1,9 @@
-// 처음 안내: 첫 세션 3단계 말풍선(둘러보기 → 갈매미 누르기 → 집 한 채 짓기)과, 앱·상호작용을 처음 만날 때 한 번 뜨는 짧은 안내.
+// 처음 안내: 첫 세션 3단계 말풍선(둘러보기 → 갈매미 누르기 → 집 한 채 짓기 · 건축가가 없으면 먼저 소환)과, 앱·상호작용을 처음 만날 때 한 번 뜨는 짧은 안내.
 // 첫 밤 안내도 같은 말풍선: 기기 시계로 처음 밤이 됐을 때 목수가 있고 풍차가 없으면 한 번(🔨 풍차 놓기 지름길 — night, 알림 줄이 아님).
 // 화면을 막지 않는 말풍선(버튼만 눌림)이고 저절로 닫히지 않음(「처음이에요」·「처음 안내 끝」은 몇 초 뒤 한 줄로 접히고 건설·방 화면에선 숨음 — coachRules.js). 상태는 이 기기에만(galmaemiman-hints) — 섬 저장과는 따로.
 // 매 프레임 돌지 않음: 안내가 떠 있거나 기다릴 때만 0.4초마다 살핌(글자·자리는 바뀔 때만 고침).
 import { BUILDINGS } from "../data/catalog.js";
-import { pickMoment, momentFolded, nightTipFits, coachTopic, coachDodge } from "./coachRules.js";
+import { pickMoment, momentFolded, nightTipFits, coachTopic, coachDodge, builderFirst } from "./coachRules.js";
 
 const COACH_KEY = "galmaemiman-hints";
 /** 앱 페이지를 처음 열 때 위에 붙는 안내(2문장 이내, 도움말·화면에 있던 말을 줄여 씀) */
@@ -131,6 +131,8 @@ export class CoachMarks {
     const h = this.hud, tools = h.tools, touch = document.documentElement.dataset.input === "touch";
     if (this.step === 1) return { kind: "step", stepNo: 1, text: touch ? "👆 화면을 한 손가락으로 끌어 마을을 둘러봐요. 두 손가락으로 벌리면 가까이 봐요." : "🖱 화면을 끌어 마을을 둘러봐요. 휠로 가까이 보고, WASD로도 옮겨요." };
     if (this.step === 2) return { kind: "step", stepNo: 2, text: h.world?.units?.length ? "🐦 갈매미를 눌러 봐요. 따라가며 무얼 하는지 볼 수 있어요." : "🐦 아직 갈매미가 없어요. 📱 → 🥚 소환으로 불러서 눌러 봐요." };
+    // 첫 갈매미는 목수라 집을 지을 건축가가 아직 없으면 소환부터(구제 규칙으로 집이 없어도 옴 · coachRules.js builderFirst). 건축가가 오면 아래 짓기 안내로
+    if (builderFirst(h.world)) return { kind: "step", stepNo: 3, text: "🔨 집은 건축가가 지어요. 📱 → 🥚 소환으로 한 마리 더 불러요." };
     if (tools.mode === "view") return { kind: "step", stepNo: 3, text: "🔨 이제 집을 한 채 지어 봐요. 「🔨 건설」을 눌러요.", target: "#editBtn" };
     if (tools.mode !== "build") return { kind: "step", stepNo: 3, text: "🏠 「짓기」를 골라요.", target: '#tools [data-mode="build"]' };
     if (tools.plan) return { kind: "step", stepNo: 3, text: "🔨 「건설」을 누르면 갈매미들이 지어요.", target: "#cfBuild" };

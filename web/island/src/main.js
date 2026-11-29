@@ -388,7 +388,7 @@ function welcomeBack(w) {
 }
 /** 💛 오늘의 첫 인사(World.greetToday): 실제 날짜마다 한 번, 갈매미가 은행 문 앞으로 와서 작은 물건을 줌. 보상 띠(rewardFx greet)가 알림을 맡음 */
 function greetSoon() { const w = world, hi = ready && w.doorHello?.(); setTimeout(() => { if (ready && world === w) { w.greetToday(dailyKey(new Date())); w.doorGull = null; } }, hi ? 3500 : 600); }   // 기다리던 갈매미가 먼저 한마디(doorHello) → 첫 인사
-const firstLoad = mount(savedWorld || World.create(7, Math.random, { wild: true }));   // 넓은 섬: 자연 + 공식은행 + 다 지은 작은 집 한 채(갈매미 0) → 🥚 소환으로 첫 갈매미(집 한 채에 한 마리)
+const firstLoad = mount(savedWorld || World.create(7, Math.random, { wild: true }));   // 넓은 섬: 자연 + 공식은행 + 다 지은 작은 집 한 채(갈매미 0) → 🥚 소환으로 첫 갈매미 목수(집 한 채) → 건축가는 구제 규칙으로 집이 없어도 둘째로(population.js)
 const backLetter = savedWorld ? welcomeBack(world) : null;                        // 다 불러온 뒤에 보여 줌
 setInterval(() => { if (ready && !document.hidden) saveNow(); }, 60000);
 addEventListener("visibilitychange", () => { if (document.hidden && ready) saveNow(); });
@@ -529,7 +529,7 @@ Promise.all([assetsLoad, charPool.ready]).then(() => {
   if (oldMap) hud.status("🗺 지도가 넓어져서 새 섬으로 시작했어요. 예전 섬은 이 지도와 맞지 않아요", { queue: true, full: true });
   else if (resumed) hud.status(`💾 지난 섬에서 이어서 해요. 갈매미 ${world.units.length}마리가 기다렸어요`, { queue: true, full: true });
   else if (!world.units.length) hud.status("🥚 아직 갈매미가 없어요. 📱 소환으로 불러 주세요", { queue: true, full: true });
-  else if (world.wild) hud.status(`🏦 은행 앞에 첫 갈매미 ${josa(world.units[0].name, "이", "가")} 왔어요. 아래 🔨 건설에서 집을 지어 주세요`, { queue: true, full: true });
+  else if (world.wild) hud.status(`🏦 은행 앞에 첫 갈매미 ${josa(world.units[0].name, "이", "가")} 왔어요. ${world.units.some(u => u.job === "builder") ? "아래 🔨 건설에서 집을 지어 주세요" : "집은 🔨 건축가가 지어요. 🥚 소환으로 불러 주세요"}`, { queue: true, full: true });   // 첫 갈매미는 목수(population.js): 건축가가 없으면 소환부터
   if (world.renamed?.length) hud.status(`🏷 갈매미들이 이름을 갖게 됐어요. ${world.renamed.map(r => `${josa(r.form, "은", "는")} ${r.to}`).join(", ")}. 카드에서 이름을 누르면 바꿀 수 있어요`, { kind: "good", queue: true, full: true });
   if (loadProgress.failed) hud.status(`모델 ${loadProgress.failed}개를 못 불러와 임시 모양으로 보여요`, { kind: "warn", queue: true, full: true });
   else if (loadProgress.done < loadProgress.total) hud.status("아직 그림을 받고 있어요. 받는 대로 바뀌어요", { queue: true, full: true });

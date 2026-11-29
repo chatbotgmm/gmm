@@ -19,6 +19,14 @@ export function nightTipFits(w, isPower) {
   return true;
 }
 
+/** 처음 안내 3단계(집 한 채 짓기) 앞에서 건축가부터 불러야 하나: 첫 갈매미는 목수(population.js, 사용자 결정 「첫 갈매미는 목수」)라
+ *  집을 지을 건축가가 아직 없음 → 「짓기」를 가리키면 집 카드가 잠겨 있어 막힘. 건축가는 빈 집이 없어도 구제 규칙으로 부를 수 있으니(summonInfo().can) 소환을 먼저 가리킴.
+ *  부를 수 없으면(상한 등) false: 예전처럼 짓기 안내(건설 화면이 까닭을 알려 줌) */
+export function builderFirst(w) {
+  if (!w?.units?.length || w.units.some(u => u.job === "builder")) return false;
+  return !!w.summonInfo?.().can;
+}
+
 /** 대기열에서 지금 보일 안내(보일 수 없는 것은 건너뜀 — 앞의 선물 안내 때문에 방 안내가 막히지 않게). 없으면 null */
 export function pickMoment(queue, ctx) { return queue.find(k => momentShowable(k, ctx)) ?? null; }
 
