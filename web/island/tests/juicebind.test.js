@@ -11,11 +11,12 @@ import { juBind, JuQueue, JU_EVENTS } from "../src/ui/juiceRules.js";
 const spotFor = (w, d) => { const c = w.center;
   for (let r = 4; r < 40; r++) for (let k = 0; k < 64; k++) { const a = k / 64 * 6.28, x = Math.floor(c.x + 6 + Math.cos(a) * r), z = Math.floor(c.z + 9 + Math.sin(a) * r); if (checkPlacement(w.grid, BUILDINGS[d], x, z, 0, w.units).ok) return [x, z]; }
   return null; };
-/** 같은 이야기: 소환 → 집 짓기(설계비) → 나무 베기 → 다 짓기 → 또 소환 → 오래 돌리기 */
+/** 같은 이야기: 소환 둘(목수·건축가) → 집 짓기(설계비) → 나무 베기 → 다 짓기 → 또 소환 → 오래 돌리기 */
 function play(w, steps = 2000) {
   w.realNow = () => 1_700_000_000_000; w.setDay("2026-11-28");
   for (let i = 0; i < steps; i++) {
     if (i === 10) w.summon();
+    if (i === 11) w.summon();   // 첫 갈매미는 목수, 둘째가 집을 짓는 건축가(구제 규칙, population.js)
     if (i === 120) { const s = spotFor(w, "house"); if (s) w.placeBuilding("house", s[0], s[1], 0); }
     if (i === 400) { const u = w.units[0], t = w.trees?.find(t => t.alive !== false); if (u && t) for (let k = 0; k < 3; k++) w.hitTree(t, u); }
     if (i === 700) w.finishAll();
@@ -58,7 +59,7 @@ test("⏩ ×3 흉내: 한 프레임에 사건이 쏟아져도 큐는 고정 크�
 test("철거 사건: 칸 가운데·큰 변만 큐에(뷰·건물 참조 없음) · 손으로 부른 망치질도 쌓기만", () => {
   const w = World.create(7, seededRandom(4), { wild: true }), q = new JuQueue(8), got = [];
   juBind(w, (k, id, x, z, s, h) => { got.push([k, id, x, z, s]); q.push(k, id, x, z, 0, s, h); });
-  w.summon(); const sp = spotFor(w, "house"); assert.ok(sp, "자리"); const r = w.placeBuilding("house", sp[0], sp[1], 0); assert.ok(r.ok, r.reason);   // 건축 갈매미가 있어야 지음
+  w.summon(); w.summon(); const sp = spotFor(w, "house"); assert.ok(sp, "자리"); const r = w.placeBuilding("house", sp[0], sp[1], 0); assert.ok(r.ok, r.reason);   // 건축 갈매미가 있어야 지음
   const b = r.building, fp = BUILDINGS.house.footprint;
   w.removeBuilding(b.id);
   const rm = got.find(g => g[0] === "buildingRemoved"); assert.ok(rm, "철거 사건");
