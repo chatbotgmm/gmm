@@ -10,6 +10,7 @@
 //    예전엔 농부·낚시꾼이 다 지은 밭·낚시터가 있어야만 와서 셋째·넷째가 늘 나무꾼·광부였고, 밭을 지은 뒤에도 빈 집이 생겨 다음 소환이 될 때까지 음식 0.
 //    농부가 있고 밭이 없으면 「밭」 소원(wishes.js)이 생길 수 있어 플레이어가 밭을 짓게 이끎. 이 규칙은 셋째 자리만이 아니라 언제든(예전 저장·손님이 주민이 될 때도) 먹을 것을 만드는 갈매미가 없으면 걸림.
 //  · 공식은행이 없는 예전 섬(경제 없음): 집 수와 상관없이 UNGATED_CAP(9)마리까지.
+//  · 상한(cap)은 소환의 상한. 반한 손님이 주민이 될 때만 별 조건에 주민 손님이 모자라면 상한 + 2까지 넘을 수 있음(guests.js SETTLE_OVER_CAP · settleCheck).
 import { BUILDINGS } from "../data/catalog.js";
 import { homeCap } from "./homes.js";
 import { formOf } from "./evolve.js";

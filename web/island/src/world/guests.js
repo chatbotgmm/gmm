@@ -18,7 +18,7 @@ import { formOf, BASE_FORM, FORMS, RARE_FORMS } from "./evolve.js";
 import * as P from "./population.js";
 import { allFurniture } from "./furniture.js";
 import { storyLampLit } from "./story.js";
-import { plazaCount, decoClusters, decoCount, PLAZA_DECO, knownForms, ISLAND_DEFAULT } from "./fame.js";
+import { plazaCount, decoClusters, decoCount, PLAZA_DECO, knownForms, ISLAND_DEFAULT, STARS } from "./fame.js";
 import { FIRST_SLOT, MAX_GUESTS, shiftKey, validKey } from "./boats.js";
 
 export const GUEST_FEE = 4;                 // 묵는 손님 하룻밤 숙박비(🪙): 주민 숙박비(2)보다 조금 비쌈. 섬 밖 돈이라 금고만 채움
@@ -303,15 +303,26 @@ export const guestHomeText = g => GUEST_TEXT.homeOf.replace("{home}", g.home || 
 // ---- 주민 되기(반했어요 → 「여기 살고 싶대요」 → [좋아요]는 World.guestSettle)
 /** 「오늘」 열쇠: 실제 기기 날짜(배 시계). 시계가 없으면(시험) 마을 날 */
 export const settleDayKey = w => (validKey(w.boatClock?.key) ? w.boatClock.key : `v${Math.floor(Math.max(0, w.time || 0) / 600) + 1}`);
+/** 손님이 주민이 될 때만 갈매미 상한(summonInfo().cap: 화질 상한 maxGulls · 예전 섬 9)을 이만큼까지 넘을 수 있음(사용자 결정 「정착만 상한 넘기」: 기본 20 → 22, 낮은 화질 14 → 16).
+ *  까닭: 상한에 닿은 섬은 반한 손님이 「꽉 찼어요」로만 남아 ★4 조건(손님이 주민으로 2명)을 영영 못 채웠음. 그래서 별 조건에 주민이 된 손님이 아직 모자랄 때만(settleWanted) 넘김.
+ *  🥚 소환은 그대로 상한까지(summonInfoFor는 모름 → 넘긴 섬은 room 0이라 소환이 막힘) */
+export const SETTLE_OVER_CAP = 2;
+/** 아직 못 딴 별의 조건에 「손님이 주민으로」(settled)가 남았나: 그 조건이 있는 별을 다 땄거나 수를 채웠으면 false */
+export function settleWanted(w) {
+  const have = w.fame?.settled || 0, got = w.fame?.stars || 0;
+  return STARS.some(s => s.n > got && s.reqs.some(r => r.kind === "settled" && have < r.need));
+}
 /** 주민이 될 수 있나: { ok, why } · why = gone(떠남·배 안) | notYet(아직 안 반함) | today(오늘 이미 한 명) | full(갈매미 상한) | giant(빈 자이언트의 집 없음) | room(보통 집 자리 없음)
- *  보통 집 자리 = 집 자리 − 보통 갈매미 수(묵던 침대도 그 자리라 그대로 셈 · 소환과 같은 셈) */
+ *  보통 집 자리 = 집 자리 − 보통 갈매미 수(묵던 침대도 그 자리라 그대로 셈 · 소환과 같은 셈)
+ *  상한: 별 조건에 주민이 된 손님이 모자라면 상한 + SETTLE_OVER_CAP마리까지(집 자리는 그대로 있어야 함) */
 export function settleCheck(w, g) {
   if (!g || !w.guests.includes(g) || g.state === "boat" || g.onBoat) return { ok: false, why: "gone" };
   if (!g.delight) return { ok: false, why: "notYet" };
   if (w.fame?.settleDay === settleDayKey(w)) return { ok: false, why: "today" };
-  const info = w.summonInfo(); if (!(info.left > 0)) return { ok: false, why: "full" };
+  const info = w.summonInfo(), over = !(info.left > 0) && settleWanted(w) && w.units.length < info.cap + SETTLE_OVER_CAP;
+  if (!(info.left > 0) && !over) return { ok: false, why: "full" };
   if (P.SPECIAL_HOME[g.form]) { if (!guDone(w).some(b => b.defId === P.SPECIAL_HOME[g.form] && !b.owner)) return { ok: false, why: "giant" }; }
-  else if (info.gated ? !(info.free > 0) : !(info.count > 0)) return { ok: false, why: "room" };
+  else if (info.gated ? !(info.free > 0) : !(info.count > 0 || over)) return { ok: false, why: "room" };   // 예전 섬(집 수 규칙 없음)은 count = 상한까지 남은 수라 넘길 때는 상한만 봄
   return { ok: true, why: "" };
 }
 
