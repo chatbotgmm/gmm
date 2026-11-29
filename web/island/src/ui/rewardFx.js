@@ -54,7 +54,8 @@ export function rewardOf(ev, a, world) {
       if (it.rareOf) return { tier: "medium", rare: true, icon: itemIcon(it), title: got(nameOf(it)), line: `🌟 드문 반짝이! ${nameOf(ITEMS.find(i => i.id === it.rareOf))}의 귀한 모습`, to: "bag", snd: "glint", key: `sparkleRare:${it.id}`, ms: RF_RARE_MS };   // 🌟 드문 반짝이: 조금 더 큰 띠, 따로 보임
       return { tier: it.rarity && it.rarity !== "common" ? "big" : "medium", icon: itemIcon(it), title: got(nameOf(it)), line: "🎁 내 주머니에 쏙!", to: "bag", snd: "glint", key: `sparkle:${it.id}`, group: "sparkle", gift: { id: it.id, name: nameOf(it) } }; }
     case "greet": { const it = a.item, u = a.u; if (!it || !u) return null;   // 오늘의 첫 인사: 실제 날짜마다 한 번 갈매미가 문 앞으로 달려와 준 작은 물건
-      return { tier: "medium", icon: itemIcon(it), title: got(nameOf(it)), line: `💛 ${u.name}의 오늘의 첫 인사 · 🎁 내 주머니로`, to: "bag", snd: "glint", key: "greet" }; }
+      const n = a.meet?.length || 0;   // ☀ 아침 모임(World.morningMeet): 모인 수
+      return { tier: "medium", icon: itemIcon(it), title: got(nameOf(it)), line: n > 1 ? `💛 오늘의 첫 인사 ☀ 은행 앞에 ${n}마리가 모였어요` : `💛 ${u.name}의 오늘의 첫 인사 🎁 내 주머니로`, to: "bag", snd: "glint", key: "greet" }; }
     case "stampBuy": { const it = a.item; if (!it) return null;   // 도장 가게: 도장으로 바꾼 한정 가구·귀한 선물
       return { tier: "big", icon: itemIcon(it), title: got(it.name), line: it.furniture ? `🏪 도장 가게 한정 가구 · ${FURNI_LINE}` : "🏪 도장 가게 귀한 선물 · 🎁 내 주머니로", to: "bag", snd: "fanfare", key: `stamp:${it.id}` }; }
     case "medalGift": case "donateGift": { const it = a.item; if (!it) return null;   // 수족관 금메달·기증 기념 가구

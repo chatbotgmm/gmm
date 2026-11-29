@@ -17,6 +17,10 @@ import { sunPosition } from "./world/sun.js";
 import { PowerRange } from "./render/powerRange.js";
 import { NoPowerBadges } from "./render/noPower.js";
 import { SiteSpendFx } from "./render/spendFx.js";
+import { MintFx } from "./render/mintFx.js";
+import { mintPlan, mintFirstToday } from "./ui/mintMoment.js";
+import { bankTapOpens } from "./ui/bankApp.js";
+import { bankCalm } from "./ui/bankPhone.js";
 import { Toon } from "./render/toon.js";
 import { BuildingViews, UnitViews, ModuleViews, setGroundShade } from "./render/views.js";
 import { BoatViews } from "./render/boats.js";
@@ -138,6 +142,7 @@ const WEATHER_NOTE = { clear: "", cloudy: "", rain: "밭이 빨리 자라고 물
 
 const overlay = document.getElementById("overlay");
 const spendFx = new SiteSpendFx({ camera, overlay, getWorld: () => world, getViews: () => buildingViews });   // 건축에서 금고 돈이 나감: 공사장 위 🪙−n·설계비·품삯 밀림 + 칩에서 날아가는 🪙
+const mintFx = new MintFx({ camera, overlay, getViews: () => buildingViews });   // 🖨 찍을 때 은행이 보이면 지붕 빛 + 첫 찍기면 문으로 떨어지는 동전(카메라는 그대로)
 
 // ---------- 월드와 뷰(새 섬 / 불러오기 때 통째로 바꿈)
 let world, view, stream, waterWin, chunks, buildingViews, unitViews, lifeViews, gullTags, sparkleView, boatViews = null, pierDress = null, fireworks = null, dreams, dreamView, poke, fuss, fussMs = null, worldRoot, waterDirty = false, lastWater = 0;
@@ -272,7 +277,9 @@ function mount(w) {
   for (const ev of ["vaultLow", "vaultShort", "vaultOk"]) world.on(ev, () => hud?.bumpVault());   // 금고 얼마 안 남음·바닥·다시 참: 위쪽 금고 칩을 한 번 흔듦
   // 섬 꾸미기: 낸 값·돌려받은 값은 금고 칩 옆에 잠깐(−6 · +2) · 높이 도구가 땅↔물 경계에서 막히면 까닭을 상태 줄에(한 획에 칸마다 오므로 같은 글은 1.5초에 한 번)
   world.on("custom", e => hud?.customSpent(e));
-  world.on("monPrint", e => hud?.vaultSpent(e.n, { count: true }));   // 🖨 찍어내기: 금고 칩 옆 +n(초록) + 숫자가 늘어남
+  world.on("monPrint", e => { hud?.vaultSpent(e.n, { count: true });
+    const ph = document.getElementById("phone"), cover = ph && !ph.hidden ? ph.querySelector(".card")?.getBoundingClientRect() : null, at = document.body.classList.contains("inroom") ? null : mintFx.screenOf(world.bankB(), cover);
+    mintFx.play(at, mintPlan({ n: e.n, first: mintFirstToday(e), calm: bankCalm(), onScreen: !!at, sinceLast: mintFx.sinceLast() })); });   // 🖨 찍어내기: 금고 칩 옆 +n(초록) + 숫자가 늘어남
   // 건축에서 금고 돈이 나감: 설계비(놓는 순간)·공사 한 바퀴 품삯 → 금고 칩 −n(합침)·숫자 줄어듦·빨간 글 + 공사장 위 표시. 밀리면 공사장 위 「💸 품삯 밀림」. 주문 공사(갈매미 돈)는 이벤트가 없어 안 뜸
   world.on("fee", e => { hud?.vaultSpent(-e.fee, { count: true }); queueMicrotask(() => spendFx.push(e.b, "fee", e.fee)); });   // 설계비는 공사장 모습(buildingAdded)보다 먼저 옴 → 다 놓은 뒤에
   world.on("buildUndo", e => hud?.vaultSpent(e.refund));                          // 짓기 되돌리기: 돌려받은 설계비 +n(편의성 점검 8번)
@@ -477,6 +484,7 @@ unitControl.onTapGround = (c, e) => {
     const n = lighthouseNote(world.storyOff ? null : world.story, world, newsDay(world.time)); hud.status(n.text, { kind: "info", at: n.app ? { app: n.app } : null }); return;
   }
   if (hb && (world.modules.some(m => m.id === id && m.defId === "pier") || Math.hypot(c.x - hb.x, c.z - hb.z) <= 1.5)) { hud.guestCard(null); powerRange.tap(null); noPower.tap(null); return; }   // ⛵ 부두(지형지물 부두나 손님이 내리는 바닷가)를 누르면 부두 카드
+  if (bankTapOpens(b, world, tools.mode)) { hud.houseCard(null); powerRange.tap(null); noPower.tap(null); hud.bankUI.openFromBuilding(); return; }   // 🏦 다 지은 은행 → 갈매폰 은행 앱(bldKindOf는 그대로: 카드 갱신 길은 안 바뀜)
   hud.houseCard(b || null); powerRange.tap(b || null, tools.ray.ray, c); if (powerRange.sel) hud.moveBtnFor(powerRange.sel); noPower.tap(powerRange.sel ? null : b || null); };   // 풍차 카드에도 ↔ 옮기기
 const noPower = new NoPowerBadges({ camera, overlay, getWorld: () => world, getViews: () => buildingViews, card: document.getElementById("houseCard") });   // 전기 범위 밖 가로등·등불 건물 위 「전기 없음」 말풍선
 // 첫 탭 규칙(갈매미·땅보다 먼저): 💤 꿈방울을 누르면 터뜨려 잠꼬대 → ✨ 반짝이를 누르면 줍기. 아니면 unitControl이 하던 대로(갈매미 따라가기·땅 누르기)
@@ -695,7 +703,7 @@ hud.timeLabel = () => daylight.label(); hud.today = () => daylight.now();
 hud.weatherLabel = () => `${SEASONS[world.season]?.icon ?? ""} ${SEASONS[world.season]?.name ?? ""} · ${WEATHER[world.weather.kind].icon} ${WEATHER[world.weather.kind].name}${world.sky ? ` · ${SKY_EVENTS[world.sky.kind].icon} ${SKY_EVENTS[world.sky.kind].name}` : ""}`;
 hud.onWeatherInfo = () => hud.status(`${hud.weatherLabel()} · ${[SEASON_NOTE[world.season], WEATHER_NOTE[world.weather.kind]].filter(Boolean).join(" · ")} · ${tempNote(world.air, indoorTemp(world.air), world.units)}`);
 const SEASON_PICKS = [null, "spring", "summer", "autumn", "winter"];
-const seasonText = () => seasonPick ? SEASONS[seasonPick].name : `실제 날짜(${SEASONS[seasonOf(daylight.now())].name})`;
+const seasonText = () => seasonPick ? SEASONS[seasonPick].name : `${SEASONS[seasonOf(daylight.now())].name}, 실제 날짜대로`;
 hud.onSeasonMode = to => { seasonPick = to !== undefined && SEASON_PICKS.includes(to) ? to : SEASON_PICKS[(SEASON_PICKS.indexOf(seasonPick) + 1) % SEASON_PICKS.length]; world.setSeason(seasonNow()); return seasonText(); };
 hud.setSeasonLabel(seasonText());
 hud.settingNow = () => ({ season: seasonPick || "real", time: daylight.mode, mult: daylight.mult, toon: toon.style, edition: edition.edition, speed: edition.speed });   // 설정 고르기 칸의 ✓

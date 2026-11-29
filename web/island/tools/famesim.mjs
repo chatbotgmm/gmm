@@ -15,6 +15,10 @@
 //  · 사용: node tools/famesim.mjs [light|heavy|all] [날 수=45] [씨앗 수=3] [dt=0.5]   (씨앗마다 자식 프로세스 하나, 코어 수만큼 함께 · FAMESIM_PAR=n)
 //    출력: 씨앗마다 별에 닿은 날(첫날은 분) · 하루 평균 손님 · 손님당 평판 · 마지막 상태, 그리고 가운데 값(가장 빠른~가장 늦은) 표
 //    손잡이: FAME_NEED=2,20,90,180,300(문턱 바꿔 보기) · VERBOSE=1(날마다 한 줄) · FAME_TRACE=1,2(그날 일을 초 단위로)
+//  · 오늘의 첫 인사(World.greetToday): 게임처럼 접속을 열 때 바로 부름(게임은 편지를 닫은 뒤 0.6~3.5초). 실제 날짜 열쇠라 하루 첫 접속에만 됨.
+//    첫날 첫 접속은 게임(main.js 갓 만든 섬)처럼 greetDay를 오늘로 두어 다음 날부터. 시뮬엔 기기 시계가 없어 isNight·hour가 비어 있음 → 늘 낮 쪽(모임이 가장 큰 쪽)으로 잼
+//  · 동전 찍기(World.print 100): 금고가 바닥(vaultState "empty")일 때만. 가볍게는 접속을 열 때와 접속 한가운데 두 번만 봄, 열심히는 20초 습관마다 봄
+//    (하루 찍기 한도 · 중앙은행이 꺼진 섬은 World.print가 0을 돌려줌). 셈: stat.greet 인사 수 · stat.meet 모인 갈매미 수 합 · stat.printed 찍은 동전 합
 import { World } from "../src/world/World.js";
 import { seededRandom } from "../src/util.js";
 import * as BT from "../src/world/boats.js";
@@ -29,9 +33,9 @@ import { PET_COOL_MS, bondStage, giftables, giftTier } from "../src/world/bond.j
 
 export const PROFILES = {
   // 가볍게: 하루 한 번 저녁 7시에 15분 · 손님 바람·소원은 1분쯤 뒤에, 열에 일곱만 · 반짝이는 반쯤 · 쓰다듬기 한 번(접속마다 3마리) · 선물 하나 · 이틀에 새 건물 하나
-  light: { sessions: [[19, 900]], react: 60, done: 0.7, spark: 0.5, pets: 1, kindEvery: 2, houseEvery: 1, builds: 4, petGulls: 3, gifts: 1, blind: 0.5 },
+  light: { sessions: [[19, 900]], react: 60, done: 0.7, spark: 0.5, pets: 1, kindEvery: 2, houseEvery: 1, builds: 4, petGulls: 3, gifts: 1, blind: 0.5, printEvery: "open" },
   // 열심히: 아침 8시 40분 25분(9시 배를 봄) + 저녁 8시 10분 · 25초 뒤에, 거의 다 · 반짝이 다 · 쓰다듬기 두 번(접속마다 6마리) · 선물 둘 · 날마다 새 건물
-  heavy: { sessions: [[8.67, 1500], [20, 600]], react: 25, done: 0.95, spark: 1, pets: 2, kindEvery: 1, houseEvery: 0.5, builds: 7, petGulls: 6, gifts: 2, blind: 0.3 },
+  heavy: { sessions: [[8.67, 1500], [20, 600]], react: 25, done: 0.95, spark: 1, pets: 2, kindEvery: 1, houseEvery: 0.5, builds: 7, petGulls: 6, gifts: 2, blind: 0.3, printEvery: "habit" },
 };
 const KIND_PLAN = ["market", "field", "dock", "storehouse", "cafe", "clinic", "windmill", "fountain", "post", "shop", "aquarium", "hospital", "stairs", "bench", "streetlamp", "cottage", "manor"];
 const DECO = ["flowerbed", "bench", "flowerbed", "streetlamp"];
@@ -70,8 +74,9 @@ const dateOf = key => { const [y, m, d] = key.split("-").map(Number); return new
 export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null) {
   const P = PROFILES[profileName], prng = seededRandom(seed * 977 + 13);
   let w = World.create(seed * 131, seededRandom(seed), { wild: true }); fill(w);
-  const at = {}, rows = [], stat = { arrive: 0, leave: 0, guestRep: 0, settle: 0, mail: 0 }, bond = { h2: null, h3: null, s1: null, s2: null, lamp: null, gift: [0, 0, 0] };
+  const at = {}, rows = [], stat = { arrive: 0, leave: 0, guestRep: 0, settle: 0, mail: 0, greet: 0, meet: 0, printed: 0 }, bond = { h2: null, h3: null, s1: null, s2: null, lamp: null, gift: [0, 0, 0] };
   const petAt = new Map(), tried = new Map();                                    // 시뮬이 기억하는 것(규칙과 상관없음): 마지막으로 쓰다듬은 시뮬 시각 · 건네 본 갈래의 반응
+  const mint = () => { if (w.vaultState?.() === "empty") stat.printed += w.print?.(100) || 0; };   // 금고가 바닥이면 100 찍기
   let day = 0, sessT = 0, totalOpen = 0, plazaN = 0, decoN = 0, festDone = {}, clockMs = dateOf(START).getTime() - 12 * 3600e3; const kindFail = new Set();
   const hook = ww => {
     ww.realNow = () => clockMs;                                                   // 쓰다듬기 쉬는 시간(실제 90초)은 시뮬 시계로: 기기 시계면 하루 접속이 몇 초에 끝나 첫 번째 말고는 늘 「쉬는 중」
@@ -125,7 +130,9 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
         w.boatClock = { key, hour }; w.festKey = festivalKey(date); w.setSeason?.(seasonOf(date)); w.setDay?.(key);
         if (w.applyAway(gapH * 3600e3)) { w.awayLeft = []; w.stepBoats(0, { away: true }); w.awayLeft = null; if (GU.takeMail(w.fame, key)) stat.mail++; }
         else w.stepBoats(0);
-      } else { w.boatClock = { key, hour }; w.festKey = festivalKey(date); w.setSeason?.(seasonOf(date)); w.setDay?.(key); w.boatHold = true; w.summon(); }
+      } else { w.boatClock = { key, hour }; w.festKey = festivalKey(date); w.setSeason?.(seasonOf(date)); w.setDay?.(key); w.boatHold = true; w.summon(); w.greetDay = key; }
+      const gr = w.greetToday?.(key); if (gr) { stat.greet++; stat.meet += gr.meet?.length || 1; }   // 오늘의 첫 인사(모임이면 모인 수, 예전 코드면 1)
+      mint();
       let goal = null, goalT = 0, didKind = false, didHouse = 0, festWait = 0, gave = false; BUDGET = P.builds; fill(w); kindFail.clear(); petList = petPick();
       for (sessT = 0; sessT < secs; sessT += dt) {
         w.boatClock = { key, hour: hour + sessT / 3600 }; clockMs = date.getTime() + ((hour - 12) * 3600 + sessT) * 1000;   // dateOf = 그날 낮 12시
@@ -144,6 +151,7 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
           const s = w.story; if (s && ST.storyStarted(s) && !s.ended) { const c = ST.restoreCheck(s, w, s.chapter); if (c.ok) w.storyRestore(s.chapter);
             else if (c.rows.some(r => r.icon === "🧩" && r.ok) && c.rows.some(r => r.icon === "💡" && !r.ok) && want(`cave:${s.chapter}`, sessT)) { handled(`cave:${s.chapter}`); const f = w.landmarkFront("cave"); if (f) for (let i = 0; i < 2; i++) placeNear(w, "streetlamp", f.x, f.z, 1, 4); } }   // 동굴 밝히기: 입구 둘레 가로등
           for (const g of [...w.guests]) if (g.delight && GU.settleCheck(w, g).ok && want(`settle:${g.gid}`, sessT)) { handled(`settle:${g.gid}`); w.guestSettle(g.gid); }
+          if (P.printEvery === "habit") mint();
           const info = w.summonInfo(); if (info.can && (info.free > 1 || w.units.length < 3)) w.summon();
           // 축제: 철이면 축제 장식을 모아 엶
           const fk = w.festKey; if (festivalOf(fk) && !w.festivals?.[fk] && !w.festival && (w.rank || 0) >= 1 && !festDone[fk] && want(`fest:${fk}`, sessT)) {
@@ -177,6 +185,7 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
             if (!ok) pend.set(gk, sessT + 30);                                     // 못 놓았으면(이번 접속 몫을 다 씀 · 금고) 30초 뒤 다시: 진짜 플레이어도 목표 줄을 다시 봄
           }
         }
+        if (P.printEvery === "open" && Math.abs(sessT - secs / 2) < dt / 2) mint();
         if (Math.abs(sessT - secs / 2) < dt / 2 && didHouse < 1 / P.houseEvery && w.summonInfo().free <= 0) { house(); didHouse++; }   // 하루 집 하나쯤(손님 침대가 늘어남)
       }
       totalOpen += secs;
