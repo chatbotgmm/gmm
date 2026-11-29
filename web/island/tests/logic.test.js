@@ -1790,4 +1790,8 @@ test("걷기: 큰 걸음(famesim dt 0.5 → 0.45칸)이 건물 모서리를 대�
   let n = 0; while (u.path && u.pathIndex < u.path.length && n++ < 40) _followPathForTest(u, 0.5, w, rnd);
   assert.ok(n < 40, `20초 동안 못 감: ${u.x.toFixed(3)},${u.z.toFixed(3)}`);
   assert.ok(Math.hypot(u.x - 107.5, u.z - 94.5) < 1e-6, "목적지 칸 가운데에 닿음");
+  // 게임 걸음(dt 상한 0.05초, main.js): 같은 자리에서 그대로 닿음(작은 걸음은 옆 칸을 밟고 지나가 이 고침과 상관없이 예전과 같음: 3b22013도 5.35초)
+  const v = createUnitAIState("u2", "몰랑", 112.5, 88.5); assert.ok(_startPathForTest(v, w, 107, 94)); v.x = 112.2879999503835; v.z = 88.7544000595398;
+  let m = 0; while (v.path && v.pathIndex < v.path.length && m++ < 400) _followPathForTest(v, 0.05, w, rnd);
+  assert.equal(m, 107, "0.05초 107걸음(5.35초)에 닿음"); assert.ok(Math.hypot(v.x - 107.5, v.z - 94.5) < 1e-6);
 });
