@@ -37,6 +37,9 @@ test("놓을 때: 닫기 25% 또는 빠르게, 뒤로 30% 또는 빠르게 40px,
 test("놓을 때 속도: 최근 100 ms 창, 몰려 온 이벤트(1 ms)도 16 ms로 봄", () => {
   assert.deepEqual(G.velocityOf([[0, 0, 0], [100, 50, 100]], 100), { vx: 0.5, vy: 1 });
   const v = G.velocityOf([[0, 0, 0], [300, 0, 30], [301, 0, 31]], 301); assert.ok(v.vy <= 1 / 16 + 1e-9, `몰린 이벤트 ${v.vy}`);
+  assert.deepEqual(G.velocityOf([[0, 0, 0], [40, 0, 60]], 340), { vx: 0, vy: 0 }, "빠르게 끌다 멈춘 뒤 놓으면 속도 0");
+  assert.equal(G.releaseDoes("close", { dy: 60, ...G.velocityOf([[0, 0, 0], [40, 0, 60]], 340) }, { w: 374, h: 800 }), false, "튕기다 멈추고 놓으면 닫지 않음");
+  assert.match(readFileSync(new URL("../src/ui/phoneShell.js", import.meta.url), "utf8"), /Object\.assign\(was, velocityOf\(was\.hist, performance\.now\(\)\)\)/, "놓을 때 속도를 다시 잼");
   assert.deepEqual(G.velocityOf([[0, 0, 0]], 10), { vx: 0, vy: 0 }); assert.deepEqual(G.velocityOf(null, 0), { vx: 0, vy: 0 });
 });
 

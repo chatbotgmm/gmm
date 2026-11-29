@@ -149,6 +149,7 @@ export class PhoneShell {
     const end = e => {
       if (!d || e.pointerId !== d.id) return; const was = d; d = null; if (!was.kind) return;
       this.dragged = true; setTimeout(() => { this.dragged = false; }, 0);
+      Object.assign(was, velocityOf(was.hist, performance.now()));   // 놓는 순간의 속도: 빠르게 끌다 멈추고 놓으면 「빠름」이 아님(실제 폰처럼)
       const r = card.getBoundingClientRect(), does = e.type === "pointerup" && releaseDoes(was.kind, was, { w: card.clientWidth || r.width, h: r.height });
       const tgt = was.kind === "close" ? card : sb, moved = !!tgt.style.transform;
       if (was.kind === "close" && does) { tgt.style.transition = ""; this.hud.closePhone(); return; }   // 닫힘: 끈 자리에서 투명도로 사라짐(onClose가 나중에 자리를 되돌림)
