@@ -206,7 +206,7 @@ export class World {
     }
   }
   /** empty: 갈매미 없이 시작. wild: 넓은 섬(자연만 + 가운데 공식은행 + 다 지은 작은 집 한 채, 갈매미 없음 → 첫 갈매미는 🥚 소환으로. 게임 화면).
-   *  firstGull: 넓은 섬에 기본 갈매미를 미리 불러 둠(시험 받침). 시험은 기본값(예전 섬, 8마리 모두). */
+   *  firstGull: 넓은 섬에 기본 갈매미를 미리 불러 둠(시험 받침 · 소환이 아니라 addUnitByName이라 직업은 모습 표대로 건축가. 플레이어가 부르는 첫 갈매미는 목수, population.js). 시험은 기본값(예전 섬, 8마리 모두). */
   static create(seed = 7, rnd = Math.random, { empty = false, wild = false, firstGull = false } = {}) {
     const g = wild ? generateWildIsland(seed) : generateIsland(seed), grid = wild ? ChunkGrid.fromStart(seed, g.grid) : g.grid;   // 넓은 섬 = 끝없는 시뮬 격자(시작 섬 192칸은 고정 청크), 옛 64칸 섬은 그대로 Grid
     const w = new World(grid, g.modules, rnd, g);

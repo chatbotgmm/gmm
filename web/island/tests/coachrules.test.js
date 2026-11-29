@@ -33,8 +33,9 @@ test("첫 밤 안내: 목수가 있고 풍차가 하나도 없을 때만(짓는 
   const isPower = id => !!BUILDINGS[id]?.power, w = World.create(7, seededRandom(3), { wild: true });
   const near = (defId, hits) => { const c = w.center; for (let r = 3; r < 40; r++) for (let k = 0; k < 64; k++) { const a = k / 64 * 6.28, q = w.placeBuilding(defId, Math.floor(c.x + Math.cos(a) * r), Math.floor(c.z + Math.sin(a) * r), 0, null, hits); if (q.ok) return q.building; } return null; };
   assert.equal(nightTipFits(w, isPower), false, "갈매미 없음");
-  w.summon(); assert.equal(nightTipFits(w, isPower), false, "건축가뿐: 풍차를 지을 목수가 없어 고칠 길이 없음");
-  near("house", 1e9); w.summon(); assert.ok(w.units.some(u => u.job === "carpenter")); assert.equal(nightTipFits(w, isPower), true);
+  const b = World.create(7, seededRandom(3), { wild: true, firstGull: true }); assert.equal(b.units[0].job, "builder");   // 시험 받침 firstGull = 건축가 한 마리
+  assert.equal(nightTipFits(b, isPower), false, "건축가뿐: 풍차를 지을 목수가 없어 고칠 길이 없음");
+  w.summon(); assert.equal(w.units[0].job, "carpenter"); assert.equal(nightTipFits(w, isPower), true, "첫 갈매미가 목수: 첫 밤부터 풍차 안내");
   const mill = near("windmill", 0); assert.equal(w.isDone(mill), false); assert.equal(nightTipFits(w, isPower), false, "짓는 중인 풍차가 있으면 안 띄움(곧 켜짐)");
   w.removeBuilding(mill.id); assert.equal(nightTipFits(w, isPower), true);
   assert.equal(momentShowable("night", {}), true);
