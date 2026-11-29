@@ -44,7 +44,9 @@ export function plainLedger(flow) {
 }
 const bkSigned = (n, dir) => `${dir === "in" ? "+" : "−"}${fmtNum(n)}`;
 const bkLedRows = rows => rows.map(r => ({ icon: r.icon, title: r.title, sub: r.sub, value: bkSigned(r.n, r.dir), tone: r.dir === "in" ? "up" : "down", tag: "div", attrs: { "data-dir": r.dir } }));
-const bkHead = (label, inSum, outSum) => `<div class="bk2-h"><span>${kEsc(label)}</span><span class="bk2-hs"><b class="k-up">+${fmtNum(inSum)}</b> <b class="k-down">−${fmtNum(outSum)}</b></span></div>`;
+/** 합계 글: 0이면 부호 없이 「0」(「−0」으로 보이지 않게) */
+export const bkSum = (n, s) => Math.floor(n || 0) > 0 ? `${s}${fmtNum(n)}` : "0";
+const bkHead = (label, inSum, outSum) => `<div class="bk2-h"><span>${kEsc(label)}</span><span class="bk2-hs"><b class="k-up">${bkSum(inSum, "+")}</b> <b class="k-down">${bkSum(outSum, "−")}</b></span></div>`;
 
 /** 「은행 앞」: 지금 은행 안에 있거나 은행 볼일로 문 앞에 온 갈매미. [{ id, name, icon, doing }] 많아야 max마리 */
 export function bankFrontOf(w, max = 6) {
@@ -87,7 +89,7 @@ function bankVaultHtml(w, { hint = false } = {}) {
   const card = `<section class="bk2-card" data-tone="${tone}" aria-label="내 금고 ${fmtNum(vault)}, ${vaultToneText(st)}">` +
     `<div class="bk2-top"><span>내 금고</span><span class="bk2-pill">${vaultToneText(st)}</span></div>` +
     `<div class="bk2-bal"><span class="bk2-coin" aria-hidden="true">🪙</span><b class="bk2-num" data-v="${vault}">${fmtNum(vault)}</b></div>` +
-    `<p class="bk2-line">오늘 들어온 돈 <b>+${fmtNum(t.inSum)}</b> 나간 돈 <b>−${fmtNum(t.outSum)}</b></p>` +
+    `<p class="bk2-line">오늘 들어온 돈 <b>${bkSum(t.inSum, "+")}</b> 나간 돈 <b>${bkSum(t.outSum, "−")}</b></p>` +
     (owed > 0 ? `<p class="bk2-line">밀린 품삯 <b>🪙${fmtNum(owed)}</b> 갈매미 ${owedGulls.length || 1}마리</p>` : "") + mintBtn + `</section>`;
   const empty = tone === "empty" ? kList([
     { icon: "🏗", title: "공사가 멈춰요", sub: "설계비와 품삯을 못 줘요", tag: "div" },

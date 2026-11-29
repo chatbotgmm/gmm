@@ -7,7 +7,7 @@ import { seededRandom } from "../src/util.js";
 import * as MON from "../src/world/monetary.js";
 import { dayFlow, todayOf } from "../src/ui/bankView.js";
 import { bldKindOf } from "../src/ui/bldView.js";
-import { plainLedger, bankApp2Html, bankTabsOf, bankTabFix, bankFrontOf, bankFrontHtml, mintSheetHtml, bankTapOpens, bankLogDays } from "../src/ui/bankApp.js";
+import { plainLedger, bkSum, bankApp2Html, bankTabsOf, bankTabFix, bankFrontOf, bankFrontHtml, mintSheetHtml, bankTapOpens, bankLogDays } from "../src/ui/bankApp.js";
 import { mintPlan, mintCoins, mintFirstToday, mintCountAt, MINT_GAP_MS, MINT_COUNT_MS, MINT_COUNT_SHORT_MS } from "../src/ui/mintMoment.js";
 import { UnitState } from "../src/data/types.js";
 
@@ -147,4 +147,9 @@ test("CSS: 은행 앱 움직임은 주스 묶음의 media 안에만, 효과 끄�
   for (const k of ["juSheetRise", "juMintDrop", "juMintGlow", "juMintFall"]) { const at = block.indexOf(`@keyframes ${k}`); assert.ok(at > media, k); }
   assert.ok(!/animation[^;]*juMint/.test(html.slice(0, i)), "주스 묶음 밖에서는 찍기 움직임을 걸지 않음");
   assert.match(html, /<div id="phoneSheet" class="k-sheetwrap" hidden><\/div>/);
+});
+
+test("합계 글: 0이면 「0」, 아니면 부호 + 숫자 · 빈 날 은행 앱에 −0이 없음", () => {
+  assert.equal(bkSum(0, "−"), "0"); assert.equal(bkSum(0.4, "+"), "0"); assert.equal(bkSum(42, "−"), "−42"); assert.equal(bkSum(1240, "+"), "+1,240");
+  const w = town(); for (const tab of ["vault", "log"]) assert.ok(!/[−+]0(?![\d,])/.test(textOf(bankApp2Html(w, { tab }))), `${tab}: −0, +0 없음`);
 });
