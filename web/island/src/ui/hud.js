@@ -591,8 +591,10 @@ export class Hud {
   /** ☰ 메뉴의 빠른 켜고 끄기 글자(소리 켬·끔 · 배속은 유료판에서만 보임) */
   drawQuick() {
     if (!this.qSound) return; const q = quickLabels({ soundOn: !!this.sfx?.on, paid: !!this.edition?.isPaid, speed: this.edition?.speed });
-    if (this.qSound.textContent !== q.sound) this.qSound.textContent = q.sound; this.qSound.setAttribute("aria-pressed", String(!!this.sfx?.on));
-    this.qSpeed.hidden = !q.speed; if (q.speed && this.qSpeed.textContent !== q.speed) this.qSpeed.textContent = q.speed;
+    const tile = (b, t) => { const i = t.indexOf(" "), ic = t.slice(0, i), tl = t.slice(i + 1);   // 제어 센터 타일: 아이콘 위, 이름 아래(다른 타일과 같은 꼴)
+      if (b.dataset.tl !== t) { b.dataset.tl = t; b.innerHTML = `<span class="k-tic" aria-hidden="true">${escHtml(ic)}</span><span class="k-tl">${escHtml(tl)}</span>`; } };
+    tile(this.qSound, q.sound); this.qSound.setAttribute("aria-pressed", String(!!this.sfx?.on));
+    this.qSpeed.hidden = !q.speed; if (q.speed) tile(this.qSpeed, q.speed);
   }
   openApp(app, from = null) {
     if (app !== this.app && this.sbody) this.sbody.scrollTop = 0;                    // 다른 페이지로 가면 맨 위부터
@@ -748,7 +750,7 @@ export class Hud {
     document.getElementById("letterTitle").textContent = letter.title;
     document.getElementById("letterBody").innerHTML = letter.lines.map(l => `<p>${escHtml(l)}</p>`).join("") + `<p class="sign">${escHtml(letter.sign)}</p>`;
     box.hidden = false; this.sfx?.play("phoneOpen", { vol: 0.5 }); box.classList.toggle("story", !!letter.alt);
-    const close = () => { if (box.hidden) return; box.hidden = true; letter.onClose?.(); }, alt = letter.alt || { label: "📰 소식지 보기", app: "news" };   // alt: 두 번째 단추(엔딩 편지 = 🗝 비밀 수첩)
+    const close = () => { if (box.hidden) return; box.hidden = true; letter.onClose?.(); }, alt = letter.alt || { label: "💬 소식 보기", app: "news" };   // alt: 두 번째 단추(엔딩 편지 = 🗝 비밀 수첩)
     const nb = document.getElementById("letterNews"); nb.textContent = alt.label;
     document.getElementById("letterClose").onclick = close; nb.onclick = () => { close(); this.openPhone(); this.openApp(alt.app); };
     let down = false; box.onpointerdown = e => { down = e.target === box; }; box.onclick = e => { if (e.target === box && down) close(); down = false; };   // 바깥 누르기: 뒤로 click이 새지 않게
