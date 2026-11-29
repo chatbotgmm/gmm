@@ -160,7 +160,7 @@ function hookSounds(w) {
   w.on("beachcomb", e => sfx.chime([1047, 1319], 0.07, 0.14));
   w.on("wishDone", () => { if (!rewards) sfx.chime([784, 988, 1175, 1568], 0.1, 0.2); });   // 보상 화면(rewards)이 있으면 그쪽이 소리도 냄
   w.on("rank", () => { if (!rewards) sfx.fanfare(); });
-  w.on("unitAdded", () => { if (ready && !juice.claim("summon")) sfx.summon(); });   // 플레이어가 누른 소환은 주스가 알이 깨지는 순간에 냄
+  w.on("unitAdded", () => { if (ready) sfx.summon(); });
   w.on("custom", e => { if (e.op === "undo") return; const p = at(e); if (e.op === "dig" || e.op === "fill") sfx.splash(p, e.op === "dig" ? 0.6 : 0.35);   // 꾸미기: 파기·메우기 첨벙, 놓기·옮기기 툭, 치우기 도끼(되돌리기는 tools.onUndoSound가 한 번만 냄)
     else sfx.play(e.op === "remove" ? "chop" : "place", { pos: p, vol: 0.7 }); });
 }

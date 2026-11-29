@@ -99,7 +99,8 @@ export class Sfx {
   sneeze(pos, vol = 1) { if (!this.ok("sneeze")) return; const k = this.gainAt(pos) * vol; if (k < 0.02) return; const t = this.ctx.currentTime, out = this.voice(1, t, 0.6, "sfx"); if (!out) return;
     this.noiseBurst(t, 0.18, 0.08 * k, 900, 1800, 1.5, out); this.noiseBurst(t + 0.24, 0.32, 0.45 * k, 4200, 1100, 1.1, out); this.tone(520, t + 0.24, 0.12, 0.05 * k, "triangle", out); }
   fanfare() { this.chime([523, 659, 784, 1047], 0.12, 0.25); }
-  summon() { this.chime([659, 880, 1319], 0.07, 0.2); }
+  /** 소환 종. defer(이름) → true면 지금은 안 냄(render/juice.js: 플레이어가 누른 소환은 알이 깨지는 순간에 force로 냄) */
+  summon(force = false) { if (!force && this.defer?.("summon")) return; this.chime([659, 880, 1319], 0.07, 0.2); }
   thunder(vol = 1) { if (!this.ok("thunder")) return; const t = this.ctx.currentTime + 0.15 + Math.random() * 0.4, out = this.voice(0, t, 1.9, "amb"); if (!out) return; this.noiseBurst(t, 1.8, 0.6 * vol, 180, 40, 0.6, out); this.noiseBurst(t, 0.25, 0.4 * vol, 900, 200, 0.7, out); }
   // ---- 날씨 배경음(빗소리·바람): 끊기지 않는 잡음을 날씨에 맞춰 키우고 줄임(amb 버스: 리미터 밖)
   ambience(kind, dt) {

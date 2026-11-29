@@ -39,6 +39,7 @@ function juEggTex() {
 export class Juice {
   constructor({ scene, camera, renderer, sfx, quality, overlay }) {
     Object.assign(this, { scene, camera, renderer, sfx, quality, overlay }); this.shadows = quality;   // shadows: 그림자 지도 다시 그리기(kickShadow) — 시험이 quality를 바꿔 끼워도 그대로
+    if (sfx) sfx.defer = k => this.claim(k);                                      // 플레이어가 누른 소환: main.js hookSounds의 소환 종(unitAdded)은 미루고 알이 깨질 때 summon(true)
     this.q = new JuQueue(64); this.rate = juRate(); this.combo = juCombo(POKE_COMBO_GAP * 1000, 7); this.fatigue = juFatigue(); this.petCombo = juCombo(3000, 7); this.coinRuns = juCombo(1200, 2);
     this.level = 1; this.calm = false; this.levelKey = ""; this.mode = ""; this.R = {};
     this.units = new Map(); this.blds = new Map(); this.later = []; this.eggs = []; this.expects = [];
@@ -380,7 +381,7 @@ export class Juice {
       if (e.phase === "wait") {
         if (!this.world.units.includes(st.u)) { e.phase = "done"; continue; }
         if (wait && now - e.tq < 10000) continue;
-        if (wait) { st.hidden = false; this.sfx?.summon(); e.phase = "done"; continue; }   // 10초 안에 안 닫힘: 소리만
+        if (wait) { st.hidden = false; this.sfx?.summon(true); e.phase = "done"; continue; }   // 10초 안에 안 닫힘: 소리만
         e.show = now; e.t0 = Math.max(now, lastStart + 200); lastStart = e.t0; e.phase = this.calm ? "calm" : "wobble"; e.fresh = true; if (e.player) lead = st;
       }
     }
@@ -392,7 +393,7 @@ export class Juice {
       if (e.phase === "wobble") anyEgg = true;
       if (now < e.t0) continue; if (e.fresh) { e.fresh = false; e.t0 = now; }          // 흔들림 시계는 처음 흔드는 프레임부터(느린 프레임에 흔들림을 건너뛰지 않게)
       const t = now - e.t0;
-      if (e.phase === "calm") { st.hidden = false; st.rev = now; st.revCalm = true; this.sfx?.summon(); e.phase = "done"; continue; }
+      if (e.phase === "calm") { st.hidden = false; st.rev = now; st.revCalm = true; this.sfx?.summon(true); e.phase = "done"; continue; }
       if (e.phase === "wobble") {
         const tk = e.ticks || 0, peak = Math.floor(t / 112.5); if (peak > tk && peak <= 4) { e.ticks = peak; this.sound("tick", { f: peak % 2 ? 1568 : 1760, vol: 1, rateVar: 0, pos: { x: e.x, z: e.z } }); if (peak % 2) this.haptic("tick", { hand: true }); }
         if (t >= 510) { e.phase = "done"; this.crack(st); }
@@ -429,7 +430,7 @@ export class Juice {
     if (rec.ring) this.ring(x, y + 0.03, z, rec.ring.r0, rec.ring.r1, rec.ring.ms, rec.ring.fade, rec.ring.col, rec.ring.a, rec.ring.thick);
     const h = Math.max(0.6, u.height ?? 0.8);
     for (const bu of rec.bursts) this.points.burst(bu.kind, this.count(bu.n), x, y + 0.15, z, { rad: 0.15, ymax: y + h * 1.5, calm: this.calm, speed: bu.kind === "star" ? 0.8 : 1 });
-    this.sfx?.summon(); this.sound("pop", { pos: { x, z }, vol: 1 }); this.later_(80, () => this.sound("twinkle", { pos: { x, z }, vol: 0.9 }));
+    this.sfx?.summon(true); this.sound("pop", { pos: { x, z }, vol: 1 }); this.later_(80, () => this.sound("twinkle", { pos: { x, z }, vol: 0.9 }));
     if (st.egg.player) this.doPunch(this.camPct("crack", this.seen(x, y + 0.4, z), true));   // 따라가기는 알이 데려간 것이고 깨질 때는 이미 닿아 있음 → 반으로 줄이지 않음(1.5 %)
     this.haptic("success", {});
     this.busyUntil = Math.max(this.busyUntil, this.now + (rec.busy || 1600) - 510);

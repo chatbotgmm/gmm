@@ -124,8 +124,11 @@ test("정적 검사: 주스 파일은 월드 난수·emit·몸짓 값을 안 쓰
     for (const line of src.split("\n")) { const m = line.match(/^(?:export\s+)?(?:const|let|function|class)\s+([A-Za-z_$][\w$]*)/); if (m) assert.match(m[1], /^(JU_|_?ju|Ju)/, `${f}: 최상위 이름 ${m[1]}에 JU_/ju 접두`); }
   }
   const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
-  assert.equal((main.match(/world\.on\("/g) || []).length, 43, "main.js world.on( 수(newsalerts 시험이 긁음) — 주스 구독은 주스 파일 안에서");
-  assert.ok(!/world\.on\("[^"]+",[^\n]*juice\./.test(main), "main.js world.on 안에서 주스를 부르지 않음");
+  // 주스 구독은 주스 파일 안에서(juBind) — main.js에는 주스 구독·사건 표가 없고 world.on 줄에서 주스를 부르지 않음(newsalerts 시험이 main.js world.on을 긁음).
+  // 예전엔 world.on 수(43)를 그대로 셌는데, 다른 가지가 main.js에 구독을 하나 더하면 주스와 상관없이 깨져서 뺌
+  assert.ok(!/juBind|JU_EVENTS|juiceRules/.test(main), "main.js에 주스 구독 없음");
+  assert.ok(!/\b(?:world|w)\.on\("[^"]+",[^\n]*juice\.(?!on\b)/.test(main), "main.js world.on 줄에서 주스를 부르지 않음(효과가 켜졌는지 juice.on만 읽음)");
+  assert.match(readFileSync(new URL("../src/render/juice.js", import.meta.url), "utf8"), /juBind\(world,/, "juice.js가 구독");
 });
 
 test("🪙 동전 연속: 금액 1 → 1개, 2~3 → 2, 4~7 → 3 … 화질 칸 L/M/H 3·5·7과 JU_TIER.coins(DOM 풀 8) 안", () => {
