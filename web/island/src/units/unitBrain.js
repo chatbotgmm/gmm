@@ -366,7 +366,7 @@ function startActivity(u, kind, world, rnd) {
   maybeHint(u, world);
   const ok = startActivityInner(u, kind, world, rnd);
   if (ok && !(kind === "build" && u.state !== US.GoBuild)) u.activity = kind;   // 재료 구하러 간 경우는 그 일(벌목·채광)로 기억
-  if (ok && WB.begin(u, kind, world)?.units > 1) chatter(u, vary(WB.START_SAY[kind], u, world), world, 2, "batch:start");   // 일 몰아 하기: 새 몫을 정함(다른 일을 시작하면 몰아 하던 일은 그만)
+  if (ok && WB.cheerStart(u, WB.begin(u, kind, world))) chatter(u, vary(WB.START_SAY[kind], u, world), world, 2, "batch:start");   // 일 몰아 하기: 새 몫을 정함(다른 일을 시작하면 몰아 하던 일은 그만)
   return ok;
 }
 function startActivityInner(u, kind, world, rnd) {

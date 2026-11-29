@@ -57,6 +57,10 @@ export function begin(u, kind, world) {
   u.batch = { kind, n: 0, units: g.units, goal: g.haul, skill: g.skill, haul: 0, mark: now, ready: false, t0: world?.time || 0 };
   return u.batch;
 }
+/** 새 몫의 시작 말풍선("나무 넉넉히 해 오자")을 띄울까: 몇 번 이어 하는 몫이고, 이 일로 모은 것을 가방에 한 짐(HAUL) 넘게 아직 들고 있지 않을 때만.
+ *  시장이 없거나 상인 돈이 떨어진 섬에선 몫을 채워도 가져갈 데가 없어(homeFor·sell 실패) 같은 틱에 새 몫을 바로 시작함 →
+ *  "나무 한 짐 다 했다"가 곧바로 "오늘은 한 짐 가득"에 덮이거나, 다 했다더니 또 '넉넉히 해 오자'고 하는 앞뒤 안 맞는 말이 됨(리뷰 시뮬: 시장 없는 섬 나무꾼) */
+export const cheerStart = (u, b) => !!b && b.units > 1 && bagOf(u, b.kind) < HAUL;
 /** 일 한 번을 잘 마침(unitBrain done, 배우기 전): 몰아 하던 그 일이면 한 번 셈 + 모은 양 + 이어 갈 수 있음. 다른 일을 마쳤으면 이어 가지 않음 */
 export function unitDone(u) {
   u.carry = null;                                                                 // 팔러·저장고에 가던 짐은 거기서 내려놓음(그림 loadPack)

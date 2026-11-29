@@ -222,3 +222,20 @@ test("낚시도 몰아 함: 낚시꾼은 한 번 낚고 같은 자리에서 다�
   run(w, u, 3, () => u.state !== "Idle", null, false);
   assert.notEqual(u.activity, "fish"); assert.notEqual(u.batch?.kind, "fish");
 });
+
+test("시작 말풍선은 가져갈 짐을 아직 안 들었을 때만: 시장이 없어 한 짐(HAUL) 넘게 들고 다시 베기 시작하면 '넉넉히 해 오자'를 하지 않음(방금 '한 짐 다 했다'와 앞뒤 안 맞게 덮지 않게)", () => {
+  const u = { job: "lumberjack", full: 80, inv: E.newBag() };
+  const b = { kind: "chop", units: 4 };
+  assert.equal(BT.cheerStart(u, b), true);
+  u.inv.wood = BT.HAUL; assert.equal(BT.cheerStart(u, b), false);
+  u.inv.wood = BT.HAUL - 1; assert.equal(BT.cheerStart(u, b), true);
+  assert.equal(BT.cheerStart(u, null), false);                                     // 이어 가는 중(begin이 null)
+  assert.equal(BT.cheerStart(u, { kind: "chop", units: 1 }), false);              // 너무 불러 한 번만
+  // 시장 없는 섬: 나무꾼이 몫을 채운 뒤 다시 베러 갈 때 그 시작 말풍선이 뜨지 않음
+  const { w, u: g } = setup("lumberjack");
+  const said = []; let last = null;
+  run(w, g, 240, () => false, () => { if (g.emoteT > 0 && g.emoteText !== last) said.push(g.emoteText); last = g.emoteT > 0 ? g.emoteText : null; });
+  assert.ok((g.inv.wood || 0) >= BT.HAUL, `나무를 한 짐 넘게 모음(${g.inv.wood})`);
+  const starts = said.filter(s => BT.START_SAY.chop.includes(s));
+  assert.ok(starts.length <= 1, `시작 말풍선은 처음 한 번만: ${JSON.stringify(said)}`);
+});
