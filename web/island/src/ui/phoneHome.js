@@ -71,7 +71,7 @@ export function todOf(hour, night = false) {
   return h < 9 ? "dawn" : h >= 17 ? "dusk" : "day";
 }
 /** 색 묶음 [위, 가운데, 아래(수평선 근처), 바다]. 이미지·블러 없이 CSS 그라데이션만 */
-export const WALLPAPERS = {
+export const PHONE_WALLS = {
   spring: { dawn: ["#f7d9e3", "#f9e6dc", "#fbefd9", "#8fc4cf"], day: ["#bfe3f2", "#dff1ee", "#f6eedd", "#6fb3c4"], dusk: ["#f3b8a5", "#e99a9a", "#b98aa8", "#6d7fa3"], night: ["#1f2a4a", "#2c3561", "#3e3f6e", "#1a2a44"] },
   summer: { dawn: ["#fde2c4", "#fbeccd", "#e8f3e8", "#5fb0c6"], day: ["#8fd3f0", "#bfe8f4", "#e9f7f3", "#2f9bc0"], dusk: ["#ffb27a", "#f08a6c", "#a8667f", "#3f6a8c"], night: ["#13284a", "#1d3a63", "#2b4a73", "#0f2540"] },
   autumn: { dawn: ["#f6d2b0", "#f8e0c4", "#f6ead6", "#7fa9b8"], day: ["#ffd9b0", "#fbc79a", "#f2a77e", "#5b8aa6"], dusk: ["#f6a565", "#e8946a", "#9a5a5e", "#3e5a78"], night: ["#231f3a", "#33284d", "#45305a", "#1b2236"] },
@@ -90,14 +90,14 @@ export const INK_DARK = "#24303a", INK_LIGHT = "#ffffff";
 export const inkOn = bg => (contrast(bg, INK_DARK) >= contrast(bg, INK_LIGHT) ? INK_DARK : INK_LIGHT);
 /** 배경 화면 하나: 계절(모르는 값은 봄) × 때. ink = 상태 막대 글(위 색 위), label = 아이콘 이름 글(가운데 색 위) */
 export function wallpaperOf(season, tod) {
-  const s = WALLPAPERS[season] ? season : "spring", t = TODS.includes(tod) ? tod : "day";
-  const [top, mid, bot, sea] = WALLPAPERS[s][t];
+  const s = PHONE_WALLS[season] ? season : "spring", t = TODS.includes(tod) ? tod : "day";
+  const [top, mid, bot, sea] = PHONE_WALLS[s][t];
   return { season: s, tod: t, top, mid, bot, sea, ink: inkOn(top), label: inkOn(mid), orb: t === "night" ? "moon" : "sun", stars: t === "night", key: `${s}-${t}` };
 }
 
 // ---- 상태 막대와 위젯
 /** 시각 글에서 HH:MM만(아이콘·날짜·배수는 뺌) */
-export const clockOf = label => (String(label ?? "").match(/\d{1,2}:\d{2}/) || [""])[0];
+export const phoneClock = label => (String(label ?? "").match(/\d{1,2}:\d{2}/) || [""])[0];
 /** 날씨 칩 글(🍂 가을 · ☁️ 흐림)을 아이콘만으로(🍂☁️) */
 export const weatherShort = label => String(label ?? "").replace(/ [가-힣]+(?= · |$)/g, "").replace(/ · /g, "").replace(/\s+/g, "");
 /** 오늘의 마을 위젯 값(머리 글은 「마을 n일째」: 상태 막대의 기기 시각과 섞이지 않게): 마을 n일째, 갈매미 수, 다 지은 집 수, 별, 다음 목표 한 줄과 막대(have/need가 있을 때만) */

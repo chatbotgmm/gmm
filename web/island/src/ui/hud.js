@@ -37,6 +37,8 @@ import { readGridPref, saveGridPref } from "./gridView.js";
 import { tapTool } from "../systems/pressKind.js";
 import { atKey, atParse, atLabel, furniGuideHtml, quickLabels } from "./qolViews.js";
 import { storyAppHtml, storyBadge } from "./storyView.js";
+import { PhoneShell } from "./phoneShell.js";
+import { bankAlertOf } from "./phoneHome.js";
 import { STORY_LETTER } from "../data/story.js";
 import { cardSideNext } from "../systems/buildSpot.js";
 import { NATURE_GROUPS, natureToolsFor, natureCard, natureAction, moveInfo, moveHtml } from "./natureView.js";
@@ -218,12 +220,12 @@ export class Hud {
     this.phone = document.getElementById("phone"); this.phoneBtn = document.getElementById("phoneBtn");
     this.phoneBtn.onclick = () => this.openPhone();
     document.getElementById("phoneClose").onclick = () => this.closePhone();
-    document.getElementById("phoneCloseBar").onclick = () => this.closePhone();     // 터치: 아래 닫기 막대
     document.getElementById("phoneBack").onclick = () => this.phoneBackStep();
     // 바깥(어두운 곳) 누르기 = 닫기. 누름과 뗌이 모두 바깥일 때 click에서 닫음 → 뗄 때 생기는 click이 뒤의 칩·버튼으로 새지 않음
     this.phone.addEventListener("pointerdown", e => { this.scrimDown = e.target === this.phone; });
     this.phone.addEventListener("click", e => { if (e.target === this.phone && this.scrimDown) this.closePhone(); this.scrimDown = false; });
     this.sbody = this.phone.querySelector(".sbody");
+    this.shell = new PhoneShell(this);                                               // 폰 개편 #46: 상태 막대·배경·위젯·배지·머리 막대·홈 막대·끌어 닫기(ui/phoneShell.js)
     for (const b of document.querySelectorAll(".apps button")) b.onclick = () => {
       const app = b.dataset.app;
       if (app === "build") { this.closePhone(); tools.setMode("build", this.lastBuild || "house"); return; }   // 홈에선 숨김(편집 버튼과 같음) · 손잡이는 남김
@@ -233,7 +235,7 @@ export class Hud {
     // ☰ 메뉴: 계속하기 · 설정 · 저장 · 도움말(메뉴에서 연 앱의 ‹ 뒤로는 메뉴로)
     document.getElementById("menuBtn").onclick = () => this.openMenu();
     document.getElementById("pageMenu").onclick = e => { const g = e.target.closest?.("[data-go]")?.dataset.go; if (!g) return;
-      if (g === "close") this.closePhone(); else if (g === "overview") { this.closePhone(); this.onOverview?.(); } else if (g === "home") this.openApp(null); else this.openApp(g, "menu"); };
+      if (g === "close") this.closePhone(); else if (g === "save") document.getElementById("save").click(); else if (g === "overview") { this.closePhone(); this.onOverview?.(); } else if (g === "home") this.openApp(null); else this.openApp(g, "menu"); };
     this.watchSizes();
     // 설정 갈래 탭 + 고르기 칸(누른 값으로 바로: main.js 콜백에 목표 값을 넘김)
     this.setTab = "screen";
@@ -571,11 +573,12 @@ export class Hud {
   }
   // ---- 갈매폰
   openPhone() { this.phone.hidden = false; this.openApp(null); this.sfx?.play("phoneOpen", { vol: 0.5 }); }
-  closePhone() { if (!this.phone.hidden) this.sfx?.play("phoneClose", { vol: 0.5 }); this.phone.hidden = true; this.app = null; this.appFrom = null; }
+  closePhone() { if (!this.phone.hidden) this.sfx?.play("phoneClose", { vol: 0.5 }); this.phone.hidden = true; this.app = null; this.appFrom = null; this.shell?.onClose(); }
   /** ☰ 메뉴(같은 시트를 씀) */
   openMenu() { if (this.phone.hidden) { this.phone.hidden = false; this.sfx?.play("phoneOpen", { vol: 0.5 }); } this.openApp("menu"); this.drawQuick(); }
   /** ‹ 뒤로 · Esc 한 단계: 앱 → (메뉴·소식지에서 왔으면 그곳, 아니면 홈) → 닫기 */
   phoneBackStep() {
+    if (this.shell?.back()) return;                                                 // 설정 갈래 쪽 → 설정 목록
     if (this.app === "gulls" && this.gullSel != null) { this.gullSel = null; this.showGullPage(); return; }   // 갈매미 상세 → 목록
     if (this.app == null || this.app === "menu") this.closePhone();
     else this.openApp(this.appFrom || null);
@@ -596,10 +599,7 @@ export class Hud {
     this.app = app; this.appFrom = app == null || app === "menu" ? null : from;
     if (app && this.appBtns?.[app]) this.appOpened(app);                           // 칩·카드로 먼저 열어도 그 뒤로 앱 칸에 늘 보임 · 「새 앱」 표시는 열면 사라짐
     const pages = { null: "pageHome", menu: "pageMenu", log: "pageLog", gulls: "pageGulls", bank: "pageBank", market: "pageMarket", summon: "pageSummon", files: "pageFiles", settings: "pageSettings", help: "pageHelp", wish: "pageWish", town: "pageTown", decor: "pageDecor", rel: "pageRel", news: "pageNews", dex: "pageDex", story: "pageStory" };
-    const titles = { null: "📱 갈매폰", menu: "☰ 메뉴", log: "🔔 지난 알림", gulls: "🐦 갈매미", bank: "🏦 은행", market: "🛒 시장", summon: "🥚 소환", files: "💾 저장", settings: "⚙ 설정", help: "❓ 도움말", wish: "🎯 목표 · 소원", town: "⭐ 마을 별", decor: "🛋 집 꾸미기", rel: "💞 관계도", news: "📰 소식지", dex: "📖 도감 · 가방", story: "🗝 비밀 수첩" };
     for (const [k, id] of Object.entries(pages)) document.getElementById(id).hidden = String(app) !== k;
-    document.getElementById("phoneTitle").textContent = titles[app];
-    document.getElementById("phoneBack").hidden = app === null || app === "menu";
     this.gullSel = null; if (app === "gulls") this.showGullPage();                  // 갈매미 앱은 목록부터(상세는 openGullDetail이 이 뒤에 고름)
     if (app === "dex") this.drawDex();                                              // 도감은 열 때 한 번만 그림(읽는 중에 튀지 않게)
     if (app === "settings") { this.showSetTab(this.setTab); this.drawInstant?.(); this.syncEdition(); }
@@ -607,6 +607,7 @@ export class Hud {
     if (this.seen && (app === "news" || app === "dex")) this.seen[app] = this.badgeNow()[app];   // 열면 점 배지 해제
     if (app === "story" && this.appPrev !== "story") this.phoneOpenSeq = (this.phoneOpenSeq || 0) + 1;   // 🗝 수첩을 새로 열 때마다 「새 쪽」 표시를 다시 셈
     this.appPrev = app;
+    this.shell?.onApp(app, this.appFrom);                                           // 머리 막대(‹ 이전 이름 + 제목)·화면 종류·아이콘에서 커지기
     this.refreshApp(); this.drawBadges();
   }
   /** 화면 구역의 크기를 CSS 변수로: 도구 막대(--dock-h) · 칩 묶음(--chips-h/-w) · 따라가기 카드(--info-h).
@@ -680,16 +681,10 @@ export class Hud {
     const newNews = now.news !== this.seen.news && this.app !== "news", newDex = now.dex > this.seen.dex && this.app !== "dex";
     const story = storyBadge(this.world), started = !!this.world?.story?.chapter;   // 🗝 비밀 수첩: 이야기를 시작해야 앱이 보임 · 안 본 새 쪽 수
     const fresh = this.appsFresh?.size || 0;                                         // 새로 생긴 앱(「새 앱」)도 📱에 점
-    const key = `${now.act}|${newNews}|${newDex}|${now.summon}|${story}|${started}|${fresh}`; if (key === this.badgeKey) return; this.badgeKey = key;
-    const cnt = this.phoneBtn.querySelector(".badge-count"), dot = this.phoneBtn.querySelector(".dot");
-    cnt.hidden = !now.act; cnt.textContent = now.act || ""; dot.hidden = !!now.act || !(newNews || newDex || story || fresh);
-    this.phoneBtn.setAttribute("aria-label", `갈매폰${now.act ? ` · 쓸 수 있는 도장 ${now.act}개` : ""}${newNews || newDex ? " · 새 소식" : ""}`);
-    const wb = this.appBtns?.wish; if (wb) for (const e of [wb, wb.firstElementChild]) { if (!e) continue; if (now.act) e.dataset.count = now.act; else delete e.dataset.count; }   // 숫자는 아이콘(span)의 ::after가 attr로 읽음
-    const sb = this.appBtns?.summon; if (sb) { for (const e of [sb, sb.firstElementChild]) { if (!e) continue; if (now.summon) e.dataset.count = now.summon; else delete e.dataset.count; }   // 🥚 지금 부를 수 있는 마릿수
-      sb.setAttribute("aria-label", now.summon ? `소환 · 지금 ${now.summon}마리 부를 수 있어요` : "소환"); }
-    this.appBtns?.news?.classList.toggle("new", newNews); this.appBtns?.dex?.classList.toggle("new", newDex);
-    const stb = this.appBtns?.story; if (stb) { stb.hidden = !started; for (const e of [stb, stb.firstElementChild]) { if (!e) continue; if (story) e.dataset.count = story; else delete e.dataset.count; }
-      stb.setAttribute("aria-label", story ? `비밀 수첩 · 새 쪽 ${story}개` : "비밀 수첩"); }
+    const bankAlert = bankAlertOf(this.world);                                       // 🏦 「!」: 금고 바닥이고 이번 날 더 찍을 수 있을 때
+    const key = `${now.act}|${newNews}|${newDex}|${now.summon}|${story}|${started}|${fresh}|${bankAlert}`; if (key === this.badgeKey) return; this.badgeKey = key;
+    const stb = this.appBtns?.story; if (stb) stb.hidden = !started;
+    this.shell?.drawBadges({ act: now.act, summon: now.summon, story, bankAlert, newNews, newDex, fresh: this.appsFresh });   // 숫자 > 점 > 「새 앱」(ui/phoneHome.js)
   }
   /** 앱 칸: 필요할 때 생기는 앱(appUnlock.js). 새로 생긴 앱엔 「새 앱」 꼬리표 — 처음 그릴 때(새 섬·불러온 섬)는 꼬리표 없이 지금 보일 것만.
    *  앱이 다 숨은 묶음은 머리글째 숨김. 🗝 비밀은 drawBadges가, 🏠 건설은 늘 숨김 */
@@ -1148,7 +1143,7 @@ export class Hud {
     this.stats.innerHTML = `<span>${mood} 포만감 ${avg.toFixed(0)}</span><span>🏠 건물 ${w.buildings.size}${building ? ` (공사 ${building})` : ""}</span><span>🐦 ${w.units.length}마리 · 건물 안 ${inside}</span>` +
       (w.economy ? `<span>🏦 창고 🪵${w.res.wood} 🪨${w.res.stone} 🍗${(w.res.food || 0) + (w.res.fish || 0)}</span>` : `<span>🌳 ${w.res.wood} ⛰ ${w.res.stone} 🍗 ${w.res.food} 🪙 ${w.res.coins}</span>`);
     this.chunkInfo = chunkInfo;                                                       // 삼각형·fps는 설정 → 🛠 개발자(#devStats)에서
-    this.drawBadges();
+    this.drawBadges(); this.shell?.tick();
     this.drawMoneyChips();
     if (this.planNow) this.drawPlan();                                               // 건설 확인창: 품삯·세금으로 금고가 바뀌면 설계비 줄·단추를 다시
     if (this.planNow) this.placeConfirm();                                           // 화면을 옮겨 고스트가 확인 카드 밑으로 가면 카드를 반대쪽으로

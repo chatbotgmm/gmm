@@ -457,30 +457,7 @@
   :where(html[data-form="portrait"]) .sheet > .card::before { content: ""; position: absolute; top: calc(5*var(--u)); left: 50%; width: calc(40*var(--u)); height: calc(4*var(--u)); margin-left: calc(-20*var(--u)); border-radius: var(--r-pill); background: var(--c-line-strong); }   /* 시트 손잡이(보기만) */
   :where(html[data-form="landscape"]) .sheet > .card { width: min(calc(440*var(--u)), 58vw); padding-top: var(--s-2); padding-bottom: max(var(--s-2), env(safe-area-inset-bottom, 0px)); }
   :where(html[data-form="landscape"]) .sheet .head { margin-bottom: var(--s-1); }
-  /* 갈매폰 홈: 위에 마을 한눈에(#stats) → 묶음 셋 → 맨 아래 독 4개(밀어도 늘 보임) */
-  .sheet .sbody:has(> #pageHome:not([hidden])) { scroll-padding-bottom: calc(104*var(--u)); }   /* 키보드 이동·scrollIntoView가 아래 독 밑으로 숨지 않게 */
-  .sheet .sbody:has(> #pageSettings:not([hidden])) { scroll-padding-top: calc(var(--hit) + calc(16*var(--u))); }   /* 위에 붙은 설정 탭 밑으로 숨지 않게 */
-  #pageHome:not([hidden]) { display: flex; flex-direction: column; min-height: 100%; }   /* 독이 시트 아래쪽(엄지 쪽)에 붙게 */
-  .apps { flex: 1 0 auto; display: flex; flex-direction: column; gap: var(--s-2); margin: var(--s-2) 0 0; }
-  .apps .dock { order: 9; position: sticky; bottom: 0; z-index: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-1); padding: var(--s-2) var(--s-1); margin: auto 0 0;
-    background: var(--c-surface-2); border-radius: var(--r-lg); box-shadow: 0 calc(-2*var(--u)) calc(8*var(--u)) rgba(40,30,10,.10); }
-  :where(html[data-form="wide"], html[data-form="medium"]) .apps .dock { order: -1; position: static; margin: 0 0 var(--s-1); box-shadow: none; }   /* 마우스(엄지 제약 없음): 독을 맨 위에 */
-  .agroup h5 { margin: 0 0 var(--s-1); font-size: var(--fs-cap); font-weight: 700; color: var(--c-ink-2); letter-spacing: .02em; }
-  .agrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-1); }
-  .apps button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: var(--s-1); min-width: 0; background: none; box-shadow: none; font-size: var(--fs-sm); padding: calc(4*var(--u)) calc(2*var(--u)); white-space: normal; line-height: var(--lh-tight); text-align: center; }
-  .apps button span { position: relative; width: calc(48*var(--u)); height: calc(48*var(--u)); border-radius: var(--r-md); display: grid; place-items: center; font-size: var(--fs-icon-lg); background: var(--c-peach); box-shadow: var(--e-1); }
-  .apps .dock button span { background: #fff; }
-  :where(html[data-form="landscape"]) .apps button span { width: calc(40*var(--u)); height: calc(40*var(--u)); font-size: var(--fs-icon); }
-  :where(html[data-form="landscape"]) .apps button { padding: calc(2*var(--u)); }
-  :where(html[data-form="landscape"]) .apps .dock { padding: var(--s-1); }
-  #stats { padding: var(--s-2) calc(10*var(--u)); background: var(--c-warm); border-radius: var(--r-md); }
-  /* 배지 두 가지: 빨간 숫자 = 할 수 있는 일(도장으로 가구 받기) · 주황 점 = 새 소식(열면 사라짐) */
-  .apps button[data-count] span::after { content: attr(data-count); position: absolute; top: calc(-6*var(--u)); right: calc(-8*var(--u)); min-width: calc(20*var(--u)); height: calc(20*var(--u)); padding: 0 calc(5*var(--u)); box-sizing: border-box; border-radius: var(--r-pill);
-    background: var(--c-danger); color: #fff; font: 700 var(--fs-cap)/calc(20*var(--u)) system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 calc(2*var(--u)) #fff; }
-  .apps button.new span::after { content: ""; position: absolute; top: calc(-3*var(--u)); right: calc(-3*var(--u)); width: calc(12*var(--u)); height: calc(12*var(--u)); border-radius: 50%; background: var(--c-accent); box-shadow: 0 0 0 calc(2*var(--u)) #fff; }
-  /* 필요할 때 생기는 앱(appUnlock.js): 새로 생긴 앱엔 「새 앱」 꼬리표(열면 사라짐) · 앱이 다 숨은 묶음은 머리글째 숨김(hud.drawApps) */
-  .apps button.fresh::before { content: "새 앱"; position: absolute; z-index: 1; top: 0; left: 50%; transform: translate(-50%, -40%); padding: 0 calc(6*var(--u)); border-radius: var(--r-pill); background: var(--c-accent); color: #fff; font-size: var(--fs-cap); font-weight: 700; line-height: 1.5; white-space: nowrap; box-shadow: 0 0 0 calc(2*var(--u)) #fff; pointer-events: none; }
-  .agroup[hidden] { display: none; }
+  /* 갈매폰 홈(격자·독·배지)은 아래 「갈매폰 2」 묶음으로 옮김 */
   /* 🔧 자세히 보기(관리자)를 끈 쉬운 보기: 마을 돈 칩 · 갈매폰 맨 위 숫자 줄 · 따라가기 카드 막대 숫자는 숨김(막대·얼굴로 충분) */
   html:not([data-adv="on"]) #chipTown, html:not([data-adv="on"]) #chipVault .vt, html:not([data-adv="on"]) #pageHome #stats { display: none !important; }
   .bk-print[data-need] { outline: calc(2*var(--u)) solid var(--c-accent); }
@@ -1102,6 +1079,160 @@
   /* 12: ☰ 메뉴 빠른 켜고 끄기 */
   html[data-form="portrait"] #room .rlist.empty { flex-wrap: wrap; overflow-x: hidden; } #room .rlist.empty > .dim { flex: 1 1 100%; } #room .rlist.empty > button { flex: none; }   /* 10: 가구 없는 방 — 세로 폰에서 안내 글이 🏵 단추를 옆으로 밀어 잘리지 않게(안내 아래 줄에 단추) */
   .mquick { display: flex; gap: var(--s-2); } .mquick button { flex: 1 1 0; text-align: center !important; }
+  /* ===== 📱 갈매폰 2(폰 개편 #46 P1·P3): 기기 틀 · 상태 막대 · 배경 화면(때 × 계절, ui/phoneHome.js) · 홈 격자 · 독 · 배지 · 앱 부품(.k-*, ui/phoneKit.js) ===== */
+  /*   열림 움직임은 아래 주스 묶음의 J1(juSheetUp·juSheetIn)을 그대로 쓰고, 앱 열기 확대(juZoom)만 그 묶음 안에 덧붙임 */
+  #phone { --pd-bez: calc(6*var(--u)); --pd-r: calc(34*var(--u)); --wp-top: #bfe3f2; --wp-mid: #dff1ee; --wp-bot: #f6eedd; --wp-sea: #6fb3c4; --wp-ink: #24303a; --wp-label: #24303a; }
+  #phone > .card { --st-ink: var(--wp-ink); padding: 0; gap: 0; border: var(--pd-bez) solid #1f2328; border-radius: calc(var(--pd-r) + var(--pd-bez)); box-shadow: var(--e-3);
+    background: linear-gradient(180deg, var(--wp-top) 0%, var(--wp-mid) 42%, var(--wp-bot) 76%, var(--wp-sea) 76.5%, var(--wp-sea) 100%); transition: background-color .6s; }
+  #phone > .card::before { content: none; }
+  #phone > .card[data-screen="app"] { --st-ink: var(--c-ink); background: var(--c-surface); }
+  /* 배경 그림: 해 또는 달, 밤의 별, 갈매기 둘(장식 — 읽어 주지 않음) */
+  #phone .pwall { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+  #phone .card[data-screen="app"] .pwall { display: none; }
+  #phone .porb { position: absolute; left: 56%; top: 54%; width: 34%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #fff7dc 0 38%, rgba(255,228,160,.55) 58%, rgba(255,228,160,0) 70%); }
+  #phone .card[data-tod="night"] .porb { left: 64%; top: 18%; width: 16%; background: radial-gradient(circle at 42% 42%, #f6f2e2 0 52%, rgba(246,242,226,.25) 60%, rgba(246,242,226,0) 70%); }
+  #phone .card[data-tod="dusk"] .porb { top: 64%; }
+  #phone .pstars { position: absolute; left: 0; top: 0; width: 2px; height: 2px; border-radius: 50%; background: transparent; }
+  #phone .card[data-tod="night"] .pstars { background: #fff; box-shadow: 40px 90px #fff, 120px 150px rgba(255,255,255,.7), 210px 70px #fff, 300px 130px rgba(255,255,255,.8), 330px 40px #fff, 80px 230px rgba(255,255,255,.6), 260px 260px #fff, 170px 320px rgba(255,255,255,.7), 350px 300px rgba(255,255,255,.6), 30px 380px #fff; }
+  #phone .pgulls { position: absolute; left: 54%; top: 47%; width: 26%; fill: none; stroke: var(--wp-label); stroke-width: 2.4; stroke-linecap: round; opacity: .45; }
+  #phone .card > :is(.pstat, .head, .sbody, .phomebar) { position: relative; z-index: 1; }
+  /* 위 가운데 손잡이(끌어 내리면 닫힘: 잡는 곳을 보여 줌) · 아래 홈 막대(누르거나 밀어 올리면 홈, 홈에서는 닫기) */
+  #phone .pgrab { position: absolute; z-index: 2; top: calc(5*var(--u)); left: 50%; width: calc(36*var(--u)); height: calc(5*var(--u)); margin-left: calc(-18*var(--u)); border-radius: var(--r-pill); background: var(--st-ink); opacity: .3; pointer-events: none; }
+  #phone .phomebar { flex: none; width: 100%; min-height: var(--hit-sm); padding: 0; border-radius: 0; background: none; box-shadow: none; }
+  #phone .phomebar::before { content: ""; display: block; width: calc(134*var(--u)); max-width: 40%; height: calc(5*var(--u)); margin: auto; border-radius: var(--r-pill); background: var(--st-ink); opacity: .55; }
+  #phone > .card[data-screen="home"] .phomebar::before { background: #1f2328; }
+  :where(html[data-form="landscape"]) #phone .phomebar { display: none; }
+  /* 상태 막대: 시각 · 날씨 · 금고 알약 · 🔔(배터리·신호 막대는 게임 값이 아니라 넣지 않음) */
+  #phone .pstat { flex: none; display: flex; align-items: center; gap: var(--s-1); min-height: max(44px, calc(44*var(--u))); padding: calc(4*var(--u)) var(--s-2) 0 calc(20*var(--u)); box-sizing: border-box;
+    color: var(--st-ink); font-size: var(--fs-sm); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #phone .ps-time { margin-right: auto; font-size: var(--fs-body); }
+  #phone .ps-wx { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  #phone .ps-vault { min-height: var(--hit-sm); padding: 0 calc(10*var(--u)); border-radius: var(--r-pill); background: rgba(255,255,255,.78); box-shadow: none; color: var(--c-ok-ink); font-size: var(--fs-sm); font-weight: 700; }
+  #phone .card[data-screen="app"] .ps-vault { background: var(--c-surface-2); }
+  #phone .ps-vault[data-tone="low"] { background: var(--c-low-bg); color: var(--c-low-ink); } #phone .ps-vault[data-tone="empty"] { background: var(--c-empty-bg); color: var(--c-empty-ink); }
+  #phone .ps-bell { position: relative; min-width: var(--hit-sm); min-height: var(--hit-sm); padding: 0; background: none; box-shadow: none; font-size: var(--fs-icon); }
+  #phone .ps-dot { position: absolute; top: calc(8*var(--u)); right: calc(8*var(--u)); width: calc(10*var(--u)); height: calc(10*var(--u)); border-radius: 50%; background: var(--c-danger); box-shadow: 0 0 0 calc(2*var(--u)) #fff; }
+  /* 앱 머리 막대(56px): 「‹ 이전 이름」 + 제목. 홈·제어 센터에는 없음 */
+  #phone .head { display: none; min-height: calc(52*var(--u)); margin: 0; padding: 0 var(--s-3) 0 var(--s-1); gap: var(--s-1); }
+  #phone > .card[data-screen="app"] .head { display: flex; }
+  #phone .head b { flex: 1; font-size: var(--fs-h); font-weight: 800; }
+  #phone #phoneBack { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; padding: 0 var(--s-2); background: none; box-shadow: none; color: var(--c-accent-strong); font-size: var(--fs-title); font-weight: 600; }
+  #phone .sbody { flex: 1 1 auto; position: relative; margin: 0; padding: 0 var(--s-4) var(--s-3); scrollbar-width: thin; }
+  #phone .sbody > .page { max-width: none; } #phone .sbody { word-break: keep-all; overflow-wrap: anywhere; }   /* 낱말 가운데서 줄을 끊지 않음 */
+  #phone > .card:not([data-screen="app"]) .sbody { background: none; }   /* 홈·제어 센터: 아래 스크롤 그늘 없이 배경 화면 그대로 */
+  /* 숨은 HUD: 폰을 연 동안 위쪽 칩은 상태 막대와 같은 값이라 숨김(어둠막 너머로 비치지도 않게) */
+  body:has(> #phone:not([hidden])) :is(#chips, #phoneBtn) { visibility: hidden; }
+  /* 틀: 세로 폰 = 화면 거의 전체(위 12px·좌우 8px만 섬, 아래는 화면 끝 밖으로) */
+  :where(html[data-form="portrait"]) #phone.sheet { padding: max(calc(12*var(--u)), env(safe-area-inset-top, 0px)) calc(8*var(--u)) 0; align-items: stretch; }
+  :where(html[data-form="portrait"]) #phone > .card { width: 100%; height: 100%; border-bottom: 0; border-radius: calc(var(--pd-r) + var(--pd-bez)) calc(var(--pd-r) + var(--pd-bez)) 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  /* 가로 폰 = 오른쪽에 세운 기기(폭 = 높이 × 0.46, 360~58vw), 아래 테두리는 화면 밖 */
+  :where(html[data-form="landscape"]) #phone.sheet { padding: calc(8*var(--u)) max(calc(8*var(--u)), env(safe-area-inset-right, 0px)) 0 0; }
+  :where(html[data-form="landscape"]) #phone > .card { width: min(58vw, max(calc(360*var(--u)), 46dvh)); height: 100%; border-bottom: 0; border-radius: calc(var(--pd-r) + var(--pd-bez)) calc(var(--pd-r) + var(--pd-bez)) 0 0; }
+  :where(html[data-form="landscape"]) #phone .head { min-height: var(--hit); }
+  /* 태블릿·PC = 오른쪽 아래에 선 기기 402×828. 화면이 낮으면 줄이지 않고 높이만 잘라 안이 스크롤(1366×768에서 글자가 작아지지 않게) */
+  :where(html[data-form="medium"], html[data-form="wide"]) #phone.sheet { display: grid; grid-template-columns: auto auto; justify-content: end; align-content: end; align-items: start; gap: var(--s-3);
+    padding: calc(24*var(--u)) calc(28*var(--u) + var(--hud-inset-x)) calc(24*var(--u)) 0; background: rgba(20,30,40,.18); }
+  :where(html[data-form="medium"], html[data-form="wide"]) #phone > .card { grid-column: 2; grid-row: 1; width: calc(402*var(--u)); height: min(calc(828*var(--u)), calc(100dvh - 48*var(--u))); }
+  #phone .pclose { display: none; }
+  :where(html[data-form="medium"], html[data-form="wide"]) #phone .pclose { display: grid; place-items: center; grid-column: 1; grid-row: 1; width: var(--hit); height: var(--hit); padding: 0; border-radius: 50%; background: #1f2328; color: #fff; font-size: var(--fs-title); box-shadow: var(--e-2); }
+  /* ---- 홈: 위젯 → 4칸 격자 → 아래 독 4칸 */
+  #pageHome:not([hidden]) { display: flex; flex-direction: column; min-height: 100%; padding-top: var(--s-2); box-sizing: border-box; }
+  #phone .pwidget { display: flex; flex-direction: column; align-items: stretch; gap: calc(6*var(--u)); width: 100%; padding: calc(14*var(--u)) var(--s-4); border-radius: calc(22*var(--u)); background: rgba(255,250,242,.9); box-shadow: var(--e-1);
+    color: var(--c-ink); text-align: left; white-space: normal; font-size: var(--fs-body); line-height: var(--lh-tight); }
+  #phone .pw-day { font-size: var(--fs-sm); color: var(--c-ink-2); } #phone .pw-day b { font-weight: 600; }
+  #phone .pw-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-1) calc(14*var(--u)); }
+  #phone .pw-big { font-size: var(--fs-h); font-weight: 800; white-space: nowrap; }
+  #phone .pw-stars { margin-left: auto; color: #9a5f00; font-size: var(--fs-title); letter-spacing: .06em; white-space: nowrap; }
+  #phone .pw-goal { font-size: var(--fs-body); }
+  #phone .pw-bar { display: block; height: calc(6*var(--u)); border-radius: var(--r-pill); background: rgba(40,30,10,.1); overflow: hidden; } #phone .pw-bar i { display: block; height: 100%; background: var(--c-accent-strong); }
+  #pageHome #stats { margin-top: var(--s-2); padding: var(--s-2) calc(10*var(--u)); background: rgba(255,244,214,.92); border-radius: var(--r-md); color: var(--c-ink); }
+  #phone .apps { flex: 1 0 auto; display: flex; flex-direction: column; gap: 0; margin: 0; }
+  #phone .phgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-3) var(--s-1); padding: calc(18*var(--u)) 0 var(--s-4); align-content: start; }
+  #phone .apps button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: calc(6*var(--u)); min-width: 0; min-height: var(--hit); padding: calc(2*var(--u)) 0;
+    background: none; box-shadow: none; color: var(--wp-label); font-size: var(--fs-sm); font-weight: 600; line-height: var(--lh-tight); white-space: normal; word-break: keep-all; text-align: center; }
+  #phone .card[data-label="light"] .phgrid button { text-shadow: 0 1px 2px rgba(0,0,0,.45); }
+  #phone .apps button > span { position: relative; width: calc(60*var(--u)); height: calc(60*var(--u)); border-radius: calc(16*var(--u)); display: grid; place-items: center; font-size: calc(30*var(--u)); text-shadow: none;
+    box-shadow: 0 calc(2*var(--u)) calc(6*var(--u)) rgba(40,30,10,.22); }
+  #phone .apps [data-app="town"] { --ic: #f4c84a; } #phone .apps [data-app="market"] { --ic: #ee8a6a; } #phone .apps [data-app="rel"] { --ic: #f39ab8; } #phone .apps [data-app="summon"] { --ic: #fbe7cf; }
+  #phone .apps [data-app="decor"] { --ic: #b9a2e6; } #phone .apps [data-app="dex"] { --ic: #f2f4f7; } #phone .apps [data-app="story"] { --ic: #4a3f63; } #phone .apps [data-app="files"] { --ic: #7fb8ea; }
+  #phone .apps [data-app="settings"] { --ic: #b8c0c8; } #phone .apps [data-app="help"] { --ic: #fff1ee; } #phone .apps [data-app="wish"] { --ic: #fff4ef; } #phone .apps [data-app="gulls"] { --ic: #8fcdf0; }
+  #phone .apps [data-app="news"] { --ic: #6fcf8a; } #phone .apps [data-app="bank"] { --ic: #f4b54a; }
+  #phone .apps [data-app] > span { background: linear-gradient(180deg, rgba(255,255,255,.34), rgba(255,255,255,0) 46%), var(--ic, #fff); }
+  #phone .dock { position: sticky; bottom: 0; z-index: 2; display: flex; justify-content: center; gap: var(--s-1); margin: auto 0 0; padding: calc(10*var(--u)) var(--s-1); border-radius: calc(28*var(--u)); background: rgba(255,255,255,.62); box-shadow: 0 calc(2*var(--u)) calc(10*var(--u)) rgba(20,30,40,.12); }
+  #phone .dock button { flex: 0 1 25%; color: var(--c-ink); }
+  /* 배지(ui/phoneHome.js homeBadges): 한 아이콘에 하나 — 빨간 숫자(9+) · 빨간 점 · 「새 앱」 꼬리표 */
+  #phone .apps button[data-badge="count"] > span::after { content: attr(data-count); position: absolute; top: calc(-7*var(--u)); right: calc(-9*var(--u)); min-width: calc(24*var(--u)); height: calc(24*var(--u)); padding: 0 calc(6*var(--u)); box-sizing: border-box;
+    border-radius: var(--r-pill); background: var(--c-danger); color: #fff; font: 700 var(--fs-cap)/calc(24*var(--u)) system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 calc(2*var(--u)) #fff; }
+  #phone .apps button[data-badge="dot"] > span::after { content: ""; position: absolute; top: calc(-4*var(--u)); right: calc(-4*var(--u)); width: calc(14*var(--u)); height: calc(14*var(--u)); border-radius: 50%; background: var(--c-danger); box-shadow: 0 0 0 calc(2*var(--u)) #fff; }
+  #phone .apps button[data-badge="new"]::before { content: "새 앱"; position: absolute; z-index: 1; top: 0; left: 50%; transform: translate(-50%, -45%); padding: 0 calc(7*var(--u)); border-radius: var(--r-pill); background: #fff; color: var(--c-accent-strong);
+    font-size: var(--fs-cap); font-weight: 700; line-height: 1.5; white-space: nowrap; text-shadow: none; box-shadow: var(--e-1); pointer-events: none; }
+  :where(html[data-form="landscape"]) #phone .apps button > span { width: calc(48*var(--u)); height: calc(48*var(--u)); border-radius: calc(13*var(--u)); font-size: calc(24*var(--u)); }
+  /* 가로 폰(높이 390): 위젯을 한 줄 반으로, 격자를 5칸으로 → 앱 10개가 두 줄이라 독 밑으로 숨지 않음 */
+  :where(html[data-form="landscape"]) #phone .phgrid { grid-template-columns: repeat(5, minmax(0, 1fr)); padding: var(--s-2) 0; gap: var(--s-1) 0; }
+  :where(html[data-form="landscape"]) #phone .apps button { gap: calc(2*var(--u)); }
+  :where(html[data-form="landscape"]) #phone .pwidget { gap: calc(2*var(--u)); padding: var(--s-2) var(--s-3); } :where(html[data-form="landscape"]) #phone .pw-big { font-size: var(--fs-title); }
+  :where(html[data-form="landscape"]) #phone :is(.pw-day, .pw-bar) { display: none; }
+  :where(html[data-form="landscape"]) #phone .dock { padding: calc(4*var(--u)) var(--s-1); border-radius: calc(22*var(--u)); }
+  /* ---- 앱 화면: 크림 바탕 위 내용. 아직 다시 그리지 않은 앱도 이 틀 안에서 그대로 */
+  #phone .card[data-screen="app"] .sbody { padding-top: var(--s-1); }
+  #phone .fhint { margin: 0 0 var(--s-3); padding: calc(6*var(--u)) calc(6*var(--u)) calc(6*var(--u)) var(--s-3); border-radius: var(--r-md); flex-wrap: nowrap; }   /* 처음 안내: 머리 막대 아래 한 줄 띠 */
+  #phone .fhint p { flex: 1 1 auto; }
+  /* ---- ☰ 제어 센터: 홈 위에 짙은 판 + 타일 */
+  #phone .card[data-screen="menu"] #pageHome[hidden] { display: flex !important; opacity: .3; pointer-events: none; }
+  #phone #pageMenu:not([hidden]) { position: absolute; inset: 0; z-index: 3; padding: var(--s-4); overflow-y: auto; background: rgba(28,30,38,.84); }
+  #phone .ccgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); max-width: calc(420*var(--u)); margin: 0 auto; }
+  /* ---- 앱 부품(.k-*): 머리 글 · 무리 목록 · 줄 · 카드 · 나눔 단추 · 빈 상태 · 타일 */
+  .k-h { margin: var(--s-4) var(--s-1) calc(6*var(--u)); font-size: var(--fs-sm); font-weight: 700; color: var(--c-ink-2); }
+  .k-list { display: flex; flex-direction: column; background: #fff; border-radius: calc(16*var(--u)); box-shadow: var(--e-1); overflow: hidden; }
+  .k-list.k-gap { margin-top: var(--s-5); }
+  .k-row { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: max(var(--hit), calc(56*var(--u))); box-sizing: border-box; padding: var(--s-2) var(--s-4) var(--s-2) var(--s-3);
+    border-radius: 0; background: none; box-shadow: none; color: var(--c-ink); font-size: var(--fs-body); text-align: left; white-space: normal; line-height: var(--lh-tight); }
+  .k-row + .k-row { border-top: 1px solid var(--c-line); }
+  .k-row:active:not(:disabled) { transform: none; background: var(--c-surface-2); box-shadow: none; }
+  .k-ic { flex: none; width: calc(40*var(--u)); height: calc(40*var(--u)); border-radius: calc(12*var(--u)); display: grid; place-items: center; background: var(--c-surface-2); font-size: var(--fs-icon); }
+  .k-tx { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: calc(2*var(--u)); } .k-tx b { font-weight: 600; } .k-sub { font-size: var(--fs-sm); color: var(--c-ink-2); }
+  .k-val { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; } .k-up { color: var(--c-good-strong); }
+  .k-chev { flex: none; font-style: normal; font-size: var(--fs-title); color: var(--c-ink-2); }
+  .k-danger b { color: var(--c-danger-ink); }
+  .k-foot { margin: calc(6*var(--u)) var(--s-1) 0; font-size: var(--fs-sm); color: var(--c-ink-2); line-height: var(--lh-body); }
+  .k-card { display: block; padding: calc(14*var(--u)) var(--s-4); border-radius: calc(18*var(--u)); background: #fff; box-shadow: var(--e-1); }
+  button.k-card.k-hero { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: calc(72*var(--u)); text-align: left; white-space: normal; color: var(--c-ink); font-size: var(--fs-body); }
+  .k-hero .k-eic { font-size: calc(34*var(--u)); }
+  .k-seg { display: flex; gap: var(--s-1); padding: var(--s-1); border-radius: calc(14*var(--u)); background: var(--c-surface-2); }
+  .k-segb { flex: 1 1 0; min-height: var(--hit-sm); padding: 0 var(--s-2); border-radius: calc(10*var(--u)); background: transparent; box-shadow: none; font-size: var(--fs-body); }
+  .k-segb.on { background: #fff; box-shadow: var(--e-1); font-weight: 700; }
+  .k-pill { display: inline-block; min-width: 1.4em; padding: 0 calc(5*var(--u)); border-radius: var(--r-pill); background: var(--c-danger); color: #fff; font-size: var(--fs-cap); line-height: 1.5; }
+  .k-empty { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); padding: calc(40*var(--u)) var(--s-4); text-align: center; word-break: keep-all; }
+  .k-empty .k-eic { font-size: calc(56*var(--u)); line-height: 1; } .k-empty b { font-size: var(--fs-title); } .k-empty p { margin: 0; color: var(--c-ink-2); font-size: var(--fs-body); }
+  .k-eact { min-height: var(--hit); margin-top: var(--s-2); }
+  .k-tile { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: calc(6*var(--u)); min-height: calc(88*var(--u)); padding: var(--s-3) var(--s-4); border-radius: calc(22*var(--u));
+    background: rgba(255,255,255,.16); box-shadow: none; color: #fff; font-size: var(--fs-body); font-weight: 600; text-align: left; white-space: normal; }
+  .k-tile .k-tic { font-size: calc(28*var(--u)); line-height: 1; }
+  .k-tile[aria-pressed="true"] { background: #fff; color: var(--c-ink); }
+  .k-tile.k-wide { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: center; min-height: calc(64*var(--u)); }
+  .k-tile.go { background: var(--c-accent-strong); color: #fff; }
+  #qSound, #qSpeed { justify-content: center; font-size: var(--fs-body); }
+  /* ---- ⚙ 설정: 맨 위 이용권 카드 + 갈래 목록 → 누르면 그 쪽(탭 대신 쪽 넘김, phoneShell.openSub) */
+  #pageSettings .stabs { position: static; display: flex; grid-template-columns: none; padding: 0; margin: 0; gap: 0; }
+  #pageSettings .stabs .k-row { min-height: max(var(--hit), calc(60*var(--u))); font-size: var(--fs-body); white-space: normal; }
+  #pageSettings .stabs .k-row.on { background: none; box-shadow: none; font-weight: inherit; }
+  #pageSettings .edbox { margin-top: var(--s-2); background: #fff; box-shadow: var(--e-1); border-radius: calc(18*var(--u)); }
+  #phone .card:not([data-sub]) #pageSettings .spanel { display: none !important; }
+  #phone .card[data-sub] #pageSettings :is(.stabs, .stabs-h, #edBox) { display: none; }
+  #pageSettings .spanel { padding: var(--s-3) var(--s-4) var(--s-4); background: #fff; border-radius: calc(16*var(--u)); box-shadow: var(--e-1); }
+  #pageSettings .spanel > h4:first-child { margin-top: 0; }
+  /* ---- 💾 저장: 무리 목록 */
+  #pageFiles #save, #pageFiles #load, #pageFiles #reset { box-shadow: none; }
+  /* ---- ❓ 도움말: 주제 카드(두 칸) → 누르면 그 자리에서 펼쳐 한 줄을 다 씀 */
+  #pageHelp #help { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
+  #pageHelp #help .hsec { border: 0; background: #fff; border-radius: calc(16*var(--u)); box-shadow: var(--e-1); padding: 0 var(--s-3); }
+  #pageHelp #help .hsec[open] { grid-column: 1 / -1; padding-bottom: var(--s-2); }
+  #pageHelp #help .hsec > summary { min-height: calc(64*var(--u)); font-size: var(--fs-body); word-break: keep-all; }
+  #pageHelp #help .hsec > summary::before { content: none; }
+  /* 앱 열기: 누른 아이콘 자리에서 커짐(주스 묶음의 juZoom). 효과 끄기·움직임 줄이기면 120 ms 투명도만 */
+  @keyframes pzFade { from { opacity: 0; } }
+  html:is([data-juice="off"], [data-motion="reduce"]) #phone .sbody.pz-in { animation: pzFade 120ms ease-out; }
+  @media (prefers-reduced-motion: reduce) { #phone .sbody.pz-in { animation: pzFade 120ms ease-out; } }
   /* ===== ✨ 게임 주스(render/juice.js): 효과 끄기(data-juice="off")·움직임 줄이기(data-motion·기기 설정)면 하나도 안 걸림. 덧붙이기만(위 규칙은 그대로) ===== */
   :root { --ju-spring: cubic-bezier(.25,1.6,.45,1); --ju-pop: cubic-bezier(.3,3.2,.5,1); --ju-sheet: cubic-bezier(.2,1.25,.4,1); --ju-out: cubic-bezier(.4,0,1,1); }   /* pop: 단추를 뗄 때 .96 → 1.03 → 1(눌림 폭이 작아 크게 넘침) · sheet: 시트는 넘침 2 %(아래 틈이 안 보이게) */
   html[data-juice="strong"] { --ju-pop: cubic-bezier(.3,4,.5,1); }
@@ -1117,6 +1248,9 @@
     :where(html:not([data-juice="off"]):not([data-motion="reduce"])) #phone:not([hidden]) { animation: juScrim 200ms ease-out; }
     :where(html:not([data-juice="off"]):not([data-motion="reduce"])) #phone:not([hidden]) > .card { animation: juSheetIn 260ms var(--ju-sheet) both; }
     :where(html[data-form="portrait"]:not([data-juice="off"]):not([data-motion="reduce"])) #phone:not([hidden]) > .card { animation-name: juSheetUp; }
+    /* 📱 앱 열기(폰 개편 #46): 홈 아이콘 자리에서 화면 가득 커짐 240 ms(시작점은 ui/phoneShell.js가 --zx·--zy로). 폰 열기는 위 J1 그대로 */
+    @keyframes juZoom { from { transform: translate(var(--zx, 0px), var(--zy, 0px)) scale(.2); opacity: .4; } }
+    :where(html:not([data-juice="off"]):not([data-motion="reduce"])) #phone .sbody.pz-in { animation: juZoom 240ms var(--ju-sheet) both; }
     /* 🪙 동전이 금고 칩에 닿을 때마다 1.12 → 1(120 ms) · 완공 배지 1.2 → 1 */
     @keyframes juTap { from { scale: 1.12; } } @keyframes juPop { from { scale: 1.2; } }
     :where(html:not([data-juice="off"]):not([data-motion="reduce"])) .juTap { animation: juTap 120ms ease-out; }
@@ -1138,24 +1272,25 @@
 <div id="info" hidden role="region" aria-label="따라가는 갈매미"></div>
 <button id="tugBtn" hidden aria-keyshortcuts="Space">🎣 당기기!</button>
 <div id="bondBar" hidden><div id="giftPick" hidden></div><div class="brow"><button id="giftBtn" data-tip="주머니에 모은 반짝이와 도장 선물 가운데 골라 건네요">🎁 선물</button><button id="petBtn" aria-label="쓰다듬기" data-tip="쓰다듬으면 정이 조금씩 들어요. 한 번 쓰다듬으면 잠깐 쉬어요 — 하트 둘레 동그라미가 다 차면 다시"><span class="pet-ring" aria-hidden="true"><b>♥</b></span><span class="pet-t">쓰다듬기</span></button></div></div><!-- 두 버튼은 켜질 때 따라가기 카드의 행동 줄로 옮겨짐(hud.js buildInfoCard) -->
-<button id="phoneBtn" aria-label="갈매폰" data-tip="갈매폰: 소원·갈매미·소식지·도감과 마을 앱">📱<span class="badge-count" hidden></span><span class="dot" hidden></span></button>
+<button id="phoneBtn" aria-label="갈매폰" data-tip="갈매폰: 할 일, 갈매미, 소식, 은행과 마을 앱">📱<span class="badge-count" hidden></span><span class="dot" hidden></span></button>
 <div id="phone" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="phoneTitle">
-  <div class="card">
-    <div class="head"><button id="phoneBack" class="ghost" hidden>‹ 뒤로</button><b id="phoneTitle">📱 갈매폰</b><button id="phoneClose" class="ghost sx" aria-label="닫기">✕</button></div>
+  <div class="card" data-screen="home" data-tod="day" data-season="spring">
+    <div class="pwall" aria-hidden="true"><i class="porb"></i><i class="pstars"></i><svg class="pgulls" viewBox="0 0 120 40"><path d="M6 22q9-11 18 0q9-11 18 0M70 10q7-8 14 0q7-8 14 0"/></svg></div>
+    <div class="pgrab" aria-hidden="true"></div>
+    <div class="pstat" role="group" aria-label="상태 막대"><span id="psTime" class="ps-time"></span><span id="psWx" class="ps-wx"></span><button id="psVault" class="ps-vault" type="button" aria-label="내 금고, 누르면 은행">🏦</button><button id="psBell" class="ps-bell" type="button" aria-label="지난 알림">🔔<i class="ps-dot" hidden></i></button></div>
+    <div class="head"><button id="phoneBack" class="ghost" hidden>‹ 홈</button><b id="phoneTitle">갈매폰</b></div>
     <div class="sbody">
-    <div id="pageHome" class="page"><div id="stats" class="dim"></div><div class="apps">
-      <div class="dock" aria-label="자주 쓰는 앱"><button data-app="wish"><span>🎯</span>목표·소원</button><button data-app="gulls"><span>🐦</span>갈매미</button><button data-app="news"><span>📰</span>소식지</button><button data-app="dex"><span>📖</span>도감</button></div>
-      <section class="agroup"><h5>🐦 주민</h5><div class="agrid"><button data-app="rel"><span>💞</span>관계도</button><button data-app="summon"><span>🥚</span>소환</button><button data-app="decor"><span>🛋</span>꾸미기</button><button data-app="story" hidden><span>🗝</span>비밀</button></div></section>
-      <section class="agroup"><h5>🏘 마을 살림</h5><div class="agrid"><button data-app="town"><span>⭐</span>마을 별</button><button data-app="bank"><span>🏦</span>은행</button><button data-app="market"><span>🛒</span>시장</button><button data-app="build" hidden><span>🏠</span>건설</button></div></section>
-      <section class="agroup"><h5>⚙ 갈매폰</h5><div class="agrid"><button data-app="files"><span>💾</span>저장</button><button data-app="settings"><span>⚙</span>설정</button><button data-app="help"><span>❓</span>도움말</button></div></section>
+    <div id="pageHome" class="page"><button id="phoneWidget" class="pwidget" type="button" aria-label="오늘의 마을, 누르면 할 일"></button><div id="stats" class="dim"></div><div class="apps">
+      <div class="agrid phgrid" role="group" aria-label="앱"><button data-app="town"><span>⭐</span>마을 별</button><button data-app="market"><span>🛒</span>시장</button><button data-app="rel"><span>💞</span>관계도</button><button data-app="summon"><span>🥚</span>소환</button><button data-app="decor"><span>🛋</span>꾸미기</button><button data-app="dex"><span>📷</span>도감</button><button data-app="story" hidden><span>🗝</span>비밀 수첩</button><button data-app="files"><span>💾</span>저장</button><button data-app="settings"><span>⚙️</span>설정</button><button data-app="help"><span>❓</span>도움말</button><button data-app="build" hidden><span>🏠</span>건설</button></div>
+      <div class="dock" role="group" aria-label="자주 쓰는 앱"><button data-app="wish"><span>🎯</span>할 일</button><button data-app="gulls"><span>🐦</span>갈매미</button><button data-app="news"><span>💬</span>소식</button><button data-app="bank"><span>🏦</span>은행</button></div>
     </div></div>
-    <div id="pageMenu" class="page" hidden><div class="mlist"><div class="mquick" role="group" aria-label="빠른 켜고 끄기"><button id="qSound" aria-pressed="true">🔊 소리: 켬</button><button id="qSpeed" hidden>⏩ 배속 ×1</button></div><button data-go="close" class="go">▶ 계속하기</button><button data-go="settings">⚙ 설정</button><button data-go="files">💾 저장 · 불러오기</button><button data-go="help">❓ 도움말 · 단축키</button><button data-go="log">🔔 지난 알림</button><button data-go="overview">🏝 마을 전체 보기</button><button data-go="home">📱 갈매폰 열기</button></div></div>
+    <div id="pageMenu" class="page" hidden><div class="ccgrid" role="group" aria-label="제어 센터"><button id="qSound" class="k-tile" aria-pressed="true">🔊 소리: 켬</button><button id="qSpeed" class="k-tile" hidden>⏩ 배속 ×1</button><button data-go="save" class="k-tile"><span class="k-tic" aria-hidden="true">💾</span><span class="k-tl">지금 저장</span></button><button data-go="overview" class="k-tile"><span class="k-tic" aria-hidden="true">🏝</span><span class="k-tl">마을 전체 보기</span></button><button data-go="settings" class="k-tile"><span class="k-tic" aria-hidden="true">⚙️</span><span class="k-tl">설정</span></button><button data-go="help" class="k-tile"><span class="k-tic" aria-hidden="true">❓</span><span class="k-tl">도움말</span></button><button data-go="files" class="k-tile"><span class="k-tic" aria-hidden="true">📂</span><span class="k-tl">저장 불러오기</span></button><button data-go="log" class="k-tile"><span class="k-tic" aria-hidden="true">🔔</span><span class="k-tl">지난 알림</span></button><button data-go="close" class="k-tile k-wide go"><span class="k-tic" aria-hidden="true">▶</span><span class="k-tl">계속하기</span></button><button data-go="home" class="k-tile k-wide"><span class="k-tic" aria-hidden="true">📱</span><span class="k-tl">갈매폰 홈</span></button></div></div>
     <div id="pageDex" class="page" hidden><div id="dexBody"></div></div>
     <div id="pageGulls" class="page" hidden><div id="units"></div></div>
     <div id="pageBank" class="page" hidden><div id="bankBody"></div></div>
     <div id="pageMarket" class="page" hidden><div id="marketBody"></div></div>
     <div id="pageSummon" class="page" hidden><div id="summonHead"></div><button id="summon" class="go">🥚 소환</button><p id="summonWhy" class="sm-why" hidden></p><div id="summonMid"></div><div id="summonMore"></div></div>
-    <div id="pageFiles" class="page" hidden><div id="cloudBox" class="cc"></div><h4 class="cc-h">📱 이 브라우저 저장</h4><p class="dim">이 브라우저에 1분마다, 그리고 화면을 닫거나 다른 앱으로 갈 때 자동으로 저장돼요. 다시 열면 이어서 해요.</p><p id="saveInfo" class="dim"></p><div class="col"><button id="save">💾 지금 저장</button><button id="load">📂 마지막 저장 불러오기</button><button id="reset" class="danger">🏝 새 섬으로 시작</button></div></div>
+    <div id="pageFiles" class="page" hidden><div id="cloudBox" class="cc"></div><h4 class="k-h">이 브라우저</h4><div class="k-list"><div class="k-row k-static"><span class="k-ic" aria-hidden="true">📱</span><span class="k-tx"><b>자동 저장</b><span id="saveInfo" class="k-sub"></span></span></div><button id="save" class="k-row"><span class="k-ic" aria-hidden="true">💾</span><span class="k-tx"><b>지금 저장</b></span><i class="k-chev" aria-hidden="true">›</i></button><button id="load" class="k-row"><span class="k-ic" aria-hidden="true">📂</span><span class="k-tx"><b>마지막 저장 불러오기</b></span><i class="k-chev" aria-hidden="true">›</i></button></div><p class="k-foot">이 브라우저에 1분마다, 그리고 화면을 닫거나 다른 앱으로 갈 때 저장돼요. 다시 열면 이어서 해요.</p><div class="k-list k-gap"><button id="reset" class="k-row k-danger"><span class="k-ic" aria-hidden="true">🏝</span><span class="k-tx"><b>새 섬으로 시작</b></span></button></div></div>
     <div id="pageSettings" class="page" hidden>
       <section id="edBox" class="edbox" aria-labelledby="edTitle" data-edition="free">
         <div class="edhead"><span id="edTitle" class="slab">🎟 이용권</span><b id="edNow" class="ednow">🆓 무료</b><span id="edSrc" class="edsrc">여기서 고름</span></div>
@@ -1163,10 +1298,10 @@
         <p id="edNote" class="dim">무료와 유료 가운데 골라요.</p>
         <div class="srow"><span id="speedLab" class="slab">⏩ 배속: ×1 🔒</span><div class="seg" id="segSpeed" data-set="speed" role="group" aria-label="배속 고르기"><button data-v="1">×1</button><button data-v="2">×2</button><button data-v="3">×3</button></div><p id="speedNote" class="dim">🔒 유료 이용권이 있으면 쓸 수 있어요</p></div>
       </section>
-      <div class="stabs" role="tablist" aria-label="설정 갈래"><button data-stab="screen" role="tab">🖼 화면</button><button data-stab="sound" role="tab">🔊 소리</button><button data-stab="game" role="tab">🌤 게임</button><button data-stab="keys" role="tab">⌨️ 조작</button></div>
+      <h4 class="k-h stabs-h">설정</h4><div class="stabs k-list" role="group" aria-label="설정 갈래"><button data-stab="screen" class="k-row"><span class="k-ic" aria-hidden="true">🖼</span><span class="k-tx"><b>화면</b><span class="k-sub">그래픽, 글자 크기, 효과</span></span><i class="k-chev" aria-hidden="true">›</i></button><button data-stab="sound" class="k-row"><span class="k-ic" aria-hidden="true">🔊</span><span class="k-tx"><b>소리</b><span class="k-sub">효과음 켜고 끄기, 크기</span></span><i class="k-chev" aria-hidden="true">›</i></button><button data-stab="game" class="k-row"><span class="k-ic" aria-hidden="true">🌤</span><span class="k-tx"><b>게임</b><span class="k-sub">계절, 시간, 자세히 보기</span></span><i class="k-chev" aria-hidden="true">›</i></button><button data-stab="keys" class="k-row"><span class="k-ic" aria-hidden="true">⌨️</span><span class="k-tx"><b>조작</b><span class="k-sub">단축키, 왼손 배치, 진동</span></span><i class="k-chev" aria-hidden="true">›</i></button></div>
       <div class="spanel col" data-stab="screen"><h4>그래픽</h4><div id="quality" class="qrow"></div><div id="qualityNote" class="dim"></div>
         <div class="srow"><span id="toonBtn" class="slab">그림체: 툰</span><div class="seg" id="segToon" data-set="toon"><button data-v="toon">툰</button><button data-v="clay">클레이</button><button data-v="basic">기본</button></div></div>
-        <h4>글자·버튼 크기</h4>
+        <h4>글자와 버튼 크기</h4>
         <div class="srow"><span id="uiScaleLab" class="slab">크기: 100%</span>
           <div class="urow"><button id="uiScaleDown" aria-label="작게">－</button><input id="uiScale" type="range" min="75" max="150" step="5" value="100" aria-label="글자와 버튼 크기, 퍼센트"><button id="uiScaleUp" aria-label="크게">＋</button><button id="uiScaleReset">기본</button></div>
           <p id="uiScaleNote" class="dim">이 기기에만 기억해요. 섬 저장과는 따로예요.</p></div>
@@ -1187,8 +1322,8 @@
           <div class="srow"><span id="timeMult" class="slab">시계 빨리 감기: ×1</span><div class="seg" id="segMult" data-set="mult"><button data-v="1">×1</button><button data-v="60">×60</button><button data-v="1440">×1440</button><button data-v="86400">×86400</button></div><p class="dim">개발자용: 시각과 날짜, 계절을 빨리 감고 마을 진행도 2~8배로 빨라져요. 게임 ⏩ 배속은 맨 위 🎟 이용권 상자에 있어요.</p></div>
           <button id="instantBtn" data-tip="켜면 놓자마자 완공, 끄면 갈매미가 나무 1·돌 1씩 들고 와서 망치질로 지어요">⚡ 바로 완공: 끔</button>
           <div id="devStats" class="dim"></div></details>
-        <div class="srow"><button id="advBtn" class="sw2 off" aria-pressed="false">🔧 자세히 보기(관리자)</button>
-        <p class="dim">켜면 숨겨 둔 살림이 보여요: 은행의 🏛 중앙은행 창구(금리·매입 예산·축하금), 세금과 숙박비, 대출, 마을에 도는 돈, 물가 알림, 숫자와 셈. 꺼도 마을은 똑같이 돌아가요. 동전 찍기는 끈 채로도 🏦 은행 앱에 있어요.</p></div></div>
+        <div class="srow"><button id="advBtn" class="sw2 off" aria-pressed="false">🔧 자세히 보기</button>
+        <p class="dim">켜면 숨겨 둔 살림이 보여요: 은행의 🏛 중앙은행 창구에서 고르는 금리, 매입 예산, 축하금, 세금과 숙박비, 대출, 마을에 도는 돈, 물가 알림, 숫자와 셈. 꺼도 마을은 똑같이 돌아가요. 동전 찍기는 끈 채로도 🏦 은행 앱에 있어요.</p></div></div>
       <div class="spanel col" data-stab="keys" hidden><p class="dim">키보드가 있으면 단축키로도 할 수 있어요.</p><button id="keysBtn">⌨️ 단축키 보기</button><button id="leftHand" class="sw2 off" aria-pressed="false">왼손 배치: 🔨 ↔ 📱 자리 바꾸기</button><button id="vibeBtn" class="sw2" aria-pressed="true">진동</button><button id="dexBtn" hidden>도감</button></div>
     </div>
     <div id="pageDecor" class="page" hidden><div id="decorBody"></div></div>
@@ -1198,8 +1333,8 @@
     <div id="pageStory" class="page" hidden><div id="storyBody"></div></div>
     <div id="pageNews" class="page" hidden><button id="logOpen" class="ghost">🔔 지난 알림 보기</button><div id="newsBody"></div></div>
     <div id="pageLog" class="page" hidden><p class="dim">이번에 켠 뒤로 지나간 알림을 30개까지 모아 둬요. 껐다 켜면 비워져요.</p><ul id="logBody" class="nlog"></ul></div>
-    <div id="pageHelp" class="page" hidden><button id="coachAgain" class="ghost">🧭 처음 안내 다시 보기</button><div id="help">
-      <details class="hsec"><summary>👀 둘러보기</summary><table class="tbl keytbl ctltbl"><tr><th></th><th data-input="mouse">🖱 마우스·키보드</th><th data-input="touch">👆 터치</th></tr>
+    <div id="pageHelp" class="page" hidden><button id="coachAgain" class="k-card k-hero" type="button"><span class="k-eic" aria-hidden="true">🧭</span><span class="k-tx"><b>처음 안내 다시 보기</b><span class="k-sub">섬을 둘러보며 하나씩 알려 줘요</span></span><i class="k-chev" aria-hidden="true">›</i></button><h4 class="k-h">주제</h4><div id="help">
+      <details class="hsec"><summary>👀 둘러보기</summary><table class="tbl keytbl ctltbl"><tr><th></th><th data-input="mouse">🖱 마우스와 키보드</th><th data-input="touch">👆 터치</th></tr>
         <tr><td>화면 옮기기</td><td data-input="mouse">끌기, WASD</td><td data-input="touch">한 손가락 끌기</td></tr>
         <tr><td>돌리기</td><td data-input="mouse">Z / X, 자유 회전 시점은 끌기</td><td data-input="touch">두 손가락 비틀기</td></tr>
         <tr><td>확대</td><td data-input="mouse">휠</td><td data-input="touch">두 손가락 벌리기</td></tr>
@@ -1207,19 +1342,20 @@
         <tr><td>카메라 높이</td><td data-input="mouse">Q 내리기, E 올리기</td><td data-input="touch">두 손가락 위아래</td></tr></table>
         <p>🗺 오른쪽 위 지도 버튼으로 미니맵을 켜요. 미니맵을 누르면 그곳으로 가요. 흰 점은 갈매미, 노란 점은 배 타는 갈매미, 주황 네모는 지금 보는 곳이에요.</p></details>
       <details class="hsec"><summary>🔨 건설</summary><p>아래 왼쪽 🔨 건설을 누르면 칠하기, 높이, 짓기, 철거 도구가 나와요. 시점은 둘러볼 때와 같아요.</p>
-        <table class="tbl keytbl ctltbl"><tr><td>자리 정하기</td><td>짓기·철거·옮기기에서 누르기</td></tr><tr><td>마우스로 짓기</td><td>건물이 커서를 따라와요. 누르면 자리를 정하고 한 번 더 누르면 지어요. Esc를 누르면 다시 따라와요</td></tr><tr><td>칠하기</td><td>칠하기·높이·자연에서 왼쪽 끌기</td></tr><tr><td>화면 옮기기</td><td>오른쪽 끌기, 스페이스+끌기, ✋ 버튼</td></tr><tr><td>건물 돌리기</td><td>R</td></tr><tr><td>붓 크기</td><td>[ ]</td></tr><tr><td>끝내기</td><td>✓ 완료, Esc</td></tr></table>
+        <table class="tbl keytbl ctltbl"><tr><td>자리 정하기</td><td>짓기, 철거, 옮기기에서 누르기</td></tr><tr><td>마우스로 짓기</td><td>건물이 커서를 따라와요. 누르면 자리를 정하고 한 번 더 누르면 지어요. Esc를 누르면 다시 따라와요</td></tr><tr><td>칠하기</td><td>칠하기, 높이, 자연에서 왼쪽 끌기</td></tr><tr><td>화면 옮기기</td><td>오른쪽 끌기, 스페이스+끌기, ✋ 버튼</td></tr><tr><td>건물 돌리기</td><td>R</td></tr><tr><td>붓 크기</td><td>[ ]</td></tr><tr><td>끝내기</td><td>✓ 완료, Esc</td></tr></table>
         <p>✏️ 휴대폰에서 땅을 고칠 때는 〰 길이나 ▭ 네모 붓을 쓰면 편해요. 🎯 십자선을 켜면 화면 가운데를 칠하고, 🎚 단 맞추기는 문지른 곳을 정한 높이로 맞춰요.</p>
         <p>↶ 방금 놓은 공사장은 갈매미가 재료를 쓰기 전까지 되돌릴 수 있고, 설계비도 다 돌아와요. 그 뒤에는 🧹 철거만 되고, 다 짓기 전이면 설계비만 돌려받아요.</p>
         <p>🛣 돌길이나 나무 데크로 집과 🛒 시장, 🏦 은행을 이어 주면 그 집 갈매미가 기뻐해요. 포장된 길에서는 걸음도 빨라져요. 흙길은 포장으로 치지 않아요.</p></details>
       <details class="hsec"><summary>🐦 갈매미</summary><p>갈매미를 누르면 따라가고, 꾹 눌러 끌면 옮겨져요. 나무나 낚시터, 공사장 가까이 내려놓으면 바로 그 일을 시작해요.</p><p>💭 소원을 들어주면 갈매미가 기뻐하고 은행이 축하금을 줘요.</p><p>📋 오늘의 부탁은 날마다 세 개씩 와요. 모두 들어주면 도장을 하나 받고, 도장은 🏪 도장 가게에서 귀한 선물이나 한정 가구로 바꿔요.</p><p>🌙 해가 지면 갈매미들은 집에 가서 자요. 그림자와 불씨는 밤에 일하고 낮에 자요. 일하다 지치면 벤치나 침대에서 쉬어요.</p><p>🔧 살기 불편한 갈매미는 스스로 집 앞 마당을 고르고, 시장과 은행까지 돌길을 깔고, 벤치나 화단을 주문해요.</p><p>🛋 집을 누르면 들어가서 가구를 놓을 수 있어요. 집주인도 돈이 모이면 잡화점에서 가구를 사 와요.</p></details>
-      <details class="hsec"><summary>🏘 마을 살림</summary><p>🔨 공사를 하면 🏦 은행이 품삯을 줘요. 나무꾼과 광부는 캔 것을 🛒 시장의 상인에게 팔고, 상인은 목재나 석재로 다듬어 은행에 팔아요. 갈매미들은 번 동전으로 음식을 사고 집을 사요. 동전이 없으면 물건끼리 바꿔요.</p><p>⭐ 마을의 소문이 퍼지면 별이 올라요. 위쪽 🎯 목표 줄이 다음에 할 일을 알려 주고, 누르면 다음 별까지 남은 일이 보여요. 별이 오르면 카페, 잡화점, 우체국, 큰 집을 지을 수 있어요.</p><p>🌷 벤치와 화단, 분수가 집 가까이 있으면 갈매미가 좋아해요. 겨울엔 눈사람도요.</p><p>⚡ 풍차 발전소 둘레에만 전기가 들어와요. 가로등과 집 창문은 전기가 닿아야 밤에 켜져요. 풍차를 누르면 전기가 닿는 곳이 보여요.</p><p>☕ 카페가 가까우면 갈매미가 즐거워하고 친구도 잘 사귀어요. ✉ 우체국이 있으면 소원이 더 자주 오고 축하금도 두 배예요.</p><p>📱 갈매폰 앱은 쓸 일이 생기면 하나씩 생겨요. 첫 공사를 하면 🏦 은행, 갈매미가 셋이 되면 💞 관계도, 처음 무언가를 모으면 📖 도감이 생겨요. 세금, 물가, 대출 같은 속사정은 ⚙ 설정의 🌤 게임에서 🔧 자세히 보기를 켜면 보여요.</p><p>🗺 본섬 둘레에 작은 섬이 다섯 있어요. 가까운 숲섬, 바위섬, 들판섬에는 🪚 목수가 다리를 놓고, 먼 야자섬과 조개섬에는 선착장을 지어 배로 가요.</p></details>
-      <details class="hsec"><summary>⏩ 배속 · 🎟 이용권</summary><p>⏩ 위쪽 시간 칩을 누르거나 F 키를 누르면 ×1, ×2, ×3으로 바뀌어요.</p><p id="speedHelp"></p><p>🎟 ⚙ 설정 맨 위에서 무료와 유료 가운데 골라요. 무료로 바꾸면 배속이 ×1로 돌아가요.</p></details>
+      <details class="hsec"><summary>🏘 마을 살림</summary><p>🔨 공사를 하면 🏦 은행이 품삯을 줘요. 나무꾼과 광부는 캔 것을 🛒 시장의 상인에게 팔고, 상인은 목재나 석재로 다듬어 은행에 팔아요. 갈매미들은 번 동전으로 음식을 사고 집을 사요. 동전이 없으면 물건끼리 바꿔요.</p><p>⭐ 마을의 소문이 퍼지면 별이 올라요. 위쪽 🎯 목표 줄이 다음에 할 일을 알려 주고, 누르면 다음 별까지 남은 일이 보여요. 별이 오르면 카페, 잡화점, 우체국, 큰 집을 지을 수 있어요.</p><p>🌷 벤치와 화단, 분수가 집 가까이 있으면 갈매미가 좋아해요. 겨울엔 눈사람도요.</p><p>⚡ 풍차 발전소 둘레에만 전기가 들어와요. 가로등과 집 창문은 전기가 닿아야 밤에 켜져요. 풍차를 누르면 전기가 닿는 곳이 보여요.</p><p>☕ 카페가 가까우면 갈매미가 즐거워하고 친구도 잘 사귀어요. ✉ 우체국이 있으면 소원이 더 자주 오고 축하금도 두 배예요.</p><p>📱 갈매폰 앱은 쓸 일이 생기면 하나씩 생겨요. 첫 공사를 하면 🏦 은행, 갈매미가 셋이 되면 💞 관계도, 처음 무언가를 모으면 📷 도감이 생겨요. 세금, 물가, 대출 같은 속사정은 ⚙ 설정의 🌤 게임에서 🔧 자세히 보기를 켜면 보여요.</p><p>🗺 본섬 둘레에 작은 섬이 다섯 있어요. 가까운 숲섬, 바위섬, 들판섬에는 🪚 목수가 다리를 놓고, 먼 야자섬과 조개섬에는 선착장을 지어 배로 가요.</p></details>
+      <details class="hsec"><summary>⏩ 배속과 이용권</summary><p>⏩ 위쪽 시간 칩을 누르거나 F 키를 누르면 ×1, ×2, ×3으로 바뀌어요.</p><p id="speedHelp"></p><p>🎟 ⚙ 설정 맨 위에서 무료와 유료 가운데 골라요. 무료로 바꾸면 배속이 ×1로 돌아가요.</p></details>
       <details class="hsec"><summary>🗝 갈매미섬의 비밀</summary><p>둘째 날, 섬 끝 등대 발치에 🗝 이야기 반짝이가 생겨요. 주우면 📱 <b>🗝 비밀</b> 수첩이 생겨요. 장마다 조각 세 개를 모아 고칠 곳을 고치면 다음 이야기가 열려요.</p><p>조각은 반짝이, 갈매미가 털어놓는 말, 하늘, 편지, 수족관, 작은 섬에서 나와요. 이야기 반짝이는 줍기 전까지 사라지지 않아요. 막히면 이틀 뒤 수첩의 힌트가 더 자세해져요.</p></details>
-      <details class="hsec"><summary>🍂 계절·수집</summary><p>계절은 기기 날짜를 따라요. 봄엔 밭이 빨리 자라고 가을엔 더 많이 거둬요. 겨울엔 밭이 느리고 갈매미가 쉽게 배고파져요. 비는 밭과 낚시에 좋고, 폭풍이 치면 낚시를 못 해요.</p><p>❄️ 겨울에 눈이 오면 지붕과 나무 위까지 쌓였다가 봄비에 녹아요. 눈과 모래 위에는 발자국이 남아요.</p><p>🏚 저장고를 지으면 남는 음식이 쌓여서 겨울에 배고픈 갈매미를 먹여요. 📖 도감에는 그 계절에만 나오는 물고기와 물건이 있어요.</p></details>
+      <details class="hsec"><summary>🍂 계절과 수집</summary><p>계절은 기기 날짜를 따라요. 봄엔 밭이 빨리 자라고 가을엔 더 많이 거둬요. 겨울엔 밭이 느리고 갈매미가 쉽게 배고파져요. 비는 밭과 낚시에 좋고, 폭풍이 치면 낚시를 못 해요.</p><p>❄️ 겨울에 눈이 오면 지붕과 나무 위까지 쌓였다가 봄비에 녹아요. 눈과 모래 위에는 발자국이 남아요.</p><p>🏚 저장고를 지으면 남는 음식이 쌓여서 겨울에 배고픈 갈매미를 먹여요. 📷 도감에는 그 계절에만 나오는 물고기와 물건이 있어요.</p></details>
       <details class="hsec" id="keySec"><summary>⌨️ 단축키</summary><div id="keyHelp"></div></details></div></div>
     </div>
-    <button id="phoneCloseBar" class="sclose">✕ 닫기</button>
+    <button id="phoneHomeBar" class="phomebar" type="button" aria-label="갈매폰 닫기"></button>
   </div>
+  <button id="phoneClose" class="pclose" type="button" aria-label="갈매폰 닫기">✕</button>
 </div>
 <div id="confirm" hidden role="group" aria-label="건설 확인"><div id="cfInfo" aria-live="polite" tabindex="0" role="button" aria-expanded="false" aria-label="설계비·재료 자세히"></div><div class="cfBtns"><button id="cfCancel">✕ 취소</button><button id="cfRot" aria-label="건물 방향 돌리기">돌리기</button><button id="cfBuild" class="go">🔨 건설</button></div></div>
 <div id="overlay"></div>
