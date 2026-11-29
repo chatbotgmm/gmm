@@ -326,7 +326,7 @@ function mount(w) {
   world.on("donate", e => { say("donate", e); if (!big("donate", e)) sfx.chime([784, 988, 1319], 0.09, 0.16); });
   world.on("donateGift", e => say("donateGift", e));
   // 선물 반응 · 하트 단계가 올라 받은 답례(답례가 뒤에 와서 알림 줄에 남음)
-  world.on("gift", e => { say("gift", e); sfx.chime(e.tier >= 2 ? [784, 988, 1175] : e.delta > 0 ? [784, 988] : e.tier ? [523] : [440], 0.08, 0.14); });   // 좋아하지 않는 선물: 낮은 한 음
+  world.on("gift", e => { say("gift", e); sfx.chime(e.tier >= 2 ? [784, 988, 1175] : e.delta > 0 ? [784, 988] : e.tier ? [523] : [440], 0.08, 0.14); });   // 좋아하지 않는 선물: 낮은 한 음(고개 저음은 hud.onGift)
   world.on("bondFade", e => say("bondFade", e)); world.on("bondBack", e => say("bondBack", e));   // 정이 옅어져 하트가 줄었음 · 다시 닿음(답례 없음)
   world.on("bondStage", e => { say("bondStage", e); if (!big("bondStage", e)) sfx.chime([659, 784, 988, 1319], 0.09, 0.16); });
   // 계절 축제의 날: 열림(색종이·팡파르) · 끝남(기념 가구)
@@ -421,7 +421,7 @@ unitControl.restLen = () => viewCam.restLen(portrait());                        
 const tugNow = () => { const u = unitControl.follow; if (!u || !world.tugFloat(u)) return false; hud.showTug(false); hud.status(`영차! ${josa(u.name, "과", "와")} 같이 당겼어요`); return true; };
 hud.onTug = tugNow;
 // 선물 · 쓰다듬기(선물 알림은 월드가 알려 줌: gift · bondStage). 간직하기 단추는 없앰(내 주머니는 상인이 팔지 않음 — 옛 섬 규칙 world.toggleKeep은 그대로)
-hud.onGift = (u, id) => world.giveGift(u, id);
+hud.onGift = (u, id) => { const r = world.giveGift(u, id); if (r && !(r.delta > 0) && r.tier < 2) juice.giftNo(u, r.tier === 0); return r; };   // 좋아하지 않는 선물: 고개 저음(꺼리는 것은 bonk도) — 주스는 world.on 줄에서 부르지 않음(juicerules 정적 검사)
 // 도장 가게(오늘의 부탁을 모두 들어주고 받은 도장으로 한정 가구나 귀한 선물 사기)
 hud.onStampBuy = id => { const ok = world.buyStamp(id);   // 산 물건은 보상 카드(stampBuy → rewards)가 크게 보여 줌 · 알림은 지난 알림에만
   if (ok) hud.logNote(stampBuyText(id, ok, josa), "good"); else hud.status(stampBuyText(id, ok, josa)); return ok; };   // 가구·귀한 선물 둘 다(예전엔 가구 표만 찾아 선물을 사면 TypeError)

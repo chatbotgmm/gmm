@@ -48,17 +48,17 @@ test("도장 가게 사기 안내: 선물(손뜨개 목도리)도 오류 없이 
   assert.equal(G.stampBadge({ stamps: 0 }), 0); assert.equal(G.stampBadge({ stamps: 2 }), 2);
 });
 
-test("선물 판: 내 주머니 개수, 빈 글은 반짝이·도장 가게, 도장 선물은 ⭐ 정 ×2, 하트 1개부터 좋아하는 것이 ♥로 앞에, '간직' 없음", () => {
+test("선물 판: 내 주머니 개수, 빈 글은 반짝이·도장 가게, 도장 선물은 ⭐ 정 ×2(오를 수 있을 때만), 단추마다 아는 반응(모르면 잘 모르겠어요), 하트 1개부터 좋아하는 것이 ♥로 앞에, '간직' 없음", () => {
   const w = fresh(), u = w.units[0];
   let h = G.giftPickHtml(u, w);
   assert.match(h, /내 주머니 0개/); assert.match(h, /반짝이를 주우면/); assert.match(h, /도장 가게/);
   w.items.shell = 2; w.items.postcard = 1; w.items.fishTin = 1; w.keep.shell = true;
   h = G.giftPickHtml(u, w);
   assert.match(h, /내 주머니 4개/); assert.ok(!/간직|💛|undefined/.test(h));
-  assert.match(h, /⭐ 황금 생선 통조림 ×1 <small>정 ×2<\/small>/);
-  assert.ok(!h.includes("♥ "), "아직 처음 만난 사이: 취향을 모름");
+  assert.match(h, /⭐ 황금 생선 통조림 ×1 <small>잘 모르겠어요, 정 ×2<\/small>/);
+  assert.ok(!h.includes("♥ "), "아직 처음 만난 사이: 취향을 모름"); assert.match(h, /좋아하는 게 아니면 정이 줄어요/);
   u.bond = 5; const likes = new Set(["shell", "postcard"].filter(id => personaOf(u).likes.includes(id === "shell" ? "sea" : "letter")));   // 변신 전 기본 = 숨은 성향의 취향(evolve.js DISP_LIKES)
-  h = G.giftPickHtml(u, w); const order = [...h.matchAll(/data-gift="([^"]+)">(♥ )?/g)].map(m => [m[1], !!m[2]]);
+  h = G.giftPickHtml(u, w); const order = [...h.matchAll(/data-gift="([^"]+)" data-x="[^"]+">(♥ )?/g)].map(m => [m[1], !!m[2]]);
   assert.deepEqual(order.filter(([, l]) => l).map(([id]) => id).sort(), [...likes].sort());
   const firstPlain = order.findIndex(([, l]) => !l); assert.ok(order.slice(firstPlain).every(([, l]) => !l), "좋아하는 것이 앞에");
 });

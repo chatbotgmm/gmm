@@ -6,6 +6,7 @@ import { seededRandom } from "../src/util.js";
 import * as B from "../src/world/bond.js";
 import * as ST from "../src/world/story.js";
 import * as N from "../src/world/news.js";
+import { giftPickHtml, gullPills, GIFT_TAG } from "../src/ui/gullView.js";
 import { dreamTalk } from "../src/world/dreams.js";
 import * as EV from "../src/world/evolve.js";
 
@@ -130,4 +131,30 @@ test("한 번 닿은 것은 되돌리지 않음: 이야기 조각(retroActs)·�
   // 변신하면 알게 된 취향은 비움, 기본으로 남으면 정 +3(답례 규칙 그대로)
   const g = w.addGullOfForm("기본", { disp: "sea" }); g.taste = { sea: 2 }; g.bond = 3; const got = []; w.on("bondStage", e => got.push(e.stage));
   w.evolve(g, "기본"); assert.deepEqual(g.taste, {}); assert.equal(g.bond, 6); assert.deepEqual(got, [1], "기본으로 남아 정 +3으로 아는 사이 → 답례");
+});
+
+test("선물 판: 모르면 「잘 모르겠어요」 + 경고 한 줄, 건네 본 갈래·꿈에서 들은 것은 미리 알려 줌, 하트 하나에 닿으면 모두 · 좋아함 먼저 싫어함 마지막", () => {
+  const { w } = village(); const shadow = named(w, "그림자"); shadow.bond = 0; shadow.bondGifts = 0; shadow.taste = {};
+  Object.assign(w.items, { pearl: 1, shell: 1, postcard: 1, knitScarf: 1, crownCookie: 1 });
+  const tags = h => [...h.matchAll(/data-gift="([^"]+)" data-x="([^"]+)">[^<]*<small>([^<]+)<\/small>/g)].map(m => [m[1], m[2], m[3]]);
+  let h = giftPickHtml(shadow, w);
+  assert.match(h, /아직 취향을 잘 몰라요\. 좋아하는 게 아니면 정이 줄어요/);
+  assert.deepEqual(tags(h), [["crownCookie", "2", "좋아해요, 정 ×2"], ["knitScarf", "warm", GIFT_TAG.warm], ["pearl", "u", "잘 모르겠어요"], ["shell", "u", "잘 모르겠어요"], ["postcard", "u", "잘 모르겠어요"]]);
+  w.giveGift(shadow, "pearl"); h = giftPickHtml(shadow, w); assert.equal(shadow.bond, 0); w.items.pearl = 1; h = giftPickHtml(shadow, w);
+  assert.deepEqual(tags(h).at(-1), ["pearl", "0", "싫어해요"], "건네 본 갈래는 반응을 기억하고 맨 뒤로");
+  shadow.bondGifts = 1; h = giftPickHtml(shadow, w);
+  assert.match(h, /♥ 편지와 책갈피, 차가운 것 좋아해요\. 반짝이는 것 싫어해요\. 다른 건 정이 조금 줄어요/);
+  assert.deepEqual(tags(h).map(t => t[0] + ":" + t[2]), ["postcard:좋아해요", "crownCookie:좋아해요, 정 ×2", `knitScarf:${GIFT_TAG.warm}`, "shell:그냥 그래요", "pearl:싫어해요"], "같은 반응끼리는 주머니 순서");
+  assert.ok(!/undefined|null/.test(h)); assert.ok(!/[()]/.test(h.replace(/<[^>]+>/g, "")), "판 글에 괄호 없음");
+  // 꿈에서 들은 좋아하는 것도 앎(하트 전)
+  const g = w.addGullOfForm("기본", { disp: "sea" }); g.bond = 0; g.bondGifts = 0; g.taste = {}; g.insideBuildingId = null;
+  let liked = null; for (let n = 1; n < 12 && !liked; n += 2) liked = dreamTalk(w, g, n).like; assert.ok(liked, "둘째 방울은 좋아하는 것을 먼저");
+  assert.deepEqual(g.taste, { sea: 2 }); assert.equal(B.giftKnown(g, "shell"), 2); assert.equal(B.giftKnown(g, "pearl"), null);
+});
+
+test("카드 알약: 정이 옅어지는 중이면 「보고 싶어해요」, 쓰다듬으면 사라짐", () => {
+  const { w, at } = village(); const u = named(w, "황금"); u.insideBuildingId = null; u.state = "Idle"; u.needs.fun = 80; u.full = 80; u.sick = null; u.wageOwed = 0;
+  u.bond = 10; u.careAt = T0 - 61 * H; u.fadeN = 0; w.fadeAll(T0);
+  assert.equal(u.bond, 9); assert.ok(gullPills(u, w, 9).some(p => p.key === "miss" && p.text === "💭 보고 싶어해요"));
+  at(T0 + 1000); u.petAt = 0; assert.equal(w.pet(u).ok, true); assert.ok(!gullPills(u, w, 9).some(p => p.key === "miss"));
 });
