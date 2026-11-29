@@ -57,3 +57,10 @@ test("불꽃: 첫 종을 못 냈으면(소리가 아직 안 켜짐 · 꺼짐) �
   assert.match(FW, /if \(this\.onBurst\?\.\(\{ first: this\.first, pos: [^)]*\}\) !== false\) this\.first = false;/);
   assert.match(SFX, /if \(!this\.ok\("chime" \+ notes\.join\(\)\)\) return false;/); assert.match(SFX, /if \(!out\) return false; if \(pri >= 3\)/); assert.match(SFX, /F\.t2, out\); \}\);\n    return true;\n  \}/);
 });
+
+test("받기·해독에 실패한 파일: 그 소리를 다시 낼 때 5초 넘게 지났으면 다시 받음(이름마다 두 번 더까지)", () => {
+  const mk = f => { const s = new Sfx(); s.ctx = { state: "running", currentTime: 10 }; s.on = true; s.bornAt = 0; s.buf.set("chop", null); s.fails = new Map([["chop", f]]); s.calls = []; s.load = n => s.calls.push(n); return s; };
+  let s = mk({ k: 1, at: performance.now() - 6000 }); s.play("chop"); assert.deepEqual(s.calls, ["chop"]);
+  s = mk({ k: 1, at: performance.now() - 1000 }); s.play("chop"); assert.deepEqual(s.calls, [], "5초 안이면 다시 받지 않음");
+  s = mk({ k: 3, at: performance.now() - 60000 }); s.play("chop"); assert.deepEqual(s.calls, [], "세 번 실패하면 그만");
+});

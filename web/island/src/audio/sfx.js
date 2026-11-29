@@ -92,12 +92,13 @@ export class Sfx {
     })();
     this.raw.set(n, p); return p;
   }
-  /** 해독해서 buf에 넣음(받은 ArrayBuffer는 한 번 쓰면 비워짐). 실패하면 받은 것을 지워 다음 start·load가 다시 받게 하고 경고는 한 번만 */
+  /** 해독해서 buf에 넣음(받은 ArrayBuffer는 한 번 쓰면 비워짐). 실패하면 받은 것을 지우고 실패 수·시각을 적음 → play가 그 소리를 낼 때 5초 넘게 지났으면
+   *  다시 받음(이름마다 두 번 더까지). start는 컨텍스트를 한 번만 만들어 다시 부르지 않음. 경고는 한 번만 */
   load(n) {
     if (this.buf.get(n) || this.dec.has(n)) return this.dec.get(n); if (!this.buf.has(n)) this.buf.set(n, null);
     const p = (async () => {
-      try { const ab = await this.fetchRaw(n); this.raw.delete(n); if (!ab) throw new Error("받기 실패"); const b = await this.ctx.decodeAudioData(ab); this.buf.set(n, b); return b; }
-      catch (e) { if (!this.warned) { this.warned = true; try { console.warn(`효과음 파일을 못 불러왔어요(${n}: ${e?.message || e}) — 그 소리만 빠짐`); } catch { /* 무시 */ } } return null; }
+      try { const ab = await this.fetchRaw(n); this.raw.delete(n); if (!ab) throw new Error("받기 실패"); const b = await new Promise((res, rej) => { const q = this.ctx.decodeAudioData(ab, res, rej); q?.then?.(res, rej); }); this.buf.set(n, b); return b; }   // 콜백도 넘김: 옛 사파리(webkitAudioContext)는 약속을 돌려주지 않음
+      catch (e) { const f = (this.fails ??= new Map()).get(n); this.fails.set(n, { k: (f?.k || 0) + 1, at: performance.now() }); if (!this.warned) { this.warned = true; try { console.warn(`효과음 파일을 못 불러왔어요(${n}: ${e?.message || e}) — 그 소리만 빠짐`); } catch { /* 무시 */ } } return null; }
       finally { this.dec.delete(n); }
     })();
     this.dec.set(n, p); return p;
@@ -133,7 +134,9 @@ export class Sfx {
     if (syn) { const out = this.voice(P, t, syn.dur, bus || "sfx"); if (out) syn.make(this, t, k, r, out, f); return; }
     const names = FILES[name], file = names && names[Math.floor(Math.random() * names.length)], b = file && this.buf.get(file);
     if (b) { this.playFile(b, file, P, t, k, r, bus); return; }
-    const wait = file && this.dec.get(file); if (!wait) return;                   // 첫 손길: 미리 받은 파일을 아직 해독하는 중 — 0.25초 안에 끝나면 그때 냄
+    const wait = file && this.dec.get(file);
+    if (!wait) { const f = file && this.fails?.get(file); if (f && f.k < 3 && performance.now() - f.at > 5000) this.load(file); return; }   // 받기·해독에 실패한 파일: 다음에 낼 때 다시(이번 소리는 빠짐)
+    // 첫 손길: 미리 받은 파일을 아직 해독하는 중 — 0.25초 안에 끝나면 그때 냄
     const t0 = performance.now(); wait.then(b2 => { if (b2 && performance.now() - t0 < 250) this.playFile(b2, file, P, this.ctx.currentTime + Math.max(0, delay), k, r, bus); });
   }
   playFile(b, file, P, t, k, r, bus) {
