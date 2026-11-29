@@ -101,10 +101,14 @@ test("마우스: 정한 자리를 한 번 더 누르면 지음 · Enter는 지�
   const R = rig(), { w, tools } = R, { free: [H] } = spots(R.w, 1, "house"), { busy } = spots(R.w, 0);
   tools.setMode("build", "house");
   R.move(H.x, H.z); R.tap(H.x, H.z); assert.ok(tools.pinned && at(tools.plan, H)); assert.equal(R.card().ok, true);
-  const nb = w.buildings.size;
-  R.tap(H.x + 1, H.z + 1);                                                      // 3×3 집: 고스트가 덮은 다른 칸을 눌러도 같은 자리
-  assert.equal(w.buildings.size, nb + 1, "정한 고스트를 한 번 더 누름 = 짓기"); assert.ok(w.buildingAt(H.x, H.z));
-  assert.ok(tools.plan.follow && at(tools.plan, { x: H.x + 1, z: H.z + 1 }), "지은 뒤 다시 따라옴(커서가 땅 위라 커서 칸, 방금 지은 집 위라 빨강)"); assert.equal(R.card().ok, false);
+  const nb = w.buildings.size, N = { x: H.x + 1, z: H.z };
+  R.tap(N.x, N.z);                                                              // 3×3 집: 고스트가 덮은 옆 칸 = 한 칸 옮기기(방 가구 놓기처럼 같은 칸만 놓기)
+  assert.equal(w.buildings.size, nb, "옆 칸을 누르면 짓지 않고 다시 정하기만(한 칸 옮기려다 설계비를 내고 지어지지 않게)");
+  assert.ok(tools.pinned); if (tools.spotOk(N.x, N.z)) assert.ok(at(tools.plan, N), "옆 칸으로 옮겨 정함");
+  const P = { x: tools.plan.x, z: tools.plan.z };
+  R.tap(P.x, P.z);
+  assert.equal(w.buildings.size, nb + 1, "정한 가운데 칸을 한 번 더 누름 = 짓기"); assert.ok(w.buildingAt(P.x, P.z));
+  assert.ok(tools.plan.follow && at(tools.plan, P), "지은 뒤 다시 따라옴(커서가 땅 위라 커서 칸, 방금 지은 집 위라 빨강)"); assert.equal(R.card().ok, false);
   R.move(busy.x, busy.z); R.tap(busy.x, busy.z); const bad = { ...tools.plan }, n1 = w.buildings.size;
   R.tap(busy.x, busy.z); assert.equal(w.buildings.size, n1, "못 짓는 자리(빨강)를 다시 눌러도 짓지 않고 다시 정하기만"); assert.deepEqual(tools.plan, bad);
   R.key("Escape"); assert.ok(tools.plan.follow, "Esc = 다시 따라오기");

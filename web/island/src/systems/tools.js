@@ -123,11 +123,11 @@ export class Tools {
   }
   /** 따라오기로 돌아갈 자리: 커서가 땅 위면 커서 칸, 카드·단추 위면 c(방금 정했거나 지은 자리 — 카드가 사라졌다 커서 밑에 다시 뜨지 않게) */
   followFrom(c) { const h = this.ptrIn && this.hover ? this.hover : c; return { x: h.x, z: h.z, follow: true }; }
-  /** 마우스로 정해 둔 고스트(차지 칸 아무 데나)를 한 번 더 눌렀고 지을 수 있으면 true → 바로 짓기(방 가구 놓기와 같은 규칙) */
+  /** 마우스로 정해 둔 자리(가운데 칸)를 한 번 더 눌렀고 지을 수 있으면 true → 바로 짓기(방 가구 놓기와 같은 규칙: 같은 칸 = 놓기).
+   *  차지 칸 아무 데나로 하면 3×3 집을 한 칸 옮기려고 옆 칸을 누를 때 설계비를 내고 바로 지어져 버림 → 옆 칸은 그 칸으로 다시 정하기 */
   pinHit(h) {
-    const p = this.plan, def = BUILDINGS[this.buildId]; if (this.mode !== "build" || !h || !def || !this.pinned || p.bridge) return false;
-    const a = anchorFor(def, p.x, p.z, this.rot), s = rotatedSize(def, this.rot);
-    return h.x >= a.x && h.x < a.x + s.w && h.z >= a.z && h.z < a.z + s.d && this.world.check(this.buildId, a.x, a.z, this.rot).ok;
+    const p = this.plan; if (this.mode !== "build" || !h || !this.pinned || p.bridge || h.x !== p.x || h.z !== p.z) return false;
+    return this.spotOk(p.x, p.z);
   }
   /** 고스트 가운데의 화면 좌표(CSS px) — 확인 카드가 고스트를 가리는지 볼 때(hud.js). 안 보이면 null */
   planScreen() {
