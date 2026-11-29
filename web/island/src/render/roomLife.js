@@ -28,8 +28,10 @@ export const RLIFE = {
   SPACE: 0.85,              // 걷다가 다른 갈매미와 이보다 가까워지는 쪽으로는 안 감(칸). 칸 차지만 보면 대각선으로 칸 모서리를 지날 때 둘이 한 칸에 들어갔음
 };
 /** 멈춰서 하는 시간(초, [최소, 최대]) */
-export const RL_DUR = { mainSit: [7, 14], sit: [4, 9], mainRead: [6, 11], read: [3, 7], window: [3, 7], table: [2.5, 5], oven: [3, 6], wardrobe: [2, 4], plant: [2, 4], lamp: [2, 4],
-  stairs: [2, 4], door: [2, 4], warm: [8, 15], look: [2.5, 4.5], hop: [1.6, 2.2], flap: [1.5, 2], stretch: [2.6, 3.4], rest: [2, 4], chat: [4.5, 6] };
+export const RL_DUR = { mainSit: [7, 14], sit: [5, 10], mainRead: [6, 11], read: [4, 8], window: [4, 8], table: [3, 6], oven: [3, 6], wardrobe: [2.5, 4.5], plant: [2.5, 4.5], lamp: [2.5, 4.5],
+  stairs: [2.5, 4.5], door: [2.5, 4.5], warm: [8, 15], look: [3, 5], hop: [1.6, 2.2], flap: [1.5, 2], stretch: [2.6, 3.4], rest: [2.5, 5], chat: [4.5, 6] };
+/** 가까운 곳을 더 자주: 무게 × 1 / (1 + 거리 / NEAR_K). 멀리만 오가면 걷는 시간이 10분 중 6분(60%)이라 바빠 보였음 */
+export const RL_NEAR_K = 2.5;
 /** 다음 자리 고르기 무게: 쓰는 가구(main)를 가장 자주, 빈 바닥과 창문을 그다음 */
 export const RL_WEIGHT = { main: 3, sit: 0.8, read: 0.8, window: 1.3, table: 0.8, oven: 0.6, wardrobe: 0.4, plant: 0.5, lamp: 0.3, stairs: 0.5, door: 0.5, floor: 1.4, chat: 2.4 };
 /** 빈 바닥에 멈췄는데 1.6칸 안에 멈춰 선 갈매미가 있으면 이만큼의 확률로 바로 수다(찾아가는 수다와 별개) */
@@ -287,11 +289,12 @@ export class RoomLife {
     if (G.role === "bed") { const b = G.main && m.beds.get(G.main); if (b && this.walkTo(G, b)) return; G.mode = "bed"; G.spot = b || null; this.dirty = true; return; }
     const main = G.main && m.byObj.get(G.main), warm = G.role === "warm", still = G.role === "sleep" || G.role === "sick";
     if (still) { if (main && !this.taken(G, main) && this.walkTo(G, main)) return; const c = this.freeFloor(G, null); if (c && this.walkTo(G, this.floorSpot(c, G))) return; return this.hold(G); }
-    if (main && !this.taken(G, main) && G.lastId !== main.id) C.push([main, G.visits === 0 ? 100 : RL_WEIGHT.main * (warm ? 1.5 : 1)]);
+    const nearK = s => 1 / (1 + Math.hypot(s.px - G.x, s.pz - G.z) / RL_NEAR_K);
+    if (main && !this.taken(G, main) && G.lastId !== main.id) C.push([main, G.visits === 0 ? 100 : RL_WEIGHT.main * (warm ? 1.5 : 1)]);   // 쓰는 가구는 멀어도 그대로
     for (const s of m.spots) {
       if (s === main || s.id === G.lastId || this.taken(G, s)) continue;
       let wgt = RL_WEIGHT[s.kind] ?? 0.5; if (warm) wgt = s.warm ? 4 : s.kind === "sit" ? 1 : 0; else if (G.main == null && s.kind === "sit") wgt *= 0.6;   // 몸 녹이기: 따뜻한 곳(오븐, 없으면 스탠드)과 앉을 곳만 · 손님은 덜 앉음
-      if (wgt > 0) C.push([s, wgt]);
+      wgt *= nearK(s); if (wgt > 0) C.push([s, wgt]);
     }
     C.push(["floor", warm ? (C.length ? 0.3 : 1) : RL_WEIGHT.floor]);
     const mate = !warm && G.chatCD <= 0 ? this.chatMate(G) : null; if (mate) C.push(["chat", RL_WEIGHT.chat]);
@@ -310,13 +313,13 @@ export class RoomLife {
   crowded(G, x, z) { for (let i = 0; i < this.list.length; i++) { const o = this.list[i]; if (this.near(G, o) && !(o.seat && o.mode === "stop") && Math.hypot(o.x - x, o.z - z) < RLIFE.SPACE) return true; } return false; }
   pathLen(G) { const P = G.path; let L = 0, x = G.x, z = G.z; for (let i = 0; i < P.length; i += 2) { L += Math.hypot(P[i] - x, P[i + 1] - z); x = P[i]; z = P[i + 1]; } return L; }
   setStill(G) { G.spot = null; G.path = null; G.ax = G.cx; G.az = G.cz; }
-  /** 빈 바닥 칸: 드나드는 칸(문 앞·계단 앞)은 빼고, 다른 갈매미가 없는 칸. near = 수다 상대(그 둘레 한 칸), 없으면 지금 자리에서 1~4칸 */
+  /** 빈 바닥 칸: 드나드는 칸(문 앞·계단 앞)은 빼고, 다른 갈매미가 없는 칸. near = 수다 상대(그 둘레 한 칸), 없으면 지금 자리에서 1~3칸 */
   freeFloor(G, near) {
     const m = this.maps[G.li], out = [], px = near ? (near.seat ? near.seat.x : near.x) : G.x, pz = near ? (near.seat ? near.seat.z : near.z) : G.z;
     for (let z = 0; z < m.d; z++) for (let x = 0; x < m.w; x++) {
       if (!okCell(m, x, z) || m.keep[z * m.w + x] || this.claimed(G, x, z)) continue;
       const dd = Math.max(Math.abs(x + 0.5 - px), Math.abs(z + 0.5 - pz));
-      if (near ? dd > 1.6 : (dd < 0.9 || dd > 4.6)) continue; out.push([x, z]);
+      if (near ? dd > 1.6 : (dd < 0.9 || dd > 3.2)) continue; out.push([x, z]);
     }
     return out.length ? out[Math.floor(G.rnd() * out.length)] : null;
   }
