@@ -88,3 +88,15 @@ export function hungerCall(w, limit) {
   return w.units.filter(u => (u.full ?? 80) < limit).sort((a, b) => a.full - b.full)[0] || null;
 }
 
+
+// ---- 건설 갤러리 「장식」 안의 작은 갈래(장식이 28가지라 휴대폰에서 옆으로 한참 밀어야 했음). 카탈로그 def.decoGroup, 축제 장식은 fest
+export const DECO_GROUPS = [["all", "모두"], ["yard", "마당"], ["sea", "바닷가"], ["stone", "석상"], ["fest", "축제"]];
+/** 장식 → 갈래 id(장식이 아니면 null). decoGroup이 없는 예전 장식(가로등·벤치·화단·분수)은 마당 */
+export const decoGroupOf = def => (!def?.deco ? null : def.festive ? "fest" : def.decoGroup || "yard");
+/** 갤러리 카드 차례: 장식끼리는 갈래 차례(마당 → 바닷가 → 석상 → 축제)로 모으고, 나머지와 같은 갈래 안은 카탈로그 차례 그대로 */
+export function galleryOrder(defs) {
+  const rank = d => { const g = decoGroupOf(d); return g ? DECO_GROUPS.findIndex(([id]) => id === g) : 0; };
+  const firstDeco = defs.findIndex(d => d.deco); if (firstDeco < 0) return defs.slice();
+  const decos = defs.filter(d => d.deco).map((d, i) => [d, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([d]) => d);
+  const rest = defs.filter(d => !d.deco); return [...rest.slice(0, firstDeco), ...decos, ...rest.slice(firstDeco)];
+}

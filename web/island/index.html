@@ -582,6 +582,10 @@
   #ebar .ecats { display: flex; gap: var(--s-1); flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; overscroll-behavior: contain; } #ebar .ecats::-webkit-scrollbar { display: none; }
   #ebar .ecats button { flex: none; min-width: var(--hit-sm); padding: 0 calc(10*var(--u)); background: transparent; box-shadow: none; font-size: var(--fs-sm); }
   #ebar .ecats button.on { background: var(--c-accent-soft); box-shadow: inset 0 0 0 calc(2*var(--u)) var(--c-accent-strong); font-weight: 700; }
+  /* 장식 갈래 칩(「장식」을 골랐을 때만): 갈래 탭 아래 한 줄 통째로(넓은 화면은 탭 줄이 옆으로 밀리는 칸이라 이어 붙이면 「모두」만 보이고 잘렸음) */
+  #ebar .edeco { display: flex; gap: 2px; flex: 1 0 100%; } #ebar .edeco[hidden] { display: none; }
+  #ebar .ecats:has(> .edeco:not([hidden])) { flex-wrap: wrap; row-gap: 2px; overflow-x: visible; }
+  #ebar .ecats .edeco button { padding: 0 calc(8*var(--u)); color: var(--c-ink-2); } #ebar .ecats .edeco button.on { color: var(--c-ink); }
   #ebar .ehint[data-mode="move"] { color: var(--c-ink-2); word-break: keep-all; }   /* ↔ 옮기기 안내는 조심 색이 아님 */
   #ebar .ehint { flex: 1 1 auto; min-width: 0; font-size: var(--fs-sm); font-weight: 600; line-height: var(--lh-tight); color: var(--c-danger-ink); padding: 0 var(--s-1); }
   #ebar .eaux { display: flex; gap: var(--s-1); flex: none; margin-left: auto; }

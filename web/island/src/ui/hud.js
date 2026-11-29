@@ -21,7 +21,7 @@ import { SKY_EVENTS } from "../world/skywatch.js";
 import { DAILY_COUNT } from "../world/daily.js";
 import { CoachMarks } from "./coach.js";
 import { josa } from "../util.js";
-import { moreBox, vaultChipOf, townChipOf, tempChipOf, hungerCall, HUNGER_CHIP } from "./hudParts.js";
+import { moreBox, vaultChipOf, townChipOf, tempChipOf, hungerCall, HUNGER_CHIP, DECO_GROUPS, decoGroupOf, galleryOrder } from "./hudParts.js";
 import { makeSpendSum, chipSpendText, countAt, VF_SUM_MS, VF_COUNT_MS, VF_FLASH_MS } from "./vaultFx.js";
 import { bankAppHtml, printAsk, printPick } from "./monView.js";
 import { VIEW, setAdv } from "./viewPrefs.js";
@@ -102,6 +102,10 @@ export class Hud {
     const auxBtn = (id, icon, label, tip) => { const b = el("button", "abtn", icon); if (id) b.id = id; b.setAttribute("aria-label", label); b.dataset.tip = tip; aux.appendChild(b); return b; };
     this.buildCat = "all"; this.ecats = el("div", "ecats"); this.ecats.setAttribute("role", "group"); this.ecats.setAttribute("aria-label", "건물 분류");
     this.catBtns = BUILD_CATS.map(([id, label]) => { const b = el("button", "", label); b.dataset.cat = id; b.onclick = () => { this.buildCat = id; this.sub.scrollLeft = this.sub.scrollTop = 0; this.filterBuild(); }; this.ecats.appendChild(b); return b; });
+    // 「장식」을 고르면 그 아래(같은 묶음 안 다음 줄)에 작은 갈래 칩: 모두 · 마당 · 바닷가 · 석상 · 축제(hudParts.js DECO_GROUPS)
+    this.decoCat = "all"; this.edeco = el("div", "edeco"); this.edeco.setAttribute("role", "group"); this.edeco.setAttribute("aria-label", "장식 갈래"); this.edeco.hidden = true;
+    this.decoBtns = DECO_GROUPS.map(([id, label]) => { const b = el("button", "", label); b.dataset.dg = id; b.onclick = () => { this.decoCat = id; this.sub.scrollLeft = this.sub.scrollTop = 0; this.filterBuild(); }; this.edeco.appendChild(b); return b; });
+    this.ecats.appendChild(this.edeco);
     this.ehint = el("span", "ehint", "🧹 건물을 누르면 철거할지 한 번 더 물어요");
     // ✋ 화면 이동: 끌어서 칠하는 도구(칠하기·높이·자연)를 쓰는 중에 켜면 드래그로 화면만 옮김(도구는 잠시 멈춤).
     // 짓기·철거·지형지물 옮기기는 끌기가 원래 화면 옮기기(톡 = 고르기)라 ✋를 숨김(showMode)
@@ -839,7 +843,7 @@ export class Hud {
     const who = def.builtBy === "carpenter" ? "🪚 목수" : "🔨 건축가", size = `${def.footprint.w}×${def.footprint.d}`;
     const cost = Object.entries(def.cost || {}).filter(([, n]) => n > 0).map(([k, n]) => `${E.ITEM_ICON[k] ?? k}${n}`).join(" ") || "재료 없음";
     const why = upFrom ? `${upFrom.name}에서 업그레이드${rankLock ? ` · ★${def.rank}부터` : ""}` : rankLock ? `★${def.rank}부터` : locked ? `${who} 필요` : def.winterOnly && w.season !== "winter" ? "❄️ 겨울에만" : "";   // 잠긴 이유는 글자로(🔒 딱지는 사진 위에)
-    const b = el("button", "bcard" + (locked ? " locked" : "")); b.dataset.build = def.id; b.dataset.cat = buildCatOf(def);
+    const b = el("button", "bcard" + (locked ? " locked" : "")); b.dataset.build = def.id; b.dataset.cat = buildCatOf(def); if (def.deco) b.dataset.dg = decoGroupOf(def);
     // 사진: 미리 찍어 둔 그림을 먼저, 못 읽으면 그 자리에서 찍어 줌(그동안은 빈 칸이 반짝임). 한 번 만든 <img>는 다시 그려도 그대로 씀
     this.thumbImgs ||= new Map(); let pic = this.thumbImgs.get(def.id);
     if (!pic) {
@@ -858,7 +862,7 @@ export class Hud {
   }
   /** 건물 갤러리: 잠금·계절이 바뀔 때만 카드를 다시 만들고, 고르기만 했으면 표시만 바꿈(사진이 깜빡이지 않고 밀어 둔 자리도 그대로) */
   drawBuildTray(arg) {
-    const w = this.world, defs = Object.values(BUILDINGS).filter(d => d.menu !== false);   // 은행·예전 건물은 메뉴에서 뺌
+    const w = this.world, defs = galleryOrder(Object.values(BUILDINGS).filter(d => d.menu !== false));   // 은행·예전 건물은 메뉴에서 뺌. 장식은 갈래끼리 모아서
     const key = `${w.rank}|${w.season}|${defs.map(d => w.builderFor(d) ? 1 : 0).join("")}`;
     if (key !== this.trayKey || w !== this.trayWorld) { this.trayKey = key; this.trayWorld = w; this.buildCards = defs.map(d => this.buildCard(d)); }
     for (const c of this.buildCards) { const on = c.dataset.build === arg; c.classList.toggle("on", on); c.setAttribute("aria-pressed", String(on)); }
@@ -866,7 +870,9 @@ export class Hud {
   }
   filterBuild() {
     for (const b of this.catBtns) { const on = b.dataset.cat === this.buildCat; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
-    for (const c of this.buildCards || []) c.hidden = this.buildCat !== "all" && c.dataset.cat !== this.buildCat;
+    const deco = this.buildCat === "deco"; this.edeco.hidden = !deco;
+    for (const b of this.decoBtns) { const on = b.dataset.dg === this.decoCat; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
+    for (const c of this.buildCards || []) c.hidden = (this.buildCat !== "all" && c.dataset.cat !== this.buildCat) || (deco && this.decoCat !== "all" && c.dataset.dg !== this.decoCat);
   }
   showMode(mode, arg) {
     document.getElementById("houseCard").hidden = true;                             // 도구를 바꾸면 집 카드는 닫음
