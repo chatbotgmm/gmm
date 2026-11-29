@@ -2,9 +2,15 @@
 //  · 소환은 언제나 🥚 기본 모습(evolve.js). 같은 모습이 여럿이어도 되고, 모습 수(9)에 묶이지 않음 → 상한은 집 자리와 성능 상한(maxGulls)뿐.
 //  · 보통 집 = 전용 집이 아닌 집(작은 집·2층집·큰 집). 집마다 자리는 homeCap(2층집 = 2자리). 짓는 중인 집은 세지 않음.
 //  · 자이언트로 변신해 '자이언트의 집'으로 이사한 갈매미는 보통 집 자리를 세지 않음(아직 이사 못 한 자이언트는 옛 집을 쓰니 보통으로 셈).
-//  · 막히지 않게: 집을 짓는 건축가가 마을에 하나도 없으면 집 수와 상관없이 하나 부를 수 있음(rescue).
-//  · 직업은 필요한 것부터(jobForSummon): 건축가 → 목수 → (시장) 상인 → (밭) 농부 → (낚시터) 낚시꾼 → 나무꾼·광부 → 가장 적은 직업.
+//  · 막히지 않게: 집을 짓는 건축가가 마을에 하나도 없으면 집 수와 상관없이 하나 부를 수 있음(rescue). 빈 집 없이 이 규칙으로 오는 갈매미는 언제나 건축가.
+//  · 직업은 필요한 것부터(jobForSummon): 목수 → 건축가 → (먹을 것을 만드는 갈매미가 없으면) 농부 → (시장) 상인 → (밭) 농부 → (낚시터) 낚시꾼 → 나무꾼·광부 → 가장 적은 직업.
+//    첫 갈매미는 목수(사용자 결정 "첫 갈매미는 목수"): 새 섬엔 다 지은 작은 집이 있어 처음엔 집보다 시설(풍차·시장·밭)을 지을 목수가 먼저.
+//    둘째 건축가는 빈 집이 없어도 위 구제 규칙으로 바로 부를 수 있음(새 섬: 집 1채 → 목수, 그다음 건축가).
+//    먹을 것 먼저: 넓은 섬은 창고 음식 0 · 씨앗 없음으로 시작해서, 농부·낚시꾼이 없으면 음식이 하나도 안 생기고 모두 바닷가에서 쪼아 먹기로만 버팀.
+//    예전엔 농부·낚시꾼이 다 지은 밭·낚시터가 있어야만 와서 셋째·넷째가 늘 나무꾼·광부였고, 밭을 지은 뒤에도 빈 집이 생겨 다음 소환이 될 때까지 음식 0.
+//    농부가 있고 밭이 없으면 「밭」 소원(wishes.js)이 생길 수 있어 플레이어가 밭을 짓게 이끎. 이 규칙은 셋째 자리만이 아니라 언제든(예전 저장·손님이 주민이 될 때도) 먹을 것을 만드는 갈매미가 없으면 걸림.
 //  · 공식은행이 없는 예전 섬(경제 없음): 집 수와 상관없이 UNGATED_CAP(9)마리까지.
+//  · 상한(cap)은 소환의 상한. 반한 손님이 주민이 될 때만 별 조건에 주민 손님이 모자라면 상한 + 2까지 넘을 수 있음(guests.js SETTLE_OVER_CAP · settleCheck).
 import { BUILDINGS } from "../data/catalog.js";
 import { homeCap } from "./homes.js";
 import { formOf } from "./evolve.js";
@@ -29,8 +35,9 @@ export const ordinaryGulls = (units, done = []) => units.filter(u => !inSpecial(
 /** 다음 갈매미가 맡을 직업(순수). has: 마을에 있는 시설 { market, field, dock } */
 export function jobForSummon(units, has = {}) {
   const n = job => units.filter(u => u.job === job).length;
-  if (!n("builder")) return "builder";
   if (!n("carpenter")) return "carpenter";
+  if (!n("builder")) return "builder";
+  if (!n("farmer") && !n("fisher")) return has.dock && !has.field ? "fisher" : "farmer";   // 먹을 것을 만드는 갈매미가 없으면 먼저(밭·낚시터가 아직 없어도. 낚시터만 있으면 낚시꾼)
   if (has.market && !n("merchant")) return "merchant";
   if (has.field && !n("farmer")) return "farmer";
   if (has.dock && !n("fisher")) return "fisher";
@@ -48,7 +55,7 @@ export function summonInfoFor(units, done, gated = true, maxGulls = MAX_GULLS) {
   const cap = gated ? maxGulls : Math.min(maxGulls, UNGATED_CAP), room = Math.max(0, cap - units.length);
   const rescue = gated && !units.some(u => u.job === "builder");
   const count = Math.min(room, !gated ? room : Math.max(free, rescue ? 1 : 0));
-  const can = count > 0, nextJob = can ? jobForSummon(units, placesOf(done)) : null;
+  const can = count > 0, nextJob = !can ? null : rescue && free <= 0 ? "builder" : jobForSummon(units, placesOf(done));   // 빈 집 없이 구제로 오면 건축가(목수가 먼저인 차례라도 구제가 목수로 새지 않게)
   const needHouse = gated && !can && room > 0;
   const reason = can ? "" : !room ? `${REASON_FULL}. 갈매미 ${units.length}마리가 살아요` : `${REASON_HOUSE}. 지금 집 ${homes}채${homes !== houses ? `, 자리 ${houses}` : ""} · 갈매미 ${gulls}마리`;
   return { can, count, reason, houses, homes, gulls, free, left: room, cap, next: can ? "기본" : null, nextJob, candidates: can ? ["기본"] : [], needHouse, needGiantHouse: false, gated, rescue };

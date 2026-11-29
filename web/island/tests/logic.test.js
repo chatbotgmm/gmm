@@ -2,7 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Grid } from "../src/world/Grid.js";
-import { GroundType, UnitState } from "../src/data/types.js";
+import { GroundType, UnitState, createUnitAIState } from "../src/data/types.js";
+import { CompLabels } from "../src/world/chunkComps.js";
+import { _pokeApi, _startPathForTest, _followPathForTest } from "../src/units/unitBrain.js";
 import { connectMask, tileVariant, tilePieces, N, E, S, W } from "../src/world/autotile.js";
 import { findPath } from "../src/world/pathfinding.js";
 import { footprint, checkPlacement, anchorFor } from "../src/world/placement.js";
@@ -216,7 +218,9 @@ test("소환: 빈 섬(공식은행 없음)에서 한 마리씩 UNGATED_CAP마리
   const w2 = World.create(7, seededRandom(8), { empty: true });
   w2.addUnitByName("미니");                                                   // 건축가가 아닌 갈매미 하나
   assert.equal(w2.placeBuilding("house", 38, 26, 0).reason, "건축 갈매미가 있어야 지을 수 있어요. 🥚 소환으로 불러요");
-  assert.equal(w2.summon().job, "builder", "건축가가 없으면 건축가부터");
+  assert.equal(w2.summon().job, "carpenter", "차례는 목수 먼저(population.js 「첫 갈매미는 목수」) · 집 수 규칙이 없는 섬이라 구제 없이 다음 소환이 바로 건축가");
+  assert.equal(w2.placeBuilding("house", 38, 26, 0).ok, false, "목수로는 집을 못 지음");
+  assert.equal(w2.summon().job, "builder", "그다음 건축가");
   assert.equal(w2.placeBuilding("house", 38, 26, 0).ok, true, "건축 갈매미가 오면 지을 수 있음");
   const names = w2.units.map(o => o.name), back = World.fromJSON(JSON.parse(JSON.stringify(w2.serialize())));
   assert.deepEqual(back.units.map(o => o.name).sort(), names.sort());
@@ -1761,4 +1765,35 @@ test("새 넓은 섬엔 늘 공식은행: 가운데가 울퉁불퉁한 섬(흙�
   const b = placeTownBank(w); assert.ok(b && w.bankB() === b, "땅을 골라 은행을 놓음");
   assert.ok(b.cells.every(([x, z]) => g.get(x, z).elevation === 0), "은행 칸은 높이 0");
   assert.ok(Math.hypot(b.x - 18, b.z - 18) <= 16);
+});
+
+test("바닷가 먹이 잡기(먹을 것도 파는 갈매미도 없을 때): 가장 가까운 물가가 걸어서 못 가는 곳(울타리에 갇힌 웅덩이)이면 걸어서 이어진 바다 물가로 감", () => {
+  const g = new Grid(60, 60, 60);
+  for (let z = 0; z < 60; z++) for (let x = 0; x < 60; x++) if (x < 10 || x > 49 || z < 10 || z > 49) g.setElevation(x, z, -1);   // 섬(10~49칸) 둘레는 바다
+  g.setElevation(39, 30, -1);                                                            // 갈매미(30,30) 쪽 웅덩이: 물가 칸(8칸)이 바다 물가(19칸)보다 훨씬 가까움
+  const fence = []; for (let z = 27; z <= 33; z++) for (let x = 36; x <= 42; x++) if (Math.max(Math.abs(x - 39), Math.abs(z - 30)) === 3) fence.push([x, z]);
+  g.occupy(fence, "fence", { kind: "module", walkable: false });                         // 웅덩이를 빙 둘러 막음(건물에 갇힌 물가처럼)
+  const labels = new CompLabels(g), w = { grid: g, time: 0, compAt: (x, z) => labels.at(x, z) };
+  assert.notEqual(w.compAt(30, 30), w.compAt(38, 30), "웅덩이 물가는 다른 덩어리");
+  const u = createUnitAIState("u1", "보리", 30.5, 30.5);
+  assert.ok(_pokeApi.startActivity(u, "shore", w, seededRandom(1)), "걸어서 이어진 물가로");
+  assert.equal(u.state, UnitState.GoShore); assert.deepEqual([u.goal.x, u.goal.z, u.shoreDir], [49, 11, [1, 0]], "바다 물가(웅덩이 물가가 아님)");
+  assert.ok(findPath(g, 30, 30, u.goal.x, u.goal.z), "걸어서 감");
+  // 예전처럼 가장 가까운 물가 하나만 보면(덩어리를 모름) 갇힌 웅덩이 물가를 골라 길이 없어 실패 → 먹을 길이 없음
+  assert.equal(_pokeApi.startActivity(createUnitAIState("u2", "콩", 30.5, 30.5), "shore", { grid: g, time: 0 }, seededRandom(1)), false);
+});
+
+test("걷기: 큰 걸음(famesim dt 0.5 → 0.45칸)이 건물 모서리를 대각선으로 건너뛰려 하면 줄이 지나는 옆 칸을 거쳐 감 — 같은 곧은 길을 다시 찾으며 제자리에 얼어붙지 않음", () => {
+  // famesim 가볍게 씨앗 6 둘째 날 건축가가 300초 넘게 얼어붙은 자리를 그대로(좌표·건물 칸 b14): 소수점 끝자리까지 같아야 같은 걸음이 나옴
+  const g = new Grid(130, 130, 130); g.occupy([[111, 87], [111, 88]], "b14", { kind: "building", walkable: false });
+  const w = { grid: g, time: 0 }, rnd = seededRandom(1), u = createUnitAIState("u1", "몰랑", 112.5, 88.5);
+  assert.ok(_startPathForTest(u, w, 107, 94)); assert.deepEqual(u.path, [[107, 94]], "길 다듬기는 한 구간으로 곧게(0.2칸마다 보면 (112,89)를 지남)");
+  u.x = 112.2879999503835; u.z = 88.7544000595398;                                       // 다음 0.45칸이 (111,89)로 모서리를 건너뜀 → 예전 코드는 다시 찾기 ↔ 칸 가운데로를 끝없이 되풀이(3b22013에서 40걸음 동안 제자리)
+  let n = 0; while (u.path && u.pathIndex < u.path.length && n++ < 40) _followPathForTest(u, 0.5, w, rnd);
+  assert.ok(n < 40, `20초 동안 못 감: ${u.x.toFixed(3)},${u.z.toFixed(3)}`);
+  assert.ok(Math.hypot(u.x - 107.5, u.z - 94.5) < 1e-6, "목적지 칸 가운데에 닿음");
+  // 게임 걸음(dt 상한 0.05초, main.js): 같은 자리에서 그대로 닿음(작은 걸음은 옆 칸을 밟고 지나가 이 고침과 상관없이 예전과 같음: 3b22013도 5.35초)
+  const v = createUnitAIState("u2", "몰랑", 112.5, 88.5); assert.ok(_startPathForTest(v, w, 107, 94)); v.x = 112.2879999503835; v.z = 88.7544000595398;
+  let m = 0; while (v.path && v.pathIndex < v.path.length && m++ < 400) _followPathForTest(v, 0.05, w, rnd);
+  assert.equal(m, 107, "0.05초 107걸음(5.35초)에 닿음"); assert.ok(Math.hypot(v.x - 107.5, v.z - 94.5) < 1e-6);
 });

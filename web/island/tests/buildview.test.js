@@ -7,7 +7,7 @@ import { BUILDINGS } from "../src/data/catalog.js";
 import { checkPlacement } from "../src/world/placement.js";
 import { planInfo, bridgeInfo, planHtml, cardMeta, MONEY_HINT } from "../src/ui/buildView.js";
 
-const fresh = () => { const w = World.create(7, seededRandom(3), { wild: true }); w.summon(); return w; };   // 건축가 한 마리
+const fresh = () => { const w = World.create(7, seededRandom(3), { wild: true }); w.summon(); w.summon(); return w; };   // 목수(첫 갈매미) + 건축가(구제로 둘째) · 집 1채
 const spotFor = (w, d) => { const c = w.center;
   for (let r = 4; r < 40; r++) for (let k = 0; k < 64; k++) { const a = k / 64 * 6.28, x = Math.floor(c.x + 6 + Math.cos(a) * r), z = Math.floor(c.z + 9 + Math.sin(a) * r);
     if (checkPlacement(w.grid, BUILDINGS[d], x, z, 0, w.units).ok) return [x, z]; }

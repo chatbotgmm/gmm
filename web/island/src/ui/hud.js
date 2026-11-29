@@ -908,7 +908,8 @@ export class Hud {
     }
     if (mode === "build") {
       this.lastBuild = arg;
-      if (!this.world.units.some(u => u.job === "builder")) this.status("🔨 건축 갈매미가 있어야 지을 수 있어요 · 🥚 소환으로 불러 보세요");
+      // 건축가가 없을 때: 첫 갈매미가 목수라(population.js) 시설은 지을 수 있고 집만 못 지음 → 집만 짚어 줌. 갈매미가 하나도 없으면 소환부터
+      if (!this.world.units.some(u => u.job === "builder")) this.status(this.world.units.length ? "🏠 집은 🔨 건축가가 지어요. 🥚 소환으로 불러 보세요" : "🥚 소환으로 갈매미를 먼저 불러 보세요");
       this.drawBuildTray(arg);                                                      // 건물 돌리기는 자리를 정하면 뜨는 확인 막대에(R 키는 그대로) · ⚡ 바로 완공은 설정 → 🛠 개발자
     }
     if (mode === "demolish") this.status("🧹 철거: 없앨 건물을 톡 누르면 철거할지 한 번 더 물어요 · 끌면 화면 이동 · 다 지은 건물은 되돌릴 수 없어요");
