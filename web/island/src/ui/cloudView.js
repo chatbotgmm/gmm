@@ -92,7 +92,7 @@ export class CloudCard {
     const ul = cvEl("ul", "cc-rules");
     const li = t => ul.append(cvEl("li", "", t));
     if (m === "off") {
-      li("계정 저장은 계정 서버와 같은 주소(gmm.dpdns.org/village3d/)에서 열었을 때만 돼요.");
+      li("계정 저장은 gmm.dpdns.org/village3d/ 주소에서 열었을 때만 돼요.");
       li("여기서는 지금처럼 이 브라우저에 1분마다 저장돼요.");
       b.append(ul); return;
     }
