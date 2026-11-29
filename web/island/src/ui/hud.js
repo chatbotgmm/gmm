@@ -220,7 +220,7 @@ export class Hud {
     this.phone = document.getElementById("phone"); this.phoneBtn = document.getElementById("phoneBtn");
     this.phoneBtn.onclick = () => this.openPhone();
     document.getElementById("phoneClose").onclick = () => this.closePhone();
-    document.getElementById("phoneBack").onclick = () => this.phoneBackStep();
+    document.getElementById("phoneBack").onclick = () => (this.shell ? this.shell.goBack() : this.phoneBackStep());   // 돌아온 화면이 왼쪽에서 들어옴(phoneShell)
     // 바깥(어두운 곳) 누르기 = 닫기. 누름과 뗌이 모두 바깥일 때 click에서 닫음 → 뗄 때 생기는 click이 뒤의 칩·버튼으로 새지 않음
     this.phone.addEventListener("pointerdown", e => { this.scrimDown = e.target === this.phone; });
     this.phone.addEventListener("click", e => { if (e.target === this.phone && this.scrimDown) this.closePhone(); this.scrimDown = false; });

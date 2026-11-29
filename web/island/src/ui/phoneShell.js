@@ -1,13 +1,17 @@
 // 갈매폰 껍데기(DOM 쪽, 얇게): 상태 막대 · 배경 화면 · 위젯 · 배지 · 머리 막대 · 홈 막대 · 앱 열기 확대 · 끌어 내려 닫기 · 설정 쪽 넘김.
 // 규칙과 값은 순수 모듈(ui/phoneHome.js · ui/phoneKit.js)에서. hud.js는 몇 줄로 여기에 맡김(폰 개편 #46 P1·P3).
-import { homeBadges, phoneBtnBadge, todOf, wallpaperOf, phoneClock, weatherShort, widgetOf, widgetHtml, dragCloses, APP_NAMES } from "./phoneHome.js";
+import { homeBadges, phoneBtnBadge, todOf, wallpaperOf, phoneClock, weatherShort, widgetOf, widgetHtml, APP_NAMES } from "./phoneHome.js";
+import { zonesOf, inEdge, gestureOf, velocityOf, followOf, releaseDoes, CLOSE_MS } from "./phoneGesture.js";
 import { appBarOf } from "./phoneKit.js";
 import { tempChipOf, fmtNum } from "./hudParts.js";
 import { BUILDINGS } from "../data/catalog.js";
 
 const put = (el, t) => { if (el && el.textContent !== t) el.textContent = t; };
 const setData = (el, k, v) => { if (!el) return; if (v == null || v === "") { if (k in el.dataset) delete el.dataset[k]; } else if (el.dataset[k] !== String(v)) el.dataset[k] = v; };
-const calm = () => { const h = document.documentElement; return h.dataset.juice === "off" || h.dataset.motion === "reduce" || !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches; };
+const calm = () => { const h = document.documentElement; return h.dataset.juice === "off" || h.dataset.motion === "reduce" || (h.dataset.motion !== "full" && !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches); };   // 설정에서 「움직임 줄이기」를 끄면(full) 기기 설정보다 앞섬(bankCalm과 같음)
+
+/** 목록이 맨 위인가: t에서 sb까지 스크롤된 칸이 하나도 없음 */
+const listAtTop = (t, sb) => { for (let e = t; e && e !== sb.parentElement; e = e.parentElement) if (e.scrollTop > 0) return false; return true; };
 
 export class PhoneShell {
   constructor(hud) {
@@ -30,6 +34,7 @@ export class PhoneShell {
   /** 화면 하나 고름(hud.openApp 끝에서): 홈 · 앱 · 제어 센터 */
   onApp(app, from) {
     if (app !== "settings" || this.appWas !== "settings") this.closeSub();
+    if (this.card.style.transform && this.phone.hidden === false) { clearTimeout(this.cT); this.card.style.transform = ""; this.card.style.transition = ""; this.phone.style.backgroundColor = ""; }   // 닫히는 중에 다시 열면 제자리
     const scr = app == null ? "home" : app === "menu" ? "menu" : "app";
     setData(this.card, "screen", scr); setData(this.card, "app", app ?? "home");
     this.el.homeBar.setAttribute("aria-label", scr === "home" ? "갈매폰 닫기" : "홈 화면으로");
@@ -48,8 +53,8 @@ export class PhoneShell {
   }
   /** 아이콘 자리에서 화면 가득(주스 묶음 juZoom · 움직임을 줄이면 CSS가 투명도만) */
   zoom(r) {
-    const s = this.sbody; s.classList.remove("pz-in"); clearTimeout(this.zT);
-    if (!r || !r.width) return;
+    const s = this.sbody; s.classList.remove("pz-in", "pz-back"); clearTimeout(this.zT);
+    if (!r || !r.width) { if (calm()) this.playIn("pz-in"); return; }   // 움직임 줄이기 · 효과 끄기: 시작점이 없어도 화면 바꾸기는 120 ms 투명도
     const b = s.getBoundingClientRect();
     s.style.setProperty("--zx", `${Math.round(r.left + r.width / 2 - (b.left + b.width / 2))}px`);
     s.style.setProperty("--zy", `${Math.round(r.top + r.height / 2 - (b.top + b.height / 2))}px`);
@@ -63,7 +68,12 @@ export class PhoneShell {
     if (this.hud.app === "settings" && this.sub) { this.closeSub(); this.sbody.scrollTop = 0; this.drawBar(); return true; }
     return false;
   }
-  onClose() { this.closeSub(); this.card.style.transform = ""; this.phone.style.backgroundColor = ""; }
+  /** 닫힘(hud.closePhone): 끌어 내려 닫았으면 끈 자리 그대로 사라지게(CSS 투명도) 두었다가 뒤에 되돌림 */
+  onClose() {
+    this.closeSub(); const c = this.card, p = this.phone; clearTimeout(this.cT);
+    if (c.style.transform || p.style.backgroundColor) this.cT = setTimeout(() => { if (p.hidden) { c.style.transform = ""; c.style.transition = ""; p.style.backgroundColor = ""; } }, CLOSE_MS + 40);
+    this.sbody.style.transform = "";
+  }
   bellKey() { const n = this.hud.noteLog || []; return `${n.length}|${n[0]?.at ?? ""}`; }
   /** 5Hz(hud.update) · 열 때: 상태 막대 · 배경(1분에 한 번 · 때나 계절이 바뀌면) · 위젯 · 머리 막대 */
   tick(force = false) {
@@ -105,33 +115,55 @@ export class PhoneShell {
     cnt.hidden = !pb.count; put(cnt, pb.text); dot.hidden = !pb.dot;
     pbtn.setAttribute("aria-label", `갈매폰${pb.count ? `, 할 수 있는 일 ${pb.text}개` : ""}${pb.dot ? ", 새 소식" : ""}`);
   }
-  // ---- 끌어 내려 닫기: 손잡이 둘레 · 상태 막대 · 머리 막대 · 홈 빈 곳(목록 안에서는 맨 위일 때만). 슬라이더·SVG에서 시작한 끌기는 무시
+  // ---- 몸짓(규칙은 ui/phoneGesture.js): 위쪽(손잡이 둘레 · 상태 막대 · 머리 막대 · 다 보이는 홈의 빈 곳)을 끌어 내리면 닫기 ·
+  //      홈 막대를 밀어 올리면 홈 · 왼쪽 가장자리에서 오른쪽으로 밀면 뒤로. 슬라이더·SVG·나눔 단추에서 시작한 끌기는 무시
+  //      움직임 줄이기 · 효과 끄기: 손가락을 따라가지 않고 놓을 때 바로(닫기·화면 바꾸기는 CSS가 120 ms 투명도)
+  canBack() { const a = this.hud.app; return a != null && a !== "menu"; }
+  /** 뒤로 한 단계(‹ 단추 · 가장자리 밀기): hud.phoneBackStep + 돌아온 화면이 왼쪽에서 들어옴(움직임 줄이기면 투명도) */
+  goBack() { this.hud.phoneBackStep(); if (!this.phone.hidden) this.playIn("pz-back"); }
+  playIn(cls) { const s = this.sbody; s.classList.remove("pz-in", "pz-back"); clearTimeout(this.zT); void s.offsetWidth; s.classList.add(cls); this.zT = setTimeout(() => s.classList.remove(cls), 400); }
   initDrag() {
-    const card = this.card; let d = null;
-    const grabbable = e => {
-      const t = e.target; if (!(t instanceof Element) || t.closest("input, select, textarea, svg, .seg, details[open] .tbl")) return false;
-      if (t.closest(".pstat, .head")) return true;
-      if (this.hud.app == null && this.sbody.scrollTop <= 0 && t.closest("#pageHome") && !t.closest("button")) return true;
-      return false;
+    const card = this.card, sb = this.sbody; let d = null;
+    const atOf = e => {
+      const t = e.target; if (!(t instanceof Element) || t.closest("input, select, textarea, svg, .seg, details[open] .tbl")) return null;
+      const r = card.getBoundingClientRect(), left = r.left + card.clientLeft;
+      // 위쪽: 상태 막대 · 머리 막대 · 목록이 맨 위일 때의 화면 안(홈은 빈 곳만, 은행 찍기 판처럼 안에 뜬 판은 빼고). 목록이 내려가 있으면 아래로 끌기는 스크롤
+      const top = !!t.closest(".pstat, .head") || (!!t.closest(".sbody") && !t.closest(".k-sheet") && listAtTop(t, sb) && (this.hud.app != null || (!!t.closest("#pageHome") && !t.closest("button"))));
+      return { top, edge: inEdge(e.clientX, left), homeBar: !!t.closest("#phoneHomeBar") };
     };
-    card.addEventListener("pointerdown", e => { if (e.button > 0 || !grabbable(e)) return; d = { id: e.pointerId, y0: e.clientY, x0: e.clientX, t0: performance.now(), on: false, dy: 0, vy: 0, hist: [[performance.now(), e.clientY]] }; });
+    const paint = (kind, f) => {
+      const tgt = kind === "close" ? card : sb; tgt.style.transition = "none"; tgt.style.transform = f ? `translate(${f.x}px, ${f.y}px)` : "";
+      if (kind === "close") this.phone.style.backgroundColor = f ? `rgba(20,30,40,${Math.max(0, 0.3 * (1 - f.y / innerHeight)).toFixed(3)})` : "";
+    };
+    card.addEventListener("pointerdown", e => {
+      if (e.button > 0) return; const at = atOf(e); if (!at) return; const zones = zonesOf(at, this.canBack()); if (!zones.size) { d = null; return; }
+      const now = performance.now(); d = { id: e.pointerId, x0: e.clientX, y0: e.clientY, zones, kind: null, dx: 0, dy: 0, vx: 0, vy: 0, hist: [[now, e.clientX, e.clientY]] };
+    });
     card.addEventListener("pointermove", e => {
-      if (!d || e.pointerId !== d.id) return; const dy = e.clientY - d.y0, dx = e.clientX - d.x0, now = performance.now();
-      if (!d.on) { if (Math.abs(dy) < 10 || Math.abs(dx) > Math.abs(dy) || dy < 0) { if (Math.abs(dx) > 16 || dy < -10) d = null; return; } d.on = true; try { card.setPointerCapture(e.pointerId); } catch { /* 이미 뗌 */ } }
-      // 놓을 때 속도: 마지막 두 점만 보면 이벤트가 몰려 올 때(1 ms 사이) 느린 끌기도 「빠름」이 됨 → 최근 100 ms 창에서 셈(창이 짧으면 16 ms로 봄)
-      (d.hist ||= []).push([now, e.clientY]); while (d.hist.length > 2 && now - d.hist[0][0] > 100) d.hist.shift();
-      d.vy = (e.clientY - d.hist[0][1]) / Math.max(16, now - d.hist[0][0]); d.dy = Math.max(0, dy);
-      if (!calm()) { card.style.transition = "none"; card.style.transform = `translateY(${d.dy}px)`; this.phone.style.backgroundColor = `rgba(20,30,40,${Math.max(0, 0.3 * (1 - d.dy / innerHeight)).toFixed(3)})`; }
+      if (!d || e.pointerId !== d.id) return; const dx = e.clientX - d.x0, dy = e.clientY - d.y0, now = performance.now();
+      d.hist.push([now, e.clientX, e.clientY]); while (d.hist.length > 2 && now - d.hist[0][0] > 100) d.hist.shift();
+      if (!d.kind) { const k = gestureOf(d.zones, dx, dy); if (k === "wait") return; if (!k) { d = null; return; } d.kind = k; try { card.setPointerCapture(e.pointerId); } catch { /* 이미 뗌 */ } }
+      d.dx = dx; d.dy = dy; Object.assign(d, velocityOf(d.hist, now));
+      const f = followOf(d.kind, dx, dy, calm()); if (f) paint(d.kind, f);
     });
     const end = e => {
-      if (!d || e.pointerId !== d.id) return; const was = d; d = null; if (!was.on) return;
+      if (!d || e.pointerId !== d.id) return; const was = d; d = null; if (!was.kind) return;
       this.dragged = true; setTimeout(() => { this.dragged = false; }, 0);
-      const close = dragCloses(was.dy, was.vy, card.getBoundingClientRect().height);
-      if (close || calm()) { card.style.transition = ""; if (close) this.hud.closePhone(); else card.style.transform = ""; this.phone.style.backgroundColor = ""; return; }
-      card.style.transition = "transform 200ms var(--ju-sheet, ease-out)"; card.style.transform = ""; this.phone.style.backgroundColor = "";
-      setTimeout(() => { card.style.transition = ""; }, 220);
+      const r = card.getBoundingClientRect(), does = e.type === "pointerup" && releaseDoes(was.kind, was, { w: card.clientWidth || r.width, h: r.height });
+      const tgt = was.kind === "close" ? card : sb, moved = !!tgt.style.transform;
+      if (was.kind === "close" && does) { tgt.style.transition = ""; this.hud.closePhone(); return; }   // 닫힘: 끈 자리에서 투명도로 사라짐(onClose가 나중에 자리를 되돌림)
+      if (moved && !calm()) { tgt.style.transition = "transform 200ms var(--ju-sheet, ease-out)"; tgt.style.transform = ""; if (was.kind === "close") this.phone.style.backgroundColor = ""; setTimeout(() => { tgt.style.transition = ""; }, 220); }
+      else paint(was.kind, null);
+      if (!does) return;
+      if (was.kind === "back") { sb.style.transition = ""; sb.style.transform = ""; this.goBack(); }
+      else if (was.kind === "home" && this.hud.app != null) this.hud.openApp(null);
     };
     card.addEventListener("pointerup", end); card.addEventListener("pointercancel", end);
-    card.addEventListener("click", e => { if (this.dragged) { e.stopPropagation(); e.preventDefault(); } }, true);   // 끌고 뗀 자리의 단추가 눌리지 않게
+    // 터치: 화면 안은 touch-action pan-y라 맨 위에서 아래로 끌면 브라우저가 스크롤로 가져가 pointercancel → 그 끌기만 touchmove를 막아 몸짓으로 둠(목록이 내려가 있거나 위로 끌면 그대로 스크롤)
+    sb.addEventListener("touchmove", e => {
+      if (!d || !d.zones.has("close") || !e.cancelable || e.touches.length !== 1) return; const tc = e.touches[0], dx = tc.clientX - d.x0, dy = tc.clientY - d.y0;
+      if (d.kind === "close" || (d.kind == null && dy > 0 && dy >= Math.abs(dx))) e.preventDefault();
+    }, { passive: false });
+    card.addEventListener("click", e => { if (this.dragged) { e.stopPropagation(); e.preventDefault(); } }, true);   // 끌고 뗀 자리의 단추가 눌리지 않게(홈 막대 밀기 뒤의 누르기 포함)
   }
 }

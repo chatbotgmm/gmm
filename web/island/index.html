@@ -1283,8 +1283,16 @@
   .mfx-coin { margin: calc(-13*var(--u)) 0 0 calc(-13*var(--u)); font-size: calc(26*var(--u)); line-height: 1; filter: drop-shadow(0 1px 1px rgba(80,50,10,.35)); }
   /* 앱 열기: 누른 아이콘 자리에서 커짐(주스 묶음의 juZoom). 효과 끄기·움직임 줄이기면 120 ms 투명도만 */
   @keyframes pzFade { from { opacity: 0; } }
-  html:is([data-juice="off"], [data-motion="reduce"]) #phone .sbody.pz-in { animation: pzFade 120ms ease-out; }
-  @media (prefers-reduced-motion: reduce) { #phone .sbody.pz-in { animation: pzFade 120ms ease-out; } }
+  html:is([data-juice="off"], [data-motion="reduce"]) #phone .sbody:is(.pz-in, .pz-back) { animation: pzFade 120ms ease-out; }
+  @media (prefers-reduced-motion: reduce) { #phone .sbody:is(.pz-in, .pz-back) { animation: pzFade 120ms ease-out; } }
+  /* 몸짓(P2, ui/phoneGesture.js): 앱 안은 세로 스크롤만 브라우저에(가로 끌기 = 왼쪽 가장자리 뒤로) · 홈 막대는 밀어 올리기를 받음 */
+  #phone .sbody { touch-action: pan-y; } #phone .phomebar { touch-action: none; }
+  /* 닫기: hidden을 켜도 바로 사라지지 않고 투명도로(display allow-discrete, 못 하는 브라우저는 예전처럼 바로). 보통 200 ms(아래 주스 묶음이 미끄러짐을 더함) ·
+     효과 끄기 · 움직임 줄이기면 120 ms 투명도만. 열기도 그때는 120 ms 투명도만 */
+  #phone.sheet { transition: opacity 200ms ease-in, display 200ms allow-discrete; } #phone.sheet[hidden] { opacity: 0; pointer-events: none; }
+  html:is([data-juice="off"], [data-motion="reduce"]) #phone.sheet { transition-duration: 120ms; }
+  html:is([data-juice="off"], [data-motion="reduce"]) #phone:not([hidden]) { animation: pzFade 120ms ease-out; }
+  @media (prefers-reduced-motion: reduce) { html:not([data-motion="full"]) #phone.sheet { transition-duration: 120ms; } html:not([data-motion="full"]) #phone:not([hidden]) { animation: pzFade 120ms ease-out; } }
   /* ===== ✨ 게임 주스(render/juice.js): 효과 끄기(data-juice="off")·움직임 줄이기(data-motion·기기 설정)면 하나도 안 걸림. 덧붙이기만(위 규칙은 그대로) ===== */
   :root { --ju-spring: cubic-bezier(.25,1.6,.45,1); --ju-pop: cubic-bezier(.3,3.2,.5,1); --ju-sheet: cubic-bezier(.2,1.25,.4,1); --ju-out: cubic-bezier(.4,0,1,1); }   /* pop: 단추를 뗄 때 .96 → 1.03 → 1(눌림 폭이 작아 크게 넘침) · sheet: 시트는 넘침 2 %(아래 틈이 안 보이게) */
   html[data-juice="strong"] { --ju-pop: cubic-bezier(.3,4,.5,1); }
@@ -1303,6 +1311,11 @@
     /* 📱 앱 열기(폰 개편 #46): 홈 아이콘 자리에서 화면 가득 커짐 240 ms(시작점은 ui/phoneShell.js가 --zx·--zy로). 폰 열기는 위 J1 그대로 */
     @keyframes juZoom { from { transform: translate(var(--zx, 0px), var(--zy, 0px)) scale(.2); opacity: .4; } }
     :where(html:not([data-juice="off"]):not([data-motion="reduce"])) #phone .sbody.pz-in { animation: juZoom 240ms var(--ju-sheet) both; }
+    /* 몸짓(P2): 뒤로 간 화면은 왼쪽에서 들어옴 · 닫을 때 기기가 아래로(가로 폰은 오른쪽으로) 미끄러지며 사라짐(위 #phone.sheet 투명도 200 ms와 함께) */
+    @keyframes juBackIn { from { transform: translateX(calc(-40*var(--u))); opacity: .6; } }
+    :where(html:not([data-juice="off"]):not([data-motion="reduce"])) #phone .sbody.pz-back { animation: juBackIn 220ms var(--ju-out) both; }
+    :where(html:not([data-juice="off"]):not([data-motion="reduce"])) #phone.sheet[hidden] > .card { transform: translateX(calc(56*var(--u))); transition: transform 200ms var(--ju-out); }
+    :where(html[data-form="portrait"]:not([data-juice="off"]):not([data-motion="reduce"])) #phone.sheet[hidden] > .card { transform: translateY(calc(56*var(--u))); }
     /* 🏦 은행 앱(폰 개편 #46 P4·P8): 찍기 아래 판이 올라옴 · 찍으면 동전이 잔액 카드로 떨어짐 · 섬의 은행 지붕 빛과 문으로 떨어지는 동전 */
     @keyframes juSheetRise { from { transform: translateY(100%); } } @keyframes juFade { from { opacity: 0; } }
     @keyframes juMintDrop { 0% { transform: translateY(calc(-56*var(--u))) scale(.7); opacity: 0; } 30% { opacity: 1; } 75% { transform: translateY(0) scale(1); opacity: 1; } 100% { transform: translateY(calc(6*var(--u))); opacity: 0; } }

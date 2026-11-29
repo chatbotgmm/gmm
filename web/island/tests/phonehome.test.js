@@ -120,7 +120,7 @@ test("index.html 뼈대: 상태 막대·머리 막대·홈 막대 · 격자 차�
   assert.match(ju, /@keyframes juZoom \{ from \{ transform: translate\(var\(--zx, 0px\), var\(--zy, 0px\)\) scale\(\.2\); opacity: \.4; \} \}/);
   assert.match(ju, /:where\(html:not\(\[data-juice="off"\]\):not\(\[data-motion="reduce"\]\)\) #phone \.sbody\.pz-in \{ animation: juZoom 240ms/);
   assert.ok(ju.indexOf("juZoom") > ju.indexOf("@media (prefers-reduced-motion: no-preference)"));
-  assert.match(html, /html:is\(\[data-juice="off"\], \[data-motion="reduce"\]\) #phone \.sbody\.pz-in \{ animation: pzFade 120ms ease-out; \}/, "줄이면 투명도만");
+  assert.match(html, /html:is\(\[data-juice="off"\], \[data-motion="reduce"\]\) #phone \.sbody:is\(\.pz-in, \.pz-back\) \{ animation: pzFade 120ms ease-out; \}/, "줄이면 투명도만");
 });
 
 test("hud.js 위임: 껍데기·배지·뒤로·닫기·5Hz만 몇 줄로", () => {
