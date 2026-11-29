@@ -49,14 +49,15 @@ export const bkSum = (n, s) => Math.floor(n || 0) > 0 ? `${s}${fmtNum(n)}` : "0"
 const bkHead = (label, inSum, outSum) => `<div class="bk2-h"><span>${kEsc(label)}</span><span class="bk2-hs"><b class="k-up">${bkSum(inSum, "+")}</b> <b class="k-down">${bkSum(outSum, "−")}</b></span></div>`;
 
 /** 「은행 앞」: 지금 은행 안에 있거나 은행 볼일로 문 앞에 온 갈매미. [{ id, name, icon, doing }] 많아야 max마리 */
-export function bankFrontOf(w, max = 6) {
+export function bankFrontOf(w, max = 8) {
   const bk = w?.bankB?.(); if (!bk) return [];
   const door = bk.door || { x: bk.x, z: bk.z }, out = [];
   for (const u of w.units || []) {
     if (u.state === UnitState.Sleep || u.state === UnitState.Faint || u.state === UnitState.Held || u.sailing) continue;
     const d = Math.hypot((u.x ?? 0) - door.x, (u.z ?? 0) - door.z);
     let doing = null;
-    if (u.insideBuildingId === bk.id) doing = "은행 안에 있어요";
+    if (w.meet?.ids?.includes(u.unitId) && d <= 4 && !u.path) doing = w.meet.morning ? "아침 모임에 왔어요" : "모임에 왔어요";   // ☀ 아침 모임(World.morningMeet)
+    else if (u.insideBuildingId === bk.id) doing = "은행 안에 있어요";
     else if (u.state === UnitState.GoBank && d <= 4) doing = "가공품을 팔러 왔어요";
     else if (u.state === UnitState.GoFetch && d <= 4) doing = "자재를 가지러 왔어요";
     else if (d <= 2 && !u.path && !u.insideBuildingId) doing = "은행 앞에 있어요";
@@ -69,7 +70,8 @@ export function bankFrontOf(w, max = 6) {
 export function bankFrontHtml(list) {
   if (!list?.length) return "";
   const first = list[0], n = list.length;
-  const title = n === 1 ? `${josa(first.name, "이", "가")} 은행에 왔어요` : `은행에 ${n}마리 왔어요`;
+  const meet = list.filter(g => /모임/.test(g.doing)).length;
+  const title = n === 1 ? `${josa(first.name, "이", "가")} 은행에 왔어요` : meet === n ? `은행 앞에 ${n}마리 모였어요` : `은행에 ${n}마리 왔어요`;
   const sub = n === 1 ? first.doing : `${josa(first.name, "이", "가")} ${first.doing}`;
   const faces = list.slice(0, 3).map(g => `<i aria-hidden="true">${kEsc(g.icon)}</i>`).join("");
   return `<div class="bk2-front k-card"><span class="bk2-faces">${faces}</span><span class="k-tx"><b>${kEsc(title)}</b><span class="k-sub">${kEsc(sub)}</span></span>` +
