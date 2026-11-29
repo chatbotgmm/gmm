@@ -107,5 +107,7 @@ test("바쁜 인사꾼(공사 중)은 예전처럼 10초만 문 앞, 다른 갈�
 test("은행 앱 「은행 앞」 줄: 모임 중이면 모인 수와 아침 모임 말", () => {
   const w = town(); w.hour = 8; const g = w.greetToday("2026-11-28"), list = bankFrontOf(w);
   const met = list.filter(x => x.doing === "아침 모임에 왔어요"); assert.ok(met.length >= Math.min(g.meet.length, 2));
-  if (met.length === list.length) assert.match(bankFrontHtml(list), new RegExp(`은행 앞에 ${list.length}마리 모였어요`));
+  if (met.length === list.length) { const h = bankFrontHtml(list); assert.match(h, new RegExp(`아침 모임 ${list.length}마리`)); assert.match(h, /은행 앞에 모였어요/); assert.equal((h.match(/<i /g) || []).length, 2, "얼굴은 둘까지"); }
+  const e = town(); e.hour = 19; e.greetToday("2026-11-28"); const el = bankFrontOf(e);
+  if (el.length > 1 && el.every(x => /모임/.test(x.doing))) assert.match(bankFrontHtml(el), new RegExp(`반가운 모임 ${el.length}마리`));
 });

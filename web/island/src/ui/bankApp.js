@@ -70,10 +70,11 @@ export function bankFrontOf(w, max = 8) {
 export function bankFrontHtml(list) {
   if (!list?.length) return "";
   const first = list[0], n = list.length;
-  const meet = list.filter(g => /모임/.test(g.doing)).length;
-  const title = n === 1 ? `${josa(first.name, "이", "가")} 은행에 왔어요` : meet === n ? `은행 앞에 ${n}마리 모였어요` : `은행에 ${n}마리 왔어요`;
-  const sub = n === 1 ? first.doing : `${josa(first.name, "이", "가")} ${first.doing}`;
-  const faces = list.slice(0, 3).map(g => `<i aria-hidden="true">${kEsc(g.icon)}</i>`).join("");
+  const meet = n > 1 && list.every(g => /모임/.test(g.doing)), morning = meet && list.some(g => /아침/.test(g.doing));
+  // 모임이면 짧게(좁은 폰에서 제목·설명이 여러 줄로 부서지지 않게): 「아침 모임 6마리」 + 「은행 앞에 모였어요」. 얼굴은 시안처럼 둘까지
+  const title = n === 1 ? `${josa(first.name, "이", "가")} 은행에 왔어요` : meet ? `${morning ? "아침 모임" : "반가운 모임"} ${n}마리` : `은행에 ${n}마리 왔어요`;
+  const sub = n === 1 ? first.doing : meet ? "은행 앞에 모였어요" : `${josa(first.name, "이", "가")} ${first.doing}`;
+  const faces = list.slice(0, 2).map(g => `<i aria-hidden="true">${kEsc(g.icon)}</i>`).join("");
   return `<div class="bk2-front k-card"><span class="bk2-faces">${faces}</span><span class="k-tx"><b>${kEsc(title)}</b><span class="k-sub">${kEsc(sub)}</span></span>` +
     `<button type="button" class="bk2-go" data-bkfront="go" aria-label="은행 보러 가기">보러 가기</button></div>`;
 }
