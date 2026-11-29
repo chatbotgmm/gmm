@@ -627,11 +627,45 @@ function improveNext(u, world) {
   return false;
 }
 function endImprove(u, world) { const im = u.improve; if (im) for (const [x, z] of im.cells) world.improveClaims?.delete(`${x},${z}`); u.improve = null; u.tool = null; }
-/** 한 칸 고치기: 마당을 문 높이로 높이거나 낮춤(높이만 — 땅 종류는 바꾸지 않음. 길은 플레이어가 칠하고 갈매미는 부탁만: roadAsk.js) */
+/** 한 칸 고치기: 마당을 문 높이로 높이거나 낮춤(높이만 — 땅 종류는 바꾸지 않음. 길은 플레이어가 칠하고 갈매미는 부탁만: roadAsk.js).
+ *  계획한 뒤 섬이 바뀌었을 수 있으므로 바꾸기 바로 전에 길 검사를 다시 함(IM.levelYardCell): 길이 끊기는 칸은 그대로 두고 다음 칸으로 */
 function improveCell(u, world) {
   const im = u.improve, [x, z] = im.cells[im.i]; if (im.kind !== "yard") return false;
-  if (world.canReshape(x, z)) world.reshape(x, z, "flatten", im.target, 1);
+  IM.levelYardCell(world, x, z, im.target, world.buildings.get(u.home));
   world.emit("improve", { u, kind: im.kind, x, z }); return true;
+}
+// ---------------------------------------------------------------- 갇힘 구조(날아 내려오기)
+/** 갇힌 갈매미: 경제 섬에서 배고프고(J.HUNGRY 아래) 가방에 먹을 것이 없는데, 있는 곳(건물 안이면 그 건물 문)이 공식은행 문과 걸어서도 배로도
+ *  이어지지 않은 채 TRAP_SECS초가 지나면, 은행과 이어진 가장 가까운 땅(TRAP_R칸 안)으로 날아 내려옴. 갈매미는 새라서 절벽·건물 너머는 날지만 물은 건너지 않음
+ *  (물 건너 섬은 배·다리·바닷가 먹이 잡기에 맡김). 고치기(improve.js)는 이제 길을 끊지 않지만, 플레이어가 높인 땅·지은 건물·들어서 내려놓기로도
+ *  갇힐 수 있어 마지막 안전망으로 둠. 잠깐 끊긴 것(꾸미는 중)에는 움직이지 않게 60초를 기다림 — 넓은 섬에서 배고픔 35 → 0은 약 290초(0.25 × 0.48/초).
+ *  시계는 갇힌 언덕의 집 안에 있거나 자는 동안에도 감(그래도 먹을 길이 없음). 날기는 밖에서 깨어 있을 때만(그때까지 시계는 TRAP_SECS 넘은 채로 기다림) */
+export const TRAP_SECS = 60, TRAP_R = 12;
+function trapTick(u, dt, world, rnd) {
+  if (!world.economy || !world.compAt || u.swimming || u.ferry) return false;   // 헤엄·배 길: 시계를 그대로 둠
+  const bk = (u.full ?? 80) < J.HUNGRY && E.meals(u) <= 0 && world.bankB?.(), inB = u.insideBuildingId && world.buildings.get(u.insideBuildingId);
+  const [sx, sz] = inB ? [inB.door.x, inB.door.z] : cellOf(u);
+  const home = bk ? world.compAt(bk.door.x, bk.door.z) : -1, here = home >= 0 ? world.compAt(sx, sz) : -1;
+  if (home < 0 || here < 0 || here === home || world.ferryRoute?.(sx, sz, bk.door.x, bk.door.z)) { u.trapT = 0; return false; }
+  if ((u.trapT = (u.trapT || 0) + dt) < TRAP_SECS || u.insideBuildingId || asleep(u) || u.state === US.Faint) return false;
+  u.trapT = 0;
+  const spot = hopSpot(world, sx, sz, home); if (!spot) { emote(u, "😣 갇혔어… 배고파", 2.6); return false; }
+  setIdle(u, rnd, world, 0.6); u.x = spot[0] + 0.5; u.z = spot[1] + 0.5; u.y = world.standHeight(u.x, u.z);
+  emote(u, "🪽 훌쩍! 날아서 내려왔어", 2.6); world.emit("trapHop", { u, from: [sx, sz], to: spot }); return true;
+}
+/** (sx, sz)에서 가까운 고리부터(8방향 너비 우선) 덩어리 comp에 든 칸. 물 칸으로는 넘어가지 않음(땅 위로만 날아감). TRAP_R칸 안에 없으면 null */
+function hopSpot(world, sx, sz, comp) {
+  const g = world.grid, seen = new Set([g.index(sx, sz)]), q = [[sx, sz, 0]];
+  for (let i = 0; i < q.length; i++) {
+    const [x, z, d] = q[i]; if (d >= TRAP_R) continue;
+    for (const [dx, dz] of AROUND8) {
+      const nx = x + dx, nz = z + dz; if (!g.inBounds(nx, nz) || g.isWater(nx, nz)) continue;
+      const k = g.index(nx, nz); if (seen.has(k)) continue; seen.add(k);
+      if (world.compAt(nx, nz) === comp) return [nx, nz];
+      q.push([nx, nz, d + 1]);
+    }
+  }
+  return null;
 }
 /** 쉴 때 가까운(16칸 안) 빈 벤치에 가서 앉음. 몸이 너무 큰 갈매미(자이언트)는 안 앉음 */
 function sitBench(u, world) {
@@ -972,6 +1006,7 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
     if (u.once === o && o.t >= o.len) { u.once = null; u.anim = null; o.then && o.then(); }
     return settle(u, dt, world);
   }
+  if (trapTick(u, dt, world, rnd)) return settle(u, dt, world);       // 은행 쪽 땅과 끊긴 곳에서 오래 배고프면 날아 내려옴(갇힘 구조)
   const p = personaOf(u);
   // 너무 배고프면 하던 일(공사·벌목·채광·낚시·밭일·장사)을 멈추고 먼저 먹으러(맡은 공사는 유지)
   if ((u.full ?? 80) < 12 && [US.Build, US.Chop, US.Mine, US.Fish, US.Farm, US.Trade, US.GoBuild, US.GoChop, US.GoMine].includes(u.state) && !u.once) {

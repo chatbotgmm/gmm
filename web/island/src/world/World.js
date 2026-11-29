@@ -1975,10 +1975,11 @@ export class World {
     return new FrozenComps(g, vals);
   }
   /** 걸을 수 없는 것을 cells에 놓아도(free 칸은 비운 채로) 둘레 8칸의 걸을 수 있는 칸끼리 이어짐이 그대로인가(길 끊김 검사) */
-  /** 빠른 길: excl 칸을 빼고도 starts 칸들이 둘레 R칸 창 안에서 서로 걸어서 이어지나(이어지면 섬 전체 이어짐도 그대로라 덩어리를 새로 셀 필요 없음) */
-  localLinked(excl, starts, R = 3) {
+  /** 빠른 길: excl 칸을 빼고도 starts 칸들이 둘레 R칸 창 안에서 서로 걸어서 이어지나(이어지면 섬 전체 이어짐도 그대로라 덩어리를 새로 셀 필요 없음).
+   *  창은 around 칸(칸 번호 모음, 없으면 excl)을 감싼 네모 + R칸 */
+  localLinked(excl, starts, R = 3, around = excl) {
     if (starts.length < 2) return true;
-    const g = this.grid, xs = [...excl].map(i => g.xOf(i)), zs = [...excl].map(i => g.zOf(i));
+    const g = this.grid, xs = [...around].map(i => g.xOf(i)), zs = [...around].map(i => g.zOf(i));
     const x0 = Math.min(...xs) - R, x1 = Math.max(...xs) + R, z0 = Math.min(...zs) - R, z1 = Math.max(...zs) + R;
     const seen = new Set([starts[0]]), q = [starts[0]];
     while (q.length) { const i = q.pop(), x = g.xOf(i), z = g.zOf(i);
@@ -2002,6 +2003,21 @@ export class World {
     const after = this.probeComps(cells, free, null, near), pair = new Map();
     for (const [x, z] of near) { const b = before.at(x, z), a = after.at(x, z); if (!pair.has(b)) pair.set(b, a); else if (pair.get(b) !== a) return false; }
     return true;
+  }
+  /** 높이 바꾸기 길 검사: (x, z) 칸 높이를 e로 바꿔도 걸어서 이어진 곳이 둘로 갈리지 않나(갈매미 마당 고르기, improve.js).
+   *  바뀌는 걸음은 이 칸에 붙은 4방향 걸음뿐이므로, 지금 이 칸과 한 걸음(canStep)으로 오가는 이웃들이 바꾼 뒤에도 이 칸(바꾼 뒤 걸을 수 있으면)과
+   *  모두 이어져 있으면 어떤 길도 끊기지 않음. 빠른 길: 바꾼 상태로 둘레 3칸 창 안에서 이어지나(localLinked) → 아니면 그 덩어리를 새로 셈(floodComps).
+   *  keep(지킬 칸 {x, z} 목록 — 은행 문·집 문 등)을 넘기면 그 칸이 든 덩어리가 갈릴 때만 막음: 어디와도 안 이어진 솟은 칸 둘을 하나씩 낮추는 것처럼
+   *  빈 땅 조각이 잠깐 떨어지는 것은 괜찮음(엄격하게 막으면 서로를 붙잡아 둘 다 못 고름). 없으면 어느 덩어리든 갈리면 막음.
+   *  칸 높이는 잠깐 바꿨다가 되돌림(grid.version·comps 캐시는 그대로 — comps()는 되돌린 뒤에만 부름). 스르르 바뀌는 중(animateShape — 게임은 끔)인 다른 칸은 지금 높이로 봄 */
+  keepsLinksAt(x, z, e, keep = null) {
+    const g = this.grid, c = g.get(x, z); if (!c) return true;
+    const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => [x + dx, z + dz]).filter(([nx, nz]) => g.inBounds(nx, nz) && g.canStep(x, z, nx, nz));
+    if (!nb.length) return true;                                                   // 이 칸으로 오가던 걸음이 없음: 바꾸면 길이 생길 수만 있음
+    const e0 = c.elevation, tried = fn => { c.elevation = e; try { return fn(g.isWalkable(x, z) ? [[x, z], ...nb] : nb); } finally { c.elevation = e0; } };
+    if (tried(pts => this.localLinked(new Set(), pts.map(([px, pz]) => g.index(px, pz)), 3, new Set([g.index(x, z)])))) return true;
+    if (keep) { const before = this.comps(), a = before.at(x, z); if (!keep.some(p => p && before.at(p.x, p.z) === a)) return true; }   // 지킬 칸이 없는 덩어리
+    return tried(pts => { const comp = this.floodComps(), a = comp.at(pts[0][0], pts[0][1]); return a >= 0 && pts.every(([px, pz]) => comp.at(px, pz) === a); });
   }
   /** 파기: 다 지은 건물 문 → 공식은행 문 이어짐이 끊기지 않나(은행이 없으면 검사 안 함) */
   keepsBankLink(x, z, e) { return !this.digLinkProblem(x, z, e); }
