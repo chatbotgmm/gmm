@@ -7,8 +7,9 @@ const FILES = {
   chop: ["chop"], mine: ["metalPot1", "metalPot2"], hammer: ["metalPot3", "metalClick"], coins: ["handleCoins", "handleCoins2"],
   place: ["bookPlace1"], done: ["doorOpen_1"], doorIn: ["doorOpen_2"], doorOut: ["doorClose_2"], click: ["bookPlace3"], undo: ["bookFlip2"],
   phoneOpen: ["bookOpen"], phoneClose: ["bookClose"], paint: ["cloth1", "cloth2", "cloth3"], dig: ["dropLeather"], furniture: ["bookPlace2", "bookPlace3"],
-  bag: ["handleSmallLeather"], step: ["footstep00", "footstep01", "footstep02", "footstep03"], creak: ["creak1"], latch: ["metalLatch"],
+  bag: ["handleSmallLeather"], step: ["footstep00", "footstep01", "footstep02", "footstep03"], creak: ["creak1"],
 };
+// 폴더에 있지만 받지 않는 파일: metalLatch(부르는 곳 없음 — 단추 소리는 bookPlace3) · bookFlip1(예전 단추, 0.58초 늦음) · doorClose_1
 // 파일마다 이득: 원본 OGG에서 다시 만들 때 −6 dB로 줄여 둠(mp3가 0 dBFS를 넘어 해독할 때 잘리던 것) → 여기서 되돌림. 쇠 소리 셋은 −6 dB로도 mp3 꼭대기가
 //  0 dBFS에 닿아 −8 dB로 만듦. FILE_EQ: 같은 이름 안 변형끼리 50 ms RMS를 맞추는 보정(dB, 변형들의 dB 평균으로) — 망치는 22 dB, 동전은 12 dB 차이 나던 것
 const FILE_DB = { metalPot2: -8, metalPot3: -8, metalLatch: -8 };
