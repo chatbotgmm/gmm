@@ -13,7 +13,7 @@ import { frontCells } from "../world/customize.js";
 import { isPaved } from "../world/roads.js";
 import { roadWant } from "../world/roadAsk.js";
 import { pressKind, tapTool } from "./pressKind.js";
-import { nearestSpot, PREPLACE_R, SNAP_R } from "./buildSpot.js";
+import { nearestSpot, PREPLACE_R, SNAP_R, followText, pinText, pickFirstText } from "./buildSpot.js";
 import { natureAction, natureHover, strokeText, undoText, redoText } from "../ui/natureView.js";
 import { buildUndoText, demolishAsk } from "../ui/buildUndoView.js";
 import { relocStatus } from "../ui/moveView.js";
@@ -46,6 +46,11 @@ export class Tools {
     this.hand = false; this.spaceHeld = false; this.touchIds = new Set();
     // 모바일 편집: 모양(붓·길·네모), 십자선 모드, 되돌리기·다시하기, 단 높이 맞추기
     this.shape = "brush"; this.shapeStart = null; this.cross = false; this.history = []; this.redoStack = []; this.diff = null; this.levelH = 0.5;
+    // 짓기 고스트가 마우스를 따라오기: 마지막으로 누른 장치(ptr)와 마우스가 땅 위에 있는지(ptrIn).
+    // 터치·펜은 손을 대야 칸이 생겨 예전처럼 눌러서 정함. ptrIn이 거짓이면 커서가 카드·버튼 위 → 지은 뒤 고스트를 커서 칸이 아니라 지은 자리에 둠
+    this.ptr = TOOLS_TOUCH ? "touch" : "mouse"; this.ptrIn = false;
+    addEventListener("pointerdown", e => { this.ptr = e.pointerType; }, { capture: true });   // 화면 어디를 눌러도(🔨 건설 단추 포함) — 캔버스 것보다 먼저 옴
+    dom.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") this.ptrIn = false; });   // 위에 뜬 카드·막대로 가도 leave가 옴
 
     dom.addEventListener("pointerdown", e => this.down(e), { capture: true });   // OrbitControls보다 먼저 받음
     dom.addEventListener("pointermove", e => this.move(e));
@@ -55,8 +60,9 @@ export class Tools {
       if (e.target?.tagName === "INPUT") return;
       if ((e.ctrlKey || e.metaKey) && e.code === "KeyZ") { e.preventDefault(); e.shiftKey ? this.redo() : this.undo(); return; }
       if ((e.ctrlKey || e.metaKey) && e.code === "KeyY") { e.preventDefault(); this.redo(); return; }
-      if (e.code === "KeyR") this.rotate(); if (e.code === "Enter" && this.plan) this.confirmBuild();
-      if (e.code === "Escape") { if (this.plan && !this.plan.auto) this.clearPlan(); else this.setMode("view"); }   // Esc: 정해 둔 자리 취소 → 한 번 더 누르면 도구 끄기(미리 놓아 둔 고스트뿐이면 바로 끄기 — 나가기 Esc 한 번은 그대로)
+      if (e.code === "KeyR") this.rotate();
+      if (e.code === "Enter" && !e.repeat && this.plan) this.confirmBuild();       // 꾹 눌러 반복되는 Enter는 무시: 지은 뒤 고스트가 커서 칸으로 오므로 한 번 누름에 한 채만
+      if (e.code === "Escape") { if (this.pinned) this.clearPlan(); else this.setMode("view"); }   // Esc: 정해 둔 자리 취소(마우스는 다시 따라옴) → 한 번 더 누르면 도구 끄기(미리 놓아 둔·따라오는 고스트뿐이면 바로 끄기 — 나가기 Esc 한 번은 그대로)
       if (e.code === "BracketLeft") this.setBrush(this.brush - 2); if (e.code === "BracketRight") this.setBrush(this.brush + 2);
       if (e.code === "Space") { e.preventDefault(); if (!this.spaceHeld) { this.spaceHeld = true; this.cancelStroke(); this.applyControls(); } }   // 스페이스 누른 채 드래그 = 화면 돌리기
     });
@@ -67,13 +73,14 @@ export class Tools {
   setMode(mode, arg = null) {
     this.commitNature?.(); this.drop?.();
     const near = this.mode === "build" && this.plan && !this.plan.bridge ? { x: this.plan.x, z: this.plan.z } : null;   // 건설 중 다른 건물로 바꾸면 정해 둔 자리 둘레에서 다시 찾음
+    const pin = !!near && this.pinned && this.ptr === "mouse";                    // 마우스로 눌러 정해 둔 채 건물만 바꾸면 그대로 정해 둠(갤러리에서 카드로 가는 길에 고스트가 커서를 따라가 버리지 않게)
     this.mode = mode; this.paintType = mode === "paint" ? arg : null; this.buildId = mode === "build" ? arg : null; this.plan = null;
     this.heightOp = mode === "height" ? (arg || "raise") : null; this.shapeStart = null; this.commitStroke?.();
     this.natArg = mode === "nature" ? (arg || "auto") : null; this.natLast = null;
     const na = this.natAct; if (na?.kind === "move") this.rot = this.world.landmark(na.what)?.rot || 0;   // 옮기기: 지금 방향에서 시작(돌리기·R로 돌림)
     this.cursor.visible = false; this.ghost.visible = false; this.doorMark.visible = false; this.buildingViews.setHighlight(null);
     this.cancelStroke(); this.applyControls();
-    this.onStatus(""); if (mode === "build") this.prePlace(near); this.refresh(); this.onMode?.(mode, arg);
+    this.onStatus(""); if (mode === "build") this.prePlace(near, pin); this.refresh(); this.onMode?.(mode, arg);
     if (mode === "move") { if (arg == null || !this.liftUp(arg)) this.onStatus(relocStatus("", "pick")); }   // ↔ 옮기기: 건물 카드에서 왔으면 그 건물을 바로 듦
     this.askT = 0; this.tickAsks();
     if (mode === "paint" && this.askMesh.count) this.onStatus("🛣 노란 칸은 갈매미가 부탁한 길이에요. 돌길이나 데크로 칠해 주세요");
@@ -96,11 +103,32 @@ export class Tools {
   /** 지금 건물을 (x, z)를 누른 칸으로 놓을 수 있나 */
   spotOk(x, z) { const def = BUILDINGS[this.buildId]; if (!def || !this.world.grid.inBounds(x, z)) return false; const a = anchorFor(def, x, z, this.rot); return this.world.check(this.buildId, a.x, a.z, this.rot).ok; }
   /** 처음 고스트(편의성 점검 4번): 화면 가운데(보는 점 = controls.target)에서 가장 가까운 빈 자리에 미리 놓음 → 땅을 안 눌러도 🔨 건설.
-   *  near = 건물만 바꿨을 때 앞서 정한 자리. 다리(두 칸을 눌러 정함)·빈 자리가 없으면 예전처럼 비워 둠 */
-  prePlace(near = null) {
+   *  near = 건물만 바꿨을 때 앞서 정한 자리. 다리(두 칸을 눌러 정함)·빈 자리가 없으면 예전처럼 비워 둠.
+   *  마우스: 미리 놓은 고스트는 커서가 땅 위로 처음 움직일 때까지만(그 뒤로는 커서를 따라옴, move). pin = 눌러 정한 자리 그대로 둠 */
+  prePlace(near = null, pin = false) {
     const def = BUILDINGS[this.buildId]; if (!def || def.bridge) return;
     const t = this.controls?.target, c = near || (t ? { x: Math.floor(toGridX(t.x)), z: Math.floor(toGridZ(t.z)) } : null); if (!c) return;
-    const s = nearestSpot((x, z) => this.spotOk(x, z), c.x, c.z, PREPLACE_R); if (s) this.plan = { x: s.x, z: s.z, auto: true };
+    const s = nearestSpot((x, z) => this.spotOk(x, z), c.x, c.z, PREPLACE_R); if (s) this.plan = pin ? { x: s.x, z: s.z } : { x: s.x, z: s.z, auto: true };
+  }
+  /** 눌러 정한 자리인가(미리 놓은 고스트·마우스를 따라오는 고스트가 아님). 다리·지형지물·옮기기 자리도 여기 */
+  get pinned() { const p = this.plan; return !!p && !p.auto && !p.follow; }
+  /** 짓기 고스트가 마우스를 따라오는(또는 커서가 땅에 오면 따라올) 때 — 처음 안내(coach)가 🔨 대신 「땅을 눌러요」를 가리킴 */
+  get following() { const p = this.plan; return this.mode === "build" && !!p && (!!p.follow || (!!p.auto && this.ptr === "mouse")); }
+  /** 마우스로 짓기(사용자 요청 「건물짓기때 마우스따라오기」): 자리를 누르기 전에는 고스트가 커서 칸을 따라옴 → 새 plan, 그대로면 null.
+   *  터치·펜은 손을 대야 칸이 생겨 예전처럼 눌러서 정함 · 눌러 정한 자리는 그대로(🔨까지 커서를 옮길 수 있게) ·
+   *  다리는 원래 plan 없이 hover로 첫 칸이 따라오고 둘째 칸도 hover를 쓰므로 뺌 · 하늘(칸 없음)이면 마지막 자리 그대로 */
+  followSpot(h, type) {
+    if (type !== "mouse" || this.mode !== "build" || !h || !this.toolActive) return null;
+    const def = BUILDINGS[this.buildId], p = this.plan; if (!def || def.bridge || this.pinned) return null;
+    return p?.follow && p.x === h.x && p.z === h.z ? null : { x: h.x, z: h.z, follow: true };
+  }
+  /** 따라오기로 돌아갈 자리: 커서가 땅 위면 커서 칸, 카드·단추 위면 c(방금 정했거나 지은 자리 — 카드가 사라졌다 커서 밑에 다시 뜨지 않게) */
+  followFrom(c) { const h = this.ptrIn && this.hover ? this.hover : c; return { x: h.x, z: h.z, follow: true }; }
+  /** 마우스로 정해 둔 자리(가운데 칸)를 한 번 더 눌렀고 지을 수 있으면 true → 바로 짓기(방 가구 놓기와 같은 규칙: 같은 칸 = 놓기).
+   *  차지 칸 아무 데나로 하면 3×3 집을 한 칸 옮기려고 옆 칸을 누를 때 설계비를 내고 바로 지어져 버림 → 옆 칸은 그 칸으로 다시 정하기 */
+  pinHit(h) {
+    const p = this.plan; if (this.mode !== "build" || !h || !this.pinned || p.bridge || h.x !== p.x || h.z !== p.z) return false;
+    return this.spotOk(p.x, p.z);
   }
   /** 고스트 가운데의 화면 좌표(CSS px) — 확인 카드가 고스트를 가리는지 볼 때(hud.js). 안 보이면 null */
   planScreen() {
@@ -330,13 +358,14 @@ export class Tools {
     }
   }
   move(e) {
+    if (e.pointerType === "mouse") { this.ptrIn = true; this.ptr = "mouse"; }    // 터치 화면 노트북: 손가락으로 누른 뒤 마우스를 움직이면 다시 마우스 쪽
     if (this.mode === "view") return;
     const tp = this.press?.tap ? this.press : null;
     if (tp) { tp.far = Math.max(tp.far, Math.hypot(e.clientX - tp.x, e.clientY - tp.y)); if (tp.type !== "mouse") return; }   // 터치로 끄는 동안은 고스트·강조를 그대로(손을 떼도 자리 안 바뀜)
     if (this.pending && this.press && Math.hypot(e.clientX - this.press.x, e.clientY - this.press.y) > 8) { clearTimeout(this.pendingT); this.pending(); }
-    const h = this.pick(e.clientX, e.clientY);
-    if (h?.x === this.hover?.x && h?.z === this.hover?.z) return;
-    this.hover = h; this.refresh();
+    const h = this.pick(e.clientX, e.clientY), f = this.followSpot(h, e.pointerType);
+    if (!f && h?.x === this.hover?.x && h?.z === this.hover?.z) return;          // 같은 칸이면 아무것도 안 함(world.check는 칸이 바뀔 때만)
+    this.hover = h; if (f) this.plan = f; this.refresh();
     if (this.painting) this.apply();
   }
   up(e) {
@@ -347,7 +376,7 @@ export class Tools {
       const far = Math.max(p.far, Math.hypot(e.clientX - p.x, e.clientY - p.y));
       const ms = e.timeStamp - p.t;                                              // 이벤트가 생긴 때끼리(그림 그리느라 늦게 받아도 누른 시간이 늘지 않게)
       this.lastPress = pressKind({ dist: far, ms, pointer: p.type, multi: p.multi }); this.lastPressInfo = { dist: Math.round(far * 10) / 10, ms: Math.round(ms) };
-      if (this.lastPress === "tap" && this.tapPick) { this.hover = this.pick(e.clientX, e.clientY); this.apply(); }
+      if (this.lastPress === "tap" && this.tapPick) { this.hover = this.pick(e.clientX, e.clientY); if (p.type === "mouse" && this.pinHit(this.hover)) this.confirmBuild(); else this.apply(); }   // 마우스: 정해 둔 고스트를 한 번 더 누르면 짓기(터치는 예전처럼 다시 정하기)
       return;
     }
     if (this.pending && !p.multi) { clearTimeout(this.pendingT); const f = this.pending; this.press = p; f(); this.press = null; }   // 짧게 톡: 한 번 칠함
@@ -450,6 +479,9 @@ export class Tools {
       this.onStatus(relocStatus(def.name, "done"), this.undoAct(s)); return;
     }
     if (this.mode !== "build" || !h) return;
+    // 마우스로 따라오던 고스트인데 커서가 땅 밖(확인 카드·🔨 위)이면 짓지 않음: 땅을 지나 🔨로 가는 길에 커서가 마지막으로 지난 칸, 곧 카드 가장자리(카드 밑에 숨기도 함)라 고른 자리가 아님.
+    // 커서가 땅 위에서 누른 Enter는 보이는 커서 밑 고스트 자리에 지음. 미리 놓은 자리와 눌러 정한 자리는 예전대로
+    if (h.follow && !this.ptrIn) { this.onStatus(pickFirstText(BUILDINGS[this.buildId].name)); return; }
     if (h.bridge) {
       const { ok } = this.bridgeLine(h), put = []; let fee = 0; for (const [x, z] of ok) { const r = this.world.placeBuilding("bridge", x, z, 0); if (r.ok) { put.push(r.building); fee += r.building.fee || 0; } }
       const n = put.length, paid = fee ? ` · 설계비 🪙${fee} → 금고 🪙${Math.floor(this.world.bank.vault)}` : "", cut = n && n < ok.length ? ` · 금고가 모자라 ${ok.length - n}칸은 못 놓았어요` : "";
@@ -457,7 +489,8 @@ export class Tools {
       this.plan = null; this.refresh(); this.onStatus(q ? `🏗 다리 ${n}칸${cut}${s ? " · ↶ 되돌리기" : ""}` : n ? `다리 ${n}칸 공사를 시작했어요${paid}${cut}${s ? " · ↶ 누르면 되돌리기" : " · 🪚 목수가 땅 쪽부터 한 칸씩 놓아요"}` : "놓을 수 있는 물 칸이 없어요", s && this.undoAct(s)); return;
     }
     const def = BUILDINGS[this.buildId], a = anchorFor(def, h.x, h.z, this.rot), r = this.world.placeBuilding(this.buildId, a.x, a.z, this.rot);
-    if (r.ok) this.plan = null;
+    // 지었으면 자리를 비움. 마우스는 곧바로 다시 따라오기: 🔨를 눌렀으면 고스트가 방금 지은 자리(이제 막혀 🔨가 꺼짐)에 남아 카드가 그대로 → 두 번 눌러도 한 채만
+    if (r.ok) this.plan = this.ptr === "mouse" ? this.followFrom(h) : null;
     const paid = r.ok && r.building.fee ? ` · 설계비 🪙${r.building.fee} → 금고 🪙${Math.floor(this.world.bank.vault)}` : "", s = r.ok ? this.pushBuild(def.name, [r.building]) : null;
     const q = r.ok && this.quiet?.("build"); this.refresh();                        // q: 쿵·완공 팝이 대신 보여 줌 → 되돌리기 글만(설계비는 금고 칩이 보여 줌)
     if (q) { if (s) this.onStatus(`🏗 ${def.name} · ↶ 되돌리기`, this.undoAct(s)); return; }
@@ -465,7 +498,12 @@ export class Tools {
   }
   /** 알림을 누르면 이 짓기를 되돌림(hud.status의 act) */
   undoAct(s) { return { act: { label: "↶ 되돌리기", run: () => this.undoEntry(s) } }; }
-  clearPlan() { if (this.mode === "move" && this.lift) { const n = BUILDINGS[this.lift.defId].name; this.drop(); this.refresh(); this.onStatus(relocStatus(n, "cancel")); return; } this.plan = null; this.refresh(); }
+  clearPlan() {
+    if (this.mode === "move" && this.lift) { const n = BUILDINGS[this.lift.defId].name; this.drop(); this.refresh(); this.onStatus(relocStatus(n, "cancel")); return; }
+    const p = this.plan;   // 마우스로 정해 둔 자리 취소(Esc · ✕) = 다시 커서를 따라옴. 카드는 그대로 둠(사라졌다가 커서 밑에 다시 떠서 잘못 눌리지 않게)
+    if (this.mode === "build" && this.ptr === "mouse" && this.pinned && !p.bridge) { this.plan = this.followFrom(p); this.refresh(); this.onStatus(followText(BUILDINGS[this.buildId].name)); return; }
+    this.plan = null; this.refresh();
+  }
   // ---- ↔ 건물 옮기기(world/relocate.js): 든 건물(this.lift)은 진짜 모델이 고스트 자리로 떠서 따라옴(buildingViews.preview), 바닥 판은 초록·빨강
   /** 건물을 듦: 지금 자리·방향에서 시작(고스트 가운데 칸 = 건물 가운데 칸). 못 옮기는 건물이면 까닭을 띄우고 false */
   liftUp(id) {
@@ -520,9 +558,11 @@ export class Tools {
       this.ghostFloor.scale.set(def.footprint.w, def.footprint.d, 1); this.ghostFloor.position.y = 0.04;
       this.ghostMat.color.setHex(col); this.ghostFloor.material.color.setHex(col);
       this.doorMark.visible = true; this.doorMark.position.set(toWorldX(r.door.x + 0.5), y + 0.35, toWorldZ(r.door.z + 0.5));
-      this.onStatus(!r.ok ? r.reason : plan?.auto ? `${def.name}: 가까운 빈 자리에 놓아 봤어요. 다른 곳을 누르면 옮겨요`
+      // 마우스를 따라오는 동안은 칸마다 알림을 띄우지 않음: 확인 카드가 값·🚫 까닭을 바로 보여 주고, 지은 뒤의 「↶ 되돌리기」 알림도 지워지지 않게
+      const mouse = this.ptr === "mouse";
+      if (!plan?.follow) this.onStatus(!r.ok ? r.reason : plan?.auto ? (mouse ? followText(def.name) : `${def.name}: 가까운 빈 자리에 놓아 봤어요. 다른 곳을 누르면 옮겨요`)
         : plan?.snapped ? `${def.name}: 누른 곳은 못 지어서 바로 옆 빈 자리로 옮겼어요 · 🔨 건설을 누르면 지어요`
-        : plan ? `${def.name} 자리를 정했어요. 🔨 건설을 누르면 지어요` : `${def.name}: 지을 자리를 눌러요`);
+        : plan ? (mouse ? pinText(def.name) : `${def.name} 자리를 정했어요. 🔨 건설을 누르면 지어요`) : `${def.name}: 지을 자리를 눌러요`);
     } else if (this.mode === "move" && this.lift) {                               // 든 건물: 진짜 모델이 살짝 떠서 놓을 자리로 · 바닥 판·문 앞 표시 · 못 놓으면 붉게
       const L = this.lift, def = BUILDINGS[L.defId], r = this.moveDry(h.x, h.z), same = r.reason === "지금 자리와 같아요", ok = r.ok || same;
       if (!r.cells) { this.buildingViews.preview?.(L.id, null); this.onStatus(`🚫 ${r.reason}`); return; }
