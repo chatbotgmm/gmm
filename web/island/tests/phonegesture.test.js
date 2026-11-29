@@ -79,3 +79,9 @@ test("목록 맨 위 규칙: 화면 안 끌어 내리기는 목록이 맨 위일
   assert.match(src, /sb\.addEventListener\("touchmove", e => \{[\s\S]*?d\.zones\.has\("close"\)[\s\S]*?dy > 0 && dy >= Math\.abs\(dx\)\)\) e\.preventDefault\(\);[\s\S]*?\{ passive: false \}\);/, "아래로 끌 때만 막음, 위로 밀면 스크롤");
   assert.match(src, /h\.dataset\.motion !== "full" && !!globalThis\.matchMedia/, "설정에서 움직임 줄이기를 끄면 기기 설정보다 앞섬");
 });
+
+test("두 손가락: 둘째 손가락이 닿으면 끌기를 그만두고 제자리(벌리다 닫히지 않음)", () => {
+  const src = readFileSync(new URL("../src/ui/phoneShell.js", import.meta.url), "utf8");
+  assert.match(src, /downs\.add\(e\.pointerId\);\s*if \(downs\.size > 1\) \{ if \(d\?\.kind\) paint\(d\.kind, null\); d = null; return; \}/);
+  assert.match(src, /const end = e => \{\s*downs\.delete\(e\.pointerId\);/);
+});

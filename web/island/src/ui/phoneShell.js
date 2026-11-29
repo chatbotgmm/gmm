@@ -135,7 +135,11 @@ export class PhoneShell {
       const tgt = kind === "close" ? card : sb; tgt.style.transition = "none"; tgt.style.transform = f ? `translate(${f.x}px, ${f.y}px)` : "";
       if (kind === "close") this.phone.style.backgroundColor = f ? `rgba(20,30,40,${Math.max(0, 0.3 * (1 - f.y / innerHeight)).toFixed(3)})` : "";
     };
+    const downs = new Set();   // 화면에 닿은 손가락들: 두 손가락(벌리기 · 오므리기)이면 몸짓 아님
+    for (const k of ["pointerup", "pointercancel"]) addEventListener(k, e => downs.delete(e.pointerId), true);   // 뗀 곳이 폰 밖이거나 누른 단추가 다시 그려져 없어져도 잊지 않게
     card.addEventListener("pointerdown", e => {
+      downs.add(e.pointerId);
+      if (downs.size > 1) { if (d?.kind) paint(d.kind, null); d = null; return; }   // 둘째 손가락이 닿으면 하던 끌기도 그만(제자리)
       if (e.button > 0) return; const at = atOf(e); if (!at) return; const zones = zonesOf(at, this.canBack()); if (!zones.size) { d = null; return; }
       const now = performance.now(); d = { id: e.pointerId, x0: e.clientX, y0: e.clientY, zones, kind: null, dx: 0, dy: 0, vx: 0, vy: 0, hist: [[now, e.clientX, e.clientY]] };
     });
@@ -147,6 +151,7 @@ export class PhoneShell {
       const f = followOf(d.kind, dx, dy, calm()); if (f) paint(d.kind, f);
     });
     const end = e => {
+      downs.delete(e.pointerId);
       if (!d || e.pointerId !== d.id) return; const was = d; d = null; if (!was.kind) return;
       this.dragged = true; setTimeout(() => { this.dragged = false; }, 0);
       Object.assign(was, velocityOf(was.hist, performance.now()));   // 놓는 순간의 속도: 빠르게 끌다 멈추고 놓으면 「빠름」이 아님(실제 폰처럼)
