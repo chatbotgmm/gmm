@@ -13,7 +13,7 @@ import { frontCells } from "../world/customize.js";
 import { isPaved } from "../world/roads.js";
 import { roadWant } from "../world/roadAsk.js";
 import { pressKind, tapTool } from "./pressKind.js";
-import { nearestSpot, PREPLACE_R, SNAP_R, followText, pinText } from "./buildSpot.js";
+import { nearestSpot, PREPLACE_R, SNAP_R, followText, pinText, pickFirstText } from "./buildSpot.js";
 import { natureAction, natureHover, strokeText, undoText, redoText } from "../ui/natureView.js";
 import { buildUndoText, demolishAsk } from "../ui/buildUndoView.js";
 import { relocStatus } from "../ui/moveView.js";
@@ -477,6 +477,9 @@ export class Tools {
       this.onStatus(relocStatus(def.name, "done"), this.undoAct(s)); return;
     }
     if (this.mode !== "build" || !h) return;
+    // 마우스로 따라오던 고스트인데 커서가 땅 밖(확인 카드·🔨 위)이면 짓지 않음: 땅을 지나 🔨로 가는 길에 커서가 마지막으로 지난 칸, 곧 카드 가장자리(카드 밑에 숨기도 함)라 고른 자리가 아님.
+    // 커서가 땅 위에서 누른 Enter는 보이는 커서 밑 고스트 자리에 지음. 미리 놓은 자리와 눌러 정한 자리는 예전대로
+    if (h.follow && !this.ptrIn) { this.onStatus(pickFirstText(BUILDINGS[this.buildId].name)); return; }
     if (h.bridge) {
       const { ok } = this.bridgeLine(h), put = []; let fee = 0; for (const [x, z] of ok) { const r = this.world.placeBuilding("bridge", x, z, 0); if (r.ok) { put.push(r.building); fee += r.building.fee || 0; } }
       const n = put.length, paid = fee ? ` · 설계비 🪙${fee} → 금고 🪙${Math.floor(this.world.bank.vault)}` : "", cut = n && n < ok.length ? ` · 금고가 모자라 ${ok.length - n}칸은 못 놓았어요` : "";

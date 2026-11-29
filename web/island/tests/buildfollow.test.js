@@ -6,7 +6,7 @@ import { register } from "node:module";
 import { World } from "../src/world/World.js";
 import { seededRandom } from "../src/util.js";
 import { toWorldX, toWorldZ } from "../src/config.js";
-import { cardSide, cardSideNext, followText, pinText } from "../src/systems/buildSpot.js";
+import { cardSide, cardSideNext, followText, pinText, pickFirstText } from "../src/systems/buildSpot.js";
 
 const STUB = `const any = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === "then" ? undefined : any, apply: () => any, construct: () => any, set: () => true });
 export const Mesh = any, PlaneGeometry = any, MeshBasicMaterial = any, Group = any, BoxGeometry = any, ConeGeometry = any, InstancedMesh = any, Raycaster = any, Vector2 = any, Vector3 = any, Plane = any, Matrix4 = any, MOUSE = {}, TOUCH = {};`;
@@ -84,6 +84,23 @@ test("마우스: 따라오기 → 눌러 정하기(커서를 옮겨도 그대로
   R.button(() => tools.confirmBuild());
   assert.equal(w.buildings.size, nb + 1, "🔨를 두 번 눌러도 한 채만");
   R.move(C.x, C.z); assert.ok(tools.plan.follow && at(tools.plan, C), "땅으로 돌아오면 다시 커서를 따라옴"); assert.equal(R.card().ok, true);
+});
+
+test("마우스: 정하지 않고 땅을 지나 🔨로 곧장 가면 짓지 않음 · 미리 놓은 자리와 땅 위 Enter는 지음", () => {
+  // 실제 1440x900: 갤러리 카드에서 🔨로 곧장 가는 길에 커서가 땅을 지나 고스트가 카드 밑 칸으로 옮겨 가고, 🔨가 거기에 지었음(바탕 3b22013은 미리 놓은 자리에 지음)
+  const R0 = rig(), { free: [A, B] } = spots(R0.w, 2);
+  const R = rig({ target: { x: toWorldX(A.x + 0.5), z: toWorldZ(A.z + 0.5) } }), { w, tools } = R;
+  tools.setMode("build", "streetlamp"); assert.ok(tools.plan.auto && at(tools.plan, A));
+  R.move(B.x, B.z); R.leave();                                                  // 땅을 지나 카드로: 고스트는 커서가 마지막으로 지난 칸에 남음
+  const nb = w.buildings.size;
+  R.button(() => tools.confirmBuild());
+  assert.equal(w.buildings.size, nb, "🔨: 고른 적 없는 자리에는 짓지 않음");
+  assert.ok(tools.plan.follow && at(tools.plan, B), "고스트는 그대로, 땅으로 오면 다시 따라옴");
+  assert.equal(R.statuses.at(-1), pickFirstText("가로등"), "먼저 누르라고 알림");
+  R.key("Enter"); assert.equal(w.buildings.size, nb, "커서가 땅 밖이면 Enter도 같음");
+  R.move(B.x, B.z); R.key("Enter"); assert.equal(w.buildings.size, nb + 1, "커서가 땅 위면 Enter = 보이는 커서 밑 고스트 자리에"); assert.ok(w.buildingAt(B.x, B.z));
+  tools.setMode("view"); tools.setMode("build", "streetlamp"); assert.ok(tools.plan.auto && at(tools.plan, A), "커서가 땅에 오지 않으면 미리 놓은 자리 그대로");
+  R.leave(); R.button(() => tools.confirmBuild()); assert.equal(w.buildings.size, nb + 2, "미리 놓은 자리는 🔨로 바로 지음(편의성 점검 4번 그대로)"); assert.ok(w.buildingAt(A.x, A.z));
 });
 
 test("마우스: 처음 고스트(화면 가운데 빈 자리)는 커서가 땅 위로 움직일 때까지만 · 안내 글", () => {
@@ -187,5 +204,5 @@ test("확인 카드 자리: 마우스를 따라오는 동안은 그대로(커서
 });
 
 test("안내 글: 짧고 괄호·가운뎃점 없음", () => {
-  for (const t of [followText("작은 집"), pinText("작은 집")]) { assert.ok(!/[()·]/.test(t), t); assert.ok(t.length < 60, t); }
+  for (const t of [followText("작은 집"), pinText("작은 집"), pickFirstText("작은 집")]) { assert.ok(!/[()·]/.test(t), t); assert.ok(t.length < 60, t); }
 });

@@ -133,7 +133,7 @@ export class CoachMarks {
     if (this.step === 2) return { kind: "step", stepNo: 2, text: h.world?.units?.length ? "🐦 갈매미를 눌러 봐요. 따라가며 무얼 하는지 볼 수 있어요." : "🐦 아직 갈매미가 없어요. 📱 → 🥚 소환으로 불러서 눌러 봐요." };
     if (tools.mode === "view") return { kind: "step", stepNo: 3, text: "🔨 이제 집을 한 채 지어 봐요. 「🔨 건설」을 눌러요.", target: "#editBtn" };
     if (tools.mode !== "build") return { kind: "step", stepNo: 3, text: "🏠 「짓기」를 골라요.", target: '#tools [data-mode="build"]' };
-    if (tools.plan && !tools.following) return { kind: "step", stepNo: 3, text: "🔨 「건설」을 누르면 갈매미들이 지어요.", target: "#cfBuild" };   // 마우스로 고스트가 따라오는 동안은 먼저 땅을 눌러 정하게(곧장 🔨로 가면 카드 가장자리에 지어짐)
+    if (tools.plan && !tools.following) return { kind: "step", stepNo: 3, text: "🔨 「건설」을 누르면 갈매미들이 지어요.", target: "#cfBuild" };   // 마우스로 고스트가 따라오는 동안은 먼저 땅을 눌러 정하게(정하지 않고 곧장 🔨로 가면 짓지 않고 먼저 누르라고 알림)
     return { kind: "step", stepNo: 3, text: touch ? "🏠 집을 고르고 지을 땅을 톡 눌러요." : "🏠 집을 고르고 지을 땅을 눌러요. R로 돌릴 수 있어요." };
   }
   show(want) {

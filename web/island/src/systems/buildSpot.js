@@ -42,3 +42,5 @@ export function cardSideNext(side, g, bottomRect, topRect, follow = false) {
 export const followText = name => `${name}: 마우스를 따라와요. 지을 곳을 눌러요`;
 /** 마우스로 자리를 정했을 때 */
 export const pinText = name => `${name} 자리를 정했어요. 🔨 건설을 누르거나 같은 곳을 한 번 더 누르면 지어요`;
+/** 따라오던 고스트를 두고 🔨로 곧장 갔을 때: 커서가 땅을 떠난 자리일 뿐 고른 자리가 아니라 짓지 않음 */
+export const pickFirstText = name => `${name}: 지을 곳을 먼저 눌러요`;
