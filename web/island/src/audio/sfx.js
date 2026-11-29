@@ -74,7 +74,8 @@ export class Sfx {
     for (const b of Object.values(this.bus)) b.connect(this.master);
     this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const an = Math.round(c.sampleRate * (5 + Math.random() * 2)); this.ambNoise = c.createBuffer(1, an, c.sampleRate); const e = this.ambNoise.getChannelData(0); for (let i = 0; i < an; i++) e[i] = Math.random() * 2 - 1;   // 배경 잡음 고리 5~7초(1초 고리는 되풀이가 들렸음)
-    for (const n of new Set([...FILES.click, ...Object.values(FILES).flat()])) this.load(n);   // 단추 소리부터 해독(첫 손길의 단추 소리가 늦지 않게)
+    // 단추 소리를 먼저 해독하고 끝나면 나머지: 27개를 한꺼번에 걸면 단추 파일도 맨 끝과 같이 끝나(빈 창 크롬 150~200 ms, 혼자면 4~13 ms) 첫 단추 소리가 0.25초 창을 놓쳤음
+    Promise.resolve(this.load(FILES.click[0])).finally(() => { for (const n of new Set(Object.values(FILES).flat())) this.load(n); });
   }
   /** 파일 받기(ArrayBuffer 약속): mp3 → 안 되면 base64 json(아티팩트), 둘 다 안 되면 0.5 · 1초 쉬고 다시(모두 3번). 끝내 못 받으면 null */
   fetchRaw(n) {
