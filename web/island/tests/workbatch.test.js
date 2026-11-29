@@ -46,6 +46,14 @@ test("몫 정하기: 일 수·모을 양 — 특기면 조금 더, 너무 부르
   const c = { job: "builder", committed: "b1", inv: E.newBag() }; assert.equal(BT.begin(c, "chop", null), null, "공사 재료 모으기는 공사 계획이 이어 감");
 });
 
+test("상인은 몰아 하지 않음: 돕는 벌목·낚시는 예전처럼 한 번씩(가공·은행 심부름이 밀려 제 돈이 마르지 않게)", () => {
+  const m = { job: "merchant", full: 80, inv: E.newBag() };
+  for (const k of ["chop", "mine", "fish"]) { assert.equal(BT.begin(m, k, null), null); assert.equal(m.batch, null, `상인 ${k}`); }
+  const { w, u, rnd } = setup("merchant");
+  assert.equal(_pokeApi.startActivity(u, "chop", w, rnd), true, "벌목은 그대로 함");
+  assert.equal(u.batch, null, "몫은 없음");
+});
+
 test("같은 일 이어 하기: 나무꾼은 한 그루 끝날 때마다 새로 뽑지 않고 가까운 나무로 — 몫(9개 = 3그루)을 채울 때까지", () => {
   const { w, u, rnd } = setup();
   let fell = 0; w.on("treeFell", e => { if (e.tree.claimed === u.unitId || u.focus === e.tree) fell++; });

@@ -25,6 +25,11 @@ export const SKILL_EXTRA = 1;
 export const HAUL = E.CARRY, SKILL_HAUL = E.CARRY + 3;
 /** 너무 부른(J.isLazy) 갈매미는 한 번만(예전처럼): 배불러 뒹굴 때라 몰아서 일하지 않음 */
 export const LAZY_UNITS = 1;
+/** 몰아 하지 않는 직업: 상인. 상인은 시장에서 원자재를 사들이고(돈) 가공해 은행에 파는 단 하나의 갈매미라,
+ *  돕는 일(벌목·낚시)을 몇 번씩 이어 하면 그동안 가공·은행 심부름(chooseNext 경제 줄)이 밀려 제 돈이 마르고 밥을 못 삼.
+ *  시뮬(시장 마을 6씨앗 × 3시간): 상인 아주 배고픈(포만감 12 아래) 시간 몫 예전 0.005 → 상인도 몰아 하면 0.139 → 상인은 빼면 0.007.
+ *  그래서 상인의 돕는 일은 예전처럼 한 번씩 */
+export const NO_BATCH_JOBS = new Set(["merchant"]);
 /** 이 일로 얻는 것(가방 칸): 모을 양을 세는 데 씀. 희귀 물고기는 소지품(stash)으로 감 */
 const BAG = { chop: ["wood"], mine: ["stone", "iron"], fish: ["fish"], farm: ["food"] };
 /** 특기가 아닌 갈매미가 모으는 자재: (은행 창고 + 내 가방)이 J.HELP_STOCK에 차면 더 이어 하지 않음(돕는 일과 같은 상한: 돈을 끝없이 찍지 않게) */
@@ -45,7 +50,7 @@ export function goalOf(u, kind) {
 /** 일을 시작함(unitBrain startActivity가 시작에 성공한 뒤): 몰아 하는 일이고 맡은 공사가 없으면 새 몫을 정함.
  *  같은 일을 이어 가는 중이면 이번 한 번의 시작 개수만 적음. 새 몫을 정했으면(말풍선용) 그 몫을, 아니면 null */
 export function begin(u, kind, world) {
-  if (!BATCH_KINDS.has(kind) || u.committed) { u.batch = null; return null; }   // 공사 재료 모으기(gatherFor)는 공사 계획이 이어 감
+  if (!BATCH_KINDS.has(kind) || u.committed || NO_BATCH_JOBS.has(u.job)) { u.batch = null; return null; }   // 공사 재료 모으기(gatherFor)는 공사 계획이 이어 감
   const now = bagOf(u, kind);
   if (u.batch && u.batch.kind === kind) { u.batch.mark = now; return null; }
   const g = goalOf(u, kind);
