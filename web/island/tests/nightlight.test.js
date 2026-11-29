@@ -239,6 +239,15 @@ test("밤 나들이: 전기 들어온 카페(7~24시)·불 켜진 벤치·불빛
   run(s.w, 20, 0.1); assert.notEqual(s.u.activity, "nightOut", "자는 갈매미는 안 감");
 });
 
+test("밤 나들이 벤치: 문 칸만 빛 가장자리에 걸리고 앉는 칸이 어두우면 고르지 않음(어둠 속에 앉았다가 놀라지 않게)", () => {
+  const { w, u } = town(); put(w, "streetlamp", 96, 106); w.isNight = true; w.hour = 21;
+  const r = w.placeBuilding("bench", 101, 106, 3, null, 1e9); assert.ok(r.ok, r.reason); const b = r.building;   // 돌려 놓아 문 칸(100,106)이 가로등 쪽
+  assert.ok(NL.litLevel(w, b.door.x, b.door.z) > 0, "문 칸은 빛 가장자리(4칸)"); assert.equal(NL.litLevel(w, b.cells[0][0], b.cells[0][1]), 0, "앉는 칸(4.5칸)은 어둠");
+  assert.ok(!NL.openNightSpots(w, u).some(s => s.b.id === b.id), "앉는 칸이 어두운 벤치는 밤 나들이 장소가 아님");
+  const near = put(w, "bench", 98, 106);
+  assert.ok(NL.openNightSpots(w, u).some(s => s.b.id === near.id), "앉는 칸이 밝은 벤치는 그대로");
+});
+
 test("갈매폰 「🌙 밤길」 한 줄: 배운 만큼만 · 야행성은 괜찮다고 · 배운 게 적으면 줄 없음 · 괄호·가운뎃점 없음", () => {
   assert.equal(NL.lightLineOf({ name: "기본", lightLove: 0.05 }), "", "배운 게 적으면 줄 없음(반야행 기본을 드러내지 않음)");
   assert.equal(NL.lightLineOf({ name: "기본", disp: "night", lightLove: 0 }), "");

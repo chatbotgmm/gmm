@@ -185,6 +185,8 @@ export function openNightSpots(world, u, ok = null) {
     if (spot.hours && !(h >= spot.hours[0] && h < spot.hours[1])) continue;
     if (spot.need === "power" && !powered(world, b)) continue;
     if (spot.need === "lit" && !(litLevel(world, b.door.x, b.door.z) > 0)) continue;
+    // 앉는 자리(벤치 칸)도 밝아야 함: 문 칸만 빛 가장자리에 걸리면 어둠 속에 앉았다가 3초 뒤 놀라 달아남(검토에서 찾음)
+    if (spot.how === "sit" && spot.need === "lit" && !b.cells.every(([x, z]) => litLevel(world, x, z) > 0)) continue;
     if (spot.how === "inside" && world.canEnter && !world.canEnter(u, b)) continue;
     if (spot.how === "sit" && (b.sitter || (u.scale || 1) > 1.5)) continue;
     const d = Math.hypot(b.door.x + 0.5 - u.x, b.door.z + 0.5 - u.z); if (d > NIGHT_OUT_R) continue;
