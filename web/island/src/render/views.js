@@ -14,6 +14,7 @@ import { fountainWater } from "./fountain.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { instanceChar } from "./charInstance.js";
 import { formOf } from "../world/evolve.js";
+import { packLook } from "./loadPack.js";
 
 const _badgeP = new THREE.Vector3(), _badgeQ = new THREE.Vector3(), _lineP = new THREE.Vector3(), _tipP = new THREE.Vector3();
 const SITE_NEAR = 34;                                                            // 공사장 배지 둘째 줄은 카메라에서 이 거리(m) 안에서만(전기 없음 배지와 같은 거리)
@@ -496,6 +497,7 @@ export class UnitViews {
         }
         const watering = u.state === "GoWater" || u.state === "Water";               // 물주기 길(물 뜨러·밭으로) 내내 물뿌리개를 듦
         for (const [k, t] of Object.entries(ch.inHand)) { const on = k === "can" ? watering || u.tool === k : u.tool === k && !watering; if (t.visible !== on) t.visible = on; }
+        packLook(v, u);                                                              // 등짐: 몰아 하는 일로 모은 것 · 팔러 가는 짐(render/loadPack.js)
         if (ch.wear) for (const [slot, kind] of WEAR_SLOT) { const m = ch.wear[kind], on = u.wear?.[slot] === kind; if (m && m.visible !== on) m.visible = on; }   // 입은 옷(바뀔 때만)
         const sick = !!u.sick; if (v.sickOn !== sick || v.sickOf !== ch) { v.sickOn = sick; v.sickOf = ch; sickTint(ch, sick); }   // 아픈 동안 몸이 살짝 붉게
         // 애니메이션 계산: 화면 밖이면 건너뛰고, 멀면 두 프레임에 한 번(시간은 모아서)
