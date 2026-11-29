@@ -25,8 +25,9 @@ const claimed = (world, x, z) => world.improveClaims?.has(`${x},${z}`);
 export function planImprovement(world, u) {
   const home = u.home && world.buildings.get(u.home); if (!home || !world.isDone(home)) return null;
   const plans = [];
-  // 1) 마당 고르기
-  if (!yardFlat(world, home)) { const { cells, target: t } = yardCells(world, home); const todo = cells.filter(([x, z]) => Math.abs(world.grid.get(x, z).elevation - t) >= 0.01 && !claimed(world, x, z));
+  // 1) 마당 고르기. 고르면 길이 끊기는 칸(비탈 길목 등, World.heightKeepsLinks)은 계획에서 뺌 — 그 너머 갈매미가 갇혀 굶지 않게.
+  //    그런 칸만 남으면 마당 고르기를 계획하지 않음(가서 못 하고 돌아오기를 되풀이하지 않게). 마당은 덜 고른 채라 "🏡 고른 마당"은 안 붙음
+  if (!yardFlat(world, home)) { const { cells, target: t } = yardCells(world, home); const todo = cells.filter(([x, z]) => Math.abs(world.grid.get(x, z).elevation - t) >= 0.01 && !claimed(world, x, z) && world.heightKeepsLinks(x, z, t));
     if (todo.length) plans.push({ kind: "yard", cells: todo, target: t, w: 2 }); }
   // 2) 장식 주문(건축가가 있으면)
   const decoN = [...world.buildings.values()].filter(b => BUILDINGS[b.defId].deco && near(b, home, 6)).length;
@@ -50,7 +51,8 @@ export function orderDeco(world, home, rnd, u = null) {
   const id = rnd() < 0.5 ? "flowerbed" : "bench", opt = u && world.economy ? { free: true, order: { u, cost: orderCost(id) } } : { free: true };
   for (let r = 2; r <= 5; r++) for (let k = 0; k < 16; k++) {
     const a = k / 16 * 6.283 + rnd() * 0.3, x = Math.round(home.door.x + Math.cos(a) * r), z = Math.round(home.door.z + Math.sin(a) * r);
-    for (let rot = 0; rot < 4; rot++) if (world.check(id, x, z, rot, opt).ok) { const res = world.placeBuilding(id, x, z, rot, null, null, opt); if (res.ok) { (world.decoOrder ||= new Set()).add(home.id); return res.building; } }
+    for (let rot = 0; rot < 4; rot++) { const ck = world.check(id, x, z, rot, opt); if (!ck.ok || !world.keepsLinks(ck.cells)) continue;   // 장식은 걷기를 막음 → 둘레 길이 끊기는 자리는 건너뜀(나무·바위 심기와 같은 검사). 플레이어가 놓는 건물과 달리 갈매미가 스스로 놓으니 막힌 길을 고칠 사람이 없음
+      const res = world.placeBuilding(id, x, z, rot, null, null, opt); if (res.ok) { (world.decoOrder ||= new Set()).add(home.id); return res.building; } }
   }
   return null;
 }

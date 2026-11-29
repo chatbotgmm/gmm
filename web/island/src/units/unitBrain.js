@@ -627,10 +627,11 @@ function improveNext(u, world) {
   return false;
 }
 function endImprove(u, world) { const im = u.improve; if (im) for (const [x, z] of im.cells) world.improveClaims?.delete(`${x},${z}`); u.improve = null; u.tool = null; }
-/** 한 칸 고치기: 마당을 문 높이로 높이거나 낮춤(높이만 — 땅 종류는 바꾸지 않음. 길은 플레이어가 칠하고 갈매미는 부탁만: roadAsk.js) */
+/** 한 칸 고치기: 마당을 문 높이로 높이거나 낮춤(높이만 — 땅 종류는 바꾸지 않음. 길은 플레이어가 칠하고 갈매미는 부탁만: roadAsk.js).
+ *  괭이질 바로 전에 길 검사를 다시 함(World.heightKeepsLinks): 계획한 뒤 걸어오는 동안 이웃 칸 높이·건물이 바뀌었을 수 있음. 끊기면 그 칸은 그대로 두고 다음 칸으로 */
 function improveCell(u, world) {
   const im = u.improve, [x, z] = im.cells[im.i]; if (im.kind !== "yard") return false;
-  if (world.canReshape(x, z)) world.reshape(x, z, "flatten", im.target, 1);
+  if (world.canReshape(x, z) && world.heightKeepsLinks(x, z, im.target)) world.reshape(x, z, "flatten", im.target, 1);
   world.emit("improve", { u, kind: im.kind, x, z }); return true;
 }
 /** 쉴 때 가까운(16칸 안) 빈 벤치에 가서 앉음. 몸이 너무 큰 갈매미(자이언트)는 안 앉음 */

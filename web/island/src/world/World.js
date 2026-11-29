@@ -1976,9 +1976,9 @@ export class World {
   }
   /** 걸을 수 없는 것을 cells에 놓아도(free 칸은 비운 채로) 둘레 8칸의 걸을 수 있는 칸끼리 이어짐이 그대로인가(길 끊김 검사) */
   /** 빠른 길: excl 칸을 빼고도 starts 칸들이 둘레 R칸 창 안에서 서로 걸어서 이어지나(이어지면 섬 전체 이어짐도 그대로라 덩어리를 새로 셀 필요 없음) */
-  localLinked(excl, starts, R = 3) {
+  localLinked(excl, starts, R = 3, around = null) {                             // around: 창 가운데 칸 번호들(빼는 칸 없이 높이만 바꿔 볼 때. 없으면 excl)
     if (starts.length < 2) return true;
-    const g = this.grid, xs = [...excl].map(i => g.xOf(i)), zs = [...excl].map(i => g.zOf(i));
+    const g = this.grid, mid = [...(around ?? excl)], xs = mid.map(i => g.xOf(i)), zs = mid.map(i => g.zOf(i));
     const x0 = Math.min(...xs) - R, x1 = Math.max(...xs) + R, z0 = Math.min(...zs) - R, z1 = Math.max(...zs) + R;
     const seen = new Set([starts[0]]), q = [starts[0]];
     while (q.length) { const i = q.pop(), x = g.xOf(i), z = g.zOf(i);
@@ -2002,6 +2002,30 @@ export class World {
     const after = this.probeComps(cells, free, null, near), pair = new Map();
     for (const [x, z] of near) { const b = before.at(x, z), a = after.at(x, z); if (!pair.has(b)) pair.set(b, a); else if (pair.get(b) !== a) return false; }
     return true;
+  }
+  /** 높이 바꾸기 길 검사(갈매미 마당 고르기): (x, z) 칸 높이를 e로 바꿔도 마을 땅이 둘로 갈리지 않나.
+   *  왜: 높이 한 칸만 바꿔도 이웃과의 턱이 한 단(MAX_STEP 0.25 m)을 넘으면 그 칸을 지나던 길이 끊김. 비탈 길목 칸을 문 높이로 올리면
+   *  그 너머 땅에 있던 갈매미는 은행·창고·시장으로 못 가서 굶음(씨앗 11: 0.72 → 0.9로 올린 칸 옆 0.54 칸과 0.36 m 턱).
+   *  바꾸는 칸이 건드리는 걸음은 그 칸과 4방향 이웃 사이 걸음뿐 → 그 칸과 전에 드나들던 이웃들이 바꾼 뒤에도 서로 이어지면
+   *  다른 어떤 두 칸 사이 길도 그대로임(그 칸에 서 있던 갈매미도 안 갇힘). 먼저 둘레 3칸 창 안에서 보고(대부분 여기서 끝),
+   *  안 되면 섬 전체 덩어리를 바꾼 높이로 새로 셈. 이어짐이 새로 생기는 것은 괜찮음.
+   *  다만 그 칸이 든 덩어리에 다 지은 건물 문도 밖에 있는 갈매미도 없으면(아무도 못 가는 외딴 언덕) 갈라져도 잃을 길이 없어 통과 —
+   *  이것까지 막으면 둘 이상 칸짜리 언덕 마당은 영영 못 고름. 문·갈매미가 있는 덩어리는 빈 땅 쪽이 떨어져 나가는 것도 막음(나무·바위·지을 자리를 잃지 않게).
+   *  칸·grid.version은 그대로 둠(잠깐 바꿔 셈) */
+  heightKeepsLinks(x, z, e) {
+    const g = this.grid, c = g.get(x, z); if (!c) return true;
+    e = Math.max(-1, Math.min(3, Math.round(e * 100) / 100));                     // reshape가 실제로 쓰는 높이(0.01 m 단위로 반올림) — 턱이 딱 0.25 언저리일 때 검사와 실제가 갈리지 않게
+    const pts = [[x, z]]; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (g.inBounds(x + dx, z + dz) && g.canStep(x, z, x + dx, z + dz)) pts.push([x + dx, z + dz]);
+    if (pts.length < 2) return true;                                               // 드나들던 이웃이 없으면 끊을 길도 없음
+    const idx = pts.map(([px, pz]) => g.index(px, pz)), e0 = c.elevation;
+    let near; c.elevation = e; try { near = this.localLinked(new Set(), idx, 3, [idx[0]]); } finally { c.elevation = e0; }
+    if (near) return true;
+    const before = this.comps(), K = before.at(x, z), inK = p => before.at(p.x, p.z) === K;
+    const busy = [...this.buildings.values()].some(b => this.isDone(b) && inK(b.door))
+      || this.units.some(u => !u.insideBuildingId && u.state !== UnitState.Held && !u.sailing && inK(u.swimming && u.swim ? { x: u.swim.sx, z: u.swim.sz } : { x: Math.floor(u.x), z: Math.floor(u.z) }));   // 헤엄 중이면 올라올 칸(digLinkProblem과 같음)
+    if (!busy) return true;
+    const after = this.probeComps([[x, z]], [], e, pts), id = after.at(x, z);     // 창 밖으로 돌아가는 길이 있을 수 있음 → 섬 전체로
+    return id >= 0 && pts.every(([px, pz]) => after.at(px, pz) === id);
   }
   /** 파기: 다 지은 건물 문 → 공식은행 문 이어짐이 끊기지 않나(은행이 없으면 검사 안 함) */
   keepsBankLink(x, z, e) { return !this.digLinkProblem(x, z, e); }
