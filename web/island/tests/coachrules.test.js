@@ -1,11 +1,12 @@
 // 「처음이에요」 말풍선 규칙(편의성 점검 13번): 몇 초 뒤 접힘 · 건설 모드·방 안에서는 숨김. node --test tests/
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { COACH_FOLD_MS, momentShowable, pickMoment, momentFolded, nightTipFits, coachTopic, coachDodge } from "../src/ui/coachRules.js";
+import { COACH_FOLD_MS, momentShowable, pickMoment, momentFolded, nightTipFits, coachTopic, coachDodge, builderFirst } from "../src/ui/coachRules.js";
 import { readFileSync } from "node:fs";
 import { World } from "../src/world/World.js";
 import { seededRandom } from "../src/util.js";
 import { BUILDINGS } from "../src/data/catalog.js";
+import { checkPlacement } from "../src/world/placement.js";
 
 test("보일 곳: 선물·입질 안내는 둘러보기에서만, 방 안내는 방 안에서만", () => {
   assert.equal(momentShowable("gift", {}), true);
@@ -33,8 +34,9 @@ test("첫 밤 안내: 목수가 있고 풍차가 하나도 없을 때만(짓는 
   const isPower = id => !!BUILDINGS[id]?.power, w = World.create(7, seededRandom(3), { wild: true });
   const near = (defId, hits) => { const c = w.center; for (let r = 3; r < 40; r++) for (let k = 0; k < 64; k++) { const a = k / 64 * 6.28, q = w.placeBuilding(defId, Math.floor(c.x + Math.cos(a) * r), Math.floor(c.z + Math.sin(a) * r), 0, null, hits); if (q.ok) return q.building; } return null; };
   assert.equal(nightTipFits(w, isPower), false, "갈매미 없음");
-  w.summon(); assert.equal(nightTipFits(w, isPower), false, "건축가뿐: 풍차를 지을 목수가 없어 고칠 길이 없음");
-  near("house", 1e9); w.summon(); assert.ok(w.units.some(u => u.job === "carpenter")); assert.equal(nightTipFits(w, isPower), true);
+  const b = World.create(7, seededRandom(3), { wild: true, firstGull: true }); assert.equal(b.units[0].job, "builder");   // 시험 받침 firstGull = 건축가 한 마리
+  assert.equal(nightTipFits(b, isPower), false, "건축가뿐: 풍차를 지을 목수가 없어 고칠 길이 없음");
+  w.summon(); assert.equal(w.units[0].job, "carpenter"); assert.equal(nightTipFits(w, isPower), true, "첫 갈매미가 목수: 첫 밤부터 풍차 안내");
   const mill = near("windmill", 0); assert.equal(w.isDone(mill), false); assert.equal(nightTipFits(w, isPower), false, "짓는 중인 풍차가 있으면 안 띄움(곧 켜짐)");
   w.removeBuilding(mill.id); assert.equal(nightTipFits(w, isPower), true);
   assert.equal(momentShowable("night", {}), true);
@@ -42,6 +44,24 @@ test("첫 밤 안내: 목수가 있고 풍차가 하나도 없을 때만(짓는 
   assert.equal(momentShowable("night", { stepping: true }), false, "처음 안내 3단계 중엔 기다림");
   assert.equal(momentShowable("gift", { stepping: true }), true, "다른 안내는 그대로");
   assert.equal(pickMoment(["night", "tug"], { stepping: true }), "tug");
+});
+
+test("처음 안내 3단계: 첫 갈매미가 목수라 건축가가 없으면 「짓기」 대신 소환부터(구제 규칙으로 집이 없어도 옴) · 건축가가 오면 짓기 안내", () => {
+  const w = World.create(7, seededRandom(3), { wild: true });
+  assert.equal(builderFirst(w), false, "갈매미 없음: 2단계가 소환을 안내함");
+  w.summon(); assert.deepEqual(w.units.map(u => u.job), ["carpenter"]);
+  const spot = (() => { const c = w.center; for (let r = 4; r < 40; r++) for (let k = 0; k < 64; k++) { const a = k / 64 * 6.28, x = Math.floor(c.x + Math.cos(a) * r), z = Math.floor(c.z + Math.sin(a) * r); if (checkPlacement(w.grid, BUILDINGS.house, x, z, 0, w.units).ok) return [x, z]; } return null; })();
+  assert.match(w.placeBuilding("house", spot[0], spot[1], 0).reason, /건축 갈매미가 있어야/, "목수뿐이면 놓을 자리가 있어도 집을 못 놓음");
+  assert.equal(builderFirst(w), true, "목수뿐: 집을 지을 건축가부터");
+  w.summon(); assert.deepEqual(w.units.map(u => u.job), ["carpenter", "builder"], "구제 규칙으로 건축가");
+  assert.equal(builderFirst(w), false, "건축가가 왔으면 짓기 안내");
+  const b = World.create(7, seededRandom(3), { wild: true, firstGull: true }); assert.equal(builderFirst(b), false, "시험 받침 건축가 한 마리");
+  const full = World.create(7, seededRandom(3), { wild: true }); full.summon(); full.maxGulls = 1;
+  assert.equal(full.summonInfo().can, false); assert.equal(builderFirst(full), false, "부를 수 없으면 예전처럼 짓기 안내");
+  const src = readFileSync(new URL("../src/ui/coach.js", import.meta.url), "utf8"), i = src.indexOf("builderFirst(h.world)"), j = src.indexOf("이제 집을 한 채 지어 봐요");
+  assert.ok(i > 0 && i < j, "짓기 안내보다 먼저 봄");
+  const line = src.split("\n").find(l => l.includes("builderFirst(h.world)")), text = line.match(/text: "([^"]*)"/)[1];
+  assert.ok(!/[()（）·]/.test(text), "한 줄 UI 글엔 괄호·가운뎃점 없음"); assert.match(text, /건축가/); assert.match(text, /소환/);
 });
 
 test("첫 밤 안내 글: 주어진 한 줄 그대로 · 괄호 없음 · 🔨 풍차 놓기 지름길이 풍차를 고른 채 건설 모드로 · 밤에만 살핌", () => {

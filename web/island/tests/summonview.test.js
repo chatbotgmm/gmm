@@ -17,8 +17,9 @@ const ready = (w, d = "house") => { const c = w.center;
 test("count: 집 수 − 갈매미 수만큼 부를 수 있고, 한 마리 부를 때마다 하나씩 줄어듦", () => {
   const w = fresh(); let i = w.summonInfo();
   assert.deepEqual([i.can, i.count, i.houses, i.gulls], [true, 1, 1, 0], "새 섬: 집 1 · 갈매미 0 → 1마리");
-  w.summon(); i = w.summonInfo(); assert.deepEqual([i.can, i.count], [false, 0]);
-  ready(w); ready(w); i = w.summonInfo(); assert.equal(i.count, 2);
+  w.summon(); i = w.summonInfo(); assert.deepEqual([i.can, i.count, i.nextJob], [true, 1, "builder"], "첫 갈매미는 목수: 건축가가 없으니 집이 없어도 한 마리 더(구제)");
+  w.summon(); i = w.summonInfo(); assert.deepEqual([i.can, i.count], [false, 0], "집 1 · 갈매미 2(건축가 있음)");
+  ready(w); ready(w); ready(w); i = w.summonInfo(); assert.equal(i.count, 2);
   w.summon(); assert.equal(w.summonInfo().count, 1); w.summon(); assert.equal(w.summonInfo().count, 0);
   // 순수: 건축가가 없으면 집이 없어도 한 마리(막힘 풀기) · 자이언트의 집은 보통 자리가 아님
   assert.equal(P.summonInfoFor([], [], true).count, 1);
@@ -30,8 +31,10 @@ test("소환 페이지: 언제나 🥚 기본 갈매미 · 다음 친구가 맡�
   const w = fresh(); let i = w.summonInfo(), b = summonButton(i), v = summonHtml(i, w.units, undefined, w.formsSeen);
   assert.equal(b.disabled, false); assert.equal(b.why, "");
   assert.match(v.head, /1마리/); assert.match(v.head, /지금 부를 수 있어요/); assert.match(v.head, /🏠 집 <b>1<\/b>채 · 🐦 갈매미 <b>0<\/b>마리/);
-  assert.match(v.mid, /모두 <b>🥚 기본 갈매미<\/b>로 와요/); assert.match(v.mid, /다음 친구는 <b>🔨 건축가<\/b> 일을 맡아요/); assert.match(v.mid, /🔍/);
+  assert.match(v.mid, /모두 <b>🥚 기본 갈매미<\/b>로 와요/); assert.match(v.mid, /다음 친구는 <b>🪚 목수<\/b> 일을 맡아요/); assert.match(v.mid, /🔍/);
   assert.equal((v.mid.match(/<span class="(on|off)/g) || []).length, 9, "도감 9칸"); assert.equal((v.mid.match(/class="off"/g) || []).length, 9, "아직 본 모습 없음");
+  w.summon(); i = w.summonInfo(); v = summonHtml(i, w.units, undefined, w.formsSeen);
+  assert.equal(summonButton(i).disabled, false, "목수 혼자: 건축가는 구제로 부를 수 있음"); assert.match(v.mid, /다음 친구는 <b>🔨 건축가<\/b> 일을 맡아요/);
   w.summon(); i = w.summonInfo(); b = summonButton(i); v = summonHtml(i, w.units, undefined, w.formsSeen);
   assert.equal(b.disabled, true); assert.equal(b.why, i.reason); assert.match(b.why, /집이 모자라요/);
   assert.match(v.head, /0마리/); assert.match(v.head, /지금은 못 불러요/); assert.match(v.head, /집이 모자라요/); assert.equal(v.giantOnly, false);

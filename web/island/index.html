@@ -166,6 +166,8 @@
   .gd-why { margin-top: var(--s-2) !important; } .gd-go { width: 100%; margin-top: var(--s-2); min-height: var(--hit); }
   :where(html[data-form="medium"], html[data-form="wide"]) #info { max-height: 72dvh; display: flex; flex-direction: column; } :where(html[data-form="medium"], html[data-form="wide"]) #info .ibody { min-height: 0; overflow-y: auto; overflow-x: clip; overscroll-behavior: contain; }   /* 자세히를 펼쳐도 카드는 화면 72%까지 — 넘으면 몸만 스크롤(머리줄·행동 줄은 늘 보임) */
   #giftPick .gp-head { font-size: var(--fs-sm); } #giftPick .gifts small { font-size: var(--fs-cap); color: var(--c-ink-2); }
+  #giftPick .gifts button[data-x="2"] { box-shadow: inset 0 0 0 2px var(--c-good); } #giftPick .gifts button[data-x="2"] small { color: var(--c-good-strong); font-weight: 700; }   /* 아는 반응(gullView GIFT_TAG): 좋아해요는 초록 테두리 · 싫어해요는 빨간 글 · 그냥 그래요는 흐리게 → 정이 줄 선물을 한눈에 */
+  #giftPick .gifts button[data-x="0"] small { color: var(--c-danger-ink); font-weight: 700; } #giftPick .gifts button:is([data-x="0"], [data-x="1"]) { opacity: .78; }
   .sgroups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(260*var(--u))), 1fr)); gap: 0 calc(14*var(--u)); } .sgroup h5 { margin: calc(8*var(--u)) 0 calc(2*var(--u)); font-size: var(--fs-sm); } .sgroup h5 .dim { font-weight: 400; font-size: var(--fs-cap); }   /* 넓으면(PC) 두 묶음 나란히 */
   #info { position: fixed; left: var(--safe-l); bottom: var(--info-b); z-index: var(--z-hud); width: min(calc(360*var(--u)), calc(100% - calc(100*var(--u))));
     background: var(--c-surface); border-radius: var(--r-md); padding: calc(8*var(--u)) calc(10*var(--u)); font-size: var(--fs-sm); line-height: var(--lh-body); box-shadow: var(--e-1); box-sizing: border-box; }   /* 불투명: 뒤의 이름표·말풍선이 비치지 않게 */
@@ -580,6 +582,10 @@
   #ebar .ecats { display: flex; gap: var(--s-1); flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; overscroll-behavior: contain; } #ebar .ecats::-webkit-scrollbar { display: none; }
   #ebar .ecats button { flex: none; min-width: var(--hit-sm); padding: 0 calc(10*var(--u)); background: transparent; box-shadow: none; font-size: var(--fs-sm); }
   #ebar .ecats button.on { background: var(--c-accent-soft); box-shadow: inset 0 0 0 calc(2*var(--u)) var(--c-accent-strong); font-weight: 700; }
+  /* 장식 갈래 칩(「장식」을 골랐을 때만): 갈래 탭 아래 한 줄 통째로(넓은 화면은 탭 줄이 옆으로 밀리는 칸이라 이어 붙이면 「모두」만 보이고 잘렸음) */
+  #ebar .edeco { display: flex; gap: 2px; flex: 1 0 100%; } #ebar .edeco[hidden] { display: none; }
+  #ebar .ecats:has(> .edeco:not([hidden])) { flex-wrap: wrap; row-gap: 2px; overflow-x: visible; }
+  #ebar .ecats .edeco button { padding: 0 calc(8*var(--u)); color: var(--c-ink-2); } #ebar .ecats .edeco button.on { color: var(--c-ink); }
   #ebar .ehint[data-mode="move"] { color: var(--c-ink-2); word-break: keep-all; }   /* ↔ 옮기기 안내는 조심 색이 아님 */
   #ebar .ehint { flex: 1 1 auto; min-width: 0; font-size: var(--fs-sm); font-weight: 600; line-height: var(--lh-tight); color: var(--c-danger-ink); padding: 0 var(--s-1); }
   #ebar .eaux { display: flex; gap: var(--s-1); flex: none; margin-left: auto; }
@@ -1102,6 +1108,26 @@
   /* 12: ☰ 메뉴 빠른 켜고 끄기 */
   html[data-form="portrait"] #room .rlist.empty { flex-wrap: wrap; overflow-x: hidden; } #room .rlist.empty > .dim { flex: 1 1 100%; } #room .rlist.empty > button { flex: none; }   /* 10: 가구 없는 방 — 세로 폰에서 안내 글이 🏵 단추를 옆으로 밀어 잘리지 않게(안내 아래 줄에 단추) */
   .mquick { display: flex; gap: var(--s-2); } .mquick button { flex: 1 1 0; text-align: center !important; }
+  /* ===== ✨ 게임 주스(render/juice.js): 효과 끄기(data-juice="off")·움직임 줄이기(data-motion·기기 설정)면 하나도 안 걸림. 덧붙이기만(위 규칙은 그대로) ===== */
+  :root { --ju-spring: cubic-bezier(.25,1.6,.45,1); --ju-pop: cubic-bezier(.3,3.2,.5,1); --ju-sheet: cubic-bezier(.2,1.25,.4,1); --ju-out: cubic-bezier(.4,0,1,1); }   /* pop: 단추를 뗄 때 .96 → 1.03 → 1(눌림 폭이 작아 크게 넘침) · sheet: 시트는 넘침 2 %(아래 틈이 안 보이게) */
+  html[data-juice="strong"] { --ju-pop: cubic-bezier(.3,4,.5,1); }
+  #juiceFx { position: fixed; inset: 0; pointer-events: none; z-index: calc(var(--z-modal) - 1); overflow: hidden; }   /* DOM 동전 풀: 쉴 때는 hidden(레이어를 남기지 않음) */
+  .juCoin { position: absolute; left: 0; top: 0; font-style: normal; font-size: calc(26*var(--u)); line-height: 1; will-change: transform, opacity; filter: drop-shadow(0 1px 1px rgba(80,50,10,.35)); }
+  #juiceFx.warm .juCoin { opacity: .01; }
+  @media (prefers-reduced-motion: no-preference) {
+    /* 단추: 누를 때 60 ms, 뗄 때 240 ms 스프링. :where()로 특이도 0,0,1 + 낱 속성만 → 기본 button의 transform·filter 목록을 그대로 쓰고, 따로 정한 단추(.rwBox 카드 날기 등)는 건드리지 않음 */
+    :where(html:not([data-juice="off"]):not([data-motion="reduce"])) button { transition-duration: 240ms, var(--t-fast); transition-timing-function: var(--ju-pop), var(--ease); }
+    :where(html:not([data-juice="off"]):not([data-motion="reduce"])) button:where(:active) { transition-duration: 60ms, var(--t-fast); transition-timing-function: var(--ease), var(--ease); }
+    /* 📱 갈매폰 열림: 세로 폰은 아래에서, 그 밖은 오른쪽에서 260 ms 스프링 + 어둠막 페이드(닫힘·앱 전환은 폰 개편 #46이 같은 토큰으로) */
+    @keyframes juSheetUp { from { transform: translateY(calc(56*var(--u))); } } @keyframes juSheetIn { from { transform: translateX(calc(56*var(--u))); } } @keyframes juScrim { from { background-color: transparent; } }
+    :where(html:not([data-juice="off"]):not([data-motion="reduce"])) #phone:not([hidden]) { animation: juScrim 200ms ease-out; }
+    :where(html:not([data-juice="off"]):not([data-motion="reduce"])) #phone:not([hidden]) > .card { animation: juSheetIn 260ms var(--ju-sheet) both; }
+    :where(html[data-form="portrait"]:not([data-juice="off"]):not([data-motion="reduce"])) #phone:not([hidden]) > .card { animation-name: juSheetUp; }
+    /* 🪙 동전이 금고 칩에 닿을 때마다 1.12 → 1(120 ms) · 완공 배지 1.2 → 1 */
+    @keyframes juTap { from { scale: 1.12; } } @keyframes juPop { from { scale: 1.2; } }
+    :where(html:not([data-juice="off"]):not([data-motion="reduce"])) .juTap { animation: juTap 120ms ease-out; }
+    :where(html:not([data-juice="off"]):not([data-motion="reduce"])) .badge.juPop { transform-origin: 0 0; animation: juPop 300ms var(--ju-spring); }   /* 0 0 = 배지 아래 가운데(translate(-50%, -100%) 뒤의 닻) */
+  }
 </style>
 </head>
 <body>
@@ -1117,7 +1143,7 @@
 <div id="chips"><div id="stat" role="group" aria-label="마을 상태"><button id="chipTime" data-tip="⏩ 배속 (F)">☀️</button><button id="chipWeather" data-tip="계절·날씨·기온 보기"><span class="wl">🍂</span><span class="wt"></span></button><button id="chipVault" data-tip="내 금고: 설계비와 품삯을 내는 내 돈. 누르면 🏦 은행"><span class="vs"><span class="vv">🏦 0</span><span class="vt"></span></span></button><button id="chipTown" data-tip="마을 돈: 갈매미들이 가진 동전을 모두 더한 값이에요. 누르면 🏦 은행">🪙 0</button><button id="chipRank" data-tip="마을 별과 겨울 대비">☆☆☆☆☆</button><span id="chipPop">🐦 0</span></div><button id="mapBtn" data-tip="미니맵 보이기/숨기기">🗺 지도</button><button id="menuBtn" aria-label="메뉴" data-tip="메뉴: 설정·저장·도움말·지난 알림">☰</button><i class="brk" aria-hidden="true"></i><button id="goalLine" hidden></button><button id="alert" hidden></button></div>
 <div id="info" hidden role="region" aria-label="따라가는 갈매미"></div>
 <button id="tugBtn" hidden aria-keyshortcuts="Space">🎣 당기기!</button>
-<div id="bondBar" hidden><div id="giftPick" hidden></div><div class="brow"><button id="giftBtn" data-tip="주머니에 모은 반짝이와 도장 선물 가운데 골라 건네요">🎁 선물</button><button id="petBtn" aria-label="쓰다듬기" data-tip="쓰다듬으면 정이 조금씩 들어요. 한 번 쓰다듬으면 잠깐 쉬어요 — 하트 둘레 동그라미가 다 차면 다시"><span class="pet-ring" aria-hidden="true"><b>♥</b></span><span class="pet-t">쓰다듬기</span></button></div></div><!-- 두 버튼은 켜질 때 따라가기 카드의 행동 줄로 옮겨짐(hud.js buildInfoCard) -->
+<div id="bondBar" hidden><div id="giftPick" hidden></div><div class="brow"><button id="giftBtn" data-tip="주머니에서 골라 건네요. 좋아하는 걸 주면 정이 들고, 아니면 조금 줄어요">🎁 선물</button><button id="petBtn" aria-label="쓰다듬기" data-tip="쓰다듬으면 정이 조금씩 들어요. 며칠 못 챙기면 정이 조금씩 옅어져요. 한 번 쓰다듬으면 잠깐 쉬어요 — 하트 둘레 동그라미가 다 차면 다시"><span class="pet-ring" aria-hidden="true"><b>♥</b></span><span class="pet-t">쓰다듬기</span></button></div></div><!-- 두 버튼은 켜질 때 따라가기 카드의 행동 줄로 옮겨짐(hud.js buildInfoCard) -->
 <button id="phoneBtn" aria-label="갈매폰" data-tip="갈매폰: 소원·갈매미·소식지·도감과 마을 앱">📱<span class="badge-count" hidden></span><span class="dot" hidden></span></button>
 <div id="phone" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="phoneTitle">
   <div class="card">
@@ -1155,6 +1181,8 @@
         <h4>보이기</h4><button id="zones" class="sw2" aria-pressed="true">구역 이름 보이기</button>
         <div class="srow"><span class="slab">🏷 갈매미 이름표</span><div class="seg" id="segTags" role="group" aria-label="갈매미 이름표 보이기"><button data-v="near">가까이 볼 때</button><button data-v="always">항상</button><button data-v="off">끄기</button></div>
           <p class="dim">머리 위에 이름이 떠요. 가까이 볼 때는 멀리 보면 옅어지고, 따라가는 갈매미는 늘 보여요. 이 기기에만 기억해요.</p></div>
+        <div class="srow"><span class="slab">✨ 효과</span><div class="seg" id="segJuice" role="group" aria-label="효과 세기"><button data-v="off">끄기</button><button data-v="normal">보통</button><button data-v="strong">강하게</button></div>
+          <p class="dim">갈매미를 들고 놓거나 건물이 다 지어질 때 몸이 통통 튀고 먼지와 반짝이가 일어요. 강하게는 쿵 할 때 화면이 살짝 흔들려요. 움직임 줄이기를 켜면 작게 나와요.</p></div>
         <button id="motionBtn" class="sw2 off" aria-pressed="false">움직임 줄이기</button>
         <div class="srow"><span class="slab">버튼 옆 단축키 글자</span><div class="seg" id="segKeyhint"><button data-v="auto">자동</button><button data-v="on">항상</button><button data-v="off">끔</button></div></div></div>
       <div class="spanel col" data-stab="sound" hidden><div class="qrow"><button id="sfxBtn">소리: 켬</button><input id="sfxVol" type="range" min="0" max="100" value="70" aria-label="소리 크기"></div><p class="dim" style="margin:2px 0 0">효과음: Kenney "RPG sounds" CC0. 물소리, 종소리, 천둥, 빗소리는 직접 만들었어요.</p></div>
@@ -1167,7 +1195,7 @@
           <div id="devStats" class="dim"></div></details>
         <div class="srow"><button id="advBtn" class="sw2 off" aria-pressed="false">🔧 자세히 보기(관리자)</button>
         <p class="dim">켜면 숨겨 둔 살림이 보여요: 은행의 🏛 중앙은행 창구(금리·매입 예산·축하금), 세금과 숙박비, 대출, 마을에 도는 돈, 물가 알림, 숫자와 셈. 꺼도 마을은 똑같이 돌아가요. 동전 찍기는 끈 채로도 🏦 은행 앱에 있어요.</p></div></div>
-      <div class="spanel col" data-stab="keys" hidden><p class="dim">키보드가 있으면 단축키로도 할 수 있어요.</p><button id="keysBtn">⌨️ 단축키 보기</button><button id="leftHand" class="sw2 off" aria-pressed="false">왼손 배치: 🔨 ↔ 📱 자리 바꾸기</button><button id="vibeBtn" class="sw2" aria-pressed="true">칠할 때 톡톡 진동</button><button id="dexBtn" hidden>도감</button></div>
+      <div class="spanel col" data-stab="keys" hidden><p class="dim">키보드가 있으면 단축키로도 할 수 있어요.</p><button id="keysBtn">⌨️ 단축키 보기</button><button id="leftHand" class="sw2 off" aria-pressed="false">왼손 배치: 🔨 ↔ 📱 자리 바꾸기</button><button id="vibeBtn" class="sw2" aria-pressed="true">진동</button><button id="dexBtn" hidden>도감</button></div>
     </div>
     <div id="pageDecor" class="page" hidden><div id="decorBody"></div></div>
     <div id="pageTown" class="page" hidden><div id="townBody"></div></div>
@@ -1185,7 +1213,7 @@
         <tr><td>카메라 높이</td><td data-input="mouse">Q 내리기, E 올리기</td><td data-input="touch">두 손가락 위아래</td></tr></table>
         <p>🗺 오른쪽 위 지도 버튼으로 미니맵을 켜요. 미니맵을 누르면 그곳으로 가요. 흰 점은 갈매미, 노란 점은 배 타는 갈매미, 주황 네모는 지금 보는 곳이에요.</p></details>
       <details class="hsec"><summary>🔨 건설</summary><p>아래 왼쪽 🔨 건설을 누르면 칠하기, 높이, 짓기, 철거 도구가 나와요. 시점은 둘러볼 때와 같아요.</p>
-        <table class="tbl keytbl ctltbl"><tr><td>자리 정하기</td><td>짓기·철거·옮기기에서 누르기</td></tr><tr><td>칠하기</td><td>칠하기·높이·자연에서 왼쪽 끌기</td></tr><tr><td>화면 옮기기</td><td>오른쪽 끌기, 스페이스+끌기, ✋ 버튼</td></tr><tr><td>건물 돌리기</td><td>R</td></tr><tr><td>붓 크기</td><td>[ ]</td></tr><tr><td>끝내기</td><td>✓ 완료, Esc</td></tr></table>
+        <table class="tbl keytbl ctltbl"><tr><td>자리 정하기</td><td>짓기·철거·옮기기에서 누르기</td></tr><tr><td>마우스로 짓기</td><td>건물이 커서를 따라와요. 누르면 자리를 정하고 한 번 더 누르면 지어요. Esc를 누르면 다시 따라와요</td></tr><tr><td>칠하기</td><td>칠하기·높이·자연에서 왼쪽 끌기</td></tr><tr><td>화면 옮기기</td><td>오른쪽 끌기, 스페이스+끌기, ✋ 버튼</td></tr><tr><td>건물 돌리기</td><td>R</td></tr><tr><td>붓 크기</td><td>[ ]</td></tr><tr><td>끝내기</td><td>✓ 완료, Esc</td></tr></table>
         <p>✏️ 휴대폰에서 땅을 고칠 때는 〰 길이나 ▭ 네모 붓을 쓰면 편해요. 🎯 십자선을 켜면 화면 가운데를 칠하고, 🎚 단 맞추기는 문지른 곳을 정한 높이로 맞춰요.</p>
         <p>↶ 방금 놓은 공사장은 갈매미가 재료를 쓰기 전까지 되돌릴 수 있고, 설계비도 다 돌아와요. 그 뒤에는 🧹 철거만 되고, 다 짓기 전이면 설계비만 돌려받아요.</p>
         <p>🛣 돌길이나 나무 데크로 집과 🛒 시장, 🏦 은행을 이어 주면 그 집 갈매미가 기뻐해요. 포장된 길에서는 걸음도 빨라져요. 흙길은 포장으로 치지 않아요.</p></details>

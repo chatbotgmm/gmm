@@ -1,5 +1,5 @@
 // 🧳 손님 머리(가벼움): 내리기 → 바라는 것 자리 들르기 → 둘러보기 → 묵는 집에서 쉬기 → 부두로 가서 떠나기.
-//  · 욕구·직업·돈·병·옷이 없음. 생각은 GUEST_THINK초마다, 길 찾기는 pathfinding(findPath)과 같은 것.
+//  · 욕구·직업·돈·병·옷이 없음. 생각은 GUEST_THINK초마다, 길 찾기는 pathfinding(findPath)과 같은 것 · 포장도로를 고르는 것도 주민과 같음(world.roads.net).
 //  · 난수는 손님마다 따로(섬 씨앗 + 손님 번호 해시, 저장 안 함): 월드 난수(rnd·wrnd·hrnd)를 쓰지 않아 갈매미들의 일 순서를 바꾸지 않음.
 //  · 위치·상태는 저장하지 않음: 불러오면 묵는 집 문 앞이나 부두에서 다시 시작.
 //  · 상태(g.state): boat(배 안, 안 그림) · idle(서서 구경) · walk(길 따라 감) · inside(묵는 집 안, 안 그림)
@@ -43,9 +43,10 @@ function gbArriveLine(g) { guestSay(g, g.bed ? kindLine(g, "arrive", g.rng) : GU
 export function guestGo(g, w, x, z, mode = "look", key = null) {
   const grid = w.grid, [sx, sz] = gbCell(g), t = grid.isWalkable(x, z) ? [x, z] : nearestWalkable(grid, x, z, 3); if (!t) return false;
   if (t[0] === sx && t[1] === sz) { g.path = []; g.pi = 0; g.mode = mode; g.key = key; g.state = "walk"; return true; }
-  const raw = findPath(grid, sx, sz, t[0], t[1], GUEST_PATH_NODES);
+  const paved = w.roads?.net;                                                    // 주민과 같은 길 고르기: 포장도로가 있으면 조금 돌아가더라도 길로(pathfinding.js ROAD_COST), 다듬을 때도 길 위로(unitBrain.js smoothPath)
+  const raw = findPath(grid, sx, sz, t[0], t[1], GUEST_PATH_NODES, paved);
   if (!raw) { if (key) g.went[key] = (g.went[key] || 0) + 3; return false; }
-  g.path = smoothPath(grid, sx, sz, raw); g.pi = 0; g.mode = mode; g.key = key; g.goal = { x: t[0], z: t[1] }; g.state = "walk"; g.walkT = 0; return true;
+  g.path = smoothPath(grid, sx, sz, raw, paved); g.pi = 0; g.mode = mode; g.key = key; g.goal = { x: t[0], z: t[1] }; g.state = "walk"; g.walkT = 0; return true;
 }
 function gbArrive(g, w) {
   g.path = null; g.state = "idle"; const r = g.rng, k = g.key;

@@ -21,7 +21,7 @@ import { SKY_EVENTS } from "../world/skywatch.js";
 import { DAILY_COUNT } from "../world/daily.js";
 import { CoachMarks } from "./coach.js";
 import { josa } from "../util.js";
-import { moreBox, vaultChipOf, townChipOf, tempChipOf, hungerCall, HUNGER_CHIP } from "./hudParts.js";
+import { moreBox, vaultChipOf, townChipOf, tempChipOf, hungerCall, HUNGER_CHIP, DECO_GROUPS, decoGroupOf, galleryOrder } from "./hudParts.js";
 import { makeSpendSum, chipSpendText, countAt, VF_SUM_MS, VF_COUNT_MS, VF_FLASH_MS } from "./vaultFx.js";
 import { bankAppHtml, printAsk, printPick } from "./monView.js";
 import { VIEW, setAdv } from "./viewPrefs.js";
@@ -38,10 +38,11 @@ import { tapTool } from "../systems/pressKind.js";
 import { atKey, atParse, atLabel, furniGuideHtml, quickLabels } from "./qolViews.js";
 import { storyAppHtml, storyBadge } from "./storyView.js";
 import { STORY_LETTER } from "../data/story.js";
-import { cardSide } from "../systems/buildSpot.js";
+import { cardSideNext } from "../systems/buildSpot.js";
 import { NATURE_GROUPS, natureToolsFor, natureCard, natureAction, moveInfo, moveHtml } from "./natureView.js";
 import { relocInfo, relocHtml } from "./moveView.js";
 import { camTurnSvg, compassSvg, objTurnSvg, northDeg, northLabel, rotChanged } from "./rotIcons.js";
+import { juHaptic } from "./haptics.js";
 
 /** ⏩ 배속 설명은 여기 한 곳에만 둠(설정의 배속 줄 · 도움말 #speedHelp) */
 export const SPEED_NOTE = "갈매미 걸음과 일, 공사, 밭 일이 빨라져요. 해와 날짜는 실제 시각을 따라요.";
@@ -58,7 +59,7 @@ const hudFormNow = (k = 1) => { const w = innerWidth / k, h = innerHeight / k; r
 // ---- 화면 맞춤 설정: 이 기기(브라우저)에만 기억하고 섬 저장과는 다른 칸에 둠. 배율은 galmaemiman-uiscale(%), 나머지는 galmaemiman-uiprefs
 const UI_SCALE_KEY = "galmaemiman-uiscale", UI_PREFS_KEY = "galmaemiman-uiprefs";
 const UI_SCALE_RANGE = [75, 150, 130];                                           // 가장 작게 · 가장 크게 · 터치 화면에서 가장 크게(%)
-const UI_PREFS_DEFAULT = { keyhint: "auto", hand: "right", motion: "auto", vibe: "on", adv: "off", tags: TAG_MODE_DEFAULT };   // tags: 🏷 갈매미 이름표 near(가까이 볼 때)|always|off (ui/nameTagRules.js)   // adv: 🔧 자세히 보기(관리자) off|on — 중앙은행 창구·세금·물가·숫자   // 키 힌트 auto|on|off · 손 right|left · 움직임 auto(기기 설정)|reduce|full · 진동 on|off
+const UI_PREFS_DEFAULT = { keyhint: "auto", hand: "right", motion: "auto", vibe: "on", adv: "off", tags: TAG_MODE_DEFAULT, juice: "normal" };   // juice: 효과 세기 off|normal|strong(render/juice.js · 기기 움직임 줄이기는 늘 따름)   // tags: 🏷 갈매미 이름표 near(가까이 볼 때)|always|off (ui/nameTagRules.js)   // adv: 🔧 자세히 보기(관리자) off|on — 중앙은행 창구·세금·물가·숫자   // 키 힌트 auto|on|off · 손 right|left · 움직임 auto(기기 설정)|reduce|full · 진동 on|off
 const uiCoarse = () => matchMedia("(pointer: coarse)").matches;
 // 작은 화면은 덜 키움: 배율로 나눈 짧은 변이 300px 밑으로 가면 칩·카드·미니맵이 서로 덮음(320px 폭 130% = 246px) → 390px는 130%, 360px는 120%, 330px 미만은 100%까지
 const uiScaleMax = () => { const lim = Math.floor(Math.min(innerWidth, innerHeight) / 15) * 5; return Math.min(uiCoarse() ? UI_SCALE_RANGE[2] : UI_SCALE_RANGE[1], lim < 110 ? 100 : lim); };
@@ -101,6 +102,10 @@ export class Hud {
     const auxBtn = (id, icon, label, tip) => { const b = el("button", "abtn", icon); if (id) b.id = id; b.setAttribute("aria-label", label); b.dataset.tip = tip; aux.appendChild(b); return b; };
     this.buildCat = "all"; this.ecats = el("div", "ecats"); this.ecats.setAttribute("role", "group"); this.ecats.setAttribute("aria-label", "건물 분류");
     this.catBtns = BUILD_CATS.map(([id, label]) => { const b = el("button", "", label); b.dataset.cat = id; b.onclick = () => { this.buildCat = id; this.sub.scrollLeft = this.sub.scrollTop = 0; this.filterBuild(); }; this.ecats.appendChild(b); return b; });
+    // 「장식」을 고르면 그 아래(같은 묶음 안 다음 줄)에 작은 갈래 칩: 모두 · 마당 · 바닷가 · 석상 · 축제(hudParts.js DECO_GROUPS)
+    this.decoCat = "all"; this.edeco = el("div", "edeco"); this.edeco.setAttribute("role", "group"); this.edeco.setAttribute("aria-label", "장식 갈래"); this.edeco.hidden = true;
+    this.decoBtns = DECO_GROUPS.map(([id, label]) => { const b = el("button", "", label); b.dataset.dg = id; b.onclick = () => { this.decoCat = id; this.sub.scrollLeft = this.sub.scrollTop = 0; this.filterBuild(); }; this.edeco.appendChild(b); return b; });
+    this.ecats.appendChild(this.edeco);
     this.ehint = el("span", "ehint", "🧹 건물을 누르면 철거할지 한 번 더 물어요");
     // ✋ 화면 이동: 끌어서 칠하는 도구(칠하기·높이·자연)를 쓰는 중에 켜면 드래그로 화면만 옮김(도구는 잠시 멈춤).
     // 짓기·철거·지형지물 옮기기는 끌기가 원래 화면 옮기기(톡 = 고르기)라 ✋를 숨김(showMode)
@@ -304,7 +309,8 @@ export class Hud {
     $("segTags").onclick = e => { const b = e.target.closest?.("button[data-v]"); if (b) this.setUiPref("tags", tagMode(b.dataset.v)); };
     $("motionBtn").onclick = () => this.setUiPref("motion", document.documentElement.dataset.motion === "reduce" ? "full" : "reduce");
     $("leftHand").onclick = () => this.setUiPref("hand", this.uiPrefs.hand === "left" ? "right" : "left");
-    $("vibeBtn").onclick = () => { this.setUiPref("vibe", this.uiPrefs.vibe === "off" ? "on" : "off"); if (this.uiPrefs.vibe === "on") try { navigator.vibrate?.(12); } catch { /* 무시 */ } };
+    $("vibeBtn").onclick = () => { this.setUiPref("vibe", this.uiPrefs.vibe === "off" ? "on" : "off"); if (this.uiPrefs.vibe === "on") juHaptic("tap", { force: true, legacy: 12 }); };   // 켤 때 한 번 맛보기
+    $("segJuice").onclick = e => { const b = e.target.closest?.("button[data-v]"); if (b) this.setUiPref("juice", b.dataset.v); };
     $("advBtn").onclick = () => this.setUiPref("adv", this.uiPrefs.adv === "on" ? "off" : "on");
     $("vibeBtn").hidden = typeof navigator.vibrate !== "function";                 // 진동이 없는 기기(아이폰 등)에선 칸을 숨김
     try { matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", () => this.applyUiPrefs()); } catch { /* 옛 브라우저 */ }
@@ -329,6 +335,7 @@ export class Hud {
     const set = (name, v) => { if (root.dataset[name] !== v) root.dataset[name] = v; };
     set("keyhint", ["on", "off"].includes(p.keyhint) ? p.keyhint : "auto"); set("hand", p.hand === "left" ? "left" : "right");
     set("motion", p.motion === "reduce" || (p.motion !== "full" && calm) ? "reduce" : "full"); set("vibe", p.vibe === "off" ? "off" : "on");
+    set("juice", p.juice === "off" || p.juice === "strong" ? p.juice : "normal");   // 효과: 끄기·보통·강하게(render/juice.js가 보고 맞춤)
     const adv = p.adv === "on"; set("adv", adv ? "on" : "off");
     if (VIEW.adv !== adv) { setAdv(adv); this.advChanged(); }                     // 앱 칸·은행·카드를 새 보기로 다시 그림
     this.setForm();
@@ -341,6 +348,7 @@ export class Hud {
     $("uiScaleNote").textContent = `75%~${max}%. 이 기기에만 기억하고, 섬 저장과는 따로예요.${this.uiAuto > 1 ? ` 큰 화면이라 기본 크기를 ${Math.round(this.uiAuto * 100)}%로 맞춰 뒀어요.` : ""}`;
     for (const b of $("segKeyhint").children) { const on = b.dataset.v === root.dataset.keyhint; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
     for (const b of $("segTags").children) { const on = b.dataset.v === tagMode(this.uiPrefs.tags); b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
+    for (const b of $("segJuice").children) { const on = b.dataset.v === root.dataset.juice; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
     const sw = (id, on) => { const b = $(id); b.classList.toggle("off", !on); b.setAttribute("aria-pressed", String(on)); };
     sw("motionBtn", root.dataset.motion === "reduce"); sw("leftHand", root.dataset.hand === "left"); sw("vibeBtn", root.dataset.vibe !== "off"); sw("advBtn", root.dataset.adv === "on");
   }
@@ -835,7 +843,7 @@ export class Hud {
     const who = def.builtBy === "carpenter" ? "🪚 목수" : "🔨 건축가", size = `${def.footprint.w}×${def.footprint.d}`;
     const cost = Object.entries(def.cost || {}).filter(([, n]) => n > 0).map(([k, n]) => `${E.ITEM_ICON[k] ?? k}${n}`).join(" ") || "재료 없음";
     const why = upFrom ? `${upFrom.name}에서 업그레이드${rankLock ? ` · ★${def.rank}부터` : ""}` : rankLock ? `★${def.rank}부터` : locked ? `${who} 필요` : def.winterOnly && w.season !== "winter" ? "❄️ 겨울에만" : "";   // 잠긴 이유는 글자로(🔒 딱지는 사진 위에)
-    const b = el("button", "bcard" + (locked ? " locked" : "")); b.dataset.build = def.id; b.dataset.cat = buildCatOf(def);
+    const b = el("button", "bcard" + (locked ? " locked" : "")); b.dataset.build = def.id; b.dataset.cat = buildCatOf(def); if (def.deco) b.dataset.dg = decoGroupOf(def);
     // 사진: 미리 찍어 둔 그림을 먼저, 못 읽으면 그 자리에서 찍어 줌(그동안은 빈 칸이 반짝임). 한 번 만든 <img>는 다시 그려도 그대로 씀
     this.thumbImgs ||= new Map(); let pic = this.thumbImgs.get(def.id);
     if (!pic) {
@@ -854,7 +862,7 @@ export class Hud {
   }
   /** 건물 갤러리: 잠금·계절이 바뀔 때만 카드를 다시 만들고, 고르기만 했으면 표시만 바꿈(사진이 깜빡이지 않고 밀어 둔 자리도 그대로) */
   drawBuildTray(arg) {
-    const w = this.world, defs = Object.values(BUILDINGS).filter(d => d.menu !== false);   // 은행·예전 건물은 메뉴에서 뺌
+    const w = this.world, defs = galleryOrder(Object.values(BUILDINGS).filter(d => d.menu !== false));   // 은행·예전 건물은 메뉴에서 뺌. 장식은 갈래끼리 모아서
     const key = `${w.rank}|${w.season}|${defs.map(d => w.builderFor(d) ? 1 : 0).join("")}`;
     if (key !== this.trayKey || w !== this.trayWorld) { this.trayKey = key; this.trayWorld = w; this.buildCards = defs.map(d => this.buildCard(d)); }
     for (const c of this.buildCards) { const on = c.dataset.build === arg; c.classList.toggle("on", on); c.setAttribute("aria-pressed", String(on)); }
@@ -862,7 +870,9 @@ export class Hud {
   }
   filterBuild() {
     for (const b of this.catBtns) { const on = b.dataset.cat === this.buildCat; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
-    for (const c of this.buildCards || []) c.hidden = this.buildCat !== "all" && c.dataset.cat !== this.buildCat;
+    const deco = this.buildCat === "deco"; this.edeco.hidden = !deco;
+    for (const b of this.decoBtns) { const on = b.dataset.dg === this.decoCat; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
+    for (const c of this.buildCards || []) c.hidden = (this.buildCat !== "all" && c.dataset.cat !== this.buildCat) || (deco && this.decoCat !== "all" && c.dataset.dg !== this.decoCat);
   }
   showMode(mode, arg) {
     document.getElementById("houseCard").hidden = true;                             // 도구를 바꾸면 집 카드는 닫음
@@ -904,7 +914,8 @@ export class Hud {
     }
     if (mode === "build") {
       this.lastBuild = arg;
-      if (!this.world.units.some(u => u.job === "builder")) this.status("🔨 건축 갈매미가 있어야 지을 수 있어요 · 🥚 소환으로 불러 보세요");
+      // 건축가가 없을 때: 첫 갈매미가 목수라(population.js) 시설은 지을 수 있고 집만 못 지음 → 집만 짚어 줌. 갈매미가 하나도 없으면 소환부터
+      if (!this.world.units.some(u => u.job === "builder")) this.status(this.world.units.length ? "🏠 집은 🔨 건축가가 지어요. 🥚 소환으로 불러 보세요" : "🥚 소환으로 갈매미를 먼저 불러 보세요");
       this.drawBuildTray(arg);                                                      // 건물 돌리기는 자리를 정하면 뜨는 확인 막대에(R 키는 그대로) · ⚡ 바로 완공은 설정 → 🛠 개발자
     }
     if (mode === "demolish") this.status("🧹 철거: 없앨 건물을 톡 누르면 철거할지 한 번 더 물어요 · 끌면 화면 이동 · 다 지은 건물은 되돌릴 수 없어요");
@@ -1108,7 +1119,7 @@ export class Hud {
     if (side === "bottom") this.cfBottom = { left: r.left, right: r.right, top: r.top, bottom: r.bottom };   // 아래에 있을 때 자리를 기억(위로 옮긴 뒤에도 견줄 수 있게)
     const bot = this.cfBottom || { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
     const t0 = document.getElementById("chips").getBoundingClientRect().bottom + 56, top = { left: bot.left, right: bot.right, top: t0, bottom: t0 + (bot.bottom - bot.top) };
-    const want = cardSide(g, bot, top);
+    const want = cardSideNext(side, g, bot, top, !!this.tools.plan?.follow);         // 마우스를 따라오는 동안은 그대로(커서가 다가가면 카드가 달아나지 않게)
     if (want !== side) { if (want === "top") cf.dataset.side = "top"; else delete cf.dataset.side; }
   }
   /** 알림 대상으로 가기: 갈매미는 따라가기(+ 가까이), 건물은 그 건물로 + 카드. 건설 모드·방 안이면 먼저 둘러보기로. 이미 없으면 안내 */

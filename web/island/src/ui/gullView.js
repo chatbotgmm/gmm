@@ -2,7 +2,7 @@
 //  · STATE_LABEL · stateLabelOf: 지금 하는 일 글귀(모든 UnitState)
 //  · bodyTempOf: 체온(숫자 · 0~100 · 색 상태 — 39° 이하 cold · 41° 이상 hot)
 //  · gullChips: 살림 글(개인 돈 · 집/대출 · 밀린 품삯 · 입은 옷 · 병 · 공사 짐). 없는 칸은 빈 글 — 갈매미 상세가 씀
-//  · giftPickHtml: 🎁 선물 판(내 주머니 개수 · 취향 · 주머니 목록 — 좋아하는 것 ♥ 먼저, 도장 선물 ⭐ 정 ×2)
+//  · giftPickHtml: 🎁 선물 판(내 주머니 개수 · 취향 · 주머니 목록 — 단추마다 아는 반응 「좋아해요 · 그냥 그래요 · 싫어해요 · 잘 모르겠어요」, 좋아하는 것 ♥ 먼저, 도장 선물 ⭐ 정 ×2)
 //  · stampShopHtml · stampBuyText: 📋 도장 가게(🎁 귀한 선물 8 · 🛋 한정 가구 4)와 산 뒤 안내 글
 //  · petButtonOf: ♥ 쓰다듬기 단추 — 쉬는 동안 ♥ 둘레 동그라미가 차오르는 정도(숫자 없음)와 글·읽어 주는 이름
 //  · 가독성 개편(#31): gullPills(경고 알약 고르기, 최대 2개) · gullCellsOf(기분·배·기운 세 칸) · gullCardOf(카드에 남는 것만) · gullMiniLine(접힌 카드 둘째 줄)
@@ -18,7 +18,7 @@ import { newsDay } from "../world/news.js";
 const housemate = (u, b, world) => { const o = residentsOf(b).filter(id => id !== u.unitId).map(id => world.units?.find(x => x.unitId === id)?.name).filter(Boolean); return o.length ? ` · 같이 사는 ${o.join(", ")}` : ""; };
 import { SICK, secsLeft } from "../world/health.js";
 import { bodyState, COLD_AT, HOT_AT } from "../world/climate.js";
-import { GIFT_CAT_NAME, giftables, pocketCount, giftTier, bondStage, giftDef, STAMP_GIFT_BOND, petCoolLeft, petCoolDone } from "../world/bond.js";
+import { GIFT_CAT_NAME, giftables, pocketCount, bondStage, bondReached, giftKnown, missesYou, giftDef, STAMP_GIFT_BOND, petCoolLeft, petCoolDone } from "../world/bond.js";
 import { stashList } from "../world/belongings.js";
 import { ITEMS_ORDER, ITEM_ICON } from "../world/economy.js";
 import { STAMP_SHOP, STAMP_GIFTS, stampCost } from "../world/daily.js";
@@ -141,6 +141,7 @@ export function gullPills(u, world, max = 2) {
   const full = u.full ?? 80;
   if (full < HUNGRY) out.push({ key: "hungry", tone: "danger", text: "🍗 배고파서 일이 느려요", short: "🍗 배고파요" });
   else if (isLazy(u)) out.push({ key: "lazy", tone: "low", text: "😪 배불러서 게을러요", short: "😪 게을러요" });
+  if (missesYou(u)) out.push({ key: "miss", tone: "low", text: "💭 보고 싶어해요", long: "💭 오래 못 챙겨 줘서 보고 싶어해요. 쓰다듬어 주세요" });   // 정이 옅어지는 중(bond.js fadeBond): 쓰다듬거나 좋아하는 선물이면 멈춤
   if (!restingNow(u) && fatigueMult(u, world) > 1) out.push({ key: "chrono", tone: "info", text: world.isNight ? "🌙 밤이라 더 빨리 지쳐요" : "☀ 낮이라 더 빨리 지쳐요" });
   const soon = evoSoonOf(u, world);
   if (soon) out.push({ key: "evo", tone: "grow", act: "growth", text: "🌱 성향 맞히기 ›", aria: `${soon === "today" ? "오늘" : "곧"} 무언가 달라질 것 같아요. 성향 맞히기`, long: soon === "today" ? "✨ 오늘 무언가 달라질 것 같아요" : "🌱 곧 무언가 달라질 것 같아요" });
@@ -265,10 +266,13 @@ export function gullDetailParts(u, world, extra = {}) {
 }
 
 /** 이 갈래를 좋아하는 갈매미 이름(PERSONA): best는 "모두" */
-export const likersOf = (cat, units = null) => cat === "best" ? ["모두"] : units ? units.filter(u => bondStage(u.bond) >= 1 && personaOf(u).likes?.includes(cat)).map(u => u.name)   // 마을 갈매미 중 아는 사이(♥ 1) 이상인 갈매미만(취향을 알게 된 갈매미)
+export const likersOf = (cat, units = null) => cat === "best" ? ["모두"] : units ? units.filter(u => bondReached(u) >= 1 && personaOf(u).likes?.includes(cat)).map(u => u.name)   // 마을 갈매미 중 아는 사이(♥ 1)에 닿아 본 갈매미만(취향을 알게 된 갈매미 — 정이 옅어져도 잊지 않음)
   : Object.keys(PERSONA).filter(n => PERSONA[n].likes?.includes(cat));
 
-/** 🎁 선물 판. 하트 1개부터 취향을 알려 주고 좋아하는 것을 ♥ 표시로 앞에. 도장 선물은 ⭐ 정 ×2 */
+/** 🎁 선물 판. 하트 1개에 닿아 본 갈매미는 취향을 다 알려 주고, 그 전에는 건네 본 갈래·꿈에서 들은 것만(bond.js giftKnown).
+ *  좋아하지 않는 걸 주면 정이 줄어드니 단추마다 아는 반응을 붙임(GIFT_TAG): 좋아해요 ♥ → 따뜻한 옷 → 잘 모르겠어요 → 그냥 그래요 → 싫어해요 순서.
+ *  도장 선물의 「정 ×2」는 오를 수 있을 때만(좋아함·모름) */
+export const GIFT_TAG = { 2: "좋아해요", 1: "그냥 그래요", 0: "싫어해요", u: "잘 모르겠어요", warm: "따뜻한 옷" };
 /** 선물 판을 카드 위에 쌓았을 때 카드 + 판이 화면에서 차지하는 몫이 이보다 크면 판을 카드 안(알약·세 칸 자리)으로 옮김(가독성 개편 #31 2-3) */
 export const GIFT_SWAP = 0.6;
 /** cardTop: 카드 위 끝(px) · panelH: 판 높이 · vh: 화면 높이. 판을 카드 바로 위(gap)에 쌓았을 때 판 위 끝부터 화면 아래까지(카드 · 그 밑 🔨·📱 줄 포함)가 화면 GIFT_SWAP를 넘으면 true.
@@ -278,13 +282,16 @@ export const giftSwaps = (cardTop, panelH, vh, gap = 6) => vh > 0 && panelH > 0 
 export const GIFT_IN_MIN = 0.6;
 
 export function giftPickHtml(u, world) {
-  const p = personaOf(u) || {}, know = bondStage(u.bond) >= 1, names = c => c.map(k => GIFT_CAT_NAME[k]).filter(Boolean).join(", ");
-  const list = giftables(world).map((g, i) => ({ ...g, i, liked: know && giftTier(u, g.id) === 2 }))
-    .sort((a, b) => (b.liked - a.liked) || (a.i - b.i));
+  const p = personaOf(u) || {}, know = bondReached(u) >= 1, names = c => c.map(k => GIFT_CAT_NAME[k]).filter(Boolean).join(", ");
+  const key = g => g.cat === "warm" ? "warm" : g.x ?? "u", order = { 2: 4, warm: 3, u: 2, 1: 1, 0: 0 };
+  const list = giftables(world).map((g, i) => ({ ...g, i, x: giftKnown(u, g.id) }))
+    .sort((a, b) => (order[key(b)] - order[key(a)]) || (a.i - b.i));
   const n = pocketCount(world) + list.filter(g => g.kind === "fish").reduce((s, g) => s + g.n, 0);
-  const hint = know && p.likes?.length ? `${gvEsc(u.name)}의 취향: ♥ ${names(p.likes)}${p.dislikes?.length ? ` · 음… ${names(p.dislikes)}` : ""}` : `${gvEsc(u.name)}에게 무엇을 줄까요? 건네 보면 좋아하는 걸 알 수 있어요.`;
+  const hint = !know ? "아직 취향을 잘 몰라요. 좋아하는 게 아니면 정이 줄어요" : p.likes?.length ? `♥ ${names(p.likes)} 좋아해요${p.dislikes?.length ? `. ${names(p.dislikes)} 싫어해요` : ""}. 다른 건 정이 조금 줄어요`
+    : "특별히 좋아하는 게 없대요. 쓰다듬어 주는 걸 더 좋아해요";
   const icon = g => g.clothes ? "🧣" : g.stampGift ? "⭐" : g.kind === "fish" ? "🐟" : "🎁";
-  const btn = g => `<button data-gift="${gvEsc(g.id)}">${g.liked ? "♥ " : ""}${icon(g)} ${gvEsc(g.name)} ×${g.n}${g.stampGift ? ` <small>정 ×${STAMP_GIFT_BOND}</small>` : ""}</button>`;
+  const btn = g => { const k = key(g), up = g.stampGift && (k === 2 || k === "u");
+    return `<button data-gift="${gvEsc(g.id)}" data-x="${k}">${k === 2 ? "♥ " : ""}${icon(g)} ${gvEsc(g.name)} ×${g.n} <small>${GIFT_TAG[k]}${up ? `, 정 ×${STAMP_GIFT_BOND}` : ""}</small></button>`; };
   return `<p class="gp-head"><b>🎁 내 주머니 ${n}개</b></p><p class="dim">${hint}</p>` + (list.length ? `<div class="gifts">${list.map(btn).join("")}</div>`
     : `<p>바닷가·마을의 ✨ 반짝이를 주우면 선물할 수 있어요 · 귀한 선물은 📋 도장 가게에서</p>`);
 }

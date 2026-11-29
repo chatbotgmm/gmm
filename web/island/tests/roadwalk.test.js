@@ -8,6 +8,7 @@ import { smoothPath, setIdle, _pokeApi, STROLL_ROAD, ROAD_SAY, SAME_BUBBLE_DAY, 
 import { World } from "../src/world/World.js";
 import { seededRandom } from "../src/util.js";
 import { GroundType } from "../src/data/types.js";
+import { guestGo, GUEST_PATH_NODES } from "../src/units/guestBrain.js";
 
 const roadRow = (g, z, x0, x1) => { const s = new Set(); for (let x = x0; x <= x1; x++) s.add(g.index(x, z)); return s; };
 const onRoad = (g, s, p) => p.filter(([x, z]) => s.has(g.index(x, z))).length;
@@ -101,6 +102,25 @@ test("길 다듬기: 길로 돌아온 구간을 풀밭 지름길로 다시 펴�
   assert.ok(!plain.some(corner), `길을 모르면 모퉁이를 크게 가로지름: ${JSON.stringify(plain)}`);
   assert.ok(kept.some(corner), `모퉁이(한 칸 안)를 지남: ${JSON.stringify(kept)}`);
   assertHugs(g, paved, 2, 4, kept);                                                                    // 직선 구간이 모두 포장 칸 위
+});
+
+test("손님도 주민과 같은 길: 3칸 옆 돌길을 타고 ㄱ자 모퉁이를 지남(world.roads.net을 넘김) · 길이 없으면 예전 그대로", () => {
+  // 곧은 길에서 3칸 옆 돌길: 손님 길 = 주민 길(같은 길찾기 · 같은 다듬기), 길 위로
+  const g = new Grid(44, 30, 44), near = roadRow(g, 11, 0, 43), guest = () => ({ x: 3.5, z: 8.5, went: {} });
+  const a = guest(); assert.ok(guestGo(a, { grid: g, roads: { net: near } }, 40, 8));
+  assert.deepEqual(a.path, smoothPath(g, 3, 8, findPath(g, 3, 8, 40, 8, 30000, near), near), "주민(startPath)과 같은 칸 목록");
+  const [first, ...mid] = a.path.slice(0, -1); assertHugs(g, near, first[0], first[1], mid);         // 길에 올라선 뒤 내려오기 전까지 모두 길 위
+  assert.ok(onRoad(g, near, a.path) >= 4, JSON.stringify(a.path));
+  const b = guest(); assert.ok(guestGo(b, { grid: g }, 40, 8)); assert.deepEqual(b.path, smoothPath(g, 3, 8, findPath(g, 3, 8, 40, 8, GUEST_PATH_NODES)), "길이 없으면 예전과 같음");
+  assert.equal(onRoad(g, near, b.path), 0);
+  const c = guest(); assert.ok(guestGo(c, { grid: g, roads: { net: new Set() } }, 40, 8)); assert.deepEqual(c.path, b.path, "빈 길 모음도 예전과 같음");
+  // ㄱ자 길: 길을 모르면 모퉁이를 크게 가로지르고, 길을 넘기면 모퉁이를 지남
+  const g2 = new Grid(30, 30, 30), paved = new Set();
+  for (let x = 2; x <= 22; x++) paved.add(g2.index(x, 4));
+  for (let z = 4; z <= 22; z++) paved.add(g2.index(22, z));
+  const corner = ([x, z]) => Math.abs(x - 22) <= 1 && Math.abs(z - 4) <= 1, d = { x: 2.5, z: 4.5, went: {} }, e = { x: 2.5, z: 4.5, went: {} };
+  assert.ok(guestGo(d, { grid: g2, roads: { net: paved } }, 22, 22)); assert.ok(d.path.some(corner), JSON.stringify(d.path)); assertHugs(g2, paved, 2, 4, d.path);
+  assert.ok(guestGo(e, { grid: g2 }, 22, 22)); assert.ok(!e.path.some(corner), "예전 손님: 풀밭 지름길");
 });
 
 test("길 다듬기: 길 도구로 칠한 1칸 너비 사선 길(칸이 계단처럼 엇갈림)에서도 칸마다 꺾지 않고 곧게, 길 위로", () => {

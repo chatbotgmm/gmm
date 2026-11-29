@@ -195,8 +195,8 @@ test("화면용 API 모양(나중 UI)과 hud·main이 쓰는 이름이 그대로
 });
 
 test("결정성: 같은 씨앗이면 금고·돈이 같고, 세금·상환은 난수를 쓰지 않음", () => {
-  const run = () => { const w = World.create(7, seededRandom(5), { wild: true, firstGull: true }); for (const d of UNITS) w.addUnitByName(d.name); for (let t = 0; t < 700; t += 0.1) w.update(0.1); return [w.bank.vault, w.bank.taxed, ...w.units.map(u => u.coins)]; };
-  const a = run(); assert.deepEqual(run(), a); assert.ok(a[1] > 0, "첫날이 지나 세금을 걷음");
+  const run = () => { const w = World.create(7, seededRandom(5), { wild: true, firstGull: true }); for (const d of UNITS) w.addUnitByName(d.name); w.units[0].coins = 100; for (let t = 0; t < 700; t += 0.1) w.update(0.1); return [w.bank.vault, w.bank.taxed, ...w.units.map(u => u.coins)]; };
+  const a = run(); assert.deepEqual(run(), a); assert.ok(a[1] > 0, "첫날이 지나 세금을 걷음");   // 첫 갈매미에게 100을 쥐여 줌: 예전엔 상인이 우연히 39(20 넘는 19의 5% → 1)를 가져 세금이 났고, 일 몰아 하기로 상인 돈이 38이 되자 0이 됨 — 우연한 1동전에 기대지 않게
   const { w, mini } = town(100); let n = 0; const r = w.rnd; w.rnd = () => { n++; return r(); };
   mini.coins = 12; w.buyHouse(mini, readyHouse(w)); for (const u of w.units) u.coins += 300;
   nextDay(w); assert.equal(n, 0); assert.ok(w.bank.taxed > 0);

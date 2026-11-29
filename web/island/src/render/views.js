@@ -14,6 +14,7 @@ import { fountainWater } from "./fountain.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { instanceChar } from "./charInstance.js";
 import { formOf } from "../world/evolve.js";
+import { packLook } from "./loadPack.js";
 
 const _badgeP = new THREE.Vector3(), _badgeQ = new THREE.Vector3(), _lineP = new THREE.Vector3(), _tipP = new THREE.Vector3();
 const SITE_NEAR = 34;                                                            // 공사장 배지 둘째 줄은 카메라에서 이 거리(m) 안에서만(전기 없음 배지와 같은 거리)
@@ -37,7 +38,7 @@ export class BuildingViews {
     const model = await buildingModel(def, { ramp: b.ramp, season: this.world.season });
     if (this.views.get(b.id) !== v) return;                                       // 불러오는 사이 철거됐으면 버림
     holder.add(model); v.model = model; v.baseY = model.scale.y;
-    if (def.field && def.prop) poolFor(this.scene).add(model);                      // 밭 틀(칸마다 같은 모델)은 묶어 그림
+    if ((def.field && def.prop) || def.asset?.startsWith("assets/deco/")) poolFor(this.scene).add(model);   // 밭 틀(칸마다 같은 모델)·Kenney 장식(종류마다 같은 모양·재질)은 묶어 그림
     if (def.id === "bench") {                                                       // 좌판 높이를 모델에서 직접 잼(앉을 때 엉덩이를 맞춤): 칸 가운데(앞쪽으로 0.12)에서 위→아래 광선
       holder.updateMatrixWorld(true); const o = new THREE.Vector3(0, 5, 0.2).applyMatrix4(holder.matrixWorld);
       const hit = new THREE.Raycaster(o, new THREE.Vector3(0, -1, 0)).intersectObject(model, true)[0]; if (hit) b.seatY = hit.point.y;
@@ -56,7 +57,7 @@ export class BuildingViews {
     for (const v of this.views.values()) {
       const b = v.building, p = Math.min(1, b.hits / b.need);
       if (!v.model) continue;
-      v.shown = v.shown ?? p; if (Math.abs(p - v.shown) > 0.002) this.animating = true; v.shown += (p - v.shown) * Math.min(1, dt * 4);
+      v.shown = v.shown ?? p; if (Math.abs(p - v.shown) > 0.002) this.animating = true; v.shown += (p - v.shown) * Math.min(1, dt * (p >= 1 && this.juice ? 14 : 4));   // 주스: 다 지으면 남은 솟음을 빨리 끝내고 팝(render/juice.js)
       v.model.scale.y = v.baseY * Math.max(0.04, 0.08 + 0.92 * v.shown);
       if (p < 1 && !v.scaffold) {
         const def = BUILDINGS[b.defId], box = new THREE.Box3().setFromObject(v.model), size = box.getSize(new THREE.Vector3());
@@ -64,7 +65,7 @@ export class BuildingViews {
           new THREE.MeshBasicMaterial({ color: 0xc8955a, wireframe: true, transparent: true, opacity: 0.55 }));
         v.scaffold.position.y = Math.max(0.6, v.height - 0.3) / 2; v.holder.add(v.scaffold); void size;
       }
-      if (v.scaffold) v.scaffold.visible = p < 1;
+      if (v.scaffold) this.scaffoldFade(v, p, dt);
       if (!v.spin) { v.spin = []; v.fx = []; v.model.traverse(o => { if (o.userData.fx) v.fx.push(o); else if (o.name === "windBlades" || o.name === "fountainWater") v.spin.push(o); }); }   // 움직이는 부분은 한 번만 찾아 둠(매 프레임 모델 전체를 훑지 않게)
       if (p >= 1) for (const o of v.spin) { if (o.name === "windBlades") o.rotation.z += dt * 1.6; else o.scale.y = 1 + Math.sin(performance.now() / 300) * 0.12; }   // 풍차 날개 돌기 · 분수 물(모델을 못 받았을 때의 코드 분수)
       for (const o of v.fx) o.visible = p >= 1;                                      // 분수 물(셰이더가 움직임, render/fountain.js): 다 지은 뒤에만. 그림자를 안 드리워 animating에 넣지 않음
@@ -81,13 +82,23 @@ export class BuildingViews {
       if (v.glow) v.glow.userData.on = on;
     }
   }
+  /** 비계: 주스가 켜져 있으면 나타날 때 250 ms에 옅게 → 진하게, 다 지으면 200 ms 동안 1.08배로 커지며 사라짐. 끄기면 예전처럼 바로 */
+  scaffoldFade(v, p, dt) {
+    const s = v.scaffold, m = s.material;
+    if (!this.juice) { s.visible = p < 1; if (m.opacity !== 0.55) { m.opacity = 0.55; s.scale.setScalar(1); } return; }   // 나타나는 중에 효과를 끄면 옅은 채 남지 않게
+    if (p < 1) { s.visible = true; v.scafOut = 0; v.scafIn = Math.min(0.25, (v.scafIn ?? 0) + dt); m.opacity = 0.55 * v.scafIn / 0.25; s.scale.setScalar(1); return; }
+    if (!s.visible) return;
+    v.scafOut = (v.scafOut || 0) + dt; const f = Math.min(1, v.scafOut / 0.2);
+    s.scale.setScalar(1 + 0.08 * f); m.opacity = 0.55 * (1 - f);
+    if (f >= 1) { s.visible = false; s.scale.setScalar(1); m.opacity = 0.55; }
+  }
   /** ↔ 옮기기 미리보기: 든 건물 모델을 p = { x, y, z, angle }(월드 좌표·라디안)로 띄워 옮겨 보임. null이면 제자리로(밑동 그늘도 다시) */
   preview(id, p) {
     const v = this.views.get(id); if (!v) return;
     if (p) { v.home ||= { pos: v.holder.position.clone(), rot: v.holder.rotation.y }; v.holder.position.set(p.x, p.y, p.z); v.holder.rotation.y = p.angle; if (v.ground) v.ground.visible = false; return; }
     if (!v.home) return; v.holder.position.copy(v.home.pos); v.holder.rotation.y = v.home.rot; v.home = null; if (v.ground) v.ground.visible = true;
   }
-  remove(id) { const v = this.views.get(id); if (!v) return; this.scene.remove(v.holder); if (v.ground) this.scene.remove(v.ground); v.badge.remove(); this.views.delete(id); }
+  remove(id) { const v = this.views.get(id); if (!v) return; this.scene.remove(v.holder); poolFor(this.scene).remove(v.holder); if (v.ground) this.scene.remove(v.ground); v.badge.remove(); this.views.delete(id); }   // 묶어 그리던 모델(밭 틀·Kenney 장식)은 바로 빼기(기다리면 4프레임쯤 남아 보임)
   setHighlight(id) {                                                              // 철거 도구가 가리키는 건물을 붉게
     for (const [bid, v] of this.views) v.holder.traverse(o => { if (o.isMesh) {
       if (!o.userData.baseMat) o.userData.baseMat = o.material;
@@ -496,12 +507,13 @@ export class UnitViews {
         }
         const watering = u.state === "GoWater" || u.state === "Water";               // 물주기 길(물 뜨러·밭으로) 내내 물뿌리개를 듦
         for (const [k, t] of Object.entries(ch.inHand)) { const on = k === "can" ? watering || u.tool === k : u.tool === k && !watering; if (t.visible !== on) t.visible = on; }
+        packLook(v, u);                                                              // 등짐: 몰아 하는 일로 모은 것 · 팔러 가는 짐(render/loadPack.js)
         if (ch.wear) for (const [slot, kind] of WEAR_SLOT) { const m = ch.wear[kind], on = u.wear?.[slot] === kind; if (m && m.visible !== on) m.visible = on; }   // 입은 옷(바뀔 때만)
         const sick = !!u.sick; if (v.sickOn !== sick || v.sickOf !== ch) { v.sickOn = sick; v.sickOf = ch; sickTint(ch, sick); }   // 아픈 동안 몸이 살짝 붉게
         // 애니메이션 계산: 화면 밖이면 건너뛰고, 멀면 두 프레임에 한 번(시간은 모아서)
         sphere.center.copy(g.position); sphere.radius = 1.5 * (u.scale || 1);
         const onScreen = !camera || frustum.intersectsSphere(sphere), far = camera && camera.position.distanceTo(g.position) > 28;
-        v.animDt = (v.animDt || 0) + dt;
+        v.animDt = (v.animDt || 0) + dt; if (v.juFreeze) v.animDt = 0;            // 주스 착지 멈칫(60 ms): 그동안 동작 시간을 버림
         if (g.visible && onScreen && (!far || (this.frameNo + i) % 2 === 0)) { ch.mixer.update(v.animDt); v.animDt = 0; }
         else if (v.animDt > 0.5) v.animDt = 0.5;
       }

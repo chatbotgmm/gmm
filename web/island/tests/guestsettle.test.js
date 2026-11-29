@@ -1,4 +1,4 @@
-// 🏠 손님에서 주민으로(World.guestSettle · guests.js settleCheck): 반했어요 + 보통 집 자리 + 갈매미 상한 미만 + 실제 하루에 한 명.
+// 🏠 손님에서 주민으로(World.guestSettle · guests.js settleCheck): 반했어요 + 보통 집 자리 + 갈매미 상한 미만(별 조건에 주민 손님이 모자라면 상한 + 2까지) + 실제 하루에 한 명.
 // 모습·이름 그대로 · 기본 모습이면 소환과 같은 성향 덱(gullsMade 차례)을 받고 자라서 변신 · 변신한 모습이면 이미 변신한 셈(evo.via = "guest") ·
 // 집 없는 주민으로 시작(돈 0) · 월드 난수를 안 씀 · 돈의 합 그대로 · 도감 「만남 / 우리 마을」 · ★4부터 못 본 모습 보정
 import { test } from "node:test";
@@ -25,7 +25,7 @@ test("조건: 반해야 하고 · 보통 집 자리가 남아야 하고 · 갈�
   const [g] = w.boatArrive("a", 1); assert.ok(g.bed);
   assert.equal(GU.settleCheck(w, g).why, "notYet", "아직 안 반함");
   love(g); assert.deepEqual(GU.settleCheck(w, g), { ok: true, why: "" });
-  w.maxGulls = w.units.length; assert.equal(GU.settleCheck(w, g).why, "full", "갈매미 상한"); w.maxGulls = 20;
+  w.fame.settled = 2; w.maxGulls = w.units.length; assert.equal(GU.settleCheck(w, g).why, "full", "갈매미 상한(별 조건의 주민 손님을 다 채운 섬)"); w.maxGulls = 20; w.fame.settled = 0;   // 모자랄 때는 상한을 넘을 수 있음: 아래 「상한 넘기」
   w.summon(); w.summon(); const done = [...w.buildings.values()].filter(b => w.isDone(b));
   assert.equal(P.houseSlots(done) - P.ordinaryGulls(w.units, done), 0); assert.equal(GU.settleCheck(w, g).why, "room", "집 자리가 없으면 못 삶(침대도 없어 당일 손님)");
   placeNear(w, "house"); GU.assignBeds(w); assert.ok(GU.settleCheck(w, g).ok, "집을 지으면 다시");
@@ -38,6 +38,36 @@ test("조건: 반해야 하고 · 보통 집 자리가 남아야 하고 · 갈�
   w.boatClock = { key: "2026-11-28", hour: 10 }; html = guestCardOf(w, g2.gid).parts.join(""); assert.doesNotMatch(html, /data-act="settle"/); assert.match(html, /내일 다시/);
   for (const t of Object.values(SETTLE_TEXT)) { assert.doesNotMatch(t, /[()]/, t); assert.ok((t.match(/·/g) || []).length <= 1, t); }
   assert.doesNotMatch(SETTLE_TEXT.bubble, /요[!?.~…]*$/, "손님 말풍선은 반말"); assert.doesNotMatch(SETTLE_TEXT.hello, /요[!?.~…]*$/);
+});
+
+test("상한 넘기(사용자 결정 「정착만 상한 넘기」): 별 조건에 주민이 된 손님이 모자라는 동안만 손님은 상한 + SETTLE_OVER_CAP마리까지 주민이 됨 · 🥚 소환은 그대로 상한까지", () => {
+  assert.equal(GU.SETTLE_OVER_CAP, 2); assert.equal(P.MAX_GULLS + GU.SETTLE_OVER_CAP, 22, "기본 상한 20 → 22(낮은 화질 14 → 16)");
+  const w = fresh(); for (let i = 0; i < 4; i++) placeNear(w, "house");
+  const cap = w.units.length; w.maxGulls = cap; let info = w.summonInfo();
+  assert.deepEqual([info.can, info.left, info.cap], [false, 0, cap]); assert.match(info.reason, new RegExp(P.REASON_FULL)); assert.ok(info.free >= 3, "집 자리는 남음");
+  assert.equal(GU.settleWanted(w), true, "★4 조건: 손님이 주민으로 2명");
+  const day = d => { w.boatClock = { key: `2026-12-${String(d).padStart(2, "0")}`, hour: 10 }; };
+  day(1); const [g1] = w.boatArrive("a1", 1); love(g1); assert.deepEqual(GU.settleCheck(w, g1), { ok: true, why: "" }, "상한에 닿았어도 주민이 될 수 있음");
+  assert.ok(w.guestSettle(g1.gid)); assert.equal(w.units.length, cap + 1);
+  assert.equal(w.summon(), null, "소환은 그대로 상한까지"); assert.equal(w.summonInfo().can, false); assert.equal(w.units.length, cap + 1);
+  day(2); const [g2] = w.boatArrive("a2", 1); love(g2); assert.ok(GU.settleCheck(w, g2).ok); assert.ok(w.guestSettle(g2.gid)); assert.equal(w.units.length, cap + 2); assert.equal(w.fame.settled, 2);
+  day(3); const [g3] = w.boatArrive("a3", 1); love(g3);
+  assert.equal(GU.settleWanted(w), false, "주민 손님 2명을 채움"); assert.equal(GU.settleCheck(w, g3).why, "full", "더는 안 넘김");
+  w.fame.settled = 1; assert.equal(GU.settleWanted(w), true); assert.equal(GU.settleCheck(w, g3).why, "full", "모자라도 상한 + 2마리까지만");
+  w.maxGulls = cap + 1; assert.ok(GU.settleCheck(w, g3).ok, "상한 + 2 아래면 다시");
+  w.fame.stars = 4; assert.equal(GU.settleWanted(w), false, "★4를 이미 땄으면(★5엔 이 조건이 없음) 안 넘김"); assert.equal(GU.settleCheck(w, g3).why, "full");
+  w.fame.stars = 0; w.maxGulls = 20; assert.ok(GU.settleCheck(w, g3).ok, "상한 아래면 예전처럼");
+  // 집 자리는 그대로 봄: 넘길 수 있어도 빈 보통 집 자리가 없으면 room
+  for (let i = 0; i < 9 && w.summonInfo().free > 0; i++) assert.ok(w.addGullOfForm("기본"));
+  w.maxGulls = w.units.length; assert.equal(w.summonInfo().free, 0); assert.equal(GU.settleCheck(w, g3).why, "room");
+});
+
+test("상한 넘기 · 공식은행이 없는 예전 섬(집 수 규칙 없음, 상한 9): 모자라면 9 → 11마리까지", () => {
+  const w = World.create(7, seededRandom(3)); w.instantBuild = true; w.boatClock = { key: "2026-12-01", hour: 10 }; w.stepBoats(0); w.fame.firstBoat = true; w.maxGuests = 4;
+  assert.equal(w.economy, false); while (w.units.length < P.UNGATED_CAP) assert.ok(w.addUnitByName("기본"));
+  let info = w.summonInfo(); assert.deepEqual([info.gated, info.can, info.count, info.cap], [false, false, 0, P.UNGATED_CAP]);
+  const [g] = w.boatArrive("o1", 1); love(g); assert.ok(GU.settleCheck(w, g).ok, "모자라면 상한을 넘김"); assert.ok(w.guestSettle(g.gid)); assert.equal(w.units.length, P.UNGATED_CAP + 1);
+  w.fame.settled = 2; w.boatClock = { key: "2026-12-02", hour: 10 }; const [h] = w.boatArrive("o2", 1); love(h); assert.equal(GU.settleCheck(w, h).why, "full", "채웠으면 예전처럼 꽉 참");
 });
 
 test("모습·이름 그대로 · 기본 손님은 소환과 같은 성향 덱을 받고 변신 대상 · 변신한 손님은 이미 변신한 셈(via guest) · 집 없는 주민(돈 0)으로 시작 · 저장", () => {

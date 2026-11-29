@@ -45,7 +45,8 @@ test("한 줄에 일 하나: 덧말(길안내·조언·금고 잔액) 없이 소
   assert.ok(s, "반짝이가 생김"); w.pickSparkle(s.id);
   assert.match(line, /^✨ .+ 주웠어요$/);
   const sick = alertLine("sick", { u, first: true }, w); assert.equal((sick.match(/나아요/g) || []).length, 1, sick);
-  assert.doesNotMatch(alertLine("summonBlocked", w.summonInfo(), w), /📱/);
+  w.summon(); const blocked = w.summonInfo(); assert.equal(blocked.can, false, "목수(첫 갈매미) + 구제로 온 건축가 → 집이 모자라 막힘");   // 첫 갈매미가 목수라 한 마리로는 안 막힘(population.js)
+  assert.doesNotMatch(alertLine("summonBlocked", blocked, w), /📱/);
   for (const ev of Object.keys(ALERTS)) { assert.equal(typeof ALERTS[ev].kind, "string", ev); assert.equal(ALERTS[ev].tail, undefined, ev); }
   assert.equal(newsFor("fee", { b: { defId: "house" }, fee: 10 }, w).weight, 0, "설계비는 소식지에도 안 실림(알림 줄은 tools 상태 줄)");
   assert.ok(newsFor("tax", { total: 5, n: 1 }, w).weight > 0 && newsFor("lodging", { total: 2, n: 1 }, w).weight > 0, "세금·숙박비 영수증은 소식지에");

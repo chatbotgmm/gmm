@@ -1,5 +1,8 @@
-// 갈매미와 나(플레이어) 사이의 정: 선물 주기 · 쓰다듬기 · 답례(순수 계산: 화면·난수를 모름).
-// 정(u.bond, 0~BOND_MAX)은 선물과 쓰다듬기로만 오르고 줄지 않음. 하트 단계(0~3)에 처음 닿으면 갈매미가 답례를 한 번 남김.
+// 갈매미와 나(플레이어) 사이의 정: 선물 주기 · 쓰다듬기 · 답례 · 옅어지기(순수 계산: 화면·난수를 모름).
+// 정(u.bond, 0~BOND_MAX)은 쓰다듬기와 좋아하는 선물로 오르고, 좋아하지 않는 선물과 오래 못 챙겨 준 시간(옅어지기)으로 줄어듦. 0 아래로는 안 내려감.
+//  → 취향을 알아 두고 꾸준히 챙기게(사용자 요청: 좋아하는 걸 안 주면 정이 깎이고, 정은 시간이 지나면 자연스럽게 낮아짐).
+// 하트 단계(0~3)에 처음 닿으면 갈매미가 답례를 한 번 남김. u.bondGifts = 받은 답례 수 = 닿아 본 가장 높은 단계:
+//  정이 줄었다가 같은 단계에 다시 닿아도 답례는 또 주지 않음(깎였다 올렸다 하며 답례를 모으지 못하게). 별·이야기 조각·칭호도 되돌리지 않음.
 import { ITEMS, FISH, FURNITURE, PERSONA } from "../data/catalog.js";
 import { personaOf, formOf } from "./evolve.js";
 
@@ -15,10 +18,13 @@ export const BOND_STAGES = [
 export const bondStage = v => { let s = 0; BOND_STAGES.forEach((d, i) => { if ((v || 0) >= d.min) s = i; }); return s; };
 /** 하트 줄("♥♥♡") */
 export const bondHearts = v => { const s = bondStage(v), n = BOND_STAGES.length - 1; return "♥".repeat(s) + "♡".repeat(n - s); };
+/** 닿아 본 가장 높은 하트 단계(0~3): 지금 단계와 받은 답례 수(bondGifts) 가운데 큰 것.
+ *  한 번 닿으면 되는 일(이야기 조각 채우기 · 빠른 변신 · 선물 판의 취향)은 이것을 봄 → 정이 옅어져도 깜빡이며 오가지 않음 */
+export const bondReached = u => Math.max(bondStage(u?.bond), Math.min(BOND_STAGES.length - 1, Math.max(0, u?.bondGifts | 0)));
 
 // 선물 갈래: 가방 물건마다 하나, 보물 물고기는 모두 "fish". 갈매미마다 좋아하는·꺼리는 갈래는 PERSONA의 likes·dislikes
 // best: 도장 가게의 왕관 쿠키처럼 누구나 좋아하는 것(giftTier가 늘 2)
-export const GIFT_CAT_NAME = { letter: "편지·책갈피", shiny: "반짝이는 것", plant: "꽃과 잎", sea: "바다 조개", ice: "차가운 것", fish: "귀한 물고기", best: "모두가 좋아하는 것", warm: "따뜻한 것" };
+export const GIFT_CAT_NAME = { letter: "편지와 책갈피", shiny: "반짝이는 것", plant: "꽃과 잎", sea: "바다 조개", ice: "차가운 것", fish: "귀한 물고기", best: "모두가 좋아하는 것", warm: "따뜻한 것" };
 const GIFT_CATS = { bottle: "letter", pearl: "shiny", petal: "plant", conch: "sea", maple: "plant", iceshell: "ice", stardust: "shiny",
   // ✨ 반짝이(내 주머니): 갈매미마다 계절마다 좋아하는 반짝이가 하나 이상 있게 고름
   shell: "sea", seaglass: "shiny", goby: "fish", postcard: "letter", blossom: "plant", clover: "plant", acorn: "plant", pinecone: "plant", icicle: "ice",
@@ -26,16 +32,28 @@ const GIFT_CATS = { bottle: "letter", pearl: "shiny", petal: "plant", conch: "se
   fireflyJar: "shiny", starNote: "letter", moonShell: "sea", glowWeed: "plant",
   // 도장 선물(갈래마다 하나 + 누구나 좋아하는 왕관 쿠키)
   goldLetter: "letter", starBrooch: "shiny", bouquet: "plant", rainbowShell: "sea", snowGlobe: "ice", fishTin: "fish", crownCookie: "best",
-  // 손뜨개 목도리(옷 선물): 누구에게나 보통(고마워), 받으면 그 갈매미 옷이 됨
+  // 손뜨개 목도리(옷 선물): 취향이 아니라 쓸모(누구에게나 보통 단계지만 정이 조금 오름, WARM_GIFT), 받으면 그 갈매미 옷이 됨
   knitScarf: "warm" };
-/** 도장 선물(ITEMS의 stampGift)을 받으면 오르는 정이 GIFT_TIERS의 이 배수 */
+/** 도장 선물(ITEMS의 stampGift)을 받으면 오르는 정이 GIFT_TIERS의 이 배수(오를 때만 — giftReaction) */
 export const STAMP_GIFT_BOND = 2;
-// 반응 3단계: 꺼리는 것 · 보통 · 좋아하는 것 → 말풍선, 오르는 정, 재미
+// 반응 3단계: 꺼리는 것 · 보통(좋아하지 않는 것) · 좋아하는 것 → 말풍선, 정(더하는 값), 재미.
+//  좋아하는 것만 정이 오름. 보통은 조금(-1 = 쓰다듬기 두 번 몫), 꺼리는 것은 더(-3 = 하루 쓰다듬기 정 2.5보다 조금 많이) 줄어듦.
+//  말풍선은 한눈에 알게: 좋아함 "최고야!" · 보통 "그냥 그래…" · 꺼림 "음… 별로야"
 export const GIFT_TIERS = [
-  { say: "음…", bond: 0.5, fun: 2 },
-  { say: "고마워", bond: 2, fun: 8 },
+  { say: "음… 별로야", bond: -3, fun: -4 },
+  { say: "그냥 그래…", bond: -1, fun: 0 },
   { say: "최고야!", bond: 4, fun: 15 },
 ];
+// 따뜻한 것(손뜨개 목도리): 취향이 아니라 추위를 막는 옷이라 누구나 반가워함 → 보통 단계(1)지만 정이 조금 오르고(+1, 도장 선물 ×2 = +2) 돌봄으로 셈.
+//  도장을 들여 산 옷을 건넸는데 정이 줄면 억울하므로 깎지 않음. 좋아하는 선물(+4 ×2)보다는 적게 — 옷 자체가 보상(체온)
+export const WARM_GIFT = { say: "따뜻해, 고마워!", bond: 1, fun: 8 };
+/** 이 갈매미가 이 선물을 받으면: { tier, say, bond: 더할 정(도장 배수까지), fun, care: 돌봄으로 셈(옅어지기 시계를 처음부터) } 또는 null(선물이 아님).
+ *  World.giveGift와 선물 판 미리 보기가 같은 값을 씀. 도장 배수는 오를 때만: 비싼 선물이라도 취향이 아니면 그냥 "별로"(잃는 정까지 두 배면 도장을 두 번 잃는 셈) */
+export function giftReaction(who, id) {
+  const def = giftDef(id); if (!def) return null;
+  const tier = giftTier(who, id), t = def.cat === "warm" ? WARM_GIFT : GIFT_TIERS[tier], mult = def.stampGift && t.bond > 0 ? STAMP_GIFT_BOND : 1;
+  return { tier, say: t.say, bond: t.bond * mult, fun: t.fun, care: t.bond > 0 };
+}
 /** 선물할 수 있는 것의 정의: 가구가 아닌 가방 물건 또는 보물 물고기(희귀 이상). 아니면 null. 음식은 선물하지 않음(먹거리 살림을 건드리지 않게) */
 export function giftDef(id) {
   const it = ITEMS.find(i => i.id === id && !i.furniture); if (it) return { ...it, kind: "item", cat: GIFT_CATS[id] || GIFT_CATS[it.rareOf] || null };   // 드문 반짝이(rareOf)는 바탕 반짝이와 같은 갈래
@@ -58,6 +76,50 @@ export function giftTier(who, id) {
   if (cat === "best") return 2;
   return cat && p.likes?.includes(cat) ? 2 : cat && p.dislikes?.includes(cat) ? 0 : 1;
 }
+
+// 알게 된 취향(u.taste = { 갈래: 0 꺼림 · 1 보통 · 2 좋아함 }): 건네 본 선물의 반응과 꿈에서 들은 좋아하는 것(dreams.js).
+//  하트 1개(아는 사이)에 닿은 적이 있으면 취향을 다 앎(선물 판이 알려 줌) · 그 전에는 알게 된 갈래만 → 같은 갈래로 두 번 모르고 깎이지 않게.
+//  변신하면 모습이 바뀌어 취향도 바뀌므로 비움(World.evolve)
+/** 내가 아는 반응: 2 좋아함 · 1 보통 · 0 꺼림 · null 아직 모름. 왕관 쿠키(best)·목도리(warm)는 누구에게나 같아서 늘 앎 */
+export function giftKnown(u, id) {
+  const cat = giftDef(id)?.cat; if (!cat) return null;
+  if (cat === "best" || cat === "warm" || bondReached(u) >= 1) return giftTier(u, id);
+  const t = u?.taste?.[cat]; return t === 0 || t === 1 || t === 2 ? t : null;
+}
+/** 알게 된 취향 적기 */
+export function learnTaste(u, cat, tier) { if (u && GIFT_CAT_NAME[cat] && cat !== "best" && cat !== "warm" && [0, 1, 2].includes(tier)) (u.taste ||= {})[cat] = tier; }
+/** 저장에서 읽은 알게 된 취향(예전 저장엔 없음 → 빈 것) */
+export const tasteFromSave = j => Object.fromEntries(Object.entries(j && typeof j === "object" ? j : {}).filter(([k, v]) => GIFT_CAT_NAME[k] && k !== "best" && k !== "warm" && [0, 1, 2].includes(v)));
+
+// 옅어지기: 오래 못 챙겨 주면 정이 조금씩 줄어듦(꾸준히 돌보게). 실제 시간(기기 시계, World.nowMs — 쓰다듬기 쉬는 시간과 같은 시계, 마을 시간·배속과 상관없음).
+//  u.careAt = 마지막으로 돌본 실제 시각(ms: 쓰다듬기 · 좋아하는 선물 · 목도리) · u.fadeN = 그 뒤로 이미 줄인 번 수.
+//  돌본 지 FADE_GRACE_MS(60시간)가 지나면 한 번, 그 뒤 실제 하루(FADE_DAY_MS)마다 한 번 FADE_STEP(1)씩 줄어듦
+//  → 이틀에 한 번 챙기면 들르는 시각이 12시간 안쪽으로 늦어도 줄지 않음 · 사흘에 한 번이면 그때마다 1(쓰다듬기 다섯 번이면 2.5 오름).
+//  한 번에 따라잡는 것은 FADE_CATCHUP_MAX번까지(게임을 오래 꺼 뒀다 켜거나 탭을 오래 숨겨 뒀을 때): 2주 만에 와도 3만 줄어 "보고 싶었어" 정도
+//  (♥♥♥ 문턱 28에서 막 닿은 갈매미는 ♥♥로, 31 이상이면 그대로). 나머지는 없던 일로(fadeN을 따라잡은 만큼 올림). 켜 둔 동안은 10초마다 보므로 하루 한 번씩 그대로 줄어듦.
+//  careAt이 없으면(예전 저장 · 새 갈매미) 처음 볼 때 시계를 시작 → 게임을 고친 뒤 처음 열어도 갑자기 줄지 않음.
+//  시계가 뒤로 가도 정은 돌려주지 않음. 한 번 몫(하루) 안쪽으로 뒤로 갔으면 fadeN을 그대로 둠: 기기 시계가 날 경계에서 몇 초 흔들려도
+//  같은 날 몫을 두 번 깎지 않게. 그보다 많이 뒤로 갔으면(시계를 고침) fadeN을 지금에 맞춤 → 다시 앞으로 가면 다시 세지만 한 번에 FADE_CATCHUP_MAX까지.
+//  돌본 시각이 하루 넘게 미래면(시계를 잘못 맞췄다 고침) 지금부터 다시 셈
+export const FADE_GRACE_MS = 60 * 3600_000, FADE_DAY_MS = 24 * 3600_000, FADE_STEP = 1, FADE_CATCHUP_MAX = 3;
+/** 돌본 뒤 지금(now, 실제 ms)까지 줄었어야 할 번 수 */
+export const fadeDue = (u, now) => { const at = +u?.careAt || 0; return at > 0 && now >= at + FADE_GRACE_MS ? Math.floor((now - at - FADE_GRACE_MS) / FADE_DAY_MS) + 1 : 0; };
+/** 옅어지기 따라잡기(난수 없음): 줄인 정(0 이상)을 돌려줌. 하트 단계 알림은 부르는 쪽(World.fadeAll) */
+export function fadeBond(u, now) {
+  if (!u || !Number.isFinite(now)) return 0;
+  if (!(+u.careAt > 0) || now < +u.careAt - FADE_DAY_MS) { u.careAt = now; u.fadeN = 0; return 0; }   // 시계가 하루 넘게 뒤로 갔으면(돌본 시각이 미래) 지금부터 다시 셈: 잘못 맞춘 시계 때문에 몇 년씩 안 옅어지지 않게
+  const due = fadeDue(u, now), done = Math.max(0, u.fadeN | 0);
+  if (due <= done) { if (due < done - 1) u.fadeN = due; return 0; }
+  const steps = Math.min(FADE_CATCHUP_MAX, due - done), before = u.bond || 0; u.fadeN = due;
+  u.bond = Math.max(0, before - steps * FADE_STEP); return before - u.bond;
+}
+/** 돌봄(쓰다듬기 · 좋아하는 선물 · 목도리): 옅어지기 시계를 처음부터 */
+export function careBond(u, now) { if (u && Number.isFinite(now)) { u.careAt = now; u.fadeN = 0; } }
+/** 보고 싶어하는 중: 오래 못 챙겨 정이 옅어지기 시작했고 아직 정이 남음(카드 알약 · 말풍선 · 편지) */
+export const missesYou = u => (u?.fadeN | 0) > 0 && (u?.bond || 0) > 0;
+// 켜 둔 동안: FADE_CHECK_MS(실제 10초)마다 옅어지기를 따라잡음 · 보고 싶어하는 갈매미 하나가 MISS_SAY_MS(실제 5분)에 한 번 말풍선(MISS_SAYS를 돌아가며)
+export const FADE_CHECK_MS = 10_000, MISS_SAY_MS = 5 * 60_000;
+export const MISS_SAYS = ["나랑도 놀아 줘…", "요즘 심심해…", "쓰다듬어 줄래?"];
 
 // 쓰다듬기: 횟수 제한 없음. 한 번 쓰다듬으면 그 갈매미는 PET_COOL_MS(실제 1분 반) 동안 잠깐 쉼(♥ 둘레에 차오르는 동그라미, 숫자 없음).
 //  정(PET_BOND)은 갈매미마다 하루(실제 날짜 열쇠 — 오늘의 부탁과 같은 daily.js dailyKey, World.petKey) 처음 PET_BOND_DAILY번만 오름

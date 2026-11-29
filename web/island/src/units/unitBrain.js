@@ -25,6 +25,7 @@ import { STASH_SELL_AT, stashSellable } from "../world/belongings.js";
 import * as CLIM from "../world/climate.js";
 import * as CH from "./chrono.js";
 import * as NL from "../world/nightLight.js";
+import * as WB from "./batch.js";
 import { formOf, personaOf, strHash, hintLine, HINT_CHANCE, HINT_GAP, HINT_NOTE, addNote } from "../world/evolve.js";
 
 // 애니메이션 한 번의 길이와 타격 시점(초). 모델을 불러오면 뷰가 u.clip에 실제 값을 넣는다.
@@ -57,7 +58,7 @@ export function chatter(u, text, world, secs, key = null) {
 const vary = (list, u, world) => list[(strHash(u.unitId ?? "") + Math.floor((world?.time || 0) / 7)) % list.length];   // unitId("u3") 문자열 해시: 같은 모습 여럿이 같은 말을 동시에 하지 않게(예전엔 늘 0번)
 /** 숫자 말풍선(나무+2 · 🪙+12)은 건설 모드에서만(world.showNumbers = 화면이 넣어 줌). 평소엔 기분 한마디 */
 const nums = world => !!world?.showNumbers;
-const CHOP_SAY = ["한 짐 했다", "나무 냄새 좋다", "영차, 다 됐다"], MINE_SAY = ["돌 캤다!", "단단하네", "후, 한 덩이"], IRON_SAY = ["철도 나왔다!", "반짝, 철이다"];
+const CHOP_SAY = ["한 그루 베었다", "나무 냄새 좋다", "영차, 다 됐다"], MINE_SAY = ["돌 캤다!", "단단하네", "후, 한 덩이"], IRON_SAY = ["철도 나왔다!", "반짝, 철이다"];
 
 // 공사 한 번(망치질 3번)에 드는 재료: 건물마다 cost(없으면 나무 1·돌 1), 3등급 이상 건물은 철 1도.
 // 짓는 갈매미 가방(inv: 스스로 캔 것) → 짐(load: 은행 창고에서 꺼내 온 것) 순으로 쓰고, 공식은행이 없는 섬(경제 없음)은 마을 자재(world.res)를 바로 씀.
@@ -162,6 +163,7 @@ export function setIdle(u, rnd, world = null, secs = null) {
 
 /** 활동을 잘 마침: 보상으로 배우고 쉼. */
 function done(u, reward, rnd, world, secs = null) {
+  WB.unitDone(u);                                                         // 일 몰아 하기(units/batch.js): 몰아 하던 일이면 한 번 셈 — 배움·보상은 아래에서 예전처럼 한 번
   if (u.activity) { M.learn(u, u.activity, reward); u.activity = null; }
   setIdle(u, rnd, world, secs);
 }
@@ -269,6 +271,13 @@ function followPath(u, dt, world, rnd) {
         const via = [[nx, cz], [cx, nz]].find(([ox, oz]) => grid.canStep(cx, cz, ox, oz) && grid.canStep(ox, oz, nx, nz));
         if (via) { u.path.splice(u.pathIndex, 0, via); continue; }
       }
+      // 한 걸음이 모서리를 대각선으로 건너뜀(다음 길 점은 먼데 걸음이 커서: famesim dt 0.5 → 0.45칸): 길 다듬기(lineClear)는 0.2칸마다 보며 곧은 줄이 옆 칸을 지난다고 보았는데
+      //  큰 걸음은 그 옆 칸을 건너뛰어 모서리 금지에 걸림 → 다시 찾아도 같은 곧은 길이라 또 막힘을 끝없이 되풀이하며 제자리에 얼어붙음(famesim 가볍게 씨앗 6 둘째 날: 건축가가 300초 넘게 제자리).
+      //  줄이 지나는 옆 칸을 먼저 거쳐 감. 게임은 dt 상한 0.05초(main.js)라 걸음이 작아 드묾
+      if (Math.abs(ncx - cx) === 1 && Math.abs(ncz - cz) === 1 && grid.canStep(cx, cz, ncx, ncz)) {
+        const via = [[ncx, cz], [cx, ncz]].find(([ox, oz]) => grid.canStep(cx, cz, ox, oz) && grid.canStep(ox, oz, ncx, ncz));
+        if (via) { u.path.splice(u.pathIndex, 0, via); continue; }
+      }
       // 앞이 막힘(새 건물·물 등) → 같은 목적지로 다시 길 찾기. 계속 막히면 포기.
       u.repaths = (u.repaths || 0) + 1;
       const tries = u.repaths, t0 = u.moveT;
@@ -368,6 +377,7 @@ function startActivity(u, kind, world, rnd) {
   maybeHint(u, world);
   const ok = startActivityInner(u, kind, world, rnd);
   if (ok && !(kind === "build" && u.state !== US.GoBuild)) u.activity = kind;   // 재료 구하러 간 경우는 그 일(벌목·채광)로 기억
+  if (ok && WB.cheerStart(u, WB.begin(u, kind, world)) && !darkHere(u, world)) chatter(u, vary(WB.START_SAY[kind], u, world), world, 2, "batch:start");   // 일 몰아 하기: 새 몫을 정함(다른 일을 시작하면 몰아 하던 일은 그만)
   return ok;
 }
 function startActivityInner(u, kind, world, rnd) {
@@ -462,10 +472,13 @@ function startActivityInner(u, kind, world, rnd) {
       return true;
     }
     case "shore": {                                                               // 바닷가에서 직접 먹이 잡기(먹을 것도 살 곳도 없을 때)
-      const [sx, sz] = cellOf(u); let best = null;
+      // 걸어서 이어진 땅(같은 덩어리 compAt)의 물가만 고름: 예전엔 가장 가까운 물가 한 칸만 보고 그 칸으로 길이 없으면(건물에 갇힌 물가·절벽 아래·작은 섬) 그대로 실패 →
+      //  파는 갈매미도 저장고도 없으면 먹을 길이 하나도 없어, 추운 날엔 집에 들어가 몸 녹이기 ↔ 나와서 먹기 실패를 되풀이하며 포만감 0으로 굶음(famesim 가볍게 씨앗 1, 6~7일째 건축가: 가장 가까운 물가가 다른 덩어리)
+      const [sx, sz] = cellOf(u), home = world.compAt ? world.compAt(sx, sz) : -1; let best = null;
       for (let r = 1; r < 40 && !best; r++) for (let dz = -r; dz <= r && !best; dz++) for (let dx = -r; dx <= r; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
         const x = sx + dx, z = sz + dz; if (!g.isWalkable(x, z) || g.get(x, z)?.occupiedId) continue;
+        if (home >= 0 && world.compAt(x, z) !== home) continue;
         const w2 = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([ax, az]) => g.isWater(x + ax, z + az)); if (w2) { best = [x, z, w2]; break; }
       }
       if (!best || !startPath(u, world, best[0], best[1])) return false;
@@ -872,6 +885,8 @@ function bodyTick(u, dt, world) {
 /** 축제가 열려 있고 너무 지치지 않았는가(이럴 땐 자다가도 깨어 광장에 감. 지쳤으면 그대로 잠) */
 const festAwake = (u, world) => !!world.festival && (u.needs?.energy ?? 100) > CH.SLEEP_BELOW;
 function chooseNext(u, world, rnd) {
+  let batch = WB.step(u, world);                                              // 일 몰아 하기: 몰아 하던 몫을 떼어 둠 → 아래 급한 일을 먼저 하면 그대로 그만, 아니면 batchGo가 이어 감(units/batch.js)
+  batch = darkBatch(u, world, batch);                                             // 🌙 밤에 어둠을 무서워하는 갈매미가 어두운 데서 일을 막 마쳤으면 더 이어 하지 않음(모은 건 가져감)
   // 배고프면 먼저 먹음. 음식이 넉넉하면(30 넘게) 배가 덜 고파도 먹어서 너무 부를 수 있음.
   // 다만 지쳤고(기력 20 이하) 아주 배고프진 않으면(포만감 SLEEP_EAT_FIRST 이상) 잠부터: 먹을 것 찾으러 가는 길(바닷가)에 기력이 바닥나 쓰러지지 않게
   const sleepFirst = u.needs && u.needs.energy <= CH.SLEEP_BELOW && (u.full ?? 80) >= SLEEP_EAT_FIRST;
@@ -886,6 +901,7 @@ function chooseNext(u, world, rnd) {
   // (예전 '밤이면 무조건 잠'은 없음: 밤에도 기력이 남아 있으면 일함. 잠은 아래 '지치면 잠'(기력 CH.SLEEP_BELOW 이하) 하나)
   if (startDoctor(u, world)) return;                                               // 당번 의사: 맡은 의원에 환자가 있으면 진료하러(난수 안 씀)
   if (u.committed && !(u.needs && u.needs.energy <= CH.SLEEP_BELOW) && startActivity(u, "build", world, rnd)) return;   // 맡은 공사가 먼저(지쳤으면 아래에서 잠부터 — 공사는 맡은 채)
+  if (batch && batchGo(u, world, rnd, batch)) return;                            // 급한 일이 없으면 하던 일을 새로 뽑지 않고 이어 함 → 몫을 채우면 바로 팔러·저장고로
   // 피곤하면(기력 TIRED 아래) 심부름(가공·은행·시장·저장고·장보기)을 새로 시작하지 않고 아래에서 먼저 쉼: 상인이 가공 → 은행을 쉬지 않고 이어 가다 기력이 바닥나지 않게
   if (world.economy && (u.needs?.energy ?? 100) >= M.TIRED) {
     if (u.job === "merchant") {                                                  // 상인: 가공품은 은행에, 원자재는 가공
@@ -941,6 +957,36 @@ function chooseNext(u, world, rnd) {
   if (!helped && helpOut(u, world, rnd)) return;
   if (startActivity(u, "wander", world, rnd)) return;
   setIdle(u, rnd, world);
+}
+/** 🌙 어둠이 몰아 하기를 끊음: 일은 밤에도 무서워하지 않지만(FEAR_STATES는 노는 중만), 몰아 하기가 새로 뽑지 않고 같은 일을 이어 가면
+ *  예전(한 번마다 새로 뽑아 집 구경·밤 나들이로 기울던 것)과 달리 무서워하는 갈매미를 어둠 속에 몇 번씩 붙잡아 둠.
+ *  그래서 밤에 어둠을 무서워하는(NL.lightPref > 0: 야행성·반야행 아님) 갈매미가 무서운 칸(NL.scaryAt: 빛 0이고 집 둘레 밖)에서 한 번을 마치면
+ *  이어 하기(go "more")를 끝(why "dark")으로 바꿈 → 모은 게 한 짐이면 batchGo가 시장·저장고로 가져가고, 아니면 아래 규칙대로 새로 고름(집 구경·밤 나들이 비중 그대로).
+ *  불빛 아래·집 둘레에서 하는 일, 낮, 야행성·반야행은 그대로 이어 감. 난수 안 씀 */
+const DARK_STOP_SAY = ["깜깜해, 그만하자", "어두워서 못 하겠어", "불 있는 데로 가자"];
+/** 밤에 어둠을 무서워하는 갈매미가 지금 무서운 칸에 있는가(이 몫은 이어 가지 않으니 「넉넉히 해 오자」도 안 함) */
+const darkHere = (u, world) => NL.lightPref(u, world) > 0 && NL.scaryAt(world, u, ...cellOf(u));
+function darkBatch(u, world, s) {
+  if (s?.go !== "more" || !darkHere(u, world)) return s;
+  return { go: "end", kind: s.kind, why: "dark", haul: s.batch.haul, n: s.batch.n };
+}
+/** 일 몰아 하기 한 걸음(units/batch.js, chooseNext가 급한 일을 다 본 뒤): 이어 할 차례면 같은 일을 새로 뽑지 않고 시작(가장 가까운 대상).
+ *  몫을 채웠거나 더 할 대상이 없으면 모은 것을 바로 가져감(원자재 → 시장에 팔기 · 음식 → 저장고, 예전 규칙과 같은 조건 WB.homeFor).
+ *  가져갈 데가 없으면 다 했다는 말만 하고 아래 규칙대로 고름. 무언가 시작했으면 true */
+function batchGo(u, world, rnd, s) {
+  if (s.go === "more") {
+    const b = u.batch = s.batch; if (startActivity(u, s.kind, world, rnd)) return true;   // 몫을 다시 붙이고 같은 일(startActivity → WB.begin이 이어 감)
+    u.batch = null; s = { kind: s.kind, why: "none", haul: b.haul, n: b.n };         // 갈 수 있는 대상이 없음(다 베었음·자리 없음·폭풍) → 여기서 끝
+  }
+  if (!(s.haul > 0) || s.why === "tired") { if (s.why === "dark") chatter(u, vary(DARK_STOP_SAY, u, world), world, 2, "batch:dark"); return false; }   // 피곤하면 심부름은 쉬고 나서(chooseNext 경제 줄과 같은 규칙)
+  const to = WB.homeFor(u, s.kind, world);
+  if (to && startActivity(u, to, world, rnd)) {
+    u.carry = { kind: s.kind, n: s.haul };                                       // 등짐을 지고 감(그림 render/loadPack.js, 가서 내려놓으면 WB.unitDone이 지움)
+    chatter(u, nums(world) ? WB.homeNums(to, s.kind, s.haul) : vary(WB.HOME_SAY[to], u, world), world, 2.2, nums(world) ? null : "batch:home"); return true;
+  }
+  if (s.why === "dark") chatter(u, vary(DARK_STOP_SAY, u, world), world, 2, "batch:dark");   // 🌙 어두워서 그만둠(몫을 다 채운 게 아님)
+  else if (s.n >= 2 && s.why !== "stock") chatter(u, WB.DONE_SAY[s.kind], world, 2, "batch:done");
+  return false;
 }
 /** 제 일거리가 없을 때 다른 일을 도움(일손 돕기). 시작했으면 true */
 function helpOut(u, world, rnd) {
@@ -1031,7 +1077,7 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
   u.eff *= 0.85 + 0.3 * (u.sat ?? 50) / 100;                             // 만족도가 높으면 조금 더 빨리(0.85~1.15)
   if (cold) u.eff *= CLIM.COLD_EFF;
   if (u.sick) u.eff *= HL.sickDef(u).eff;                                 // 감기: 능률 ×0.7
-  if (u.state === US.Held) return;                                       // 들려 있는 동안은 입력이 위치를 정함
+  if (u.state === US.Held) { u.batch = u.carry = null; return; }        // 들려 있는 동안은 입력이 위치를 정함(몰아 하던 일도 그만: 놓은 자리에서 새로 고름)
   if (u.fuss?.pin) return;                                                // 깜짝 소동·어질어질(units/fuss.js)이 붙잡아 둔 동안도 그 모듈이 위치를 정함(욕구는 위에서 그대로 닳음)
   if (u.sailing) { sail(u, dt, world); return; }                          // 배 타는 중: 배가 닿을 때까지 다른 일은 안 함(닿으면 원래 하던 일의 길을 이어 감)
   if (!u.swimming && !u.insideBuildingId && world.grid.isWater(...cellOf(u)) && !world.grid.isWalkable(...cellOf(u))) {   // 헤엄 중이 아닌데 물에 있으면(헤엄을 그만둠 등) 가까운 땅으로(부두 위는 그대로)

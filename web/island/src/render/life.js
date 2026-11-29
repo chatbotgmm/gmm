@@ -203,7 +203,7 @@ export class LifeViews {
     for (let i = nIcon; i < this.soilIcons.length; i++) showEl(this.soilIcons[i], false);
     // 말풍선(자리·크기·투명도는 바뀔 때만 씀 → 가만히 있을 땐 DOM을 건드리지 않음)
     this.world.units.forEach((u, i) => {
-      const e = this.emoteFor(i), show = u.emoteT > 0 && !!u.emoteText && !u.insideBuildingId, sick = !!u.sick && !show && !u.insideBuildingId;   // 🤧은 말풍선이 없을 때만(겹치지 않게)
+      const mute = !!this.muted?.(i), e = this.emoteFor(i), show = u.emoteT > 0 && !!u.emoteText && !u.insideBuildingId && !mute, sick = !!u.sick && !show && !u.insideBuildingId && !mute;   // 🤧은 말풍선이 없을 때만(겹치지 않게) · mute: 알 단계(render/juice.js)
       if (!sick) { if (this.sickEls[i]) showEl(this.sickEls[i], false); }
       if (!show && !sick) { showEl(e, false); if (e.dataset.t) e.dataset.t = ""; return; }
       if (!show) { showEl(e, false); if (e.dataset.t) e.dataset.t = ""; }

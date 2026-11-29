@@ -92,7 +92,7 @@ export const DAY_LINES = 6;
  *  손쓸 일(금고 바닥·감기·쓰러짐·물가 사태·대출 거절)은 해변 줍기·물고기 같은 소식에 밀려 지난 알림으로 숨지 않게 관계와 같은 단계 */
 const TIER_OF = {
   storySpark: 0, storyPiece: 0, storySeed: 0, storyPostcard: 0, storyRestore: 0, storyEnd: 0, storyBlink: 0, festival: 0, festivalEnd: 0,
-  friendship: 1, bondStage: 1,
+  friendship: 1, bondStage: 1, bondFade: 1, bondBack: 1,
   vaultShort: 1, sick: 1, faint: 1, inflation: 1, deflation: 1, loanRefused: 1,
   wish: 2, wishDone: 2, wishLost: 2, dailyDone: 2, guestArrive: 2,
 };
