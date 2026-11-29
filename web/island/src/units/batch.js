@@ -44,7 +44,8 @@ export function bagOf(u, kind) {
 /** 이번 몫: { units 일 수, haul 모을 양 } */
 export function goalOf(u, kind) {
   const skill = J.jobOf(u)?.skill === kind;
-  const units = J.isLazy(u) ? LAZY_UNITS : BATCH_UNITS[kind] + (skill ? SKILL_EXTRA : 0);
+  // 이미 피곤하면(기력 M.TIRED 아래) 한 번만: 어차피 첫 일이 끝나면 step이 "tired"로 끝내는데, 몫을 여러 번으로 잡으면 "몇 그루 더 베자"고 해 놓고 한 그루 만에 쉬게 됨
+  const units = J.isLazy(u) || (u.needs?.energy ?? 100) < M.TIRED ? LAZY_UNITS : BATCH_UNITS[kind] + (skill ? SKILL_EXTRA : 0);
   return { units, haul: skill ? SKILL_HAUL : HAUL, skill };
 }
 /** 일을 시작함(unitBrain startActivity가 시작에 성공한 뒤): 몰아 하는 일이고 맡은 공사가 없으면 새 몫을 정함.

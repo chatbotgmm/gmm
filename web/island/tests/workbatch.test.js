@@ -239,3 +239,16 @@ test("시작 말풍선은 가져갈 짐을 아직 안 들었을 때만: 시장�
   const starts = said.filter(s => BT.START_SAY.chop.includes(s));
   assert.ok(starts.length <= 1, `시작 말풍선은 처음 한 번만: ${JSON.stringify(said)}`);
 });
+
+test("이미 피곤할 때 고른 일은 한 번만 몫으로 잡음: '몇 그루 더 베자' 해 놓고 한 그루 만에 쉬지 않게(시작 말풍선 없음)", () => {
+  const u = { job: "lumberjack", full: 80, inv: E.newBag(), needs: { energy: M.TIRED - 2 } };
+  assert.equal(BT.goalOf(u, "chop").units, BT.LAZY_UNITS);
+  assert.equal(BT.cheerStart(u, BT.begin(u, "chop", null)), false);
+  u.needs.energy = M.TIRED + 5; u.batch = null;
+  assert.equal(BT.goalOf(u, "chop").units, BT.BATCH_UNITS.chop + BT.SKILL_EXTRA, "기력이 있으면 예전대로");
+  const { w, u: g, rnd } = setup(); g.needs.energy = M.TIRED - 2; let said = null;
+  assert.equal(_pokeApi.startActivity(g, "chop", w, rnd), true);
+  said = g.emoteText || null;
+  assert.equal(g.batch.units, BT.LAZY_UNITS);
+  assert.ok(!BT.START_SAY.chop.includes(said), `시작 말풍선 없음: ${said}`);
+});
