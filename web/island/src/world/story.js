@@ -7,7 +7,7 @@
 // 행동: { grant: 조각 id, who } · { spark: 열쇠, at } (이야기 반짝이 놓기, 열쇠 = 조각 id 또는 "seed:A"·"seed:B") · { blink: true|false } (깜빡이는 대답: true = 밤 연출)
 //       { move: 열쇠, at } (이야기 반짝이 옮기기) · { line: 글 } (다녀온 사이 편지에 붙는 줄)
 import { STORY_CHAPTERS, STORY_PIECES, STORY_PIECE_IDS, STORY_NEED, STORY_SEEDS, STORY_HINT_DAYS, STORY_CARD_DAYS, STORY_POLE_DAYS, STORY_EVERY, STORY_LAMP_R, STORY_WHALE, STORY_WHALE_GULL, STORY_POSTCARDS, STORY_BONUS } from "../data/story.js";
-import { bondStage } from "./bond.js";
+import { bondStage, bondReached } from "./bond.js";
 import { formOf } from "./evolve.js";
 
 export const STORY_VERSION = 1;
@@ -114,10 +114,11 @@ function stBondActs(s, u, stage, out) {
   if (stage >= 3 && canFind(s, "c2_secret1")) out.push({ grant: "c2_secret1", who: u.name });
   if (stage >= 3 && formOf(u) === STORY_WHALE_GULL && canFind(s, "c3_whale")) out.push({ grant: "c3_whale", who: u.name });
 }
-/** 이미 지난 일로 채울 조각(장이 열릴 때·불러온 뒤): 이미 하트 단계에 닿은 갈매미가 털어놓음 · 이미 기증한 고래상어 */
+/** 이미 지난 일로 채울 조각(장이 열릴 때·불러온 뒤): 이미 하트 단계에 닿은 갈매미가 털어놓음 · 이미 기증한 고래상어.
+ *  단계는 닿아 본 가장 높은 단계(bond.js bondReached): 그때 털어놓은 이야기는 정이 옅어진 뒤 장이 열려도 그대로 채움(한 번 닿은 것은 되돌리지 않음) */
 export function retroActs(s, w) {
   const out = [], byBond = [...(w.units || [])].sort((a, b) => (b.bond || 0) - (a.bond || 0));
-  for (const u of byBond) stBondActs(s, u, bondStage(u.bond), out);
+  for (const u of byBond) stBondActs(s, u, bondReached(u), out);
   if (canFind(s, "c3_whale") && w.donated?.[STORY_WHALE] && !out.some(a => a.grant === "c3_whale")) out.push({ grant: "c3_whale", who: null });
   return stDedupe(out);
 }
@@ -135,7 +136,7 @@ export function storyOnEvent(s, ev, arg, w, day) {
     const target = ST_EVERY_ORDER.find(id => canFind(s, id));
     if (target && ++s.pickN >= STORY_EVERY) { s.pickN = 0; out.push({ grant: target, who: null }); }
   } else if (ev === "bondStage") { if (arg?.u) stBondActs(s, arg.u, arg.stage, out); }
-  else if (ev === "pet") {                                                         // 둘째 비밀: 3장이 열린 다음 마을 날부터, ♥♥♥ 갈매미를 처음 쓰다듬을 때
+  else if (ev === "pet") {                                                         // 둘째 비밀: 3장이 열린 다음 마을 날부터, ♥♥♥ 갈매미를 처음 쓰다듬을 때(지금 ♥♥♥인 갈매미 — 힌트 글 그대로. 그 쓰다듬기로 오른 정까지 셈)
     const u = arg?.u; if (u && canFind(s, "c3_secret2") && day > (s.chDay[3] || Infinity) && bondStage(u.bond) >= 3) out.push({ grant: "c3_secret2", who: u.name });
   } else if (ev === "donate") { if (arg?.fish?.id === STORY_WHALE && canFind(s, "c3_whale")) out.push({ grant: "c3_whale", who: null }); }
   else if (ev === "festivalEnd") { if (canFind(s, "c2_festival")) out.push({ grant: "c2_festival", who: arg?.who?.[0] || w.units?.[0]?.name || null }); }

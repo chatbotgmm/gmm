@@ -321,6 +321,16 @@ export class Juice {
     return true;
   }
 
+  // ---- 6-1 💔 좋아하지 않는 선물(main.js hud.onGift가 부름 — world.on 줄에서는 주스를 부르지 않음): 쓰다듬기 쉬는 중과 같은 고개 저음(petNo).
+  //      꺼리는 것(strong)이면 작은 bonk도 — 정이 준 걸 말풍선만 보고 놓치지 않게. 소리를 냈으면 true
+  giftNo(u, strong = false) { try { return this.giftNo_(u, strong); } catch (e) { this.oops(e); return false; } }
+  giftNo_(u, strong) {
+    if (!this.on || !u || !this.world?.units.includes(u)) return false;
+    const st = this.ust(u), rec = this.R.petNo; if (rec?.wig) st.wig = { t0: this.t, ms: rec.wig.ms, amp: rec.wig.deg * JU_DEG, n: rec.wig.n };
+    if (!strong) return false;
+    this.sound("bonk", { pos: { x: toWorldX(u.x), z: toWorldZ(u.z) }, vol: 0.6 }); return true;
+  }
+
   // ---- 8 🪙 동전 연속(rewardView.flyNumber가 부름): +N은 그 자리에서 톡 커졌다 작아지고, 동전 k개(금액 1~7개, DOM 풀)가 45 ms씩 엇갈려 520 ms 곡선으로 금고 칩에.
   //      닿을 때마다 plink(오음 음계로 한 칸씩, 1.2초 안 다음 +N은 한두 칸 높게 시작) + 칩 톡(1.12 → 1) + onHit(i, k)로 숫자를 n/k씩. 마지막은 tap 진동(손이 닿은 지 2초 안일 때만).
   //      끄기·움직임 줄이기·풀이 모자라면 false(부른 쪽이 예전대로 — 움직임 줄이기는 숫자만)

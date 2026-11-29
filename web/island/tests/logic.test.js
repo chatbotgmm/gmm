@@ -1176,7 +1176,7 @@ test("정(선물·쓰다듬기·답례): 순수 계산 — 하트 단계, 선물
   }
   assert.equal(B.giftTier("황금", "pearl"), 2); assert.equal(B.giftTier("그림자", "pearl"), 0); assert.equal(B.giftTier("기본", "pearl"), 1);
   assert.equal(B.giftTier("물방울", "tuna"), 2); assert.equal(B.giftTier("미니", "tuna"), 0); assert.equal(B.giftTier("없는 갈매미", "pearl"), 1);
-  assert.deepEqual(B.GIFT_TIERS.map(t => t.say), ["음…", "고마워", "최고야!"]); assert.ok(B.GIFT_TIERS[0].bond < B.GIFT_TIERS[1].bond && B.GIFT_TIERS[1].bond < B.GIFT_TIERS[2].bond);
+  assert.deepEqual(B.GIFT_TIERS.map(t => t.say), ["음… 별로야", "그냥 그래…", "최고야!"]); assert.ok(B.GIFT_TIERS[0].bond < B.GIFT_TIERS[1].bond && B.GIFT_TIERS[1].bond < 0 && B.GIFT_TIERS[2].bond > 0, "좋아하는 것만 정이 오름(호감도 관리: 보통·꺼리는 것은 줄어듦)");
   assert.deepEqual(B.giftables({ items: { pearl: 2, chair: 1, bottle: 0 }, treasures: { tuna: 1, anchovy: 3 } }).map(g => [g.id, g.n]), [["pearl", 2], ["tuna", 1]]);
   // 쓰다듬기: 정이 오르는 횟수는 그날 횟수만 셈(쓰다듬기 자체는 횟수 제한 없음 — 쉬는 시간은 away.test.js)
   assert.equal(B.petBondsLeft({}, 1), B.PET_BOND_DAILY); assert.equal(B.petBondsLeft({ petDay: 1, petN: 2 }, 1), B.PET_BOND_DAILY - 2); assert.equal(B.petBondsLeft({ petDay: 1, petN: 9 }, 1), 0); assert.equal(B.petBondsLeft({ petDay: 1, petN: 9 }, 2), B.PET_BOND_DAILY);
@@ -1187,7 +1187,7 @@ test("정(선물·쓰다듬기·답례): 순수 계산 — 하트 단계, 선물
   assert.deepEqual(B.keepFromSave({ pearl: true, chair: true, tuna: 1, bottle: false, x: true }), { pearl: true, tuna: true }); assert.deepEqual(B.keepFromSave(undefined), {}); assert.deepEqual(B.keepFromSave("이상한 값"), {});
 });
 
-test("정(월드): 간직한 것은 안 팔고, 선물하면 하나 줄고 정·재미가 오르며, 단계에 처음 닿을 때만 답례·소식, 쓰다듬기는 쉬는 시간마다·정은 하루 PET_BOND_DAILY번까지, 저장·불러오기", async () => {
+test("정(월드): 간직한 것은 안 팔고, 선물하면 하나 줄고 좋아하는 것이면 정·재미가 오르며(아니면 정이 줄되 0 아래로는 안 감), 단계에 처음 닿을 때만 답례·소식, 쓰다듬기는 쉬는 시간마다·정은 하루 PET_BOND_DAILY번까지, 저장·불러오기", async () => {
   const B = await import("../src/world/bond.js"), { NEWS_DAY_SECS } = await import("../src/world/news.js"), Fu = await import("../src/world/furniture.js");
   const w = World.create(7, seededRandom(33)), merchant = w.units.find(u => u.job === "merchant"), gold = w.units.find(u => u.name === "황금"), shadow = w.units.find(u => u.name === "그림자");
   // 간직하기: 켠 것만 남고 나머지는 예전처럼 팔림
@@ -1202,8 +1202,8 @@ test("정(월드): 간직한 것은 안 팔고, 선물하면 하나 줄고 정·
   const res0 = JSON.stringify(w.res), ev = []; w.on("gift", e => ev.push(["gift", e.u.name, e.item.id, e.tier])); w.on("bondStage", e => ev.push(["stage", e.u.name, e.stage, e.gift?.id]));
   gold.needs.fun = 10; let r = w.giveGift(gold, "pearl");
   assert.equal(r.tier, 2); assert.equal(r.say, "최고야!"); assert.equal(gold.emoteText, "최고야!"); assert.equal(w.items.pearl, 1); assert.equal(gold.bond, B.GIFT_TIERS[2].bond); assert.equal(gold.needs.fun, 10 + B.GIFT_TIERS[2].fun);
-  r = w.giveGift(shadow, "pearl"); assert.equal(r.tier, 0); assert.equal(shadow.emoteText, "음…"); assert.equal(shadow.bond, B.GIFT_TIERS[0].bond); assert.equal(w.items.pearl, 0);
-  r = w.giveGift(shadow, "tuna"); assert.equal(r.tier, 1); assert.equal(shadow.emoteText, "고마워"); assert.equal(w.treasures.tuna, 0);
+  r = w.giveGift(shadow, "pearl"); assert.equal(r.tier, 0); assert.equal(shadow.emoteText, "음… 별로야"); assert.equal(shadow.bond, 0, "꺼리는 것: 정이 줄지만 0 아래로는 안 내려감"); assert.equal(r.delta, 0); assert.equal(w.items.pearl, 0);
+  r = w.giveGift(shadow, "tuna"); assert.equal(r.tier, 1); assert.equal(shadow.emoteText, "그냥 그래…"); assert.equal(w.treasures.tuna, 0);
   assert.deepEqual(ev, [["gift", "황금", "pearl", 2], ["gift", "그림자", "pearl", 0], ["gift", "그림자", "tuna", 1]]); assert.deepEqual(r.thanks, []);
   assert.equal(JSON.stringify(w.res), res0, "선물은 마을 창고(음식·돈)를 건드리지 않음");
   // 단계에 처음 닿으면 답례 한 번(가방에 들어가고 간직 표시) + 소식지

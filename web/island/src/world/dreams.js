@@ -8,7 +8,7 @@ import { PERSONA, CLOTHES } from "../data/catalog.js";
 import { personaOf } from "./evolve.js";
 import { newsDay, NEWS_DAY_SECS } from "./news.js";
 import { WISHES, wishText } from "./wishes.js";
-import { GIFT_CAT_NAME, BOND_STAGES } from "./bond.js";
+import { GIFT_CAT_NAME, BOND_STAGES, learnTaste } from "./bond.js";
 import { FRIEND_STAGES } from "../units/mind.js";
 import { UnitState } from "../data/types.js";
 
@@ -80,11 +80,12 @@ export function dreamWishFor(world, u) {
 export function dreamTalk(world, u, n = 0) {
   const time = world.time || 0, mem = freshMemories(u, time), key = `${u.unitId}|${newsDay(time)}|${n}`;
   const talk = mem.length ? dreamPick(DREAM_TALK_WRAP, key)(mem[n % mem.length].f) : dreamPick(DREAM_TALK_EMPTY, key);
-  const likes = personaOf(u).likes || [], like = likes.length ? GIFT_CAT_NAME[dreamPick(likes, key)] ?? null : null;
+  const likes = personaOf(u).likes || [], likeCat = likes.length ? dreamPick(likes, key) : null, like = GIFT_CAT_NAME[likeCat] ?? null;
   const wd = n % 2 === 0 || !like ? dreamWishFor(world, u) : null;
   let wish = null;
   if (wd) { wish = { id: wd.id, icon: wd.icon, text: wishText(wd, world, u, { base: wd.base ? wd.base(world, u) : world.units.length }) }; u.dreamWish = { id: wd.id, t: time }; }
   const tail = wish ? ` · 💭 꿈속 소원: ${wish.icon} "${wish.text}"` : like ? ` · 💗 꿈에서도 ${like} 이야기를 해요` : "";
+  if (!wish && like) learnTaste(u, likeCat, 2);                                   // 꿈에서 들은 좋아하는 것: 선물 판이 ♥로 미리 알려 줌(bond.js giftKnown) → 모르고 건네 정이 깎이지 않게
   return { talk, like: wish ? null : like, wish, line: `💤 ${u.name}의 잠꼬대: "${talk}"${tail}` };
 }
 
