@@ -150,11 +150,12 @@ export class Sfx {
   noiseBurst(t, dur, peak, f0, f1, q = 1, out = null, type = "bandpass") { const s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain(); s.buffer = this.noise; f.type = type; f.Q.value = q;
     f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); this.env(g, t, 0.01, peak, dur); s.connect(f).connect(g).connect(out || this.bus.sfx); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05); }
   splash(pos, vol = 1) { if (!this.ctx) return; const k = this.gainAt(pos) * vol; if (k < 0.02 || !this.ok("splash", 1)) return; const t = this.ctx.currentTime, out = this.voice(1, t, 0.4); if (!out) return; this.noiseBurst(t, 0.35, 0.5 * k, 2400, 500, 0.8, out); this.noiseBurst(t + 0.05, 0.25, 0.25 * k, 900, 300, 1.2, out); }
-  /** 종소리: 음마다 겹 두 개. family: bell(보상) · glass(반짝) · wood(톡·쓰다듬기) · soft(배경). cents: 한 번에 ±만큼 높낮이를 흔듦. 최소 간격 키는 음 전부(첫 음만 보면 다른 종이 막혔음) */
+  /** 종소리: 음마다 겹 두 개. family: bell(보상) · glass(반짝) · wood(톡·쓰다듬기) · soft(배경). cents: 한 번에 ±만큼 높낮이를 흔듦. 최소 간격 키는 음 전부(첫 음만 보면 다른 종이 막혔음). 돌려줌: 실제로 냈으면 true */
   chime(notes = [784, 988, 1175], gap = 0.09, vol = 0.22, { family = "bell", cents = 0, bus = "ui", delay = 0, pri = 3 } = {}) {
-    if (!this.ok("chime" + notes.join())) return; const t = this.ctx.currentTime + delay, d = 2 ** ((cents ? (Math.random() * 2 - 1) * cents : 0) / 1200);
-    const F = JU_CHIME[family] || JU_CHIME.bell, out = this.voice(pri, t, gap * notes.length + F.dur, bus); if (!out) return; if (pri >= 3) vol *= JU_REWARD_GAIN;
+    if (!this.ok("chime" + notes.join())) return false; const t = this.ctx.currentTime + delay, d = 2 ** ((cents ? (Math.random() * 2 - 1) * cents : 0) / 1200);
+    const F = JU_CHIME[family] || JU_CHIME.bell, out = this.voice(pri, t, gap * notes.length + F.dur, bus); if (!out) return false; if (pri >= 3) vol *= JU_REWARD_GAIN;
     notes.forEach((f, i) => { const at = t + i * gap, ff = f * d; this.tone(ff, at, F.dur, vol * F.a, F.t1, out); this.tone(ff * F.h, at, F.dur2, vol * F.b, F.t2, out); });
+    return true;
   }
   /** 에취(합성): 짧게 들이쉬는 소리 + 터지는 숨. pos가 멀면 작게 */
   sneeze(pos, vol = 1) { if (!this.ctx) return; const k = this.gainAt(pos) * vol; if (k < 0.02 || !this.ok("sneeze", 1)) return; const t = this.ctx.currentTime, out = this.voice(1, t, 0.6, "sfx"); if (!out) return;

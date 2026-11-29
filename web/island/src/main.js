@@ -230,7 +230,7 @@ function mount(w) {
   world.maxGuests = quality.cfg.maxGuests ?? MAX_GUESTS; world.boatSkip = !!quality.cfg.boatLite;   // ⛵ 손님 상한·배 연출 생략도 화질 설정(boats.js)
   boatViews?.dispose(); boatViews = new BoatViews(worldRoot, world, overlay, charPool, { playAnim, walkScale: WALK_SCALE, speedBoost: SPEED_BOOST }); boatViews.setLite(world.boatSkip);   // ⛵ 손님 배·손님 갈매미·부두 배지
   pierDress?.dispose(); pierDress = new PierDress(worldRoot, world, charPool);    // ⭐ 별마다 부두가 바뀜(매인 배·간판·등불·아치·동상)
-  fireworks?.dispose(); fireworks = new Fireworks(worldRoot, { lite: !!quality.cfg.boatLite }); fireworks.onBurst = e => e.first ? sfx.chime([392, 523], 0.05, 0.05) : sfx.play("fwPop", { pos: e.pos, vol: 0.4, rate: 0.6 + Math.random() * 0.3, rateVar: 0, delay: 0.1 + Math.random() * 0.3 });   // 🎆 ★5가 된 날 밤: 종은 그 밤 첫 불꽃에만, 그 뒤는 부두에서 작은 펑
+  fireworks?.dispose(); fireworks = new Fireworks(worldRoot, { lite: !!quality.cfg.boatLite }); fireworks.onBurst = e => { if (e.first) return sfx.chime([392, 523], 0.05, 0.05); sfx.play("fwPop", { pos: e.pos, vol: 0.4, rate: 0.6 + Math.random() * 0.3, rateVar: 0, delay: 0.1 + Math.random() * 0.3 }); };   // 🎆 ★5가 된 날 밤: 종은 그 밤 첫 불꽃에만(소리가 켜지기 전 불꽃이면 다음 불꽃에), 그 뒤는 부두에서 작은 펑
   unitViews = new UnitViews(worldRoot, world, charPool); unitViews.setShadowDist(quality.cfg.shadows ? quality.cfg.gullShadowDist : 0);
   lifeViews = new LifeViews(worldRoot, world, overlay); lifeViews.canTip = u => unitViews.canTip(u);
   gullTags = new GullTags(overlay); lifeViews.tagTop = i => gullTags.topOf(i); lifeViews.tagBlock = (i, x0, y0, x1, y1) => gullTags.block(i, x0, y0, x1, y1);   // 🏷 갈매미 이름표(render/nameTags.js) · 말풍선·🤧은 이름표 위로   // 물 줄 때 물방울은 손의 물뿌리개 끝에서

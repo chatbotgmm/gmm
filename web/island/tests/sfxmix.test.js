@@ -36,7 +36,7 @@ test("부르는 곳: 단추 소리·발소리·불꽃·완공·선물·항구·�
   assert.match(SRC, /if \(k < 0\.02\) return;\s*\n\s*if \(!this\.ok\(name, P\)\) return;/, "멀어서 안 나는 소리는 최소 간격을 차지하지 않음");
   assert.ok(!/removeEventListener\("pointerdown"/.test(SRC), "손길 리스너를 지우지 않음(멈춘 소리를 다시 깨움)");
   assert.match(SRC, /visibilitychange/);
-  assert.match(MAIN, /e\.first \? sfx\.chime\(\[392, 523\]/, "불꽃 종은 그 밤 첫 불꽃에만");
+  assert.match(MAIN, /if \(e\.first\) return sfx\.chime\(\[392, 523\]/, "불꽃 종은 그 밤 첫 불꽃에만(못 냈으면 false → 다음 불꽃에)");
   assert.match(MAIN, /sfx\.play\("step", \{ pos: at\(u\)/, "착지 발소리에 자리");
   assert.match(MAIN, /sfx\.play\("done", \{ pos: at\(b\.door\), vol: 0\.4 \}\); sfx\.chime\(\[659, 784\], 0\.08, 0\.2, \{ delay: 0\.25 \}\)/);
   assert.match(MAIN, /sfx\.chime\(\[392, 330\], 0\.16, 0\.14, \{ pri: 2 \}\)/, "싫어하는 선물: 낮게 내려가는 두 음");
@@ -50,4 +50,10 @@ test("mp3 파일: 29개 합계가 README에 적은 크기와 같음", () => {
   const names = ["bookClose", "bookFlip1", "bookFlip2", "bookOpen", "bookPlace1", "bookPlace2", "bookPlace3", "chop", "cloth1", "cloth2", "cloth3", "creak1", "doorClose_1", "doorClose_2", "doorOpen_1", "doorOpen_2", "dropLeather", "footstep00", "footstep01", "footstep02", "footstep03", "handleCoins", "handleCoins2", "handleSmallLeather", "metalClick", "metalLatch", "metalPot1", "metalPot2", "metalPot3"];
   const total = names.reduce((s, n) => s + statSync(new URL(n + ".mp3", dir)).size, 0);
   assert.ok(readme.includes(total.toLocaleString("en-US") + "바이트"), `README 크기 ${total}`);
+});
+
+test("불꽃: 첫 종을 못 냈으면(소리가 아직 안 켜짐 · 꺼짐) 다음 불꽃이 다시 첫 불꽃 — chime은 냈을 때만 true", () => {
+  const FW = readFileSync(new URL("../src/render/fireworks.js", import.meta.url), "utf8"), SFX = readFileSync(new URL("../src/audio/sfx.js", import.meta.url), "utf8");
+  assert.match(FW, /if \(this\.onBurst\?\.\(\{ first: this\.first, pos: [^)]*\}\) !== false\) this\.first = false;/);
+  assert.match(SFX, /if \(!this\.ok\("chime" \+ notes\.join\(\)\)\) return false;/); assert.match(SFX, /if \(!out\) return false; if \(pri >= 3\)/); assert.match(SFX, /F\.t2, out\); \}\);\n    return true;\n  \}/);
 });

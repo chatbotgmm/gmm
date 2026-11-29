@@ -22,14 +22,14 @@ export class Fireworks {
     this.points = new THREE.Points(geo, this.mat); this.points.frustumCulled = false; this.points.visible = false; this.points.renderOrder = 3; scene.add(this.points);
   }
   dispose() { this.scene.remove(this.points); this.points.geometry.dispose(); this.mat.map?.dispose(); this.mat.dispose(); }
-  /** 한 번 터뜨림: (x, y, z) 둘레로 FW_SPARKS알. onBurst({ first: 이번 밤 첫 불꽃인지, pos: 부두 자리(월드 m) }) */
+  /** 한 번 터뜨림: (x, y, z) 둘레로 FW_SPARKS알. onBurst({ first: 이번 밤 첫 불꽃인지, pos: 부두 자리(월드 m) }) → false면 첫 불꽃을 아직 안 쓴 것으로 둠(소리가 아직 안 켜졌을 때 첫 종을 다음 불꽃에) */
   burst(x, y, z, pier = null) {
     const per = FW_SPARKS, base = (this.slot++ % Math.floor(this.n / per)) * per, c = new THREE.Color().setHSL(Math.random(), 1, 0.56);
     for (let i = 0; i < per; i++) {
       const k = base + i, u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u), sp = 4.2 + Math.random() * 1.4;
       this.pos.set([x, y, z], k * 3); this.vel.set([Math.cos(a) * r * sp, u * sp + 1.2, Math.sin(a) * r * sp], k * 3); this.col.set([c.r, c.g, c.b], k * 3); this.age[k] = 0;
     }
-    const first = this.first; this.first = false; this.onBurst?.({ first, pos: pier || { x, z } });
+    if (this.onBurst?.({ first: this.first, pos: pier || { x, z } }) !== false) this.first = false;
   }
   /** 매 프레임. at: 터뜨릴 곳 가운데(격자 좌표 { x, z, dx?, dz? }: 부두면 바다 쪽으로 조금 나가서) */
   update(dt, world, at) {
