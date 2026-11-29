@@ -127,7 +127,10 @@ export class Juice {
   }
 
   // ---------------------------------------------------------------- 매 프레임(updateConstruction 다음 · 방 안에서는 안 부름)
-  update() {
+  update() { try { this.frame(); } catch (e) { this.q.clear(); this.oops(e); } }
+  /** 주스 잘못이 섬 그리기·손잡이를 막지 않게: 연출만 건너뛰고 5초에 한 번 경고(frameBody 가운데에서 던지면 그 프레임은 그리지 못함) */
+  oops(e) { const t = performance.now(); if (t - (this.oopsAt ?? -1e9) > 5000) { this.oopsAt = t; try { console.warn("주스 연출 실패(효과만 건너뜀):", e?.message || e); } catch { /* 무시 */ } } }
+  frame() {
     const real = performance.now(), dt = (this.last ? Math.min(0.1, Math.max(0, (real - this.last) / 1000)) : 0.016) * this.timeScale; this.last = real;
     const now = this.now = this.t += dt * 1000;                                    // 주스 시계: 실제 프레임 간격(0.1초 상한)의 합 — 배속과 상관없고, 시험은 timeScale로 느리게 볼 수 있음
     this.syncLevel(this.quality && this.quality.mode !== this.mode);
@@ -173,7 +176,7 @@ export class Juice {
   /** 「강하게」 흔들기: 처방이 미리 풀린 값이라 손가락·건설 모드·방 안은 여기서 다시 봄(카메라 금지 조건 — 짓기 확정·🧹 철거는 건설 모드라 흔들지 않음) */
   doShake(tr) {
     if (!(tr > 0)) return; const { unitControl: uc, tools } = this.ui();
-    if (this.down.size > 0 || uc?.press || uc?.held || (tools && tools.mode !== "view") || document.body.classList.contains("inroom")) return;
+    if (this.down.size > 0 || uc?.press || uc?.held || (tools && tools.mode !== "view") || document.body.classList.contains("inroom") || this.quality?.ema > 25) return;   // 느린 기기: 펀치처럼 끔
     this.shake = { t0: this.now, tr };
   }
 
@@ -295,7 +298,8 @@ export class Juice {
 
   // ---- 6 ♥ 쓰다듬기(main.js hud.onPet이 부름): 몸 출렁 + 부비 기울임 + 하트 + pat 진동 + 나무 종(3초 안에 이어 쓰다듬으면 오음 음계로) + 천 소리.
   //      쉬는 중이면 고개 저음 + 작은 bonk(글은 하나만). 삐친 중이면 등 돌린 그대로(기울임 없음) 하트 2개. 소리를 냈으면 true
-  pet(u, r, sulk = false) {
+  pet(u, r, sulk = false) { try { return this.pet_(u, r, sulk); } catch (e) { this.oops(e); return false; } }
+  pet_(u, r, sulk) {
     if (!this.on || !u || !r || !this.world?.units.includes(u)) return false;
     const st = this.ust(u), now = this.t, x = toWorldX(u.x), z = toWorldZ(u.z);
     if (!r.ok) {
@@ -320,7 +324,8 @@ export class Juice {
   // ---- 8 🪙 동전 연속(rewardView.flyNumber가 부름): +N은 그 자리에서 톡 커졌다 작아지고, 동전 k개(금액 1~7개, DOM 풀)가 45 ms씩 엇갈려 520 ms 곡선으로 금고 칩에.
   //      닿을 때마다 plink(오음 음계로 한 칸씩, 1.2초 안 다음 +N은 한두 칸 높게 시작) + 칩 톡(1.12 → 1) + onHit(i, k)로 숫자를 n/k씩. 마지막은 tap 진동(손이 닿은 지 2초 안일 때만).
   //      끄기·움직임 줄이기·풀이 모자라면 false(부른 쪽이 예전대로 — 움직임 줄이기는 숫자만)
-  coins(numEl, toEl, amount, onHit) {
+  coins(numEl, toEl, amount, onHit) { try { return this.coins_(numEl, toEl, amount, onHit); } catch (e) { this.oops(e); return false; } }
+  coins_(numEl, toEl, amount, onHit) {
     if (!this.on || this.calm || !toEl || !numEl?.animate || typeof document === "undefined") return false;
     const fx = this.ensureFx(), free = this.coinEls.filter(c => !c.busy); let k = Math.min(free.length, juCoinCount(amount, { tier: this.mode, level: this.level }));
     if (!(k > 0)) return false;
@@ -405,7 +410,8 @@ export class Juice {
   followEgg(u) {
     const { unitControl: uc, tools, hud } = this.ui(); if (!uc || !tools || tools.mode !== "view" || document.body.classList.contains("inroom") || this.down.size > 0 || uc.held) return false;
     const turn = this.eggTurn(u, uc); if (turn) for (let k = 0; k < Math.abs(turn); k++) hud?.onViewTurn?.(Math.sign(turn));   // 알이 건물(대개 은행) 뒤에 가리면 90°씩 돌려 보이는 쪽에서
-    uc.followClose(u); return true;
+    uc.followClose(u); if (this.calm && uc.zoom) uc.snapTo?.(u);                     // 움직임 줄이기(기기 설정 포함 — 설정이 「full」이어도): 미끄러지지 않고 바로
+    return true;
   }
   /** 다가간 뒤 카메라 자리에서 알이 건물 상자에 가리는지 보고, 가리지 않는 90° 돌림 수(0 · +1 · −1 · +2)를 고름. 가까운 비스듬히(돌리기 단추가 있는 시점)에서만 */
   eggTurn(u, uc) {
@@ -502,7 +508,8 @@ export class Juice {
     else st.landAt = 0;
   }
   /** fuss.onLand(u, shook)가 부름(땅에 내려앉음 — 건물·헤엄은 오지 않음). 떨어지는 중이면 닿는 순간에, 아니면 바로 */
-  land(u, surface, shook) {
+  land(u, surface, shook) { try { this.land_(u, surface, shook); } catch (e) { this.oops(e); } }
+  land_(u, surface, shook) {
     if (!this.on || !u) return; const st = this.ust(u);
     if (this.now - st.fail < 400) return;                                          // 못 놓은 것(제자리로 돌아감)은 통통이 대신함
     st.landed = { surface, shook: !!shook };
@@ -520,7 +527,8 @@ export class Juice {
   }
 
   // ---- 2 톡·연타(main.js onPoke가 부름): act에 맞춘 폴짝(hop·flee만 늘임), 처음 고르면 발밑 고리, 나무 소리 오음 음계, 5번째 별 + pop. 소리를 냈으면 true
-  poke(u, r, first) {
+  poke(u, r, first) { try { return this.poke_(u, r, first); } catch (e) { this.oops(e); return false; } }
+  poke_(u, r, first) {
     if (!this.on || !u || !r) return false;
     const st = this.ust(u), now = this.t, n = this.combo(u.unitId, now), x = toWorldX(u.x), z = toWorldZ(u.z);
     if (r.kind === "poke" && (r.act === "hop" || r.act === "flee")) {               // Jump 동작(1.29초)에 맞춤: 웅크림 꼭대기 0.19 · 이륙 0.26 · 착지 0.74(엉덩이 높이를 잰 값)
@@ -599,10 +607,11 @@ export class Juice {
     if (active && (dy > 0 || Math.abs(a) > 0.004)) this.shadows?.kickShadow?.();     // 건물이 떨어지거나 찌그러지는 동안(≤ 0.7초)은 그림자 지도도 매 프레임 — 늦으면 지붕에 제 그림자 얼룩이 짐
     if (!active) { this.restoreBld(st); this.blds.delete(st.id); }
   }
-  restoreBld(st) { const v = st.v; if (!v?.holder || v.home) return; v.holder.scale.set(1, 1, 1); v.holder.position.y = st.baseY; }
+  restoreBld(st) { const v = st.v; if (!v?.holder) return; v.holder.scale.set(1, 1, 1); if (v.home) v.home.pos.y = st.baseY; else v.holder.position.y = st.baseY; }   // ↔ 옮기기 미리보기 중(v.home)이면 돌아갈 자리의 높이만 바로잡음(떨어지는 도중에 들면 0.35 m 뜬 채 남던 것 · 찌그러진 채 남던 것)
 
   // ---------------------------------------------------------------- 카메라(그리기 바로 앞뒤)
-  preRender() {
+  preRender() { try { this.preRender_(); } catch (e) { this.punch = this.shake = null; this.oops(e); } }
+  preRender_() {
     const c = this.camera, now = this.t;
     if (this.punch) {
       const t = now - this.punch.t0, f = t < 60 ? JU_EASE.outQuad(t / 60) : 1 - JU_EASE.outBack((t - 60) / 250);

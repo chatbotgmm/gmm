@@ -84,7 +84,7 @@ export class BuildingViews {
   /** 비계: 주스가 켜져 있으면 나타날 때 250 ms에 옅게 → 진하게, 다 지으면 200 ms 동안 1.08배로 커지며 사라짐. 끄기면 예전처럼 바로 */
   scaffoldFade(v, p, dt) {
     const s = v.scaffold, m = s.material;
-    if (!this.juice) { s.visible = p < 1; return; }
+    if (!this.juice) { s.visible = p < 1; if (m.opacity !== 0.55) { m.opacity = 0.55; s.scale.setScalar(1); } return; }   // 나타나는 중에 효과를 끄면 옅은 채 남지 않게
     if (p < 1) { s.visible = true; v.scafOut = 0; v.scafIn = Math.min(0.25, (v.scafIn ?? 0) + dt); m.opacity = 0.55 * v.scafIn / 0.25; s.scale.setScalar(1); return; }
     if (!s.visible) return;
     v.scafOut = (v.scafOut || 0) + dt; const f = Math.min(1, v.scafOut / 0.2);
