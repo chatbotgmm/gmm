@@ -15,7 +15,7 @@ const FILE_DB = { metalPot2: -8, metalPot3: -8, metalLatch: -8 };
 const FILE_EQ = { metalPot1: 1.6, metalPot2: -1.6, metalPot3: -12.2, metalClick: 12.2, handleCoins: -6, handleCoins2: 6, cloth1: -3.2, cloth2: 0.6, cloth3: 2.6,
   footstep00: -0.4, footstep01: -2.1, footstep02: 3.9, footstep03: -1.4 };
 export const juFileGain = f => 10 ** ((-(FILE_DB[f] ?? -6) + (FILE_EQ[f] ?? 0)) / 20);
-// 소리마다 최소 간격(초). 발소리는 0.35초 · 불꽃 펑은 0.6초. 우선순위 1(배경 일)은 배속을 곱함(⏩×3에서 일 소리가 2~3배로 늘지 않게)
+// 소리마다 최소 간격(초). 발소리는 0.35초 · 불꽃 펑은 0.6초. 우선순위 1(배경 일)은 배속을 곱함 — 간격이 0.08초라 ⏩×3에서 줄어드는 몫은 작음(바쁜 섬 10분 두 번씩 잼: 찍기·캐기 분당 수가 ×1의 2.3~2.8배 → 1.9~2.7배)
 const GAP = { step: 0.35, chop: 0.08, mine: 0.08, hammer: 0.08, paint: 0.09, coins: 0.15, click: 0.04, fwPop: 0.6, no: 0.25,
   thud: 0.05, pop: 0.04, whoop: 0.06, plink: 0.025, twinkle: 0.08, bonk: 0.08, crumble: 0.15, whoosh: 0.08, tick: 0.03 };
 const JU_SFX_RANGE = { step: 7, fwPop: 60 }, JU_SFX_VOL = { step: 0.64 };   // 발소리: 화면 중심 7 m 안만, 크기 .22 → .14 · 불꽃 펑은 부두가 멀어도 60 m까지
