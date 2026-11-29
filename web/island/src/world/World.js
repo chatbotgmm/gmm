@@ -1801,7 +1801,7 @@ export class World {
     if (free && !meet.includes(u) && !this.meetAtDoor(u, say, 10)) emote(u, say, 6);
     this.emit("greet", { u, item, say, meet }); return { u, item, say, meet };
   }
-  /** ☀ 아침 모임(world/morningMeet.js): 첫 인사의 따로 난수(rnd)를 이어 써서 한가한 갈매미 많아야 8마리를 은행 문 앞 반원에 세움(MEET_SECS초 쉬며 차례로 말풍선).
+  /** ☀ 아침 모임(world/morningMeet.js): 첫 인사의 따로 난수(rnd)를 이어 써서 한가한 갈매미 많아야 8마리를 은행 문 앞 반원에 세움(i번째는 meetStay(i)초 쉬며 차례로 말풍선).
    *  둘이 안 되면(한가한 갈매미가 없음) 모이지 않음 → 빈 배열. 사이 점수 없음 · 마을 난수 안 씀. 돌려주는 값: 모인 갈매미들 */
   morningMeet(greeter, say, rnd) {
     const pool = [...this.units].sort((a, b) => a.unitId.localeCompare(b.unitId)), who = MM.meetPick(pool, greeter, rnd);
@@ -1811,7 +1811,7 @@ export class World {
       && (who.includes(greeter) || Math.floor(greeter.x) !== x || Math.floor(greeter.z) !== z));   // 문 앞에 먼저 선 바쁜 인사꾼 자리는 비킴
     const go = who.map((u, i) => [u, spots[i]]).filter(([u, at]) => at && u.state !== UnitState.Held); if (go.length < 2) return [];   // 둘이 안 서면 아무도 옮기지 않음
     const here = go.map(([u, at], i) => {
-      setIdle(u, null, this, MM.MEET_SECS - i); u.x = at[0] + 0.5; u.z = at[1] + 0.5; u.y = this.standHeight(u.x, u.z);
+      setIdle(u, null, this, MM.meetStay(i)); u.x = at[0] + 0.5; u.z = at[1] + 0.5; u.y = this.standHeight(u.x, u.z);
       u.heading = Math.atan2(door.x + 0.5 - u.x, door.z + 0.5 - u.z); return u;
     });
     if (here[0] === greeter) emote(greeter, say, 8);

@@ -55,19 +55,20 @@ test("말 차례표: 한 마리씩 3.5초 사이, 끝날 때 흩어지는 말, �
   assert.deepEqual(MM.meetPlan(1, 9, seededRandom(1)), [], "혼자면 말 차례 없음");
 });
 
-test("첫 인사 모임: 같은 날 한 번, 8마리까지 은행 문 앞, 90초 서 있다 흩어짐, 마을 난수와 사이 점수는 그대로", () => {
+test("첫 인사 모임: 같은 날 한 번, 8마리까지 은행 문 앞, 26~40초 서 있다 흩어짐, 마을 난수와 사이 점수는 그대로", () => {
   const w = town(), seen = []; w.on("greet", e => seen.push(e)); w.hour = 9;
   const rnd0 = JSON.stringify([w.rnd(), w.sparkRnd()]), v = town(); v.hour = 9; const bond0 = bondsOf(v);
   const g = v.greetToday("2026-11-28"); assert.equal(JSON.stringify([v.rnd(), v.sparkRnd()]), rnd0, "마을·반짝이 난수를 쓰지 않음");
   assert.equal(bondsOf(v), bond0, "사이 점수·정 없음");
   assert.ok(g.meet.length >= 2 && g.meet.length <= MM.MEET_MAX, `모인 수 ${g.meet.length}`); assert.equal(g.meet[0], g.u, "인사꾼이 맨 앞");
   const door = v.bankB().door;
-  for (const u of g.meet) { const d = Math.hypot(u.x - 0.5 - door.x, u.z - 0.5 - door.z); assert.ok(d >= 0.9 && d <= 4.6, `${u.name} ${d}`); assert.equal(u.state, UnitState.Idle); assert.ok(u.timer > 80); }
+  for (const u of g.meet) { const d = Math.hypot(u.x - 0.5 - door.x, u.z - 0.5 - door.z); assert.ok(d >= 0.9 && d <= 4.6, `${u.name} ${d}`); assert.equal(u.state, UnitState.Idle); assert.ok(u.timer >= MM.meetStay(MM.MEET_MAX - 1) && u.timer <= MM.MEET_SECS); }
+  assert.deepEqual(g.meet.map(u => u.timer), g.meet.map((u, i) => MM.meetStay(i)), "먼저 선 차례로 오래");
   assert.equal(new Set(g.meet.map(u => `${Math.floor(u.x)},${Math.floor(u.z)}`)).size, g.meet.length, "한 칸에 하나");
   assert.equal(v.greetToday("2026-11-28"), null, "하루 한 번");
   // 같은 날·같은 섬이면 같은 모임(따로 난수)
   const x = town(); x.hour = 9; assert.deepEqual(x.greetToday("2026-11-28").meet.map(u => u.unitId), g.meet.map(u => u.unitId));
-  // 말풍선이 차례로 뜨고 90초 뒤 모임이 끝남
+  // 말풍선이 차례로 뜨고 MEET_SECS초 뒤 모임이 끝남
   let said = 0; const t0 = v.meet.t; assert.equal(t0, MM.MEET_SECS);
   for (const u of g.meet) { u.emoteT = 0; u.emoteText = ""; }
   for (let t = 0; t < 20; t += 0.5) { v.stepMeet(0.5); said += g.meet.filter(u => u.emoteT > 2.5).length ? 1 : 0; }
@@ -78,12 +79,12 @@ test("첫 인사 모임: 같은 날 한 번, 8마리까지 은행 문 앞, 90초
   void seen; void w;
 });
 
-test("모임 갈매미는 실제로 90초쯤 서 있다가 다시 움직임(update)", () => {
+test("모임 갈매미는 실제로 26초쯤은 서 있다가 다시 움직임(update), 일 시간을 오래 붙잡지 않음", () => {
   const w = town(); w.hour = 9; const g = w.greetToday("2026-11-28"), at = g.meet.map(u => [u.x, u.z]);
-  for (let t = 0; t < 60; t += 0.5) w.update(0.5);
+  for (let t = 0; t < 24; t += 0.5) w.update(0.5);
   const still = g.meet.filter((u, i) => Math.hypot(u.x - at[i][0], u.z - at[i][1]) < 0.01).length;
-  assert.ok(still >= g.meet.length - 1, `60초에 제자리 ${still}/${g.meet.length}`);
-  for (let t = 0; t < 60; t += 0.5) w.update(0.5);
+  assert.ok(still >= g.meet.length - 1, `24초에 제자리 ${still}/${g.meet.length}`);
+  for (let t = 0; t < 20; t += 0.5) w.update(0.5);
   assert.equal(w.meet, null); assert.ok(g.meet.some((u, i) => Math.hypot(u.x - at[i][0], u.z - at[i][1]) > 0.01 || u.state !== UnitState.Idle), "끝나면 흩어짐");
 });
 
