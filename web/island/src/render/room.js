@@ -16,6 +16,7 @@ import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { formOf } from "../world/evolve.js";
 import { roomLight, ROOM_DARK_WHY } from "./roomLight.js";
 import { objTurnSvg } from "../ui/rotIcons.js";
+import { RoomLife, bubbleFits } from "./roomLife.js";
 
 // 마을 가방 가구가 어디서 왔는지(가구 버튼 설명용): 도장 가게 · 계절 축제 · 수족관 기념 선물 · 낚시
 const roomFurniSource = itemId => { const it = ITEMS.find(i => i.id === itemId); if (!it) return "마을 가방의 가구";
@@ -82,6 +83,7 @@ export class RoomView {
     const sun = this.sun = new THREE.DirectionalLight(0xfff0d8, 1.6); sun.position.set(4, 7, 6); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
     Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 0.5, far: 30 }); sun.shadow.bias = -0.0008; s.add(sun);
     this.root = new THREE.Group(); s.add(this.root); this.gulls = new Map(); this.chars = null;   // chars: 갈매미 모델(main이 넣어 줌)
+    this.life = new RoomLife(); this.tmpV = new THREE.Vector3(); this.seen = new Set();    // 방 안 갈매미 생활(roomLife.js: 걷기·들르기·수다) · 말풍선 계산 그릇(매 프레임 새로 안 만듦)
     this.toon = new Toon(s, { snow: false });                                   // 방 안 가구엔 눈이 안 쌓임
     this.touch = document.getElementById("roomTouch"); this.ui = document.getElementById("room");
     this.bubbleBox = document.createElement("div"); this.bubbleBox.className = "roomBubbles"; this.bubbleBox.hidden = true; document.body.appendChild(this.bubbleBox); this.bubbles = new Map();
@@ -104,7 +106,7 @@ export class RoomView {
   /** 층 바꾸기(2층집·큰 집) */
   setLevel(i) { this.li = i; this.sel = null; this.ghost = null; this.build(); this.fit(); this.refreshUI(); this.status(`${this.L.name}`); }
   open(world, b) {
-    this.world = world; this.b = b; this.sel = null; this.ghost = null; this.isOpen = true; this.li = 0;
+    this.world = world; this.b = b; this.sel = null; this.ghost = null; this.isOpen = true; this.li = 0; this.life.clear();   // 방을 열 때 이미 안에 있던 갈매미는 하던 자리에서 시작
     this.pw = this.gl = null; F.room(b); this.build();                            // pw·gl: 전기·어둠(부드럽게 따라감) — 들어올 땐 바로 지금 값
     const it = this.L, span = Math.max(it.w, it.d);
     this.controls.target.set(0, 0.4, 0); this.camera.position.set(span * 0.55, span * 0.95, span * 1.15); this.fit(); this.controls.update();
@@ -122,13 +124,14 @@ export class RoomView {
   }
   close() {
     if (!this.isOpen) return; this.isOpen = false; this.onSound?.("doorOut"); this.touch.hidden = true; this.ui.hidden = true; this.bubbleBox.hidden = true; document.body.classList.remove("inroom");
-    this.root.clear(); this.waitEl.hidden = true; this.onExit?.();
+    this.root.clear(); this.waitEl.hidden = true; this.life.clear(); this.onExit?.();
   }
   status(t) { this.ui.querySelector(".rmsg").textContent = t; }
   // ---- 방 만들기
   cellCenter(x, z, sz) { const it = this.L; return new THREE.Vector3(x + sz.w / 2 - it.w / 2, 0, z + sz.d / 2 - it.d / 2); }
   build() {
     const it = this.L, r = this.root; r.clear(); this.items = []; this.gullT = 0; this.levelsNow = F.levels(this.b);   // 다시 그리면 갈매미도 다시 놓음
+    this.life.fit(this.levelsNow);                                                // 가구를 놓거나 옮기면 갈매미가 걷는 칸 지도도 바로 다시(층만 바꾸면 그대로)
     const WH = it.wallH || ROOM_WALL_H;
     const m = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 });
     const floor = new THREE.Mesh(new THREE.BoxGeometry(it.w, 0.1, it.d), m(FLOORS[it.floor]?.color ?? 0xc49a6c)); floor.position.y = -0.05; floor.receiveShadow = true; r.add(floor);
@@ -270,9 +273,8 @@ export class RoomView {
   // ---- 아래 판(가구·바닥·벽지)
   refreshUI() {
     const w = this.world, b = this.b, it = this.L, list = this.ui.querySelector(".rlist"), act = this.ui.querySelector(".racts"); list.innerHTML = ""; act.innerHTML = ""; list.classList.remove("empty");
-    const inside = w.units.filter(u => u.insideBuildingId === b.id);
     this.ui.querySelector(".rtitle").textContent = `🏠 ${BUILDINGS[b.defId].name} · ${residentsText(b, w.units)} · 🛋 아늑함 ${F.comfort(b)}`;   // 2층집: 주민 2/2 · 주인 · 같이 사는(homes.js)
-    this.ui.querySelector(".rwho").textContent = inside.length ? `지금 안에: ${inside.map(u => `${u.name}${u.useFurni ? `(${FURNITURE[u.useFurni.id].useLabel})` : ""}`).join(", ")}` : "";
+    this.ui.querySelector(".rwho").textContent = this.whoLine();
     for (const t of this.ui.querySelectorAll(".rtabs button[data-tab]")) t.classList.toggle("on", t.dataset.tab === this.tab);
     const lvBox = this.ui.querySelector(".rlevels"), ls = F.levels(b); lvBox.innerHTML = "";
     if (ls.length > 1) ls.forEach((L, i) => { const bt = rel("button", i === this.li ? "on" : "", L.name); bt.onclick = () => this.setLevel(i); lvBox.appendChild(bt); });
@@ -306,7 +308,7 @@ export class RoomView {
    *  (예전 버그: 없으면 root 없이 굳어 다시 보지 않아 방에 갈매미가 안 나왔음) */
   gullModel(u) {
     let v = this.gulls.get(u.unitId);
-    if (!v) { v = { root: null }; this.gulls.set(u.unitId, v); }
+    if (!v) { v = { root: null, id: u.unitId }; this.gulls.set(u.unitId, v); }
     if (v.root && v.form !== formOf(u)) { v.root.parent?.remove(v.root); v.blanket?.parent?.remove(v.blanket); v.root = null; }   // 변신했으면 새 모습으로
     if (!v.root) { const ch = this.chars?.get?.(formOf(u)); if (ch) { this.useModel(v, ch); v.form = formOf(u); } }
     return v;
@@ -314,65 +316,86 @@ export class RoomView {
   useModel(v, ch) {
     const root = SkeletonUtils.clone(ch.root), mixer = new THREE.AnimationMixer(root), acts = {};
     for (const [k, a] of Object.entries(ch.acts)) acts[k] = mixer.clipAction(a.getClip());
+    for (const k of ["Jump", "Attack"]) if (acts[k]) { acts[k].setLoop(THREE.LoopOnce, 1); acts[k].clampWhenFinished = true; }   // 깡충·파닥파닥은 한 번만(복제한 동작은 반복으로 돌아가 있음)
     root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
     v.root?.parent?.remove(v.root); v.blanket?.parent?.remove(v.blanket);              // 다음 syncGulls가 모델을 그 자리에 놓음(누운 몸 크기·날개·옷·이불도 그때 잼)
     Object.assign(v, { root, mixer, acts, cur: null, wear: null, wings: null, lying: null, blanket: null, blanketFor: null });
     this.gullT = 0;
   }
-  play(v, key, speed = 1) { if (!v.acts?.[key] || v.cur === key) return; v.acts[v.cur]?.fadeOut(0.25); v.acts[key].reset().fadeIn(0.25).play(); v.acts[key].timeScale = speed; v.cur = key; }
+  /** 동작 바꾸기(0.25초 섞음). 같은 동작이면 배속만 바꿈. seq가 바뀌면 같은 동작도 처음부터(깡충을 두 번) */
+  play(v, key, speed = 1, seq = 0) {
+    const a = v.acts?.[key]; if (!a) return;
+    if (v.cur === key && (v.seq ?? 0) === seq) { a.timeScale = speed; return; }
+    if (v.cur !== key) v.acts[v.cur]?.fadeOut(0.25);
+    a.reset().fadeIn(0.25).play(); a.timeScale = speed; v.cur = key; v.seq = seq;
+  }
+  /** 1초마다: 안에 있는 갈매미를 생활(roomLife.js)에 맞추고 모델을 이 층에 붙이거나 뗌. 위치·방향·동작은 update가 매 프레임 생활에서 가져옴.
+   *  침대 쓰는 갈매미(낮잠·아파서)만 여기서 눕힘(누운 몸 크기·이불) — 생활은 침대 옆까지 걸어온 뒤 mode "bed"로 넘김 */
   syncGulls() {
-    const w = this.world, b = this.b, levels = F.levels(b), inside = w.units.filter(u => u.insideBuildingId === b.id);
-    for (const [id, v] of this.gulls) if (!inside.some(u => u.unitId === id)) { v.root?.parent?.remove(v.root); v.blanket?.parent?.remove(v.blanket); }
-    let free = 0, waiting = 0;
+    const w = this.world, b = this.b, inside = w.units.filter(u => u.insideBuildingId === b.id), life = this.life;
+    life.sync(inside, F.levels(b), w.time || 0, this.li);
+    for (const [id, v] of this.gulls) if (!life.get(id)) { v.root?.parent?.remove(v.root); v.blanket?.parent?.remove(v.blanket); }   // 나갔음(입구까지 걸어가 사라진 뒤)
+    let waiting = 0;
     for (const u of inside) {
-      const v = this.gullModel(u), o = u.useFurni, li = o ? levels.findIndex(L => L.furniture.includes(o)) : 0;
-      if (!v.root) { if (li === this.li) waiting++; continue; }                       // 이 층에 있어야 할 갈매미의 모델이 아직 없음 → 「불러오는 중」
-      if (!this.isOpen) continue;
-      if (li !== this.li) { if (v.root.parent) v.root.parent.remove(v.root); v.blanket?.parent?.remove(v.blanket); continue; }
+      const v = this.gullModel(u), G = life.get(u.unitId), o = u.useFurni;
+      if (!v.root) { if (G?.li === this.li) waiting++; continue; }                  // 이 층에 있어야 할 갈매미의 모델이 아직 없음 → 「불러오는 중」(생활은 그동안에도 흘러감)
+      if (!this.isOpen || !G) continue;
+      if (G.li !== this.li) { if (v.root.parent) v.root.parent.remove(v.root); v.blanket?.parent?.remove(v.blanket); continue; }
       if (!v.root.parent) { this.root.add(v.root); this.toon.sweep(v.root); }
-      const r = v.root; r.rotation.set(0, 0, 0);
+      const r = v.root;
       v.wear ||= ["scarf", "coat"].map(k => [k, r.getObjectByName("wear_" + k)]).filter(([, m]) => m);   // 복제는 복제할 때의 보이기를 굳혀 둠 → 입은 옷(u.wear)대로 다시
       for (const [k, m] of v.wear) m.visible = u.wear?.neck === k || u.wear?.body === k;
-      v.asleep = !!(o && FURNITURE[o.id].use === "sleep");
+      v.asleep = G.mode === "bed" && !!o && FURNITURE[o.id]?.use === "sleep";
       if (v.blanket?.parent && !v.asleep) v.blanket.parent.remove(v.blanket);
-      if (o) {
-        const f = FURNITURE[o.id], sz = F.size(o.id, o.rot), c = this.cellCenter(o.x, o.z, sz), yaw = -o.rot * Math.PI / 2, use = f.use;
-        if (use === "sleep") {                                                     // 누워서 이불 덮고 자기: 갈매미마다 몸 크기를 재서 머리를 베개(머리 끝 z −0.8)에 맞추고 이불도 몸에 맞춤
-          this.play(v, "Idle", 0.35); v.wings ||= WING_BONES.map(n => v.root.getObjectByName(n)).filter(Boolean);
-          const m = v.lying ||= measureLying(v), len = m.zMax - m.zMin, fx = Math.sin(yaw), fz = Math.cos(yaw);
-          const top = Math.max(-0.8, PILLOW_END - SHOULDER * len), shift = top - m.zMin;   // 머리 끝 z −0.8. 몸이 짧으면(미니) 어깨가 베개 바로 앞에 오게(이불이 베개를 덮지 않게)
-          r.position.set(c.x + fx * shift, 0.52, c.z + fz * shift); r.rotation.set(-Math.PI / 2, yaw, 0, "YXZ");
-          const z0 = Math.max(PILLOW_END - 0.03, Math.min(top + SHOULDER * len, m.wingZ + shift - 0.1));   // 어깨(날개 뿌리 조금 앞)부터 덮음(몸이 긴 자이언트는 날개가 머리 쪽). 베개 위는 안 덮음(미니 머리가 가려짐)
-          const fit = { z0, zFeet: m.zMax + shift, peak: Math.max(0.04, m.yM - BLANKET_BASE + 0.03), halfW: m.xM, len };
-          const hz = top + 0.18 * len; v.head = new THREE.Vector3(c.x + fx * hz, Math.max(m.headY, m.yM) + 0.12, c.z + fz * hz);   // 말풍선 자리(머리 위)
-          if (!v.blanket || v.blanketFor !== o.id) { v.blanket?.parent?.remove(v.blanket); v.blanket = makeBlanket(f.colors?.[2] ?? 0x9fb7c9, fit); v.blanketFor = o.id; }
-          v.blanket.position.set(c.x, BLANKET_BASE, c.z); v.blanket.rotation.y = yaw; if (!v.blanket.parent) { this.root.add(v.blanket); this.toon.sweep(v.blanket); }
-        }   // 머리가 베개(침대 뒤쪽 −z) 쪽, 천천히 숨쉬기          // 침대에 누워 새근새근(천천히 숨쉬기)
-        else if (use === "sit") { r.position.set(c.x, f.id === "sofa" ? 0.36 : 0.42, c.z); r.rotation.y = yaw; this.play(v, "Sit"); }
-        else { const fx = Math.sin(yaw), fz = Math.cos(yaw); r.position.set(c.x + fx * 0.75, 0, c.z + fz * 0.75); r.rotation.y = yaw + Math.PI; this.play(v, "Idle", 0.8); }   // 책장 앞에 서서 읽기
-      } else {                                                                     // 쓸 가구가 없으면 빈자리에 서 있음
-        const L = levels[0], spots = []; for (let z = 0; z < L.d; z++) for (let x = 0; x < L.w; x++) if (F.fits(L, "chair", x, z, 0)) spots.push([x, z]);
-        const s = spots[(free++ * 7 + 3) % Math.max(1, spots.length)] || [1, 1], c = this.cellCenter(s[0], s[1], { w: 1, d: 1 });
-        r.position.set(c.x, 0, c.z); r.rotation.y = Math.PI * 0.25; this.play(v, "Idle");
-      }
+      if (!v.asleep) continue;
+      const f = FURNITURE[o.id], sz = F.size(o.id, o.rot), c = this.cellCenter(o.x, o.z, sz), yaw = -o.rot * Math.PI / 2;
+      // 누워서 이불 덮고 자기: 갈매미마다 몸 크기를 재서 머리를 베개(머리 끝 z −0.8)에 맞추고 이불도 몸에 맞춤
+      this.play(v, "Idle", 0.35); v.wings ||= WING_BONES.map(n => v.root.getObjectByName(n)).filter(Boolean);
+      const m = v.lying ||= measureLying(v), len = m.zMax - m.zMin, fx = Math.sin(yaw), fz = Math.cos(yaw);
+      const top = Math.max(-0.8, PILLOW_END - SHOULDER * len), shift = top - m.zMin;   // 머리 끝 z −0.8. 몸이 짧으면(미니) 어깨가 베개 바로 앞에 오게(이불이 베개를 덮지 않게)
+      r.position.set(c.x + fx * shift, 0.52, c.z + fz * shift); r.rotation.set(-Math.PI / 2, yaw, 0, "YXZ");
+      const z0 = Math.max(PILLOW_END - 0.03, Math.min(top + SHOULDER * len, m.wingZ + shift - 0.1));   // 어깨(날개 뿌리 조금 앞)부터 덮음(몸이 긴 자이언트는 날개가 머리 쪽). 베개 위는 안 덮음(미니 머리가 가려짐)
+      const fit = { z0, zFeet: m.zMax + shift, peak: Math.max(0.04, m.yM - BLANKET_BASE + 0.03), halfW: m.xM, len };
+      const hz = top + 0.18 * len; v.head = new THREE.Vector3(c.x + fx * hz, Math.max(m.headY, m.yM) + 0.12, c.z + fz * hz);   // 말풍선 자리(머리 위)
+      if (!v.blanket || v.blanketFor !== o.id) { v.blanket?.parent?.remove(v.blanket); v.blanket = makeBlanket(f.colors?.[2] ?? 0x9fb7c9, fit); v.blanketFor = o.id; }
+      v.blanket.position.set(c.x, BLANKET_BASE, c.z); v.blanket.rotation.y = yaw; if (!v.blanket.parent) { this.root.add(v.blanket); this.toon.sweep(v.blanket); }
     }
-    this.waiting = waiting; this.waitEl.hidden = !(waiting && this.isOpen);
+    this.waiting = waiting; this.waitEl.hidden = !(waiting && this.isOpen); this.placeGulls();   // 막 붙인 모델도 이번 프레임에 제자리(원점에 한 번 보이지 않게)
   }
-  /** 방 안 갈매미 말풍선: 이 방에 보이는 갈매미의 말(u.emoteText)을 머리 위에. 누워 자면 머리(베개) 쪽 위 */
+  /** 매 프레임: 생활(roomLife.js)의 위치·방향·동작을 모델에 옮김(침대에 누운 갈매미는 syncGulls가 놓음). 새로 만드는 것 없음 */
+  placeGulls() {
+    const L = this.L, life = this.life;
+    for (const v of this.gulls.values()) {
+      const G = life.get(v.id), r = v.root; if (!G || !r?.parent || G.mode === "bed") continue;
+      r.position.set(G.x - L.w / 2, G.y, G.z - L.d / 2); r.rotation.set(0, G.yaw, 0);
+      if (v.blanket?.parent) v.blanket.parent.remove(v.blanket);                     // 침대에서 일어남
+      v.asleep = false; this.play(v, G.anim, G.animSpeed, G.onceT > 0 ? G.animSeq : 0);
+    }
+  }
+  /** 「지금 안에」 줄: 갈매미마다 지금 보이는 하기(생활의 자리 이름). 걷는 중엔 이름만 — 시뮬이 고른 가구 이름을 늘 붙이면 창가에 선 갈매미가 「책 읽기」로 나왔음 */
+  whoLine() {
+    const inside = this.world.units.filter(u => u.insideBuildingId === this.b.id);
+    return inside.length ? `지금 안에: ${inside.map(u => { const G = this.life.get(u.unitId); return G?.label ? `${u.name} ${G.icon} ${G.label}` : u.name; }).join(", ")}` : "";
+  }
+  /** 방 안 갈매미 말풍선: 이 방에 보이는 갈매미의 말(u.emoteText)을 머리 위에. 누워 자면 머리(베개) 쪽 위. 시뮬 말이 없으면 생활의 말(수다·혼잣말).
+   *  시뮬 말 중 책 읽기 말은 책장 앞에 있을 때만(bubbleFits). 나가는 중인 갈매미(시뮬에선 밖)는 생활의 말만 */
   drawBubbles() {
-    const W = innerWidth, H = innerHeight, seen = new Set(), p = new THREE.Vector3();
-    for (const [id, v] of this.gulls) {
-      const u = this.world.units.find(x => x.unitId === id), e = this.bubbleFor(id); seen.add(id);
-      const show = !!(v.root?.parent && u && u.insideBuildingId === this.b.id && u.emoteT > 0 && u.emoteText); e.hidden = !show; if (!show) { e.dataset.t = ""; continue; }
-      const lying = Math.abs(v.root.rotation.x) > 0.5; v.root.getWorldPosition(p);
-      if (lying && v.head) p.copy(v.head); else p.y += (v.root.rotation.x ? 0.9 : 1.05) + (v.cur === "Sit" ? 0 : 0.05);
+    const W = innerWidth, H = innerHeight, seen = this.seen, p = this.tmpV; seen.clear();
+    const units = this.world.units;
+    for (const v of this.gulls.values()) {
+      const id = v.id, e = this.bubbleFor(id), G = this.life.get(id); let u = null; for (let i = 0; i < units.length; i++) if (units[i].unitId === id) { u = units[i]; break; }
+      seen.add(id);
+      const here = !!u && u.insideBuildingId === this.b.id, sim = here && u.emoteT > 0 && u.emoteText && bubbleFits(u.emoteText, G) ? u.emoteText : "";
+      const text = sim || (G && G.sayT > 0 ? G.say : ""), show = !!(v.root?.parent && (here || G?.leaving) && text); e.hidden = !show; if (!show) { e.dataset.t = ""; continue; }
+      const lying = Math.abs(v.root.rotation.x) > 0.5, h = u?.height || 0.9; v.root.getWorldPosition(p);
+      if (lying && v.head) p.copy(v.head); else p.y += h + (v.cur === "Sit" ? 0.12 : 0.2);   // 머리 위(키는 모습마다: 미니는 낮게, 자이언트는 높게). 앉으면 몸이 내려앉음
       const dist = this.camera.position.distanceTo(p); p.project(this.camera); if (p.z > 1) { e.hidden = true; continue; }
-      if (e.dataset.t !== u.emoteText) {
-        e.dataset.t = u.emoteText; e.textContent = u.emoteText; const t = u.emoteText, think = t.startsWith("💭"), icon = [...t].length <= 2 || /^(…|zZ…|!\?)$/.test(t);
+      if (e.dataset.t !== text) {
+        e.dataset.t = text; e.textContent = text; const think = text.startsWith("💭"), icon = [...text].length <= 2 || /^(…|zZ…|!\?)$/.test(text);
         e.className = "emote" + (think ? " think" : icon ? " icon" : ""); void e.offsetWidth; e.classList.add("pop");
       }
       e.style.left = `${(p.x * 0.5 + 0.5) * W}px`; e.style.top = `${(-p.y * 0.5 + 0.5) * H}px`;
-      e.style.setProperty("--s", THREE.MathUtils.clamp(1.35 - dist / 25, 0.8, 1.2).toFixed(2)); e.style.opacity = Math.min(1, u.emoteT / 0.3).toFixed(2);
+      e.style.setProperty("--s", THREE.MathUtils.clamp(1.35 - dist / 25, 0.8, 1.2).toFixed(2)); e.style.opacity = Math.min(1, (sim ? u.emoteT : G.sayT) / 0.3).toFixed(2);
     }
     for (const [id, e] of this.bubbles) if (!seen.has(id)) e.hidden = true;
   }
@@ -394,12 +417,14 @@ export class RoomView {
   update(dt) {
     if (!this.isOpen) return; this.controls.update(); this.cutWalls();
     this.breath = (this.breath || 0) + dt;
+    const life = this.life; life.calm = this.calm; life.step(dt); if (life.dirty) { life.dirty = false; this.gullT = 0; }   // 침대에 닿은 갈매미는 바로 눕힘
+    this.placeGulls();
     for (const v of this.gulls.values()) { if (v.root?.parent) v.mixer?.update(dt); if (v.blanket?.parent) v.blanket.scale.y = 1 + 0.04 * Math.sin(this.breath * 1.6);   // 이불이 숨 쉬듯 오르내림
       for (const w of v.wings || []) w.scale.setScalar(v.asleep ? v.lying?.wingScale ?? 0.55 : 1); }          // 자는 동안 날개를 몸 쪽으로 접어 이불 밖으로 안 나오게(기본 갈매미: 날개 끝 x 0.43 → 0.34 m)
     this.drawBubbles(); this.relight(dt);
     if ((this.gullT = (this.gullT ?? 0) - dt) <= 0) { this.gullT = this.waiting ? 0.25 : 1; this.syncGulls(); }   // 모델을 기다리는 동안은 자주 확인(오면 0.25초 안에 그림)
     if (Math.abs(innerWidth / innerHeight - (this.lastAspect || 0)) > 0.01) this.fit();   // 화면을 돌리면 다시 맞춤
-    if (this.whoT === undefined || (this.whoT -= dt) <= 0) { this.whoT = 1; const inside = this.world.units.filter(u => u.insideBuildingId === this.b.id); this.ui.querySelector(".rwho").textContent = inside.length ? `지금 안에: ${inside.map(u => `${u.name}${u.useFurni ? `(${FURNITURE[u.useFurni.id].useLabel})` : ""}`).join(", ")}` : ""; }
+    if (this.whoT === undefined || (this.whoT -= dt) <= 0 || this.whoSeq !== life.labelSeq) { this.whoT = 1; this.whoSeq = life.labelSeq; const t = this.whoLine(), el = this.ui.querySelector(".rwho"); if (el.textContent !== t) el.textContent = t; }   // 보이는 하기가 바뀌면 바로(걷기 시작하면 이름만)
   }
 }
 const selCache = new Map();
