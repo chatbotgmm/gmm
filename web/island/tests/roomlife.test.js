@@ -214,3 +214,15 @@ test("수다: 상대는 수다가 끝날 때까지 그 자리에, 수다 말은 
   assert.equal(flagged, chats, "수다 말은 sayChat");
   assert.equal(walkedOff, 0, "상대가 먼저 걸어가 혼자 수다 떤 걸음 수");
 });
+
+test("방을 열 때 이미 쓰는 가구에 있던 갈매미: 멈춤이 끝나면 다른 곳으로(내려오자마자 같은 의자에 다시 앉지 않음)", () => {
+  let again = 0;
+  for (const kind of ["chair", "sofa", "bookshelf"]) for (let s = 0; s < 20; s++) {
+    const b = house("cottage", ["table", "chair", "sofa", "bookshelf", "plant"]), ls = F.levels(b), o = ls[0].furniture.find(x => x.id === kind);
+    const life = new RoomLife(), u = unit("u" + s, { useFurni: o }); life.sync([u], ls, 1000 + s, 0);
+    const G = life.get(u.unitId), mainId = life.maps[0].byObj.get(o).id; let pm = G.mode, next = null;
+    for (let i = 0; i < 40 * 30 && next == null; i++) { life.step(DT); if (G.mode === "stop" && pm !== "stop") next = G.spot?.id ?? G.act; pm = G.mode; }
+    if (next === mainId) again++;
+  }
+  assert.equal(again, 0, `바로 같은 자리로 돌아감 ${again}/60`);
+});

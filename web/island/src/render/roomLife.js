@@ -240,6 +240,7 @@ export class RoomLife {
     const m = this.maps[G.li], main = G.main && (m.byObj.get(G.main) || m.beds.get(G.main));
     if (G.role === "bed") { if (main) { this.setPos(G, main.px, main.pz); G.yaw = main.yaw; } G.spot = main || null; G.mode = "bed"; this.labelFor(G); return; }
     if (main && main.kind !== "bed" && !this.taken(G, main)) {
+      G.lastId = main.id;                                                         // 이번 멈춤이 끝나면 다른 곳부터(안 그러면 셋에 하나꼴로 의자에서 내려오자마자 같은 의자에 다시 올라앉았음)
       if (main.seat) { this.sitNow(G, main); } else { this.setPos(G, main.px, main.pz); G.yaw = main.yaw; G.spot = main; }
       return this.beginStop(G, main, true);
     }
