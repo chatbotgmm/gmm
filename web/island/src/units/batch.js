@@ -64,6 +64,7 @@ export function unitDone(u) {
  *  "more"면 unitBrain batchGo가 급한 일을 다 본 뒤 batch를 다시 붙이고 같은 일을 시작함 → 급한 일이 먼저 시작되면 몫은 그대로 없어짐(끊긴 몫은 이어 가지 않음).
  *  why: "units" 일 수를 채움 · "full" 모을 양을 채움 · "tired" 피곤함(기력 M.TIRED 아래) · "stock" 마을 창고가 참(특기 아닌 갈매미) */
 export function step(u, world) {
+  u.carry = null;                                                                 // 팔러 가던 길이 done 없이 끊겼으면(길 막힘·포기) 등짐도 내림: 나중에 밥 사러 시장에 갈 때 옛 짐이 보이지 않게
   const b = u.batch; if (!b) return null;
   u.batch = null; if (!b.ready) return null;
   b.ready = false;

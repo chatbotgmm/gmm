@@ -136,6 +136,14 @@ test("다 모으면 바로 가져감: 시장이 있으면 마지막 나무 다�
   assert.equal(u.carry, null); assert.equal(BT.packOf(u), null);
 });
 
+test("팔러 가던 길이 끊기면(도착 없이 멈춤) 등짐을 내려놓음: 다음에 밥 사러 시장에 갈 때 옛 짐이 보이지 않게", () => {
+  const u = { job: "lumberjack", inv: { ...E.newBag(), wood: 9 }, needs: { energy: 100 }, state: "GoMarket", shop: { kind: "sell" }, carry: { kind: "chop", n: 9 } };
+  assert.deepEqual(BT.packOf(u), { kind: "chop", n: 9 }, "가는 길에는 짐");
+  u.state = "Idle"; BT.step(u, { res: {} });                                    // 길을 포기하고 서서 다음 일을 고름(chooseNext 맨 처음)
+  u.state = "GoMarket"; u.shop = { kind: "food" };
+  assert.equal(BT.packOf(u), null);
+});
+
 test("가져갈 곳(예전 규칙과 같은 조건): 원자재 한 짐은 시장, 농부·어부의 남는 음식은 저장고, 아니면 없음", () => {
   const w = { economy: true, granary: 0, granaryB: () => ({}), granaryCanBuy: () => true };
   const u = { job: "lumberjack", inv: { ...E.newBag(), wood: E.CARRY }, needs: { energy: 100 } };
