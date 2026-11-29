@@ -32,7 +32,7 @@ test("node에서 만들어도(문서·창 없음) 미리 받기를 시작하지 
 
 test("부르는 곳: 단추 소리·발소리·불꽃·완공·선물·항구·실패 소리", () => {
   assert.match(SRC, /click: \["bookPlace3"\]/, "단추: 앞이 바로 나는 bookPlace3(bookFlip1은 0.58초 늦음)");
-  assert.match(SRC, /JU_SFX_RANGE = \{ step: 7/); assert.match(SRC, /GAP = \{ step: 0\.35/);
+  assert.match(SRC, /JU_SFX_RANGE = \{ step: 5,/); assert.match(SRC, /GAP = \{ step: 0\.5,/);
   assert.match(SRC, /if \(k < 0\.02\) return;\s*\n\s*if \(!this\.ok\(name, P\)\) return;/, "멀어서 안 나는 소리는 최소 간격을 차지하지 않음");
   assert.ok(!/removeEventListener\("pointerdown"/.test(SRC), "손길 리스너를 지우지 않음(멈춘 소리를 다시 깨움)");
   assert.match(SRC, /visibilitychange/);
