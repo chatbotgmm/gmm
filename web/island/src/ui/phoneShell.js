@@ -81,7 +81,8 @@ export class PhoneShell {
     const now = performance.now();
     if (force || now - this.wpAt > 60000) { this.wpAt = now; this.drawWall(); }
     if (h.app == null) { const html = widgetHtml(widgetOf(w, h.goal, { isHouse: b => !!BUILDINGS[b.defId]?.house, isDone: b => (w.isDone ? w.isDone(b) : true) }));
-      if (html !== this.widgetNow) { this.widgetNow = html; this.el.widget.innerHTML = html; } }
+      if (html !== this.widgetNow) { this.widgetNow = html; this.el.widget.innerHTML = html; }
+      setData(this.card, "fit", this.sbody.scrollHeight <= this.sbody.clientHeight + 1 ? "1" : null); }   // 홈이 다 보이면 빈 곳 끌기를 브라우저 스크롤이 가져가지 않게(CSS touch-action)
     this.drawBar();
   }
   drawWall() {
