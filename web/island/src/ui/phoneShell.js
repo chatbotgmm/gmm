@@ -74,7 +74,7 @@ export class PhoneShell {
     const dot = key !== this.bellSeen && (h.noteLog?.length || 0) > 0; if (this.el.dot.hidden === dot) this.el.dot.hidden = !dot;
     this.el.bell.setAttribute("aria-label", dot ? "지난 알림, 새 알림 있음" : "지난 알림");
     put(this.el.time, phoneClock(h.timeLabel?.()));
-    put(this.el.wx, `${weatherShort(h.weatherLabel?.())} ${tempChipOf(w.air, "portrait").text}`.trim());
+    put(this.el.wx, `${weatherShort(h.weatherLabel?.(), !!w.isNight)} ${tempChipOf(w.air, "portrait").text}`.trim());
     const eco = !!w.economy, tone = eco && w.vaultState ? w.vaultState() : null;
     put(this.el.vault, eco ? `🏦 ${fmtNum(w.bank?.vault ?? 0)}` : `🪙 ${fmtNum(w.res?.coins ?? 0)}`); setData(this.el.vault, "tone", tone === "ok" ? null : tone);
     this.el.vault.setAttribute("aria-label", `내 금고 ${fmtNum(eco ? w.bank?.vault ?? 0 : w.res?.coins ?? 0)}${tone === "empty" ? ", 바닥" : tone === "low" ? ", 얼마 안 남음" : ""}, 누르면 은행`);

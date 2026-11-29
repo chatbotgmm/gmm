@@ -1090,7 +1090,7 @@
   #phone .pwall { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
   #phone .card[data-screen="app"] .pwall { display: none; }
   #phone .porb { position: absolute; left: 56%; top: 54%; width: 34%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #fff7dc 0 38%, rgba(255,228,160,.55) 58%, rgba(255,228,160,0) 70%); }
-  #phone .card[data-tod="night"] .porb { left: 64%; top: 18%; width: 16%; background: radial-gradient(circle at 42% 42%, #f6f2e2 0 52%, rgba(246,242,226,.25) 60%, rgba(246,242,226,0) 70%); }
+  #phone .card[data-tod="night"] .porb { left: 66%; top: 50%; width: 16%; background: radial-gradient(circle at 42% 42%, #f6f2e2 0 52%, rgba(246,242,226,.25) 60%, rgba(246,242,226,0) 70%); }
   #phone .card[data-tod="dusk"] .porb { top: 64%; }
   #phone .pstars { position: absolute; left: 0; top: 0; width: 2px; height: 2px; border-radius: 50%; background: transparent; }
   #phone .card[data-tod="night"] .pstars { background: #fff; box-shadow: 40px 90px #fff, 120px 150px rgba(255,255,255,.7), 210px 70px #fff, 300px 130px rgba(255,255,255,.8), 330px 40px #fff, 80px 230px rgba(255,255,255,.6), 260px 260px #fff, 170px 320px rgba(255,255,255,.7), 350px 300px rgba(255,255,255,.6), 30px 380px #fff; }
@@ -1100,7 +1100,6 @@
   #phone .pgrab { position: absolute; z-index: 2; top: calc(5*var(--u)); left: 50%; width: calc(36*var(--u)); height: calc(5*var(--u)); margin-left: calc(-18*var(--u)); border-radius: var(--r-pill); background: var(--st-ink); opacity: .3; pointer-events: none; }
   #phone .phomebar { flex: none; width: 100%; min-height: var(--hit-sm); padding: 0; border-radius: 0; background: none; box-shadow: none; }
   #phone .phomebar::before { content: ""; display: block; width: calc(134*var(--u)); max-width: 40%; height: calc(5*var(--u)); margin: auto; border-radius: var(--r-pill); background: var(--st-ink); opacity: .55; }
-  #phone > .card[data-screen="home"] .phomebar::before { background: #1f2328; }
   :where(html[data-form="landscape"]) #phone .phomebar { display: none; }
   /* 상태 막대: 시각 · 날씨 · 금고 알약 · 🔔(배터리·신호 막대는 게임 값이 아니라 넣지 않음) */
   #phone .pstat { flex: none; display: flex; align-items: center; gap: var(--s-1); min-height: max(44px, calc(44*var(--u))); padding: calc(4*var(--u)) var(--s-2) 0 calc(20*var(--u)); box-sizing: border-box;
@@ -1171,7 +1170,7 @@
   :where(html[data-form="landscape"]) #phone .phgrid { grid-template-columns: repeat(5, minmax(0, 1fr)); padding: var(--s-2) 0; gap: var(--s-1) 0; }
   :where(html[data-form="landscape"]) #phone .apps button { gap: calc(2*var(--u)); }
   :where(html[data-form="landscape"]) #phone .pwidget { gap: calc(2*var(--u)); padding: var(--s-2) var(--s-3); } :where(html[data-form="landscape"]) #phone .pw-big { font-size: var(--fs-title); }
-  :where(html[data-form="landscape"]) #phone :is(.pw-day, .pw-bar) { display: none; }
+  :where(html[data-form="landscape"]) #phone :is(.pw-day, .pw-bar, .pgulls) { display: none; }
   :where(html[data-form="landscape"]) #phone .dock { padding: calc(4*var(--u)) var(--s-1); border-radius: calc(22*var(--u)); }
   /* ---- 앱 화면: 크림 바탕 위 내용. 아직 다시 그리지 않은 앱도 이 틀 안에서 그대로 */
   #phone .card[data-screen="app"] .sbody { padding-top: var(--s-1); }
@@ -1221,6 +1220,10 @@
   #phone .card[data-sub] #pageSettings :is(.stabs, .stabs-h, #edBox) { display: none; }
   #pageSettings .spanel { padding: var(--s-3) var(--s-4) var(--s-4); background: #fff; border-radius: calc(16*var(--u)); box-shadow: var(--e-1); }
   #pageSettings .spanel > h4:first-child { margin-top: 0; }
+  /* 설정의 고르기 칸(.seg)을 나눔 단추 모양으로: 회색 칸 안 흰 알약(지금 값은 ✓와 흰 알약 둘 다로) */
+  #phone #pageSettings .seg { gap: var(--s-1); padding: var(--s-1); border-radius: calc(14*var(--u)); background: var(--c-surface-2); }
+  #phone #pageSettings .seg button { min-height: var(--hit-sm); border-radius: calc(10*var(--u)); background: transparent; box-shadow: none; }
+  #phone #pageSettings .seg button.on { background: #fff; box-shadow: var(--e-1); font-weight: 700; }
   /* ---- 💾 저장: 무리 목록 */
   #pageFiles #save, #pageFiles #load, #pageFiles #reset { box-shadow: none; }
   /* ---- ❓ 도움말: 주제 카드(두 칸) → 누르면 그 자리에서 펼쳐 한 줄을 다 씀 */
