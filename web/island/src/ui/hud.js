@@ -23,7 +23,7 @@ import { CoachMarks } from "./coach.js";
 import { josa } from "../util.js";
 import { moreBox, vaultChipOf, townChipOf, tempChipOf, hungerCall, HUNGER_CHIP } from "./hudParts.js";
 import { makeSpendSum, chipSpendText, countAt, VF_SUM_MS, VF_COUNT_MS, VF_FLASH_MS } from "./vaultFx.js";
-import { bankAppHtml, printAsk, printPick } from "./monView.js";
+import { BankPhone } from "./bankPhone.js";
 import { VIEW, setAdv } from "./viewPrefs.js";
 import { appsVisible } from "./appUnlock.js";
 import { planInfo, bridgeInfo, planHtml, cardMeta } from "./buildView.js";
@@ -253,7 +253,7 @@ export class Hud {
     document.getElementById("chipRank").onclick = () => { this.openPhone(); this.openApp("town"); };
     this.chipVault.onclick = () => { this.bankTab = "vault"; this.openPhone(); this.openApp("bank"); };       // 금고 → 🏦 은행(금고 탭)
     this.chipTown.onclick = () => { this.bankTab = "vault"; this.moreOpen.set("bank.town", true); this.openPhone(); this.openApp("bank"); };
-    this.bankTab = "vault"; this.printStep = 100; document.getElementById("bankBody").addEventListener("click", e => this.bankClick(e));   // 은행 앱 탭(🏦 금고 | 🏛 중앙은행) · 중앙은행 단추(칸을 다시 그려도 그대로)   // 마을 돈 → 은행 앱의 「마을에 도는 돈」 접기를 펼친 채로(2단계가 열쇠 bank.town을 씀)
+    this.bankTab = "vault"; this.printStep = 100; this.bankUI = new BankPhone(this); document.getElementById("bankBody").addEventListener("click", e => this.bankClick(e));   // 은행 앱 탭(🏦 금고 | 🏛 중앙은행) · 중앙은행 단추(칸을 다시 그려도 그대로)   // 마을 돈 → 은행 앱의 「마을에 도는 돈」 접기를 펼친 채로(2단계가 열쇠 bank.town을 씀)
     // 자세히 보기 접기(details.more): 펼침을 이번 실행 동안 기억(저장 안 함) → 앱이 5Hz로 다시 그려도 펼친 채. toggle은 거품이 안 올라와서 잡는 단계(capture)에서 들음
     this.moreOpen = new Map();
     { const hx = document.querySelector("#houseCard .hcx"); hx.addEventListener("click", e => this.bldCardClick(e));   // 건물 카드 안 단추(칸을 다시 그려도 그대로)
@@ -483,19 +483,14 @@ export class Hud {
     }
   }
   /** 은행 앱 단추: 탭 · 🏛 중앙은행(찍을 양 고르기 · 🖨 찍어내기(확인창) · 금리 · 매입 예산 자동/직접·단계 · 🎁 축하) */
-  async bankClick(e) {
-    const t = e.target.closest?.("[data-banktab],[data-mon]"), w = this.world; if (!t || t.disabled) return;
+  bankClick(e) {
+    if (this.bankUI.click(e)) return;                                               // 칸 · 🖨 찍기 판 열기 · 은행 앞 보러 가기(ui/bankPhone.js)
+    const t = e.target.closest?.("[data-mon]"), w = this.world; if (!t || t.disabled) return;
     const redraw = () => { this.bankHtmlNow = null; this.refreshApp(); };
-    if (t.dataset.banktab) { this.bankTab = VIEW.adv ? t.dataset.banktab : "vault"; redraw(); return; }
     const mi = w.monInfo?.(); if (!mi) return; const act = t.dataset.mon, v = +t.dataset.v;
     if (act === "pstep") this.printStep = v;
-    else if (act === "print") {
-      const n = printPick(v, mi.printLeft); if (!n) return;
-      const ask = printAsk(n, mi, { easy: !VIEW.adv }); if (!(await this.confirm({ title: ask.title, body: ask.body, ok: ask.ok }))) return;
-      const got = w.print(n);                                                       // 금고 칩 +n은 main.js의 monPrint가 띄움
-      this.status(got ? (VIEW.adv ? `🖨 새 돈 🪙${got}을 찍어 금고에 넣었어요 · 오늘 더 🪙${w.printLeft()}` : `🖨 동전 🪙${got}을 찍어 금고에 넣었어요`) : "🖨 오늘은 더 찍을 수 없어요", { kind: got ? "good" : "warn" });
-    }
-    else if (act === "rate") { if (w.setRate(v) && v !== mi.rate) this.status(`🏦 금리 ${mi.rate}% → ${v}% · 마을의 다음 날부터 저금과 이자에 들어가요`, { kind: "info" }); }
+    else if (act === "print") { this.bankUI.openSheet(v || null); return; }        // 🏛 중앙은행 칸의 찍기 단추도 같은 아래 판으로(확인창 대신)
+    else if (act === "rate") { if (w.setRate(v) && v !== mi.rate) this.status(`🏦 금리 ${mi.rate}% → ${v}%. 마을의 다음 날부터 저금과 이자에 들어가요`, { kind: "info" }); }
     else if (act === "auto") w.setAuto(v === 1);
     else if (act === "issue") w.setIssue(v);
     else if (act === "gift") { const sum = w.giftAll(); this.status(sum ? `🎁 금고에서 모두에게 🪙${Math.round(sum / Math.max(1, w.units.length))}씩 나눠 줬어요` : "🎁 금고가 모자라거나 오늘은 이미 나눠 줬어요", { kind: sum ? "good" : "warn" }); }
@@ -573,12 +568,12 @@ export class Hud {
   }
   // ---- 갈매폰
   openPhone() { this.phone.hidden = false; this.openApp(null); this.sfx?.play("phoneOpen", { vol: 0.5 }); }
-  closePhone() { if (!this.phone.hidden) this.sfx?.play("phoneClose", { vol: 0.5 }); this.phone.hidden = true; this.app = null; this.appFrom = null; this.shell?.onClose(); }
+  closePhone() { if (!this.phone.hidden) this.sfx?.play("phoneClose", { vol: 0.5 }); this.bankUI?.leave(); this.phone.hidden = true; this.app = null; this.appFrom = null; this.shell?.onClose(); }
   /** ☰ 메뉴(같은 시트를 씀) */
   openMenu() { if (this.phone.hidden) { this.phone.hidden = false; this.sfx?.play("phoneOpen", { vol: 0.5 }); } this.openApp("menu"); this.drawQuick(); }
   /** ‹ 뒤로 · Esc 한 단계: 앱 → (메뉴·소식지에서 왔으면 그곳, 아니면 홈) → 닫기 */
   phoneBackStep() {
-    if (this.shell?.back()) return;                                                 // 설정 갈래 쪽 → 설정 목록
+    if (this.shell?.back() || this.bankUI?.back()) return;                          // 설정 갈래 쪽 → 설정 목록 · 🖨 찍기 판 → 닫기
     if (this.app === "gulls" && this.gullSel != null) { this.gullSel = null; this.showGullPage(); return; }   // 갈매미 상세 → 목록
     if (this.app == null || this.app === "menu") this.closePhone();
     else this.openApp(this.appFrom || null);
@@ -598,6 +593,7 @@ export class Hud {
   }
   openApp(app, from = null) {
     if (app !== this.app && this.sbody) this.sbody.scrollTop = 0;                    // 다른 페이지로 가면 맨 위부터
+    if (app !== this.app) { this.bankUI?.leave(); this.bankHtmlNow = null; }        // 은행 앱을 떠나면 찍기 판·건물 띠를 접고, 돌아오면 새로 그림
     this.app = app; this.appFrom = app == null || app === "menu" ? null : from;
     if (app && this.appBtns?.[app]) this.appOpened(app);                           // 칩·카드로 먼저 열어도 그 뒤로 앱 칸에 늘 보임 · 「새 앱」 표시는 열면 사라짐
     const pages = { null: "pageHome", menu: "pageMenu", log: "pageLog", gulls: "pageGulls", bank: "pageBank", market: "pageMarket", summon: "pageSummon", files: "pageFiles", settings: "pageSettings", help: "pageHelp", wish: "pageWish", town: "pageTown", decor: "pageDecor", rel: "pageRel", news: "pageNews", dex: "pageDex", story: "pageStory" };
@@ -626,8 +622,7 @@ export class Hud {
   refreshApp() {
     const w = this.world;
     if (this.app === "bank") {
-      const html = bankAppHtml(w, (k, t, h, o) => this.more(k, t, h, o), { tab: this.bankTab, pstep: this.printStep }), body = document.getElementById("bankBody");
-      if (this.bankHtmlNow !== html) { this.bankHtmlNow = html; body.innerHTML = html; }   // 그릴 값이 같으면 안 씀(5Hz 갱신에 누름·펼침이 끊기지 않게)
+      this.bankUI.render(this.bankHtmlNow === null); this.bankHtmlNow = true;          // 그릴 값이 같으면 안 씀(5Hz 갱신에 누름·펼침이 끊기지 않게) · 찍은 숫자를 세는 동안은 쉼(ui/bankPhone.js)
     } else if (this.app === "market") {
       const html = marketAppHtml(w, { more: (k, t, h, o) => this.more(k, t, h, o), price: k => this.priceCell(k) }), body = document.getElementById("marketBody");
       if (this.marketHtmlNow !== html) { this.marketHtmlNow = html; body.innerHTML = html; }   // 그릴 값이 같으면 안 씀(펼침·누름이 끊기지 않게)

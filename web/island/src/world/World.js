@@ -906,7 +906,7 @@ export class World {
   print(n) {
     const bk = this.bank, mon = bk?.mon, d = newsDay(this.time); if (!this.monOn()) return 0;
     if (mon.printDay !== d) { mon.printDay = d; mon.printed = 0; }
-    if (!MON.canPrint(n, mon.printed)) return 0;
+    if (!MON.canPrint(n, mon.printed) || !MON.mintPayable(MON.mintCost(n, this), this.mintPurse?.())) return 0;   // 🫧 비용 훅(#47): 지금은 늘 0이라 그대로
     mon.printed += n; bk.vault += n; bk.issued += n; bk.printed += n; this.led("printed", n);
     if (bk.vault >= BK.VAULT_REARM) bk.low = 0;
     this.emit("monPrint", { n, today: mon.printed, left: MON.printLeftOf(mon.printed) }); this.settleOwed(); return n;

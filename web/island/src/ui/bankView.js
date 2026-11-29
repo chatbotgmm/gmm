@@ -36,7 +36,7 @@ export function weekRows(w) {
 
 const sign = (n, cls) => `<b class="${cls}">${cls === "up" ? "+" : "−"}${fmtNum(n)}</b>`;
 /** 은행 앱 HTML. more(key, title, html, opts) = 펼침을 기억하는 접기(hud.more), 없으면 늘 닫힌 moreBox */
-export function bankHtml(w, more = (k, t, h, o) => moreBox(k, t, h, o)) {
+export function bankHtml(w, more = (k, t, h, o) => moreBox(k, t, h, o), { only = null } = {}) {   // only = 고른 접기만(머리 없이, 갈매폰 은행 앱의 「대출」 칸: ["loan", "town", "goods"])
   if (!w.economy) return `<p class="dim">이 섬에는 공식은행이 없어요.</p>`;
   const bk = w.bank, state = w.vaultState(), owed = bk.owed || 0, t = dayFlow(todayOf(w)), pi = w.priceInfo();
   const toneText = state === "empty" ? "바닥" : state === "low" ? "얼마 안 남음" : "넉넉해요";
@@ -75,6 +75,9 @@ export function bankHtml(w, more = (k, t, h, o) => moreBox(k, t, h, o)) {
     `<p class="dim">상인이 가공품을 가져오면 은행이 금고 돈으로 사요. 창고의 가공품은 공사 재료로 써요.</p>` +
     `<h4>🏘 마을 성장 ×${pi.mult.toFixed(2)}</h4><p class="dim">마을 별과 집, 시설이 늘수록 설계비와 집값이 조금씩 올라요.${pi.nextAt ? ` ${pi.nextAt}채째에 한 번 더 올라요.` : ""}${mi ? ` 물가 ${mi.index}도 함께 곱해요.` : ""}</p>`;
 
+  if (only) return [["loan", () => more("bank.loan", "🏠 대출", loanH, { note: loans.length ? `${loans.length}건 · 남은 🪙${fmtNum(loanLeft)}` : "없음" })],
+    ["town", () => more("bank.town", "🪙 마을에 도는 돈", townH, { note: `🪙${fmtNum(supply)}` })],
+    ["goods", () => more("bank.goods", mi ? "📦 가공품과 마을 성장" : "📦 가공품과 물가", goods, { note: `×${pi.mult.toFixed(2)}` })]].filter(([k]) => only.includes(k)).map(([, f]) => f()).join("");
   return head + sub +
     more("bank.today", "📒 오늘 장부", ledger, { note: `+${fmtNum(t.inSum)} · −${fmtNum(t.outSum)}` }) +
     more("bank.week", "📊 최근 7일", weekH, { note: `${week.length}일` }) +
