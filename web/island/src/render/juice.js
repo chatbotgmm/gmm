@@ -321,7 +321,7 @@ export class Juice {
     return true;
   }
 
-  // ---- 6-1 💔 좋아하지 않는 선물(main.js world.on("gift")가 부름): 쓰다듬기 쉬는 중과 같은 고개 저음(petNo).
+  // ---- 6-1 💔 좋아하지 않는 선물(main.js hud.onGift가 부름 — world.on 줄에서는 주스를 부르지 않음): 쓰다듬기 쉬는 중과 같은 고개 저음(petNo).
   //      꺼리는 것(strong)이면 작은 bonk도 — 정이 준 걸 말풍선만 보고 놓치지 않게. 소리를 냈으면 true
   giftNo(u, strong = false) { try { return this.giftNo_(u, strong); } catch (e) { this.oops(e); return false; } }
   giftNo_(u, strong) {
