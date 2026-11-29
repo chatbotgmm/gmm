@@ -283,7 +283,9 @@ function followPath(u, dt, world, rnd) {
       u.stallT = 0;
       const last = u.path[u.path.length - 1];
       if (Math.hypot(last[0] + 0.5 - u.x, last[1] + 0.5 - u.z) < 0.7) { u.pathIndex = u.path.length; return true; }
+      const t0 = u.moveT;
       if (!u.goal || !startPath(u, world, u.goal.x, u.goal.z, u.running)) { setIdle(u, rnd, world); return false; }
+      u.moveT = t0;   // 다시 찾아도 포기 시계는 이어감(위 '앞이 막힘'과 같음): 0으로 돌리면 제자리걸음하며 2.5초마다 여기로 오는 갈매미가 giveUp에 끝내 못 닿음(쓰러질 때까지 그 자리, tests/stallgiveup.test.js)
     }
   }
   if (!!u.path && u.pathIndex >= u.path.length && u.ferry) return sail(u, dt, world);   // 선착장에 닿음 → 배 타기
