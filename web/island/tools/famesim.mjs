@@ -225,7 +225,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const jobs = [], out = []; for (const name of which === "all" ? ["light", "heavy"] : [which]) for (let s = 1; s <= seeds; s++) jobs.push(`${name}:${s}`);
     const runOne = job => new Promise(res => { let buf = ""; const ch = spawn(process.execPath, [process.argv[1], which, String(days), String(seeds), String(dt)], { env: { ...process.env, FAMESIM_ONE: job }, stdio: ["ignore", "pipe", "inherit"] });
       ch.stdout.on("data", d => { buf += d; const k = buf.lastIndexOf("\n"); if (k < 0) return; for (const l of buf.slice(0, k).split("\n")) if (!l.startsWith("RESULT ")) console.log(l); else { const r = JSON.parse(l.slice(7)); out.push(r);
-        console.log(`${r.profile} seed${r.seed} (${r.secs}s)`, JSON.stringify(r.at), JSON.stringify(r.stat), "last:", JSON.stringify(r.rows.at(-1))); } buf = buf.slice(k + 1); });
+        console.log(`${r.profile} seed${r.seed} (${r.secs}s)`, JSON.stringify(r.at), JSON.stringify(r.stat), r.bond ? `bond: ${JSON.stringify(r.bond)}` : "", "last:", JSON.stringify(r.rows.at(-1))); } buf = buf.slice(k + 1); });
       ch.on("close", res); });
     const par = Math.max(1, Math.min(jobs.length, +process.env.FAMESIM_PAR || os.cpus().length)); let next = 0;
     await Promise.all(Array.from({ length: par }, async () => { while (next < jobs.length) await runOne(jobs[next++]); }));

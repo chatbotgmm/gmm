@@ -31,7 +31,7 @@ test("선물 반응(순수): 좋아함만 오르고 보통 -1 · 꺼림 -3 · �
 
 test("옅어지기(순수): 돌본 뒤 60시간 지나면 1, 그 뒤 하루마다 1 · 한 번에 따라잡는 건 3까지 · 0 아래로는 안 감 · 시계가 없거나 뒤로 가도 안전", () => {
   const u = { bond: 10, careAt: T0, fadeN: 0 };
-  assert.equal(B.fadeBond(u, T0 + 59 * H), 0); assert.equal(u.bond, 10, "60시간 안은 그대로(이틀에 한 번 들르면 시각이 12시간 달라도 안 줄어듦)");
+  assert.equal(B.fadeBond(u, T0 + 59 * H), 0); assert.equal(u.bond, 10, "60시간 안은 그대로(이틀에 한 번 들르면 12시간 안쪽으로 늦어도 안 줄어듦)");
   assert.equal(B.fadeBond(u, T0 + 60 * H), 1); assert.equal(u.bond, 9); assert.equal(u.fadeN, 1); assert.equal(B.missesYou(u), true);
   assert.equal(B.fadeBond(u, T0 + 83 * H), 0, "다음 하루가 차기 전엔 그대로"); assert.equal(B.fadeBond(u, T0 + 84 * H), 1); assert.equal(u.bond, 8);
   B.careBond(u, T0 + 85 * H); assert.equal(u.fadeN, 0); assert.equal(B.missesYou(u), false, "쓰다듬으면 멈춤"); assert.equal(B.fadeBond(u, T0 + 85 * H + 59 * H), 0);
