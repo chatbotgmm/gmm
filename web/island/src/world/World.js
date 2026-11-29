@@ -38,7 +38,7 @@ import { SKY_EVENTS, skySeed, RAINBOW_CHANCE, METEOR_CHECK_SECS, METEOR_CHANCE, 
 import { FESTIVAL_RANK, FESTIVAL_SECS, FESTIVAL_CHEER_SECS, festivalOf, festivalGift, festivalPlaza, festiveCount, festivalFromSave, festivalsFromSave } from "./festival.js";
 import { paintableUnder, matchGround } from "./groundMatch.js";
 import { rollDaily, dailyNote, dailyAllDone, dailyFromSave, stampBoughtFromSave, STAMP_SHOP, STAMP_GIFTS, stampCost, hashText, STAMP_COINS, DAILY_COUNT, DAILY_GROUP, DAILY_POOL } from "./daily.js";
-import { BOND_MAX, BOND_STAGES, bondStage, GIFT_TIERS, GIFT_CAT_NAME, giftDef, giftTier, PET_BOND, PET_FUN, PET_COOL_MS, petBondsLeft, petCoolLeft, thanksFor, keepFromSave, STAMP_GIFT_BOND } from "./bond.js";
+import { BOND_MAX, BOND_STAGES, bondStage, bondReached, GIFT_CAT_NAME, giftDef, giftReaction, learnTaste, tasteFromSave, fadeBond, careBond, missesYou, FADE_CHECK_MS, MISS_SAY_MS, MISS_SAYS, PET_BOND, PET_FUN, PET_COOL_MS, petBondsLeft, petCoolLeft, thanksFor, keepFromSave } from "./bond.js";
 import { STASH_CUT, stashDef, stashPrice, stashFurniture, stashSellable, stashFromSave, stashAdd } from "./belongings.js";
 import * as BK from "./bank.js";
 import { undoBlock, feeUndoLedger } from "./buildUndo.js";
@@ -347,7 +347,7 @@ export class World {
   }
   /** 그날 변신할 차례를 정함(evoQueue: 하루 한 마리, 밀리면 두 마리) · 내일 차례 예고 · 집을 기다리는 자이언트 이사 */
   evoJudge(day = newsDay(this.time)) {
-    const stage = u => bondStage(u.bond);
+    const stage = u => bondReached(u);                                          // 아는 사이에 한 번 닿았으면 빠른 길 그대로(정이 옅어져도 변신 날이 오락가락하지 않게)
     this.evoPending = EV.evoQueue(this.units, day, stage).map(u => u.unitId);
     for (const u of EV.evoSoon(this.units, day, stage)) u.evoSoon = day;
     this.moveGiantsHome();
@@ -368,13 +368,15 @@ export class World {
     if (!f.swapped && f.t <= f.dur / 2) { f.swapped = true; this.evolve(u, f.to); }
     if (f.t <= 0) { u.evoFx = null; u.heading = u.heading0 ?? u.heading; emote(u, f.stayed ? "든든!" : "짠!", 2.4); this.emit("evolve", { u, from: f.from, to: f.to, disp: u.disp, stayed: f.stayed, calling: EV.isCalling(f.to, u.job), first: u.evoFirst, guessHit: u.guessHit }); }
   }
-  /** 변신(딱 한 번, 난수 안 씀): 모습 → 몸 크기·속도(applyProfile) · 성격 · 희귀도(rarityAfter). 직업은 그대로. 기본으로 남으면 칭호 "든든한" + 정 +3. 이벤트는 연출 끝(stepEvoFx) */
+  /** 변신(딱 한 번, 난수 안 씀): 모습 → 몸 크기·속도(applyProfile) · 성격 · 희귀도(rarityAfter). 직업은 그대로. 기본으로 남으면 칭호 "든든한" + 정 +3(addBond: 하트 단계에 닿으면 답례도).
+   *  알게 된 취향(u.taste)은 비움: 모습이 바뀌면 취향도 바뀜(bond.js giftKnown). 이벤트는 연출 끝(stepEvoFx) */
   evolve(u, to) {
     if (!u || u.evo) return false;
     const from = EV.formOf(u), day = newsDay(this.time), stayed = to === EV.BASE_FORM;
     u.evo = { day, from, to, ...(stayed ? { stayed: true } : {}) }; u.form = to; u.evoSoon = null;
     u.evoFirst = !this.formsSeen.has(to); this.formsSeen.add(to);
-    if (stayed) { u.title = "든든한"; u.bond = Math.min(BOND_MAX, (u.bond || 0) + 3); }
+    u.taste = {};
+    if (stayed) { u.title = "든든한"; this.addBond(u, 3); }
     else { const r = EV.rarityAfter(to, u.job, u.rarity); if (r) u.rarity = r; const i = UNITS.findIndex(d => d.name === to); if (i >= 0) u.scale = UNITS[i].scale; }
     if (this.profiles) this.applyProfile(u);
     u.guessHit = !!u.guess && u.guess === u.disp; if (u.guessHit) this.stamps++;
@@ -493,6 +495,7 @@ export class World {
     s.coins = 0; s.inv = E.newBag(); s.home = null; s.stash = {};              // 돈·가방·내 집·소지품(잡거나 주운 것, belongings.js)
     s.loan = null; s.wageOwed = 0; s.loanRefused = false;                       // 집 대출 { left, per } · 밀린 품삯 · 금고가 비어 대출을 거절당함(bank.js)
     s.bond = 0; s.bondGifts = 0; s.petDay = 0; s.petN = 0; s.petAt = 0; s.cheer = 0;        // 나와의 정 · 받은 답례 수 · 쓰다듬은 날(실제 날짜 열쇠, petKey)과 그날 횟수 · 마지막으로 쓰다듬은 실제 시각(ms)
+    s.careAt = null; s.fadeN = 0; s.taste = {};                                 // 마지막으로 돌본 실제 시각(없으면 처음 볼 때부터 셈) · 옅어진 번 수 · 알게 된 취향(bond.js)
     s.raw = { wood: 0, stone: 0, iron: 0 }; s.goods = { wood: 0, stone: 0, iron: 0 };   // 상인: 사 들인 원자재 · 가공한 물건
     s.clothes = []; s.wear = CLO.emptyWear();                                   // 가진 옷 · 입은 옷(clothes.js)
     if (this.economy && s.job === "merchant" && !opts.restoring) this.issue(s, E.MERCHANT_START);  // 상인 창업 자금(중앙은행이 켜진 섬은 금고에서, issue)
@@ -1469,31 +1472,35 @@ export class World {
   // ---- 나와의 정: 간직하기 · 선물 · 쓰다듬기 · 답례(bond.js)
   /** 간직하기 켜고 끄기(선물할 수 있는 물건·보물만). 켜 두면 상인이 팔지 않음. 바뀐 뒤의 값을 돌려줌 */
   toggleKeep(id) { if (!giftDef(id)) return false; if (this.keep[id]) delete this.keep[id]; else this.keep[id] = true; return !!this.keep[id]; }
-  /** 정을 올리고, 하트 단계에 처음 닿았으면 답례를 남김(단계마다 한 번). 돌려주는 값: 이번에 받은 답례들 [{ stage, gift }] */
+  /** 정을 더함(amt가 음수면 줄임, 0~BOND_MAX). 하트 단계에 처음 닿았으면 답례를 남김(단계마다 한 번 — u.bondGifts).
+   *  줄었다가 같은 단계에 다시 닿으면 답례 없이 bondBack 알림만. 돌려주는 값: 이번에 받은 답례들 [{ stage, gift }] */
   addBond(u, amt) {
-    u.bond = Math.min(BOND_MAX, (u.bond || 0) + amt); const got = [];
+    const s0 = bondStage(u.bond); u.bond = Math.max(0, Math.min(BOND_MAX, (u.bond || 0) + (+amt || 0))); const got = [];
     for (const top = bondStage(u.bond); (u.bondGifts || 0) < top;) {
       const stage = u.bondGifts = (u.bondGifts || 0) + 1, home = u.home && this.buildings.get(u.home), gift = thanksFor(stage, !!home, u);   // 취향 답례: 그 갈매미의 취향(personaOf — 변신 전이면 숨은 성향의 취향)
       if (gift?.kind === "furniture") { const it = F.room(home); it.stash[gift.id] = (it.stash[gift.id] || 0) + 1; gift.where = BUILDINGS[home.defId].name; }
       else if (gift) { this.items[gift.id] = (this.items[gift.id] || 0) + 1; if (giftDef(gift.id)) this.keep[gift.id] = true; }   // 답례로 받은 물건은 팔리지 않게 간직
       got.push({ stage, gift }); this.emit("bondStage", { u, stage, gift });
     }
+    const s1 = bondStage(u.bond); if (s1 > s0 && !got.length) this.emit("bondBack", { u, stage: s1 });
     return got;
   }
-  /** 선물 주기: 내 주머니의 선물거리(가구 빼고)나 예전 저장에 남은 보물 물고기 하나를 건넴 → 정·재미가 오르고 취향에 따라 세 가지 반응.
-   *  도장 선물(ITEMS의 stampGift)이면 오르는 정이 STAMP_GIFT_BOND배.
-   *  돌려주는 값: { item, tier(0 꺼림 · 1 보통 · 2 좋아함), say, bond, thanks } 또는 null(줄 수 없음) */
+  /** 선물 주기: 내 주머니의 선물거리(가구 빼고)나 예전 저장에 남은 보물 물고기 하나를 건넴 → 취향에 따라 세 가지 반응(bond.js giftReaction).
+   *  좋아하는 것만 정·재미가 오르고(도장 선물은 STAMP_GIFT_BOND배) 돌봄으로 셈 · 보통은 정이 조금, 꺼리는 것은 더 줄어듦 · 목도리는 조금 오름.
+   *  반응은 알게 된 취향(u.taste)에 적음 → 선물 판이 다음부터 미리 알려 줌.
+   *  돌려주는 값: { item, tier(0 꺼림 · 1 보통 · 2 좋아함), say, bond, delta(실제로 바뀐 정), thanks } 또는 null(줄 수 없음) */
   giveGift(u, id) {
     const item = giftDef(id), bag = item?.kind === "fish" ? this.treasures : this.items;
     if (!u || !item || !this.units.includes(u) || !((bag[id] || 0) > 0)) return null;
     bag[id]--; if (!bag[id]) delete this.keep[id];                            // 마지막 하나를 건넸으면 간직 표시도 지움(가방에 없으면 끌 단추가 안 보이므로)
-    const tier = giftTier(u, id), t = GIFT_TIERS[tier];
-    if (u.needs) u.needs.fun = Math.min(100, u.needs.fun + t.fun);
-    emote(u, t.say, 2.4); if (!u.evo && u.disp && tier !== 1 && GIFT_CAT_NAME[item.cat]) EV.addNote(u, tier === 2 ? `♥ ${josa(GIFT_CAT_NAME[item.cat], "을", "를")} 좋아했어요` : `${josa(GIFT_CAT_NAME[item.cat], "은", "는")} 별로래요`);   // 변신 전 선물 반응 = 단서(관찰 노트)
-    this.emit("gift", { u, item, tier });
+    const rx = giftReaction(u, id), tier = rx.tier, before = u.bond || 0, delta = Math.max(0, Math.min(BOND_MAX, before + rx.bond)) - before;
+    if (u.needs) u.needs.fun = Math.max(0, Math.min(100, u.needs.fun + rx.fun));
+    learnTaste(u, item.cat, tier); if (rx.care) careBond(u, this.nowMs());
+    emote(u, rx.say, 2.4); if (!u.evo && u.disp && tier !== 1 && GIFT_CAT_NAME[item.cat]) EV.addNote(u, tier === 2 ? `♥ ${josa(GIFT_CAT_NAME[item.cat], "을", "를")} 좋아했어요` : `${josa(GIFT_CAT_NAME[item.cat], "은", "는")} 별로래요`);   // 변신 전 선물 반응 = 단서(관찰 노트)
+    this.emit("gift", { u, item, tier, say: rx.say, delta, drop: bondStage(before + delta) < bondStage(before) });
     if (item.clothes) this.giveClothes(u, item.clothes);                        // 손뜨개 목도리: 그 갈매미 옷이 되어 바로 둘러 줌
-    const thanks = this.addBond(u, t.bond * (item.stampGift ? STAMP_GIFT_BOND : 1));
-    return { item, tier, say: t.say, bond: u.bond, thanks };
+    const thanks = this.addBond(u, rx.bond);
+    return { item, tier, say: rx.say, bond: u.bond, delta, thanks };
   }
   /** 쓰다듬기 날짜 열쇠: 실제 날짜(오늘의 부탁과 같은 daily.key, 화면이 기기 날짜로 넣어 줌). 날짜를 모르면(시험 받침) 마을 날짜 */
   petKey() { return this.daily?.key ?? newsDay(this.time); }
@@ -1508,10 +1515,29 @@ export class World {
     if (wait > 0) return { ok: false, reason: "cool", wait };
     const day = this.petKey(); if (u.petDay !== day) { u.petDay = day; u.petN = 0; }
     const bond = petBondsLeft(u, day) > 0;
-    u.petAt = now; u.petN++; if (u.needs) u.needs.fun = Math.min(100, u.needs.fun + PET_FUN);
+    u.petAt = now; u.petN++; if (u.needs) u.needs.fun = Math.min(100, u.needs.fun + PET_FUN); careBond(u, now);   // 쓰다듬기는 늘 돌봄(오늘 정이 가득 차도 옅어지기는 멈춤)
     emote(u, bondStage(u.bond) >= 2 ? "♥ 좋아" : "♥", 1.6);
     const thanks = bond ? this.addBond(u, PET_BOND) : []; this.emit("pet", { u, bond });
     return { ok: true, bond, bondLeft: petBondsLeft(u, day), wait: PET_COOL_MS, thanks };
+  }
+  /** 정이 옅어지기(bond.js fadeBond, 난수 안 씀): 모든 갈매미를 지금(now, 실제 ms)까지 따라잡음.
+   *  돌려주는 값: 정이 준 갈매미들 [{ u, lost, from, to }](from·to = 하트 단계). 답례 수(bondGifts)·별·이야기 조각은 그대로 */
+  fadeAll(now = this.nowMs()) {
+    const out = [];
+    for (const u of this.units) { const from = bondStage(u.bond), lost = fadeBond(u, now); if (lost > 0) out.push({ u, lost, from, to: bondStage(u.bond) }); }
+    return out;
+  }
+  /** 켜 둔 동안(update): 실제 FADE_CHECK_MS마다 옅어지기를 따라잡고, 하트가 준 갈매미가 있으면 bondFade 알림 하나(화면이 한 줄로) ·
+   *  보고 싶어하는 갈매미(missesYou)가 있으면 MISS_SAY_MS에 한 번 한 마리가 말풍선(가장 오래 말 안 한 갈매미부터, 밖에 있고 깨어 있을 때만) */
+  stepFade() {
+    const now = this.nowMs(); if (this.fadeAt != null && now >= this.fadeAt && now - this.fadeAt < FADE_CHECK_MS) return;
+    this.fadeAt = now; this.missAt ??= now;                                       // 첫 말풍선은 켠 지 MISS_SAY_MS 뒤(편지·첫 인사와 겹치지 않게)
+    const drop = this.fadeAll(now).filter(x => x.to < x.from); if (drop.length) this.emit("bondFade", { u: drop[0].u, drop });   // u: 알림 줄을 누르면 그 갈매미로
+    if (now - this.missAt < MISS_SAY_MS && now >= this.missAt) return;
+    const awake = u => !u.insideBuildingId && !u.sailing && !u.evoFx && ![UnitState.Held, UnitState.Sleep, UnitState.Faint].includes(u.state);
+    const u = this.units.filter(o => missesYou(o) && awake(o)).sort((a, b) => (a.missSaid || 0) - (b.missSaid || 0) || String(a.unitId).localeCompare(String(b.unitId)))[0];
+    if (!u) return; this.missAt = now; u.missSaid = now;
+    emote(u, MISS_SAYS[(u.fadeN | 0) % MISS_SAYS.length], 4); this.emit("missYou", { u });
   }
 
   // ---- 계절 축제의 날(festival.js)
@@ -1657,9 +1683,12 @@ export class World {
    *  짓는 갈매미가 공사를 해 두고(awayBuild: 품삯은 금고에서, 모자라면 멈춤 — 새 돈 없음), 세금·집값·숙박비를 걷고(awayDues),
    *  문 앞에 반짝이 선물을 두고(awayGifts), 한 마리가 은행 앞에서 기다림(awayWaiter). 뒤의 넷은 rnd를 쓰지 않음(선물만 따로 만든 난수).
    *  now: 지금 시각(숙박비 하룻밤을 가림, 없으면 화면 시계·기기 시계).
-   *  돌려주는 값: { ms, hours, ripened, catches: [{ who, fish, item }], built, buildStop, money, gifts, waiter, story } 또는 null(10분 안쪽·이상한 시각) */
+   *  정이 옅어지기(fadeAll)도 여기서 따라잡음(한 번에 FADE_CATCHUP_MAX번까지) → missed: 보고 싶어한 갈매미 이름(정이 준 순서대로, 편지 한 줄).
+   *  돌려주는 값: { ms, hours, ripened, catches: [{ who, fish, item }], built, buildStop, money, gifts, waiter, story, missed } 또는 null(10분 안쪽·이상한 시각) */
   applyAway(ms, rnd = this.rnd, now = this.clock || new Date()) {
     const hours = awayHours(ms); if (!hours) return null;
+    const missed = this.fadeAll().sort((a, b) => b.lost - a.lost || String(a.u.unitId).localeCompare(String(b.u.unitId))).map(x => x.u.name);   // 난수 안 씀(낚시 순서 그대로)
+    this.fadeAt = this.nowMs();
     let ripened = 0; const catches = [], made = this.bank.mon?.made;                 // 다녀온 사이 낚은 것은 물가 식의 '만든 물건'에 세지 않음
     for (const p of this.plots) if (p.stage === "growing") { p.stage = "ripe"; p.t = 0; ripened++; this.emit("plot", p); }
     this.stepCustom(Infinity);                                                    // 심은 묘목·빈 광석 바위도 다 자람(밭과 같은 규칙)
@@ -1677,7 +1706,7 @@ export class World {
     if (did) addNews(this.newsLog, this.time, { icon: "💌", text: `다녀온 사이에 ${did}`, weight: 3 });
     for (const b of built) if (b.done) addNews(this.newsLog, this.time, { icon: "🔨", text: `다녀온 사이에 ${josa(b.who, "이", "가")} ${josa(b.name, "을", "를")} 다 지었어요`, weight: 2 });
     this.storyLines = []; this.storyEvent("away"); const story = this.storyLines; this.storyLines = null;   // 🗝 엽서·깜빡임 소식(편지에 한 줄씩)
-    return { ms, hours, ripened, catches, built, buildStop, money, gifts, waiter, story };
+    return { ms, hours, ripened, catches, built, buildStop, money, gifts, waiter, story, missed };
   }
   /** 다녀온 사이 공사: 짓는 갈매미마다 awayBuildCycles 바퀴. 한 바퀴 = 재료(가방 → 들고 온 짐 → 은행 창고, 모자라면 모으러 다녀온 셈으로 바퀴 둘 몫) +
    *  망치질 3번(hammerPower) + 품삯(금고에서 payWage와 같은 값 — 금고가 모자라거나 밀린 품삯이 있으면 그 갈매미는 멈춤, 새로 밀리지 않음).
@@ -2573,7 +2602,7 @@ export class World {
     for (let i = this.timers.length - 1; i >= 0; i--) if ((this.timers[i].t -= dt) <= 0) { const f = this.timers[i].fn; this.timers.splice(i, 1); f(); }
     this.air = this.airNow();
     for (const u of this.units) { if (u.evoFx) { this.stepEvoFx(u, dt); continue; } updateUnit(u, dt, this, this.rnd); }   // 변신 연출 중(약 2.2초)엔 제자리에서 빙글
-    this.stepHealth(dt); this.stepEvolve(dt);
+    this.stepHealth(dt); this.stepEvolve(dt); this.stepFade();
     this.separate();
   }
   // 겹친 갈매미를 살짝 밀어냄. 밀린 자리가 걸을 수 없는 칸이면 밀지 않는다.
@@ -2817,7 +2846,7 @@ export class World {
       plots: this.plots.map(({ x, z, stage, t, grow, moisture }) => ({ x, z, stage, t, grow, moisture: Math.round((moisture ?? 1) * 1000) / 1000 })),
       gulls: 1, minClient: "gulls1", nextGullNo: this.nextGullNo, gullsMade: this.gullsMade, formsSeen: [...this.formsSeen], evoDay: this.evoDay,
       evoPending: [...new Set(this.evoPending.concat(this.units.filter(u => u.evoFx && !u.evo).map(u => u.unitId)))],   // 연출 첫 절반(모습이 바뀌기 전)에 저장해도 차례를 잃지 않게
-      units: this.units.map(u => ({ id: u.unitId, name: u.name, form: EV.formOf(u), disp: u.disp || null, growth: Object.fromEntries(Object.entries(u.growth || {}).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])), ...(u.growthP && Object.values(u.growthP).some(v => v > 0) ? { gp: Object.fromEntries(Object.entries(u.growthP).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])) } : {}), born: u.bornDay ?? 0, evo: u.evo || null, job: u.job, rarity: u.rarity, tribe: u.tribe, ...(u.title ? { title: u.title } : {}), ...(u.guess ? { guess: u.guess } : {}), ...(u.guessHit ? { guessHit: 1 } : {}), ...(u.came ? { came: u.came } : {}), x: Math.round(u.x * 100) / 100, z: Math.round(u.z * 100) / 100, coins: u.coins || 0, saved: u.saved || 0, inv: u.inv, home: u.home || null, raw: u.raw, goods: u.goods, friends: friendsToIds(u, this.units), bond: u.bond || 0, bondGifts: u.bondGifts || 0, petDay: u.petDay || 0, petN: u.petN || 0, ...(u.petAt ? { petAt: u.petAt } : {}), lodgeNight: u.lodgeNight || null, cheer: Math.round(u.cheer || 0), stash: u.stash || {}, loan: u.loan || null, wageOwed: u.wageOwed || 0, loanRefused: !!u.loanRefused, bodyT: Math.round((u.bodyT ?? CLIM.BODY_NORMAL) * 10) / 10, feltCold: u.feltCold || 0, clothes: u.clothes || [], wear: u.wear || CLO.emptyWear(), sick: u.sick ? { kind: u.sick.kind, left: Math.round(u.sick.left), med: !!u.sick.med } : null, immune: Math.round(u.immune || 0), wet: Math.round((u.wet || 0) * 100) / 100 })), healthStats: this.healthStats, keep: this.keep, bank: this.bank, wild: !!this.wild, weather: this.weather, wishDone: this.wishDone, rank: this.rank, fame: FA.fameToSave(this.fame), guests: this.guests.map(GU.guestToSave), granary: this.granary, wishes: this.wishes, priceHist: this.priceHist, time: this.time, snow: this.snow, newsLog: this.newsLog, newsSeason: this.newsSeason, savedAt, donated: this.donated, fishRecord: this.fishRecord, donateGifts: this.donateGifts, medalGifts: this.medalGifts,
+      units: this.units.map(u => ({ id: u.unitId, name: u.name, form: EV.formOf(u), disp: u.disp || null, growth: Object.fromEntries(Object.entries(u.growth || {}).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])), ...(u.growthP && Object.values(u.growthP).some(v => v > 0) ? { gp: Object.fromEntries(Object.entries(u.growthP).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])) } : {}), born: u.bornDay ?? 0, evo: u.evo || null, job: u.job, rarity: u.rarity, tribe: u.tribe, ...(u.title ? { title: u.title } : {}), ...(u.guess ? { guess: u.guess } : {}), ...(u.guessHit ? { guessHit: 1 } : {}), ...(u.came ? { came: u.came } : {}), x: Math.round(u.x * 100) / 100, z: Math.round(u.z * 100) / 100, coins: u.coins || 0, saved: u.saved || 0, inv: u.inv, home: u.home || null, raw: u.raw, goods: u.goods, friends: friendsToIds(u, this.units), bond: u.bond || 0, bondGifts: u.bondGifts || 0, petDay: u.petDay || 0, petN: u.petN || 0, ...(u.petAt ? { petAt: u.petAt } : {}), ...(u.careAt > 0 ? { careAt: u.careAt } : {}), ...(u.fadeN > 0 ? { fadeN: u.fadeN } : {}), ...(u.taste && Object.keys(u.taste).length ? { taste: u.taste } : {}), lodgeNight: u.lodgeNight || null, cheer: Math.round(u.cheer || 0), stash: u.stash || {}, loan: u.loan || null, wageOwed: u.wageOwed || 0, loanRefused: !!u.loanRefused, bodyT: Math.round((u.bodyT ?? CLIM.BODY_NORMAL) * 10) / 10, feltCold: u.feltCold || 0, clothes: u.clothes || [], wear: u.wear || CLO.emptyWear(), sick: u.sick ? { kind: u.sick.kind, left: Math.round(u.sick.left), med: !!u.sick.med } : null, immune: Math.round(u.immune || 0), wet: Math.round((u.wet || 0) * 100) / 100 })), healthStats: this.healthStats, keep: this.keep, bank: this.bank, wild: !!this.wild, weather: this.weather, wishDone: this.wishDone, rank: this.rank, fame: FA.fameToSave(this.fame), guests: this.guests.map(GU.guestToSave), granary: this.granary, wishes: this.wishes, priceHist: this.priceHist, time: this.time, snow: this.snow, newsLog: this.newsLog, newsSeason: this.newsSeason, savedAt, donated: this.donated, fishRecord: this.fishRecord, donateGifts: this.donateGifts, medalGifts: this.medalGifts,
       skySeen: this.skySeen, firstSnowYear: this.firstSnowYear, beachSeen: this.beachSeen,
       festival: this.festival, festivals: this.festivals,
       daily: this.daily, stamps: this.stamps, stampBought: this.stampBought, greetDay: this.greetDay,
@@ -2846,7 +2875,7 @@ export class World {
     else w.spawnLegacy(saved ? saved.map(u => u.name) : undefined);                 // 예전 저장(이름 = 모습): 옛 차례 그대로(units 없음은 9마리 모두) → 아래 migrateGulls가 id로 옮김
     const byIdx = (s, k) => gulls ? w.units[k] : w.units.find(o => o.name === s.name);
     (saved || []).forEach((s, k) => { const u = byIdx(s, k); if (!u) return; u.coins = s.coins || 0; u.saved = Math.max(0, Math.floor(+s.saved || 0)); if (s.inv) u.inv = { ...E.newBag(), ...s.inv }; u.home = s.home || null; if (s.raw) u.raw = { ...u.raw, ...s.raw }; if (s.goods) u.goods = { ...u.goods, ...s.goods }; if (gulls) friendsFromIds(u, s.friends, w.units); else friendsFromNames(u, s.friends, w.units);
-      u.bond = Math.max(0, Math.min(BOND_MAX, +s.bond || 0)); u.bondGifts = Math.max(0, Math.min(BOND_STAGES.length - 1, s.bondGifts | 0)); u.lodgeNight = typeof s.lodgeNight === "string" ? s.lodgeNight : null; u.petDay = typeof s.petDay === "string" ? s.petDay : s.petDay | 0; u.petN = Math.max(0, s.petN | 0); u.petAt = Number.isFinite(+s.petAt) ? Math.max(0, +s.petAt) : 0; u.cheer = Math.max(0, Math.min(FESTIVAL_CHEER_SECS, +s.cheer || 0)); u.stash = stashFromSave(s.stash);
+      u.bond = Math.max(0, Math.min(BOND_MAX, +s.bond || 0)); u.bondGifts = Math.max(0, Math.min(BOND_STAGES.length - 1, s.bondGifts | 0)); u.lodgeNight = typeof s.lodgeNight === "string" ? s.lodgeNight : null; u.petDay = typeof s.petDay === "string" ? s.petDay : s.petDay | 0; u.petN = Math.max(0, s.petN | 0); u.petAt = Number.isFinite(+s.petAt) ? Math.max(0, +s.petAt) : 0; u.careAt = +s.careAt > 0 ? +s.careAt : null; u.fadeN = Math.max(0, s.fadeN | 0); u.taste = tasteFromSave(s.taste); u.cheer = Math.max(0, Math.min(FESTIVAL_CHEER_SECS, +s.cheer || 0)); u.stash = stashFromSave(s.stash);
       u.loan = BK.loanFromSave(s.loan); u.wageOwed = Math.max(0, Math.floor(+s.wageOwed || 0)); u.loanRefused = !!s.loanRefused;   // 대출·밀린 품삯(예전 저장엔 없음 → 없음)                       // 정·답례·쓰다듬기(예전 저장엔 없음 → 0)   // 친구 사이는 이름으로(예전 저장엔 없음 → 처음부터)
       u.bodyT = Number.isFinite(+s.bodyT) && s.bodyT != null ? Math.max(35, Math.min(43, +s.bodyT)) : CLIM.BODY_NORMAL; u.feltCold = Math.max(0, s.feltCold | 0);   // 체온·추웠던 횟수(예전 저장엔 없음 → 40.0 · 0)
       u.clothes = CLO.clothesFromSave(s.clothes); u.wear = CLO.wearFromSave(s.wear, u.clothes);   // 가진 옷·입은 옷(예전 저장엔 없음 → 빈 옷장)

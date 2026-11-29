@@ -267,7 +267,7 @@ function mount(w) {
   // 한 줄에 일 하나: 길안내·조언 덧말 없이 소식 문장만(누르면 그 갈매미·건물로 — 편의성 점검 5번). 선물 반응은 플레이어가 한 일의 대답 → 예산 밖
   const say = (ev, arg) => { if (quietAlert(ev, arg)) return; const n = newsFor(ev, arg, world); if (!n || !hud) return; const text = `${n.icon} ${n.text}`, at = noteTarget(arg);
     if (big(ev, arg)) { hud.logNote(text, "good", at); return; }
-    const kind = ev === "weather" ? (arg?.kind === "storm" ? "warn" : "info") : ev === "season" || ev === "gift" ? "info" : "good";
+    const kind = ev === "weather" ? (arg?.kind === "storm" ? "warn" : "info") : ev === "gift" ? (arg?.delta < 0 ? "warn" : "info") : ev === "season" || ev === "bondFade" ? "info" : "good";
     if (ev === "gift") hud.status(text, { kind, queue: true, at }); else post(ev, text, kind, at); };
   for (const ev of ["vaultLow", "vaultShort", "vaultOk"]) world.on(ev, () => hud?.bumpVault());   // 금고 얼마 안 남음·바닥·다시 참: 위쪽 금고 칩을 한 번 흔듦
   // 섬 꾸미기: 낸 값·돌려받은 값은 금고 칩 옆에 잠깐(−6 · +2) · 높이 도구가 땅↔물 경계에서 막히면 까닭을 상태 줄에(한 획에 칸마다 오므로 같은 글은 1.5초에 한 번)
@@ -326,7 +326,8 @@ function mount(w) {
   world.on("donate", e => { say("donate", e); if (!big("donate", e)) sfx.chime([784, 988, 1319], 0.09, 0.16); });
   world.on("donateGift", e => say("donateGift", e));
   // 선물 반응 · 하트 단계가 올라 받은 답례(답례가 뒤에 와서 알림 줄에 남음)
-  world.on("gift", e => { say("gift", e); sfx.chime(e.tier >= 2 ? [784, 988, 1175] : e.tier ? [784, 988] : [440], 0.08, 0.14); });
+  world.on("gift", e => { say("gift", e); sfx.chime(e.tier >= 2 ? [784, 988, 1175] : e.delta > 0 ? [784, 988] : e.tier ? [523] : [440], 0.08, 0.14); });   // 좋아하지 않는 선물: 낮은 한 음
+  world.on("bondFade", e => say("bondFade", e)); world.on("bondBack", e => say("bondBack", e));   // 정이 옅어져 하트가 줄었음 · 다시 닿음(답례 없음)
   world.on("bondStage", e => { say("bondStage", e); if (!big("bondStage", e)) sfx.chime([659, 784, 988, 1319], 0.09, 0.16); });
   // 계절 축제의 날: 열림(색종이·팡파르) · 끝남(기념 가구)
   world.on("festival", e => { say("festival", e); sfx.fanfare(); });

@@ -129,10 +129,10 @@ test("잡화점에서 옷 사기: 추웠던 적이 있으면 자기 돈으로 �
   w.removeBuilding(shop.id); u.coins = 100; for (let t = 0; t < 60; t += 0.1) { u.full = 90; u.bodyT = 40; w.update(0.1); } assert.deepEqual(bought, ["scarf"]);
 });
 
-test("도장 가게 '손뜨개 목도리': 도장 1개로 사서 주면 정이 두 배로 오르고 그 갈매미 옷이 되어 바로 두름 · 저장·예전 저장 호환", () => {
+test("도장 가게 '손뜨개 목도리': 도장 1개로 사서 주면 정이 조금 오르고(옷 선물 +1, 도장 두 배) 그 갈매미 옷이 되어 바로 두름 · 저장·예전 저장 호환", () => {
   const { w, u } = winterVillage(9); w.stamps = 1;
   assert.equal(w.buyStamp("knitScarf"), true); assert.equal(w.items.knitScarf, 1);
-  const r = w.giveGift(u, "knitScarf"); assert.equal(r.tier, 1, "누구에게나 보통(고마워)"); assert.equal(u.bond, 4, "보통 2 × 도장 선물 2배");
+  const r = w.giveGift(u, "knitScarf"); assert.equal(r.tier, 1, "누구에게나 보통 단계"); assert.equal(r.say, "따뜻해, 고마워!"); assert.equal(u.bond, 2, "옷 선물 +1 × 도장 선물 2배(취향이 아니어도 깎이지 않음 — bond.js WARM_GIFT)");
   assert.deepEqual(u.clothes, ["scarf"]); assert.equal(u.wear.neck, "scarf"); assert.equal(w.warmthOf(u), 4);
   const j = JSON.parse(JSON.stringify(w.serialize())); const back = World.fromJSON(j, seededRandom(1)).units[0];
   assert.deepEqual(back.clothes, ["scarf"]); assert.equal(back.wear.neck, "scarf");

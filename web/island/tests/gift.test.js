@@ -190,7 +190,7 @@ test("반짝이: 20초 뒤 마을 1(화면 안) → 다음 회차 바닷가 1(�
   const item = w.pickSparkle(s.id); assert.equal(item.id, s.k); assert.equal(w.items[s.k], 1); assert.equal(w.sparkles.length, n0 - 1); assert.deepEqual(got, [s.k]);
   assert.equal(w.pickSparkle(s.id), null, "두 번은 못 주움"); assert.equal(w.pickSparkle(9999), null);
   assert.deepEqual(B.giftables(w).map(g => [g.id, g.n]), [[s.k, 1]]);
-  const r = w.giveGift(u, s.k); assert.equal(r.tier, B.giftTier(u.name, s.k)); assert.equal(u.bond, B.GIFT_TIERS[r.tier].bond); assert.equal(w.items[s.k], 0);
+  const r = w.giveGift(u, s.k); assert.equal(r.tier, B.giftTier(u.name, s.k)); assert.equal(u.bond, Math.max(0, B.GIFT_TIERS[r.tier].bond), "처음 정 0에서: 좋아하면 오르고 아니면 0 그대로(0 아래로는 안 감)"); assert.equal(w.items[s.k], 0);
   // 그사이 그 칸에 건물이 들어서면 사라짐
   w.spawnSparkles(); const t = w.sparkles[0]; assert.ok(t); w.grid.get(t.x, t.z).occupiedId = "막음"; w.stepSparkles(0.1); assert.ok(!w.sparkles.includes(t)); w.grid.get(t.x, t.z).occupiedId = null;
 });
@@ -256,7 +256,7 @@ test("화면(hud.js·main.js)이 부르는 이름과 돌려주는 모양은 그�
   w.items.shell = 2; w.treasures.tuna = 1;
   const list = B.giftables(w); assert.deepEqual(list.map(g => [g.id, g.kind, g.cat, g.n]), [["shell", "item", "sea", 2], ["tuna", "fish", "fish", 1]]); assert.ok(list.every(g => typeof g.name === "string"));
   assert.equal(w.toggleKeep("shell"), true); assert.equal(w.toggleKeep("shell"), false); assert.equal(w.toggleKeep("chair"), false);
-  const r = w.giveGift(u, "shell"); assert.deepEqual(Object.keys(r).sort(), ["bond", "item", "say", "thanks", "tier"]); assert.ok(Array.isArray(r.thanks));
+  const r = w.giveGift(u, "shell"); assert.deepEqual(Object.keys(r).sort(), ["bond", "delta", "item", "say", "thanks", "tier"]); assert.ok(Array.isArray(r.thanks));
   assert.equal(w.buyStamp("stampRug"), false); assert.ok(D.STAMP_SHOP.find(s => s.id === "stampRug").name);
   assert.ok(D.STAMP_SHOP.every(s => FURNITURE[s.furniture].colors), "hud.js 233줄: FURNITURE[s.furniture].colors");
   for (const k of Object.keys(B.GIFT_CAT_NAME)) assert.equal(typeof B.GIFT_CAT_NAME[k], "string");

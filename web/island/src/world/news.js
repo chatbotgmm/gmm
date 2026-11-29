@@ -57,8 +57,10 @@ const NEWS_MAKERS = {
   guestMeet: ({ g, form }) => g ? { icon: "⛵", text: `처음 보는 ${form} 갈매미 ${josa(g.name, "이", "가")} 손님으로 왔어요`, weight: 3 } : null,
   islandName: ({ name }) => name ? { icon: "🪧", text: `부두 간판에 섬 이름 「${name}」${josa(name, "을", "를").slice(name.length)} 걸었어요`, weight: 2 } : null,
   friendship: ({ a, b, stage }) => { const d = FRIEND_STAGES[stage]; return { icon: d.icon, text: `${josa(a.name, "과", "와")} ${josa(b.name, "이", "가")} ${josa(d.name, "이", "가")} 됐어요!`, weight: stage >= 2 ? 5 : 3 }; },
-  // 나와의 정: 선물(알림 줄에만) · 하트 단계에 처음 닿아 받은 답례
-  gift: ({ u, item, tier }) => ({ icon: "🎁", text: `${u.name}에게 ${josa(item.name, "을", "를")} 선물했어요. "${GIFT_TIERS[tier].say}"`, weight: 0 }),
+  // 나와의 정: 선물(알림 줄에만, 정이 어느 쪽으로 갔는지 한마디) · 하트 단계에 처음 닿아 받은 답례 · 옅어져 하트가 줄었음 · 다시 닿음(답례 없음)
+  gift: ({ u, item, tier, say, delta = 0, drop = false }) => ({ icon: delta < 0 ? "💔" : "🎁", text: `${u.name}에게 ${josa(item.name, "을", "를")} 선물했어요. "${say ?? GIFT_TIERS[tier].say}"${delta > 0 ? " 정이 들었어요" : delta < 0 ? (drop ? " 하트가 하나 줄었어요" : " 정이 조금 줄었어요") : ""}`, weight: 0 }),
+  bondFade: ({ drop }) => drop?.length ? { icon: "💭", text: `${josa(countNames(drop.map(x => x.u.name)), "이", "가")} 서운해해요. 오래 못 챙겨 줘서 하트가 하나 줄었어요`, weight: 0 } : null,
+  bondBack: ({ u, stage }) => BOND_STAGES[stage] ? { icon: "💞", text: `${josa(u.name, "과", "와")} 다시 ${josa(BOND_STAGES[stage].name, "이", "가")} 됐어요`, weight: 0 } : null,
   bondStage: ({ u, stage, gift }) => ({ icon: "💝", text: `${josa(u.name, "과", "와")} ${josa(BOND_STAGES[stage].name, "이", "가")} 됐어요!${gift ? ` 답례로 ${josa(gift.name, "을", "를")} ${gift.where ? `${u.name}네 ${gift.where}에 들여놨어요` : "받았어요"}` : ""}`, weight: stage >= 3 ? 6 : 4 }),
   season: s => SEASONS[s] ? { icon: SEASONS[s].icon, text: `${SEASONS[s].name}이에요`, weight: 6 } : null,
   // 날씨: 폭풍만 소식지에(첫눈은 아래 드문 하늘에서)
@@ -200,8 +202,10 @@ export function awayLetter(report, { post = false, news = [], wishes = [] } = {}
   if (door.length) lines.push(`🎁 누군가 문 앞에 ${josa(countNames(door.map(g => g.name)), "을", "를")} 두고 갔어요. 톡 눌러 주워요.`);
   if (pocket.length) lines.push(`🎁 ${door.length ? "나머지 " : ""}${josa(countNames(pocket.map(g => g.name)), "은", "는")} 주머니에 넣어 뒀어요.`);   // 반짝이 한도(2개)가 다른 곳 반짝이로 차 있어도 맞는 말(예전 「문 앞이 꽉 차서」)
   if (waiter) lines.push(`🏦 은행 앞에서 ${josa(waiter.who, "이", "가")} 기다려요. "${waiter.say}"`);
+  const missed = report.missed || [];                                          // 오래 못 챙겨 정이 옅어진 갈매미(World.applyAway): 앞 셋까지 이름
+  if (missed.length) lines.push(`💭 ${josa(missed.length > 3 ? `${missed.slice(0, 3).join(", ")} 외 ${missed.length - 3}마리` : missed.join(", "), "이", "가")} 많이 보고 싶었대요. 쓰다듬어 주면 좋아해요.`);
   const story = report.story || [];
-  if (!ripened && !catches.length && !built.length && !inc && !money.wages && !gifts.length && !waiter && !story.length) lines.push("별일 없이 조용한 시간이었어요.");
+  if (!ripened && !catches.length && !built.length && !inc && !money.wages && !gifts.length && !waiter && !story.length && !missed.length) lines.push("별일 없이 조용한 시간이었어요.");
   for (const l of story) lines.push(l);                                        // 🗝 이야기: 우체통에 낀 엽서 · 수평선 깜빡임 소식
   if (post) {
     for (const c of catches) lines.push(`· ${c.who}: ${c.fish.name}${c.fish.rarity !== "common" ? `, ${RARITY[c.fish.rarity]?.name ?? ""}!` : ""}${c.item ? ` + ${c.item.name}` : ""}${c.donated ? ", 수족관에 기증" : ""}`);
