@@ -98,7 +98,8 @@ export const tasteFromSave = j => Object.fromEntries(Object.entries(j && typeof 
 //  한 번에 따라잡는 것은 FADE_CATCHUP_MAX번까지(게임을 오래 꺼 뒀다 켜거나 탭을 오래 숨겨 뒀을 때): 2주 만에 와도 3만 줄어 "보고 싶었어" 정도
 //  (♥♥♥ 문턱 28에서 막 닿은 갈매미는 ♥♥로, 31 이상이면 그대로). 나머지는 없던 일로(fadeN을 따라잡은 만큼 올림). 켜 둔 동안은 10초마다 보므로 하루 한 번씩 그대로 줄어듦.
 //  careAt이 없으면(예전 저장 · 새 갈매미) 처음 볼 때 시계를 시작 → 게임을 고친 뒤 처음 열어도 갑자기 줄지 않음.
-//  시계가 뒤로 갔으면 fadeN만 맞춰 둠(정은 돌려주지 않고, 시계가 다시 앞으로 가면 그만큼 다시 셈 → 시계를 돌려도 이득이 없음).
+//  시계가 뒤로 가도 정은 돌려주지 않음. 한 번 몫(하루) 안쪽으로 뒤로 갔으면 fadeN을 그대로 둠: 기기 시계가 날 경계에서 몇 초 흔들려도
+//  같은 날 몫을 두 번 깎지 않게. 그보다 많이 뒤로 갔으면(시계를 고침) fadeN을 지금에 맞춤 → 다시 앞으로 가면 다시 세지만 한 번에 FADE_CATCHUP_MAX까지.
 //  돌본 시각이 하루 넘게 미래면(시계를 잘못 맞췄다 고침) 지금부터 다시 셈
 export const FADE_GRACE_MS = 60 * 3600_000, FADE_DAY_MS = 24 * 3600_000, FADE_STEP = 1, FADE_CATCHUP_MAX = 3;
 /** 돌본 뒤 지금(now, 실제 ms)까지 줄었어야 할 번 수 */
@@ -108,7 +109,7 @@ export function fadeBond(u, now) {
   if (!u || !Number.isFinite(now)) return 0;
   if (!(+u.careAt > 0) || now < +u.careAt - FADE_DAY_MS) { u.careAt = now; u.fadeN = 0; return 0; }   // 시계가 하루 넘게 뒤로 갔으면(돌본 시각이 미래) 지금부터 다시 셈: 잘못 맞춘 시계 때문에 몇 년씩 안 옅어지지 않게
   const due = fadeDue(u, now), done = Math.max(0, u.fadeN | 0);
-  if (due <= done) { u.fadeN = due; return 0; }
+  if (due <= done) { if (due < done - 1) u.fadeN = due; return 0; }
   const steps = Math.min(FADE_CATCHUP_MAX, due - done), before = u.bond || 0; u.fadeN = due;
   u.bond = Math.max(0, before - steps * FADE_STEP); return before - u.bond;
 }

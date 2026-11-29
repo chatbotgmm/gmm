@@ -44,7 +44,10 @@ test("옅어지기(순수): 돌본 뒤 60시간 지나면 1, 그 뒤 하루마�
   const z = { bond: 1, careAt: T0 }; assert.equal(B.fadeBond(z, T0 + 6 * D), 1); assert.equal(z.bond, 0); assert.equal(B.missesYou(z), false);
   // 예전 저장·새 갈매미(careAt 없음): 처음 볼 때 시계를 시작 → 갑자기 안 줄어듦
   const old = { bond: 20 }; assert.equal(B.fadeBond(old, T0), 0); assert.equal(old.careAt, T0); assert.equal(old.fadeN, 0); assert.equal(old.bond, 20);
-  // 시계가 조금 뒤로: fadeN만 맞추고 정은 안 돌려줌 · 다시 앞으로 가면 그만큼 다시 셈(시계를 돌려도 이득 없음)
+  // 시계가 날 경계에서 조금 흔들림(앞 → 뒤 → 앞): 같은 날 몫을 두 번 깎지 않음
+  const j = { bond: 10, careAt: T0, fadeN: 0 }; assert.equal(B.fadeBond(j, T0 + 60 * H + 1000), 1); assert.equal(B.fadeBond(j, T0 + 60 * H - 1000), 0); assert.equal(j.fadeN, 1);
+  assert.equal(B.fadeBond(j, T0 + 60 * H + 1000), 0, "흔들려 돌아와도 다시 안 깎임"); assert.equal(j.bond, 9); assert.equal(B.fadeBond(j, T0 + 84 * H), 1, "다음 하루는 그대로");
+  // 시계가 하루 넘게 뒤로(시계를 고침): fadeN을 지금에 맞추고 정은 안 돌려줌 · 다시 앞으로 가면 다시 셈(시계를 돌려도 이득 없음)
   const c = { bond: 10, careAt: T0, fadeN: 2 }; assert.equal(B.fadeBond(c, T0 + 30 * H), 0); assert.equal(c.fadeN, 0); assert.equal(c.bond, 10);
   assert.equal(B.fadeBond(c, T0 + 84 * H), 2); assert.equal(c.bond, 8);
   // 돌본 시각이 하루 넘게 미래(시계를 잘못 맞췄다 고침): 지금부터 다시 셈 — 몇 년씩 안 옅어지지 않게
