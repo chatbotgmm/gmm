@@ -47,6 +47,7 @@ test("단차 채광: 절벽 위(0.5 m)에서 아래층(0 m) 광석·나무는 �
 test("재료 한번에 모으기: 공사를 맡으면 남은 재료를 다 모은 뒤(은행 창고 → 벌목·채광) 한 번만 가서 짓고, 짓다가 재료 구하러 떠나지 않음 · 품삯은 바퀴마다 그대로", () => {
   const w = World.create(7, seededRandom(3), { wild: true, firstGull: true }); w.isNight = false;
   const u = w.units[0], b = site(w, "cottage"); w.res.wood = 4; w.res.stone = 0; u.inv = E.newBag();
+  u.committed = b.id; b.busy = u.unitId;                                       // 처음부터 맡음: 맡기 전에 제비뽑기로 나무를 몇 그루 베느냐(일 몰아 하기로 한 번에 3그루)에 따라 가방이 차 창고에 안 갈 수 있어서 — 이 시험은 맡은 뒤 흐름만 봄
   const plan = siteNeed(b, u); assert.deepEqual(plan.total, { wood: 5, stone: 5 }, "2층집: 일반 건축가 0.8 × 3 → 다섯 바퀴 × 나무 1·돌 1");
   assert.ok(plan.tripCycles === plan.cycles && 10 <= LOAD_MAX, "한 번에 들 수 있음");
   const wages0 = w.bank.wages; let prev = null, arrive = 0, leave = 0, fetched = false, gathered = false, firstBuild = null;
