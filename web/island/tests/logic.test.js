@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { Grid } from "../src/world/Grid.js";
 import { GroundType, UnitState, createUnitAIState } from "../src/data/types.js";
 import { CompLabels } from "../src/world/chunkComps.js";
-import { _pokeApi } from "../src/units/unitBrain.js";
+import { _pokeApi, _startPathForTest, _followPathForTest } from "../src/units/unitBrain.js";
 import { connectMask, tileVariant, tilePieces, N, E, S, W } from "../src/world/autotile.js";
 import { findPath } from "../src/world/pathfinding.js";
 import { footprint, checkPlacement, anchorFor } from "../src/world/placement.js";
@@ -1779,4 +1779,15 @@ test("바닷가 먹이 잡기(먹을 것도 파는 갈매미도 없을 때): 가
   assert.ok(findPath(g, 30, 30, u.goal.x, u.goal.z), "걸어서 감");
   // 예전처럼 가장 가까운 물가 하나만 보면(덩어리를 모름) 갇힌 웅덩이 물가를 골라 길이 없어 실패 → 먹을 길이 없음
   assert.equal(_pokeApi.startActivity(createUnitAIState("u2", "콩", 30.5, 30.5), "shore", { grid: g, time: 0 }, seededRandom(1)), false);
+});
+
+test("걷기: 큰 걸음(famesim dt 0.5 → 0.45칸)이 건물 모서리를 대각선으로 건너뛰려 하면 줄이 지나는 옆 칸을 거쳐 감 — 같은 곧은 길을 다시 찾으며 제자리에 얼어붙지 않음", () => {
+  // famesim 가볍게 씨앗 6 둘째 날 건축가가 300초 넘게 얼어붙은 자리를 그대로(좌표·건물 칸 b14): 소수점 끝자리까지 같아야 같은 걸음이 나옴
+  const g = new Grid(130, 130, 130); g.occupy([[111, 87], [111, 88]], "b14", { kind: "building", walkable: false });
+  const w = { grid: g, time: 0 }, rnd = seededRandom(1), u = createUnitAIState("u1", "몰랑", 112.5, 88.5);
+  assert.ok(_startPathForTest(u, w, 107, 94)); assert.deepEqual(u.path, [[107, 94]], "길 다듬기는 한 구간으로 곧게(0.2칸마다 보면 (112,89)를 지남)");
+  u.x = 112.2879999503835; u.z = 88.7544000595398;                                       // 다음 0.45칸이 (111,89)로 모서리를 건너뜀 → 예전 코드는 다시 찾기 ↔ 칸 가운데로를 끝없이 되풀이(3b22013에서 40걸음 동안 제자리)
+  let n = 0; while (u.path && u.pathIndex < u.path.length && n++ < 40) _followPathForTest(u, 0.5, w, rnd);
+  assert.ok(n < 40, `20초 동안 못 감: ${u.x.toFixed(3)},${u.z.toFixed(3)}`);
+  assert.ok(Math.hypot(u.x - 107.5, u.z - 94.5) < 1e-6, "목적지 칸 가운데에 닿음");
 });

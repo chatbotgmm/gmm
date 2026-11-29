@@ -265,6 +265,13 @@ function followPath(u, dt, world, rnd) {
         const via = [[nx, cz], [cx, nz]].find(([ox, oz]) => grid.canStep(cx, cz, ox, oz) && grid.canStep(ox, oz, nx, nz));
         if (via) { u.path.splice(u.pathIndex, 0, via); continue; }
       }
+      // 한 걸음이 모서리를 대각선으로 건너뜀(다음 길 점은 먼데 걸음이 커서: famesim dt 0.5 → 0.45칸): 길 다듬기(lineClear)는 0.2칸마다 보며 곧은 줄이 옆 칸을 지난다고 보았는데
+      //  큰 걸음은 그 옆 칸을 건너뛰어 모서리 금지에 걸림 → 다시 찾아도 같은 곧은 길이라 또 막힘을 끝없이 되풀이하며 제자리에 얼어붙음(famesim 가볍게 씨앗 6 둘째 날: 건축가가 300초 넘게 제자리).
+      //  줄이 지나는 옆 칸을 먼저 거쳐 감. 게임은 dt 상한 0.05초(main.js)라 걸음이 작아 드묾
+      if (Math.abs(ncx - cx) === 1 && Math.abs(ncz - cz) === 1 && grid.canStep(cx, cz, ncx, ncz)) {
+        const via = [[ncx, cz], [cx, ncz]].find(([ox, oz]) => grid.canStep(cx, cz, ox, oz) && grid.canStep(ox, oz, ncx, ncz));
+        if (via) { u.path.splice(u.pathIndex, 0, via); continue; }
+      }
       // 앞이 막힘(새 건물·물 등) → 같은 목적지로 다시 길 찾기. 계속 막히면 포기.
       u.repaths = (u.repaths || 0) + 1;
       const tries = u.repaths, t0 = u.moveT;
