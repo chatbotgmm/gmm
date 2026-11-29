@@ -377,7 +377,7 @@ export class RoomView {
     const inside = this.world.units.filter(u => u.insideBuildingId === this.b.id);
     return inside.length ? `지금 안에: ${inside.map(u => { const G = this.life.get(u.unitId); return G?.label ? `${u.name} ${G.icon} ${G.label}` : u.name; }).join(", ")}` : "";
   }
-  /** 방 안 갈매미 말풍선: 이 방에 보이는 갈매미의 말(u.emoteText)을 머리 위에. 누워 자면 머리(베개) 쪽 위. 시뮬 말이 없으면 생활의 말(수다·혼잣말).
+  /** 방 안 갈매미 말풍선: 이 방에 보이는 갈매미의 말(u.emoteText)을 머리 위에. 누워 자면 머리(베개) 쪽 위. 수다 말이 가장 먼저, 그다음 시뮬 말, 없으면 생활의 혼잣말.
    *  시뮬 말 중 책 읽기 말은 책장 앞에 있을 때만(bubbleFits). 나가는 중인 갈매미(시뮬에선 밖)는 생활의 말만 */
   drawBubbles() {
     const W = innerWidth, H = innerHeight, seen = this.seen, p = this.tmpV; seen.clear();
@@ -385,8 +385,8 @@ export class RoomView {
     for (const v of this.gulls.values()) {
       const id = v.id, e = this.bubbleFor(id), G = this.life.get(id); let u = null; for (let i = 0; i < units.length; i++) if (units[i].unitId === id) { u = units[i]; break; }
       seen.add(id);
-      const here = !!u && u.insideBuildingId === this.b.id, sim = here && u.emoteT > 0 && u.emoteText && bubbleFits(u.emoteText, G) ? u.emoteText : "";
-      const text = sim || (G && G.sayT > 0 ? G.say : ""), show = !!(v.root?.parent && (here || G?.leaving) && text); e.hidden = !show; if (!show) { e.dataset.t = ""; continue; }
+      const here = !!u && u.insideBuildingId === this.b.id, said = G && G.sayT > 0 ? G.say : "", chat = said && G.sayChat ? said : "";   // 수다 말은 시뮬 말보다 먼저(가리면 수다로 안 보임)
+      const sim = !chat && here && u.emoteT > 0 && u.emoteText && bubbleFits(u.emoteText, G) ? u.emoteText : "", text = chat || sim || said, show = !!(v.root?.parent && (here || G?.leaving) && text); e.hidden = !show; if (!show) { e.dataset.t = ""; continue; }
       const lying = Math.abs(v.root.rotation.x) > 0.5, h = u?.height || 0.9; v.root.getWorldPosition(p);
       if (lying && v.head) p.copy(v.head); else p.y += h + (v.cur === "Sit" ? 0.12 : 0.2);   // 머리 위(키는 모습마다: 미니는 낮게, 자이언트는 높게). 앉으면 몸이 내려앉음
       const dist = this.camera.position.distanceTo(p); p.project(this.camera); if (p.z > 1) { e.hidden = true; continue; }

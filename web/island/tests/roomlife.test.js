@@ -191,3 +191,26 @@ test("「지금 안에」 말: 걷는 중엔 비우고, 멈추면 보이는 하�
   assert.ok(labels.size >= 4, [...labels].join(", "));
   for (const s of labels) assert.ok(!/[()·]/.test(s), s);
 });
+
+test("서로 막혀도 오래 서 있지 않음: 마주치면 한쪽이 비켜서고, 멈춰 선 갈매미는 돌아감(예전엔 3초씩 서 있다 포기)", () => {
+  let walkT = 0, frozenT = 0, longest = 0;
+  for (const seed of [0, 1]) {
+    const b = cottage(), ls = F.levels(b), life = new RoomLife(), us = [unit(`a${seed}`), unit(`b${seed}`)], last = new Map(), runT = new Map();
+    run(life, us, ls, 600, l => { for (const u of us) { const G = l.get(u.unitId), p = last.get(G.id), moved = !p || Math.hypot(G.x - p[0], G.z - p[1]) > 1e-4; last.set(G.id, [G.x, G.z]);
+      if (G.mode === "walk") { walkT += DT; if (!moved) { frozenT += DT; runT.set(G.id, (runT.get(G.id) || 0) + DT); longest = Math.max(longest, runT.get(G.id)); continue; } }
+      runT.set(G.id, 0); } }, { time: 1000 + seed });
+  }
+  assert.ok(longest < 2, `걷다가 가장 오래 멈춰 선 시간 ${longest.toFixed(1)}초`);
+  assert.ok(frozenT / walkT < 0.15, `걷기 중 멈춰 선 비율 ${(frozenT / walkT * 100).toFixed(0)}%`);
+});
+
+test("수다: 상대는 수다가 끝날 때까지 그 자리에, 수다 말은 시뮬 말보다 먼저 보이게(sayChat)", () => {
+  const b = cottage(), ls = F.levels(b), life = new RoomLife(), us = [unit("u1"), unit("u2")];
+  let chats = 0, walkedOff = 0, flagged = 0;
+  run(life, us, ls, 600, l => { for (const u of us) { const G = l.get(u.unitId);
+    if (G.act === "chat" && G.chatWith && G.t > 0.7 && G.chatWith.mode === "walk") walkedOff++;
+    if (G.act === "chat" && G.partner && Math.abs(G.sayT - 2.4) < 1e-6) { chats++; if (G.sayChat) flagged++; } } });
+  assert.ok(chats >= 2, `수다 ${chats}번`);
+  assert.equal(flagged, chats, "수다 말은 sayChat");
+  assert.equal(walkedOff, 0, "상대가 먼저 걸어가 혼자 수다 떤 걸음 수");
+});
