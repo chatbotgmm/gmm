@@ -160,8 +160,11 @@ test("나가기: 시뮬에서 나가면 입구까지 걸어가 사라짐(보는 
   life.sync([], ls, 3, 0);
   assert.equal(life.get("u2"), undefined, "2층 갈매미는 바로 사라짐");
   const G = life.get("u1"); assert.ok(G && G.leaving, "1층 갈매미는 걸어 나감");
-  let t = 0; while (life.get("u1") && t < RLIFE.LEAVE_MAX + 2) { life.step(DT); t += DT; if (Math.round(t / DT) % 30 === 0) life.sync([], ls, 3 + t, 0); }
-  assert.equal(life.get("u1"), undefined, `${t.toFixed(1)}초 뒤에도 남음`);
+  let t = 0, flagged = false; life.dirty = false;
+  while (life.get("u1") && t < RLIFE.LEAVE_MAX + 2) { life.step(DT); t += DT; if (G.gone) { flagged = life.dirty; break; } if (Math.round(t / DT) % 30 === 0) life.sync([], ls, 3 + t, 0); }
+  assert.ok(G.gone, `${t.toFixed(1)}초 뒤에도 안 사라짐`);
+  assert.equal(flagged, true, "사라진 그 걸음에 dirty(room.js가 바로 모델을 뗌)");
+  life.sync([], ls, 3 + t, 0); assert.equal(life.get("u1"), undefined, "다음 맞춤에서 빠짐");
   const e = life.maps[0].entry; assert.ok(Math.hypot(G.x - e.px, G.z - e.pz) < 0.6 || t >= RLIFE.LEAVE_MAX, `입구에서 사라짐 ${G.x},${G.z}`);
 });
 

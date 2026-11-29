@@ -342,14 +342,15 @@ export class RoomLife {
       if (G.gone) continue;
       if (G.sayT > 0) G.sayT -= dt; if (G.chatCD > 0) G.chatCD -= dt;
       if (G.replyT > 0 && (G.replyT -= dt) <= 0) this.reply(G);
-      if (G.leaving && (G.leaveT -= dt) <= 0) { G.gone = true; continue; }
-      switch (G.mode) {
+      if (G.leaving && (G.leaveT -= dt) <= 0) G.gone = true;
+      else switch (G.mode) {
         case "walk": this.walkStep(G, dt); break;
         case "turn": if (this.turn(G, G.yawGoal, dt)) { const a = G.after; G.after = null; if (a === "seat") this.seatIn(G); else this.beginStop(G, G.spot, false); } break;
         case "seatIn": case "seatOut": this.seatStep(G, dt); break;
         case "stop": this.stopStep(G, dt); break;
         case "hold": case "bed": break;
       }
+      if (G.gone) this.dirty = true;                                               // 입구에 닿아 사라짐: room.js가 바로 모델을 뗌(1초마다 맞출 때까지 기다리면 문 앞에서 제자리걸음을 했음)
     }
   }
   turnRate() { return this.calm ? RLIFE.TURN_CALM : RLIFE.TURN; }
