@@ -24,7 +24,7 @@ import { FESTIVAL_JOIN_CHANCE, FESTIVAL_FUN, FESTIVAL_PAL } from "../world/festi
 import { STASH_SELL_AT, stashSellable } from "../world/belongings.js";
 import * as CLIM from "../world/climate.js";
 import * as CH from "./chrono.js";
-import * as BT from "./batch.js";
+import * as WB from "./batch.js";
 import { formOf, personaOf, strHash, hintLine, HINT_CHANCE, HINT_GAP, HINT_NOTE, addNote } from "../world/evolve.js";
 
 // 애니메이션 한 번의 길이와 타격 시점(초). 모델을 불러오면 뷰가 u.clip에 실제 값을 넣는다.
@@ -161,7 +161,7 @@ export function setIdle(u, rnd, world = null, secs = null) {
 
 /** 활동을 잘 마침: 보상으로 배우고 쉼. */
 function done(u, reward, rnd, world, secs = null) {
-  BT.unitDone(u);                                                         // 일 몰아 하기(units/batch.js): 몰아 하던 일이면 한 번 셈 — 배움·보상은 아래에서 예전처럼 한 번
+  WB.unitDone(u);                                                         // 일 몰아 하기(units/batch.js): 몰아 하던 일이면 한 번 셈 — 배움·보상은 아래에서 예전처럼 한 번
   if (u.activity) { M.learn(u, u.activity, reward); u.activity = null; }
   setIdle(u, rnd, world, secs);
 }
@@ -366,7 +366,7 @@ function startActivity(u, kind, world, rnd) {
   maybeHint(u, world);
   const ok = startActivityInner(u, kind, world, rnd);
   if (ok && !(kind === "build" && u.state !== US.GoBuild)) u.activity = kind;   // 재료 구하러 간 경우는 그 일(벌목·채광)로 기억
-  if (ok && BT.begin(u, kind, world)?.units > 1) chatter(u, vary(BT.START_SAY[kind], u, world), world, 2, "batch:start");   // 일 몰아 하기: 새 몫을 정함(다른 일을 시작하면 몰아 하던 일은 그만)
+  if (ok && WB.begin(u, kind, world)?.units > 1) chatter(u, vary(WB.START_SAY[kind], u, world), world, 2, "batch:start");   // 일 몰아 하기: 새 몫을 정함(다른 일을 시작하면 몰아 하던 일은 그만)
   return ok;
 }
 function startActivityInner(u, kind, world, rnd) {
@@ -805,7 +805,7 @@ function bodyTick(u, dt, world) {
 /** 축제가 열려 있고 너무 지치지 않았는가(이럴 땐 자다가도 깨어 광장에 감. 지쳤으면 그대로 잠) */
 const festAwake = (u, world) => !!world.festival && (u.needs?.energy ?? 100) > CH.SLEEP_BELOW;
 function chooseNext(u, world, rnd) {
-  const batch = BT.step(u, world);                                            // 일 몰아 하기: 몰아 하던 몫을 떼어 둠 → 아래 급한 일을 먼저 하면 그대로 그만, 아니면 batchGo가 이어 감(units/batch.js)
+  const batch = WB.step(u, world);                                            // 일 몰아 하기: 몰아 하던 몫을 떼어 둠 → 아래 급한 일을 먼저 하면 그대로 그만, 아니면 batchGo가 이어 감(units/batch.js)
   // 배고프면 먼저 먹음. 음식이 넉넉하면(30 넘게) 배가 덜 고파도 먹어서 너무 부를 수 있음.
   // 다만 지쳤고(기력 20 이하) 아주 배고프진 않으면(포만감 SLEEP_EAT_FIRST 이상) 잠부터: 먹을 것 찾으러 가는 길(바닷가)에 기력이 바닥나 쓰러지지 않게
   const sleepFirst = u.needs && u.needs.energy <= CH.SLEEP_BELOW && (u.full ?? 80) >= SLEEP_EAT_FIRST;
@@ -876,20 +876,20 @@ function chooseNext(u, world, rnd) {
   setIdle(u, rnd, world);
 }
 /** 일 몰아 하기 한 걸음(units/batch.js, chooseNext가 급한 일을 다 본 뒤): 이어 할 차례면 같은 일을 새로 뽑지 않고 시작(가장 가까운 대상).
- *  몫을 채웠거나 더 할 대상이 없으면 모은 것을 바로 가져감(원자재 → 시장에 팔기 · 음식 → 저장고, 예전 규칙과 같은 조건 BT.homeFor).
+ *  몫을 채웠거나 더 할 대상이 없으면 모은 것을 바로 가져감(원자재 → 시장에 팔기 · 음식 → 저장고, 예전 규칙과 같은 조건 WB.homeFor).
  *  가져갈 데가 없으면 다 했다는 말만 하고 아래 규칙대로 고름. 무언가 시작했으면 true */
 function batchGo(u, world, rnd, s) {
   if (s.go === "more") {
-    const b = u.batch = s.batch; if (startActivity(u, s.kind, world, rnd)) return true;   // 몫을 다시 붙이고 같은 일(startActivity → BT.begin이 이어 감)
+    const b = u.batch = s.batch; if (startActivity(u, s.kind, world, rnd)) return true;   // 몫을 다시 붙이고 같은 일(startActivity → WB.begin이 이어 감)
     u.batch = null; s = { kind: s.kind, why: "none", haul: b.haul, n: b.n };         // 갈 수 있는 대상이 없음(다 베었음·자리 없음·폭풍) → 여기서 끝
   }
   if (!(s.haul > 0) || s.why === "tired") return false;                         // 피곤하면 심부름은 쉬고 나서(chooseNext 경제 줄과 같은 규칙)
-  const to = BT.homeFor(u, s.kind, world);
+  const to = WB.homeFor(u, s.kind, world);
   if (to && startActivity(u, to, world, rnd)) {
-    u.carry = { kind: s.kind, n: s.haul };                                       // 등짐을 지고 감(그림 render/loadPack.js, 가서 내려놓으면 BT.unitDone이 지움)
-    chatter(u, nums(world) ? BT.homeNums(to, s.kind, s.haul) : vary(BT.HOME_SAY[to], u, world), world, 2.2, nums(world) ? null : "batch:home"); return true;
+    u.carry = { kind: s.kind, n: s.haul };                                       // 등짐을 지고 감(그림 render/loadPack.js, 가서 내려놓으면 WB.unitDone이 지움)
+    chatter(u, nums(world) ? WB.homeNums(to, s.kind, s.haul) : vary(WB.HOME_SAY[to], u, world), world, 2.2, nums(world) ? null : "batch:home"); return true;
   }
-  if (s.n >= 2 && s.why !== "stock") chatter(u, BT.DONE_SAY[s.kind], world, 2, "batch:done");
+  if (s.n >= 2 && s.why !== "stock") chatter(u, WB.DONE_SAY[s.kind], world, 2, "batch:done");
   return false;
 }
 /** 제 일거리가 없을 때 다른 일을 도움(일손 돕기). 시작했으면 true */
