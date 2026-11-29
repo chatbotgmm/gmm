@@ -5,6 +5,7 @@
 //  · 움직임 줄이기(html[data-motion="reduce"]): 색종이·빛살·튐·날기 없이 나타났다 사라지기만(CSS + 여기서 날기 건너뜀)
 //  · 건설 모드·방 안·편지·불러오기 화면에서는 큰 카드를 미뤘다가(hold) 돌아오면 보여 줌
 import { makeRewardQueue, makeSmallSum, smallText, confetti, rewardText, RF_FLY_MS, RF_BIG_MS } from "./rewardFx.js";
+import { juHaptic } from "./haptics.js";
 
 const rwEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const BIG_NOTES = [1047, 1319, 1568, 2093], MED_NOTES = [784, 988, 1319], GLINT = [1319, 1760, 2093];
@@ -51,15 +52,15 @@ export class RewardView {
   tick() {
     const now = performance.now();
     for (const s of this.small.due(now)) this.flyNumber(s);
-    const hold = this.hold; if (hold && this.queue.cur?.tier === "big") this.queue.collect(now, true);   // 보던 카드 중에 건설 모드·방으로 가면 바로 받아 비켜 줌(건설을 가리지 않게)
-    const { show, end } = this.queue.step(now, { hold });
+    const hold = this.hold, wait = hold || !!this.isBusy?.(); if (hold && this.queue.cur?.tier === "big") this.queue.collect(now, true);   // 보던 카드 중에 건설 모드·방으로 가면 바로 받아 비켜 줌(건설을 가리지 않게)
+    const { show, end } = this.queue.step(now, { hold: wait });                    // wait: 큰 3D 연출(완공·알 깨기, main.js isBusy = juice.busy) 동안은 새 큰 카드만 미룸 — 떠 있는 카드는 그대로
     if (end) end.tier === "big" ? this.endBig(end) : this.hideBan();
     if (show) show.tier === "big" ? this.showBig(show) : this.showBan(show);
     const c = this.queue.cur; if (c?.tier === "big") this.bar.style.transform = `scaleX(${Math.max(0, 1 - (now - c.t0) / ((c.until - c.t0) || RF_BIG_MS)).toFixed(3)})`;
   }
   sound(r, big) {
     const s = this.sfx; if (!s) return;
-    if (big) { s.fanfare(); setTimeout(() => s.chime(BIG_NOTES, 0.08, 0.16), 420); try { if (document.documentElement.dataset.vibe !== "off") navigator.vibrate?.([18, 40, 30]); } catch { /* 무시 */ } }
+    if (big) { s.fanfare(); setTimeout(() => s.chime(BIG_NOTES, 0.08, 0.16), 420); juHaptic("big", { exempt: true, legacy: [18, 40, 30] }); }
     else s.chime(r.snd === "glint" ? GLINT : MED_NOTES, r.snd === "glint" ? 0.05 : 0.08, 0.16);
   }
   showBan(r) {
@@ -101,6 +102,7 @@ export class RewardView {
     const land = () => { n.remove(); if (s.to === "vault") this.hud?.vaultSpent?.(s.n, { count: true }); this.bump(s.to, 700); this.sfx?.play?.("coins", { vol: 0.7 }); };
     const t = this.target(s.to);
     if (this.calm || !t || !n.animate) { n.classList.add("still"); setTimeout(land, 900); return; }
+    if (this.coinRun(n, s)) return;                                                 // 🪙 동전 연속(효과가 켜져 있으면): 숫자는 그 자리에서 작아지고 동전이 칩에 닿을 때마다 숫자를 나눠 올림
     const r = n.getBoundingClientRect(), dx = t.x - (r.left + r.width / 2), dy = t.y - (r.top + r.height / 2);
     const a = n.animate([
       { transform: "translate(0, 24px) scale(.4)", opacity: 0 },
@@ -109,5 +111,17 @@ export class RewardView {
       { transform: `translate(${dx}px, ${dy}px) scale(.3)`, opacity: 0.85 },
     ], { duration: RF_FLY_MS, easing: "cubic-bezier(.5,0,.75,.4)" });
     a.onfinish = land; a.oncancel = land;
+  }
+  /** 🪙 동전 연속(render/juice.js coins — main.js가 this.coins를 이어 줌): 동전이 금고 칩에 닿을 때마다 칩 숫자를 n/k씩 올리고(그동안 칩 옆 +합),
+   *  마지막 동전에 숫자 세기 끝 + 칩 튐 + 동전 소리. 효과 끄기·움직임 줄이기면 false(예전 날기) */
+  coinRun(n, s) {
+    let hits = 0, got = 0;
+    const ok = !!this.coins?.(n, this.targetEl(s.to), s.n, (i, k) => {
+      const last = ++hits >= k, want = last ? s.n : Math.round(s.n * hits / k), d = want - got; got = want;
+      if (s.to === "vault") { this.hud?.vaultSpent?.(d, { count: last }); if (!last) this.hud?.holdVault?.(s.n - got, 1600); }
+      if (last) { n.remove(); this.bump(s.to, 700); this.sfx?.play?.("coins", { vol: 0.7 }); }
+    });
+    if (ok && s.to === "vault") this.hud?.holdVault?.(s.n, 2600);                 // 날아가는 동안 칩은 들어오기 전 값(동전이 닿을 때마다 나눠 올림 — 첫 동전은 620 ms 뒤)
+    return ok;
   }
 }

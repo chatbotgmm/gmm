@@ -97,7 +97,7 @@ export class GullTags {
     if (t.mode !== "off") {
       const us = world.units, vs = unitViews.views;
       for (let i = 0; i < us.length; i++) {
-        const u = us[i], v = vs[i]; if (!v || !v.g.visible || u.insideBuildingId) continue;   // 집 안·모델이 아직 없음
+        const u = us[i], v = vs[i]; if (!v || !v.g.visible || u.insideBuildingId || v.juHidden) continue;   // 집 안·모델이 아직 없음·알 단계(render/juice.js)
         const h = Math.max(0.6, u.height ?? 0.8 * (u.scale || 1)), lie = v.lie || 0;
         const head = h * (lie > 0.5 ? 0.55 : u.state === "Sit" ? 0.85 : 1) + 0.1;   // 누우면(쓰러짐) 낮게 · 앉으면 조금 낮게
         const p = v.g.position; t.push(i, p.x, p.y + head, p.z, tagText(u), u === follow, bondStage(u.bond));
