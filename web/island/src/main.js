@@ -141,8 +141,8 @@ const SEASON_NOTE = { spring: "밭이 빨리 자라요", summer: "밭이 조금 
 const WEATHER_NOTE = { clear: "", cloudy: "", rain: "밭이 빨리 자라고 물고기가 잘 잡혀요", storm: "낚시를 못 하고 배가 빨리 고파요", snow: "밭이 천천히 자라요" };
 
 const overlay = document.getElementById("overlay");
-const spendFx = new SiteSpendFx({ camera, overlay, getWorld: () => world, getViews: () => buildingViews });
-const mintFx = new MintFx({ camera, overlay, getViews: () => buildingViews });   // 🖨 찍을 때 은행이 보이면 지붕 빛 + 첫 찍기면 문으로 떨어지는 동전(카메라는 그대로)   // 건축에서 금고 돈이 나감: 공사장 위 🪙−n·설계비·품삯 밀림 + 칩에서 날아가는 🪙
+const spendFx = new SiteSpendFx({ camera, overlay, getWorld: () => world, getViews: () => buildingViews });   // 건축에서 금고 돈이 나감: 공사장 위 🪙−n·설계비·품삯 밀림 + 칩에서 날아가는 🪙
+const mintFx = new MintFx({ camera, overlay, getViews: () => buildingViews });   // 🖨 찍을 때 은행이 보이면 지붕 빛 + 첫 찍기면 문으로 떨어지는 동전(카메라는 그대로)
 
 // ---------- 월드와 뷰(새 섬 / 불러오기 때 통째로 바꿈)
 let world, view, stream, waterWin, chunks, buildingViews, unitViews, lifeViews, gullTags, sparkleView, boatViews = null, pierDress = null, fireworks = null, dreams, dreamView, poke, fuss, fussMs = null, worldRoot, waterDirty = false, lastWater = 0;

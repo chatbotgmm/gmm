@@ -116,7 +116,7 @@ export function bankApp2Html(w, { tab = "vault", adv = false, more = (k, t, h, o
   if (!w?.economy) return `<div class="k-empty" role="status"><div class="k-eic" aria-hidden="true">🏦</div><b>이 섬에는 은행이 없어요</b><p>은행이 생기면 금고와 장부가 여기 나와요.</p></div>`;
   const tabs = bankTabsOf({ adv, mon: !!w.monInfo?.() }), on = bankTabFix(tab, tabs);
   const seg = kSeg(tabs, on, { name: "bktab", label: "은행 앱" });
-  const body = on === "log" ? bankLogHtml(w)
+  const body = on === "log" ? (adv ? bankHtml(w, more, { only: ["today"] }) : "") + bankLogHtml(w)   // 🔧 자세히 보기면 오늘 장부를 세금·숙박비·대출 상환까지 나눈 접기도(예전 자세히 보기 은행에 있던 것)
     : on === "loan" ? bankHtml(w, more, { only: ["loan", "town", "goods"] })
     : on === "mon" ? monHtml(w, { more, pstep })
     : bankVaultHtml(w, { hint }) + (adv ? "" : `<p class="k-foot">대출과 마을 돈은 설정에서 자세히 보기를 켜면 나와요.</p>`);

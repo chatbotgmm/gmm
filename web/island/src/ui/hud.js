@@ -252,7 +252,7 @@ export class Hud {
     this.chipParts = { vv: this.chipVault.querySelector(".vv"), vt: this.chipVault.querySelector(".vt"), wl: this.chipWeather.querySelector(".wl"), wt: this.chipWeather.querySelector(".wt") };
     document.getElementById("chipRank").onclick = () => { this.openPhone(); this.openApp("town"); };
     this.chipVault.onclick = () => { this.bankTab = "vault"; this.openPhone(); this.openApp("bank"); };       // 금고 → 🏦 은행(금고 탭)
-    this.chipTown.onclick = () => { this.bankTab = "vault"; this.moreOpen.set("bank.town", true); this.openPhone(); this.openApp("bank"); };
+    this.chipTown.onclick = () => { this.bankTab = VIEW.adv ? "loan" : "vault"; this.moreOpen.set("bank.town", true); this.openPhone(); this.openApp("bank"); };
     this.bankTab = "vault"; this.printStep = 100; this.bankUI = new BankPhone(this); document.getElementById("bankBody").addEventListener("click", e => this.bankClick(e));   // 은행 앱 탭(🏦 금고 | 🏛 중앙은행) · 중앙은행 단추(칸을 다시 그려도 그대로)   // 마을 돈 → 은행 앱의 「마을에 도는 돈」 접기를 펼친 채로(2단계가 열쇠 bank.town을 씀)
     // 자세히 보기 접기(details.more): 펼침을 이번 실행 동안 기억(저장 안 함) → 앱이 5Hz로 다시 그려도 펼친 채. toggle은 거품이 안 올라와서 잡는 단계(capture)에서 들음
     this.moreOpen = new Map();

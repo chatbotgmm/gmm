@@ -57,6 +57,14 @@ test("은행 앱 자세히 보기: 대출 칸(대출·마을 돈·가공품 접�
   assert.deepEqual([...loan.matchAll(/data-more="([^"]+)"/g)].map(m => m[1]), ["bank.loan", "bank.town", "bank.goods"]);
   assert.match(bankApp2Html(w, { tab: "mon", adv: true }), /mon-kpis/);
   assert.ok(!/자세히 보기를 켜면/.test(bankApp2Html(w, { tab: "vault", adv: true })));
+  // 자세히 보기 「내역」: 예전 자세히 보기 은행의 나눈 오늘 장부(세금·대출 상환 줄)가 남음, 쉬운 보기에는 없음
+  w.led("tax", 3); w.led("repay", 4);
+  const log = bankApp2Html(w, { tab: "log", adv: true });
+  assert.ok(log.indexOf('data-more="bank.today"') >= 0 && log.indexOf('data-more="bank.today"') < log.indexOf("bk2-h"), "자세히 보기 내역 맨 위에 오늘 장부 접기");
+  assert.match(log, /세금/); assert.match(log, /대출 상환/);
+  assert.ok(!/bank\.today|세금/.test(bankApp2Html(w, { tab: "log", adv: false })), "쉬운 보기 내역에는 없음");
+  // 🪙 마을 돈 칩: 자세히 보기면 「마을에 도는 돈」 접기가 있는 대출 칸으로
+  assert.match(readFileSync(new URL("../src/ui/hud.js", import.meta.url), "utf8"), /this\.chipTown\.onclick = \(\) => \{ this\.bankTab = VIEW\.adv \? "loan" : "vault";/);
   const old = World.create(7, seededRandom(3)); old.buildings.clear?.();
   if (!old.economy) assert.match(bankApp2Html(old), /이 섬에는 은행이 없어요/);
 });
