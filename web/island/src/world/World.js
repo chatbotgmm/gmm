@@ -1794,10 +1794,10 @@ export class World {
     const rnd = seededRandom(hashText(`greet:${this.seed ?? 7}:${key}`)), pool = [...this.units].sort((a, b) => a.unitId.localeCompare(b.unitId));
     const outside = pool.filter(u => !u.insideBuildingId && !u.sailing && u.state !== UnitState.Held), pick = Math.floor(rnd() * pool.length), k = kinds[Math.floor(rnd() * kinds.length)].id;
     const u = outside.find(o => o.unitId === this.doorGull) || outside[pick % Math.max(1, outside.length)] || pool[pick];
-    const item = ITEMS.find(it => it.id === k), says = ["좋은 아침! 이거 주웠어 ♪", "오늘 처음 만났네! 선물이야", "히히, 너 주려고 챙겼어", "왔다! 이거 받아 ♪"], say = says[Math.floor(rnd() * says.length)];
+    const item = ITEMS.find(it => it.id === k), says = [MM.meetMorning(this.hour) ? "좋은 아침! 이거 주웠어 ♪" : "반가워! 이거 주웠어 ♪", "오늘 처음 만났네! 선물이야", "히히, 너 주려고 챙겼어", "왔다! 이거 받아 ♪"], say = says[Math.floor(rnd() * says.length)];
     this.items[k] = (this.items[k] || 0) + 1; this.doorGull = null;
     const free = MM.meetFree(u); if (!free && !this.meetAtDoor(u, say, 10)) emote(u, say, 6);   // 바쁜 갈매미는 예전처럼 잠깐(10초)만 문 앞에
-    const meet = this.isNight === true ? [] : this.morningMeet(u, say, rnd);     // ☀ 아침 모임(밤이면 한 마리 인사만, 예전처럼)
+    const meet = this.isNight === true || this.festival || this.gather ? [] : this.morningMeet(u, say, rnd);   // ☀ 아침 모임(밤 · 축제 · 등대 이야기 모임 중이면 한 마리 인사만, 예전처럼: 그 자리의 갈매미를 데려오지 않음)
     if (free && !meet.includes(u) && !this.meetAtDoor(u, say, 10)) emote(u, say, 6);
     this.emit("greet", { u, item, say, meet }); return { u, item, say, meet };
   }
@@ -1809,13 +1809,11 @@ export class World {
     const door = { x: b.door.x, z: b.door.z }, cx = b.cells.reduce((a, c) => a + c[0], 0) / b.cells.length, cz = b.cells.reduce((a, c) => a + c[1], 0) / b.cells.length;
     const spots = MM.meetSpots(door, { x: door.x - cx, z: door.z - cz }, who.length, (x, z) => this.grid.isWalkable(x, z) && this.grid.doorOwner(x, z) == null && !this.sparkles.some(s => s.x === x && s.z === z)
       && (who.includes(greeter) || Math.floor(greeter.x) !== x || Math.floor(greeter.z) !== z));   // 문 앞에 먼저 선 바쁜 인사꾼 자리는 비킴
-    const here = [];
-    who.forEach((u, i) => {
-      const at = spots[i]; if (!at || u.state === UnitState.Held) return;
+    const go = who.map((u, i) => [u, spots[i]]).filter(([u, at]) => at && u.state !== UnitState.Held); if (go.length < 2) return [];   // 둘이 안 서면 아무도 옮기지 않음
+    const here = go.map(([u, at], i) => {
       setIdle(u, null, this, MM.MEET_SECS - i); u.x = at[0] + 0.5; u.z = at[1] + 0.5; u.y = this.standHeight(u.x, u.z);
-      u.heading = Math.atan2(door.x + 0.5 - u.x, door.z + 0.5 - u.z); here.push(u);
+      u.heading = Math.atan2(door.x + 0.5 - u.x, door.z + 0.5 - u.z); return u;
     });
-    if (here.length < 2) return [];
     if (here[0] === greeter) emote(greeter, say, 8);
     this.meet = { t: MM.MEET_SECS, age: 0, ids: here.map(u => u.unitId), morning: MM.meetMorning(this.hour), plan: MM.meetPlan(here.length, this.hour, rnd) };
     return here;

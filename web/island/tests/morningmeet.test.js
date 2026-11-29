@@ -111,3 +111,22 @@ test("은행 앱 「은행 앞」 줄: 모임 중이면 모인 수와 아침 모
   const e = town(); e.hour = 19; e.greetToday("2026-11-28"); const el = bankFrontOf(e);
   if (el.length > 1 && el.every(x => /모임/.test(x.doing))) assert.match(bankFrontHtml(el), new RegExp(`반가운 모임 ${el.length}마리`));
 });
+
+test("저녁 첫 인사는 아침 인사를 하지 않음, 낮에도 오후면 반가운 말", () => {
+  for (let k = 1; k <= 12; k++) { const w = town(); w.hour = 19; const g = w.greetToday(`2026-12-${String(k).padStart(2, "0")}`); assert.ok(!/아침/.test(g.say), g.say); }
+  const m = town(); m.hour = 8; const says = new Set(); for (let k = 1; k <= 12; k++) { const w = town(); w.hour = 8; says.add(w.greetToday(`2026-12-${String(k).padStart(2, "0")}`).say); }
+  void m; assert.ok([...says].every(s => !/반가워! 이거/.test(s)), "오전엔 예전 말 그대로");
+});
+
+test("축제나 등대 이야기 모임 중이면 그 갈매미들을 데려오지 않고 한 마리 인사만", () => {
+  const f = town(); f.hour = 9; f.festival = { id: "x", t: 100, x: 10, z: 10, who: [] }; const g = f.greetToday("2026-11-28"); assert.deepEqual(g.meet, []); assert.equal(f.meet, null);
+  const s = town(); s.hour = 9; s.gather = { id: 1, kind: "dusk", x: 10, z: 10, lx: 0, lz: 0, t: 60 }; assert.deepEqual(s.greetToday("2026-11-28").meet, []); assert.equal(s.meet, null);
+});
+
+test("자리가 하나뿐이면 아무도 옮기지 않음", () => {
+  const w = town(); w.hour = 9; const pos = JSON.stringify(w.units.map(u => [u.x, u.z, u.state]));
+  const iw = w.grid.isWalkable.bind(w.grid); let first = null; w.grid.isWalkable = (x, z) => { if (!iw(x, z)) return false; if (first == null) first = `${x},${z}`; return `${x},${z}` === first; };
+  const pool = [...w.units].sort((a, b) => a.unitId.localeCompare(b.unitId));
+  assert.deepEqual(w.morningMeet(pool[0], "안녕", seededRandom(1)), []); assert.equal(w.meet, null);
+  assert.equal(JSON.stringify(w.units.map(u => [u.x, u.z, u.state])), pos, "옮긴 갈매미 없음");
+});
