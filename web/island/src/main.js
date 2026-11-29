@@ -145,6 +145,8 @@ let world, view, stream, waterWin, chunks, buildingViews, unitViews, lifeViews, 
 // 효과음(Kenney RPG sounds CC0 + 합성). 화면 중심에서 가까운 일만 들림
 const sfx = new Sfx();
 const at = o => o ? { x: toWorldX((o.x ?? 0) + 0.5), z: toWorldZ((o.z ?? 0) + 0.5) } : null;
+// 소리 크기 줄(크기 0.7에서 50 ms RMS): 갈매미 혼자 하는 일 −20~−24 dB · 손 동작(짓기 놓기) −14~−18 · 보상 종 −16~−20(효과음 검토 D3)
+const CHOP_VOL = 0.35, MINE_VOL = 0.17, HAMMER_VOL = 0.55, CREAK_VOL = 0.6, PLACE_VOL = 0.55;
 // 알림 줄 표(ui/newsAlerts.js)의 소리 이름 → 효과음
 const ALERT_SND = {
   coins: p => sfx.play("coins", { pos: p, vol: 0.6 }), bag: p => sfx.play("bag", { pos: p, vol: 0.7 }),
@@ -152,16 +154,16 @@ const ALERT_SND = {
   glint: () => sfx.chime([1319, 1760, 2093], 0.05, 0.13), sneeze: p => sfx.sneeze(p),               // 반짝(줍기) · 에취(합성)
 };
 function hookSounds(w) {
-  w.on("treeHit", t => sfx.play("chop", { pos: at(t) }));
-  w.on("treeFell", e => sfx.play("creak", { pos: at(e.tree), vol: 0.8, rate: 0.8 }));
-  w.on("oreHit", o => sfx.play("mine", { pos: at(o), vol: 0.7, rate: 0.75 }));
-  w.on("buildingProgress", b => sfx.play("hammer", { pos: at(b.door), vol: 0.55, rate: juice.on ? 1 + 0.25 * Math.min(1, b.hits / b.need) : 1.1 }));   // 주스: 다 지어 갈수록 망치 음이 오름(1.0 → 1.25)
-  w.on("buildingAdded", b => { if (ready) sfx.play("place", { pos: at(b.door) }); if (b.door) w.grid.markDirty(b.door.x, b.door.z); });   // 문 앞 밟힌 땅 색(groundChunks.js)
+  w.on("treeHit", t => sfx.play("chop", { pos: at(t), vol: CHOP_VOL }));
+  w.on("treeFell", e => sfx.play("creak", { pos: at(e.tree), vol: CREAK_VOL, rate: 0.8 }));
+  w.on("oreHit", o => sfx.play("mine", { pos: at(o), vol: MINE_VOL, rate: 0.75 }));
+  w.on("buildingProgress", b => sfx.play("hammer", { pos: at(b.door), vol: HAMMER_VOL, rate: juice.on ? 1 + 0.25 * Math.min(1, b.hits / b.need) : 1.1 }));   // 주스: 다 지어 갈수록 망치 음이 오름(1.0 → 1.25)
+  w.on("buildingAdded", b => { if (ready) sfx.play("place", { pos: at(b.door), vol: PLACE_VOL }); if (b.door) w.grid.markDirty(b.door.x, b.door.z); });   // 문 앞 밟힌 땅 색(groundChunks.js)
   w.on("buildingRemoved", b => { if (b.door) w.grid.markDirty(b.door.x, b.door.z); });
-  w.on("buildingMoved", ({ b, from }) => { sfx.play("place", { pos: at(b.door) }); for (const d of [b.door, from.door]) w.grid.markDirty(d.x, d.z); for (const [x, z] of [...from.cells, ...b.cells]) w.grid.markDirty(x, z); });   // ↔ 옮기기: 문 앞 밟힌 땅 색 · 건물 밑 땅
-  w.on("buildingDone", b => { sfx.play("done", { pos: at(b.door), vol: 0.8 }); sfx.chime([659, 784], 0.08, 0.12); });
+  w.on("buildingMoved", ({ b, from }) => { sfx.play("place", { pos: at(b.door), vol: PLACE_VOL }); for (const d of [b.door, from.door]) w.grid.markDirty(d.x, d.z); for (const [x, z] of [...from.cells, ...b.cells]) w.grid.markDirty(x, z); });   // ↔ 옮기기: 문 앞 밟힌 땅 색 · 건물 밑 땅
+  w.on("buildingDone", b => { sfx.play("done", { pos: at(b.door), vol: 0.4 }); sfx.chime([659, 784], 0.08, 0.2, { delay: 0.25 }); });   // 완공: 문 소리는 작게, 종은 0.25초 뒤(문에 묻히지 않게)
   w.on("fish", e => { sfx.splash(at(e.u), 0.8); if (e.fish.rarity !== "common" || e.fish.season) sfx.chime([880, 1175], 0.08, 0.15); });
-  for (const ev of ["market", "bank", "foodSale", "granary"]) w.on(ev, e => sfx.play("coins", { pos: at(e.u || e.buyer), vol: 0.6 }));
+  for (const ev of ["market", "bank", "foodSale", "granary"]) w.on(ev, e => sfx.play("coins", { pos: at(e.u || e.buyer), vol: 1, pri: 1 }));   // 마을 동전: 배경 일(최소 간격 × 배속)
   w.on("furnitureBought", e => sfx.play("bag", { pos: at(e.u) }));
   w.on("beachcomb", e => sfx.chime([1047, 1319], 0.07, 0.14));
   w.on("guestArrive", e => { if (e.n && !e.away) sfx.chime([196, 196, 262], 0.35, 0.16); });   // ⛵ 뱃고동 한 번(배가 들어올 때 · 화질 낮음처럼 연출 없이 닿아도). 다녀온 사이 편지에 적은 배는 조용 · 알림 줄 종(bell)은 겹치지 않게 안 씀
@@ -169,7 +171,7 @@ function hookSounds(w) {
   w.on("starUp", () => { if (!rewards) sfx.fanfare(); });
   w.on("unitAdded", () => { if (ready) sfx.summon(); });
   w.on("custom", e => { if (e.op === "undo") return; const p = at(e); if (e.op === "dig" || e.op === "fill") sfx.splash(p, e.op === "dig" ? 0.6 : 0.35);   // 꾸미기: 파기·메우기 첨벙, 놓기·옮기기 툭, 치우기 도끼(되돌리기는 tools.onUndoSound가 한 번만 냄)
-    else sfx.play(e.op === "remove" ? "chop" : "place", { pos: p, vol: 0.7 }); });
+    else sfx.play(e.op === "remove" ? "chop" : "place", { pos: p, vol: 0.55 }); });
 }
 // 사용자 제공 소품(가로등·야자수): 최고 품질·높음은 원래 모양, 그 아래는 가벼운 판(새로 만들어지는 것부터)
 function applyAssetTier(c) {
@@ -228,7 +230,7 @@ function mount(w) {
   world.maxGuests = quality.cfg.maxGuests ?? MAX_GUESTS; world.boatSkip = !!quality.cfg.boatLite;   // ⛵ 손님 상한·배 연출 생략도 화질 설정(boats.js)
   boatViews?.dispose(); boatViews = new BoatViews(worldRoot, world, overlay, charPool, { playAnim, walkScale: WALK_SCALE, speedBoost: SPEED_BOOST }); boatViews.setLite(world.boatSkip);   // ⛵ 손님 배·손님 갈매미·부두 배지
   pierDress?.dispose(); pierDress = new PierDress(worldRoot, world, charPool);    // ⭐ 별마다 부두가 바뀜(매인 배·간판·등불·아치·동상)
-  fireworks?.dispose(); fireworks = new Fireworks(worldRoot, { lite: !!quality.cfg.boatLite }); fireworks.onBurst = () => sfx.chime([392, 523], 0.05, 0.05);   // 🎆 ★5가 된 날 밤
+  fireworks?.dispose(); fireworks = new Fireworks(worldRoot, { lite: !!quality.cfg.boatLite }); fireworks.onBurst = e => e.first ? sfx.chime([392, 523], 0.05, 0.05) : sfx.play("fwPop", { pos: e.pos, vol: 0.4, rate: 0.6 + Math.random() * 0.3, rateVar: 0, delay: 0.1 + Math.random() * 0.3 });   // 🎆 ★5가 된 날 밤: 종은 그 밤 첫 불꽃에만, 그 뒤는 부두에서 작은 펑
   unitViews = new UnitViews(worldRoot, world, charPool); unitViews.setShadowDist(quality.cfg.shadows ? quality.cfg.gullShadowDist : 0);
   lifeViews = new LifeViews(worldRoot, world, overlay); lifeViews.canTip = u => unitViews.canTip(u);
   gullTags = new GullTags(overlay); lifeViews.tagTop = i => gullTags.topOf(i); lifeViews.tagBlock = (i, x0, y0, x1, y1) => gullTags.block(i, x0, y0, x1, y1);   // 🏷 갈매미 이름표(render/nameTags.js) · 말풍선·🤧은 이름표 위로   // 물 줄 때 물방울은 손의 물뿌리개 끝에서
@@ -302,8 +304,8 @@ function mount(w) {
   world.on("friendship", e => { say("friendship", e); if (e.stage >= 2) sfx.chime([659, 784, 988], 0.09, 0.16); });
   world.on("wishLost", ({ wish, u, def }) => post("wishLost", `💭 ${u.name}: "${wishText(def, world, u, wish)}" 소원은 접었어요`, "warn", noteTarget(u)));
   world.on("starUp", e => { say("starUp", e); if (tools?.mode === "build") hud.showMode("build", hud.lastBuild);
-    // ⭐ 큰 순간: 부두에 그 별의 것이 하나씩 솟아남 + 뱃고동 + 상태 줄 「[보러 가기]」(카메라를 억지로 끌지 않음) · ★1은 섬 이름 바꾸는 법 한 줄
-    pierDress?.grow(e.stars); sfx.chime([196, 196, 262], 0.35, 0.16); const h = world.harbor?.();
+    // ⭐ 큰 순간: 부두에 그 별의 것이 하나씩 솟아남 + 상태 줄 「[보러 가기]」(카메라를 억지로 끌지 않음) · ★1은 섬 이름 바꾸는 법 한 줄
+    pierDress?.grow(e.stars); const h = world.harbor?.();
     hud?.status(STAR_MOMENT.line, { kind: "good", at: h ? { x: h.x, z: h.z } : null, now: true });
     if (e.stars === 1) hud?.status(STAR_MOMENT.name, { kind: "info", queue: true, at: h ? { x: h.x, z: h.z } : null }); });
   world.on("beachcomb", e => say("beachcomb", e));
@@ -326,7 +328,9 @@ function mount(w) {
   world.on("donate", e => { say("donate", e); if (!big("donate", e)) sfx.chime([784, 988, 1319], 0.09, 0.16); });
   world.on("donateGift", e => say("donateGift", e));
   // 선물 반응 · 하트 단계가 올라 받은 답례(답례가 뒤에 와서 알림 줄에 남음)
-  world.on("gift", e => { say("gift", e); sfx.chime(e.tier >= 2 ? [784, 988, 1175] : e.delta > 0 || e.item?.cat === "warm" ? [784, 988] : e.tier ? [523] : [440], 0.08, 0.14); });   // 좋아하지 않는 선물: 낮은 한 음(고개 저음은 hud.onGift). 목도리는 정이 가득 차 더 안 올라도 반가운 선물이라 밝은 두 음
+  world.on("gift", e => { say("gift", e); const warm = e.delta > 0 || e.item?.cat === "warm";
+    if (e.tier || warm) sfx.chime(e.tier >= 2 ? [784, 988, 1175] : warm ? [784, 988] : [523], 0.08, 0.14);
+    else sfx.chime([392, 330], 0.16, 0.14, { pri: 2 }); });   // 좋아하지 않는 선물: 낮게 내려가는 두 음(금고 바닥 low와 같은 가족 · 맑은 보상 종이 아님 · 고개 저음은 hud.onGift). 목도리는 정이 가득 차 더 안 올라도 반가운 선물이라 밝은 두 음
   world.on("bondFade", e => say("bondFade", e)); world.on("bondBack", e => say("bondBack", e));   // 정이 옅어져 하트가 줄었음 · 다시 닿음(답례 없음)
   world.on("bondStage", e => { say("bondStage", e); if (!big("bondStage", e)) sfx.chime([659, 784, 988, 1319], 0.09, 0.16); });
   // 계절 축제의 날: 열림(색종이·팡파르) · 끝남(기념 가구)
@@ -448,9 +452,9 @@ sfx.listener = { target: controls.target, camera };
 tools.onEdit = kind => { if (kind !== "nature") sfx.play(kind === "height" ? "dig" : "paint", { vol: 0.5 }); };   // 자연·지형은 월드 custom 이벤트가 소리를 냄
 tools.onUndoSound = () => sfx.play("undo", { vol: 0.6 });
 tools.seedAt = (x, z) => decor ? decor.seedAt(x, z) : true;                   // 🪓 치우기: 씨앗 소품이 보이는 칸만
-roomView.onSound = n => sfx.play(n, { vol: 0.7 });
+roomView.onSound = n => n === "no" ? sfx.no() : sfx.play(n, { vol: 0.6 });
 hud.sfx = sfx; hud.initSound?.();
-addEventListener("pointerdown", e => { if (e.target.closest?.("button")) sfx.play("click", { vol: 0.35 }); }, true);   // 버튼 누를 때 작은 소리
+addEventListener("pointerdown", e => { if (e.target.closest?.("button")) sfx.play("click", { vol: 0.18 }); }, true);   // 버튼 누를 때 작은 소리
 const minimap = new Minimap({ getWorld: () => world, camera, controls });   // 넓은 지도: 미니맵(누르면 그곳으로)
 // 키보드·포인터 층(Esc 단계 닫기 · 열린 창 뒤로 키 안 새게 · 단축키 · 툴팁) + 새 섬·불러오기 확인창은 hud.confirm
 hud.hasSave = () => { try { return !!localStorage.getItem(SAVE_KEY); } catch { return false; } };
@@ -460,6 +464,7 @@ cloud = installCloud({ hud, saveKey: SAVE_KEY, gridW: GRID_W, getWorld: () => wo
   mountPulled: (w, awayBase) => { mount(w); world.savedAt = awayBase; hud.setSummon(world); const L = welcomeBack(world); hud.showLetter(L); if (!L) greetSoon(); saveNow(); } });   // 받은 섬을 바로 이 기기에도(savedAt 새로 → 다시 열어도 보상 두 번 없음)
 // 🎟 판(무료·유료)과 ⏩ 배속(유료판 전용, 마을 진행 ×1·×2·×3). 판은 systems/edition.js 한 곳에서만 읽고 씀(지금은 설정에서 고름, 나중엔 계정 값이 우선)
 const edition = createEdition();
+sfx.speedOf = () => edition.speed;                                                 // 배경 일 소리의 최소 간격 × 배속
 hud.edition = edition; hud.syncEdition();
 edition.onChange(() => hud.syncEdition());
 roomView.chars = charPool;                                                      // 방 안 갈매미 모델(같은 메모리 캐시를 복제해 씀)
@@ -498,7 +503,7 @@ function makeFuss(w) {
   f.near = () => ({ x: toGridX(controls.target.x), z: toGridZ(controls.target.z) });   // 화면 중심 가까이에서만 소동(FUSS_SEE칸) — 안 보이는 곳의 🆘는 하루 상한만 씀
   f.onStart = (u, kind, road) => hud.status(kind === "perch" ? `🆘 ${josa(u.name, "이", "가")} 바위 위에서 못 내려와요. 꾹 눌러 내려 주세요` : `🆘 ${josa(u.name, "이", "가")} ${road ? "길 한가운데서" : "낮에"} 꾸벅 졸아요. 꾹 눌러 옮겨 주세요`, { kind: "info", at: { u: u.unitId } });   // at: 알림을 누르면 그 갈매미를 따라가며 가까이(편의성 점검 5번)
   world.on("fussSolved", ({ u }) => { if (rewards) { hud.logNote(`💕 ${josa(u.name, "이", "가")} 고마워해요`, "good", { u: u.unitId }); return; } hud.status(`💕 ${josa(u.name, "이", "가")} 고마워해요`, { kind: "good" }); sfx.chime([659, 784, 1047], 0.1, 0.08); });   // 보상 띠(rewards)가 크게 보여 줌   // 알림 줄에 직접 연결(newsAlerts 표 밖)
-  f.onLand = (u, shook) => { const k = footprints.thud(world, u); if (k) sfx.play("step", { ...at(u), vol: 0.6, rate: k === "snow" ? 0.5 : 0.6 }); juice.land(u, k, shook); return k; };   // 주스: 떨어져 닿는 순간 찌그러짐·먼지·쿵
+  f.onLand = (u, shook) => { const k = footprints.thud(world, u); if (k) sfx.play("step", { pos: at(u), vol: 0.6, rate: k === "snow" ? 0.5 : 0.6 }); juice.land(u, k, shook); return k; };   // 주스: 떨어져 닿는 순간 찌그러짐·먼지·쿵
   return f;
 }
 // 🎁 플레이어 보상 화면: 반짝이·선물·기념 가구·등급·부탁·소원·소동은 띠나 큰 카드로, 세금·숙박비는 금고 칩으로 날아가는 +N(ui/rewardFx.js · rewardView.js)

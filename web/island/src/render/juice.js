@@ -135,6 +135,7 @@ export class Juice {
     const now = this.now = this.t += dt * 1000;                                    // 주스 시계: 실제 프레임 간격(0.1초 상한)의 합 — 배속과 상관없고, 시험은 timeScale로 느리게 볼 수 있음
     this.syncLevel(this.quality && this.quality.mode !== this.mode);
     this.animating = false;
+    if (!this.on && this.world && this.refs?.ready?.()) { this.offFrame(now); return; }
     if (!this.on || !this.world || !this.refs?.ready?.()) { this.q.clear(); return; }
     if (!this.hooked) this.hook();
     this.camera.updateMatrixWorld(); _juM.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse); _juF.setFromProjectionMatrix(_juM);
@@ -171,6 +172,17 @@ export class Juice {
   /** 땅 고리 하나. 움직임 줄이기면 퍼지지 않고 제 크기에서 옅어지기만 */
   ring(x, y, z, r0, r1, ms, fade, col, a, thick, hold = 0) { if (this.calm) r0 = r1 * 0.92; return this.rings.spawn(x, y, z, r0, r1, ms, fade, col, a, thick, hold); }
   sound(name, opts) { try { this.sfx?.play(name, opts); } catch { /* 소리 실패는 무시 */ } }
+  /** 효과 끔: 움직임·화면 연출은 없이 손으로 한 일의 소리만 냄(들기 whoop · 못 놓음 bonk · 🧹 철거 무너짐 — 내려놓기 쿵은 land_). 소리 끔·크기 설정만 따름(효과음 검토 D5) */
+  offFrame(now) {
+    if (!this.hooked) this.hook();                                                   // 🧹 철거 기대(tools.juExpect)가 효과 끔에서도 이어지게
+    let r; while ((r = this.q.shift())) if (r.key === "demolish") this.removeSound(toWorldX(r.x), toWorldZ(r.z), 1);
+    if (this.later.length) for (let i = 0; i < this.later.length; i++) { const l = this.later[i]; if (l.at <= now) { this.later.splice(i--, 1); try { l.fn(); } catch { /* 무시 */ } } }
+    const { unitControl: uc } = this.ui(), h = uc?.held || null; if (h === this.pHeld) return;
+    const p = this.pHeld; this.pHeld = h;
+    if (p && uc && this.world.units.includes(p) && !p.insideBuildingId && !p.swimming) { const d = uc.lastDrop;
+      if (d && d.u === p && !d.ok && performance.now() - d.t < 300) { this.offFail = { id: p.unitId, t: now }; this.sound("bonk", { pos: { x: toWorldX(p.x), z: toWorldZ(p.z) }, vol: 1 }); } }
+    if (h) this.sound("whoop", { pos: { x: toWorldX(h.x), z: toWorldZ(h.z) }, vol: 1, rateVar: 0.06 });
+  }
   haptic(kind, opt) { juHaptic(kind, opt); }
   doPunch(pct) { if (!pct || !this.rate("punch", this.now)) return; this.punch = { t0: this.now, pct }; }
   /** 「강하게」 흔들기: 처방이 미리 풀린 값이라 손가락·건설 모드·방 안은 여기서 다시 봄(카메라 금지 조건 — 짓기 확정·🧹 철거는 건설 모드라 흔들지 않음) */
@@ -262,6 +274,10 @@ export class Juice {
   }
 
   // ---- 7 🧹 철거: 건물은 바로 떼고(views.remove 그대로), 그 자리에 발자국만 한 먼지 구름으로 가림 · 무너지는 소리는 🧹 확인(expect)일 때만, 아니면 작은 whoosh + 먼지 3
+  removeSound(x, z, k) {
+    this.sound("crumble", { pos: { x, z }, vol: 0.6 + 0.4 * k }); this.sound("creak", { pos: { x, z }, vol: 0.5 * (0.6 + 0.4 * k), rate: 0.7 });
+    this.later_(220, () => this.sound("thud", { pos: { x, z }, vol: 0.6 + 0.4 * k, rateVar: 0.06 }));
+  }
   onRemove(kind, gx, gz, size, h) {
     const x = toWorldX(gx), z = toWorldZ(gz), sh = this.world.standHeight(gx, gz), y = Number.isFinite(sh) ? Math.max(sh, -0.18) : 0, foot = Math.max(1, size) / 2, ht = Math.max(1, h || 2);
     const seen = this.seen(x, y + ht / 2, z, foot + ht / 2);
@@ -272,8 +288,7 @@ export class Juice {
     }
     this.shadows?.kickShadow?.();                                                   // 그림자 지도도 지금 다시(사라진 건물 그림자가 남지 않게)
     const rec = this.R.demolish, k = this.fatigue("demolish", this.now); if (!rec) return;
-    this.sound("crumble", { pos: { x, z }, vol: 0.6 + 0.4 * k }); this.sound("creak", { pos: { x, z }, vol: 0.5 * (0.6 + 0.4 * k), rate: 0.7 });
-    this.later_(220, () => this.sound("thud", { pos: { x, z }, vol: 0.6 + 0.4 * k, rateVar: 0.06 }));
+    this.removeSound(x, z, k);
     this.haptic("thud", { hand: true, k }); this.doShake(rec.shake);
     if (!seen) return;
     if (rec.ring) this.ring(x, y + 0.03, z, foot * rec.ring.r0k, foot * rec.ring.k + 0.3, rec.ring.ms, rec.ring.fade, rec.ring.col, rec.ring.a, rec.ring.thick);
@@ -520,7 +535,10 @@ export class Juice {
   /** fuss.onLand(u, shook)가 부름(땅에 내려앉음 — 건물·헤엄은 오지 않음). 떨어지는 중이면 닿는 순간에, 아니면 바로 */
   land(u, surface, shook) { try { this.land_(u, surface, shook); } catch (e) { this.oops(e); } }
   land_(u, surface, shook) {
-    if (!this.on || !u) return; const st = this.ust(u);
+    if (!u) return;
+    if (!this.on) { const f = this.offFail; if (f && f.id === u.unitId && this.now - f.t < 400) return;   // 효과 끔: 쿵 소리만(못 놓은 것은 bonk가 대신)
+      this.sound("thud", { pos: { x: toWorldX(u.x), z: toWorldZ(u.z) }, vol: (surface ? 0.2 : 0.35) / 0.3, rateVar: 0.08 }); return; }
+    const st = this.ust(u);
     if (this.now - st.fail < 400) return;                                          // 못 놓은 것(제자리로 돌아감)은 통통이 대신함
     st.landed = { surface, shook: !!shook };
     if (!(st.landAt > this.now)) this.impact(st);
