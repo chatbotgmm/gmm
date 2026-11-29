@@ -114,11 +114,13 @@ export class PhoneShell {
       if (this.hud.app == null && this.sbody.scrollTop <= 0 && t.closest("#pageHome") && !t.closest("button")) return true;
       return false;
     };
-    card.addEventListener("pointerdown", e => { if (e.button > 0 || !grabbable(e)) return; d = { id: e.pointerId, y0: e.clientY, x0: e.clientX, t0: performance.now(), on: false, dy: 0, vy: 0, lt: performance.now(), ly: e.clientY }; });
+    card.addEventListener("pointerdown", e => { if (e.button > 0 || !grabbable(e)) return; d = { id: e.pointerId, y0: e.clientY, x0: e.clientX, t0: performance.now(), on: false, dy: 0, vy: 0, hist: [[performance.now(), e.clientY]] }; });
     card.addEventListener("pointermove", e => {
       if (!d || e.pointerId !== d.id) return; const dy = e.clientY - d.y0, dx = e.clientX - d.x0, now = performance.now();
       if (!d.on) { if (Math.abs(dy) < 10 || Math.abs(dx) > Math.abs(dy) || dy < 0) { if (Math.abs(dx) > 16 || dy < -10) d = null; return; } d.on = true; try { card.setPointerCapture(e.pointerId); } catch { /* 이미 뗌 */ } }
-      d.vy = (e.clientY - d.ly) / Math.max(1, now - d.lt); d.ly = e.clientY; d.lt = now; d.dy = Math.max(0, dy);
+      // 놓을 때 속도: 마지막 두 점만 보면 이벤트가 몰려 올 때(1 ms 사이) 느린 끌기도 「빠름」이 됨 → 최근 100 ms 창에서 셈(창이 짧으면 16 ms로 봄)
+      (d.hist ||= []).push([now, e.clientY]); while (d.hist.length > 2 && now - d.hist[0][0] > 100) d.hist.shift();
+      d.vy = (e.clientY - d.hist[0][1]) / Math.max(16, now - d.hist[0][0]); d.dy = Math.max(0, dy);
       if (!calm()) { card.style.transition = "none"; card.style.transform = `translateY(${d.dy}px)`; this.phone.style.backgroundColor = `rgba(20,30,40,${Math.max(0, 0.3 * (1 - d.dy / innerHeight)).toFixed(3)})`; }
     });
     const end = e => {
