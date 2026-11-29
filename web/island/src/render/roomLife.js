@@ -497,13 +497,13 @@ export class RoomLife {
     if (G.seat) return this.seatOut(G);
     this.choose(G);
   }
-  // ---- 수다: 상대 옆 칸에서 마주 보고 말풍선(먼저 말 → 1.4초 뒤 대답). 서 있는 상대는 이쪽으로 돌아봄
+  // ---- 수다: 상대 옆 칸에서 마주 보고 말풍선(먼저 말 → 2.2초 뒤 대답). 서 있는 상대는 이쪽으로 돌아봄
   beginChat(G, mate) {
     G.act = "chat"; G.t = this.dur(G, RL_DUR.chat); this.anim(G, "Idle", 1); this.labelFor(G);
     if (mate) mate.chatBy = null;
     G.chatWith = null;
     if (!mate || mate.gone || mate.leaving || mate.mode !== "stop" || mate.li !== G.li || Math.hypot((mate.seat ? mate.seat.x : mate.x) - G.x, (mate.seat ? mate.seat.z : mate.z) - G.z) > 2.2) return;   // 그사이 상대가 떠났거나 걷는 중이면 혼자 쉼
-    const line = RL_CHAT[Math.floor(G.rnd() * RL_CHAT.length)]; G.partner = mate; G.chatWith = mate; G.chatLine = line; this.speak(G, line[0], 2.4, true); G.replyT = 1.4;
+    const line = RL_CHAT[Math.floor(G.rnd() * RL_CHAT.length)]; G.partner = mate; G.chatWith = mate; G.chatLine = line; this.speak(G, line[0], 2.4, true); G.replyT = 2.2;   // 대답은 첫 말이 거의 사라질 때(예전 1.4초: 가까이 선 둘의 말풍선이 1초 동안 겹쳐 읽기 어려웠음)
     G.yawGoal = yawTo(mate.x - G.x, mate.z - G.z); if (!mate.seat) mate.yawGoal = yawTo(G.x - mate.x, G.z - mate.z);
     G.chatCD = between(G.rnd, RLIFE.CHAT_CD); mate.chatCD = Math.max(mate.chatCD, G.chatCD); mate.t = Math.max(mate.t, G.t + 0.4);   // 상대도 수다가 끝날 때까지 그 자리에(예전 3초: 상대가 먼저 걸어가 혼자 수다 떨었음)
   }
