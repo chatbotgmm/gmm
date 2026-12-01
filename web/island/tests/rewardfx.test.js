@@ -109,3 +109,11 @@ test("월드 이벤트에서: 반짝이 줍기 → medium, 수족관 기념 선�
   w.tellDonation(null, { id: "x", name: "도미" }, [{ item: item("chair"), gift: { label: "3종" } }]);
   assert.ok(seen.some(([ev, t]) => ev === "donateGift" && t === "big"));
 });
+
+test("띠는 누르면 바로 끝나고(dismiss), 큰 카드는 dismiss로 끝나지 않음(collect로만)", () => {
+  const q = R.makeRewardQueue();
+  q.push({ tier: "medium", key: "a" }, 0); let s = q.step(0); assert.equal(s.show?.tier, "medium");
+  assert.equal(q.dismiss(100), true); s = q.step(100); assert.equal(s.end?.key, "a"); assert.equal(q.cur, null);
+  q.push({ tier: "big", key: "b" }, 1000); s = q.step(5000); assert.equal(s.show?.tier, "big");
+  assert.equal(q.dismiss(5100), false); assert.equal(q.collect(5100), false, "너무 빨리 누르면 무시(bigMin)"); assert.equal(q.collect(6000), true);
+});

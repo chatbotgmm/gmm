@@ -25,6 +25,8 @@ export class RewardView {
     this.take = rwEl("span", "rwTake", "탭해서 받기"); this.bar = rwEl("i", "rwBar");
     this.box.append(this.kick, this.ico, this.title, this.line, this.take, this.bar); this.card.append(this.rays, this.conf, this.box);
     this.box.addEventListener("click", e => { e.stopPropagation(); this.collect(); });
+    this.card.addEventListener("click", e => { e.stopPropagation(); this.collect(); });   // 카드 바깥(어두운 바닥) 어디를 눌러도 받기(사용자 결정 「가운데 + 아무 데나 눌러 닫기」)
+    this.ban.addEventListener("click", e => { e.stopPropagation(); if (this.queue.dismiss(performance.now())) this.tick(); });   // 띠는 누르면 바로 사라짐
     root.append(this.ban, this.card); document.body.appendChild(root);
     this.timer = setInterval(() => this.tick(), 80);
   }
@@ -68,8 +70,13 @@ export class RewardView {
     this.ban.classList.toggle("wrap", !!r.rare || !!r.group);                       // 모으는 띠·드문 띠는 덧말이 두 줄까지(이름 목록이 잘리지 않게)
     this.banIco.textContent = t.icon; this.banTitle.textContent = t.title; this.banLine.textContent = t.line; this.banLine.hidden = !t.line;
     this.banSpark.textContent = ""; if (!this.calm) for (const p of confetti(r.rare ? 18 : 10, ++this.seed, r.rare ? 110 : 70)) { const i = rwEl("i"); i.style.cssText = `--dx:${p.dx}px;--dy:${p.dy}px;--r:${p.rot}deg;--d:${p.delay}ms;--h:${p.hue}`; this.banSpark.appendChild(i); }
-    this.ban.hidden = false; this.ban.classList.remove("on", "off"); void this.ban.offsetWidth; this.ban.classList.add("on");
+    this.placeBan(); this.ban.hidden = false; this.ban.classList.remove("on", "off"); void this.ban.offsetWidth; this.ban.classList.add("on");
     this.sound(r, false); if (r.to) this.bump(r.to, 600);
+  }
+  /** 띠 자리: 위쪽 알림 줄(#msg)·칩 줄(#chips)과 겹치지 않게 그 아래로(사용자 결정 「알림 줄 아래」). 둘 다 없으면 CSS 기본 자리 */
+  placeBan() {
+    let y = 0; for (const id of ["msg", "chips"]) { const e = document.getElementById(id); if (!e || e.hidden) continue; const r = e.getBoundingClientRect(); if (r.height > 0 && r.bottom < innerHeight * 0.5) y = Math.max(y, r.bottom); }
+    this.ban.style.top = y ? `max(${Math.round(y + 10)}px, var(--rw-ban-top))` : "";
   }
   hideBan() { if (this.ban.hidden) return; this.ban.classList.remove("on"); this.ban.classList.add("off"); clearTimeout(this.banT); this.banT = setTimeout(() => { if (this.ban.classList.contains("off")) this.ban.hidden = true; }, 260); }
   showBig(r) {
