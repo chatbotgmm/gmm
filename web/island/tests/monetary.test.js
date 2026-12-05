@@ -22,14 +22,15 @@ function town() {
   return { w, mon: w.bank.mon, m: w.units.find(u => u.name === "황금"), mini: w.units.find(u => u.name === "미니") };
 }
 
-test("물가 식(설계 §4-5 계산 예 두 개): P* = 주머니 돈 ÷ (4 × √(Ȳ × 70 × 마릿수)), π = 0.35 ln(P*/P)를 −2%~+3%로", () => {
+test("물가 식: P* = 주머니 돈 ÷ (0.45 × √(Ȳ × 70 × 마릿수)), π = 0.35 ln(P*/P)를 −2%~+3%로(R0: RREF 4 → 0.45, 천장 3 → 2)", () => {
   const ye = MON.yEff(550, 9); near(ye, 588.6, 0.1, "Yeff = √(550 × 630)");
-  const ps = MON.targetP(2842, ye); near(ps, 1.207, 0.001, "P* = 2,842 ÷ 2,354");
-  near(MON.piOf(ps, 1.207), 0, 0.0005, "전날 P 1.207이면 π ≈ 0");
-  const ye2 = MON.yEff(849, 9), ps2 = MON.targetP(2154, ye2); near(ps2, 0.736, 0.001, "10일째 예 P*");
-  near(0.35 * Math.log(ps2 / 0.904), -0.0719, 0.0005, "날 값 −7.19%"); assert.equal(MON.piOf(ps2, 0.904), -0.02, "하한 −2%");
+  const ps = MON.targetP(265, ye); near(ps, 1.0005, 0.001, "P* = 265 ÷ (0.45 × 588.6) ≈ 1");
+  near(MON.piOf(ps, 1), 0, 0.0005, "전날 P 1이면 π ≈ 0");
+  const ye2 = MON.yEff(1277, 20), ps2 = MON.targetP(681, ye2); near(ps2, 1.13, 0.005, "famesim 가볍게 30일째 가운데 값(주머니 681, Ȳ 1,277, 20마리) → P* ≈ 1.13(예전 RREF 4면 0.127)");
+  near(MON.targetP(681, ye2) * MON.RREF / 4, 0.127, 0.002, "예전 계수로 셈하면 바닥 아래");
+  assert.equal(MON.piOf(0.5, 1), -0.02, "하한 −2%");
   assert.equal(MON.piOf(100, 1), 0.03, "상한 +3%");
-  assert.equal(MON.nextP(0.71, -0.02), MON.P_MIN, "바닥"); assert.equal(MON.nextP(2.95, 0.03), MON.P_MAX, "천장 3");
+  assert.equal(MON.nextP(0.71, -0.02), MON.P_MIN, "바닥"); assert.equal(MON.nextP(1.99, 0.03), MON.P_MAX, "천장 2"); assert.equal(MON.P_MAX, 2);
   assert.equal(MON.P_MIN, 0.7, "바닥은 0.7(디플레가 금고 공짜 이득이 되지 않게)");
   assert.deepEqual(MON.STEPS, [0, 15, 30, 45, 60, 90], "발행 단계(맨 위 90)");
   assert.equal(MON.saveShare(0), 0.1); assert.equal(MON.saveShare(0.01), 0.2); assert.equal(MON.saveShare(0.05), 0.6);
