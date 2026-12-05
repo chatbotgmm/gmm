@@ -58,6 +58,13 @@ test("불꽃: 첫 종을 못 냈으면(소리가 아직 안 켜짐 · 꺼짐) �
   assert.match(SFX, /if \(!this\.ok\("chime" \+ notes\.join\(\)\)\) return false;/); assert.match(SFX, /if \(!out\) return false; if \(pri >= 3\)/); assert.match(SFX, /F\.t2, out\); \}\);\n    return true;\n  \}/);
 });
 
+test("단추 파일은 페이지를 열 때 오프라인 컨텍스트로 미리 해독(첫 손길의 단추 소리가 해독을 기다리다 빠지지 않게) · load는 받은 컨텍스트로 해독", () => {
+  assert.match(SRC, /this\.load\(FILES\.click\[0\], new OAC\(1, 1, 48000\)\)/); assert.match(SRC, /load\(n, ac = this\.ctx\)/); assert.match(SRC, /const q = ac\.decodeAudioData\(/);
+  const s = new Sfx(), ab = new ArrayBuffer(4), dec = []; s.raw.set("bookPlace3", Promise.resolve(ab));
+  const off = { decodeAudioData: (b, res) => { dec.push(b); res({ duration: 0.26 }); } };
+  return s.load("bookPlace3", off).then(b => { assert.equal(dec[0], ab); assert.equal(b.duration, 0.26); assert.equal(s.buf.get("bookPlace3"), b); assert.equal(s.load("bookPlace3"), undefined, "이미 해독됨 → 컨텍스트를 만든 뒤 다시 해독하지 않음"); });
+});
+
 test("받기·해독에 실패한 파일: 그 소리를 다시 낼 때 5초 넘게 지났으면 다시 받음(이름마다 두 번 더까지)", () => {
   const mk = f => { const s = new Sfx(); s.ctx = { state: "running", currentTime: 10 }; s.on = true; s.bornAt = 0; s.buf.set("chop", null); s.fails = new Map([["chop", f]]); s.calls = []; s.load = n => s.calls.push(n); return s; };
   let s = mk({ k: 1, at: performance.now() - 6000 }); s.play("chop"); assert.deepEqual(s.calls, ["chop"]);

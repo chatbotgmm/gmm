@@ -54,7 +54,9 @@ export class Sfx {
     for (const ev of ["pointerdown", "touchend", "keydown"]) addEventListener(ev, wake, true);
     if (typeof document !== "undefined") {
       document.addEventListener("visibilitychange", () => { const c = this.ctx; if (!c) return; (document.hidden ? c.suspend?.() : c.resume?.())?.catch?.(() => {}); });   // 숨으면 멈춤(배경 잡음이 뒤에서 돌지 않게)
-      if (typeof fetch === "function") for (const n of new Set(Object.values(FILES).flat())) this.fetchRaw(n);   // 파일은 지금 미리 받음(해독은 소리를 켤 때)
+      if (typeof fetch === "function") { for (const n of new Set(Object.values(FILES).flat())) this.fetchRaw(n);   // 파일은 지금 미리 받음(해독은 소리를 켤 때)
+        // 단추 파일 하나만은 지금 해독(손길이 필요 없는 오프라인 컨텍스트): 첫 손길에 해독하면 게임이 그리는 중엔 0.25초 창을 넘겨 첫 단추 소리가 빠졌음(헤드리스 매번)
+        const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (OAC) try { this.load(FILES.click[0], new OAC(1, 1, 48000)); } catch { /* 소리를 켤 때 해독 */ } }
     }
   }
   save() { try { localStorage.setItem(SFX_KEY, JSON.stringify({ on: this.on, volume: this.volume })); } catch { /* 무시 */ } }
@@ -92,12 +94,12 @@ export class Sfx {
     })();
     this.raw.set(n, p); return p;
   }
-  /** 해독해서 buf에 넣음(받은 ArrayBuffer는 한 번 쓰면 비워짐). 실패하면 받은 것을 지우고 실패 수·시각을 적음 → play가 그 소리를 낼 때 5초 넘게 지났으면
+  /** 해독해서 buf에 넣음(ac: 해독할 컨텍스트 — AudioBuffer는 다른 컨텍스트에서도 씀. 받은 ArrayBuffer는 한 번 쓰면 비워짐). 실패하면 받은 것을 지우고 실패 수·시각을 적음 → play가 그 소리를 낼 때 5초 넘게 지났으면
    *  다시 받음(이름마다 두 번 더까지). start는 컨텍스트를 한 번만 만들어 다시 부르지 않음. 경고는 한 번만 */
-  load(n) {
+  load(n, ac = this.ctx) {
     if (this.buf.get(n) || this.dec.has(n)) return this.dec.get(n); if (!this.buf.has(n)) this.buf.set(n, null);
     const p = (async () => {
-      try { const ab = await this.fetchRaw(n); this.raw.delete(n); if (!ab) throw new Error("받기 실패"); const b = await new Promise((res, rej) => { const q = this.ctx.decodeAudioData(ab, res, rej); q?.then?.(res, rej); }); this.buf.set(n, b); return b; }   // 콜백도 넘김: 옛 사파리(webkitAudioContext)는 약속을 돌려주지 않음
+      try { const ab = await this.fetchRaw(n); this.raw.delete(n); if (!ab) throw new Error("받기 실패"); const b = await new Promise((res, rej) => { const q = ac.decodeAudioData(ab, res, rej); q?.then?.(res, rej); }); this.buf.set(n, b); return b; }   // 콜백도 넘김: 옛 사파리(webkitAudioContext)는 약속을 돌려주지 않음
       catch (e) { const f = (this.fails ??= new Map()).get(n); this.fails.set(n, { k: (f?.k || 0) + 1, at: performance.now() }); if (!this.warned) { this.warned = true; try { console.warn(`효과음 파일을 못 불러왔어요(${n}: ${e?.message || e}) — 그 소리만 빠짐`); } catch { /* 무시 */ } } return null; }
       finally { this.dec.delete(n); }
     })();
