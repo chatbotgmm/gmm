@@ -3,6 +3,7 @@
 // 화면을 막지 않는 말풍선(버튼만 눌림)이고 저절로 닫히지 않음(「처음이에요」·「처음 안내 끝」은 몇 초 뒤 한 줄로 접히고 건설·방 화면에선 숨음 — coachRules.js). 상태는 이 기기에만(galmaemiman-hints) — 섬 저장과는 따로.
 // 매 프레임 돌지 않음: 안내가 떠 있거나 기다릴 때만 0.4초마다 살핌(글자·자리는 바뀔 때만 고침).
 import { BUILDINGS } from "../data/catalog.js";
+import { coachQuiet } from "./overlayGate.js";
 import { pickMoment, momentFolded, nightTipFits, coachTopic, coachDodge, builderFirst } from "./coachRules.js";
 
 const COACH_KEY = "galmaemiman-hints";
@@ -101,13 +102,13 @@ export class CoachMarks {
     const h = this.hud, inRoom = document.body.classList.contains("inroom"), editMode = document.body.dataset.mode === "edit";
     if (inRoom) this.moment("room");
     let want = null;                                                              // { kind, text, stepNo, target, fold }
-    const blocked = this.blocked();
+    const blocked = this.blocked(), quiet = coachQuiet(h.gate, performance.now());   // quiet: 읽는 카드·판이 열려 있음(overlayGate.js) → 단계·첫 밤·끝 안내는 닫힌 뒤로(방·낚시·선물처럼 방금 만난 것의 안내는 그대로)
     if (!inRoom) this.moments = this.moments.filter(k => k !== "room");          // 방을 이미 나왔으면 방 안내는 안 보여 줌
     if (this.moments.includes("night") && (!nightTipFits(h.world, isPower) || (!this.state.seen.night && !h.world?.isNight)))   // 풍차를 놓았거나, 못 본 채 아침이 됐으면 거둠(다음 밤에 다시)
       this.moments = this.moments.filter(k => k !== "night");
     this.momentK = null;
     if (!blocked && this.moments.length) {
-      const k = pickMoment(this.moments, { inRoom, editMode, stepping: !!this.step });   // 선물·입질·첫 밤 안내는 둘러보기에서만(건설 모드·방 안이면 기다림)
+      const k = pickMoment(quiet ? this.moments.filter(x => x !== "night") : this.moments, { inRoom, editMode, stepping: !!this.step });   // 선물·입질·첫 밤 안내는 둘러보기에서만(건설 모드·방 안이면 기다림)
       if (k) { const m = COACH_MOMENT_HINTS[k], now = performance.now(); this.momentK = k; this.momentAt[k] ??= now;
         if (k === "night" && !this.state.seen.night) { this.state.seen.night = 1; this.save(); }   // 화면에 뜬 첫 밤 안내: 다시는 안 띄움
         want = { kind: "moment", text: m[document.documentElement.dataset.input === "touch" ? "touch" : "mouse"], title: m.title, go: m.go, fold: momentFolded(this.momentAt[k], now, !!this.momentKeep[k]) }; }
@@ -119,10 +120,10 @@ export class CoachMarks {
       if (!this.wait) {
         if (this.step === 2 && h.follow) { this.advance(2); return; }
         if (this.step === 3) { const n = this.houseCount(); if (this.houses == null || this.housesWorld !== h.world) { this.houses = n; this.housesWorld = h.world; } else if (n > this.houses) { this.advance(3); return; } }
-        want = this.stepView();
+        if (!quiet) want = this.stepView();
       }
     }
-    if (!want && this.done && !blocked && !inRoom) { const now = performance.now(); this.doneAt ??= now;   // 「처음 안내 끝」도 몇 초 뒤 한 줄로 접음(화면 위를 오래 가리지 않게)
+    if (!want && this.done && !blocked && !inRoom && !quiet) { const now = performance.now(); this.doneAt ??= now;   // 「처음 안내 끝」도 몇 초 뒤 한 줄로 접음(화면 위를 오래 가리지 않게)
       want = { kind: "done", text: "🔨 첫 공사장이 섰어요. 갈매미들이 나무를 날라 오면 망치질이 시작돼요. 더 궁금하면 📱 ❓ 도움말을 봐요.", fold: momentFolded(this.doneAt, now, !!this.doneKeep) }; }
     this.show(want);
     if (!want && !this.step && !this.done && !this.moments.length && this.timer) { clearInterval(this.timer); this.timer = 0; }

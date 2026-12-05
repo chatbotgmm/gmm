@@ -176,18 +176,24 @@ export function makeRewardQueue({ mediumMs = RF_MEDIUM_MS, bigMs = RF_BIG_MS, bi
       if (same) { join(same); return true; }
       q.push({ ...r, count: 1, members: [r] });
       q.sort((a, b) => TIER_RANK[b.tier] - TIER_RANK[a.tier]);                    // 큰 카드가 먼저(같은 단계는 온 차례 — sort는 안정적)
-      while (q.length > maxQ) { let i = q.map(x => x.tier).lastIndexOf("medium"); if (i < 0) i = q.length - 1; q.splice(i, 1); }   // 넘치면 맨 뒤 띠부터 버림
+      for (const cap = maxQ * (api.roomy || q.length > maxQ + 1 ? 2 : 1); q.length > cap;) { let i = q.map(x => x.tier).lastIndexOf("medium"); if (i < 0) i = q.length - 1; q.splice(i, 1); }   // 넘치면 맨 뒤 띠부터 버림 · 판이 닫힌 뒤 아직 다 못 꺼낸 띠(maxQ 넘게 남음)는 버리지 않음
       return true;
     },
     /** 큰 카드 받기(누름). 너무 빨리 누르면(bigMin 전) 무시(force면 언제나) */
     collect(now, force = false) { if (!cur || cur.tier !== "big" || (!force && now - cur.t0 < bigMin)) return false; cur.until = now; return true; },   // force: 건설 모드·방에 들어가면 보이던 카드는 바로 받음
     /** 띠 닫기(누름): 보이는 띠를 바로 끝냄. 큰 카드는 collect로 */
     dismiss(now) { if (!cur || cur.tier === "big") return false; cur.until = now; return true; },
-    step(now, { hold = false } = {}) {
+    /** 알림 미루기(overlayGate.js): 읽는 판이 열려 있는 동안 roomy = 띠를 더 많이 기다리게(넘쳐 버리는 일이 없게) */
+    roomy: false,
+    /** 판이 열릴 때 보이던 띠를 대기열 맨 앞으로 되돌림(닫힌 뒤 다시). 돌려주는 값 = 되돌린 띠(화면은 숨김) 또는 null */
+    requeue() { if (!cur || cur.tier === "big") return null; const r = cur; cur = null; q.unshift(r); return r; },
+    /** quiet = 읽는 판이 열려 있음: 큰 카드와 방금 누른 것의 띠(now)만 꺼냄. hold = 건설 모드·방 안 등: 큰 카드는 기다림 */
+    step(now, { hold = false, quiet = false } = {}) {
       let end = null;
       if (cur && now >= cur.until) { end = cur; cur = null; freeAt = now + gap + (end.tier === "big" ? 380 : 0); }   // 큰 카드는 날아가는 동안 조금 더 비움
       if (!cur && now >= freeAt && q.length) {
-        const i = hold ? q.findIndex(x => x.tier !== "big") : 0;                  // 기다리는 동안 큰 카드는 건너뛰고 띠만
+        const ok = x => (x.tier === "big" ? !hold : !quiet || !!x.now);
+        const i = q.findIndex(ok);                                                 // 건설 모드 등에선 큰 카드를 건너뛰고 띠만 · 판이 열려 있으면 띠를 건너뛰고 큰 카드만
         if (i >= 0) { cur = q.splice(i, 1)[0]; cur.t0 = now; cur.until = now + (cur.ms || (cur.tier === "big" ? bigMs : mediumMs)); return { show: cur, end }; }   // ms: 읽을 글이 긴 카드(이야기)는 더 오래
       }
       return { show: null, end };
