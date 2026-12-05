@@ -107,7 +107,7 @@ test("집 대출: 계약금 40% + 금고 대출, 금고가 모자라면 거절(�
   assert.equal(w.buyHouse(mini, h), false); assert.equal(mini.loanRefused, false, "계약금 미달은 대출 거절이 아님");
   mini.coins = 12; assert.equal(w.buyHouse(mini, h), true);
   assert.equal(mini.coins, 0); assert.equal(w.bank.vault, 112, "계약금만 금고로"); assert.equal(w.bank.returned, 12);
-  assert.deepEqual(mini.loan, { left: 18, per: 4 }); assert.equal(w.bank.lent, 18); assert.equal(h.owner, mini.unitId);
+  assert.deepEqual(mini.loan, { left: 18, per: 4, orig: 18, due: 0 }); assert.equal(w.bank.lent, 18); assert.equal(h.owner, mini.unitId);
   assert.deepEqual(w.loanInfo(mini), { left: 18, per: 4, days: 5 });
   // 금고 37 < 18 + 20 → 거절
   const { w: w2, mini: m2 } = town(37), h2 = readyHouse(w2);
@@ -294,7 +294,7 @@ test("물가: 배수 = 1 + 0.15 × (등급 − 1) + 0.06 × (다 지은 집·시
   mini.coins = 41; const d = w.houseDeal(mini, h); assert.deepEqual(d, { ok: true, price: 42, down: 17, loan: 25, reason: null });
   mini.coins = 16; assert.equal(w.houseDeal(mini, h).reason, "coins");
   mini.coins = 20; const v1 = w.bank.vault; assert.equal(w.buyHouse(mini, h), true);
-  assert.deepEqual(mini.loan, { left: 25, per: 5 }); assert.equal(mini.coins, 3); assert.ok(w.bank.vault - v1 >= 16, "금고엔 계약금(상인 몫 1 뺌)");
+  assert.deepEqual(mini.loan, { left: 25, per: 5, orig: 25, due: 0 }); assert.equal(mini.coins, 3); assert.ok(w.bank.vault - v1 >= 16, "금고엔 계약금(상인 몫 1 뺌)");
   // 첫 시장은 여전히 0(시장이 하나도 없을 때)
   const w2 = World.create(7, seededRandom(3), { wild: true, firstGull: true }); w2.addUnitByName("목수"); w2.rank = 3; assert.equal(w2.feeFor("market"), 0);
   // 은행 없는 섬은 늘 1배

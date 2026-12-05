@@ -1,0 +1,68 @@
+// 집 대출 갚기(R0): 빚진 갈매미 대부분이 주머니 0~10닢이라 한 닢도 못 갚는데 이자는 마을 하루마다(다녀온 사이 포함, 열심히 플레이어면 실제 하루에 9번쯤)
+// 붙어 빚이 끝없이 불던 것을 고침. 규칙(bank.js loanAfterDay · repayOf · spareOf):
+//  · 이자(금리 + 1%p)는 그날 몫을 다 갚은 날에만 남은 빚에 붙음(못 갚은 날은 「갚을 날 미룸」) · 빚은 처음 빌린 돈의 1.5배까지 · 하루 몫은 남은 빚 ÷ 5(올림)보다 작지 않게
+//  · 주머니가 모자라면 예금에서 갚음 · 빚이 있으면 가구·코코아를 살 때 그날 몫 + REPAY_KEEP을 남김
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { World } from "../src/world/World.js";
+import { seededRandom } from "../src/util.js";
+import { newsDay, NEWS_DAY_SECS } from "../src/world/news.js";
+import * as BK from "../src/world/bank.js";
+
+const nextDay = w => { w.time = newsDay(w.time) * NEWS_DAY_SECS + 1; w.stepBank(); };
+/** 중앙은행이 켜진 작은 섬(금리 1%) + 미니 */
+function town() {
+  const w = World.create(7, seededRandom(3), { wild: true, firstGull: true });
+  for (const n of ["목수", "미니"]) w.addUnitByName(n);
+  w.bank.vault = 300; for (const u of w.units) { u.coins = 0; u.saved = 0; }
+  return { w, mini: w.units.find(u => u.name === "미니") };
+}
+
+test("loanDay · loanPay: 밀린 몫이 없을 때만 이자 · 밀렸으면 그대로 · 1.5배 한도 · 몫 다시 셈 · 다 갚으면 null", () => {
+  const L = { left: 30, per: 6, orig: 30, due: 0 };
+  assert.deepEqual(BK.loanDay(L, 1), { left: 31, per: 7, orig: 30, due: 7 }, "밀린 몫 없음 → ceil(30 × 1.02) = 31, 몫 ceil(31 ÷ 5) = 7");
+  assert.deepEqual(BK.loanDay({ ...L, due: 3 }, 5), { left: 30, per: 6, orig: 30, due: 9 }, "3이 밀림 → 이자 없음(갚을 날 미룸), 밀린 몫 3 + 6");
+  assert.deepEqual(BK.loanDay(L, null), { left: 30, per: 6, orig: 30, due: 6 }, "중앙은행이 꺼진 섬: 이자 없음");
+  assert.deepEqual(BK.loanDay({ left: 44, per: 9, orig: 30, due: 0 }, 5), { left: 45, per: 9, orig: 30, due: 9 }, "44 × 1.06 = 46.6 → 한도 ceil(30 × 1.5) = 45");
+  assert.deepEqual(BK.loanDay({ left: 200, per: 6, orig: 30, due: 0 }, 5), { left: 200, per: 40, orig: 30, due: 40 }, "한도를 이미 넘은 옛 빚은 더 안 붙고, 몫은 ceil(200 ÷ 5) = 40");
+  assert.deepEqual(BK.loanDay({ left: 4, per: 6, orig: 30, due: 0 }, null), { left: 4, per: 6, orig: 30, due: 4 }, "밀린 몫은 남은 빚까지");
+  assert.deepEqual(BK.loanDay({ left: 30, per: 6 }, 1), { left: 31, per: 7, orig: 30, due: 7 }, "orig·due가 없으면 지금 빚을 처음 빚으로, 밀린 몫 0");
+  assert.equal(BK.loanDay(null, 1), null);
+  assert.deepEqual(BK.loanPay({ left: 31, per: 7, orig: 30, due: 7 }, 5), { left: 26, per: 7, orig: 30, due: 2 });
+  assert.equal(BK.loanPay({ left: 4, per: 6, orig: 30, due: 4 }, 4), null, "다 갚음");
+});
+
+test("repayOf · spareOf: 주머니는 10을 남기고 모자라면 예금에서 · 빚이 있으면 쓸 돈 = 주머니 − (몫 + 10)", () => {
+  const L = { left: 30, per: 6, orig: 30 };
+  assert.equal(BK.repayOf(L, 14), 4, "예전 그대로(밀린 몫이 없으면 하루 몫): 14 − 10");
+  assert.equal(BK.repayOf({ ...L, due: 9 }, 40), 9, "밀린 몫 9");
+  assert.equal(BK.repayOf(L, 14, 5), 6, "4 + 예금 → 몫 6");
+  assert.equal(BK.repayOf(L, 3, 2), 2, "주머니 3은 못 씀(10 아래), 예금 2");
+  assert.equal(BK.repayOf(null, 100, 100), 0);
+  assert.equal(BK.spareOf({ coins: 40, loan: L }), 24, "40 − (6 + 10)");
+  assert.equal(BK.spareOf({ coins: 12, loan: L }), 0);
+  assert.equal(BK.spareOf({ coins: 12, loan: null }), 12, "빚이 없으면 주머니 그대로");
+  assert.equal(BK.spareOf({ coins: 40, loan: { ...L, due: 12 } }), 18, "40 − (밀린 12 + 10)");
+  assert.deepEqual(BK.loanFromSave({ left: 18, per: 4 }), { left: 18, per: 4, orig: 18, due: 0 }, "옛 저장: 지금 빚을 처음 빚으로, 밀린 몫 0");
+  assert.deepEqual(BK.loanFromSave({ left: 18, per: 4, orig: 20, due: 30 }), { left: 18, per: 4, orig: 20, due: 18 }, "밀린 몫은 남은 빚까지");
+});
+
+test("World: 밀린 채로는 빚이 그대로, 밀린 몫이 없는 날만 이자 · 예금으로 갚음 · 낮에 돈이 생기면 바로 갚음 · 다녀온 사이도 같은 규칙", () => {
+  const { w, mini } = town(); assert.ok(w.monOn()); assert.equal(w.bank.mon.rate, 1);
+  mini.loan = { left: 30, per: 6, orig: 30, due: 0 };
+  mini.coins = 5; nextDay(w); assert.deepEqual(mini.loan, { left: 31, per: 7, orig: 30, due: 7 }, "첫날: 밀린 게 없어 이자, 오늘 몫 7은 못 갚음");
+  for (let d = 0; d < 10; d++) { mini.coins = 5; nextDay(w); }
+  assert.equal(mini.loan.left, 31, "열흘 내내 못 갚아도 그대로(예전 규칙이면 30 × 1.02^11 ≈ 38)"); assert.equal(mini.loan.due, 31, "밀린 몫은 남은 빚까지");
+  // 낮 동안: 돈이 생기면 5초 안에 REPAY_KEEP 위를 갚음(날이 바뀌기 전에 다 써 버리지 않게)
+  const r0 = w.bank.repaid; mini.coins = 25; w.payDueLoans();
+  assert.equal(mini.coins, 10); assert.equal(mini.loan.left, 16); assert.equal(mini.loan.due, 16); assert.equal(w.bank.repaid - r0, 15);
+  mini.coins = 9; w.payDueLoans(); assert.equal(mini.loan.left, 16, "10 이하면 안 갚음");
+  // 예금: 날이 바뀔 때 주머니가 모자라면 예금에서
+  mini.coins = 10; mini.saved = 40; nextDay(w);
+  assert.equal(mini.loan, null, "밀린 16 + 오늘 몫(밀렸으니 이자 없음) → 예금 16으로 다 갚음"); assert.equal(mini.coins + mini.saved, 34, "주머니 10 + 예금 24(저녁 예금 옮기기가 나눔)");
+  // 다녀온 사이(applyAway → awayDues): 마을 3일치를 걷지만 주머니가 비었으면 빚이 이자 없이 그대로
+  mini.loan = { left: 20, per: 4, orig: 20, due: 4 }; mini.coins = 0; mini.saved = 0;
+  w.awayDues(10, 10 * 3600e3, new Date(2026, 11, 5, 12)); assert.equal(mini.loan.left, 20, "밀린 채 다녀옴: 이자 없음");
+  mini.coins = 100; w.awayDues(10, 10 * 3600e3, new Date(2026, 11, 5, 12));
+  assert.equal(mini.loan, null, "밀린 몫 16(빈 주머니로 다녀온 3일) + 오늘 몫 4 = 20 → 첫날에 다 갚음");
+});

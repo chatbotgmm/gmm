@@ -4,7 +4,10 @@
 //  · 중앙은행(monetary.js)이 켜진 섬: 새 돈은 플레이어의 🖨 찍어내기로만(bank.issued·printed). 예외 하나: ⛵ 손님 숙박비는 섬 밖에서 들어오는 돈(bank.guestIn, 장부 guest). 상인 가공품·저장고 매입·소지품 판매·창업 자금·축하금·예금 이자는 금고에서 나감.
 //    (중앙은행이 꺼진 예전 규칙에서만 이것들을 새로 찍음) 설계비는 지을 갈매미(건축가·목수)에게 가서 마을로 돎(예전 규칙은 그냥 나감).
 //    저절로 나가는 돈(매입·이자·축하금 등)은 금고에 BUY_KEEP × P를 남기고 그 위로만(품삯·설계비 몫).
-//  · 집: 집값을 다 못 가진 갈매미는 계약금(LOAN_DOWN)을 내고 나머지를 금고에서 빌림(이자 없음, 마을 하루마다 나눠 갚음).
+//  · 집: 집값을 다 못 가진 갈매미는 계약금(LOAN_DOWN)을 내고 나머지를 금고에서 빌림. 마을 하루마다 하루 몫(per)이 밀린 몫(due)에 더해지고(loanDay),
+//    날이 바뀔 때(주머니 → 모자라면 예금)와 낮 동안 돈이 생길 때(5초마다, 주머니만 — World.payDueLoans) REPAY_KEEP을 남기고 밀린 몫을 갚음.
+//    중앙은행이 켜진 섬은 이자(금리 + 1%p)가 밀린 몫이 없는 날에만 붙고(밀렸으면 「갚을 날 미룸」 — 이자 없음), 빚은 처음 빌린 돈의 LOAN_CAP배를 넘지 않음.
+//    빚이 있는 갈매미는 가구·코코아를 살 때 밀린 몫 + REPAY_KEEP을 남김(spareOf, unitBrain).
 //  · 금고가 바닥나면: 대출 거절(집 없이 지냄·만족도 −10) · 품삯 밀림(일은 계속, 만족도 −10, 돈이 들어오면 나눠 갚음) · 말풍선·소식지.
 import { newsDay } from "./news.js";
 import { newMon, monFromSave } from "./monetary.js";
@@ -72,8 +75,27 @@ export const downOf = (price, rate = LOAN_DOWN) => Math.ceil(price * rate);
 export const perOf = loan => Math.ceil(loan / LOAN_DAYS);
 /** 이 돈을 가진 갈매미의 하루 세금 */
 export const taxOf = coins => Math.min(TAX_CAP, Math.floor(Math.max(0, (coins || 0) - TAX_KEEP) * TAX_RATE));
-/** 오늘 갚을 돈: 하루 몫과 남은 빚 중 적은 것, 단 REPAY_KEEP은 남김(못 갚으면 0, 벌 없음) */
-export const repayOf = (loan, coins) => loan ? Math.max(0, Math.min(loan.per, loan.left, (coins || 0) - REPAY_KEEP)) : 0;
+/** 지금 갚을 돈: 밀린 몫(loan.due, 없으면 하루 몫 per)과 남은 빚 중 적은 것. 주머니는 REPAY_KEEP을 남기고, 모자라면 예금(saved)에서(못 갚으면 0, 벌 없음) */
+export const repayOf = (loan, coins, saved = 0) => loan ? Math.max(0, Math.min(loan.due ?? loan.per, loan.left, Math.max(0, (coins || 0) - REPAY_KEEP) + Math.max(0, saved || 0))) : 0;
+/** 빚이 불어나는 한도: 처음 빌린 돈(orig)의 이만큼까지만 이자가 붙음 */
+export const LOAN_CAP = 1.5;
+/** 마을 날이 바뀔 때 대출(새 값, 원래 것은 안 바꿈): 갚기 전에 부름. ratePct = 금리(%, 중앙은행이 꺼졌으면 null → 이자 없음).
+ *  · 이자(금리 + 1%p)는 밀린 몫이 없을 때(지난 몫을 다 갚았을 때)만 남은 빚에 붙음. 밀렸으면 「갚을 날 미룸」(이자 없음)
+ *  · 빚은 ceil(orig × LOAN_CAP)를 넘지 않음(이미 넘은 옛 저장은 더 붙지 않음)
+ *  · 하루 몫 per는 남은 빚 ÷ LOAN_DAYS(올림)보다 작아지지 않게 · 오늘 몫을 밀린 몫(due)에 더함(남은 빚까지) */
+export function loanDay(loan, ratePct = null) {
+  if (!loan || !(loan.left > 0)) return null; const orig = loan.orig || loan.left, due = Math.max(0, loan.due || 0);
+  const left = ratePct != null && due <= 0 ? Math.min(Math.max(loan.left, Math.ceil(orig * LOAN_CAP)), Math.ceil(loan.left * (1 + ratePct / 100 + 0.01))) : loan.left;
+  const per = Math.max(loan.per, Math.ceil(left / LOAN_DAYS));
+  return { left, per, orig, due: Math.min(left, due + per) };
+}
+/** k만큼 갚은 뒤의 대출(새 값). 다 갚았으면 null */
+export function loanPay(loan, k) {
+  if (!loan) return null; k = Math.max(0, k || 0); const left = loan.left - k; if (left <= 0) return null;
+  return { ...loan, left, due: Math.max(0, (loan.due || 0) - k) };
+}
+/** 빚이 있는 갈매미가 가구·코코아 같은 데 쓸 수 있는 돈: 주머니 − (그날 몫 + REPAY_KEEP). 빚이 없으면 주머니 그대로 */
+export const spareOf = u => Math.max(0, (u?.coins || 0) - (u?.loan && u.loan.left > 0 ? Math.min(Math.max(u.loan.per, u.loan.due || 0), u.loan.left) + REPAY_KEEP : 0));
 
 /** 집 거래 판단(난수 안 씀): { ok, price, down, loan, reason: "coins" | "vault" | null }.
  *  집값을 다 가졌으면 현금(금고가 비어도 됨). 아니면 계약금이 있고 금고에 대출금 + LOAN_RESERVE가 있어야 함. 경제가 없으면 현금만 */
@@ -121,6 +143,6 @@ export function bankFromSave(j, time = 0) {
 }
 /** 저장에서 읽은 갈매미 대출(없으면 null) */
 export function loanFromSave(l) {
-  const left = Math.max(0, Math.floor(num(l?.left))), per = Math.max(1, Math.floor(num(l?.per)));
-  return left > 0 ? { left, per } : null;
+  const left = Math.max(0, Math.floor(num(l?.left))), per = Math.max(1, Math.floor(num(l?.per))), orig = Math.max(0, Math.floor(num(l?.orig))), due = Math.max(0, Math.floor(num(l?.due)));
+  return left > 0 ? { left, per, orig: orig || left, due: Math.min(left, due) } : null;   // orig(처음 빌린 돈)가 없는 옛 저장: 지금 빚을 처음 빚으로(더 불어나지 않게) · due(밀린 몫)가 없으면 0
 }

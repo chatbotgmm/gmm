@@ -791,12 +791,11 @@ export class World {
     if (u.loanRefused) return; u.loanRefused = true; const bk = this.bank; bk.need = Math.max(bk.need || 0, deal.loan + BK.LOAN_RESERVE);
     emote(u, "은행에 돈이 없대…", 2.5); this.emit("loanRefused", { u, loan: deal.loan }); if (bk.vault < BK.VAULT_LOW) this.vaultShort("loan", u);
   }
-  /** 마을 날이 바뀔 때 한 번(난수 안 씀): 대출 상환을 먼저 받고, 남은 돈으로 세금 */
+  /** 마을 날이 바뀔 때 한 번(난수 안 씀): 대출 상환을 먼저 받고(이자는 collectDues가 다 갚은 날에만), 남은 돈으로 세금 */
   stepBank() {
     const bk = this.bank, d = newsDay(this.time); if (d === bk.day) return;
     const prev = bk.day; bk.day = d; if (!this.economy) return;
     const mon = this.monOn() ? bk.mon : null;
-    if (mon) for (const u of this.units) if (u.loan && u.loan.left > 0) u.loan.left = Math.ceil(u.loan.left * (1 + mon.rate / 100 + 0.01));   // 대출 이자(금리 + 1%p, 갚을 때 금고로)
     for (const b of this.buildings.values()) if (b.order && this.isDone(b)) this.settleOrder(b);   // 다 지었는데 마지막 품삯 전에 일이 끊긴 주문 공사: 남은 돈 돌려줌
     const { total, n } = this.collectDues(true);
     this.emit("tax", { total, n });
@@ -809,9 +808,10 @@ export class World {
     for (const u of this.units) {
       const out = talk && !u.insideBuildingId; let said = false;
       if (u.loan) {
-        const k = BK.repayOf(u.loan, u.coins);
-        if (k) { u.coins -= k; u.loan.left -= k; bk.repaid += k; repaid += k; this.deposit(k, "returned", "repay"); }
-        if (u.loan.left <= 0) { u.loan = null; if (talk) emote(u, "🏠 집값 다 갚았다!", 2.4); said = true; this.emit("loanPaid", { u }); }
+        u.loan = BK.loanDay(u.loan, this.monOn() ? this.bank.mon.rate : null);    // 이자(밀린 몫이 없을 때만, 처음 빚의 LOAN_CAP배까지) + 오늘 몫을 밀린 몫에(bank.js)
+        const k = u.loan ? BK.repayOf(u.loan, u.coins, u.saved) : 0;              // 주머니(REPAY_KEEP은 남김) → 모자라면 예금에서
+        if (k) { this.takeRepay(u, k); repaid += k; }
+        if (!u.loan) { if (talk) emote(u, "🏠 집값 다 갚았다!", 2.4); said = true; this.emit("loanPaid", { u }); }
         else if (!k && out) { emote(u, "집값은 다음에 갚을게…", 2); said = true; }
       }
       const t = BK.taxOf(u.coins); if (!t) continue;
@@ -819,6 +819,22 @@ export class World {
       if (out && !said) emote(u, `🏦 -${t}`, 1.6);
     }
     return { total, n, repaid };
+  }
+
+  /** 대출 k 갚기(repayOf가 정한 돈): 주머니(REPAY_KEEP 위) → 모자라면 예금에서 → 금고(장부 repay) */
+  takeRepay(u, k) {
+    const c = Math.min(k, Math.max(0, (u.coins || 0) - BK.REPAY_KEEP)); u.coins -= c; if (k > c) u.saved = Math.max(0, (u.saved || 0) - (k - c));
+    u.loan = BK.loanPay(u.loan, k); this.bank.repaid += k; this.deposit(k, "returned", "repay");
+  }
+  /** 낮 동안 갚기(5초마다, 난수 안 씀): 밀린 몫이 있는 갈매미가 주머니에 REPAY_KEEP보다 많이 가지면 그만큼 바로 갚음(예금은 안 건드림).
+   *  번 돈을 날이 바뀌기 전에 다 써 버려 늘 0~10닢으로 날을 넘기던 일을 막음. 다 갚으면 날이 바뀔 때처럼 말풍선 · loanPaid */
+  payDueLoans() {
+    if (!this.economy) return;
+    for (const u of this.units) {
+      const l = u.loan; if (!l || !(l.due > 0) || (u.coins || 0) <= BK.REPAY_KEEP) continue;
+      const k = BK.repayOf(l, u.coins, 0); if (!k) continue; this.takeRepay(u, k);
+      if (!u.loan) { if (!u.insideBuildingId) emote(u, "🏠 집값 다 갚았다!", 2.4); this.emit("loanPaid", { u }); }
+    }
   }
 
   // ---- 중앙은행(monetary.js): 물가 P · 🖨 하루 발행(가공품 매입 한도) · 🏦 금리(예금·대출) · 🎁 축하 나눠주기 · 🤖 자동
@@ -953,7 +969,7 @@ export class World {
     if (!deal.ok) { if (deal.reason === "vault") this.refuseLoan(u, deal); return false; }
     if (u.saved > 0) { u.coins = (u.coins || 0) + u.saved; u.saved = 0; }             // 집 살 때는 예금을 다 꺼내 씀(중앙은행)
     this.pay(u, deal.down, "house");                                                    // 빌려준 돈은 곧바로 집값으로 돌아오므로 금고에는 계약금만큼 늘어남
-    if (deal.loan) { u.loan = { left: deal.loan, per: BK.perOf(deal.loan) }; this.bank.lent += deal.loan; this.led("lent", deal.loan); }
+    if (deal.loan) { u.loan = { left: deal.loan, per: BK.perOf(deal.loan), orig: deal.loan, due: 0 }; this.bank.lent += deal.loan; this.led("lent", deal.loan); }
     u.loanRefused = false; b.owner = u.unitId; u.home = b.id;
     for (const [id, n] of Object.entries(u.stash || {})) { const fid = stashFurniture(id); if (!fid || !(n > 0)) continue; const it = F.room(b); it.stash[fid] = (it.stash[fid] || 0) + n; delete u.stash[id]; }   // 들고 다니던 낚시 가구는 새 집 창고로
     this.emit("market", { u, kind: "house", b, down: deal.down, loan: deal.loan }); return true;
@@ -1747,13 +1763,11 @@ export class World {
     if (wages) this.checkLow();
     return { built: [...out.values()].filter(r => r.done || r.to > r.from), stop, wages };
   }
-  /** 다녀온 사이 세금·집값 갚기(마을 awayDuesDays일치, collectDues와 같은 규칙 · 대출 이자도 그날마다)와 숙박비(밤을 넘겼으면 집 없는 갈매미가
+  /** 다녀온 사이 세금·집값 갚기(마을 awayDuesDays일치, collectDues와 같은 규칙 · 대출 이자도 그날 몫을 다 갚은 날만)와 숙박비(밤을 넘겼으면 집 없는 갈매미가
    *  주인 없는 빈 집에서 하룻밤 — lodge와 같은 값). 갈매미 돈에서 금고로 옮길 뿐(새 돈 없음). 돌려주는 값: { tax, repay, lodging } */
   awayDues(hours, ms, now) {
     const r = { tax: 0, repay: 0, lodging: 0 }; if (!this.economy) return r;
-    const mon = this.monOn() ? this.bank.mon : null;
     for (let d = awayDuesDays(hours); d > 0; d--) {
-      if (mon) for (const u of this.units) if (u.loan && u.loan.left > 0) u.loan.left = Math.ceil(u.loan.left * (1 + mon.rate / 100 + 0.01));
       const g = this.collectDues(false); r.tax += g.total; r.repay += g.repaid;
     }
     const at = d => BK.stayKey(d, d.getHours() < 6 || d.getHours() >= 18), key = at(now);
@@ -2623,7 +2637,7 @@ export class World {
     this.stepWeather(dt); this.stepSnow(dt); this.stepSky(dt); this.stepSparkles(dt); this.stepStory(dt); this.stepMeet(dt);
     const grow = this.fx.grow;                                                   // 계절·비에 따라 밭이 빨리/늦게 자람 × 촉촉함(마른 밭은 1/4 빠르기까지 느려짐, farming.js)
     for (const p of this.plots) { FM.stepMoisture(p, dt, this.season, this.weather.kind); if (p.stage === "growing" && (p.t -= dt * grow * FM.waterFactor(p.moisture)) <= 0) { p.stage = "ripe"; this.emit("plot", p); } }
-    if ((this.priceClock += dt) >= 5) { this.priceClock = 0; this.updatePrices(); this.tallyJobless(5); }
+    if ((this.priceClock += dt) >= 5) { this.priceClock = 0; this.updatePrices(); this.tallyJobless(5); this.payDueLoans(); }
     if ((this.histClock += dt) >= 20) { this.histClock = 0; this.priceHist.push({ t: Math.round(this.time), ...this.prices }); if (this.priceHist.length > 48) this.priceHist.shift(); }
     this.stepWishes(dt); this.stepFestival(dt); this.stepBank(); this.stepLodging();
     this.stepBoats(dt); this.stepGuests(dt);
