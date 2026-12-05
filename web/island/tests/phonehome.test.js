@@ -8,39 +8,61 @@ import { APPS_ALWAYS, APP_WHEN } from "../src/ui/appUnlock.js";
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const hud = readFileSync(new URL("../src/ui/hud.js", import.meta.url), "utf8");
 
-test("홈 배치: 생긴 앱만 정해진 차례로 빈칸 없이 · 독은 할 일, 갈매미, 소식, 은행 · 은행이 없으면 셋", () => {
-  assert.deepEqual(H.DOCK_APPS, ["wish", "gulls", "news", "bank"]);
+test("홈 배치(개편 R1): 독은 전화, 메시지, 끼룩, 은행 · 격자는 할 일, 갈매마켓, 배낭, 카메라, 마을 별, 비밀 수첩, 도감, 설정 · 생긴 앱만 빈칸 없이", () => {
+  assert.deepEqual(H.DOCK_APPS, ["phone", "msg", "kiruk", "bank"]);
+  assert.deepEqual(H.GRID_APPS, ["wish", "market", "bag", "camera", "town", "story", "dex", "settings"]);
   const fresh = H.homeLayout(new Set(APPS_ALWAYS));
-  assert.deepEqual(fresh.dock, ["wish", "gulls", "news"], "새 섬: 은행 칸은 비우고 셋");
-  assert.deepEqual(fresh.grid, ["summon", "files", "settings", "help"], "생긴 것만 앞으로 당김");
+  assert.deepEqual(fresh.dock, ["phone", "msg", "kiruk"], "새 섬: 은행 칸은 비우고 셋");
+  assert.deepEqual(fresh.grid, ["wish", "camera", "settings"], "생긴 것만 앞으로 당김");
   assert.equal(fresh.rows, 1);
   const all = H.homeLayout([...APPS_ALWAYS, ...Object.keys(APP_WHEN), "story"]);
   assert.deepEqual(all.dock, H.DOCK_APPS);
   assert.deepEqual(all.grid, H.GRID_APPS, "모두 생기면 설계 차례 그대로");
-  assert.equal(all.pages.length, 1, "16칸 안: 쪽 넘기기 없음"); assert.ok(all.grid.length <= H.GRID_PAGE);
+  assert.equal(all.rows, 2, "격자 두 줄"); assert.equal(all.pages.length, 1);
   assert.deepEqual(H.homeLayout([]).pages, [[]]);
   for (const a of [...H.DOCK_APPS, ...H.GRID_APPS]) assert.ok(H.APP_NAMES[a] && H.APP_ICONS[a], a);
   assert.ok(!H.GRID_APPS.includes("build"), "🏠 건설은 홈에 없음");
   for (const a of [...APPS_ALWAYS, ...Object.keys(APP_WHEN)]) assert.ok(H.DOCK_APPS.includes(a) || H.GRID_APPS.includes(a), `${a}는 홈 어딘가에`);
+  for (const gone of ["gulls", "news", "rel", "decor", "summon", "files", "help"]) assert.ok(![...H.DOCK_APPS, ...H.GRID_APPS].includes(gone), `${gone}는 홈에서 빠짐`);
+  // index.html 홈 단추가 표와 같은 차례
+  const home = html.slice(html.indexOf('<div id="pageHome"'), html.indexOf('<div id="pageMenu"'));
+  const grid = [...home.slice(home.indexOf("phgrid"), home.indexOf('class="dock"')).matchAll(/data-app="(\w+)"/g)].map(m => m[1]).filter(a => a !== "build");
+  const dock = [...home.slice(home.indexOf('class="dock"')).matchAll(/data-app="(\w+)"/g)].map(m => m[1]);
+  assert.deepEqual(grid, H.GRID_APPS); assert.deepEqual(dock, H.DOCK_APPS);
+  for (const a of [...H.DOCK_APPS, ...H.GRID_APPS]) assert.match(home, new RegExp(`data-app="${a}"( hidden)?><span>${H.APP_ICONS[a]}</span>${H.APP_NAMES[a]}</button>`), `${a} 단추 글이 표와 같음`);
 });
 
-test("앱 이름: 짧고 가운뎃점·괄호 없음(할 일, 소식, 도감)", () => {
-  assert.equal(H.APP_NAMES.wish, "할 일"); assert.equal(H.APP_NAMES.news, "소식"); assert.equal(H.APP_NAMES.dex, "도감"); assert.equal(H.APP_ICONS.dex, "📷");
+test("옛 앱 id → 새 앱: 갈매미와 관계도는 전화, 소식은 메시지, 꾸미기는 배낭 · 안쪽 화면(소환, 저장, 도움말, 지난 알림)은 그대로 열림", () => {
+  assert.equal(H.appIdOf("gulls"), "phone"); assert.equal(H.appIdOf("rel"), "phone"); assert.equal(H.appIdOf("news"), "msg"); assert.equal(H.appIdOf("decor"), "bag");
+  for (const a of ["bank", "wish", "dex", "summon", "files", "help", "log", "menu", "story", "mon", null]) assert.equal(H.appIdOf(a), a, `${a}는 그대로`);
+  assert.deepEqual(H.INNER_APPS, { summon: "phone", files: "settings", help: "settings", log: "msg" });
+  for (const [a, home] of Object.entries(H.INNER_APPS)) { assert.ok(H.APP_NAMES[a], a); assert.ok(H.DOCK_APPS.includes(home) || H.GRID_APPS.includes(home), `${a}는 ${home} 안에서`); }
+  // hud: 모든 화면 id에 페이지가 있고 index.html에 그 페이지가 있음, 옛 페이지는 없음
+  const pages = hud.match(/const HUD_PAGES = \{([^}]*)\}/)[1];
+  for (const a of [...H.DOCK_APPS, ...H.GRID_APPS, ...Object.keys(H.INNER_APPS)]) { const m = pages.match(new RegExp(`\\b${a}: "(\\w+)"`)); assert.ok(m, `${a} 페이지`); assert.match(html, new RegExp(`id="${m[1]}"`), `${m[1]}가 index.html에`); }
+  for (const old of ["pageRel", "pageNews", "pageDecor"]) assert.ok(!html.includes(`id="${old}"`), `${old} 없음`);
+  assert.match(hud, /app = appIdOf\(app\); from = appIdOf\(from\);/, "openApp이 옛 id를 새 id로");
+});
+
+test("앱 이름: 짧고 가운뎃점·괄호 없음(전화, 메시지, 끼룩, 갈매마켓, 배낭, 도감)", () => {
+  assert.equal(H.APP_NAMES.phone, "전화"); assert.equal(H.APP_NAMES.msg, "메시지"); assert.equal(H.APP_NAMES.kiruk, "끼룩"); assert.equal(H.APP_NAMES.market, "갈매마켓");
+  assert.equal(H.APP_NAMES.bag, "배낭"); assert.equal(H.APP_NAMES.camera, "카메라"); assert.equal(H.APP_NAMES.dex, "도감"); assert.equal(H.APP_ICONS.dex, "📖"); assert.equal(H.APP_ICONS.camera, "📷");
   for (const [k, v] of Object.entries(H.APP_NAMES)) { assert.ok(!/[·()]/.test(v), `${k}: ${v}`); assert.ok(v.length <= 5, `${k}: ${v}`); }
 });
 
-test("배지: 숫자 > 점 > 새 앱, 한 아이콘에 하나 · 9를 넘으면 9+ · 마을 별과 시장은 배지 없음", () => {
+test("배지: 숫자 > 점 > 새 앱, 한 아이콘에 하나 · 9를 넘으면 9+ · 마을 별, 갈매마켓, 끼룩, 카메라는 배지 없음 · 🥚 부를 수 있는 수는 📞 전화에", () => {
   assert.deepEqual(H.appBadge({ count: 3, dot: true, fresh: true }), { kind: "count", text: "3" });
   assert.deepEqual(H.appBadge({ dot: true, fresh: true }), { kind: "dot", text: "" });
   assert.deepEqual(H.appBadge({ fresh: true }), { kind: "new", text: "새 앱" });
   assert.equal(H.appBadge({}), null);
   assert.equal(H.badgeNum(9), "9"); assert.equal(H.badgeNum(10), "9+"); assert.equal(H.badgeNum(57), "9+");
-  const b = H.homeBadges({ act: 12, summon: 1, story: 2, bankAlert: true, newNews: true, newDex: true, fresh: new Set(["town", "market", "dex", "rel"]) });
-  assert.deepEqual(b.wish, { kind: "count", text: "9+" }); assert.deepEqual(b.summon, { kind: "count", text: "1" }); assert.deepEqual(b.story, { kind: "count", text: "2" });
-  assert.deepEqual(b.bank, { kind: "count", text: "!" }); assert.deepEqual(b.news, { kind: "dot", text: "" });
+  const b = H.homeBadges({ act: 12, summon: 1, story: 2, bankAlert: true, newNews: true, newDex: true, fresh: new Set(["town", "market", "dex", "bag"]) });
+  assert.deepEqual(b.wish, { kind: "count", text: "9+" }); assert.deepEqual(b.phone, { kind: "count", text: "1" }); assert.deepEqual(b.story, { kind: "count", text: "2" });
+  assert.deepEqual(b.bank, { kind: "count", text: "!" }); assert.deepEqual(b.msg, { kind: "dot", text: "" });
   assert.deepEqual(b.dex, { kind: "dot", text: "" }, "새로 모은 점이 「새 앱」보다 먼저");
-  assert.deepEqual(b.rel, { kind: "new", text: "새 앱" });
+  assert.deepEqual(b.bag, { kind: "new", text: "새 앱" });
   assert.deepEqual(b.town, { kind: "new", text: "새 앱" }, "정보만 있는 앱도 새 앱 꼬리표는 달림"); assert.equal(H.homeBadges({ act: 3 }).town, undefined);
+  assert.equal(b.kiruk, undefined); assert.equal(b.camera, undefined); assert.equal(b.summon, undefined, "소환은 홈 아이콘이 없음");
   assert.equal(H.homeBadges({}).wish, undefined, "할 게 없으면 배지 없음");
 });
 

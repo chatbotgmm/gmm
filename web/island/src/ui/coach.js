@@ -8,12 +8,14 @@ import { pickMoment, momentFolded, nightTipFits, coachTopic, coachDodge, builder
 const COACH_KEY = "galmaemiman-hints";
 /** 앱 페이지를 처음 열 때 위에 붙는 안내(2문장 이내, 도움말·화면에 있던 말을 줄여 씀) */
 const COACH_APP_HINTS = {
-  rel: "친한 갈매미끼리는 선으로 이어져요. 선이 굵고 따뜻한 색일수록 더 친해요.",
-  news: "마을에서 일어난 큰일을 하루에 몇 건씩 골라 실어요. 🔔 지난 알림에서 지나간 알림도 다시 볼 수 있어요.",
+  phone: "갈매미 연락처예요. 이름을 누르면 자세히 보고, 🥚 새 갈매미 부르기로 친구를 불러요.",
+  msg: "마을 소식지가 대화방으로 와요. 🔔 지난 알림에서 지나간 알림도 다시 볼 수 있어요.",
   dex: "낚은 물고기와 바닷가에서 건진 물건이 여기에 모여요. 그 계절에만 나오는 것도 있어요.",
   wish: "갈매미가 바라는 걸 들어주면 기뻐하고 축하금을 받아요. 맨 위 오늘의 부탁을 모두 들어주면 도장을 하나 받아요.",
-  decor: "집에 들어가 가구를 놓고 바닥과 벽지를 바꿔요. 놓은 가구는 그 집 갈매미가 써요.",
+  bag: "가진 물건이 모여요. 집을 고르면 들어가 가구를 놓고 바닥과 벽지를 바꿔요.",
 };
+/** 옛 앱 안내를 본 기록 → 새 앱(같은 내용이 옮겨 간 것만: 소식 → 메시지, 꾸미기 → 배낭). 불러올 때 옮겨 적어 옛 기록이 깨지지 않게 */
+export const COACH_HINT_ALIAS = { news: "msg", decor: "bag" };
 /** 화면에서 처음 만나는 상호작용(말풍선으로) */
 const COACH_MOMENT_HINTS = {
   room: { touch: "🛋 가구를 눌러 고르고, 놓을 자리를 눌러요. 끌면 방이 돌아가요. 다 꾸몄으면 🚪 나가기.", mouse: "🛋 가구를 눌러 고르고, 놓을 자리를 눌러요. R로 가구를 돌리고, 다 꾸몄으면 Esc." },
@@ -28,7 +30,8 @@ const COACH_STEPS = 3;
 export class CoachMarks {
   constructor(hud) {
     this.hud = hud; this.state = { coach: 0, seen: {} };
-    try { const j = JSON.parse(localStorage.getItem(COACH_KEY) || "null"); if (j && typeof j === "object") { if (j.coach !== undefined) this.state.coach = j.coach; if (j.seen && typeof j.seen === "object") this.state.seen = j.seen; } } catch { /* 저장을 못 쓰는 곳: 처음처럼 */ }
+    try { const j = JSON.parse(localStorage.getItem(COACH_KEY) || "null"); if (j && typeof j === "object") { if (j.coach !== undefined) this.state.coach = j.coach; if (j.seen && typeof j.seen === "object") this.state.seen = j.seen; }
+      for (const [o, n] of Object.entries(COACH_HINT_ALIAS)) if (this.state.seen[o] && !this.state.seen[n]) this.state.seen[n] = this.state.seen[o]; } catch { /* 저장을 못 쓰는 곳: 처음처럼 */ }
     this.step = 0; this.wait = null; this.moments = []; this.momentAt = {}; this.momentKeep = {}; this.timer = 0; this.key = null; this.hi = null; this.done = false;
     const box = this.box = document.createElement("div"); box.id = "coach"; box.hidden = true; box.setAttribute("role", "region"); box.setAttribute("aria-label", "처음 안내");
     box.innerHTML = `<div class="ctop"><span class="cstep"></span><span class="cdots" aria-hidden="true"></span><button class="cexp ghost" type="button" hidden>펼치기</button><button class="cskip ghost" type="button">건너뛰기</button></div><div class="cmain"><p class="ctext" aria-live="polite"></p><button class="cgo go" type="button" hidden></button><button class="cok go" type="button">알겠어요</button></div>`;
@@ -123,16 +126,16 @@ export class CoachMarks {
       }
     }
     if (!want && this.done && !blocked && !inRoom) { const now = performance.now(); this.doneAt ??= now;   // 「처음 안내 끝」도 몇 초 뒤 한 줄로 접음(화면 위를 오래 가리지 않게)
-      want = { kind: "done", text: "🔨 첫 공사장이 섰어요. 갈매미들이 나무를 날라 오면 망치질이 시작돼요. 더 궁금하면 📱 ❓ 도움말을 봐요.", fold: momentFolded(this.doneAt, now, !!this.doneKeep) }; }
+      want = { kind: "done", text: "🔨 첫 공사장이 섰어요. 갈매미들이 나무를 날라 오면 망치질이 시작돼요. 더 궁금하면 📱 ⚙️ 설정의 ❓ 도움말을 봐요.", fold: momentFolded(this.doneAt, now, !!this.doneKeep) }; }
     this.show(want);
     if (!want && !this.step && !this.done && !this.moments.length && this.timer) { clearInterval(this.timer); this.timer = 0; }
   }
   stepView() {
     const h = this.hud, tools = h.tools, touch = document.documentElement.dataset.input === "touch";
     if (this.step === 1) return { kind: "step", stepNo: 1, text: touch ? "👆 화면을 한 손가락으로 끌어 마을을 둘러봐요. 두 손가락으로 벌리면 가까이 봐요." : "🖱 화면을 끌어 마을을 둘러봐요. 휠로 가까이 보고, WASD로도 옮겨요." };
-    if (this.step === 2) return { kind: "step", stepNo: 2, text: h.world?.units?.length ? "🐦 갈매미를 눌러 봐요. 따라가며 무얼 하는지 볼 수 있어요." : "🐦 아직 갈매미가 없어요. 📱 → 🥚 소환으로 불러서 눌러 봐요." };
+    if (this.step === 2) return { kind: "step", stepNo: 2, text: h.world?.units?.length ? "🐦 갈매미를 눌러 봐요. 따라가며 무얼 하는지 볼 수 있어요." : "🐦 아직 갈매미가 없어요. 📱 → 📞 전화 → 🥚 새 갈매미로 불러서 눌러 봐요." };
     // 첫 갈매미는 목수라 집을 지을 건축가가 아직 없으면 소환부터(구제 규칙으로 집이 없어도 옴 · coachRules.js builderFirst). 건축가가 오면 아래 짓기 안내로
-    if (builderFirst(h.world)) return { kind: "step", stepNo: 3, text: "🔨 집은 건축가가 지어요. 📱 → 🥚 소환으로 한 마리 더 불러요." };
+    if (builderFirst(h.world)) return { kind: "step", stepNo: 3, text: "🔨 집은 건축가가 지어요. 📱 → 📞 전화 → 🥚 새 갈매미로 한 마리 더 불러요." };
     if (tools.mode === "view") return { kind: "step", stepNo: 3, text: "🔨 이제 집을 한 채 지어 봐요. 「🔨 건설」을 눌러요.", target: "#editBtn" };
     if (tools.mode !== "build") return { kind: "step", stepNo: 3, text: "🏠 「짓기」를 골라요.", target: '#tools [data-mode="build"]' };
     if (tools.plan && !tools.following) return { kind: "step", stepNo: 3, text: "🔨 「건설」을 누르면 갈매미들이 지어요.", target: "#cfBuild" };   // 마우스로 고스트가 따라오는 동안은 먼저 땅을 눌러 정하게(정하지 않고 곧장 🔨로 가면 짓지 않고 먼저 누르라고 알림)

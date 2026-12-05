@@ -422,7 +422,7 @@ tools.stream = stream; lockView();                                         // �
 hud = new Hud({ tools, world,
   onSave: () => saveNow(false),
   onLoad: () => { try { const s = localStorage.getItem(SAVE_KEY); if (!s) return hud.status("저장한 섬이 없어요"); mount(World.fromJSON(JSON.parse(s))); hud.status("불러왔어요"); const L = welcomeBack(world); hud.showLetter(L); if (!L) greetSoon(); } catch (e) { hud.status("불러오지 못했어요: " + e.message); } },
-  onReset: () => { mount(World.create(Math.floor(Math.random() * 1e6), Math.random, { wild: true })); cloud?.markReplace(); saveNow(); hud.setSummon(world); hud.status("새 섬을 만들었어요 · 🥚 소환으로 갈매미를 불러 보세요"); },
+  onReset: () => { mount(World.create(Math.floor(Math.random() * 1e6), Math.random, { wild: true })); cloud?.markReplace(); saveNow(); hud.setSummon(world); hud.status("새 섬을 만들었어요. 📞 전화에서 🥚 새 갈매미를 불러 보세요"); },
 });
 // 건설 모드에 들어가고 나와도 카메라는 그대로(플레이 시점 하나): 조작 배치만 tools.applyControls가 도구에 맞춤. 화면(HUD)은 hud.showMode가 맡음
 hud.onViewTurn = dir => viewCam.turn(dir); hud.thumbs = buildingThumbs;   // 화면 돌리기 알약 · Z X: 가까운 비스듬히(둘러보기·건설 모드)에서 90°
@@ -553,8 +553,8 @@ Promise.all([assetsLoad, charPool.ready]).then(() => {
   loadProgress.onChange = null; ready = true; clock.getDelta();
   if (oldMap) hud.status("🗺 지도가 넓어져서 새 섬으로 시작했어요. 예전 섬은 이 지도와 맞지 않아요", { queue: true, full: true });
   else if (resumed) hud.status(`💾 지난 섬에서 이어서 해요. 갈매미 ${world.units.length}마리가 기다렸어요`, { queue: true, full: true });
-  else if (!world.units.length) hud.status("🥚 아직 갈매미가 없어요. 📱 소환으로 불러 주세요", { queue: true, full: true });
-  else if (world.wild) hud.status(`🏦 은행 앞에 첫 갈매미 ${josa(world.units[0].name, "이", "가")} 왔어요. ${world.units.some(u => u.job === "builder") ? "아래 🔨 건설에서 집을 지어 주세요" : "집은 🔨 건축가가 지어요. 🥚 소환으로 불러 주세요"}`, { queue: true, full: true });   // 첫 갈매미는 목수(population.js): 건축가가 없으면 소환부터
+  else if (!world.units.length) hud.status("🥚 아직 갈매미가 없어요. 📱 → 📞 전화에서 불러 주세요", { queue: true, full: true });
+  else if (world.wild) hud.status(`🏦 은행 앞에 첫 갈매미 ${josa(world.units[0].name, "이", "가")} 왔어요. ${world.units.some(u => u.job === "builder") ? "아래 🔨 건설에서 집을 지어 주세요" : "집은 🔨 건축가가 지어요. 📞 전화에서 🥚 새 갈매미를 불러 주세요"}`, { queue: true, full: true });   // 첫 갈매미는 목수(population.js): 건축가가 없으면 소환부터
   if (world.renamed?.length) hud.status(`🏷 갈매미들이 이름을 갖게 됐어요. ${world.renamed.map(r => `${josa(r.form, "은", "는")} ${r.to}`).join(", ")}. 카드에서 이름을 누르면 바꿀 수 있어요`, { kind: "good", queue: true, full: true });
   if (loadProgress.failed) hud.status(`모델 ${loadProgress.failed}개를 못 불러와 임시 모양으로 보여요`, { kind: "warn", queue: true, full: true });
   else if (loadProgress.done < loadProgress.total) hud.status("아직 그림을 받고 있어요. 받는 대로 바뀌어요", { queue: true, full: true });

@@ -61,7 +61,7 @@ test("처음 안내 3단계: 첫 갈매미가 목수라 건축가가 없으면 �
   const src = readFileSync(new URL("../src/ui/coach.js", import.meta.url), "utf8"), i = src.indexOf("builderFirst(h.world)"), j = src.indexOf("이제 집을 한 채 지어 봐요");
   assert.ok(i > 0 && i < j, "짓기 안내보다 먼저 봄");
   const line = src.split("\n").find(l => l.includes("builderFirst(h.world)")), text = line.match(/text: "([^"]*)"/)[1];
-  assert.ok(!/[()（）·]/.test(text), "한 줄 UI 글엔 괄호·가운뎃점 없음"); assert.match(text, /건축가/); assert.match(text, /소환/);
+  assert.ok(!/[()（）·]/.test(text), "한 줄 UI 글엔 괄호·가운뎃점 없음"); assert.match(text, /건축가/); assert.match(text, /📞 전화 → 🥚 새 갈매미/, "개편 R1: 소환은 전화의 연락처에서");
 });
 
 test("첫 밤 안내 글: 주어진 한 줄 그대로 · 괄호 없음 · 🔨 풍차 놓기 지름길이 풍차를 고른 채 건설 모드로 · 밤에만 살핌", () => {
