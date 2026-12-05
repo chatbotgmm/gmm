@@ -289,9 +289,10 @@ function mount(w) {
   //  정말 급한 일과 이야기의 큰 순간은 📞 전화(실제 하루 2통, hud.ringCall). 글감은 월드가 낸 이벤트뿐(world/messages.js)
   const face = u => JOBS[u.job]?.icon ?? "🐦", mineM = world;
   /** 메시지 감을 대화방에 넣음. kind가 있으면 얼굴 띠(예산 안), 없으면 지난 알림에만. 감이 있었으면 true → 알림 줄은 안 띄움 */
-  const sendMsg = (ev, arg, kind, text = null) => { if (!hud || world !== mineM) return false; const list = msgsFor(ev, arg, world); if (!list.length) return false;
+  const sendMsg = (ev, arg, kind, text = null, quiet = false) => { if (!hud || world !== mineM) return false; const list = msgsFor(ev, arg, world); if (!list.length) return false;
     const now = Date.now(); let first = null; for (const m of list) { if (postMsg(world.msgs, m.room, m, now) && !first) first = m; }
     hud.drawBadges();
+    if (quiet) return true;                                                        // 묶음 소식: 대화방에만(지난 알림은 아래 묶음 줄 하나가 맡음 — 갈매미마다 두 줄씩 쌓이지 않게)
     if (!first) { if (text) hud.logNote(text, kind || "info", noteTarget(arg)); return true; }   // 한 갈매미가 한 시간에 2통을 넘김: 대화방·띠엔 안 넣고 지난 알림에만(소식지엔 world가 실음)
     const meta = roomMeta(world, first.room, face), who = { room: first.room, face: meta.icon, name: meta.name };
     if (kind && budget(ev, world.time)) hud.status(first.text, { kind, queue: true, who }); else hud.logNote(`${meta.name}: ${first.text}`, kind || "info", { thread: first.room });
@@ -328,7 +329,7 @@ function mount(w) {
     if (world !== mine || !hud || quietAlert(ev, arg) || !gate(ev, arg, world.time)) return;   // quietAlert: 다녀온 사이 편지에 이미 적은 배(⛵ guestArrive away)는 줄을 안 띄우고 하루 한 줄도 안 씀
     const text = alertLine(ev, arg, world); if (!text) return;
     if (a.via === "call" && tryCall(ev, arg)) { hud.logNote(text, a.kind, a.app ? { app: a.app } : noteTarget(arg)); return; }   // 📞 개편 R2: 그날 처음 금고 바닥 = 은행장 전화
-    if (a.via && a.batch) sendMsg(ev, arg, null);                                  // 묶음 소식(밀린 품삯 받음): 대화방엔 갈매미마다, 띠는 아래 묶음 한 줄 그대로
+    if (a.via && a.batch) sendMsg(ev, arg, null, null, true);                                  // 묶음 소식(밀린 품삯 받음): 대화방엔 갈매미마다, 띠는 아래 묶음 한 줄 그대로
     else if (a.via) { const show = !big(ev, arg) && !advOnlyAlert(ev, VIEW.adv); if (sendMsg(ev, arg, show ? a.kind : null, text)) { if (show) ring(a, arg); return; } }   // 💬 그 갈매미·은행장 메시지 + 얼굴 띠(예전에 줄이 뜨던 때만)
     if (big(ev, arg)) { hud.logNote(text, a.kind, noteTarget(arg)); return; }                     // ✨ 반짝이 줍기 등: 보상 띠가 대신 보여 주고 소리도 냄
     if (advOnlyAlert(ev, VIEW.adv)) { hud.logNote(text, a.kind, a.app ? { app: a.app } : noteTarget(arg)); return; }   // 쉬운 보기: 물가·대출·품삯 속사정은 지난 알림에만(⚙️ 🔧 자세히 보기면 알림 줄에)

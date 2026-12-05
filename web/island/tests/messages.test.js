@@ -116,3 +116,15 @@ test("main.js 연결: 표의 via를 보고 메시지·전화로 보냄(알림 �
   assert.match(MAIN, /if \(!sendMsg\("wish", e, "info", text\)\) post\("wish"/);
   assert.match(MAIN, /canCall\(world\.msgs, dailyKey\(new Date\(\)\), ev\)/, "전화는 실제 날짜로 하루 2통");
 });
+
+test("검토 고침: 은행장 방은 같은 소식을 실제 한 시간에 한 번 · 금고 바닥 전화는 대출 거절이면 품삯 말을 안 함 · 묶음 소식은 지난 알림에 두 번 안 씀", () => {
+  const w = fresh(), b = M.emptyBox();
+  for (let i = 0; i < 12; i++) M.postMsg(b, "bank", { text: `금고 ${i}`, ev: "vaultLow" }, T + i * 300_000);   // 5분마다 오르내림 → 한 시간에 1통
+  assert.equal(b.rooms.bank.length, 1, "한 시간 안 같은 소식은 하나");
+  assert.ok(M.postMsg(b, "bank", { text: "다시", ev: "vaultLow" }, T + 3_600_000), "한 시간 지나면 다시");
+  assert.ok(M.postMsg(b, "bank", { text: "참", ev: "vaultOk" }, T + 3_600_001), "다른 소식은 그대로");
+  const loan = M.callFor("vaultShort", { kind: "loan" }, w), wage = M.callFor("vaultShort", { kind: "wage" }, w);
+  assert.ok(!loan.lines.join(" ").includes("품삯"), "대출 거절로 생긴 바닥은 품삯이 안 밀림");
+  assert.ok(wage.lines.join(" ").includes("품삯"));
+  assert.match(MAIN, /a\.via && a\.batch\) sendMsg\(ev, arg, null, null, true\)/);
+});

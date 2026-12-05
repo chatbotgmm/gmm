@@ -1,7 +1,7 @@
 // 💬 메시지와 📞 전화(개편 R2, 설계 3-2). 순수 규칙만(DOM·소리·타이머 없음 → tests/messages.test.js).
 //  · 알림 줄이 하던 「시스템 말」을 그 일을 겪은 갈매미의 1인칭 말로 바꿔 대화방에 쌓음. 글감은 모두 월드가 실제로 낸 이벤트(news.js와 같은 arg)뿐
 //  · 대화방: 갈매미마다 하나(u:<unitId>) + 🏦 은행장(bank) + ✉️ 우체국(post). 📰 마을 소식지는 newsLog를 그대로 읽음(여기에 안 쌓음)
-//  · 상한(실제 시간): 대화방마다 말풍선 ROOM_CAP개 · 대화방 ROOMS_MAX개 · 갈매미 한 마리가 실제 한 시간에 GULL_HOUR_CAP통 · 전화는 실제 하루 CALL_DAY_CAP통
+//  · 상한(실제 시간): 대화방마다 말풍선 ROOM_CAP개 · 대화방 ROOMS_MAX개 · 갈매미 한 마리가 실제 한 시간에 GULL_HOUR_CAP통 · 은행장·우체국은 같은 소식 한 시간에 한 번 · 전화는 실제 하루 CALL_DAY_CAP통
 //  · 마을의 일(경제·난수)은 건드리지 않음: 월드가 낸 알림을 받아 적기만 함(famesim과 무관)
 //  · 플레이어 글: 가운뎃점과 괄호를 쓰지 않음. 짧고 쉬운 말
 import { josa } from "../util.js";
@@ -51,6 +51,7 @@ export const boxToSave = b => b;
 export function postMsg(box, room, m, now) {
   const list = box.rooms[room] ??= [];
   if (isGullRoom(room) && !m.call && list.filter(x => !x.call && !x.eco === !m.eco && now - x.at < HOUR_MS).length >= GULL_HOUR_CAP) { if (!list.length) delete box.rooms[room]; return null; }
+  if (!isGullRoom(room) && !m.call && m.ev && list.some(x => !x.call && x.ev === m.ev && now - x.at < HOUR_MS)) { if (!list.length) delete box.rooms[room]; return null; }   // 은행장·우체국: 같은 소식은 실제 한 시간에 한 번(금고 얼마 안 남음이 오르내릴 때마다 쌓이지 않게)
   const last = list[list.length - 1], at = Math.max(now, last ? last.at + 1 : 0);   // 같은 때에 둘이 와도 차례가 섞이지 않게
   const it = { at, icon: m.icon || "💬", text: m.text, ...(m.who ? { who: m.who } : {}), ...(m.ev ? { ev: m.ev } : {}), ...(m.eco ? { eco: true } : {}), ...(m.call ? { call: m.call } : {}), ...(m.lines ? { lines: m.lines } : {}), ...(m.act ? { act: m.act } : {}) };
   list.push(it); if (list.length > ROOM_CAP) list.splice(0, list.length - ROOM_CAP);
@@ -138,7 +139,7 @@ export function msgsFor(ev, arg, w) {
 /** 이벤트 → 전화 감 { room, icon, name, topic, lines: [짧은 말 2~3줄], act? } | null */
 export const CALL_KINDS = {
   vaultShort: (a, w) => { const name = bankerName(w); return { room: "bank", icon: "🏦", name, topic: "금고가 바닥났어요",
-    lines: [`여보세요, ${josa(name, "이에요", "예요")}`, "금고가 바닥나서 품삯이 밀리고 있어요", "은행에서 동전을 찍으면 다시 돌아가요"], act: msgGoBank }; },
+    lines: [`여보세요, ${josa(name, "이에요", "예요")}`, a.kind === "loan" ? "금고가 바닥나 가서 집 대출을 멈췄어요" : "금고가 바닥나서 품삯이 밀리고 있어요", "은행에서 동전을 찍으면 다시 돌아가요"], act: msgGoBank }; },
   starUp: ({ stars, def }, w) => { const u = bestGull(w), n = def?.name ? ` ${def.name}` : "";
     const h = w?.harbor?.(), act = h ? { label: "📍 부두 보기", at: { x: Math.round(h.x), z: Math.round(h.z) } } : null;
     if (u) return { room: gullRoom(u), icon: "⭐", name: u.name, topic: `별 ${stars}개 축하 전화`, lines: [`나야, ${u.name}!`, `마을에 별이 하나 늘었대! 이제 별 ${stars}개${n}`, "부두에 새로 생긴 게 있을지도 몰라"], act, u };
