@@ -248,17 +248,52 @@
   body:has(#minimap:not([hidden])) #homeBtn { top: calc(var(--safe-t) + var(--chips-h) + var(--s-2) + var(--mm-w) + var(--s-2)); }
   html[data-form="portrait"] body:has(#giftPick:not([hidden])) #homeBtn { top: calc(var(--safe-t) + var(--chips-h) + var(--s-2)); }   /* 선물 판이 미니맵을 숨기면 그 자리로 */
   #roomTouch { position: fixed; inset: 0; z-index: var(--z-roomtouch); touch-action: none; }
+  /* 방 화면(집 꾸미기, room.js · ui/roomUi.js): 세로 폰 = 위 머리 카드 + 아래 시트, 가로 폰·태블릿·PC = 오른쪽 세로 판 하나(--room-w).
+     방 그림은 판이 덮지 않는 빈 칸 가운데에 맞춤(room.js fit) — 문·계단 글씨가 판 뒤로 숨지 않음. 누르는 칸은 --hit(터치 44px 이상), 글자는 토큰(터치 13·15·16·19px) */
+  html { --room-w: calc(340*var(--u)); } html[data-form="landscape"] { --room-w: calc(260*var(--u)); }
   #room { position: fixed; inset: 0; z-index: var(--z-room); pointer-events: none; }
   #room > div { pointer-events: auto; }
-  #room .rhead { position: absolute; top: var(--safe-t); left: var(--safe-l); right: var(--safe-r); display: flex; justify-content: space-between; gap: var(--s-2); align-items: flex-start;
-    background: var(--c-hud); border-radius: var(--r-md); padding: calc(8*var(--u)) calc(10*var(--u)); box-shadow: var(--e-1); }
-  #room .rwho { font-size: var(--fs-cap); margin-top: calc(2*var(--u)); } #room .rlevels { display: flex; gap: var(--gap); margin-top: calc(6*var(--u)); flex-wrap: wrap; } #room .rlevels .dim { font-size: var(--fs-cap); }
-  #room .rbottom { position: absolute; left: var(--safe-l); right: var(--safe-r); bottom: var(--safe-b); background: var(--c-hud); border-radius: var(--r-md); padding: calc(8*var(--u)); box-shadow: var(--e-1);
-    display: flex; flex-direction: column; gap: var(--gap); max-width: calc(760*var(--u)); margin: 0 auto; }
-  #room .rpow { margin-top: var(--s-1); width: fit-content; max-width: 100%; padding: calc(2*var(--u)) var(--s-2); border-radius: var(--r-sm); background: var(--c-warm); color: var(--c-warm-ink); font-size: var(--fs-sm); font-weight: 700; line-height: var(--lh-tight); } #room .rpow[hidden] { display: none; }   /* 전기 없는 저녁·밤: 불이 안 켜지는 까닭 한 줄(room.js relight) */
-  #room .rmsg { font-size: var(--fs-sm); min-height: 1em; } #room .racts:empty { display: none; }
-  #room .racts, #room .rtabs, #room .rlist { display: flex; gap: var(--gap); flex-wrap: wrap; } #room .rlist { max-height: 30vh; max-height: 30dvh; overflow: auto; overscroll-behavior: contain; }
-  #room button { min-height: var(--hit); }
+  #room .rhead { position: absolute; top: var(--safe-t); left: var(--safe-l); right: var(--safe-r); display: flex; flex-direction: column; gap: var(--s-2);
+    background: var(--c-hud); border-radius: calc(18*var(--u)); padding: var(--s-2); box-shadow: var(--e-1); }
+  #room .rtop { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+  #room .rexit { flex: none; white-space: nowrap; min-height: var(--hit); padding: 0 var(--s-3); border-radius: calc(12*var(--u)); font-weight: 700; background: var(--c-btn); box-shadow: var(--e-1); }
+  #room .rname { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: var(--lh-tight); }
+  #room .rtitle { font-size: var(--fs-title); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #room .rsub { font-size: var(--fs-cap); color: var(--c-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #room .rsub:empty { display: none; }
+  #room .rpills { flex: none; display: flex; gap: var(--s-1); }
+  #room .rpill { display: inline-flex; align-items: center; gap: calc(3*var(--u)); min-height: calc(32*var(--u)); padding: 0 calc(10*var(--u)); border-radius: var(--r-pill); background: var(--c-surface-2); font-size: var(--fs-sm); white-space: nowrap; }
+  #room .rpill.comfort { background: var(--c-ok-bg); color: var(--c-ok-ink); } #room .rpill b { font-variant-numeric: tabular-nums; }
+  #room .rlevels[hidden] { display: none; } #room .rlevels .k-segb { min-width: 0; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #room .rwho { font-size: var(--fs-cap); color: var(--c-ink-2); padding: 0 var(--s-1); } #room .rwho:empty { display: none; }
+  #room .rpow { width: fit-content; max-width: 100%; padding: calc(2*var(--u)) var(--s-2); border-radius: var(--r-sm); background: var(--c-warm); color: var(--c-warm-ink); font-size: var(--fs-sm); font-weight: 700; line-height: var(--lh-tight); } #room .rpow[hidden] { display: none; }   /* 전기 없는 저녁·밤: 불이 안 켜지는 까닭 한 줄(room.js relight) */
+  #room .rbottom { position: absolute; left: var(--safe-l); right: var(--safe-r); bottom: var(--safe-b); display: flex; flex-direction: column; gap: var(--s-2);
+    height: min(42vh, calc(360*var(--u))); height: min(42dvh, calc(360*var(--u))); box-sizing: border-box; background: var(--c-hud); border-radius: calc(18*var(--u)); padding: var(--s-2); box-shadow: var(--e-2); }
+  #room .racts { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-2); border-radius: calc(14*var(--u)); background: #fff; box-shadow: var(--e-1); flex: none; } #room .racts:empty { display: none; }
+  #room .rsh { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); padding: 0 var(--s-1); } #room .rsh b { font-size: var(--fs-body); }
+  #room .rbtns { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--s-2); }
+  #room .rbtns button { display: inline-flex; align-items: center; justify-content: center; gap: calc(5*var(--u)); min-height: var(--hit); padding: 0 var(--s-2); font-size: var(--fs-body); white-space: nowrap; }
+  #room .rbtns .ri { font-size: var(--fs-title); line-height: 1; } #room .rbtns .stow { color: var(--c-danger-ink); background: var(--c-btn); box-shadow: inset 0 0 0 calc(2*var(--u)) var(--c-danger); }
+  #room .rmsg { font-size: var(--fs-sm); color: var(--c-ink-2); padding: 0 var(--s-1); line-height: var(--lh-tight); } #room .rmsg:empty { display: none; }
+  #room .rtabs { flex: none; } #room .rtabs .k-segb { font-size: var(--fs-sm); }
+  #room .rlist { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(150*var(--u)), 1fr)); gap: var(--s-2); align-content: start; padding: calc(2*var(--u)); }
+  #room .fcard { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: var(--s-2); row-gap: calc(3*var(--u)); align-items: center; text-align: left; min-height: max(var(--hit), calc(60*var(--u)));
+    padding: var(--s-2) calc(10*var(--u)); border-radius: calc(14*var(--u)); background: #fff; box-shadow: var(--e-1); white-space: normal; }
+  #room .fcard.on { box-shadow: inset 0 0 0 calc(2*var(--u)) var(--c-accent-strong), var(--e-1); background: var(--c-accent-soft); }
+  #room .fcard .fsw { grid-row: 1 / 3; width: calc(34*var(--u)); height: calc(34*var(--u)); border-radius: calc(10*var(--u)); box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
+  #room .fcard.sw1 { grid-template-rows: auto; } #room .fcard.sw1 .fsw { grid-row: auto; width: calc(28*var(--u)); height: calc(28*var(--u)); }
+  #room .fcard .fnm { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-1); min-width: 0; } #room .fcard .fnm b { font-size: var(--fs-sm); line-height: var(--lh-tight); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #room .fcard .fn { flex: none; font-size: var(--fs-cap); color: var(--c-ink-2); font-variant-numeric: tabular-nums; }
+  #room .fcard .fmeta { display: flex; flex-wrap: wrap; gap: calc(4*var(--u)); font-size: var(--fs-cap); line-height: var(--lh-tight); } #room .fcard .fsz { color: var(--c-ink-2); }
+  #room .fcf { padding: 0 calc(6*var(--u)); border-radius: var(--r-pill); background: var(--c-ok-bg); color: var(--c-ok-ink); font-weight: 700; font-size: var(--fs-cap); white-space: nowrap; } #room .fbag { color: var(--c-ink-2); }
+  #room .rlist.empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); } #room .rlist.empty > .dim { font-size: var(--fs-sm); white-space: normal; } #room .rlist.empty > button { flex: none; }   /* 10: 가구 없는 방 — 안내 글 아래 줄에 🏵 단추 */
+  /* 가로 폰·태블릿·PC: 오른쪽 세로 판 하나(머리 카드 + 꾸미기 판). 방 그림은 그 왼쪽 빈 칸 가운데 */
+  html:not([data-form="portrait"]) #room { left: auto; top: var(--safe-t); right: var(--safe-r); bottom: var(--safe-b); width: var(--room-w); display: flex; flex-direction: column; gap: var(--s-2); }
+  html:not([data-form="portrait"]) #room :is(.rhead, .rbottom) { position: static; } html:not([data-form="portrait"]) #room .rhead { flex: none; }
+  html:not([data-form="portrait"]) #room .rbottom { flex: 1 1 auto; height: auto; min-height: 0; }
+  html[data-form="landscape"] #room { gap: var(--s-1); } html[data-form="landscape"] #room :is(.rhead, .rbottom) { padding: calc(6*var(--u)); gap: var(--s-1); } html[data-form="landscape"] #room .rlist { grid-template-columns: 1fr; }
+  html[data-form="landscape"] #room .rbtns button { flex-direction: column; gap: 0; padding: 0 var(--s-1); line-height: 1.1; } html[data-form="landscape"] #room .rbtns .rl { font-size: var(--fs-cap); } html[data-form="landscape"] #room .rbtns .ri { font-size: var(--fs-body); }
+  html[data-form="landscape"] #room .rpill { min-height: calc(28*var(--u)); } html[data-form="landscape"] #room .rpill.res { display: none; }   /* 가로 폰(좁은 판): 주민 알약은 이름 줄에 양보 */
+  html[data-form="landscape"] #room .rexit { padding: 0; min-width: var(--hit); } html[data-form="landscape"] #room .rexit .rxl { display: none; }   /* 가로 폰: 나가기는 문 그림만(읽어 주기 이름은 「집에서 나가기」) */
   body.inroom #top, body.inroom #msg, body.inroom #editBtn, body.inroom #chips, body.inroom #phoneBtn, body.inroom #info, body.inroom #overlay, body.inroom #confirm, body.inroom #houseCard { display: none !important; }
   /* 집 카드: 화면 폭을 넘지 않게(좁으면 줄바꿈), 저절로 닫히지 않음(✕ · 빈 땅 누르기 · 도구 바꾸기로 닫힘) */
   #houseCard { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--row-b) + calc(66*var(--u))); z-index: var(--z-context); background: var(--c-hud); border-radius: var(--r-md); padding: calc(8*var(--u)) calc(10*var(--u));
@@ -361,7 +396,7 @@
   .roomWait { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: var(--s-2); padding: calc(10*var(--u)) calc(16*var(--u));
     border-radius: var(--r-pill); background: linear-gradient(#bfe6f5, #e9f6ee 70%, #f3e7c9); color: #2b4a5a; box-shadow: var(--e-2); font-size: var(--fs-body); font-weight: 600; white-space: nowrap; }
   .roomWait[hidden] { display: none; } .roomWait .gull { font-size: var(--fs-icon); animation: bob 1.2s ease-in-out infinite; }
-  html:not([data-form="portrait"]) .roomWait { left: calc((100% - 320*var(--u) - var(--safe-r)) / 2); } html[data-form="landscape"] .roomWait { left: calc((100% - 260*var(--u) - var(--safe-r)) / 2); }   /* 오른쪽 방 판을 뺀 방 그림 가운데 */
+  html:not([data-form="portrait"]) .roomWait { left: calc((100% - var(--room-w) - var(--safe-r)) / 2); }   /* 오른쪽 방 판을 뺀 방 그림 가운데 */
   @keyframes bob { 50% { transform: translateY(calc(-8*var(--u))); } }
   /* ===== 화면 모양(html[data-form]): hud.js가 창 크기로 정함 — portrait 세로 폰(폭 600 미만) · landscape 가로 폰(높이 480 미만) · medium · wide.
      CSS와 JS가 같은 판정을 쓰도록 미디어 쿼리 대신 속성으로. :where()로 감싸 원래 규칙의 우선순위를 그대로 둠 ===== */
@@ -648,23 +683,6 @@
   /* 확인 막대: [취소] [돌리기] [건설] — 주요 행동이 오른쪽(엄지 쪽) */
   #confirm button { min-width: var(--hit); padding: calc(8*var(--u)) calc(14*var(--u)); }
   /* 방 화면: 가구 카드(이름 · 개수 · 크기 · 아늑함) · 행동 줄 [치우기 ··· 취소 · 돌리기 · 놓기] */
-  #room .rlist .fcard { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: var(--s-2); align-items: center; text-align: left; padding: calc(6*var(--u)) calc(10*var(--u)); flex: none; }
-  #room .fcard .fsw { grid-row: 1 / 3; width: calc(26*var(--u)); height: calc(26*var(--u)); border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
-  #room .fcard b { font-size: var(--fs-sm); line-height: calc(16*var(--u)); } #room .fcard small { font-size: var(--fs-cap); line-height: calc(15*var(--u)); color: var(--c-ink-2); }
-  #room .racts { align-items: center; } #room .racts .stow { margin-right: auto; color: var(--c-danger-ink); box-shadow: inset 0 0 0 1px var(--c-danger); } #room .racts .stow + button { margin-left: var(--s-5); }
-  #room .rtabs .rx2 { display: none; margin-left: auto; } #room .rexit { flex: none; white-space: nowrap; }
-  html[data-input="touch"][data-form="portrait"] #room .rtabs .rx2 { display: inline-block; }   /* 세로 폰: 엄지 쪽에도 나가기 */
-  html[data-form="portrait"] #room .rlist { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; max-height: none; padding-bottom: calc(2*var(--u)); }
-  html[data-form="portrait"] #room .rlist > .dim { white-space: normal; }
-  /* 가로 폰·태블릿·PC: 아래 서랍 대신 오른쪽 세로 판(가로 폰 260px · 그 밖 320px) — 방이 덜 가려짐 */
-  html:not([data-form="portrait"]) #room { left: auto; top: var(--safe-t); right: var(--safe-r); bottom: var(--safe-b); width: calc(320*var(--u)); display: flex; flex-direction: column; gap: var(--s-2); }
-  html[data-form="landscape"] #room { width: calc(260*var(--u)); gap: var(--s-1); }
-  html:not([data-form="portrait"]) #room .racts .stow + button { margin-left: 0; } html:not([data-form="portrait"]) #room .racts button { padding-left: calc(6*var(--u)); padding-right: calc(6*var(--u)); }   /* 좁은 판: 네 버튼이 한 줄에(PC) */
-  html[data-form="landscape"] #room .racts:has(.stow) { display: grid; grid-template-columns: 1fr 1fr; } html[data-form="landscape"] #room .racts .stow { margin-right: 0; }   /* 가로 폰: 두 줄에 둘씩 */
-  html:not([data-form="portrait"]) #room :is(.rhead, .rbottom) { position: static; margin: 0; max-width: none; } html:not([data-form="portrait"]) #room .rhead { flex: none; }
-  html:not([data-form="portrait"]) #room .rbottom { flex: 0 1 auto; min-height: 0; } html:not([data-form="portrait"]) #room .rlist { flex: 1 1 auto; min-height: 0; max-height: none; align-content: flex-start; }
-  html:not([data-form="portrait"]) #room .rlist .fcard { flex: 1 1 100%; }
-  html[data-form="landscape"] #room :is(.rhead, .rbottom) { padding: calc(6*var(--u)) calc(8*var(--u)); } html[data-form="landscape"] #room .rtitle { font-size: var(--fs-sm); }
   /* ===== 디자인 토큰: 색·간격·반경·글자·그림자·층을 한곳에. 위의 규칙들은 값을 직접 쓰지 않고 여기 이름을 씀 ===== */
   :root {
     /* 배율: hud.js가 --ui-auto(아주 큰 PC 화면에서만 1보다 큼)·--ui-user(설정 → 화면 → 글자·버튼 크기, 0.75~1.5)를 넣음. 위 규칙의 길이는 모두 N*var(--u) */
@@ -821,8 +839,7 @@
   html[data-form="wide"][data-input="touch"] #tools .tbtn .tl { max-width: none; }   /* 큰 터치 화면(1280×800): 아이콘이 커서 「100% − 1.7em」 칸이 모자라 「바닥 칠…」「완.」으로 잘리던 것 — 탭은 제 이름 폭(판이 그만큼 넓어짐, 모자란 폭은 보조 줄이 양보) */
   :where(html[data-form="landscape"]) #info .iacts { flex-wrap: nowrap; }   /* 가로 폰: 행동 줄은 한 줄(긴 글자는 말줄임) → 카드가 위로 넘치지 않게 */
   /* 방 안(가로 폰·태블릿·PC): 오른쪽 세로 판을 비켜 그 왼쪽 가운데에 */
-  html:not([data-form="portrait"]) body.inroom #coach { --room-w: calc(320*var(--u)); left: calc((100vw - var(--room-w) - var(--safe-r)) / 2); max-width: calc(100vw - var(--room-w) - var(--safe-r) - var(--safe-l) - calc(16*var(--u))); }
-  html[data-form="landscape"] body.inroom #coach { --room-w: calc(260*var(--u)); }
+  html:not([data-form="portrait"]) body.inroom #coach { left: calc((100vw - var(--room-w) - var(--safe-r)) / 2); max-width: calc(100vw - var(--room-w) - var(--safe-r) - var(--safe-l) - calc(16*var(--u))); }
   .stabs button { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   #coach { max-height: calc(100dvh - calc(16*var(--u))); overflow-y: auto; overscroll-behavior: contain; }
   /* ===== 화면 연결 1단계: 공통 부품 — 핵심 요약 머리(.sum) · 자세히 보기 접기(details.more) · 0인 줄 흐리게(.zero). hudParts.js가 HTML을 만듦 ===== */
@@ -1083,7 +1100,6 @@
   #sparkEdge button i::after { content: ""; position: absolute; right: calc(-7*var(--u)); top: 50%; margin-top: calc(-6*var(--u)); border: calc(6*var(--u)) solid transparent; border-left: calc(8*var(--u)) solid #c98a12; border-right: 0; }
   body[data-mode="edit"] #sparkEdge, body.inroom #sparkEdge { display: none; }
   /* 12: ☰ 메뉴 빠른 켜고 끄기 */
-  html[data-form="portrait"] #room .rlist.empty { flex-wrap: wrap; overflow-x: hidden; } #room .rlist.empty > .dim { flex: 1 1 100%; } #room .rlist.empty > button { flex: none; }   /* 10: 가구 없는 방 — 세로 폰에서 안내 글이 🏵 단추를 옆으로 밀어 잘리지 않게(안내 아래 줄에 단추) */
   .mquick { display: flex; gap: var(--s-2); } .mquick button { flex: 1 1 0; text-align: center !important; }
   /* ===== 📱 갈매폰 2(폰 개편 #46 P1·P3): 기기 틀 · 상태 막대 · 배경 화면(때 × 계절, ui/phoneHome.js) · 홈 격자 · 독 · 배지 · 앱 부품(.k-*, ui/phoneKit.js) ===== */
   /*   열림 움직임은 아래 주스 묶음의 J1(juSheetUp·juSheetIn)을 그대로 쓰고, 앱 열기 확대(juZoom)만 그 묶음 안에 덧붙임 */
@@ -1447,9 +1463,10 @@
 <div id="cross" hidden></div><button id="crossGo" hidden>🖌 누르는 동안 칠하기</button>
 <div id="roomTouch" hidden></div>
 <div id="room" hidden role="region" aria-label="집 꾸미기">
-  <div class="rhead"><div><b class="rtitle"></b><div class="rlevels"></div><div class="rwho dim"></div><div class="rpow" role="status" hidden></div></div><button class="rexit">🚪 나가기</button></div>
-  <div class="rbottom"><div class="rmsg"></div><div class="racts"></div>
-    <div class="rtabs"><button data-tab="furniture">🛋 가구</button><button data-tab="floor">🟫 바닥</button><button data-tab="wall">🎨 벽지</button><button class="rexit rx2 ghost" aria-label="집에서 나가기">🚪 나가기</button></div>
+  <div class="rhead"><div class="rtop"><button type="button" class="rexit" aria-label="집에서 나가기"><span aria-hidden="true">🚪</span><span class="rxl"> 나가기</span></button><div class="rname"><b class="rtitle"></b><span class="rsub"></span></div><div class="rpills"></div></div>
+    <div class="rlevels k-seg" role="tablist" aria-label="방 고르기"></div><div class="rwho"></div><div class="rpow" role="status" hidden></div></div>
+  <div class="rbottom"><div class="racts"></div><div class="rmsg" role="status"></div>
+    <div class="rtabs k-seg" role="tablist" aria-label="꾸밀 것"><button type="button" class="k-segb" role="tab" data-tab="furniture">🛋 가구</button><button type="button" class="k-segb" role="tab" data-tab="floor">🟫 바닥</button><button type="button" class="k-segb" role="tab" data-tab="wall">🎨 벽지</button></div>
     <div class="rlist"></div></div>
 </div>
 <div id="houseCard" hidden role="group" aria-label="집"><b></b><span class="dim"></span><div class="hcx" hidden></div><button class="go">🛋 들어가 꾸미기</button><button class="mv ghost" hidden data-tip="건설 모드에서 이 건물을 들어 다른 자리로 옮겨요. 공짜예요">↔ 옮기기</button><button class="hx ghost" aria-label="닫기">✕</button></div>
