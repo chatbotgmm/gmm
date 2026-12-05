@@ -34,6 +34,8 @@ export const ALERTS = {
   upgradeStart: { kind: "info", snd: "bell" },
   upgraded: { kind: "good", snd: "bell" },
   roadAsk: { kind: "info", daily: true },   // 갈매미 길 부탁: 마을 하루에 한 줄만(갈매미마다 한 줄씩 늘어서지 않게 — 여럿이면 news.js가 "갈매미 N마리가…"로 묶음)
+  winterSoon: { kind: "info", daily: true },   // 🍂 가을: 겨울까지 14일 안쪽이면 마을 하루에 한 줄(저장고 버틸 날 또는 지으라는 말)
+  rescued: { kind: "warn" },                    // 🆘 갇힌 배고픈 갈매미를 은행 앞으로(누르면 그 갈매미로)
   // 🏛️ 중앙은행: 물가 사태(world가 사태마다 한 번만 냄) · 옛 저장에 판이 처음 생김
   inflation: { kind: "warn", app: "mon" },
   deflation: { kind: "warn", app: "mon" },

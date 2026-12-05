@@ -41,6 +41,10 @@ const NEWS_MAKERS = {
   sparkle: ({ item }) => ({ icon: item.rareOf ? "🌟" : "✨", text: `${josa(item.name, "을", "를")} 주웠어요`, weight: 0 }),
   // 해변 줍기: 마을에서 처음 주운 물건만 소식지에(같은 물건을 또 주운 것은 말풍선으로 충분)
   beachcomb: ({ u, item, first }) => ({ icon: "✨", text: `${josa(u.name, "이", "가")} 바닷가에서 ${josa(item.name, "을", "를")} 주웠어요`, weight: first ? 2 : 0 }),
+  // 🆘 먹을 길이 막힌 곳에 갇혀 배고프던 갈매미를 은행 앞으로(World.rescueTrapped)
+  rescued: ({ u }) => u ? { icon: "🆘", text: `길이 막힌 곳에서 배고프던 ${josa(u.name, "을", "를")} 은행 앞으로 데려왔어요`, weight: 2 } : null,
+  // ❄️ 가을 알림(World.winterHint): 겨울까지 14일 안쪽이면 새 날마다. 저장고가 있으면 버틸 날, 없으면 지을 때라고
+  winterSoon: ({ days, has, food, hold }) => ({ icon: "🍂", text: has ? `겨울까지 ${days}일 남았어요. 저장고 음식 ${food}개로 마을 시간 ${hold ?? 0}일을 버틸 수 있어요` : `겨울까지 ${days}일 남았어요. 겨울엔 낚시와 밭일이 줄어요. 저장고를 지어 먹을 것을 모아 두세요`, weight: 3 }),
   evolve: ({ u, to, stayed }) => ({ icon: stayed ? "🪨" : "🌟", text: stayed ? `${josa(u.name, "은", "는")} 변신하지 않고 든든한 기본 갈매미가 됐어요` : `${josa(u.name, "이", "가")} ${to} 갈매미가 됐어요!`, weight: 5 }),
   giantWait: ({ u }) => ({ icon: "🗿", text: `${u.name}에게 맞는 자이언트의 집이 필요해요`, weight: 3 }),
   giantMove: ({ u }) => ({ icon: "🗿", text: `${josa(u.name, "이", "가")} 자이언트의 집으로 이사했어요`, weight: 3 }),

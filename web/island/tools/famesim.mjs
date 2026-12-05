@@ -38,8 +38,11 @@ import { seasonOf } from "../src/world/season.js";
 import { BUILDINGS } from "../src/data/catalog.js";
 import { PET_COOL_MS, bondStage, giftables, giftTier, pocketCount } from "../src/world/bond.js";
 import { sunPosition } from "../src/world/sun.js";
+import { winterDaysOf } from "../src/world/granary.js";
 
 const NIGHT = !!process.env.FAME_NIGHT;
+import { createRequire } from "node:module";
+const await_fs = () => createRequire(import.meta.url)("node:fs");                // 시험용 덤프(FAMESIM_DUMP)
 /** FAME_NIGHT: 시뮬 시계(ms) → 밤인가·몇 시인가(main.js tickClock: 해 높이 2°→−6° 중간 넘으면 밤) */
 const clockNight = (w, ms) => { const t = new Date(ms); w.isNight = (2 - sunPosition(t).elev) / 8 > 0.5; w.hour = t.getHours() + t.getMinutes() / 60; };
 
@@ -64,7 +67,8 @@ export const PROFILES = {
   // 열심히: 아침 8시 40분 25분(9시 배를 봄) + 저녁 8시 10분 · 25초 뒤에, 거의 다 · 반짝이 다 · 쓰다듬기 두 번(접속마다 6마리) · 선물 둘 · 날마다 새 건물
   heavy: { sessions: [[8.67, 1500], [20, 600]], react: 25, done: 0.95, spark: 1, pets: 2, kindEvery: 1, houseEvery: 0.5, builds: 7, petGulls: 6, gifts: 2, blind: 0.3, printEvery: "habit" },
 };
-const KIND_PLAN = ["market", "field", "dock", "storehouse", "cafe", "clinic", "windmill", "fountain", "post", "shop", "aquarium", "hospital", "stairs", "bench", "streetlamp", "cottage", "manor"];
+const NOSTORE = !!process.env.FAMESIM_NOSTORE;                                    // 저장고를 짓지 않는 섬(저장고 역할 앞뒤 견주기)
+const KIND_PLAN = ["market", "field", "dock", ...(NOSTORE ? [] : ["storehouse"]), "cafe", "clinic", "windmill", "fountain", "post", "shop", "aquarium", "hospital", "stairs", "bench", "streetlamp", "cottage", "manor"];
 const DECO = ["flowerbed", "bench", "flowerbed", "streetlamp"];
 const FEST = ["bunting", "festLantern", "seasonDeco", "bunting"];
 const START = "2026-11-28";
@@ -82,7 +86,7 @@ function blocksWay(w, b) {
 }
 const canPlace = w => BUDGET > 0 && [...w.buildings.values()].filter(b => !w.isDone(b)).length < SITES_MAX;
 function placeNear(w, defId, cx, cz, r0 = 2, R = 46) {
-  if (!BUILDINGS[defId] || !canPlace(w)) return null;
+  if (!BUILDINGS[defId] || !canPlace(w) || (NOSTORE && BUILDINGS[defId].storehouse)) return null;   // 저장고 없는 섬: 손님 바람·목표 줄로도 안 지음
   for (let rr = r0; rr < R; rr++) for (let dz = -rr; dz <= rr; dz++) for (let dx = -rr; dx <= rr; dx++) {
     if (Math.max(Math.abs(dx), Math.abs(dz)) !== rr) continue;
     const r = w.placeBuilding(defId, Math.floor(cx) + dx, Math.floor(cz) + dz, 0);
@@ -108,6 +112,7 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
   const hook = ww => {
     ww.realNow = () => clockMs;                                                   // 쓰다듬기 쉬는 시간(실제 90초)은 시뮬 시계로: 기기 시계면 하루 접속이 몇 초에 끝나 첫 번째 말고는 늘 「쉬는 중」
     if (ECON) { ww.on("loanPaid", () => { stat.loansPaid = (stat.loansPaid || 0) + 1; }); ww.on("market", e => { if (e.kind === "house" && e.loan > 0) stat.loansNew = (stat.loansNew || 0) + 1; }); }
+    ww.on("granary", e => { sto.gr[e.kind] = (sto.gr[e.kind] || 0) + (e.n || 1); });   // 저장고 맡김·사 먹음·나눔 수(검토: 풀기가 진짜 일어나나)
     ww.on("guestArrive", e => { stat.arrive += e.n; }); ww.on("guestLeave", e => { stat.leave++; stat.guestRep += e.rep; }); ww.on("guestSettle", () => { stat.settle++; });
     ww.on("starUp", e => { if (!at[e.stars]) at[e.stars] = day === 0 ? `d1 ${(sessT / 60).toFixed(1)}분` : `d${day + 1}`; });
     ww.on("bondStage", e => { if (e.stage >= 2) bond.h2 ??= day + 1; if (e.stage >= 3) bond.h3 ??= day + 1; });   // 처음 닿은 날만(답례가 나가는 때)
@@ -146,6 +151,20 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
     }
   };
   let petList = [], econPrev = null;
+  // 저장고 숫자(FAMESIM_STORE): 음식 값 10초마다 · 포만감 0인 갈매미-초 · 굶은 갈매미 · 공사 재료 가지러 간 길(칸 수: 가지러 가는 길 + 거기서 공사장까지)
+  const sto = { price: [], idx: [], winterPrice: [], starveSecs: 0, starved: new Set(), lowSecs: 0, trips: [], tripOpen: new Map(), lastState: new Map(), days: [], idx0: [], sellN: 0, gr: {}, storeFetch: 0, bankFetch: 0 };
+  // 걸어갈 길이(칸): 지금 자리 → 남은 길 점들(길 점 수가 아니라 실제 거리)
+  const pathLen = u => { let L = 0, x = u.x, z = u.z; for (let i = u.pathIndex || 0; i < (u.path?.length || 0); i++) { const [px, pz] = u.path[i]; L += Math.hypot(px + 0.5 - x, pz + 0.5 - z); x = px + 0.5; z = pz + 0.5; } return L; };
+  const stoSample = (ww, t) => {
+    if (Math.floor(t / 10) !== Math.floor((t - dt) / 10)) { const p = ww.foodPrice?.() ?? ww.prices?.food, P = ww.monOn?.() ? ww.bank.mon.P : 1; sto.price.push(p); sto.idx.push(p / P); if (ww.season === "winter") sto.winterPrice.push(p); if (ww.foodIdx0 != null) sto.idx0.push(ww.foodIdx0); if (ww.stabSelling?.()) sto.sellN++; }
+    for (const u of ww.units) { const f = u.full ?? 80; if (f <= 0) { sto.starveSecs += dt; sto.starved.add(u.unitId);
+        if (process.env.FAMESIM_DUMP && !sto.dumped) { sto.dumped = true; (await_fs()).writeFileSync(process.env.FAMESIM_DUMP, JSON.stringify({ save: ww.serialize(Date.now()), unit: u.unitId, season: ww.season })); }
+        if (process.env.FAMESIM_STARVELOG && Math.floor(t / 15) !== Math.floor((t - dt) / 15)) console.log(`STARVE d${day + 1} ${Math.round(t)}s ${u.name} ${u.job} state=${u.state} act=${u.activity} in=${u.insideBuildingId || "-"} coins=${Math.round(u.coins || 0)} saved=${u.saved || 0} meals=${(u.inv?.food || 0) + (u.inv?.fish || 0)} gran=${ww.granary} price=${ww.foodPrice()} energy=${Math.round(u.needs?.energy ?? -1)} bodyT=${(u.bodyT ?? 0).toFixed(1)} sick=${!!u.sick} night=${ww.isNight} full=${(u.full ?? 0).toFixed(1)} at=${Math.floor(u.x)},${Math.floor(u.z)} cu=${ww.compAt?.(Math.floor(u.x), Math.floor(u.z))} cs=${ww.storeBs?.().map(b => `${b.door.x},${b.door.z}:${ww.compAt?.(b.door.x, b.door.z)}`).join("/")} walk=${ww.grid.isWalkable(Math.floor(u.x), Math.floor(u.z))} hint=${u.emoteText || ""}`); } if (f < 25) sto.lowSecs += dt;
+      const was = sto.lastState.get(u.unitId); if (was !== u.state) { sto.lastState.set(u.unitId, u.state);
+        if (u.state === "GoFetch" && u.path) { sto.tripOpen.set(u.unitId, pathLen(u)); if (u.fetch?.at != null) sto.storeFetch++; else sto.bankFetch++; }
+        else if (u.state === "GoBuild" && sto.tripOpen.has(u.unitId)) { sto.trips.push(Math.round(sto.tripOpen.get(u.unitId) + pathLen(u))); sto.tripOpen.delete(u.unitId); }
+        else if (u.state !== "GoFetch" && was === "GoFetch") {} } }
+  };
   hook(w);
   for (day = 0; day < days; day++) {
     const key = BT.shiftKey(START, day), date = dateOf(key);
@@ -161,6 +180,7 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
       } else { w.boatClock = { key, hour }; w.festKey = festivalKey(date); w.setSeason?.(seasonOf(date)); w.setDay?.(key); w.boatHold = true; w.summon(); w.greetDay = key; }
       if (NIGHT) clockNight(w, date.getTime() + (hour - 12) * 3600e3);              // 첫 인사가 이 접속 시각의 밤낮을 보게(밤이면 아침 모임 없이 한 마리 인사)
       if (process.env.RATE) w.setRate?.(+process.env.RATE);
+      if (process.env.FAMESIM_STAB) w.granaryStab = +process.env.FAMESIM_STAB;    // 저장고 물가 안정 세기 고정(0 끄기 · 1 보통 · 2 강하게)
       const gr = w.greetToday?.(key); if (gr) { stat.greet++; stat.meet += gr.meet?.length || 1; }   // 오늘의 첫 인사(모임이면 모인 수, 예전 코드면 1)
       mint();
       let goal = null, goalT = 0, didKind = false, didHouse = 0, festWait = 0, gave = false; BUDGET = P.builds; fill(w); kindFail.clear(); petList = petPick();
@@ -172,7 +192,7 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
           if (Math.abs(sessT - 120) < dt / 2) { house(); if (w.summonInfo().can) w.summon(); }
           if (Math.abs(sessT - 150) < dt / 2) deco();
         }
-        w.update(dt);
+        w.update(dt); stoSample(w, sessT);
         // 습관: 반짝이 · 쓰다듬기 · 고칠 곳 · 반한 손님 · 소환
         if (Math.floor(sessT / 20) !== Math.floor((sessT - dt) / 20)) {
           for (const s of [...w.sparkles]) if (s.story || prng() < P.spark * 0.3) w.pickSparkle(s.id);
@@ -191,7 +211,7 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
         }
         // 주민 소원
         for (const x of w.wishes) { const k = `w:${x.unitId}:${x.id}`; if (!want(k, sessT)) continue; handled(k); if (prng() > P.done) continue;
-          const MAP = { market: "market", stairs: "stairs", field: "field", dock: "dock", bench: "bench", cafe: "cafe", power: "windmill", storehouse: "storehouse", lamp: "streetlamp" };
+          const MAP = { market: "market", stairs: "stairs", field: "field", dock: "dock", bench: "bench", cafe: "cafe", power: "windmill", ...(NOSTORE ? {} : { storehouse: "storehouse" }), lamp: "streetlamp" };
           if (MAP[x.id] && unlocked(w, MAP[x.id])) placeNear(w, MAP[x.id], w.center.x + 10, w.center.z + 6, 2); else if (["friend", "houses", "home", "bed", "neighbor"].includes(x.id)) { house(); if (x.id === "friend" && w.summonInfo().can) w.summon(); }
           else if (x.id === "giant") placeNear(w, "giantHouse", w.center.x - 16, w.center.z - 10, 2); }
         // 손님 바람(②③)
@@ -224,11 +244,16 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
     const info = nextStarInfo(w);
     rows.push({ day: day + 1, stars: w.fame.stars, rep: w.fame.rep, gulls: w.units.length, guests: w.guests.length, forms: new Set([...w.formsSeen, ...Object.keys(w.fame.forms || {})]).size,
       chapter: w.story?.chapter ?? 0, vault: Math.round(w.bank?.vault ?? 0), sites: [...w.buildings.values()].filter(b => !w.isDone(b)).length, houses: [...w.buildings.values()].filter(b => b.defId === "house").length, kinds: info ? info.rows.map(r => `${r.kind}${r.done ? "✓" : `${r.have}/${r.need}`}`).join(" ") : "끝" });
+    sto.days.push({ day: day + 1, granary: w.granary || 0, winterDays: winterDaysOf(w), season: w.season, stores: [...w.buildings.values()].filter(b => b.defId === "storehouse" && w.isDone(b)).length });
     if (ECON) { const { e, cum } = econOf(w, econPrev, stat); econPrev = cum; Object.assign(rows[rows.length - 1], e); }
     if (log) log(profileName, seed, rows[rows.length - 1]);
   }
   const top = Math.max(0, ...w.units.map(u => u.bond || 0)), h3n = w.units.filter(u => bondStage(u.bond) >= 3).length;
-  return { seed, profile: profileName, at, rows, bond: { ...bond, top: Math.round(top * 10) / 10, h3n, gulls: w.units.length }, stat: { ...stat, perDay: +(stat.arrive / days).toFixed(2), repPerGuest: +(stat.guestRep / Math.max(1, stat.leave)).toFixed(2) } };
+  const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0, sd = a => { const m = mean(a); return Math.sqrt(mean(a.map(x => (x - m) ** 2))); };
+  const store = { priceMean: +mean(sto.price).toFixed(3), priceSd: +sd(sto.price).toFixed(3), priceMin: Math.min(...sto.price), priceMax: Math.max(...sto.price), winterPriceMean: +mean(sto.winterPrice).toFixed(3), winterPriceSd: +sd(sto.winterPrice).toFixed(3),
+    priceN: sto.price.length, idxMean: +mean(sto.idx).toFixed(3), idxSd: +sd(sto.idx).toFixed(3), starveSecs: Math.round(sto.starveSecs), starved: sto.starved.size, lowSecs: Math.round(sto.lowSecs), trips: sto.trips.length, tripMean: +mean(sto.trips).toFixed(1), tripMedian: median(sto.trips), idx0Mean: +mean(sto.idx0).toFixed(3), idx0Sd: +sd(sto.idx0).toFixed(3), storeFetch: sto.storeFetch, bankFetch: sto.bankFetch, sellShare: +(sto.sellN / Math.max(1, sto.price.length)).toFixed(3), gr: sto.gr,
+    days: sto.days };
+  return { seed, profile: profileName, at, rows, store, bond: { ...bond, top: Math.round(top * 10) / 10, h3n, gulls: w.units.length }, stat: { ...stat, perDay: +(stat.arrive / days).toFixed(2), repPerGuest: +(stat.guestRep / Math.max(1, stat.leave)).toFixed(2) } };
 }
 
 const dayNum = s => (s ? (s.startsWith("d1 ") ? 1 : +s.slice(1)) : Infinity);

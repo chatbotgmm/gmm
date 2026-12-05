@@ -175,6 +175,8 @@ export class World {
     this.guests = GU.guestsFromSave(extra.guests); this.boatClock = null; this.boatHold = false; this.boatSkip = false; this.maxGuests = BT.MAX_GUESTS;
     this.boat = null; this.boatPrev = undefined; this.harborAt = null; this.guestClock = 0;
     this.granary = extra.granary || 0;                                            // 저장고에 쌓인 음식
+    this.granaryStab = GR.stabFromSave(extra.granaryStab);                        // 저장고 물가 안정 세기 0 끄기 · 1 보통 · 2 강하게(예전 저장엔 없음 → 보통, granary.js)
+    this.foodIdx0 = null;                                                         // 저장고가 풀기 전 음식 값 지수(물가 P 곱하기 전, updatePrices가 5초마다 셈. 저장 안 함)
     this.granaryLog = GR.granaryLogFromSave(extra.granaryLog);                    // 저장고 오늘 기록 { day, stock 맡긴 개수, buy 사 먹은 수, free 나눠 받은 수 } — 날이 바뀌면 0부터(granary.js)
     // 소식지: 기억할 만한 일 { day, t, icon, text, weight } · 마지막으로 알린 계절 · 저장한 실제 시각(밖에서 넣어 줌, 다녀온 사이 편지용)
     this.newsLog = newsFromSave(extra.newsLog); this.newsSeason = extra.newsSeason ?? null; this.savedAt = Number.isFinite(extra.savedAt) ? extra.savedAt : null;
@@ -427,7 +429,12 @@ export class World {
   emit(ev, arg) { this.growthOf(ev, arg); this.fameOf(ev, arg); this.noteNews(ev, arg); for (const fn of this.listeners[ev] || []) fn(arg); this.noteDaily(ev, arg); if (STORY_EVENTS.has(ev)) this.storyEvent(ev, arg); }
   // ---- 오늘의 부탁(daily.js)
   /** 실제 날짜 열쇠(YYYY-MM-DD)를 받음: 날짜가 바뀌었으면(처음이면) 새 부탁을 고름 → 나아간 것은 처음부터, 못 끝낸 부탁은 사라짐. 새로 골랐으면 true */
-  setDay(key) { if (!key) return false; if (this.daily?.key === key) { this.topUpDaily(); return false; } this.daily = rollDaily(key, this); this._dailyN = this.units.length; return true; }
+  setDay(key) { if (!key) return false; if (this.daily?.key === key) { this.topUpDaily(); return false; } this.daily = rollDaily(key, this); this._dailyN = this.units.length; this.winterHint(key); return true; }
+  /** ❄️ 가을 알림: 겨울(12월 1일)까지 WINTER_HINT_DAYS일 안쪽이면 새 날마다 한 번 소식 { days 겨울까지, has 저장고가 있나, food 저장고 음식, hold 겨울에 버틸 날 } */
+  winterHint(key) {
+    const d = GR.dateOfKey(key), days = d ? GR.daysToWinter(d, this.season) : 0; if (!(days > 0 && days <= GR.WINTER_HINT_DAYS)) return null;
+    const e = { days, has: !!this.granaryB(), food: this.granary || 0, hold: GR.winterDaysOf(this) }; this.emit("winterSoon", e); return e;
+  }
   /** 부탁 채우기: 고를 때 할 수 있는 게 모자라 DAILY_COUNT개가 안 됐고(갈매미가 없던 새 섬의 첫날 등) 아직 도장 전이면, 갈매미 수가 바뀔 때 같은 날짜 열쇠로 다시 골라
    *  모자란 만큼 뒤에 덧붙임(이미 있는 부탁·나아간 것은 그대로, 난수는 날짜 열쇠로만). 덧붙였으면 true */
   topUpDaily() {
@@ -1245,6 +1252,17 @@ export class World {
   /** 칸의 덩어리 번호. 걸을 수 없으면 −1. 넓은 섬은 안 가 본 곳도 처음 물을 때 만들어 셈(−1 = 못 닿음이 아님) */
   compAt(x, z) { return this.comps().at(x, z); }
   piers() { return [...this.buildings.values()].filter(b => BUILDINGS[b.defId].pier && this.isDone(b)); }
+  /** 🆘 갇힌 배고픈 갈매미 데려오기: 걸어서도 배로도 은행 쪽 땅에 못 가는 곳(건물·물에 둘러싸인 빈터, 다리가 없어진 작은 섬)에서
+   *  먹을 것을 못 구하면(unitBrain "eat"이 다 실패하고 포만감이 RATION_FULL 밑) 은행 앞 빈칸으로 옮김 → 저장고에서 나눠 받을 수 있게.
+   *  (famesim 열심히 씨앗 1, 28일째: 나무꾼이 은행과 다른 덩어리에 혼자 남아 포만감 0으로 1,000초 넘게 돌아다님) 옮겼으면 true */
+  rescueTrapped(u) {
+    const bk = this.bankB(); if (!bk || !u || u.insideBuildingId || u.sailing || u.swimming) return false;
+    const sx = Math.floor(u.x), sz = Math.floor(u.z), a = this.compAt(sx, sz), b = this.compAt(bk.door.x, bk.door.z);
+    if (a < 0 || b < 0 || a === b || this.ferryRoute(sx, sz, bk.door.x, bk.door.z)) return false;
+    const spot = nearestWalkable(this.grid, bk.door.x, bk.door.z, 6); if (!spot || this.compAt(spot[0], spot[1]) !== b) return false;
+    u.x = spot[0] + 0.5; u.z = spot[1] + 0.5; u.y = this.standHeight?.(u.x, u.z) ?? u.y; u.path = null; u.pathIndex = 0; u.goal = null;
+    emote(u, "🆘 살았다!", 2.4); this.emit("rescued", { u, x: u.x, z: u.z }); return true;
+  }
   /** 배 길: 출발 칸 덩어리의 선착장 → 도착 칸 덩어리의 선착장(가장 가까운 것끼리). 없으면 null */
   ferryRoute(sx, sz, gx, gz) {
     const a0 = this.compAt(sx, sz), b0 = this.compAt(gx, gz); if (a0 < 0 || b0 < 0 || a0 === b0) return null;
@@ -1470,11 +1488,48 @@ export class World {
 
   // ---- 저장고(겨울 대비): 은행이 남는 음식을 사서 쌓아 두고, 배고픈 갈매미에게 시세대로 팔거나(돈 없고 아주 배고프면) 나눠 줌
   granaryB() { for (const b of this.buildings.values()) if (BUILDINGS[b.defId].storehouse && this.isDone(b)) return b; return null; }
+  /** 다 지은 저장고 모두(여러 채 가능) */
+  storeBs() { const a = []; for (const b of this.buildings.values()) if (BUILDINGS[b.defId].storehouse && this.isDone(b)) a.push(b); return a; }
+  /** 저장고 음식 칸: 한 채에 GRANARY_MAX개 × 채 수(음식은 마을 저장고 모두가 같이 씀) */
+  granaryCap() { return E.GRANARY_MAX * this.storeBs().length; }
+  /** (x, z)에서 가장 가까운 저장고(ok(b)를 만족하는 것만). 없으면 null */
+  nearStore(x, z, ok = null) { let best = null, bd = Infinity; for (const b of this.storeBs()) { if (ok && !ok(b)) continue; const d = Math.hypot(b.door.x - x, b.door.z - z); if (d < bd) { bd = d; best = b; } } return best; }
+  /** 🏚 공용 창고: 저장고 b에 놓인 재료 { wood, stone, iron } (마을 재료 res의 일부) */
+  matOf(b) { return (b.mat ||= { wood: 0, stone: 0, iron: 0 }); }
+  /** 저장고 b에 더 둘 수 있는 재료 수(E.MAT_CAP − 지금) */
+  matRoom(b) { return Math.max(0, E.MAT_CAP - GR.matSum(b.mat)); }
+  /** 은행 창고 몫 = 마을 재료 − 저장고들에 놓인 것 */
+  bankMat(k) { let n = Math.floor(this.res[k] || 0); for (const b of this.storeBs()) n -= b.mat?.[k] || 0; return Math.max(0, n); }
+  /** 재료 개수 맞추기: 다른 곳(공사·되팔기·옛 규칙)이 마을 재료 res를 바로 줄여 저장고 몫 합이 res보다 커지면, 저장고 몫을 줄임(뒤 저장고부터). 다 짓지 않은·없어진 저장고 몫은 은행으로 */
+  matFix() {
+    for (const b of this.buildings.values()) if (b.mat && !(BUILDINGS[b.defId].storehouse && this.isDone(b))) b.mat = null;
+    const sb = this.storeBs();
+    for (const k of GR.MATS) { let over = sb.reduce((s, b) => s + (b.mat?.[k] || 0), 0) - Math.max(0, Math.floor(this.res[k] || 0));
+      for (let i = sb.length - 1; i >= 0 && over > 0; i--) { const m = sb[i].mat; if (!m?.[k]) continue; const t = Math.min(m[k], over); m[k] -= t; over -= t; } }
+  }
+  /** 재료를 저장고 b에 둠(이미 마을 재료 res에 든 것 중 은행 창고 몫에서 옮김): 둔 개수 { k: n } */
+  matPut(b, items) {
+    const m = this.matOf(b), put = {};
+    for (const k of GR.MATS) { const n = Math.min(items[k] || 0, this.matRoom(b), this.bankMat(k)); if (n > 0) { m[k] += n; put[k] = n; } }
+    return put;
+  }
   /** 갈매미 AI: 저장고에 음식을 팔러 가도 될까. 중앙은행이 켜진 섬은 금고 − BUY_KEEP × P로 1개(GRANARY_BUY)라도 살 수 있을 때만(못 사는데 가면 0개 팔고 문 앞에서 또 가기를 되풀이: MON-5 검토 60일 찍지 않음 씨앗 11·13·17에서 stockFood 호출 약 7만 번 중 99.9%가 0개) */
-  granaryCanBuy() { return !this.monOn() || this.bank.vault - this.vaultKeep() >= E.GRANARY_BUY; }
+  granaryCanBuy() { return this.stabBuyOk() && (!this.monOn() || this.bank.vault - this.vaultKeep() >= E.GRANARY_BUY); }
+  /** 물가 안정: 지금 음식 값(저장고가 풀기 전)이 사 모으는 값 이하인가. 끄기면 늘 사 모음. 저장고가 STAB_FLOOR(반)도 안 찼으면 값과 상관없이 겨울 몫부터 모음
+   *  (famesim 무겁게 씨앗 4: 겨울에 값이 비싸 안 사 모으자 저장고가 닷새 0개 → 돈 없는 갈매미 둘이 굶음) */
+  stabBuyOk() { const b = this.stabBand(); return !Number.isFinite(b.buy) || (this.granary || 0) < this.granaryCap() * GR.STAB_FLOOR || (this.foodIdx0 ?? E.FOOD_PRICE) <= b.buy; }
+  /** 지금 계절의 물가 안정 띠 { n 평소 값, buy 사 모으는 값, cap 푸는 값 } (지수, 물가 P를 곱하기 전) */
+  stabBand() { const n = E.FOOD_PRICE + (this.fx.foodPrice || 0); return { n, ...GR.stabBand(this.granaryStab, n, E.FOOD_PRICE) }; }
+  /** 저장고가 풀 때 값(지수, 물가 P 곱하기 전): 보통은 지금 값보다 한 칸 싸게, 강하게는 평소 값 */
+  stabPrice() { return GR.stabPrice(this.granaryStab, this.stabBand().n, this.foodIdx0 ?? E.FOOD_PRICE, E.FOOD_PRICE); }
+  /** 물가 안정 세기 바꾸기(저장고 카드): 0 끄기 · 1 보통 · 2 강하게. 바뀌었으면 true(음식 값을 바로 다시 셈) */
+  setGranaryStab(v) { if (![0, 1, 2].includes(v) || v === this.granaryStab) return false; this.granaryStab = v; this.updatePrices(); this.emit("granaryStab", { v }); return true; }
+  /** 저장고가 지금 음식을 풀고 있나(값이 평소 값보다 비싸고 음식이 STAB_MIN개 이상) */
+  stabSelling() { return !!this.granaryB() && (this.granary || 0) >= GR.STAB_MIN && (this.foodIdx0 ?? 0) > this.stabBand().sell; }
   /** 농부·어부: 먹을 것 FOOD_KEEP+2개를 남기고 나머지를 저장고에 팖(1개 🪙GRANARY_BUY, 중앙은행이 켜진 섬은 금고에서·꺼진 예전 규칙은 새로 찍음) */
   stockFood(u) {
-    let n = Math.min(E.meals(u) - (E.FOOD_KEEP + 2), E.GRANARY_MAX - this.granary); if (this.monOn()) n = Math.min(n, Math.floor(Math.max(0, this.bank.vault - this.vaultKeep()) / E.GRANARY_BUY));   // 중앙은행: 금고 돈으로 삼(금고 − BUY_KEEP × P 만큼)
+    let n = Math.min(E.meals(u) - (E.FOOD_KEEP + 2), this.granaryCap() - this.granary); if (!this.stabBuyOk()) n = 0;   // 물가 안정: 값이 비싼 때는 사 모으지 않음(저장고가 반도 안 찼으면 그래도 모음)
+    if (this.monOn()) n = Math.min(n, Math.floor(Math.max(0, this.bank.vault - this.vaultKeep()) / E.GRANARY_BUY));   // 중앙은행: 금고 돈으로 삼(금고 − BUY_KEEP × P 만큼)
     if (!this.granaryB() || n <= 0) return 0;
     const sold = n;
     for (const k of ["fish", "food"]) { const t = Math.min(u.inv[k], n); u.inv[k] -= t; n -= t; }
@@ -1496,7 +1551,8 @@ export class World {
     for (const k of E.RAW) this.prices[k] = E.marketPrice(k, m ? (m.raw[k] || 0) + (m.goods[k] || 0) : 0, this.rawBase(k), this.procPrice(k));
     const spare = this.units.filter(E.isProducer).reduce((s, u) => s + Math.max(0, E.meals(u) - E.FOOD_KEEP), 0);
     const hungry = this.units.filter(u => (u.full ?? 80) < J.HUNGRY + 10).length / Math.max(1, this.units.length);
-    this.prices.food = E.foodPriceFor(spare, hungry, this.fx.foodPrice);
+    this.prices.food = this.foodIdx0 = E.foodPriceFor(spare, hungry, this.fx.foodPrice);
+    if (this.stabSelling()) this.prices.food = this.stabPrice();                // 🏚 물가 안정: 저장고가 모은 음식을 푸는 값 위로는 안 오름(사 먹는 갈매미가 저장고로 감)
     if (this.monOn()) this.prices.food = MON.scaleP(this.prices.food, this.bank.mon.P);   // 음식 값 × 물가
   }
 
@@ -1735,7 +1791,7 @@ export class World {
     this.stepCustom(Infinity);                                                    // 심은 묘목·빈 광석 바위도 다 자람(밭과 같은 규칙)
     const fishers = this.spots.length ? this.units.filter(u => u.job === "fisher") : [];
     for (let i = 0, n = fishers.length ? awayCasts(hours) : 0; i < n; i++) {
-      const u = fishers[i % fishers.length]; if (rnd() >= J.catchChance(u)) continue;
+      const u = fishers[i % fishers.length]; if (rnd() >= J.catchChance(u) * (S.SEASONS[this.season]?.fish ?? 1)) continue;   // 겨울엔 덜 묾(season.js fish)
       const got = this.landFish(u, rnd); catches.push({ who: u.name, fish: got.fish, item: got.item, size: got.size, donated: got.donated });
       if (got.gifts) { this.noteNews("donate", { u, fish: got.fish }); for (const g of got.gifts) this.noteNews("donateGift", g); }   // 그동안의 기증은 소식지에만
       for (const g of got.medalGifts) this.noteNews("medalGift", g);               // 그동안 받은 금메달 기념 가구도 소식지에(가방에만 조용히 들어가던 것)
@@ -2663,7 +2719,7 @@ export class World {
     this.stepWeather(dt); this.stepSnow(dt); this.stepSky(dt); this.stepSparkles(dt); this.stepStory(dt); this.stepMeet(dt);
     const grow = this.fx.grow;                                                   // 계절·비에 따라 밭이 빨리/늦게 자람 × 촉촉함(마른 밭은 1/4 빠르기까지 느려짐, farming.js)
     for (const p of this.plots) { FM.stepMoisture(p, dt, this.season, this.weather.kind); if (p.stage === "growing" && (p.t -= dt * grow * FM.waterFactor(p.moisture)) <= 0) { p.stage = "ripe"; this.emit("plot", p); } }
-    if ((this.priceClock += dt) >= 5) { this.priceClock = 0; this.updatePrices(); this.tallyJobless(5); this.payDueLoans(); }
+    if ((this.priceClock += dt) >= 5) { this.priceClock = 0; this.matFix(); this.updatePrices(); this.tallyJobless(5); this.payDueLoans(); }
     if ((this.histClock += dt) >= 20) { this.histClock = 0; this.priceHist.push({ t: Math.round(this.time), ...this.prices }); if (this.priceHist.length > 48) this.priceHist.shift(); }
     this.stepWishes(dt); this.stepFestival(dt); this.stepBank(); this.stepLodging();
     this.stepBoats(dt); this.stepGuests(dt);
@@ -2915,13 +2971,13 @@ export class World {
       plots: this.plots.map(({ x, z, stage, t, grow, moisture }) => ({ x, z, stage, t, grow, moisture: Math.round((moisture ?? 1) * 1000) / 1000 })),
       gulls: 1, minClient: "gulls1", nextGullNo: this.nextGullNo, gullsMade: this.gullsMade, formsSeen: [...this.formsSeen], evoDay: this.evoDay,
       evoPending: [...new Set(this.evoPending.concat(this.units.filter(u => u.evoFx && !u.evo).map(u => u.unitId)))],   // 연출 첫 절반(모습이 바뀌기 전)에 저장해도 차례를 잃지 않게
-      units: this.units.map(u => ({ id: u.unitId, name: u.name, form: EV.formOf(u), disp: u.disp || null, growth: Object.fromEntries(Object.entries(u.growth || {}).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])), ...(u.growthP && Object.values(u.growthP).some(v => v > 0) ? { gp: Object.fromEntries(Object.entries(u.growthP).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])) } : {}), born: u.bornDay ?? 0, evo: u.evo || null, job: u.job, rarity: u.rarity, tribe: u.tribe, ...(u.title ? { title: u.title } : {}), ...(u.guess ? { guess: u.guess } : {}), ...(u.guessHit ? { guessHit: 1 } : {}), ...(u.came ? { came: u.came } : {}), x: Math.round(u.x * 100) / 100, z: Math.round(u.z * 100) / 100, coins: u.coins || 0, saved: u.saved || 0, inv: u.inv, home: u.home || null, raw: u.raw, goods: u.goods, friends: friendsToIds(u, this.units), bond: u.bond || 0, bondGifts: u.bondGifts || 0, petDay: u.petDay || 0, petN: u.petN || 0, ...(u.petAt ? { petAt: u.petAt } : {}), ...(u.careAt > 0 ? { careAt: u.careAt } : {}), ...(u.fadeN > 0 ? { fadeN: u.fadeN } : {}), ...(u.taste && Object.keys(u.taste).length ? { taste: u.taste } : {}), lodgeNight: u.lodgeNight || null, cheer: Math.round(u.cheer || 0), stash: u.stash || {}, loan: u.loan || null, wageOwed: u.wageOwed || 0, loanRefused: !!u.loanRefused, bodyT: Math.round((u.bodyT ?? CLIM.BODY_NORMAL) * 10) / 10, feltCold: u.feltCold || 0, clothes: u.clothes || [], wear: u.wear || CLO.emptyWear(), sick: u.sick ? { kind: u.sick.kind, left: Math.round(u.sick.left), med: !!u.sick.med } : null, immune: Math.round(u.immune || 0), wet: Math.round((u.wet || 0) * 100) / 100 })), healthStats: this.healthStats, keep: this.keep, bank: this.bank, wild: !!this.wild, weather: this.weather, wishDone: this.wishDone, rank: this.rank, fame: FA.fameToSave(this.fame), guests: this.guests.map(GU.guestToSave), granary: this.granary, granaryLog: { ...this.granaryLog }, wishes: this.wishes, priceHist: this.priceHist, time: this.time, snow: this.snow, newsLog: this.newsLog, newsSeason: this.newsSeason, savedAt, donated: this.donated, fishRecord: this.fishRecord, donateGifts: this.donateGifts, medalGifts: this.medalGifts,
+      units: this.units.map(u => ({ id: u.unitId, name: u.name, form: EV.formOf(u), disp: u.disp || null, growth: Object.fromEntries(Object.entries(u.growth || {}).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])), ...(u.growthP && Object.values(u.growthP).some(v => v > 0) ? { gp: Object.fromEntries(Object.entries(u.growthP).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])) } : {}), born: u.bornDay ?? 0, evo: u.evo || null, job: u.job, rarity: u.rarity, tribe: u.tribe, ...(u.title ? { title: u.title } : {}), ...(u.guess ? { guess: u.guess } : {}), ...(u.guessHit ? { guessHit: 1 } : {}), ...(u.came ? { came: u.came } : {}), x: Math.round(u.x * 100) / 100, z: Math.round(u.z * 100) / 100, coins: u.coins || 0, saved: u.saved || 0, inv: u.inv, home: u.home || null, raw: u.raw, goods: u.goods, friends: friendsToIds(u, this.units), bond: u.bond || 0, bondGifts: u.bondGifts || 0, petDay: u.petDay || 0, petN: u.petN || 0, ...(u.petAt ? { petAt: u.petAt } : {}), ...(u.careAt > 0 ? { careAt: u.careAt } : {}), ...(u.fadeN > 0 ? { fadeN: u.fadeN } : {}), ...(u.taste && Object.keys(u.taste).length ? { taste: u.taste } : {}), lodgeNight: u.lodgeNight || null, cheer: Math.round(u.cheer || 0), stash: u.stash || {}, loan: u.loan || null, wageOwed: u.wageOwed || 0, loanRefused: !!u.loanRefused, bodyT: Math.round((u.bodyT ?? CLIM.BODY_NORMAL) * 10) / 10, feltCold: u.feltCold || 0, clothes: u.clothes || [], wear: u.wear || CLO.emptyWear(), sick: u.sick ? { kind: u.sick.kind, left: Math.round(u.sick.left), med: !!u.sick.med } : null, immune: Math.round(u.immune || 0), wet: Math.round((u.wet || 0) * 100) / 100 })), healthStats: this.healthStats, keep: this.keep, bank: this.bank, wild: !!this.wild, weather: this.weather, wishDone: this.wishDone, rank: this.rank, fame: FA.fameToSave(this.fame), guests: this.guests.map(GU.guestToSave), granary: this.granary, granaryLog: { ...this.granaryLog }, granaryStab: this.granaryStab, wishes: this.wishes, priceHist: this.priceHist, time: this.time, snow: this.snow, newsLog: this.newsLog, newsSeason: this.newsSeason, savedAt, donated: this.donated, fishRecord: this.fishRecord, donateGifts: this.donateGifts, medalGifts: this.medalGifts,
       nightLight: NL.loveToSave(this.units),                                       // 🌙 갈매미마다 불빛 배움(nightLight.js, 0은 안 적음)
       skySeen: this.skySeen, firstSnowYear: this.firstSnowYear, beachSeen: this.beachSeen,
       festival: this.festival, festivals: this.festivals,
       daily: this.daily, stamps: this.stamps, stampBought: this.stampBought, greetDay: this.greetDay,
       sparkles: this.sparkles.filter(s => !s.story).map(({ k, x, z, t, rare }) => rare ? { k, x, z, t, r: 1 } : { k, x, z, t }), sparkClock: this.sparkClock, sparkNext: this.sparkNext, waveClock: this.waveClock, story: ST.storyToSave(this.story),
-      buildings: [...this.buildings.values()].map(b => ({ id: b.id, defId: b.defId, x: b.x, z: b.z, rot: b.rot, hits: b.hits, interior: b.interior, owner: b.owner || null, ...(b.mates?.length ? { mates: b.mates } : {}), fee: b.fee || 0, ...(b.feeHeld ? { feeHeld: 1 } : {}), ...(b.feeTo ? { feeTo: b.feeTo } : {}), order: b.order ? { by: b.order.by, left: b.order.left } : null, ...(b.doctor ? { doctor: b.doctor } : {}), ...(b.upFrom ? { up: b.upFrom } : {}), ...(b.small ? { small: 1 } : {}) })), fount: FSZ.FOUNT_SAVE };   // fount: 3×3 분수를 아는 저장(없으면 예전 2×2 → 불러올 때 넓혀 봄)
+      buildings: [...this.buildings.values()].map(b => ({ id: b.id, defId: b.defId, x: b.x, z: b.z, rot: b.rot, hits: b.hits, interior: b.interior, owner: b.owner || null, ...(b.mates?.length ? { mates: b.mates } : {}), fee: b.fee || 0, ...(b.feeHeld ? { feeHeld: 1 } : {}), ...(b.feeTo ? { feeTo: b.feeTo } : {}), order: b.order ? { by: b.order.by, left: b.order.left } : null, ...(b.doctor ? { doctor: b.doctor } : {}), ...(b.upFrom ? { up: b.upFrom } : {}), ...(b.small ? { small: 1 } : {}), ...(GR.matSum(b.mat) > 0 ? { mat: { ...b.mat } } : {}) })), fount: FSZ.FOUNT_SAVE };   // fount: 3×3 분수를 아는 저장(없으면 예전 2×2 → 불러올 때 넓혀 봄)
   }
   /** 저장의 격자: version 3 = 바뀐 칸만(ChunkGrid) · 넓은 섬 예전 저장(192칸 격자 전체) = 그 격자를 시작 섬 기준으로 옮김 · 옛 작은 섬 = Grid 그대로 */
   static gridFromSave(j) {
@@ -2938,7 +2994,7 @@ export class World {
     Object.assign(w.treasures, j.treasures || {}); Object.assign(w.collection, j.collection || {}); Object.assign(w.items, j.items || {});
     const oldFount = j.fount !== FSZ.FOUNT_SAVE, grow = [];                       // 예전 저장의 분수는 2×2(fountainSize.js) — 다 불러온 뒤 넓혀 봄
     for (const s of j.buildings) { const small = !!BUILDINGS[s.defId]?.fountainFx && (oldFount || !!s.small), r = w.placeBuilding(s.defId, s.x, s.z, s.rot, s.id, s.hits ?? 1e9, { small }); if (r.ok) { if (small && oldFount) grow.push(r.building); r.building.interior = s.interior; r.building.hits = Math.min(r.building.hits, r.building.need); r.building.owner = s.owner || null; r.building.mates = HM.matesFromSave(s.mates); r.building.fee = Math.max(0, +s.fee || 0); r.building.feeHeld = !!s.feeHeld && r.building.fee > 0; r.building.feeTo = typeof s.feeTo === "string" ? s.feeTo : null; r.building.order = s.order && s.order.by != null ? { by: s.order.by, left: Math.max(0, Math.floor(+s.order.left || 0)) } : null; r.building.doctor = BUILDINGS[s.defId]?.clinic && typeof s.doctor === "string" ? s.doctor : null;
-      r.building.upFrom = !w.isDone(r.building) && BUILDINGS[s.defId]?.upgradeFrom === s.up ? s.up : null; } }   // 업그레이드 공사 중(예전 저장엔 없음 → 보통 공사)
+      r.building.upFrom = !w.isDone(r.building) && BUILDINGS[s.defId]?.upgradeFrom === s.up ? s.up : null; if (s.mat) r.building.mat = GR.matFromSave(s.mat); } }   // 업그레이드 공사 중(예전 저장엔 없음 → 보통 공사)
     w.wild = !!j.wild; if (w.wild) { w.hungerScale = 0.48; w.seedFood = 20; }
     w.decor = CU.decorFromSave(j.decor, (x, z, k) => !w.landProblem(x, z, k));      // 덤불·꽃 겹(예전 저장엔 없음 → 빈 겹). 건물을 다시 놓은 뒤에(그사이 못 쓰게 된 칸은 버림)
     const saved = (j.units || null)?.map(u => typeof u === "string" ? { name: u } : u), gulls = !!j.gulls;
@@ -2972,6 +3028,7 @@ export class World {
     if (SPARKLE_WHERE.includes(j.sparkNext)) w.sparkNext = j.sparkNext;
     w.storyRestoreSparks();                                                       // 🗝️ 줍지 않은 이야기 반짝이를 다시 놓음(그사이 막힌 칸이면 옆 칸)
     if (!j.ownership) { w.migrateOwnership(); if (!w.ownershipPending && w.aquariumB()) w.donateStashes(); }   // 소지품 개편 전 저장: 한 번만(다시 저장하면 ownership 표시가 붙음). 수족관이 있으면 옮겨 받은 물고기를 바로 기증
+    w.matFix();                                                                   // 저장고 재료 몫이 마을 재료보다 많으면 맞춤(예전 저장엔 없음 → 모두 은행 창고)
     w.nextId = j.nextId; return w;
   }
 }
