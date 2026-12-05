@@ -786,6 +786,7 @@ hud.onToon = to => applyStyle(STYLES.some(x => x[0] === to) ? to : STYLES[(STYLE
 hud.savedLabel = () => lastSaved ? `마지막 저장 ${new Date(lastSaved).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}` : "아직 저장 안 함";
 hud.timeLabel = () => daylight.label(); hud.today = () => daylight.now();
 hud.weatherLabel = () => `${SEASONS[world.season]?.icon ?? ""} ${SEASONS[world.season]?.name ?? ""} · ${WEATHER[world.weather.kind].icon} ${WEATHER[world.weather.kind].name}${world.sky ? ` · ${SKY_EVENTS[world.sky.kind].icon} ${SKY_EVENTS[world.sky.kind].name}` : ""}`;
+hud.weatherNow = () => ({ icon: WEATHER[world.weather.kind].icon, name: WEATHER[world.weather.kind].name });   // 🧭 위 네비 ☀️ 칸 작은 줄(개편 R3)
 hud.onWeatherInfo = () => hud.status(`${hud.weatherLabel()} · ${[SEASON_NOTE[world.season], WEATHER_NOTE[world.weather.kind]].filter(Boolean).join(" · ")} · ${tempNote(world.air, indoorTemp(world.air), world.units)}`);
 const SEASON_PICKS = [null, "spring", "summer", "autumn", "winter"];
 const seasonText = () => seasonPick ? SEASONS[seasonPick].name : `${SEASONS[seasonOf(daylight.now())].name}, 실제 날짜대로`;

@@ -75,7 +75,7 @@ test("소원: 머리(오늘의 부탁 n/N · 도장 · 소원 수), 다 들어�
   w.daily.stamped = true; w.daily.reqs.forEach(r => { r.have = r.need; });
   h = dailyHead(w); assert.match(h, /data-tone="ok"/); assert.match(h, /✅ 다 들어줬어요/);
   const l = wishListHtml(w);
-  assert.match(l, /이룬 소원 0개/); assert.match(l, /지금은 바라는 게 없어요/); assert.deepEqual(details(l).map(d => d[0]), ["wish.hint"]);
+  assert.match(l, /이룬 소원 0개/); assert.match(l, /지금은 바라는 게 없어요/); assert.deepEqual(details(l).map(d => d[0]), ["wish.list"], "개편 R3: 소원은 메시지로 오고 할 일 앱엔 접어 둔 모두 보기 한 줄");
 });
 
 test("도감 머리(꾸미기, 관계도, 소식지 화면은 개편 R1에서 배낭, 연락처, 메시지로 옮김 → tests/homeapps.test.js)", () => {

@@ -71,13 +71,6 @@
   #chips { position: fixed; top: var(--safe-t); right: var(--safe-r); z-index: var(--z-hud); max-width: min(calc(1040*var(--u)), 78vw);   /* 태블릿·PC: 금고·마을 돈 칸이 늘어 한 줄에 들어가게(예전 720px · 62vw) */
     display: flex; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--gap); }
   #chips { pointer-events: none; } #chips > * { pointer-events: auto; }   /* 칩 사이·줄바꿈(.brk)으로 생긴 빈 칸은 섬 화면으로 통과(가로 폰에서 꿈방울·땅 탭이 빈 칩 영역에 막히던 것) */
-  #chips .brk { flex: 0 0 100%; height: 0; }   /* 둘째 줄: 소원(트래커)·배고픔 알림 */
-  #chips > span, #chips > button { min-height: var(--hit-sm); min-width: var(--hit-sm); box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; }
-  #chips > span { background: var(--c-hud); border-radius: var(--r-md); padding: calc(5*var(--u)) var(--s-2); font-size: var(--fs-body); box-shadow: var(--e-1); font-variant-numeric: tabular-nums; }
-  #alert { background: var(--c-danger-soft); color: var(--c-danger-ink); font-weight: 600; }
-  #goalLine { background: var(--c-warm); color: var(--c-warm-ink); font-weight: 600; } #chipRank { font-weight: 600; letter-spacing: -0.05em; }
-  /* 터치: 칩은 보이는 높이 32px 그대로, 투명 테두리로 누르는 칸만 44px(줄 사이가 12px 비어 보여서 옆 칩을 잘못 누르지 않음) */
-  @media (any-pointer: coarse) { #chips > span, #chips > button { border: calc(6*var(--u)) solid transparent; background-clip: padding-box; box-shadow: inset 0 0 0 1px rgba(40,30,10,.10); } }
   .stamps { display: flex; flex-wrap: wrap; gap: var(--gap); margin: calc(4*var(--u)) 0 calc(8*var(--u)); }   /* 계절 축제 도장 */
   .stamp { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: calc(66*var(--u)); height: calc(66*var(--u)); border: calc(2*var(--u)) dashed var(--c-danger); border-radius: 50%; font-size: var(--fs-icon); line-height: 1.1; background: var(--c-stamp); transform: rotate(-6deg); }
   .stamp small { font-size: var(--fs-cap); color: var(--c-danger); font-weight: 700; letter-spacing: calc(-.3*var(--u)); }
@@ -404,7 +397,6 @@
   :where(html[data-form="portrait"]) button { font-size: var(--fs-sm); padding: calc(6*var(--u)) calc(8*var(--u)); }
   :where(html[data-form="portrait"]) #confirm { bottom: var(--row-b); }   /* 아래 도구 막대 바로 위(--dock-b) */
   :where(html[data-form="portrait"]) #chips { left: var(--safe-l); max-width: none; gap: 0 var(--s-1); }
-  :where(html[data-form="portrait"]) :is(#chips > span, #chips > button) { font-size: var(--fs-cap); padding: calc(3*var(--u)) calc(7*var(--u)); border-radius: var(--r-md); }
   :where(html[data-form="portrait"]) #msg { font-size: var(--fs-sm); padding: calc(6*var(--u)) calc(10*var(--u)); }
   :where(html[data-form="portrait"]) :is(#info, #bondBar) { width: calc(100% - var(--safe-l) - var(--safe-r)); }   /* 🔨·📱 줄 위라 폭을 다 씀 */ :where(html[data-form="portrait"]) #info { padding: calc(6*var(--u)) calc(9*var(--u)); }
   :where(html[data-form="portrait"]) #phoneBtn { width: var(--hit); height: var(--hit); font-size: var(--fs-icon); border-radius: var(--r-md); }
@@ -423,7 +415,6 @@
   /* 가로 폰(높이가 낮음): 도구는 위 왼쪽 그대로, 칩은 위 오른쪽에 줄바꿈 묶음(아이콘 위주), 미니맵은 작게, 누르는 칸은 44px */
   html[data-form="landscape"] { --hit: var(--hit-sm); }   /* :root 토큰보다 앞서게 */
   :where(html[data-form="landscape"]) #chips { align-content: flex-start; max-width: var(--chips-l); gap: 0 var(--s-1); }
-  :where(html[data-form="landscape"]) :is(#chips > span, #chips > button) { font-size: var(--fs-cap); padding: calc(3*var(--u)) calc(7*var(--u)); border-radius: var(--r-md); }
   :where(html[data-form="landscape"]) #minimap canvas { width: calc(104*var(--u)); height: calc(104*var(--u)); }
   :where(html[data-form="landscape"]) #crossGo { bottom: var(--row-b); }
   /* 가로 폰: 따라가기 카드는 조금 넓고 낮게(넘치면 카드 안에서 밀기), 선물·쓰다듬기는 카드 위가 아니라 옆에 — 위쪽 도구 막대와 겹치지 않게 */
@@ -496,7 +487,7 @@
   :where(html[data-form="landscape"]) .sheet .head { margin-bottom: var(--s-1); }
   /* 갈매폰 홈(격자·독·배지)은 아래 「갈매폰 2」 묶음으로 옮김 */
   /* 🔧 자세히 보기(관리자)를 끈 쉬운 보기: 마을 돈 칩 · 갈매폰 맨 위 숫자 줄 · 따라가기 카드 막대 숫자는 숨김(막대·얼굴로 충분) */
-  html:not([data-adv="on"]) #chipTown, html:not([data-adv="on"]) #chipVault .vt, html:not([data-adv="on"]) #pageHome #stats { display: none !important; }
+  html:not([data-adv="on"]) #pageHome #stats { display: none !important; }
   .bk-print[data-need] { outline: calc(2*var(--u)) solid var(--c-accent); }
   #phoneBtn .badge-count { position: absolute; top: calc(-6*var(--u)); right: calc(-6*var(--u)); min-width: calc(22*var(--u)); height: calc(22*var(--u)); padding: 0 calc(6*var(--u)); box-sizing: border-box; border-radius: var(--r-pill); background: var(--c-danger); color: #fff;
     font: 700 var(--fs-cap)/calc(22*var(--u)) system-ui, var(--ff-emoji), sans-serif; box-shadow: 0 0 0 calc(2*var(--u)) #fff; pointer-events: none; }
@@ -526,7 +517,7 @@
   @media (prefers-reduced-motion: reduce) { .edbox.flash { animation: none; } }
   #stat > #chipTime.fast { color: var(--c-accent-press); font-weight: 700; }   /* ⏩ 배속 중: 시간 칩 글자를 굵게 */
   #stat > #chipTime[data-speed] { position: relative; overflow: visible; }   /* 휴대폰: 칩 폭은 그대로, 오른쪽 위에 ⏩×3 딱지(320 폭에서 둘째 줄로 밀리지 않게 · 글씨는 12px 아래로 안 내려감) */
-  #stat > #chipTime[data-speed]::before { content: "⏩" attr(data-speed); position: absolute; top: min(-8px, calc(-8*var(--u))); right: calc(-2*var(--u)); z-index: 1; padding: 0 calc(4*var(--u)); border-radius: var(--r-pill); background: var(--c-accent-strong); color: var(--c-on-accent); font-size: max(12px, calc(10*var(--u))); font-weight: 800; line-height: 1.5; box-shadow: var(--e-1); pointer-events: none; }
+  #stat > #chipTime[data-speed]::before { content: "⏩" attr(data-speed); position: absolute; top: min(-8px, calc(-8*var(--u))); right: calc(-2*var(--u)); z-index: 1; padding: 0 calc(4*var(--u)); border-radius: var(--r-pill); background: var(--c-accent-strong); color: var(--c-on-accent); font-size: max(13px, calc(10*var(--u))); font-weight: 800; line-height: 1.5; box-shadow: var(--e-1); pointer-events: none; }
   .dev { margin-top: var(--s-4); border: 1px dashed var(--c-line-strong); border-radius: var(--r-md); padding: var(--s-1) calc(10*var(--u)) var(--s-2); }
   .dev summary { cursor: pointer; min-height: var(--hit-sm); display: flex; align-items: center; gap: var(--s-2); font-weight: 700; font-size: var(--fs-sm); } .dev summary .dim { font-weight: 400; font-size: var(--fs-cap); }
   .dev > button { width: 100%; margin-top: var(--s-2); text-align: left; } #devStats { margin-top: var(--s-2); font-size: var(--fs-cap); }
@@ -541,7 +532,6 @@
   html[data-form="portrait"] { --mm-w: calc(128*var(--u)); } html[data-form="landscape"] { --mm-w: calc(112*var(--u)); }
   html body[data-mode="browse"] #top, body[data-mode="edit"] #editBtn { display: none; }   /* html을 붙여 화면 모양별 #top { display } 규칙(세로 폰의 flex)보다 세게: 평소 화면에 건설 판이 비쳐 보이던 것 */
   :where(html[data-form="portrait"], html[data-form="landscape"]) body[data-mode="edit"] #phoneBtn { display: none; }   /* 휴대폰: 건설 중엔 📱 숨김(✓ 완료로 돌아오면 다시) */
-  body[data-mode="edit"] :is(#stat > :not(#chipVault), #goalLine) { display: none; }   /* 건설 중엔 상태 묶음을 내 금고만(설계비·품삯이 여기서 나감) */
   /* 🔨 건설(평소의 건설 입구): 아래 왼쪽 엄지 자리 */
   #editBtn { position: fixed; left: var(--safe-l); bottom: var(--row-b); z-index: var(--z-context); height: var(--corner-h); padding: 0 calc(16*var(--u)); font-size: var(--fs-body); font-weight: 700;
     border-radius: var(--r-lg); background: var(--c-surface); box-shadow: var(--e-2), inset 0 0 0 calc(2*var(--u)) var(--c-accent); }
@@ -550,16 +540,6 @@
   /* ✓ 완료: 건설 모드의 맨 앞(초록 = 끝내고 돌아가기) */
   #tools .tbtn.done { background: var(--c-good-strong); color: #fff; font-weight: 700; }
   /* 상태 묶음: 칸 여럿을 한 알약으로(누르는 칸에만 › ). 터치는 보이는 높이 32px · 누르는 칸 44px */
-  #stat { position: relative; display: inline-flex; flex-wrap: wrap; align-items: stretch; max-width: 100%; --stat-bw: 0px; }
-  #stat::before { content: ""; position: absolute; inset: var(--stat-bw) 0; z-index: -1; background: var(--c-hud); border-radius: var(--r-md); box-shadow: var(--e-1); }
-  #stat > * { display: inline-flex; align-items: center; justify-content: center; min-height: var(--hit-sm); min-width: 0; padding: 0 var(--s-2); box-sizing: border-box; border-radius: var(--r-md);
-    background: none; box-shadow: none; font-size: var(--fs-body); white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--c-ink); }
-  #stat > * + * { background: linear-gradient(var(--c-line-strong), var(--c-line-strong)) 0 50% / 1px 50% no-repeat; }   /* 칸 사이 가는 금 */
-  #stat > button::after { content: "›"; margin-left: calc(3*var(--u)); color: var(--c-ink-2); font-weight: 700; }
-  @media (hover: hover) { #stat > button:hover:not(:disabled) { filter: none; background-color: rgba(40,30,10,.06); } }
-  @media (any-pointer: coarse) { #stat { --stat-bw: calc(6*var(--u)); } }
-  :where(html[data-form="portrait"], html[data-form="landscape"]) #stat > * { font-size: var(--fs-cap); padding: 0 calc(4*var(--u)); }   /* 칸 사이를 조금 좁힘: 금고 칸이 늘어도 390폭에서 🗺️·☰까지 한 줄 */
-  :where(html[data-form="portrait"], html[data-form="landscape"]) #stat > button::after { margin-left: 1px; }
   /* 알림(토스트): 위쪽 가운데, 칩 묶음·미니맵·도구 막대를 피한 자리. 누르면 뒤의 화면이 그대로 받음. 갈매폰 시트 바로 아래 층(열린 시트의 머리·뒤로 단추를 가리지 않게) */
   /* 알림 미루기(ui/overlayGate.js): 읽는 카드·판이 오래 열려 있으면 기다리는 알림 수만 작게. 누를 수 없음(카드를 가리지 않는 자리 — hud.placeGateBadge) */
   #gateBadge { position: fixed; z-index: calc(var(--z-sheet) - 1); pointer-events: none; padding: calc(3*var(--u)) calc(9*var(--u)); border-radius: 999px; background: var(--c-surface); color: var(--c-ink); font-size: var(--fs-sm); font-weight: 700; line-height: 1.3; box-shadow: var(--e-1); white-space: nowrap; animation: gateIn 240ms ease-out; }
@@ -610,8 +590,8 @@
   #ebar .abtn .kbd { font-size: var(--fs-cap); }
   #ebar .eaux .vsep { width: 1px; align-self: stretch; margin: calc(6*var(--u)) calc(2*var(--u)); background: var(--c-line-strong); }
   /* ▦ 격자: 보조 줄(#gridBtn)에. 세로 폰만 위 칩 줄(#gridChip, 지도 옆) — 보조 줄 44px 칸 일곱 개가 320px 폭에 안 들어가서 */
-  #chips > #gridChip { display: none; } html[data-form="portrait"] body[data-mode="edit"] #chips > #gridChip:not([hidden]) { display: inline-flex; } html[data-form="portrait"] #ebar #gridBtn { display: none; }
-  #chips > #gridChip { background: var(--c-hud); font-size: var(--fs-body); } #chips > #gridChip.on { background: var(--c-accent-soft); background-clip: padding-box; box-shadow: inset 0 0 0 calc(2*var(--u)) var(--c-accent-strong); }
+  #topNav #gridChip { display: none; } html[data-form="portrait"] body[data-mode="edit"] #topNav #gridChip:not([hidden]) { display: inline-flex; } html[data-form="portrait"] #ebar #gridBtn { display: none; }
+  #topNav #gridChip { background: var(--c-hud); font-size: var(--fs-body); } #topNav #gridChip.on { background: var(--c-accent-soft); background-clip: padding-box; box-shadow: inset 0 0 0 calc(2*var(--u)) var(--c-accent-strong); }
   /* 트레이: 묶음(.tgrp = 작은 이름 + 버튼들). 칠하기·높이는 [주 옵션 | 붓 크기 | 모양] 순서 */
   #sub { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); align-items: flex-end; }
   #sub .tgrp { display: flex; flex-direction: column; gap: calc(2*var(--u)); flex: none; } #sub .tgrp .lab { align-self: flex-start; padding: 0 calc(2*var(--u)); font-size: var(--fs-cap); line-height: calc(14*var(--u)); }
@@ -729,7 +709,7 @@
     --safe-t: max(var(--s-3), env(safe-area-inset-top, 0px)); --safe-r: calc(max(var(--s-3), env(safe-area-inset-right, 0px)) + var(--hud-inset-x));
     --safe-b: max(var(--s-3), env(safe-area-inset-bottom, 0px)); --safe-l: calc(max(var(--s-3), env(safe-area-inset-left, 0px)) + var(--hud-inset-x));
     --safe-sheet: max(var(--s-4), env(safe-area-inset-top, 0px)) max(var(--s-4), env(safe-area-inset-right, 0px)) max(var(--s-4), env(safe-area-inset-bottom, 0px)) max(var(--s-4), env(safe-area-inset-left, 0px));
-    --chips-l: calc(480*var(--u));   /* 가로 폰의 칩 묶음 최대 폭(평소엔 상태 묶음 + 🗺️ + ☰가 한 줄, 건설 중엔 돈만 남아 좁아짐 → 도구 막대 자리). 480: 터치 글자 13px + 🔧 자세히 보기 숫자에서 ☰가 둘째 줄로 밀려 칩 묶음이 한 줄 높아지고 가로 폰 카드가 그만큼 낮아지던 것(예전 440) */
+    --chips-l: calc(560*var(--u));   /* 가로 폰의 칩 묶음 최대 폭(평소엔 상태 묶음 + 🗺️ + ☰가 한 줄, 건설 중엔 돈만 남아 좁아짐 → 도구 막대 자리). 480: 터치 글자 13px + 🔧 자세히 보기 숫자에서 ☰가 둘째 줄로 밀려 칩 묶음이 한 줄 높아지고 가로 폰 카드가 그만큼 낮아지던 것(예전 440) */
     /* 그림자 3단계 */
     --e-1: 0 1px calc(3*var(--u)) rgba(40,30,10,.16); --e-2: 0 calc(3*var(--u)) calc(10*var(--u)) rgba(40,30,10,.20); --e-3: 0 calc(10*var(--u)) calc(30*var(--u)) rgba(40,30,10,.26);
     /* 층(아래 → 위). 월드 라벨 < 방 터치 < 방 말풍선 < HUD(칩·카드·미니맵) < 십자선 < 방 판 < 문맥 버튼(📱·당기기·칠하기·집 카드) < 확인 막대 < 시트(도감, 폰은 +1) < 편지 모달 < 알림 < 툴팁 < 로딩 */
@@ -767,7 +747,6 @@
   html[data-form="portrait"] #ebar .abtn { min-width: min(var(--hit-sm), 44px); }   /* 세로 폰 130%: ✋ ↶ ↷ 🎯 + 화면 돌리기 두 칸, 여섯 칸이 줄보다 넓어 ✋가 왼쪽으로 잘리던 것 → 폭은 44px 그대로 두고 높이만 커짐 */
   #tugBtn { min-height: max(calc(56*var(--u)), var(--hit)); }   /* 작게(75%) 해도 당기기는 44px 밑으로 안 줄어듦 */
   /* 작게 하면 누르는 칸(날씨·돈·등급)이 좁아지지 않게: 75%에서 폭 44px, 100%부터는 예전 그대로 30px(100%에선 줄에 남는 자리가 없어 넓히면 칩이 한 줄 더 생김) */
-  @media (any-pointer: coarse) { #stat > button { min-width: clamp(30px, calc(44px - (var(--ui-scale) - 0.75) * 56px), 44px); } }
   button.sw2 { white-space: normal; text-align: left; }   /* 크게(130%) 한 좁은 화면에서 긴 이름은 두 줄로 */
   /* 선물 고르기 판: 위쪽 칩·알림(·세로 폰은 미니맵) 자리까지 올라가지 않게 높이를 막고 안에서 밀어 봄. 세로 폰은 고르는 동안 미니맵을 잠깐 접어 둠 */
   #giftPick { max-height: min(34dvh, max(calc(96*var(--u)), calc(100dvh - var(--safe-t) - var(--chips-h) - var(--info-b) - var(--info-h) - calc(64*var(--u)) - calc(40*var(--u))))); }   /* 🎁·♥ 버튼은 이제 카드 안(행동 줄)이라 그 줄 높이는 빼지 않음. 낮은 세로 폰(320×568 + 펼친 카드)에서도 안내 글 + 선물 한 줄은 보이게 96px은 남김(예전엔 16px로 눌림) */
@@ -835,14 +814,9 @@
   #tools .tbtn { max-width: 100%; overflow: hidden; } #tools .tbtn :is(.tl, .ts) { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   :where(html[data-form="portrait"], html[data-form="landscape"]) #tools .tbtn .ts { align-self: stretch; text-align: center; }
   #chips { --cb: 0px; } @media (any-pointer: coarse) { #chips { --cb: calc(6*var(--u)); } }
-  #stat > * { display: block; max-width: calc(280*var(--u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: var(--hit-sm); text-align: center; }
-  #chips > :is(#goalLine, #alert) { display: block; max-width: min(calc(260*var(--u)), calc(100vw - var(--safe-l) - var(--safe-r))); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    padding-top: 0; padding-bottom: 0; line-height: calc(var(--hit-sm) - 2 * var(--cb)); }
-  #chips > #goalLine { max-width: min(calc(320*var(--u)), calc(100vw - var(--safe-l) - var(--safe-r))); }   /* 목표 줄 「🌱 변신을 기다리는 중  ★2까지 1개 남음 ›」이 잘리지 않게 */
   #info .imeta > :is(b, .jobtag) { max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #info .hearts { white-space: nowrap; }
   :where(html[data-form="landscape"]) #info .iacts button { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }   /* 말줄임은 행동 줄을 한 줄로 묶는 가로 폰에서만(세로·PC는 다음 줄로) */
   :where(html[data-form="landscape"]) #coach { max-width: min(calc(440*var(--u)), calc(100vw - var(--safe-l) - var(--safe-r) - var(--edit-w))); }
-  :where(html[data-form="landscape"]) #stat { flex-wrap: nowrap; } :where(html[data-form="landscape"]) #stat > * { flex: 0 1 auto; min-width: 0; }   /* 가로 폰은 높이가 귀해서 상태 묶음은 한 줄(넘치면 말줄임) */
   :where(html[data-form="landscape"]) #tools .tbtn { max-width: calc(58*var(--u)); }   /* 왼쪽 레일 폭이 글자 길이로 늘지 않게(건물 열·카드 자리는 --edit-w 그대로) */
   html[data-form="wide"] #tools .tbtn .tl, html[data-form="medium"] #tools .tbtn .ts { display: inline-block; vertical-align: bottom; max-width: calc(100% - 1.7em); }
   html[data-form="wide"][data-input="touch"] #tools .tbtn .tl { max-width: none; }   /* 큰 터치 화면(1280×800): 아이콘이 커서 「100% − 1.7em」 칸이 모자라 「바닥 칠…」「완.」으로 잘리던 것 — 탭은 제 이름 폭(판이 그만큼 넓어짐, 모자란 폭은 보조 줄이 양보) */
@@ -932,21 +906,6 @@
   .mon-help { margin: 0; padding-left: 1.1em; } .mon-help li { margin: calc(3*var(--u)) 0; }
   #chipVault.gained .vv { color: var(--c-ok-ink); }
   /* 위쪽 상태 줄: 🏦 내 금고(가장 굵게·테두리, 상태 색) · 🪙 마을 돈(작게) · 🌡️ 기온(날씨 칸 안). 휴대폰은 금고 아래에 마을 돈을 작게 겹쳐 칸 하나로 */
-  #stat > #chipVault { position: relative; z-index: 0; display: inline-flex; align-items: center; line-height: 1.1; font-weight: 800; color: var(--c-ok-ink); }
-  #chipVault::before { content: ""; position: absolute; z-index: -1; inset: var(--stat-bw) calc(2*var(--u)); border-radius: var(--r-sm); background: var(--c-ok-bg); box-shadow: inset 0 0 0 calc(2*var(--u)) var(--c-ok-ink); }
-  #chipVault[data-tone="low"] { color: var(--c-low-ink); } #chipVault[data-tone="low"]::before { background: var(--c-low-bg); box-shadow: inset 0 0 0 calc(2*var(--u)) var(--c-low-ink); }
-  #chipVault[data-tone="empty"] { color: var(--c-empty-ink); } #chipVault[data-tone="empty"]::before { background: var(--c-empty-bg); box-shadow: inset 0 0 0 calc(2*var(--u)) var(--c-danger); }
-  #chipVault:not([data-tone])::before { background: none; box-shadow: none; } #chipVault:not([data-tone]) { color: var(--c-ink); font-weight: 600; }   /* 예전 섬(🪙 창고 동전): 강조 없음 */
-  #chipVault .vs { display: inline-flex; flex-direction: column; align-items: center; min-width: 0; }
-  #chipVault .vv { font-size: calc(16*var(--u)); }
-  #chipVault .vt { display: none; font-size: var(--fs-cap); font-weight: 400; color: var(--c-ink-2); }
-  #stat > #chipTown { font-size: var(--fs-sm); color: var(--c-ink-2); }
-  :where(html[data-form="portrait"], html[data-form="landscape"]) #stat > #chipTown { display: none; }
-  :where(html[data-form="portrait"], html[data-form="landscape"]) #chipVault .vv { font-size: var(--fs-body); }
-  html[data-form="portrait"][data-chipfit] #stat > * { font-size: calc(12*var(--u)); } html[data-form="portrait"][data-chipfit] #chipVault .vv { font-size: calc(14*var(--u)); }   /* 위쪽 칩이 한 줄에 안 들어가는 좁은 세로 폰(hud.js setForm data-chipfit: 320폭, 크기를 키운 360·390폭): 칩 글자는 터치 토큰 전 크기로(320폭 100%만 12px, 나머지는 12×1.13 = 13.5px 이상) */
-  :where(html[data-form="portrait"], html[data-form="landscape"]) #chipVault .vt { display: block; }
-  body[data-mode="edit"] #chipVault .vt { display: none; }
-  #chipWeather .wt:not(:empty) { margin-left: .25em; } #chipWeather .wt[data-tone="cold"] { color: var(--c-cold); font-weight: 700; } #chipWeather .wt[data-tone="hot"] { color: var(--c-hot); font-weight: 700; }
   @keyframes vaultBump { 0%, 100% { transform: none; } 25% { transform: translateX(calc(-3*var(--u))); } 75% { transform: translateX(calc(3*var(--u))); } }
   #chipVault.bump { animation: vaultBump .35s var(--ease) 2; }   /* 금고 얼마 안 남음·바닥·다시 참: 한 번 흔들기 */
   html[data-motion="reduce"] #chipVault.bump { animation: none; } @media (prefers-reduced-motion: reduce) { html:not([data-motion="full"]) #chipVault.bump { animation: none; } }
@@ -1376,6 +1335,66 @@
   html:is([data-juice="off"], [data-motion="reduce"]) #phone.sheet { transition-duration: 120ms; }
   html:is([data-juice="off"], [data-motion="reduce"]) #phone:not([hidden]) { animation: pzFade 120ms ease-out; }
   @media (prefers-reduced-motion: reduce) { html:not([data-motion="full"]) #phone.sheet { transition-duration: 120ms; } html:not([data-motion="full"]) #phone:not([hidden]) { animation: pzFade 120ms ease-out; } }
+  /* ===== 🧭 위 네비 카드(개편 R3, ui/topNav.js · mock m21_topnav): 1줄 섬 이름·날·별·지도·메뉴 / 2줄 네 칸(큰 값 + 작은 낱말) / 3줄 지금 할 일 하나.
+     예전 칩 한 줄(숫자 7개 + 칸마다 ›) · 🪙 마을 돈 칩 · 소원 띠 · 배고픔 띠 대신. 칸은 누르는 칸 44px 이상, 글은 13px 이상 ===== */
+  #topNav { display: flex; flex-direction: column; gap: calc(6*var(--u)); box-sizing: border-box; width: min(calc(500*var(--u)), 100%); padding: calc(8*var(--u));
+    background: var(--c-hud); border-radius: calc(18*var(--u)); box-shadow: var(--e-1); pointer-events: auto; }
+  :where(html[data-form="portrait"]) #topNav { width: 100%; }
+  #topNav .tn-r1 { display: flex; align-items: center; gap: calc(2*var(--u)); min-height: var(--hit-sm); }
+  #topNav .tn-isle { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: calc(6*var(--u)); font-size: var(--fs-body); color: var(--c-ink); }
+  #topNav .tn-isle b { font-size: var(--fs-title); font-weight: 800; }
+  #topNav .tn-day { margin-left: calc(4*var(--u)); font-size: max(13px, var(--fs-sm)); font-weight: 700; color: var(--c-ink-2); }
+  #topNav .tn-r1 > button { flex: 0 0 auto; min-height: var(--hit-sm); min-width: var(--hit-sm); padding: 0 calc(8*var(--u)); border-radius: var(--r-md); background: transparent; box-shadow: none; font-size: var(--fs-body); color: var(--c-ink); }
+  #topNav #chipRank { font-size: var(--fs-body); font-weight: 700; letter-spacing: -0.06em; color: #a0720a; padding: 0 calc(4*var(--u)); }
+  :where(html[data-form="portrait"]) #topNav .tn-r1 .kbd { display: none; }   /* 세로 폰: 키 힌트 칸이 섬 이름과 날을 밀어내지 않게 */
+  #topNav #menuBtn { font-weight: 700; }
+  #stat { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: calc(6*var(--u)); }
+  #stat > .tn-c { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(1*var(--u)); min-width: 0; min-height: calc(52*var(--u));
+    padding: calc(4*var(--u)) calc(3*var(--u)); border-radius: calc(12*var(--u)); background: rgba(40,30,10,.06); box-shadow: none; color: var(--c-ink); line-height: 1.2; white-space: nowrap; }
+  #stat > .tn-c[hidden] { display: none; }
+  #stat .tn-v { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-body); font-weight: 800; font-variant-numeric: tabular-nums; }
+  #stat .tn-s { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: max(13px, var(--fs-cap)); font-weight: 600; color: var(--c-ink-2); }
+  #stat .tn-s:empty { display: none; }
+  @media (hover: hover) { #stat > .tn-c:hover:not(:disabled), #topNav .tn-r1 > button:hover:not(:disabled) { filter: none; background-color: rgba(40,30,10,.1); } }
+  #stat > #chipVault { background: var(--c-ok-bg); color: var(--c-ok-ink); box-shadow: inset 0 0 0 calc(2*var(--u)) var(--c-ok-ink); }   /* 금고는 내 돈: 늘 가장 눈에 띄게 */
+  #stat > #chipVault .tn-s { color: var(--c-ok-ink); }
+  #stat > #chipVault[data-tone="plenty"] { background: var(--c-warm); color: var(--c-warm-ink); box-shadow: inset 0 0 0 calc(2*var(--u)) var(--c-warm-ink); } #stat > #chipVault[data-tone="plenty"] .tn-s { color: var(--c-warm-ink); }
+  #stat > #chipVault[data-tone="low"] { background: var(--c-low-bg); color: var(--c-low-ink); box-shadow: inset 0 0 0 calc(2*var(--u)) var(--c-low-ink); } #stat > #chipVault[data-tone="low"] .tn-s { color: var(--c-low-ink); }
+  #stat > #chipVault[data-tone="empty"] { background: var(--c-empty-bg); color: var(--c-empty-ink); box-shadow: inset 0 0 0 calc(2*var(--u)) var(--c-danger); } #stat > #chipVault[data-tone="empty"] .tn-s { color: var(--c-empty-ink); }
+  #stat > #chipVault:not([data-tone]) { background: rgba(40,30,10,.06); color: var(--c-ink); box-shadow: none; }   /* 예전 섬(🪙 창고 동전): 강조 없음 */
+  #stat > #chipPrice[data-tone="up"] { background: var(--c-warm); } #stat > #chipPrice[data-tone="up"] .tn-s { color: var(--c-warm-ink); }
+  #stat > #chipPrice[data-tone="down"] .tn-s { color: var(--c-cold); }
+  #stat > #chipPop[data-tone="warn"] { background: var(--c-danger-soft); } #stat > #chipPop[data-tone="warn"] .tn-s { color: var(--c-danger-ink); }
+  #chipTime .tn-s[data-tone="cold"] { color: var(--c-cold); } #chipTime .tn-s[data-tone="hot"] { color: var(--c-hot); }
+  #topNav #goalLine { display: block; width: 100%; min-height: var(--hit-sm); padding: 0 calc(12*var(--u)); border-radius: calc(12*var(--u)); background: var(--c-warm); color: var(--c-warm-ink); box-shadow: none;
+    font-size: var(--fs-body); font-weight: 700; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: var(--hit-sm); }
+  #topNav #goalLine[hidden] { display: none; }
+  html[data-form="portrait"][data-chipfit] #stat .tn-v { font-size: calc(14*var(--u)); } html[data-form="portrait"][data-chipfit] #topNav .tn-isle b { font-size: var(--fs-body); }   /* 좁은 세로 폰(hud.js setForm data-chipfit: 320폭, 크기를 키운 360·390폭): 큰 값 한 단계 낮춤, 작은 낱말은 13px 그대로 */
+  html[data-form="portrait"][data-tight] #topNav { padding: calc(6*var(--u)); } html[data-form="portrait"][data-tight] #stat { gap: calc(4*var(--u)); }
+  html[data-form="portrait"][data-tight] #stat > .tn-c { padding-left: 1px; padding-right: 1px; } html[data-form="portrait"][data-tight] #stat .tn-v { letter-spacing: -0.02em; }   /* 380폭 아래(360, 320): 「🌙 22:…」, 「배고…」처럼 시각과 경고 낱말이 잘리던 것(낱말 앞 그림 글자는 hud.js cellWord가 뺌) */
+  /* 가로 폰(높이가 귀함)과 건설 중: 1줄과 네 칸을 한 줄로, 작은 낱말은 접음 */
+  :where(html[data-form="landscape"]) #topNav, body[data-mode="edit"] #topNav { flex-direction: row; flex-wrap: wrap; align-items: stretch; }
+  :where(html[data-form="landscape"]) #topNav :is(.tn-isle, .tn-s), body[data-mode="edit"] #topNav :is(.tn-isle, .tn-s, #chipRank) { display: none; }
+  :where(html[data-form="landscape"]) #stat, body[data-mode="edit"] #stat { flex: 1 1 auto; order: -1; }
+  :where(html[data-form="landscape"]) #stat > .tn-c, body[data-mode="edit"] #stat > .tn-c { min-height: var(--hit-sm); }
+  :where(html[data-form="landscape"]) #topNav #goalLine { flex: 1 0 100%; }
+  :where(html[data-form="landscape"]) body:not([data-mode="edit"]) #stat { flex-basis: 0; min-width: 0; }
+  :where(html[data-form="landscape"]) #topNav { width: min(calc(560*var(--u)), 100%); } :where(html[data-form="landscape"]) #topNav .tn-r1 .kbd { display: none; }   /* 가로 폰: 시각·물가 값이 말줄임되지 않게 조금 넓히고 키 힌트는 뺌(터치) */
+  :where(html[data-form="landscape"]) body:not([data-mode="edit"]) #stat > :is(#chipPop[data-tone="warn"], #chipVault:is([data-tone="low"], [data-tone="empty"])) .tn-s:not(:empty) { display: block; }   /* 경고 낱말(배고파요·바닥)은 가로 폰에서도 보임: 색만으로 알리지 않게 */   /* 가로 폰: 네 칸과 별·지도·메뉴가 정말 한 줄에(네 칸이 제 폭을 고집하면 1줄이 아래로 밀려 카드가 화면 높이의 40%를 먹음) */
+  body[data-mode="edit"] :is(#stat > :not(#chipVault), #topNav #goalLine) { display: none; }   /* 건설 중엔 상태 칸을 내 금고만(설계비·품삯이 여기서 나감) */
+  body[data-mode="edit"] #topNav { width: auto; }
+  /* ===== 🎯 할 일 앱 맨 위 「지금 할 일 하나」(개편 R3 · mock m23_todo): 큰 제목 + 왜 하는지 한 줄 + 큰 단추 둘(가기 · 그 갈매미와 대화) ===== */
+  .nowCard { margin: 0 0 var(--s-3); padding: calc(14*var(--u)) var(--s-4) calc(16*var(--u)); border-radius: calc(18*var(--u)); background: var(--c-surface); box-shadow: inset 0 0 0 calc(3*var(--u)) var(--c-accent-strong); }
+  .nowCard.wait { box-shadow: inset 0 0 0 calc(2*var(--u)) var(--c-line-strong); }
+  .nowCard .nw-k { margin: 0; font-size: max(13px, var(--fs-sm)); font-weight: 600; color: var(--c-ink-2); }
+  .nowCard .nw-t { display: flex; align-items: flex-start; gap: calc(8*var(--u)); margin: calc(4*var(--u)) 0 0; font-size: calc(var(--fs-title) + 3*var(--u)); font-weight: 800; line-height: 1.3; color: var(--c-ink); word-break: keep-all; }
+  .nowCard .nw-prog { margin-left: .3em; font-style: normal; color: var(--c-accent-press); font-variant-numeric: tabular-nums; }
+  .nowCard .rbar { margin: calc(8*var(--u)) 0 0; }
+  .nowCard .nw-s { margin: calc(6*var(--u)) 0 0; font-size: var(--fs-body); line-height: 1.45; color: var(--c-ink); word-break: keep-all; }
+  .nowCard .nw-acts { display: flex; flex-wrap: wrap; gap: calc(8*var(--u)); margin-top: calc(12*var(--u)); }
+  .nowCard .nw-acts button { flex: 1 1 auto; min-height: max(44px, var(--hit)); padding: 0 calc(16*var(--u)); border-radius: calc(14*var(--u)); font-size: var(--fs-body); font-weight: 700; box-shadow: none; white-space: normal; }
+  .nowCard .nw-go { background: var(--c-accent-strong); color: var(--c-on-accent); }
+  .nowCard .nw-talk { background: var(--c-accent-soft); color: var(--c-accent-press); }
   /* ===== ✨ 게임 주스(render/juice.js): 효과 끄기(data-juice="off")·움직임 줄이기(data-motion·기기 설정)면 하나도 안 걸림. 덧붙이기만(위 규칙은 그대로) ===== */
   :root { --ju-spring: cubic-bezier(.25,1.6,.45,1); --ju-pop: cubic-bezier(.3,3.2,.5,1); --ju-sheet: cubic-bezier(.2,1.25,.4,1); --ju-out: cubic-bezier(.4,0,1,1); }   /* pop: 단추를 뗄 때 .96 → 1.03 → 1(눌림 폭이 작아 크게 넘침) · sheet: 시트는 넘침 2 %(아래 틈이 안 보이게) */
   html[data-juice="strong"] { --ju-pop: cubic-bezier(.3,4,.5,1); }
@@ -1427,7 +1446,7 @@
 <div id="callBand" hidden role="dialog" aria-live="assertive" aria-label="걸려 온 전화"><div class="cb-top"><span class="cb-face" aria-hidden="true"></span><span class="cb-tx"><b class="cb-name"></b><span class="cb-topic"></span></span><button type="button" class="cb-no" aria-label="나중에"><span aria-hidden="true">📵</span></button><button type="button" class="cb-yes" aria-label="받기"><span aria-hidden="true">📞</span></button></div><div class="cb-talk" hidden><div class="cb-lines" role="log"></div><div class="cb-acts"><button type="button" class="cb-go"></button><button type="button" class="cb-end">📵 끊기</button></div></div><p class="cb-foot">안 받으면 메시지로 남아요</p></div>
 <button id="editBtn" data-tip="건설 모드: 바닥 칠하기·높이·건물 짓기·철거 (숫자 2~5)">🔨 건설</button>
 <!-- 위 오른쪽: 상태 묶음(시각·날씨·돈·등급·갈매미) + 지도·메뉴, 둘째 줄엔 소원·배고픔 알림 -->
-<div id="chips"><div id="stat" role="group" aria-label="마을 상태"><button id="chipTime" data-tip="⏩ 배속 (F)">☀️</button><button id="chipWeather" data-tip="계절·날씨·기온 보기"><span class="wl">🍂</span><span class="wt"></span></button><button id="chipVault" data-tip="내 금고: 설계비와 품삯을 내는 내 돈. 누르면 🏦 은행"><span class="vs"><span class="vv">🏦 0</span><span class="vt"></span></span></button><button id="chipTown" data-tip="마을 돈: 갈매미들이 가진 동전을 모두 더한 값이에요. 누르면 🏦 은행">🪙 0</button><button id="chipRank" data-tip="마을 별과 겨울 대비">☆☆☆☆☆</button><span id="chipPop">🐦 0</span></div><button id="mapBtn" data-tip="미니맵 보이기/숨기기">🗺️ 지도</button><button id="menuBtn" aria-label="메뉴" data-tip="메뉴: 설정·저장·도움말·지난 알림">☰</button><i class="brk" aria-hidden="true"></i><button id="goalLine" hidden></button><button id="alert" hidden></button></div>
+<div id="chips"><div id="topNav" role="group" aria-label="마을 한눈에"><div class="tn-r1"><span class="tn-isle"><span aria-hidden="true">🏝️</span> <b id="tnName">갈매미섬</b> <span id="tnDay" class="tn-day"></span></span><button id="chipRank" class="tn-stars" data-tip="마을 별과 겨울 대비">☆☆☆☆☆</button><button id="mapBtn" data-tip="미니맵 보이기/숨기기">🗺️ 지도</button><button id="menuBtn" aria-label="메뉴" data-tip="메뉴: 설정·저장·도움말·지난 알림">☰</button></div><div id="stat" role="group" aria-label="마을 상태"><button id="chipTime" class="tn-c" data-tip="계절·날씨·기온 보기"><b class="tn-v">☀️</b><span class="tn-s"></span></button><button id="chipVault" class="tn-c" data-tip="내 금고: 설계비와 품삯을 내는 내 돈. 누르면 🏦 은행"><b class="tn-v vv">🏦 0</b><span class="tn-s vt"></span></button><button id="chipPrice" class="tn-c" data-tip="물가: 마을 값이 어느 쪽으로 가는지. 누르면 🏦 은행" hidden><b class="tn-v"></b><span class="tn-s"></span></button><button id="chipPop" class="tn-c" data-tip="주민 수와 마을 기분. 누르면 📞 연락처"><b class="tn-v">🐦 0</b><span class="tn-s"></span></button></div><button id="goalLine" hidden></button></div></div>
 <div id="info" hidden role="region" aria-label="따라가는 갈매미"></div>
 <button id="tugBtn" hidden aria-keyshortcuts="Space">🎣 당기기!</button>
 <div id="bondBar" hidden><div id="giftPick" hidden></div><div class="brow"><button id="giftBtn" data-tip="주머니에서 골라 건네요. 좋아하는 걸 주면 정이 들고, 아니면 조금 줄어요">🎁 선물</button><button id="petBtn" aria-label="쓰다듬기" data-tip="쓰다듬으면 정이 조금씩 들어요. 며칠 못 챙기면 정이 조금씩 옅어져요. 한 번 쓰다듬으면 잠깐 쉬어요 — 하트 둘레 동그라미가 다 차면 다시"><span class="pet-ring" aria-hidden="true"><b>♥</b></span><span class="pet-t">쓰다듬기</span></button></div></div><!-- 두 버튼은 켜질 때 따라가기 카드의 행동 줄로 옮겨짐(hud.js buildInfoCard) -->
@@ -1490,7 +1509,7 @@
     <div id="pageKiruk" class="page" hidden><div id="kirukBody"></div></div>
     <div id="pageCamera" class="page" hidden><div id="cameraBody"></div></div>
     <div id="pageTown" class="page" hidden><div id="townBody"></div></div>
-    <div id="pageWish" class="page" hidden><div id="goalBody"></div><div id="wishBody"></div><div id="dailyBody"></div></div>
+    <div id="pageWish" class="page" hidden><div id="nowBody"></div><div id="dailyBody"></div><div id="goalBody"></div><div id="wishBody"></div></div>
     <div id="pageStory" class="page" hidden><div id="storyBody"></div></div>
     <div id="pageMsg" class="page" hidden><div id="msgList"><button id="logOpen" class="ghost">🔔 지난 알림 보기</button><div id="msgBody"></div></div><div id="msgThread" hidden></div></div>
     <div id="pageLog" class="page" hidden><p class="dim">이번에 켠 뒤로 지나간 알림을 30개까지 모아 둬요. 껐다 켜면 비워져요.</p><ul id="logBody" class="nlog"></ul></div>

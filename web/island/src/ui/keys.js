@@ -12,7 +12,7 @@ export const KEY_LIST = [
   { code: ["Digit7", "Numpad7"], key: "7", what: "↔ 건물 옮기기", sel: '#tools [data-mode="move"]' },
   { code: ["KeyP"], key: "P", what: "📱 갈매폰 열기·닫기", sel: "#phoneBtn" },
   { code: ["KeyM"], key: "M", what: "🗺️ 미니맵 켜기·끄기", sel: "#mapBtn" },
-  { code: ["KeyJ"], key: "J", what: "🎯 할 일: 목표, 소원, 오늘의 부탁", app: "wish" },
+  { code: ["KeyJ"], key: "J", what: "🎯 할 일: 지금 할 일 하나, 오늘의 부탁, 별 목표", app: "wish" },
   { code: ["KeyN"], key: "N", what: "💬 메시지: 마을 소식지", app: "msg" },
   { code: ["KeyK"], key: "K", what: "📞 전화: 갈매미 연락처", app: "phone" },
   { code: ["KeyB"], key: "B", what: "🎒 배낭: 가진 것, 집에 놓기", app: "bag" },
@@ -52,7 +52,7 @@ export function installKeys({ hud, tools, roomView }) {
   const kbdOf = el => el?.dataset?.kbd || "";
   // 칩·도구 막대는 글자가 바뀌어 힌트를 못 붙이는 곳 → 툴팁에 키를 적음
   const tipDefault = (sel, t) => { const b = document.querySelector(sel); if (b && !b.dataset.tip && !b.title) b.dataset.tip = t; };
-  tipDefault("#goalLine", "다음 목표 · 누르면 목표 목록 (J)"); tipDefault("#phoneBtn", "갈매폰: 전화, 메시지, 끼룩, 은행과 마을 앱");
+  tipDefault("#goalLine", "지금 할 일 하나, 누르면 할 일 (J)"); tipDefault("#phoneBtn", "갈매폰: 전화, 메시지, 끼룩, 은행과 마을 앱");
   for (const [sel] of KEY_HINTS.slice(0, 5)) { const b = document.querySelector(sel); if (b) b.dataset.tip = b.getAttribute("aria-label") || ""; }   // 도구 버튼: 이름 (숫자)
 
   // ---- 열린 창
