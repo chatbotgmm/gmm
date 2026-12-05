@@ -63,8 +63,10 @@ test("은행 앱 자세히 보기: 대출 칸(대출·마을 돈·가공품 접�
   assert.ok(log.indexOf('data-more="bank.today"') >= 0 && log.indexOf('data-more="bank.today"') < log.indexOf("bk2-h"), "자세히 보기 내역 맨 위에 오늘 장부 접기");
   assert.match(log, /세금/); assert.match(log, /대출 상환/);
   assert.ok(!/bank\.today|세금/.test(bankApp2Html(w, { tab: "log", adv: false })), "쉬운 보기 내역에는 없음");
-  // 🪙 마을 돈 칩: 자세히 보기면 「마을에 도는 돈」 접기가 있는 대출 칸으로
-  assert.match(readFileSync(new URL("../src/ui/hud.js", import.meta.url), "utf8"), /this\.chipTown\.onclick = \(\) => \{ this\.bankTab = VIEW\.adv \? "loan" : "vault";/);
+  // 개편 R3: 🪙 마을 돈 칩은 위 네비 카드에서 빠지고 은행 앱 안에만(「마을에 도는 돈」 접기). 카드의 🏦 칸은 금고 탭, 📈 물가 칸은 자세히 보기면 중앙은행 탭
+  { const hudSrc = readFileSync(new URL("../src/ui/hud.js", import.meta.url), "utf8"), page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+    assert.ok(!/chipTown/.test(hudSrc) && !/id="chipTown"/.test(page), "마을 돈 칩 없음");
+    assert.match(hudSrc, /this\.chipVault\.onclick = \(\) => \{ this\.bankTab = "vault";/); assert.match(hudSrc, /this\.chipPrice\.onclick = \(\) => \{ this\.bankTab = VIEW\.adv \? "mon" : "vault";/); }
   const old = World.create(7, seededRandom(3)); old.buildings.clear?.();
   if (!old.economy) assert.match(bankApp2Html(old), /이 섬에는 은행이 없어요/);
 });

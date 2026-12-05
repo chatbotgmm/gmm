@@ -124,10 +124,9 @@ export function wishListHtml(w, { more = avMore } = {}) {
     return `<li${u ? ` class="wgo" data-wu="${u.unitId}" role="button" tabindex="0" aria-label="${avEsc(u.name)} 따라가기"` : ""}><span class="ico">${d.icon}</span><span><b>${avEsc(u?.name ?? "")}</b>: ${avEsc(wishText(d, w, u, x))}</span>` +
       `${bid ? `<button class="wbuild" data-wbuild="${bid}">🔨 지으러 가기</button>` : ""}</li>`; }).join("");
   const hint = (list.length ? `<table class="tbl">${list.map(({ d, u }) => `<tr><td>${d.icon} ${avEsc(u?.name ?? "")}</td><td>${avEsc(d.hint)}</td></tr>`).join("")}</table>` : "") +
-    `<p class="dim">갈매미가 가끔 마을에 바라는 것을 말해요. 들어주면 기뻐하고 ${w.economy ? `공식은행이 축하금 🪙${WISH_REWARD}을 줘요` : "배가 조금 불러요"}.</p>`;
-  return `<h4 class="av-h">💭 갈매미의 소원 <span class="dim">이룬 소원 ${w.wishDone}개</span></h4>` +
-    (rows ? `<ul class="av-wish">${rows}</ul>` : `<p class="dim">지금은 바라는 게 없어요.</p>`) +
-    more("wish.hint", "💡 들어주는 법", hint, { note: list.length ? `${list.length}개` : "" });
+    `<p class="dim">갈매미가 가끔 마을에 바라는 것을 메시지로 보내요. 들어주면 기뻐하고 ${w.economy ? `공식은행이 축하금 🪙${WISH_REWARD}을 줘요` : "배가 조금 불러요"}. 이룬 소원 ${w.wishDone}개</p>`;
+  // 개편 R3: 소원은 💬 메시지로 오고 맨 위 「지금 할 일 하나」가 그중 할 것을 골라 줌 → 여기는 접어 둔 모두 보기 한 줄(소원 띠 없앰)
+  return more("wish.list", "💭 갈매미 소원 모두 보기", (rows ? `<ul class="av-wish">${rows}</ul>` : `<p class="dim">지금은 바라는 게 없어요.</p>`) + hint, { note: list.length ? `${list.length}개` : "" });
 }
 
 // ---- 📖 도감
