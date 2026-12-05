@@ -95,4 +95,8 @@ test("막 들어온 바리스타: 내림 사건은 카운터 뒤에 닿은 뒤�
   life.step(0.1); assert.equal(B.sayT, 0, "아직 걸어가는 중이면 말 안 함");
   for (let k = 0; k < 200 && !(B.sayT > 0); k++) life.step(0.1);
   assert.equal(B.say, "☕ 나왔어요"); assert.ok(Math.hypot(B.x - hx, B.z - hz) < 0.1, "카운터 뒤에서 말함");
+  // 카운터에 닿기 전에 시뮬에서 나가도 그 사건의 말풍선은 띄움
+  const l2 = new PeekLife(L, "cafe"); l2.sync([c], { kind: "cafe", bar: null, queue: [c] }, []);
+  l2.sync([c, bar], { kind: "cafe", bar, queue: [c] }, [{ id: 1, ev: "serve", uId: "b", to: "c", say: "☕ 나왔어요" }]); l2.step(0.1);
+  l2.sync([c], { kind: "cafe", bar: null, queue: [] }, []); assert.equal(l2.get("b").say, "☕ 나왔어요"); assert.ok(l2.get("b").sayT > 0);
 });

@@ -9,6 +9,7 @@ import { WARM_DONE as CLIM_WARM_DONE } from "../world/climate.js";
 
 export const PL = {
   SPEED: 0.95,          // 걷기(칸/초)
+  STAFF_HURRY: 2.6,     // 일꾼(바리스타·당번 의사)은 이만큼 빨리 걸음: 시뮬에선 들어오자마자 카운터 뒤라 2.5초에 첫 잔을 내림(문 → 카운터 뒤 7칸)
   SAY_T: 2.6,           // 말풍선 시간(초)
   LEAVE_MAX: 4,         // 나간 갈매미(시뮬에선 이미 밖)가 문까지 걸어가는 최대 시간
   CUP_T: 1.4, DESK_T: 1.5, CAB_T: 0.8, MED_T: 1.8,   // 카운터에서 컵 받기 · 접수 · 약장 · 침대 옆 약 주기(초)
@@ -81,7 +82,7 @@ export class PeekLife {
         if (doc && bi != null && bi >= 0) { doc.acts.push({ at: sp.cabinet, t: PL.CAB_T }, { at: sp.bedside[bi], t: PL.MED_T, say: "💊 이 약 먹어요" }); }
       }
     }
-    for (const [id, G] of this.g) if (!live.has(id) && !G.leaving) { G.leaving = true; G.leaveT = PL.LEAVE_MAX; G.acts = []; G.pose = "stand"; this.goTo(G, entrySpot(L)); }
+    for (const [id, G] of this.g) if (!live.has(id) && !G.leaving) { const left = G.acts.find(a => a.say && !a.said); if (left) this.sayOn(G, left.say); G.leaving = true; G.leaveT = PL.LEAVE_MAX; G.acts = []; G.pose = "stand"; this.goTo(G, entrySpot(L)); }
     this.seq++;
   }
   sayOn(G, text) { if (!text) return; G.say = text; G.sayT = PL.SAY_T; }
@@ -105,7 +106,7 @@ export class PeekLife {
         else if (G.home) G.yaw = plTurn(G.yaw, G.home[2], dt * 8);
       }
       if (G.path) {
-        const t = G.path[0], dx = t[0] - G.x, dz = t[1] - G.z, d = Math.hypot(dx, dz), s = sp * dt;
+        const t = G.path[0], dx = t[0] - G.x, dz = t[1] - G.z, d = Math.hypot(dx, dz), s = sp * dt * (G.role === "staff" && !G.leaving ? PL.STAFF_HURRY : 1);
         if (d > 1e-4) G.yaw = plTurn(G.yaw, Math.atan2(dx, dz), dt * 10);
         if (d <= s) { G.x = t[0]; G.z = t[1]; G.path.shift(); if (!G.path.length) { G.path = null; if (!G.leaving && G.goal === G.home) G.pose = G.homePose; } }
         else { G.x += dx / d * s; G.z += dz / d * s; }
