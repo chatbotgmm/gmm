@@ -9,7 +9,7 @@ import { enterBuilding } from "../src/units/unitBrain.js";
 import { DONATE_KINDS } from "../src/world/aquarium.js";
 import { BREAD_PRICE } from "../src/world/World.js";
 import { PeekLog, PEEK_EVENTS, PEEK_KEEP, peekLine } from "../src/world/peekLog.js";
-import { PeekLife, peekRole, PL } from "../src/render/peekLife.js";
+import { PeekLife, peekRole, PL, ateOf } from "../src/render/peekLife.js";
 
 const placeNear = (w, defId, x0, z0, hits = 1e9) => { for (let r = 3; r < 40; r++) for (let k = 0; k < 64; k++) { const a = k / 64 * 6.28, x = Math.floor(x0 + Math.cos(a) * r), z = Math.floor(z0 + Math.sin(a) * r); const q = w.placeBuilding(defId, x, z, 0, null, hits); if (q.ok) return q.building; } return null; };
 function town(seed = 5) {
@@ -127,6 +127,15 @@ test("3단계 알림: 빵 한 조각은 bread 사건(값·금고는 예전과 �
   enterBuilding(w.addUnitByName("목수"), lib, () => 0.5, w); assert.equal(log.of(lib.id).at(-1).say, "📚 책 읽으러 왔어요");
   assert.equal(peekLine({ ev: "bread", name: "꽃" }), "꽃이 빵을 한 조각 샀어요");
   assert.equal(JSON.stringify(bk.interior ?? null), j0, "b.interior 그대로(F.room 안 씀)");
+});
+test("3단계 빵 먹는 중: 이번에 들어와 실제로 산 갈매미만(나갔다가 빵 없이 다시 들어오면 빵 구경)", () => {
+  const { w, u } = town(); const bk = placeNear(w, "bakery", u.x, u.z), log = new PeekLog(); log.attach(w);
+  u.coins = 5; u.full = 50; enterBuilding(u, bk, () => 0.5, w);
+  const o = w.addUnitByName("꽃"); o.coins = 0; o.full = 50; enterBuilding(o, bk, () => 0.5, w);
+  assert.deepEqual([...ateOf(log.of(bk.id))], [u.unitId], "산 갈매미만");
+  u.full = 99; enterBuilding(u, bk, () => 0.5, w);                                  // 배가 불러 이번엔 안 삼(진짜 buyBread가 false)
+  assert.equal(log.of(bk.id).at(-1).ev, "visitIn"); assert.equal(ateOf(log.of(bk.id)).size, 0, "다시 들어와 못 샀으면 빵 먹는 중이 아님");
+  assert.equal(peekRole(u, { kind: "bakery", ate: ateOf(log.of(bk.id)) }).label, "빵 구경하는 중");
 });
 
 test("3단계 자리: 목욕탕 체온(진짜 bodyT) · 공연장은 둘 이상일 때만 노래 · 박물관·수족관은 기증한 물고기만", () => {

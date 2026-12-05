@@ -21,7 +21,7 @@ import { formOf } from "../world/evolve.js";
 import { roomLight } from "./roomLight.js";
 import { roomFreeRect, roomFitStep } from "../ui/roomUi.js";
 import { measureLying, makeBlanket, WING_BONES, PILLOW_END, SHOULDER, BLANKET_BASE } from "./room.js";
-import { PeekLife, PL, VISIT_KINDS } from "./peekLife.js";
+import { PeekLife, PL, VISIT_KINDS, ateOf } from "./peekLife.js";
 import { josa } from "../util.js";
 import { UI_FONT_FAMILY } from "../ui/fontStack.js";
 
@@ -251,7 +251,7 @@ export class PeekView {
     const w = this.world, b = this.b, k = this.kind;
     if (k === "cafe") return { kind: "cafe", bar: w.baristaIn?.(b) || null, queue: cafeQueueOf(w.units, b) };
     if (k === "market" || k === "bank") return { kind: k, bar: (k === "bank" ? w.bankerIn?.(b) : w.merchantIn?.(b)) || null, queue: dealQueueOf(w.units, b) };
-    if (VISIT_KINDS.has(k)) return { kind: k, n: this.inside().length, exhibits: this.exhibits || [], ate: new Set((this.log?.of(b.id) || []).filter(e => e.ev === "bread").map(e => e.uId)) };   // 🥐 빵: 이 건물 사건 버퍼에 bread가 있는 갈매미만
+    if (VISIT_KINDS.has(k)) return { kind: k, n: this.inside().filter(u => !u.sick).length, exhibits: this.exhibits || [], ate: ateOf(this.log?.of(b.id) || []) };   // 🎵 노래: 아프지 않은 갈매미가 둘 이상일 때만 · 🥐 빵: 이번에 들어와 실제로 산 갈매미만
     return { kind: "clinic", doc: w.doctorIn?.(b) || null };
   }
   sync() {
@@ -308,7 +308,7 @@ export class PeekView {
     // 겹치면 둘레 몇 자리만 찾아봄(위 두 칸 · 옆): 끝없이 위로 쌓으면 이름표가 갈매미에서 수백 px 떨어진 탑이 됨(폰에서 여럿이 줄 설 때).
     // 앞(가까운) 갈매미부터 자리를 잡고, 자리가 없으면 제자리(조금 겹침). 말풍선은 새것부터, 갈매미 둘레에 빈 곳이 없으면 이번 프레임엔 안 띄움(머리 판 「방금」 줄에 있음)
     list.sort((a, c) => a.z - c.z); const placed = this.doorRect ? [this.doorRect] : [], hits = (x, y, w, h) => placed.some(q => Math.abs(q.sx - x) < (q.w + w) / 2 + 2 && Math.abs(q.sy - y) < (q.h + h) / 2 + 1);
-    const spot = (x, y, w, h, cands) => { for (const [dx, dy] of cands) if (!hits(x + dx, y + dy, w, h)) return [x + dx, y + dy]; return null; };
+    const spot = (x, y, w, h, cands) => { for (const [dx, dy] of cands) if (x + dx - w / 2 >= 2 && x + dx + w / 2 <= W - 2 && !hits(x + dx, y + dy, w, h)) return [x + dx, y + dy]; return null; };   // 화면 밖으로 밀려 잘리는 자리는 건너뜀
     for (const o of list) {
       const w = o.v.tag.offsetWidth || 80, h = o.v.tag.offsetHeight || 24, sx = w * 0.55 + 2, sy = h + 2;
       o.sx = Math.min(W - w / 2 - 4, Math.max(w / 2 + 4, o.sx));                       // 화면 가장자리에서 잘리지 않게

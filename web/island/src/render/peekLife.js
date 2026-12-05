@@ -34,6 +34,8 @@ function visitRole(u, ctx) {
   if (kind === "museum" || kind === "aquarium") return ctx.exhibits?.length ? { role: "view", icon: "👀", label: "구경하는 중" } : { role: "seat", icon: "😊", label: kind === "museum" ? "빈 전시실 둘러보는 중" : "빈 수조 둘러보는 중" };
   return null;
 }
+/** 🥐 이번에 들어와 빵을 실제로 산 갈매미(건물 사건 버퍼 순서대로: bread면 넣고, 그 뒤 빵 없이 다시 들어온 visitIn이면 뺌) */
+export function ateOf(events) { const s = new Set(); for (const e of events) if (e.ev === "bread") s.add(e.uId); else if (e.ev === "visitIn") s.delete(e.uId); return s; }
 /** 한 갈매미의 자리 종류·머리 아이콘·한 줄(시뮬 상태만 봄) */
 export function peekRole(u, ctx) {
   const { kind, bar, doc } = ctx;
