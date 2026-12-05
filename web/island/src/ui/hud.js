@@ -1056,7 +1056,7 @@ export class Hud {
     }
     box = fold("dex.bag", "🎁 가방", `${cnt.bag}/${cnt.bagAll}`);
     sec("", ITEMS, i => w.items[i.id] || 0,
-      i => i.furniture ? "가구 · 🏠 집 꾸미기에서 아무 집에나 놓기" : i.rareOf ? `🌟 드문 반짝이 · ${GIFT_CAT_NAME[giftDef(i.id)?.cat] || "선물거리"}` : i.gift ? `선물 · ${GIFT_CAT_NAME[giftDef(i.id)?.cat] || "선물거리"}` : `🪙${i.price}${held[i.id] ? ` · 갈매미들이 ${held[i.id]} 가짐` : ""}`);
+      i => i.furniture ? "가구 · 🎒 배낭의 집에 놓기에서 아무 집에나" : i.rareOf ? `🌟 드문 반짝이 · ${GIFT_CAT_NAME[giftDef(i.id)?.cat] || "선물거리"}` : i.gift ? `선물 · ${GIFT_CAT_NAME[giftDef(i.id)?.cat] || "선물거리"}` : `🪙${i.price}${held[i.id] ? ` · 갈매미들이 ${held[i.id]} 가짐` : ""}`);
     {                                                                              // 하늘 기록: 드문 하늘을 본 횟수
       box = fold("dex.sky", "🌈 하늘 기록", `${cnt.sky}/${cnt.skyAll}`); const g = el("div", "dexgrid skydex");
       for (const [k, d] of Object.entries(SKY_EVENTS)) { const n = w.skySeen[k] || 0, c = el("div", "dexcell" + (n ? "" : " unknown")); c.dataset.sky = k;

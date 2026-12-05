@@ -44,7 +44,7 @@ export const itemIcon = it => REWARD_ITEM_ICON[typeof it === "string" ? it : it?
 const isFurni = it => !!(it && (it.furniture || it.kind === "furniture"));
 const nameOf = it => it?.name || ITEMS.find(i => i.id === it?.id)?.name || "선물";
 const got = name => `${name} 획득!`;
-const FURNI_LINE = "🏠 집 꾸미기에서 놓아요";
+const FURNI_LINE = "🎒 배낭에서 집을 골라 놓아요";
 
 /** 월드 이벤트 → 보상 모양. 플레이어 몫이 아니면 null */
 export function rewardOf(ev, a, world) {

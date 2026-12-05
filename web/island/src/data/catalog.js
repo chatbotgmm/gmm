@@ -209,7 +209,7 @@ export const BUILDINGS = {
   },
   museum: {
     id: "museum", builtBy: "carpenter", rank: 3, cost: { wood: 2, stone: 3, iron: 1 }, tier: 1, name: "박물관", footprint: { w: 5, d: 5 }, work: 9, height: 4.0, asset: "assets/props/museum_{T}.glb", modelYaw: -Math.PI / 2,   // 돔·기둥 현관 둥근 전시관: 폭 4.75 · 깊이 4.09 · 높이 3.96 m
-    role: { line: "모은 물고기와 만난 모습을 전시해요. 갈매미가 구경하러 와요", app: "dex", btn: "📷 도감 열기" }, visit: { fun: 2, grow: "shiny" },
+    role: { line: "모은 물고기와 만난 모습을 전시해요. 갈매미가 구경하러 와요", app: "dex", btn: "📖 도감 열기" }, visit: { fun: 2, grow: "shiny" },
     placeholder: { wall: 0xf6efdc, roof: 0xe0b84a, roof_shape: "pyramid" }, interior: { w: 8, d: 8 },
   },
   embassy: {
@@ -219,7 +219,7 @@ export const BUILDINGS = {
   },
   tradePort: {
     id: "tradePort", builtBy: "carpenter", rank: 3, cost: { wood: 3, stone: 2, iron: 1 }, tier: 1, name: "무역 항구", footprint: { w: 5, d: 3 }, work: 9, height: 3.7, asset: "assets/props/trade_port_{T}.glb", modelYaw: -Math.PI / 2,   // 닻 간판·둥근 탑 집: 폭 4.57 · 깊이 2.85 · 높이 3.66 m
-    role: { line: "섬의 물건 값과 거래를 살펴요", app: "market", btn: "🛒 시장 열기" },
+    role: { line: "섬의 물건 값과 거래를 살펴요", app: "market", btn: "🛒 갈매마켓 열기" },
     placeholder: { wall: 0xf6efdc, roof: 0xe0b84a, roof_shape: "pyramid", awning: 0x3c4466 }, interior: { w: 8, d: 6 },
   },
   airshipDock: {

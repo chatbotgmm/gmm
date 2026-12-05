@@ -309,7 +309,7 @@ export function stampShopHtml(world) {
     return row(s, GIFT_SW[cat] || "#ddd", sub); }).join("");
   const furn = STAMP_SHOP.map(s => { const f = FURNITURE[s.furniture]; return row(s, gvHex(f.colors[0]), `가구 · 아늑함 +${f.comfort}`); }).join("");
   return `<div class="sgroups"><div class="sgroup"><h5>🎁 귀한 선물 <span class="dim">🎁 주머니로</span></h5>${gifts}</div>` +
-    `<div class="sgroup"><h5>🛋 한정 가구 <span class="dim">🏠 집 꾸미기에서 놓아요</span></h5>${furn}</div></div>`;
+    `<div class="sgroup"><h5>🛋 한정 가구 <span class="dim">🎒 배낭에서 집을 골라 놓아요</span></h5>${furn}</div></div>`;
 }
 /** 도장 가게에서 산 뒤 안내 글(가구 · 선물 둘 다). josa: (말, 받침 있을 때, 없을 때) → 말+조사 */
 export function stampBuyText(id, ok, josa) {

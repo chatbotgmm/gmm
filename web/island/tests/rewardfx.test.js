@@ -17,7 +17,7 @@ test("rewardOf: 받는 것마다 알맞은 단계", () => {
   assert.equal(R.rewardOf("sparkle", { item: item("shell") }).to, "bag");
   assert.equal(R.rewardOf("medalGift", { item: item("medalRug"), gift: { label: "금메달 4종" } }).tier, "big");
   const m = R.rewardOf("medalGift", { item: item("medalRug"), gift: { label: "금메달 4종" } });
-  assert.equal(m.title, "금빛 비늘 깔개 획득!"); assert.equal(m.icon, "🏅"); assert.match(m.line, /집 꾸미기/);
+  assert.equal(m.title, "금빛 비늘 깔개 획득!"); assert.equal(m.icon, "🏅"); assert.match(m.line, /배낭/);
   assert.equal(R.rewardOf("donateGift", { item: item("chair"), gift: { label: "3종" } }).line.startsWith("🐠 수족관 기증 3종 기념"), true);
   assert.equal(R.rewardOf("festivalEnd", { item: item("festWinter"), def: { name: "겨울 축제" } }).tier, "big");
   assert.equal(R.rewardOf("festivalEnd", { item: null, def: { name: "겨울 축제" } }), null, "기념품이 없으면 보상 아님");

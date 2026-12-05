@@ -52,7 +52,7 @@ export function installKeys({ hud, tools, roomView }) {
   const kbdOf = el => el?.dataset?.kbd || "";
   // 칩·도구 막대는 글자가 바뀌어 힌트를 못 붙이는 곳 → 툴팁에 키를 적음
   const tipDefault = (sel, t) => { const b = document.querySelector(sel); if (b && !b.dataset.tip && !b.title) b.dataset.tip = t; };
-  tipDefault("#goalLine", "다음 목표 · 누르면 목표 목록 (J)"); tipDefault("#phoneBtn", "갈매폰: 할 일, 갈매미, 소식, 은행과 마을 앱");
+  tipDefault("#goalLine", "다음 목표 · 누르면 목표 목록 (J)"); tipDefault("#phoneBtn", "갈매폰: 전화, 메시지, 끼룩, 은행과 마을 앱");
   for (const [sel] of KEY_HINTS.slice(0, 5)) { const b = document.querySelector(sel); if (b) b.dataset.tip = b.getAttribute("aria-label") || ""; }   // 도구 버튼: 이름 (숫자)
 
   // ---- 열린 창

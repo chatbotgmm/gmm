@@ -443,7 +443,7 @@ export class World {
     }
   }
   /** 도장 가게: 도장으로 한정 가구(STAMP_SHOP)나 귀한 선물(STAMP_GIFTS)을 사서 내 가방에 넣음
-   *  (가구 → 🏠 집 꾸미기에서 아무 집에나, 선물 → 내 주머니). 샀으면 true */
+   *  (가구 → 🎒 배낭의 집에 놓기에서 아무 집에나, 선물 → 내 주머니). 샀으면 true */
   buyStamp(id) {
     const item = STAMP_SHOP.concat(STAMP_GIFTS).find(s => s.id === id), cost = stampCost(item); if (!item || !cost || this.stamps < cost) return false;
     this.stamps -= cost; this.items[id] = (this.items[id] || 0) + 1; this.stampBought[id] = (this.stampBought[id] || 0) + 1;
