@@ -59,8 +59,8 @@ export class BuildingViews {
     for (const v of this.views.values()) {
       const b = v.building, p = Math.min(1, b.hits / b.need);
       if (!v.model) continue;
-      if ((p >= 1) !== v.lanternDone) { v.lanternDone = p >= 1; this.lanterns.dirty = true; }   // 다 지으면 벽 등불이 붙음(짓는 중엔 없음)
       v.shown = v.shown ?? p; if (Math.abs(p - v.shown) > 0.002) this.animating = true; v.shown += (p - v.shown) * Math.min(1, dt * (p >= 1 && this.juice ? 14 : 4));   // 주스: 다 지으면 남은 솟음을 빨리 끝내고 팝(render/juice.js)
+      const lit = p >= 1 && v.shown >= 0.97; if (lit !== v.lanternDone) { v.lanternDone = lit; this.lanterns.dirty = true; }   // 다 지어 다 솟으면 벽 등불이 붙음(짓는 중·솟는 중엔 없음 — 낮은 모델 앞에 뜨지 않게, 주스 완공 팝과 같은 0.97)
       v.model.scale.y = v.baseY * Math.max(0.04, 0.08 + 0.92 * v.shown);
       if (p < 1 && !v.scaffold) {
         const def = BUILDINGS[b.defId], box = new THREE.Box3().setFromObject(v.model), size = box.getSize(new THREE.Vector3());

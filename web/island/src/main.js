@@ -655,8 +655,8 @@ function frameBody() {
   keyCamera(dt);
   unitViews.sync(ready ? dt * steps : dt, playAnim, WALK_SCALE, RUN_SCALE, SPEED_BOOST, simT, camera);
   buildingViews.updateConstruction(dt, controls.target);
-  buildingViews.lanterns.update(dt, daylight.glow, controls.target, drawDist * 0.7, quality.cfg.lampLights > 0);   // 문 옆 벽 등불: 밤·전기 세기(매 프레임), 자리·켜짐은 0.25초마다(render/wallLanterns.js) · 빛 번짐은 성능 우선에서 끔
   juice.update();                                                                // 주스: 몸·건물 찌그러짐·떨어짐을 이번 프레임 자리에 더함(이름표·말풍선이 그 자리를 봄)
+  buildingViews.lanterns.update(dt, daylight.glow, controls.target, drawDist * 0.7, quality.cfg.lampLights > 0);   // 문 옆 벽 등불: 밤·전기 세기(매 프레임), 자리·켜짐은 0.25초마다 또는 건물이 움직일 때(render/wallLanterns.js), 주스가 건물을 움직인 뒤에 불러야 같은 프레임에 따라감 · 빛 번짐은 성능 우선에서 끔
   tickFountains(dt, renderer.domElement.height);                                 // 분수 물·물방울 시간(셰이더가 움직임) · 물방울 크기는 그리는 화면 높이로
   evolveFx.update(world, dt);
   gullTags.update(dt, world, unitViews, camera, innerWidth, innerHeight, { mode: hud.uiPrefs?.tags, build: tools.mode !== "view", follow: unitControl.follow, form: document.documentElement.dataset.form, night: (daylight.night ?? 0) > 0.5 });   // 말풍선보다 먼저(말풍선이 이름표 위로)
