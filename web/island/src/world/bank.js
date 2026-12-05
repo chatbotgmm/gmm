@@ -48,6 +48,9 @@ export const FEE = {
   // Kenney 장식: 1칸짜리는 벤치·화단처럼 2(금고가 말라도 놓을 수 있게 DECO_FREE_MAX 안), 2칸 이상·별로 여는 것은 조금 더
   barrel: 2, crate: 2, crateBottles: 2, seaFlag: 2, woodFence: 2, hedge: 2, signpost: 2, woodpile: 2, mushrooms: 2, stoneColumn: 2, lanternPost: 3, handcart: 3,
   rowboat: 4, stallRed: 5, stallGreen: 5, tent: 4, treasureChest: 4, obelisk: 4, stoneRing: 4, stoneHead: 8,
+  // 사용자 모델 15개(2026-12-05): 크기·별에 맞춰 카페(20)·잡화점(25)·우체국(30)·종합병원(40) 사이
+  lantern2: 3, bakery: 15, stampShop: 15, guestHouse: 15, summonPlaza: 20, furnitureShop: 25, library: 25, bathhouse: 25, stage: 25, weatherStation: 25,
+  townHall: 40, museum: 35, embassy: 35, tradePort: 35, airshipDock: 40,
 };
 export const feeOf = defId => FEE[defId] ?? FEE_UNKNOWN;
 export const DECO_FREE_MAX = 3;      // 금고가 말랐을 때 설계비 없이 놓는 값싼 장식의 설계비 상한(World.rescueDeco)

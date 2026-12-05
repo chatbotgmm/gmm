@@ -21,14 +21,14 @@ import { SKY_EVENTS } from "../world/skywatch.js";
 import { DAILY_COUNT } from "../world/daily.js";
 import { CoachMarks } from "./coach.js";
 import { josa } from "../util.js";
-import { moreBox, vaultChipOf, townChipOf, tempChipOf, hungerCall, HUNGER_CHIP, DECO_GROUPS, decoGroupOf, galleryOrder } from "./hudParts.js";
+import { moreBox, vaultChipOf, townChipOf, tempChipOf, hungerCall, HUNGER_CHIP, DECO_GROUPS, decoGroupOf, galleryOrder, galleryShows } from "./hudParts.js";
 import { makeSpendSum, chipSpendText, countAt, VF_SUM_MS, VF_COUNT_MS, VF_FLASH_MS } from "./vaultFx.js";
 import { BankPhone } from "./bankPhone.js";
 import { VIEW, setAdv } from "./viewPrefs.js";
 import { appsVisible } from "./appUnlock.js";
 import { planInfo, bridgeInfo, planHtml, cardMeta } from "./buildView.js";
 import { summonHtml, summonButton } from "./summonView.js";
-import { bldKindOf, siteCardOf, fieldCardOf, clinicCardOf, shopCardOf, shopTabDefault } from "./bldView.js";
+import { bldKindOf, siteCardOf, fieldCardOf, clinicCardOf, shopCardOf, shopTabDefault, roleCardOf } from "./bldView.js";
 import { TAG_MODE_DEFAULT, tagMode } from "./nameTagRules.js";
 import { stateLabelOf, giftPickHtml, giftSwaps, GIFT_IN_MIN, stampShopHtml, stampShopKey, stampBadge, FORM_ICONS, petButtonOf, gullCardOf, gullMiniLine, gullDetailParts } from "./gullView.js";
 import { mountUpgrade, hideUpgrade } from "./upgradeView.js";
@@ -436,6 +436,13 @@ export class Hud {
     mv.onclick = ok ? () => { c.hidden = true; this.tools.setMode("move", b.id); } : null;
   }
   /** 🏵 도장 가게(소원 앱의 가게 접기를 펼친 채로): 건물 카드·가구 없는 방에서 */
+  /** 역할 건물(catalog def.role.app)이 여는 곳: stamp 도장 가게 · mon 중앙은행(🔧 자세히 보기가 꺼져 있으면 은행 금고) · pier 부두 카드 · 그 밖은 같은 이름 앱 */
+  openRoleApp(app) {
+    if (app === "stamp") { this.openStampShop(); return; }
+    if (app === "pier") { this.guestCard(null); return; }
+    if (app === "mon") { this.bankTab = VIEW.adv && this.world.monInfo?.() ? "mon" : "vault"; app = "bank"; }
+    this.openPhone(); this.openApp(app);
+  }
   openStampShop() { this.openPhone(); this.openApp("wish"); const d = document.querySelector("#dailyBody details.sshop"); if (d) { d.open = true; d.scrollIntoView?.({ block: "nearest" }); } }
   /** 카드 종류별 글(bldView.js) */
   bldCardOf(b, kind) {
@@ -443,6 +450,7 @@ export class Hud {
     if (kind === "site") return siteCardOf(b, w, more);
     if (kind === "field") return fieldCardOf(b, w, more);
     if (kind === "clinic") return clinicCardOf(b, w, more);
+    if (kind === "role") return roleCardOf(b, w);
     return shopCardOf(b, w, this.shopTab || shopTabDefault(w));
   }
   /** 건물 카드 아래 칸: 칸마다 HTML이 바뀐 것만 고침(update 5Hz). 다 지어져 종류가 바뀌면 다시 열고, 철거되면 닫음 */
@@ -477,6 +485,7 @@ export class Hud {
     if (act === "follow") { const u = w.units.find(o => String(o.unitId) === t.dataset.id); if (u) this.onUnitFollow?.(u); return; }   // 따라가기만 + 가까이(다시 눌러도 안 풀림)
     if (act === "tab") { this.shopTab = t.dataset.tab; this.syncBldCard(); return; }
     if (act === "stamp") { document.getElementById("houseCard").hidden = true; this.openStampShop(); return; }
+    if (act === "app") { document.getElementById("houseCard").hidden = true; this.openRoleApp(t.dataset.app); return; }   // 역할 건물 카드의 앱 단추(마을회관 → 중앙은행 등)
     if (act === "shop") { const s = [...w.buildings.values()].find(o => String(o.id) === t.dataset.id); if (s) this.onGoto?.(s); return; }   // 가구 없는 집 카드: 🛍 잡화점으로 + 잡화점 카드
     if (act === "doctor") {
       const id = t.dataset.id, u = id ? w.units.find(o => String(o.unitId) === id) : null, r = w.setDoctor(b.id, u ? u.unitId : null);
@@ -854,7 +863,7 @@ export class Hud {
   }
   /** 건물 갤러리: 잠금·계절이 바뀔 때만 카드를 다시 만들고, 고르기만 했으면 표시만 바꿈(사진이 깜빡이지 않고 밀어 둔 자리도 그대로) */
   drawBuildTray(arg) {
-    const w = this.world, defs = galleryOrder(Object.values(BUILDINGS).filter(d => d.menu !== false));   // 은행·예전 건물은 메뉴에서 뺌. 장식은 갈래끼리 모아서
+    const w = this.world, defs = galleryOrder(Object.values(BUILDINGS).filter(d => d.menu !== false && galleryShows(d, w.rank)));   // 은행·예전 건물은 메뉴에서 뺌. 장식은 갈래끼리 모아서
     const key = `${w.rank}|${w.season}|${defs.map(d => w.builderFor(d) ? 1 : 0).join("")}`;
     if (key !== this.trayKey || w !== this.trayWorld) { this.trayKey = key; this.trayWorld = w; this.buildCards = defs.map(d => this.buildCard(d)); }
     for (const c of this.buildCards) { const on = c.dataset.build === arg; c.classList.toggle("on", on); c.setAttribute("aria-pressed", String(on)); }

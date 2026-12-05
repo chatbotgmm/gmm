@@ -51,7 +51,7 @@ function guWeighted(list, rnd) {
 // ---- 마을 셈
 const guDone = w => [...w.buildings.values()].filter(b => w.isDone(b));
 const guMid = b => { const n = b.cells.length; return [b.cells.reduce((a, c) => a + c[0], 0) / n + 0.5, b.cells.reduce((a, c) => a + c[1], 0) / n + 0.5]; };
-const guLit = (w, b) => b.defId !== "streetlamp" || !w.powered || w.powered(b);
+const guLit = (w, b) => (b.defId !== "streetlamp" && !BUILDINGS[b.defId]?.lamp) || !w.powered || w.powered(b);
 /** 이 건물이 마을에 있나(가로등은 불이 켜져야) */
 export const hasBuilt = (w, defId) => guDone(w).some(b => b.defId === defId && guLit(w, b));
 const guDoor = (w, defId) => { const b = guDone(w).find(o => o.defId === defId && guLit(w, o)); return b ? { x: b.door.x, z: b.door.z } : null; };
@@ -167,8 +167,9 @@ export const GUEST_WISHES = {
     done: (w, g, x) => { const u = (w.units || []).find(o => o.unitId === x.arg); return !u || !!g.met?.[x.arg] || guAge(g) >= VISIT_SECS; },
     target: (w, g, x) => { const u = (w.units || []).find(o => o.unitId === x.arg && !o.insideBuildingId); return u ? { x: Math.floor(u.x), z: Math.floor(u.z), unit: x.arg } : null; } },
   cocoa: { slots: [2], stay: true, ok: w => hasBuilt(w, "cafe"), done: (w, g) => hasBuilt(w, "cafe") && (!!g.been?.cafe || guAge(g) >= VISIT_SECS), target: w => guDoor(w, "cafe") },
-  bedFurni: { slots: [2, 3], stay: true, bed: true, ok: (w, g, slot) => guFurniItems(w) >= (slot === 3 ? 2 : 1),
-    init: (w, x, g) => { const b = guBedHouse(w, g); if (!b) return false; x.need = x.slot === 3 ? 2 : 1; x.house = b.id; x.base = allFurniture(b).length; },
+  bedFurni: { slots: [2, 3], stay: true, bed: true,   // 게스트하우스(inn)에 묵는 손님은 빼냄: 방 꾸미기가 없음
+    ok: (w, g, slot) => guFurniItems(w) >= (slot === 3 ? 2 : 1),
+    init: (w, x, g) => { const b = guBedHouse(w, g); if (!b || guInn(b)) return false; x.need = x.slot === 3 ? 2 : 1; x.house = b.id; x.base = allFurniture(b).length; },
     done: (w, g, x) => { const b = w.buildings.get(x.house); return !!b && allFurniture(b).length >= (x.base ?? 0) + (x.need || 1); },
     prog: (w, g, x) => { const b = w.buildings.get(x.house); return [Math.min(x.need || 1, Math.max(0, (b ? allFurniture(b).length : 0) - (x.base ?? 0))), x.need || 1]; } },
   newBuild: { slots: [2, 3], stay: true, ok: () => true, init: (w, x) => { x.base = guNonDeco(w); }, done: (w, g, x) => guNonDeco(w) > (x.base ?? Infinity) },
@@ -260,27 +261,37 @@ export const wishRng = (w, g) => guestRng(w.seed ?? 7, `${g.slot}:${g.name}`, 0x
 // ---- 숙소 정하기
 const guHouseFor = (g) => (g.form === "자이언트" ? d => d.forUnit === "자이언트" : d => !d.forUnit);
 /** 숙소 다시 정하기: 침대 수 = 집 자리 − 보통 갈매미 수(주민이 먼저), 온 차례대로 지금 숙소를 지키고 남은 집을 나눔. 바뀐 손님 목록 */
+//  게스트하우스(def.inn = 침대 수): 손님만 묵는 집. 갈매미 집 자리(room)를 쓰지 않고 침대 수만큼 함께 묵음. 새 손님은 게스트하우스부터(빈 집은 갈매미 몫으로 남게).
+//  자이언트 손님은 그대로 자이언트의 집만
+const guInn = b => BUILDINGS[b.defId]?.inn || 0;
 export function assignBeds(w) {
   const done = guDone(w), byId = (a, b) => String(a.id).localeCompare(String(b.id), "en", { numeric: true });
-  const free = done.filter(b => BUILDINGS[b.defId]?.house && !b.owner).sort(byId);
+  const free = [...done.filter(b => guInn(b)).sort(byId), ...done.filter(b => BUILDINGS[b.defId]?.house && !b.owner).sort(byId)];
   for (const b of done) if (b.guest && !free.includes(b)) b.guest = null;
-  let room = w.economy ? Math.max(0, P.houseSlots(done) - P.ordinaryGulls(w.units || [], done)) : free.length;
-  const used = new Set(), changed = [];
-  const fits = (g, b) => guHouseFor(g)(BUILDINGS[b.defId]);
-  const quota = (g, b) => !BUILDINGS[b.defId].forUnit ? room > 0 : true;
-  const take = (g, b) => { used.add(b.id); if (!BUILDINGS[b.defId].forUnit) room--; };
+  let room = w.economy ? Math.max(0, P.houseSlots(done) - P.ordinaryGulls(w.units || [], done)) : free.filter(b => !guInn(b)).length;
+  const used = new Map(), changed = [];
+  const fits = (g, b) => guInn(b) ? g.form !== "자이언트" : guHouseFor(g)(BUILDINGS[b.defId]);
+  const full = b => (used.get(b.id) || 0) >= (guInn(b) || 1);
+  const quota = (g, b) => guInn(b) || BUILDINGS[b.defId].forUnit ? true : room > 0;
+  const take = (g, b) => { used.set(b.id, (used.get(b.id) || 0) + 1); if (!guInn(b) && !BUILDINGS[b.defId].forUnit) room--; };
   const want = new Map();
-  for (const g of w.guests) { const b = g.bed && free.find(o => o.id === g.bed); if (b && fits(g, b) && !used.has(b.id) && quota(g, b)) { take(g, b); want.set(g, b); } }
-  for (const g of w.guests) { if (want.has(g)) continue; const b = free.find(o => !used.has(o.id) && fits(g, o) && quota(g, o)); if (b) { take(g, b); want.set(g, b); } }
+  for (const g of w.guests) { const b = g.bed && free.find(o => o.id === g.bed); if (b && fits(g, b) && !full(b) && quota(g, b)) { take(g, b); want.set(g, b); } }
+  for (const g of w.guests) { if (want.has(g)) continue; const b = free.find(o => !full(o) && fits(g, o) && quota(g, o)); if (b) { take(g, b); want.set(g, b); } }
   for (const b of free) b.guest = null;
-  for (const g of w.guests) { const b = want.get(g) || null, id = b ? b.id : null; if (b) b.guest = g.gid; if ((g.bed || null) !== id) { g.bed = id; changed.push(g); } }
+  for (const g of w.guests) { const b = want.get(g) || null, id = b ? b.id : null; if (b && !guInn(b)) b.guest = g.gid; if ((g.bed || null) !== id) { g.bed = id; changed.push(g); } }
   return changed;
 }
 /** 지금 손님이 더 묵을 수 있는 침대 수(부두 카드) */
 export function bedsFree(w) {
   const done = guDone(w), free = done.filter(b => BUILDINGS[b.defId]?.house && !BUILDINGS[b.defId].forUnit && !b.owner && !b.guest);
-  const room = w.economy ? Math.max(0, P.houseSlots(done) - P.ordinaryGulls(w.units || [], done) - (w.guests || []).filter(g => g.bed && !BUILDINGS[w.buildings.get(g.bed)?.defId]?.forUnit).length) : free.length;
-  return Math.min(free.length, room);
+  const inHouse = g => { const d = BUILDINGS[w.buildings.get(g.bed)?.defId]; return !!d && !d.forUnit && !d.inn; };
+  const room = w.economy ? Math.max(0, P.houseSlots(done) - P.ordinaryGulls(w.units || [], done) - (w.guests || []).filter(g => g.bed && inHouse(g)).length) : free.length;
+  return Math.min(free.length, room) + innFree(w);
+}
+/** 게스트하우스에 남은 손님 침대 수 */
+export function innFree(w) {
+  const inns = guDone(w).filter(b => guInn(b)); if (!inns.length) return 0;
+  return inns.reduce((s, b) => s + Math.max(0, guInn(b) - (w.guests || []).filter(g => g.bed === b.id).length), 0);
 }
 /** 떠날 준비까지 남은 켜 둔 시간(초) · 다 이룬 묵는 손님은 당일 손님만큼만 */
 export const stayNeed = g => { const all = g.wishes.every(x => x.done); return g.first && all ? STAY_FIRST : g.bed && !all ? STAY_BED : STAY_DAY; };

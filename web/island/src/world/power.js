@@ -12,8 +12,8 @@ export function centerOf(b) {
   let x = 0, z = 0; for (const [cx, cz] of b.cells) { x += cx + 0.5; z += cz + 0.5; }
   return { x: x / b.cells.length, z: z / b.cells.length };
 }
-/** 불이 달린 건물인가: 가로등 · 등불 달린 건물(lit) · 집(창가 불빛) */
-export const usesPower = def => !!def && (def.id === "streetlamp" || !!def.lit || !!def.house);
+/** 불이 달린 건물인가: 가로등·랜턴(lamp) · 등불 달린 건물(lit) · 집(창가 불빛) */
+export const usesPower = def => !!def && (def.id === "streetlamp" || !!def.lamp || !!def.lit || !!def.house);
 /** 전기를 내는 풍차들(다 지은 것)의 가운데. 건물이 놓이거나 다 지어지거나 철거될 때(world.powerRev)만 다시 셈 */
 export function powerSources(world) {
   const c = world._power;
@@ -46,6 +46,6 @@ export function unpowered(world) {
 export function powerOpen(world) {
   const c = world._powerOpen;
   if (c && c.rev === world.powerRev && c.n === world.buildings.size) return c.v;
-  let v = false; for (const b of world.buildings.values()) { const d = BUILDINGS[b.defId]; if (d && (d.power || d.id === "streetlamp")) { v = true; break; } }
+  let v = false; for (const b of world.buildings.values()) { const d = BUILDINGS[b.defId]; if (d && (d.power || d.id === "streetlamp" || d.lamp)) { v = true; break; } }
   world._powerOpen = { rev: world.powerRev, n: world.buildings.size, v }; return v;
 }
