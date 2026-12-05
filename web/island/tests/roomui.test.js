@@ -93,6 +93,7 @@ test("방 판 CSS·HTML: 누르는 칸 44px(--hit) · 글자 토큰 · 층·탭�
   const seg = html.match(/^\s*\.k-segb \{[^}]*\}/m)[0]; assert.match(seg, /min-height: var\(--hit-sm\)/, "나눔 단추도 터치 44px(--hit-sm)");
   assert.match(room, /roomFreeRect\(W, H, this\.panelRects\(\)\)/); assert.match(room, /setViewOffset\(W, H, -off\.x, -off\.y, W, H\)/);
   assert.match(room, /querySelectorAll\("\.rhead, \.rbottom"\)/);
+  assert.match(html, /#room \.rlevels\.many \{[^}]*grid-template-columns: 1fr 1fr/, "방이 넷 이상이면 층 단추 두 줄(잘리지 않게)"); assert.match(room, /lvBox\.classList\.toggle\("many", ls\.length > 3\)/);
   assert.ok(!/옮기기·돌리기·치우기/.test(room), "가운뎃점 안내 줄 없앰");
   assert.ok(!/class="rexit rx2/.test(html), "나가기는 머리 카드 하나");
 });

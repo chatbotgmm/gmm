@@ -307,7 +307,7 @@ export class RoomView {
     for (const p of head.pills) { const e = rel("span", "rpill " + p.key); e.setAttribute("aria-label", p.label); e.title = p.label; const i = rel("span", "", p.icon); i.setAttribute("aria-hidden", "true"); e.append(i, rel("b", "", p.text)); pills.appendChild(e); }
     this.ui.querySelector(".rwho").textContent = this.whoLine();
     for (const t of this.ui.querySelectorAll(".rtabs button[data-tab]")) { const on = t.dataset.tab === this.tab; t.classList.toggle("on", on); t.setAttribute("aria-selected", String(on)); }
-    const lvBox = this.ui.querySelector(".rlevels"), ls = F.levels(b); lvBox.innerHTML = ""; lvBox.hidden = ls.length < 2;   // 층(방)이 하나면 나눔 단추 없음
+    const lvBox = this.ui.querySelector(".rlevels"), ls = F.levels(b); lvBox.innerHTML = ""; lvBox.hidden = ls.length < 2; lvBox.classList.toggle("many", ls.length > 3);   // 층(방)이 하나면 나눔 단추 없음
     if (ls.length > 1) ls.forEach((L, i) => { const bt = rel("button", "k-segb" + (i === this.li ? " on" : ""), L.name); bt.type = "button"; bt.setAttribute("role", "tab"); bt.setAttribute("aria-selected", String(i === this.li)); bt.onclick = () => this.setLevel(i); lvBox.appendChild(bt); });
     if (this.tab === "furniture") {
       const av = F.available(w, b), ids = Object.keys(av);

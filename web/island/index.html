@@ -263,7 +263,7 @@
   #room .rpills { flex: none; display: flex; gap: var(--s-1); }
   #room .rpill { display: inline-flex; align-items: center; gap: calc(3*var(--u)); min-height: calc(32*var(--u)); padding: 0 calc(10*var(--u)); border-radius: var(--r-pill); background: var(--c-surface-2); font-size: var(--fs-sm); white-space: nowrap; }
   #room .rpill.comfort { background: var(--c-ok-bg); color: var(--c-ok-ink); } #room .rpill b { font-variant-numeric: tabular-nums; }
-  #room .rlevels[hidden] { display: none; } #room .rlevels .k-segb { min-width: 0; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #room .rlevels[hidden] { display: none; } #room .rlevels.many { display: grid; grid-template-columns: 1fr 1fr; }   /* 방이 넷 이상(큰 집): 두 줄 두 칸 — 한 줄이면 「2층 큰 침실」이 「2층 큰 …」로 잘림 */ #room .rlevels .k-segb { min-width: 0; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #room .rwho { font-size: var(--fs-cap); color: var(--c-ink-2); padding: 0 var(--s-1); } #room .rwho:empty { display: none; }
   #room .rpow { width: fit-content; max-width: 100%; padding: calc(2*var(--u)) var(--s-2); border-radius: var(--r-sm); background: var(--c-warm); color: var(--c-warm-ink); font-size: var(--fs-sm); font-weight: 700; line-height: var(--lh-tight); } #room .rpow[hidden] { display: none; }   /* 전기 없는 저녁·밤: 불이 안 켜지는 까닭 한 줄(room.js relight) */
   #room .rbottom { position: absolute; left: var(--safe-l); right: var(--safe-r); bottom: var(--safe-b); display: flex; flex-direction: column; gap: var(--s-2);
