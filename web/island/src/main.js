@@ -78,7 +78,8 @@ import { DreamView } from "./render/dreamView.js";
 import { Dreams } from "./world/dreams.js";
 import { Poke } from "./units/poke.js";
 import { Fuss } from "./units/fuss.js";
-import { ALERTS, BATCH_MS, batchText, makeGate, alertLine, makeBudget, quietAlert, advOnlyAlert } from "./ui/newsAlerts.js";
+import { ALERTS, BATCH_MS, batchText, makeGate, alertLine, makeBudget, quietAlert, advOnlyAlert, routeOf } from "./ui/newsAlerts.js";
+import { msgsFor, callFor, canCall, postMsg, roomMeta, postDigest } from "./world/messages.js";
 import { VIEW } from "./ui/viewPrefs.js";
 import { setTerrainDetail } from "./render/groundChunks.js";
 import { plazaSlots, setPlazas } from "./render/groundPattern.js";
@@ -284,10 +285,29 @@ function mount(w) {
   // 하루 알림 예산(newsAlerts.js makeBudget): 이야기 > 관계 > 소원 > 나머지. 넘친 소식은 지난 알림에만(소식지는 world가 그대로 실음)
   const budget = makeBudget();
   const post = (ev, text, kind, at) => { if (!hud) return; if (budget(ev, world.time)) hud.status(text, { kind, queue: true, at }); else hud.logNote(text, kind, at); };
+  // 💬📞 개편 R2(설계 3-2): 손쓸 일·부탁·고마움은 그 갈매미·은행장이 1인칭 메시지로(대화방에 쌓임 + 예전에 알림 줄로 보이던 것만 섬 위 얼굴 띠 한 줄, 하루 예산 그대로),
+  //  정말 급한 일과 이야기의 큰 순간은 📞 전화(실제 하루 2통, hud.ringCall). 글감은 월드가 낸 이벤트뿐(world/messages.js)
+  const face = u => JOBS[u.job]?.icon ?? "🐦", mineM = world;
+  /** 메시지 감을 대화방에 넣음. kind가 있으면 얼굴 띠(예산 안), 없으면 지난 알림에만. 감이 있었으면 true → 알림 줄은 안 띄움 */
+  const sendMsg = (ev, arg, kind, text = null) => { if (!hud || world !== mineM) return false; const list = msgsFor(ev, arg, world); if (!list.length) return false;
+    const now = Date.now(); let first = null; for (const m of list) { if (postMsg(world.msgs, m.room, m, now) && !first) first = m; }
+    hud.drawBadges();
+    if (!first) { if (text) hud.logNote(text, kind || "info", noteTarget(arg)); return true; }   // 한 갈매미가 한 시간에 2통을 넘김: 대화방·띠엔 안 넣고 지난 알림에만(소식지엔 world가 실음)
+    const meta = roomMeta(world, first.room, face), who = { room: first.room, face: meta.icon, name: meta.name };
+    if (kind && budget(ev, world.time)) hud.status(first.text, { kind, queue: true, who }); else hud.logNote(`${meta.name}: ${first.text}`, kind || "info", { thread: first.room });
+    return true; };
+  /** 📞 전화를 맡김(오늘 2통이 남았을 때만). 맡겼으면 true */
+  const tryCall = (ev, arg) => { if (!hud?.ringCall || world !== mineM) return false; const c = callFor(ev, arg, world); if (!c || !canCall(world.msgs, dailyKey(new Date()), ev)) return false; return hud.ringCall({ ...c, ev, arg }); };
+  callSkip = call => { if (world === mineM) sendMsg(call.ev, call.arg, call.ev === "vaultShort" ? "warn" : "good"); };   // 바빠서 못 울린 전화·오늘 2통을 다 씀 → 할 말을 메시지로(hud.onCallSkip)
+  // ☀️ 아침 모임 3줄: 그날(실제 날짜) 처음 첫 인사 때 은행장이 한 번(금고 · 물가나 주민 · 지금 손쓸 일 하나). 띠는 안 띄우고 💬 안 읽은 수만
+  world.on("greet", () => { if (world === mineM && postDigest(world.msgs, world, dailyKey(new Date()), Date.now())) hud?.drawBadges(); });
   // 한 줄에 일 하나: 길안내·조언 덧말 없이 소식 문장만(누르면 그 갈매미·건물로 — 편의성 점검 5번). 선물 반응은 플레이어가 한 일의 대답 → 예산 밖
   const say = (ev, arg) => { if (quietAlert(ev, arg)) return; const n = newsFor(ev, arg, world); if (!n || !hud) return; const text = `${n.icon} ${n.text}`, at = noteTarget(arg);
-    if (big(ev, arg)) { hud.logNote(text, "good", at); return; }
     const kind = ev === "weather" ? (arg?.kind === "storm" ? "warn" : "info") : ev === "gift" ? (arg?.delta < 0 ? "warn" : "info") : ev === "season" || ev === "bondFade" ? "info" : "good";
+    const r = routeOf(ev);                                                         // 개편 R2: 메시지·전화로 가는 소식은 알림 줄 대신
+    if (r?.via === "call" && tryCall(ev, arg)) { hud.logNote(text, kind, at); return; }
+    if (r && sendMsg(ev, arg, big(ev, arg) ? null : kind, text)) return;
+    if (big(ev, arg)) { hud.logNote(text, "good", at); return; }
     if (ev === "gift") hud.status(text, { kind, queue: true, at }); else post(ev, text, kind, at); };
   for (const ev of ["vaultLow", "vaultShort", "vaultOk"]) world.on(ev, () => hud?.bumpVault());   // 금고 얼마 안 남음·바닥·다시 참: 위쪽 금고 칩을 한 번 흔듦
   // 섬 꾸미기: 낸 값·돌려받은 값은 금고 칩 옆에 잠깐(−6 · +2) · 높이 도구가 땅↔물 경계에서 막히면 까닭을 상태 줄에(한 획에 칸마다 오므로 같은 글은 1.5초에 한 번)
@@ -307,6 +327,9 @@ function mount(w) {
   for (const [ev, a] of Object.entries(ALERTS)) world.on(ev, arg => {
     if (world !== mine || !hud || quietAlert(ev, arg) || !gate(ev, arg, world.time)) return;   // quietAlert: 다녀온 사이 편지에 이미 적은 배(⛵ guestArrive away)는 줄을 안 띄우고 하루 한 줄도 안 씀
     const text = alertLine(ev, arg, world); if (!text) return;
+    if (a.via === "call" && tryCall(ev, arg)) { hud.logNote(text, a.kind, a.app ? { app: a.app } : noteTarget(arg)); return; }   // 📞 개편 R2: 그날 처음 금고 바닥 = 은행장 전화
+    if (a.via && a.batch) sendMsg(ev, arg, null);                                  // 묶음 소식(밀린 품삯 받음): 대화방엔 갈매미마다, 띠는 아래 묶음 한 줄 그대로
+    else if (a.via) { const show = !big(ev, arg) && !advOnlyAlert(ev, VIEW.adv); if (sendMsg(ev, arg, show ? a.kind : null, text)) { if (show) ring(a, arg); return; } }   // 💬 그 갈매미·은행장 메시지 + 얼굴 띠(예전에 줄이 뜨던 때만)
     if (big(ev, arg)) { hud.logNote(text, a.kind, noteTarget(arg)); return; }                     // ✨ 반짝이 줍기 등: 보상 띠가 대신 보여 주고 소리도 냄
     if (advOnlyAlert(ev, VIEW.adv)) { hud.logNote(text, a.kind, a.app ? { app: a.app } : noteTarget(arg)); return; }   // 쉬운 보기: 물가·대출·품삯 속사정은 지난 알림에만(⚙️ 🔧 자세히 보기면 알림 줄에)
     if (!a.batch) { const at = a.app ? { app: a.app } : noteTarget(arg); if (a.now) hud.status(text, { kind: a.kind, at }); else post(ev, text, a.kind, at); ring(a, arg); return; }
@@ -320,7 +343,7 @@ function mount(w) {
   world.on("sky", e => { say("sky", e); sfx.chime(e.kind === "meteor" ? [988, 1319, 1568] : [659, 784, 988, 1175], 0.1, 0.14); });
   world.on("firstSnow", e => { say("firstSnow", e); sfx.chime([1175, 988, 784], 0.14, 0.12); });
   world.on("starPiece", e => { say("starPiece", e); sfx.chime([1319, 1568], 0.08, 0.14); });
-  world.on("wish", ({ wish, u }) => { const d = WISH_BY_ID[wish.id]; post("wish", `💭 ${u.name}: "${wishText(d, world, u, wish)}"`, "info", noteTarget(u)); });
+  world.on("wish", e => { const { wish, u } = e, d = WISH_BY_ID[wish.id], text = `💭 ${u.name}: "${wishText(d, world, u, wish)}"`; if (!sendMsg("wish", e, "info", text)) post("wish", text, "info", noteTarget(u)); });   // 개편 R2: 소원은 그 갈매미 메시지 + 🎯 할 일 보기
   world.on("friendship", e => { say("friendship", e); if (e.stage >= 2) sfx.chime([659, 784, 988], 0.09, 0.16); });
   world.on("wishLost", ({ wish, u, def }) => post("wishLost", `💭 ${u.name}: "${wishText(def, world, u, wish)}" 소원은 접었어요`, "warn", noteTarget(u)));
   world.on("starUp", e => { say("starUp", e); if (tools?.mode === "build") hud.showMode("build", hud.lastBuild);
@@ -365,6 +388,7 @@ function mount(w) {
   if (tools) { Object.assign(tools, { world, chunks, stream, buildingViews }); tools.history = []; tools.redoStack = []; tools.onHistory?.(); tools.setMode("view"); hud.setWorld(world); unitControl.setFollow(null, true); world.instantBuild = hud.instantBuild; }   // 되돌리기 목록은 섬마다(다른 섬의 칸·꾸미기를 되돌리지 않게)
   return Promise.allSettled(waits);                 // 건물·나무를 다 그린 때(갈매미는 charPool.ready가 따로)
 }
+let callSkip = null;   // 📞 못 울린 전화를 메시지로(섬마다 mount가 새로 정함)
 let tools = null, hud = null, rewards = null;   // rewards: 플레이어 보상 화면(ui/rewardView.js)
 // 첫 화면: 모델을 다 받을 때까지 「불러오는 중」 화면(진행 막대)을 보여 주고, 그동안 마을 시간은 멈춤
 //  · 갈매미(목록 chars.json + 9종)는 다 받을 때까지 기다림(90초에 포기하지 않음). 실패하면 1.5·4·10초 뒤 자동으로 다시 받고(gullLoad.js),
@@ -433,6 +457,7 @@ hud = new Hud({ tools, world,
   onLoad: () => { try { const s = localStorage.getItem(SAVE_KEY); if (!s) return hud.status("저장한 섬이 없어요"); mount(World.fromJSON(JSON.parse(s))); hud.status("불러왔어요"); const L = welcomeBack(world); hud.showLetter(L); if (!L) greetSoon(); } catch (e) { hud.status("불러오지 못했어요: " + e.message); } },
   onReset: () => { mount(World.create(Math.floor(Math.random() * 1e6), Math.random, { wild: true })); cloud?.markReplace(); saveNow(); hud.setSummon(world); hud.status("새 섬을 만들었어요. 📞 전화에서 🥚 새 갈매미를 불러 보세요"); },
 });
+hud.onCallSkip = c => callSkip?.(c);   // 📞 개편 R2
 // 건설 모드에 들어가고 나와도 카메라는 그대로(플레이 시점 하나): 조작 배치만 tools.applyControls가 도구에 맞춤. 화면(HUD)은 hud.showMode가 맡음
 hud.onViewTurn = dir => viewCam.turn(dir); hud.thumbs = buildingThumbs;   // 화면 돌리기 알약 · Z X: 가까운 비스듬히(둘러보기·건설 모드)에서 90°
 hud.onCamMode = m => { if (!viewCam.setMode(m)) return viewCam.mode; saveViewPref((k, v) => localStorage.setItem(k, v), m); fitView(); lockView(); hud.setCamMode(m);

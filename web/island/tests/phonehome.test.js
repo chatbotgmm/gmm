@@ -149,7 +149,7 @@ test("hud.js 위임: 껍데기·배지·뒤로·닫기·5Hz만 몇 줄로", () =
   assert.match(hud, /this\.shell = new PhoneShell\(this\);/);
   assert.match(hud, /this\.shell\?\.onApp\(app, this\.appFrom\);/);
   assert.match(hud, /if \(this\.shell\?\.back\(\) \|\| this\.bankUI\?\.back\(\)\) return;/, "설정 쪽 → 목록, 은행 찍기 판 → 닫기가 앱 뒤로보다 먼저");
-  assert.match(hud, /this\.shell\?\.drawBadges\(\{ act: now\.act, summon: now\.summon, story, bankAlert, newNews, newDex, fresh: this\.appsFresh \}\)/);
+  assert.match(hud, /this\.shell\?\.drawBadges\(\{ act: now\.act, summon: now\.summon, story, bankAlert, newNews, newDex, msg: now\.msg, fresh: this\.appsFresh \}\)/, "개편 R2: 💬 안 읽은 대화방 수");
   assert.match(hud, /this\.drawBadges\(\); this\.shell\?\.tick\(\);/);
   assert.ok(!/"📰 소식지"\s*,|"🎯 목표 · 소원"/.test(hud), "옛 앱 제목 표가 남지 않음");
 });
