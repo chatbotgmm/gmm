@@ -230,19 +230,27 @@ export class PeekView {
       const icon = this.life.iconOf(G); if (v.ic.textContent !== icon) v.ic.textContent = icon; if (v.nm.textContent !== G.name) v.nm.textContent = G.name || "";
       v.tag.hidden = false; list.push({ v, G, sx: (p.x * 0.5 + 0.5) * W, sy: (-p.y * 0.5 + 0.5) * H, z: p.z });
     }
-    // 겹치면 뒤(먼) 갈매미 이름표를 위로 올림: 앞 갈매미부터 자리를 잡음(이름표가 서로 가리지 않게)
-    list.sort((a, c) => a.z - c.z); const placed = [];
+    // 겹치면 둘레 몇 자리만 찾아봄(위 두 칸 · 옆): 끝없이 위로 쌓으면 이름표가 갈매미에서 수백 px 떨어진 탑이 됨(폰에서 여럿이 줄 설 때).
+    // 앞(가까운) 갈매미부터 자리를 잡고, 자리가 없으면 제자리(조금 겹침). 말풍선은 새것부터, 갈매미 둘레에 빈 곳이 없으면 이번 프레임엔 안 띄움(머리 판 「방금」 줄에 있음)
+    list.sort((a, c) => a.z - c.z); const placed = [], hits = (x, y, w, h) => placed.some(q => Math.abs(q.sx - x) < (q.w + w) / 2 + 2 && Math.abs(q.sy - y) < (q.h + h) / 2 + 1);
+    const spot = (x, y, w, h, cands) => { for (const [dx, dy] of cands) if (!hits(x + dx, y + dy, w, h)) return [x + dx, y + dy]; return null; };
     for (const o of list) {
-      const w = o.v.tag.offsetWidth || 80, h = o.v.tag.offsetHeight || 24;
-      for (let k = 0; k < 6; k++) { const hit = placed.find(q => Math.abs(q.sx - o.sx) < (q.w + w) / 2 + 2 && Math.abs(q.sy - o.sy) < (q.h + h) / 2 + 1); if (!hit) break; o.sy = hit.sy - (hit.h + h) / 2 - 2; }
-      placed.push({ sx: o.sx, sy: o.sy, w, h });
-      const { v, G } = o; v.tag.style.left = `${o.sx}px`; v.tag.style.top = `${o.sy}px`;
-      const say = G.sayT > 0 ? G.say : ""; v.bub.hidden = !say;
-      if (say) { if (v.bub.dataset.t !== say) { v.bub.dataset.t = say; v.bub.textContent = say; v.bub.className = "emote"; void v.bub.offsetWidth; v.bub.classList.add("pop"); }
-        const bh = v.bub.offsetHeight || 30, bw = v.bub.offsetWidth || 100; let by = o.sy - h - 2;
-        for (let k = 0; k < 6; k++) { const cy = by - bh / 2 - 10, hit = placed.find(q => Math.abs(q.sx - o.sx) < (q.w + bw) / 2 + 2 && Math.abs(q.sy - cy) < (q.h + bh) / 2 + 1); if (!hit) break; by = hit.sy - hit.h / 2 - 2; }   // 말풍선도 다른 이름표를 덮지 않게 위로
-        v.bub.style.left = `${o.sx}px`; v.bub.style.top = `${by}px`; v.bub.style.opacity = Math.min(1, G.sayT / 0.3).toFixed(2);
-        placed.push({ sx: o.sx, sy: by - bh / 2 - 10, w: bw, h: bh }); }
+      const w = o.v.tag.offsetWidth || 80, h = o.v.tag.offsetHeight || 24, sx = w * 0.55 + 2, sy = h + 2;
+      o.sx = Math.min(W - w / 2 - 4, Math.max(w / 2 + 4, o.sx));                       // 화면 가장자리에서 잘리지 않게
+      const at = spot(o.sx, o.sy, w, h, [[0, 0], [0, -sy], [-sx, 0], [sx, 0], [-sx, -sy], [sx, -sy], [0, -2 * sy]]) || [o.sx, o.sy];
+      o.sx = at[0]; o.sy = at[1]; placed.push({ sx: o.sx, sy: o.sy, w, h });
+      o.v.tag.style.left = `${o.sx}px`; o.v.tag.style.top = `${o.sy}px`; o.h = h;
+    }
+    const says = list.filter(o => o.G.sayT > 0 && o.G.say).sort((a, c) => c.G.sayT - a.G.sayT);
+    for (const o of list) if (!(o.G.sayT > 0 && o.G.say)) o.v.bub.hidden = true;
+    for (const o of says) {
+      const { v, G } = o, say = G.say;
+      if (v.bub.dataset.t !== say) { v.bub.dataset.t = say; v.bub.textContent = say; v.bub.className = "emote"; void v.bub.offsetWidth; v.bub.classList.add("pop"); }
+      const bh = v.bub.offsetHeight || 30, bw = v.bub.offsetWidth || 100, base = o.sy - o.h - 2, cy = base - bh / 2 - 10, bx = bw * 0.5 + 4, x0 = Math.min(W - bw / 2 - 4, Math.max(bw / 2 + 4, o.sx));
+      const at = spot(x0, cy, bw, bh, [[0, 0], [0, -(bh + 4)], [-bx, 0], [bx, 0], [-bx, -(bh + 4)], [bx, -(bh + 4)]]);
+      if (!at) { v.bub.hidden = true; continue; }
+      v.bub.hidden = false; v.bub.style.left = `${at[0]}px`; v.bub.style.top = `${at[1] + bh / 2 + 10}px`; v.bub.style.opacity = Math.min(1, G.sayT / 0.3).toFixed(2);
+      placed.push({ sx: at[0], sy: at[1], w: bw, h: bh });
     }
   }
   // ---- 머리 판
@@ -264,7 +272,7 @@ export class PeekView {
   fitPoints() {
     const L = this.L, pts = [], add = (x, z) => { for (const y of [0, 1.35]) pts.push(new THREE.Vector3(x - L.w / 2, y, z - L.d / 2)); };
     const gs = [...this.life.g.values()].filter(G => !G.leaving);
-    for (const G of gs) { for (const p of [G.home || [G.x, G.z], [G.x, G.z]]) for (const [dx, dz] of [[-0.6, -0.6], [0.6, 0.6]]) add(p[0] + dx, p[1] + dz); if (G.role === "bed" && G.home) for (const [dx, dz] of [[-0.6, -1.1], [0.6, 1.1]]) add(G.home[0] + dx, G.home[1] + dz); }   // 침대 앞뒤 끝까지   // 자리와 지금 있는 곳 둘 다(걸어가는 갈매미도 화면 안)
+    for (const G of gs) { for (const p of [G.home || [G.x, G.z], [G.x, G.z], ...G.acts.filter(a => a.at).map(a => a.at)]) for (const [dx, dz] of [[-0.6, -0.6], [0.6, 0.6]]) add(p[0] + dx, p[1] + dz); if (G.role === "bed" && G.home) for (const [dx, dz] of [[-0.6, -1.1], [0.6, 1.1]]) add(G.home[0] + dx, G.home[1] + dz); }   // 침대 앞뒤 끝까지   // 자리 · 지금 있는 곳 · 할 동작의 자리(약장·카운터 앞)까지(걸어가는 갈매미도 화면 안)
     if (gs.length < 2) for (const [x, z] of L.key) add(x, z);
     const [ex, ez] = peekDoorCell(L); if (!gs.length) for (const [dx, dz] of [[-0.9, -0.5], [0.5, 1.4]]) add(ex + 0.5 + dx, ez + 0.5 + dz);   // 빈 방: 문과 「밖으로」 글씨까지
     return pts;
