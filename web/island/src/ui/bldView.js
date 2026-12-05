@@ -230,7 +230,7 @@ export function storeCardOf(b, w, more = bdMore) {
     tone: gf.tone, toneText: gf.tone === "empty" ? "비었어요" : gf.tone === "low" ? "얼마 안 남았어요" : "" });
   const pop = w.units.length, days = winterDaysOf(w), per = winterMealsPerDay(w);
   const winter = days == null ? `<p class="bc-note">❄️ 주민이 없어서 겨울 셈을 못 해요</p>`
-    : `<p class="bc-line">❄️ 겨울에 저장고만으로 주민 ${pop}마리가 <b>${days}일</b> 먹어요</p>`;
+    : `<p class="bc-line">❄️ 겨울에 저장고만으로 주민 ${pop}마리가 마을 시간으로 <b>${days}일</b> 먹어요</p>`;
   const producers = w.units.filter(u => u.job === "farmer" || u.job === "fisher").length;
   const warn = !producers ? `<p class="bc-warn">🌾 농부나 어부가 없어서 채울 갈매미가 없어요</p>`
     : w.granaryCanBuy && !w.granaryCanBuy() ? `<p class="bc-warn">🏦 금고 돈이 모자라서 지금은 음식을 못 받아요</p>` : "";
@@ -238,7 +238,7 @@ export function storeCardOf(b, w, more = bdMore) {
   const how = `<table class="tbl bc-tbl"><tr><td>한 마리가 겨울 하루에 먹는 음식</td><td>${bdOne(per)}개</td></tr><tr><td>주민 ${pop}마리가 겨울 하루에 먹는 음식</td><td>${bdOne(per * pop)}개</td></tr>` +
     `<tr><td>맡길 때 한 개 값</td><td>🪙${GRANARY_BUY}</td></tr><tr><td>사 먹을 때 한 개 값</td><td>🪙${w.foodPrice?.() ?? w.prices?.food ?? "?"}</td></tr><tr><td>가득 차는 양</td><td>${GRANARY_MAX}개</td></tr></table>` +
     `<p class="bc-note">마을 하루는 10분이에요. 배는 1초에 ${HUNGER_PER_SEC}씩 줄고 겨울엔 ${SEASONS.winter.hunger}배 빨리 고파요. 음식 한 개는 배를 ${FOOD_FULL} 채워요${(w.hungerScale ?? 1) !== 1 ? `. 넓은 섬은 배고픔이 ${w.hungerScale}배예요` : ""}</p>` +
-    `<p class="bc-note">깨어 있을 때로 셌어요. 자는 동안은 덜 배고파서 실제로는 조금 더 버텨요</p>` +
+    `<p class="bc-note">깨어 있을 때로 셌어요. 자는 동안은 덜 고프고, 몸이 춥거나 눈이나 폭풍이 오면 조금 더 고파요</p>` +
     `<p class="bc-note">배가 ${RATION_FULL} 아래로 고프면 돈이 없어도 하나 나눠 받아요</p>`;
   return { title: "🏚 저장고", sub: "겨울 대비 음식 창고", parts: [head, bdRole(GRANARY_ROLE), today + winter + warn, more("store.more", "자세히", how)] };
 }
@@ -248,7 +248,7 @@ export function cafeCardOf(b, w, more = bdMore) {
   const inside = w.units.filter(u => u.insideBuildingId === b.id);
   const head = sumHead({ icon: "☕", big: `${inside.length}마리`, label: "지금 안에 있어요", line: inside.length ? inside.slice(0, 4).map(u => u.name).join(", ") + (inside.length > 4 ? ` 외 ${inside.length - 4}마리` : "") : "아직 들른 갈매미가 없어요" });
   const body = `<p class="bc-note">안에 있는 동안 재미가 1초에 2씩, 친구 마음이 1.5씩 차올라요</p>` +
-    `<p class="bc-note">추워진 갈매미가 🪙${COCOA_PRICE}을 가졌으면 카페에 와서 코코아를 사 마시고 몸을 녹여요. 낸 돈은 금고로 가요</p>`;
+    `<p class="bc-note">추워진 갈매미는 돈이 🪙${COCOA_PRICE} 이상 있으면 카페에 와서 코코아를 사 마시고 몸을 녹여요. 낸 돈은 금고로 가요</p>`;
   return { title: "☕ 카페", sub: "쉬어 가는 곳", parts: [head, bdRole(`갈매미가 들러 쉬면 재미와 친구 마음이 차올라요. 추운 날엔 🪙${COCOA_PRICE} 코코아로 몸을 녹여요`), more("cafe.more", "자세히", body)] };
 }
 
@@ -256,7 +256,7 @@ export function cafeCardOf(b, w, more = bdMore) {
 export function postCardOf(b, w, more = bdMore) {
   const wishes = w.wishes?.length || 0;
   const head = sumHead({ icon: "💭", big: `${wishes}개`, label: "지금 소원", line: `이룬 소원 ${fmtNum(w.wishDone || 0)}개` });
-  const role = w.economy ? `우체국이 있으면 갈매미가 소원을 더 자주 말하고, 들어주면 축하금이 🪙${WISH_REWARD * 2}로 두 배예요` : "우체국이 있으면 갈매미가 소원을 더 자주 말해요";
+  const role = w.economy ? `우체국이 있으면 갈매미가 소원을 더 자주 말하고, 들어주면 축하금을 두 배로 🪙${WISH_REWARD * 2}씩 받아요` : "우체국이 있으면 갈매미가 소원을 더 자주 말해요";
   const body = `<p class="bc-note">소원을 말하는 틈이 우체국이 없을 때의 10분의 6으로 짧아져요</p>`;
   return { title: "📮 우체국", sub: "소원과 편지", parts: [head, bdRole(role), bdGo("wish", "💭 소원 보러 가기"), more("post.more", "자세히", body)] };
 }
