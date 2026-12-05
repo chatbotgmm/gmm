@@ -1259,6 +1259,7 @@
   #msg.face .t-txt { display: flex; flex-direction: column; gap: calc(2*var(--u)); min-width: 0; } #msg.face .t-who b { font-size: var(--fs-body); }
   #msg.face .t-via { font-size: var(--fs-sm); color: var(--c-ink-2); font-weight: 400; } #msg.face .t-say { font-size: var(--fs-body); line-height: var(--lh-body); word-break: keep-all; }
   #msg.face[data-kind="warn"] .t-face { box-shadow: 0 0 0 calc(3*var(--u)) var(--c-accent-strong); }
+  #msg.face[data-go] .t-txt::after { content: none; } #msg.face[data-go] .t-say::after { content: " ›"; font-weight: 700; color: var(--c-ink-2); }   /* 얼굴 띠는 글이 세로로 쌓여서 › 가 홀로 한 줄을 먹지 않게 끝 글에 붙임 */
   #callBand { position: fixed; z-index: calc(var(--z-sheet) + 1); top: calc(var(--safe-t) + var(--chips-h, 0px) + var(--s-2)); left: 50%; transform: translateX(-50%); width: min(calc(420*var(--u)), calc(100vw - var(--safe-l) - var(--safe-r) - 32px));
     box-sizing: border-box; padding: var(--s-3) var(--s-4); border-radius: calc(22*var(--u)); background: rgba(34,30,26,.94); color: #fff; box-shadow: var(--e-2); animation: toastIn var(--t-med) var(--ease); }
   #callBand[hidden] { display: none; }
@@ -1288,7 +1289,7 @@
   .m-dig .m-dic { font-size: var(--fs-h); } .m-dig .m-dtx { flex: 1; min-width: 0; white-space: normal; word-break: keep-all; } .m-dig .m-dtx b { font-size: var(--fs-body); } .m-dig.new { box-shadow: 0 0 0 2px var(--c-accent-strong), var(--e-1); }
   .m-room .m-rface { width: calc(44*var(--u)); height: calc(44*var(--u)); border-radius: 50%; display: grid; place-items: center; background: var(--c-surface-2); }
   .m-room .k-sub { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
-  .m-room .m-rside { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: calc(4*var(--u)); } .m-room .m-rside .k-val { font-size: var(--fs-sm); }
+  .m-room .m-rside { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: calc(4*var(--u)); } .m-room .m-rside .k-val, .m-room .k-pill { font-size: var(--fs-sm); }   /* 안 읽은 수: PC에서도 13px 아래로 안 내려가게 */
   .m-room.new .k-tx b { font-weight: 800; }
   /* ---- ⚙️ 설정: 맨 위 이용권 카드 + 갈래 목록 → 누르면 그 쪽(탭 대신 쪽 넘김, phoneShell.openSub) */
   #pageSettings .stabs { position: static; display: flex; grid-template-columns: none; padding: 0; margin: 0; gap: 0; }
