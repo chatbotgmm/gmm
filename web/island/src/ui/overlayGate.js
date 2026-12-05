@@ -70,7 +70,7 @@ export function tapKind(busy, { button = false, canvas = false } = {}) {
 const importantKind = k => k === "warn" || k === "error";
 /** 알림 줄 대기열에 넣기(같은 글은 ×n으로 묶음 · 넘치면 주의가 아닌 오래된 것부터 버림). 돌려주는 값 = 버린 것들
  *  q: [{ text, kind, n, at? }] · held: 판이 열려 있나(그때는 대기열 전체에서 같은 글을 찾음 · 더 많이 기다림) */
-export function queueToast(q, it, { held = false, max = held ? GATE_MAX : 3 } = {}) {
+export function queueToast(q, it, { held = false, max = held || q.length > 3 ? GATE_MAX : 3 } = {}) {   // 판이 닫힌 뒤 아직 다 못 꺼낸 것(3개 넘게 남음)도 버리지 않음
   const same = held ? q.find(x => x.q && x.text === it.text) : (q[q.length - 1]?.q && q[q.length - 1].text === it.text ? q[q.length - 1] : null);
   if (same) { same.n = (same.n || 1) + (it.n || 1); if (it.full) same.full = true; if (JSON.stringify(same.at ?? null) !== JSON.stringify(it.at ?? null)) same.at = null; return []; }
   q.push(it); const out = [];

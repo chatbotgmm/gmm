@@ -1098,8 +1098,9 @@ export class Hud {
     const now = performance.now();
     if (this.gate?.isBusy() && !this.gate.fresh(now) && document.body.dataset.mode !== "edit") return this.notify(text, kind, true, at);   // 알림 미루기: 누른 지 오래인데 오는 바로 알림(변신 시작·소동 등)은 마을 소식처럼 판이 닫힌 뒤로(건설 안내·방금 누른 대답은 바로)
     if (opt?.kind === "warn" || opt?.kind === "error") this.logNote(text, kind, at);
+    const roomy = !!this.gate?.isBusy() || this.toastQ.length > 3;               // 판이 열려 있거나, 닫힌 뒤 아직 다 못 꺼냈으면 더 많이 기다림(버리지 않게)
     if (this.toastCur?.q) this.toastQ.unshift(this.toastCur);                     // 보이던 소식은 맨 앞으로 되돌려 안내 다음에 다시
-    for (let cap = this.gate?.isBusy() ? GATE_MAX : 3, i; this.toastQ.length > cap && (i = this.toastQ.findLastIndex(x => x.kind !== "warn" && x.kind !== "error")) >= 0;) this.toastQ.splice(i, 1);   // 넘치면 뒤쪽 소식부터(주의는 남김 · 지난 알림엔 남음)
+    for (let cap = roomy ? GATE_MAX : 3, i; this.toastQ.length > cap && (i = this.toastQ.findLastIndex(x => x.kind !== "warn" && x.kind !== "error")) >= 0;) this.toastQ.splice(i, 1);   // 넘치면 뒤쪽 소식부터(주의는 남김 · 지난 알림엔 남음)
     this.toastShow({ text, kind, q: false, n: 1, at, act }, document.body.dataset.mode === "edit" ? 4000 : 6000);   // 건설 중 안내는 4초(화면을 덜 가리게)
   }
   notify(text, kind = "info", full = false, at = null) {

@@ -176,7 +176,7 @@ export function makeRewardQueue({ mediumMs = RF_MEDIUM_MS, bigMs = RF_BIG_MS, bi
       if (same) { join(same); return true; }
       q.push({ ...r, count: 1, members: [r] });
       q.sort((a, b) => TIER_RANK[b.tier] - TIER_RANK[a.tier]);                    // 큰 카드가 먼저(같은 단계는 온 차례 — sort는 안정적)
-      while (q.length > maxQ * (api.roomy ? 2 : 1)) { let i = q.map(x => x.tier).lastIndexOf("medium"); if (i < 0) i = q.length - 1; q.splice(i, 1); }   // 넘치면 맨 뒤 띠부터 버림
+      for (const cap = maxQ * (api.roomy || q.length > maxQ + 1 ? 2 : 1); q.length > cap;) { let i = q.map(x => x.tier).lastIndexOf("medium"); if (i < 0) i = q.length - 1; q.splice(i, 1); }   // 넘치면 맨 뒤 띠부터 버림 · 판이 닫힌 뒤 아직 다 못 꺼낸 띠(maxQ 넘게 남음)는 버리지 않음
       return true;
     },
     /** 큰 카드 받기(누름). 너무 빨리 누르면(bigMin 전) 무시(force면 언제나) */

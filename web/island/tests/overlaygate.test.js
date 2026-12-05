@@ -210,3 +210,21 @@ test("tapKind: 판이 열려 있으면 단추·섬 누름만 「방금 누른 �
   const hud = src("src/ui/hud.js");
   assert.match(hud, /tapKind\(!!g\.isBusy\(\), \{ button: .*canvas: t\?\.tagName === "CANVAS" \}\); if \(k\) g\.tap\(performance\.now\(\), k\.inPanel\)/);
 });
+
+test("닫힌 뒤 아직 다 못 꺼낸 것은 다음 알림이 와도 버리지 않음(알림 줄 · 보상 띠)", () => {
+  const it = (text, kind = "info") => ({ text, kind, q: true, n: 1 });
+  const q = []; for (let i = 0; i < 7; i++) G.queueToast(q, it(`t${i}`), { held: true });
+  const out = G.queueToast(q, it("new"));                                       // 판이 닫힌 뒤(held 아님) 새 소식
+  assert.deepEqual(out, [], "닫히자마자 3개로 줄이며 기다리던 것을 버리지 않음");
+  assert.deepEqual(q.map(x => x.text), ["t0", "t1", "t2", "t3", "t4", "t5", "t6", "new"]);
+  const q3 = []; for (const t of ["a", "b", "c"]) G.queueToast(q3, it(t)); G.queueToast(q3, it("d"));
+  assert.deepEqual(q3.map(x => x.text), ["b", "c", "d"], "평소(3개 이하에서 넘침)는 예전처럼 오래된 것부터");
+  const rq = R.makeRewardQueue(); rq.roomy = true;
+  for (let i = 0; i < 10; i++) rq.push(med(`m${i}`), 0);
+  rq.roomy = false; rq.push(med("late"), 5000);                                  // 닫힌 뒤 새 띠
+  assert.equal(rq.q.length, 11, "기다리던 띠 10개 + 새 띠 모두 남음");
+  const rq2 = R.makeRewardQueue(); for (let i = 0; i < 9; i++) rq2.push(med(`m${i}`), 0);
+  assert.equal(rq2.q.length, R.RF_MAX_Q, "평소 상한은 그대로");
+  const hud = src("src/ui/hud.js");
+  assert.match(hud, /const roomy = !!this\.gate\?\.isBusy\(\) \|\| this\.toastQ\.length > 3;[^\n]*\n[^\n]*unshift[^\n]*\n\s*for \(let cap = roomy \? GATE_MAX : 3/, "바로 알림이 와도 기다리던 것을 3개로 자르지 않음(되돌린 소식을 넣기 전에 셈)");
+});
