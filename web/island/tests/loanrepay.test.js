@@ -1,5 +1,5 @@
 // 집 대출 갚기(R0): 빚진 갈매미 대부분이 주머니 0~10닢이라 한 닢도 못 갚는데 이자는 마을 하루마다(다녀온 사이 포함, 열심히 플레이어면 실제 하루에 9번쯤)
-// 붙어 빚이 끝없이 불던 것을 고침. 규칙(bank.js loanAfterDay · repayOf · spareOf):
+// 붙어 빚이 끝없이 불던 것을 고침. 규칙(bank.js loanDay · loanPay · repayOf · spareOf, World.repayKeep):
 //  · 이자(금리 + 1%p)는 그날 몫을 다 갚은 날에만 남은 빚에 붙음(못 갚은 날은 「갚을 날 미룸」) · 빚은 처음 빌린 돈의 1.5배까지 · 하루 몫은 남은 빚 ÷ 5(올림)보다 작지 않게
 //  · 주머니가 모자라면 예금에서 갚음 · 빚이 있으면 가구·코코아를 살 때 그날 몫 + REPAY_KEEP을 남김
 import { test } from "node:test";
@@ -65,4 +65,15 @@ test("World: 밀린 채로는 빚이 그대로, 밀린 몫이 없는 날만 이�
   w.awayDues(10, 10 * 3600e3, new Date(2026, 11, 5, 12)); assert.equal(mini.loan.left, 20, "밀린 채 다녀옴: 이자 없음");
   mini.coins = 100; w.awayDues(10, 10 * 3600e3, new Date(2026, 11, 5, 12));
   assert.equal(mini.loan, null, "밀린 몫 16(빈 주머니로 다녀온 3일) + 오늘 몫 4 = 20 → 첫날에 다 갚음");
+});
+
+test("옷값은 빚보다 먼저: 추웠던 적이 있고 잡화점이 있으면 낮 동안·날이 바뀔 때 갚기가 다음 옷값 + 밥값 두 번어치를 남김(리뷰 고침)", () => {
+  const { w, mini } = town(); w.shopB = () => ({ id: "stub" });                  // 잡화점이 있다고 봄(시험 받침)
+  const keep = Math.max(BK.REPAY_KEEP, 6 + 2 * w.foodPrice());                    // 털목도리 6
+  mini.loan = { left: 40, per: 8, orig: 40, due: 30 }; mini.coins = 40; mini.feltCold = 0;
+  assert.equal(w.repayKeep(mini), BK.REPAY_KEEP, "안 추웠으면 예전 그대로 10");
+  mini.feltCold = 1; assert.equal(w.repayKeep(mini), keep);
+  w.payDueLoans(); assert.equal(mini.coins, keep, "목도리 살 돈은 남김"); assert.equal(mini.loan.left, 40 - (40 - keep));
+  mini.clothes = ["scarf", "coat"]; assert.equal(w.repayKeep(mini), BK.REPAY_KEEP, "옷을 다 가졌으면 10");
+  mini.clothes = []; w.shopB = () => null; assert.equal(w.repayKeep(mini), BK.REPAY_KEEP, "잡화점이 없으면 살 수 없으니 10");
 });

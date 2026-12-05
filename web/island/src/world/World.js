@@ -809,7 +809,7 @@ export class World {
       const out = talk && !u.insideBuildingId; let said = false;
       if (u.loan) {
         u.loan = BK.loanDay(u.loan, this.monOn() ? this.bank.mon.rate : null);    // 이자(밀린 몫이 없을 때만, 처음 빚의 LOAN_CAP배까지) + 오늘 몫을 밀린 몫에(bank.js)
-        const k = u.loan ? BK.repayOf(u.loan, u.coins, u.saved) : 0;              // 주머니(REPAY_KEEP은 남김) → 모자라면 예금에서
+        const k = u.loan ? BK.repayOf(u.loan, u.coins, u.saved, this.repayKeep(u)) : 0;   // 주머니(REPAY_KEEP · 옷값은 남김, repayKeep) → 모자라면 예금에서
         if (k) { this.takeRepay(u, k); repaid += k; }
         if (!u.loan) { if (talk) emote(u, "🏠 집값 다 갚았다!", 2.4); said = true; this.emit("loanPaid", { u }); }
         else if (!k && out) { emote(u, "집값은 다음에 갚을게…", 2); said = true; }
@@ -821,18 +821,24 @@ export class World {
     return { total, n, repaid };
   }
 
-  /** 대출 k 갚기(repayOf가 정한 돈): 주머니(REPAY_KEEP 위) → 모자라면 예금에서 → 금고(장부 repay) */
+  /** 대출을 갚고도 주머니에 남길 돈: REPAY_KEEP, 추웠던 적이 있어 다음 옷을 사야 하는 갈매미는 옷값 + 밥값 두 번어치(unitBrain이 옷을 사러 가는 문턱).
+   *  낮 동안 갚기가 REPAY_KEEP 위를 5초마다 다 가져가 빚진 갈매미가 겨우내 목도리·외투를 못 사던 것을 막음(밥과 같이 옷도 빚보다 먼저) */
+  repayKeep(u) {
+    const cw = (u.feltCold || 0) >= 1 && this.shopB() ? CLO.nextClothes(u) : null;
+    return cw ? Math.max(BK.REPAY_KEEP, CLOTHES[cw].price + 2 * this.foodPrice()) : BK.REPAY_KEEP;
+  }
+  /** 대출 k 갚기(repayOf가 정한 돈): 주머니(repayKeep 위) → 모자라면 예금에서 → 금고(장부 repay) */
   takeRepay(u, k) {
-    const c = Math.min(k, Math.max(0, (u.coins || 0) - BK.REPAY_KEEP)); u.coins -= c; if (k > c) u.saved = Math.max(0, (u.saved || 0) - (k - c));
+    const c = Math.min(k, Math.max(0, (u.coins || 0) - this.repayKeep(u))); u.coins -= c; if (k > c) u.saved = Math.max(0, (u.saved || 0) - (k - c));
     u.loan = BK.loanPay(u.loan, k); this.bank.repaid += k; this.deposit(k, "returned", "repay");
   }
-  /** 낮 동안 갚기(5초마다, 난수 안 씀): 밀린 몫이 있는 갈매미가 주머니에 REPAY_KEEP보다 많이 가지면 그만큼 바로 갚음(예금은 안 건드림).
+  /** 낮 동안 갚기(5초마다, 난수 안 씀): 밀린 몫이 있는 갈매미가 주머니에 repayKeep보다 많이 가지면 그만큼 바로 갚음(예금은 안 건드림).
    *  번 돈을 날이 바뀌기 전에 다 써 버려 늘 0~10닢으로 날을 넘기던 일을 막음. 다 갚으면 날이 바뀔 때처럼 말풍선 · loanPaid */
   payDueLoans() {
     if (!this.economy) return;
     for (const u of this.units) {
-      const l = u.loan; if (!l || !(l.due > 0) || (u.coins || 0) <= BK.REPAY_KEEP) continue;
-      const k = BK.repayOf(l, u.coins, 0); if (!k) continue; this.takeRepay(u, k);
+      const l = u.loan, keep = l && l.due > 0 ? this.repayKeep(u) : 0; if (!l || !(l.due > 0) || (u.coins || 0) <= keep) continue;
+      const k = BK.repayOf(l, u.coins, 0, keep); if (!k) continue; this.takeRepay(u, k);
       if (!u.loan) { if (!u.insideBuildingId) emote(u, "🏠 집값 다 갚았다!", 2.4); this.emit("loanPaid", { u }); }
     }
   }
