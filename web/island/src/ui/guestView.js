@@ -58,10 +58,10 @@ export function pierCardOf(w, { ren = false } = {}) {
   const rows = list.length ? list.map(g => { const done = g.wishes.filter(x => x.done).length;
     return `<button class="bc-guest ghost" data-act="guest" data-id="${guvEsc(g.gid)}">${guestIcon(g)} <b>${guvEsc(g.name)}</b> <span class="dim">${guvEsc(KIND_BY_ID[g.kind]?.name ?? "")}</span> <em>${done}/${g.wishes.length}</em></button>`; }).join("")
     : `<p class="bc-note">${guvEsc(BOAT_TEXT.none)}</p>`;
-  const beds = w.economy ? bedsFree(w) : 0, staying = list.some(g => g.bed);
+  const beds = w.economy ? bedsFree(w) : 0, staying = list.some(g => g.bed), inn = [...w.buildings.values()].some(b => BUILDINGS[b.defId]?.inn && w.isDone(b));   // 게스트하우스가 있으면 침대 수로 말함
   return { title: `⛵ ${f.islandName || BOAT_TEXT.title}`, sub: starsText(f.stars),
     parts: [`<p class="bc-line">${guvEsc(nextBoatLine(w))}</p>`, `<div class="bc-guests">${rows}</div>`,
-      `<p class="bc-note">${guvEsc(beds > 0 ? BOAT_TEXT.beds.replace("{n}", beds) : staying ? BOAT_TEXT.bedsFull : BOAT_TEXT.noBeds)}</p>${beds > 0 ? "" : `<p class="bc-note">${guvEsc(BOAT_TEXT.bedTip)}</p>`}`,
+      `<p class="bc-note">${guvEsc(beds > 0 ? (inn ? BOAT_TEXT.bedsInn : BOAT_TEXT.beds).replace("{n}", beds) : staying ? (inn ? BOAT_TEXT.bedsFullInn : BOAT_TEXT.bedsFull) : BOAT_TEXT.noBeds)}</p>${beds > 0 ? "" : `<p class="bc-note">${guvEsc(BOAT_TEXT.bedTip)}</p>`}`,
       islandRenHtml(w, ren)].filter(Boolean) };
 }
 /** 손님 카드 { title, sub, parts } · 손님이 떠났으면 null */

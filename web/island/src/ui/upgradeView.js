@@ -33,10 +33,10 @@ export function upgradeAsk(w, b, r = w.upgradeCheck(b)) {
 /** 누르면: 확인창(hud.confirm) → 시작. 결과 { ok, reason } */
 export async function runUpgrade(hud, w, b) {
   const r = w.upgradeCheck(b);
-  if (!r.ok) { hud.status?.(r.reason, { kind: "warn" }); return { ok: false, reason: r.reason }; }
+  if (!r.ok) { hud.sfx?.no?.(); hud.status?.(r.reason, { kind: "warn" }); return { ok: false, reason: r.reason }; }
   if (hud.confirm && !await hud.confirm(upgradeAsk(w, b, r))) return { ok: false, reason: "취소" };
   const res = w.startUpgrade(b.id);
-  if (!res.ok) hud.status?.(res.reason, { kind: "warn" });
+  if (!res.ok) { hud.sfx?.no?.(); hud.status?.(res.reason, { kind: "warn" }); }
   return res;
 }
 

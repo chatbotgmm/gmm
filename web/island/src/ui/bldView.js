@@ -13,6 +13,7 @@ import { owns } from "../world/furniture.js";
 import { newsDay } from "../world/news.js";
 import { fmtLeft, sickLeftOf, stateLabelOf, sickLeftText } from "./gullView.js";
 import { VIEW, leftWord } from "./viewPrefs.js";
+import { WEATHER, SEASONS } from "../world/season.js";
 import { sumHead, moreBox, fmtNum } from "./hudParts.js";
 /** 밭이 다 자라기까지: 쉬운 보기는 낱말, 🔧 자세히 보기는 분·초 */
 const growLeft = s => VIEW.adv ? `${fmtLeft(s)} 남음` : { "곧": "곧 다 자라요", "조금 더": "조금 더 자라야 해요", "한참": "한참 자라야 해요" }[leftWord(s)];
@@ -30,6 +31,7 @@ export function bldKindOf(b, w) {
   if (def.field) return "field";
   if (def.clinic) return "clinic";
   if (b.defId === "shop") return "shop";
+  if (def.role) return "role";
   return null;
 }
 
@@ -163,4 +165,45 @@ export function shopCardOf(b, w, tab = shopTabDefault(w)) {
       `<p class="bc-note">집주인이 돈이 모이면 자기 돈으로 사 가요</p>`;
   }
   return { title: "🏪 잡화점", sub: "가구·옷을 팔아요", parts: [tabs, body] };
+}
+
+// ---- 사용자 모델 15개의 역할 카드(catalog def.role): 한 줄 + 앱 단추(def.role.app) + 건물마다 덧붙이는 칸
+/** 지금 안에 있는 갈매미 수(들르는 곳) */
+export const visitorsIn = (b, w) => w.units.filter(u => u.insideBuildingId === b.id).length;
+/** 기상 관측소: 지금 날씨 · 얼마나 이어질지 · 다음에 올 날씨 확률(계절 가중치, world/season.js pickWeather와 같은 셈 · 폭풍 뒤엔 폭풍 없음) */
+export function forecastOf(w) {
+  const now = w.weather?.kind || "clear", wt = { ...(SEASONS[w.season] || SEASONS.autumn).weights }; if (now === "storm") wt.storm = 0;
+  const tot = Object.values(wt).reduce((a, c) => a + c, 0) || 1;
+  const next = Object.entries(wt).filter(([, v]) => v > 0).map(([k, v]) => ({ k, p: Math.round(v / tot * 100) })).sort((a, c) => c.p - a.p);
+  const t = Math.max(0, w.weather?.t ?? 0), soon = t < 60 ? "곧 바뀌어요" : t < 150 ? "조금 더 이어져요" : "한참 이어져요";
+  return { now, t, soon, next };
+}
+export function roleCardOf(b, w) {
+  const def = BUILDINGS[b.defId], r = def.role || {}, parts = [`<p class="bc-line">${bdEsc(r.line || "")}</p>`];
+  if (def.visit) { const n = visitorsIn(b, w); parts.push(`<p class="bc-note">${n ? `지금 <b>${n}마리</b>가 안에 있어요` : "아직 들른 갈매미가 없어요"}</p>`); }
+  if (def.inn) {
+    const gs = (w.guests || []).filter(g => g.bed === b.id);
+    parts.push(`<p class="bc-note">🛏 손님 침대 <b>${gs.length}/${def.inn}</b></p>` + (gs.length ? `<p class="bc-note">묵는 손님 ${gs.map(g => bdEsc(g.name)).join(", ")}</p>` : ""));
+  }
+  if (def.forecast) {
+    const f = forecastOf(w), W = k => WEATHER[k] || WEATHER.clear;
+    parts.push(`<p class="bc-line">${W(f.now).icon} 지금 <b>${W(f.now).name}</b>, ${f.soon}</p>` +
+      `<p class="bc-note">다음 날씨 ${f.next.slice(0, 3).map(x => `${W(x.k).icon} ${W(x.k).name} ${x.p}%`).join(", ")}</p>`);
+  }
+  if (def.furnShop) {
+    const houses = [...w.buildings.values()].filter(h => BUILDINGS[h.defId].house && w.isDone(h));
+    parts.push(`<ul class="bc-shop">${SHOP_FURNITURE.map(id => { const f = FURNITURE[id], have = houses.filter(h => owns(h, id)).length;
+      return `<li><div><b>${bdEsc(f.name)}</b> <span class="bc-price">🪙${f.price}</span> <span class="dim">아늑함 +${f.comfort}, 가진 집 ${have}/${houses.length}</span></div></li>`; }).join("")}</ul>`);
+  }
+  const easyMon = r.app === "mon" && !VIEW.adv;                                    // 쉬운 보기엔 중앙은행 탭이 없어 은행 금고가 열림(hud.openRoleApp): 단추 글과 안내를 그에 맞춤
+  if (easyMon) parts.push(`<p class="bc-note">금리는 🔧 자세히 보기를 켜면 정할 수 있어요</p>`);
+  if (r.app) parts.push(`<button type="button" class="bc-go" data-act="app" data-app="${bdEsc(r.app)}">${bdEsc(easyMon ? "🏦 은행 금고 열기" : r.btn || "열기")}</button>`);
+  return { title: `${ROLE_ICON[def.id] || "🏛"} ${def.name}`, sub: r.sub || "", parts };
+}
+export const ROLE_ICON = { bakery: "🥐", stampShop: "🏵", guestHouse: "🛏", summonPlaza: "🥚", furnitureShop: "🛋", library: "📚", bathhouse: "♨️", stage: "🎵",
+  weatherStation: "🌤", townHall: "🏛", museum: "🖼", embassy: "🕊", tradePort: "⚓", airshipDock: "🎈" };
+/** 섬에서 누른 건물이 카드 없이 바로 여는 앱(def.role.direct — 도장가게·소환의 광장): 둘러보기에서 다 지은 것만. 아니면 null */
+export function roleTapApp(b, w, mode = "view") {
+  const r = b && BUILDINGS[b.defId]?.role;
+  return r?.direct && r.app && mode === "view" && (!w?.isDone || w.isDone(b)) ? r.app : null;
 }

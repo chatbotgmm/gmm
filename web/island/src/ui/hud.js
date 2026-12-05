@@ -21,14 +21,14 @@ import { SKY_EVENTS } from "../world/skywatch.js";
 import { DAILY_COUNT } from "../world/daily.js";
 import { CoachMarks } from "./coach.js";
 import { josa } from "../util.js";
-import { moreBox, vaultChipOf, townChipOf, tempChipOf, hungerCall, HUNGER_CHIP, DECO_GROUPS, decoGroupOf, galleryOrder } from "./hudParts.js";
+import { moreBox, vaultChipOf, townChipOf, tempChipOf, hungerCall, HUNGER_CHIP, DECO_GROUPS, decoGroupOf, galleryOrder, galleryShows } from "./hudParts.js";
 import { makeSpendSum, chipSpendText, countAt, VF_SUM_MS, VF_COUNT_MS, VF_FLASH_MS } from "./vaultFx.js";
 import { BankPhone } from "./bankPhone.js";
 import { VIEW, setAdv } from "./viewPrefs.js";
 import { appsVisible } from "./appUnlock.js";
 import { planInfo, bridgeInfo, planHtml, cardMeta } from "./buildView.js";
 import { summonHtml, summonButton } from "./summonView.js";
-import { bldKindOf, siteCardOf, fieldCardOf, clinicCardOf, shopCardOf, shopTabDefault } from "./bldView.js";
+import { bldKindOf, siteCardOf, fieldCardOf, clinicCardOf, shopCardOf, shopTabDefault, roleCardOf } from "./bldView.js";
 import { TAG_MODE_DEFAULT, tagMode } from "./nameTagRules.js";
 import { stateLabelOf, giftPickHtml, giftSwaps, GIFT_IN_MIN, stampShopHtml, stampShopKey, stampBadge, FORM_ICONS, petButtonOf, gullCardOf, gullMiniLine, gullDetailParts } from "./gullView.js";
 import { mountUpgrade, hideUpgrade } from "./upgradeView.js";
@@ -152,7 +152,7 @@ export class Hud {
       queueMicrotask(() => this.placeConfirm());                                    // 고스트를 다 옮긴 뒤(refresh가 끝난 뒤) 카드 자리를 봄
     };
     // 못 짓는 자리를 눌렀는데 옆에도 빈 자리가 없음: 까닭을 주황 알림으로 + 확인 카드를 한 번 흔듦(그냥 날아가지 않게 · 편의성 점검 4번)
-    tools.onBadSpot = why => { this.status(`🚫 ${why || "여기는 지을 수 없어요"} · 초록 고스트가 되는 자리를 눌러요`, { kind: "warn" }); cf.classList.remove("shake"); void cf.offsetWidth; cf.classList.add("shake"); clearTimeout(this.shakeT); this.shakeT = setTimeout(() => cf.classList.remove("shake"), 500); };
+    tools.onBadSpot = why => { this.sfx?.no?.(); this.status(`🚫 ${why || "여기는 지을 수 없어요"} · 초록 고스트가 되는 자리를 눌러요`, { kind: "warn" }); cf.classList.remove("shake"); void cf.offsetWidth; cf.classList.add("shake"); clearTimeout(this.shakeT); this.shakeT = setTimeout(() => cf.classList.remove("shake"), 500); };
     cfBuild.onclick = () => tools.confirmBuild();
     const cfInfo = document.getElementById("cfInfo");                                // 휴대폰: 둘째 줄(재료·짓는 이)은 한 줄로 줄여 두고 누르면 펼침
     cfInfo.onclick = () => { const open = cfInfo.dataset.open !== "1"; cfInfo.dataset.open = open ? "1" : "0"; cfInfo.setAttribute("aria-expanded", String(open)); };
@@ -436,6 +436,13 @@ export class Hud {
     mv.onclick = ok ? () => { c.hidden = true; this.tools.setMode("move", b.id); } : null;
   }
   /** 🏵 도장 가게(소원 앱의 가게 접기를 펼친 채로): 건물 카드·가구 없는 방에서 */
+  /** 역할 건물(catalog def.role.app)이 여는 곳: stamp 도장 가게 · mon 중앙은행(🔧 자세히 보기가 꺼져 있으면 은행 금고) · pier 부두 카드 · 그 밖은 같은 이름 앱 */
+  openRoleApp(app) {
+    if (app === "stamp") { this.openStampShop(); return; }
+    if (app === "pier") { this.guestCard(null); return; }
+    if (app === "mon") { this.bankTab = VIEW.adv && this.world.monInfo?.() ? "mon" : "vault"; app = "bank"; }
+    this.openPhone(); this.openApp(app);
+  }
   openStampShop() { this.openPhone(); this.openApp("wish"); const d = document.querySelector("#dailyBody details.sshop"); if (d) { d.open = true; d.scrollIntoView?.({ block: "nearest" }); } }
   /** 카드 종류별 글(bldView.js) */
   bldCardOf(b, kind) {
@@ -443,6 +450,7 @@ export class Hud {
     if (kind === "site") return siteCardOf(b, w, more);
     if (kind === "field") return fieldCardOf(b, w, more);
     if (kind === "clinic") return clinicCardOf(b, w, more);
+    if (kind === "role") return roleCardOf(b, w);
     return shopCardOf(b, w, this.shopTab || shopTabDefault(w));
   }
   /** 건물 카드 아래 칸: 칸마다 HTML이 바뀐 것만 고침(update 5Hz). 다 지어져 종류가 바뀌면 다시 열고, 철거되면 닫음 */
@@ -477,10 +485,11 @@ export class Hud {
     if (act === "follow") { const u = w.units.find(o => String(o.unitId) === t.dataset.id); if (u) this.onUnitFollow?.(u); return; }   // 따라가기만 + 가까이(다시 눌러도 안 풀림)
     if (act === "tab") { this.shopTab = t.dataset.tab; this.syncBldCard(); return; }
     if (act === "stamp") { document.getElementById("houseCard").hidden = true; this.openStampShop(); return; }
+    if (act === "app") { document.getElementById("houseCard").hidden = true; this.openRoleApp(t.dataset.app); return; }   // 역할 건물 카드의 앱 단추(마을회관 → 중앙은행 등)
     if (act === "shop") { const s = [...w.buildings.values()].find(o => String(o.id) === t.dataset.id); if (s) this.onGoto?.(s); return; }   // 가구 없는 집 카드: 🛍 잡화점으로 + 잡화점 카드
     if (act === "doctor") {
       const id = t.dataset.id, u = id ? w.units.find(o => String(o.unitId) === id) : null, r = w.setDoctor(b.id, u ? u.unitId : null);
-      if (!r.ok) { this.status(r.reason, { kind: "warn" }); return; }
+      if (!r.ok) { this.sfx?.no?.(); this.status(r.reason, { kind: "warn" }); return; }
       this.moreOpen.set("clinic.doc", false);
       this.status(u ? `${josa(u.name, "이", "가")} 당번 의사가 됐어요` : "당번 의사를 비웠어요. 환자는 침대에서 쉬며 나아요", { kind: "good" });
       this.syncBldCard();
@@ -571,10 +580,10 @@ export class Hud {
     for (const p of document.querySelectorAll(".spanel")) p.hidden = p.dataset.stab !== t;
   }
   // ---- 갈매폰
-  openPhone() { this.phone.hidden = false; this.openApp(null); this.sfx?.play("phoneOpen", { vol: 0.5 }); }
-  closePhone() { if (!this.phone.hidden) this.sfx?.play("phoneClose", { vol: 0.5 }); this.bankUI?.leave(); this.phone.hidden = true; this.app = null; this.appFrom = null; this.shell?.onClose(); }
+  openPhone() { this.phone.hidden = false; this.openApp(null); this.sfx?.play("phoneOpen", { vol: 1 }); }   // 열기 파일이 닫기보다 16 dB 작아서 1 · .2로 맞춤
+  closePhone() { if (!this.phone.hidden) this.sfx?.play("phoneClose", { vol: 0.2 }); this.bankUI?.leave(); this.phone.hidden = true; this.app = null; this.appFrom = null; this.shell?.onClose(); }
   /** ☰ 메뉴(같은 시트를 씀) */
-  openMenu() { if (this.phone.hidden) { this.phone.hidden = false; this.sfx?.play("phoneOpen", { vol: 0.5 }); } this.openApp("menu"); this.drawQuick(); }
+  openMenu() { if (this.phone.hidden) { this.phone.hidden = false; this.sfx?.play("phoneOpen", { vol: 1 }); } this.openApp("menu"); this.drawQuick(); }
   /** ‹ 뒤로 · Esc 한 단계: 앱 → (메뉴·소식지에서 왔으면 그곳, 아니면 홈) → 닫기 */
   phoneBackStep() {
     if (this.shell?.back() || this.bankUI?.back()) return;                          // 설정 갈래 쪽 → 설정 목록 · 🖨 찍기 판 → 닫기
@@ -748,7 +757,7 @@ export class Hud {
     const box = document.getElementById("letter");
     document.getElementById("letterTitle").textContent = letter.title;
     document.getElementById("letterBody").innerHTML = letter.lines.map(l => `<p>${escHtml(l)}</p>`).join("") + `<p class="sign">${escHtml(letter.sign)}</p>`;
-    box.hidden = false; this.sfx?.play("phoneOpen", { vol: 0.5 }); box.classList.toggle("story", !!letter.alt);
+    box.hidden = false; this.sfx?.play("phoneOpen", { vol: 1 }); box.classList.toggle("story", !!letter.alt);
     const close = () => { if (box.hidden) return; box.hidden = true; letter.onClose?.(); }, alt = letter.alt || { label: "💬 소식 보기", app: "news" };   // alt: 두 번째 단추(엔딩 편지 = 🗝 비밀 수첩)
     const nb = document.getElementById("letterNews"); nb.textContent = alt.label;
     document.getElementById("letterClose").onclick = close; nb.onclick = () => { close(); this.openPhone(); this.openApp(alt.app); };
@@ -854,7 +863,7 @@ export class Hud {
   }
   /** 건물 갤러리: 잠금·계절이 바뀔 때만 카드를 다시 만들고, 고르기만 했으면 표시만 바꿈(사진이 깜빡이지 않고 밀어 둔 자리도 그대로) */
   drawBuildTray(arg) {
-    const w = this.world, defs = galleryOrder(Object.values(BUILDINGS).filter(d => d.menu !== false));   // 은행·예전 건물은 메뉴에서 뺌. 장식은 갈래끼리 모아서
+    const w = this.world, defs = galleryOrder(Object.values(BUILDINGS).filter(d => d.menu !== false && galleryShows(d, w.rank)));   // 은행·예전 건물은 메뉴에서 뺌. 장식은 갈래끼리 모아서
     const key = `${w.rank}|${w.season}|${defs.map(d => w.builderFor(d) ? 1 : 0).join("")}`;
     if (key !== this.trayKey || w !== this.trayWorld) { this.trayKey = key; this.trayWorld = w; this.buildCards = defs.map(d => this.buildCard(d)); }
     for (const c of this.buildCards) { const on = c.dataset.build === arg; c.classList.toggle("on", on); c.setAttribute("aria-pressed", String(on)); }

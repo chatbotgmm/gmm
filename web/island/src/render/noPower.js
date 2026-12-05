@@ -20,7 +20,7 @@ const NP_CSS = `.nopw { position: absolute; left: 0; top: 0; width: 40px; height
 .nopw::before { content: ""; position: absolute; left: 50%; bottom: -8px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: #4a3a2acc; }
 .nopw::after { content: ""; position: absolute; left: 50%; bottom: -5px; margin-left: -4px; border: 4px solid transparent; border-bottom: 0; border-top-color: #fffdf8; }`;
 const NP_NONE = [];                                                               // 아직 풍차·가로등을 안 놓은 마을(powerOpen): 배지 없음
-const NP_EMOJI = { streetlamp: "💡", cafe: "☕", shop: "🏪", post: "📮" };
+const NP_EMOJI = { streetlamp: "💡", lantern2: "🏮", cafe: "☕", shop: "🏪", post: "📮" };
 
 export class NoPowerBadges {
   constructor({ camera, overlay, getWorld, getViews, card }) {
@@ -77,7 +77,7 @@ export class NoPowerBadges {
     const keep = new Set(); this.items = [];
     for (const b of list) { const v = views.views.get(b.id); if (!v) continue; keep.add(b.id);
       let el = this.els.get(b.id); if (!el) { el = document.createElement("div"); el.className = "nopw"; el.hidden = true; el.innerHTML = NP_ICON; this.root.appendChild(el); this.els.set(b.id, el); }
-      this.items.push({ b, v, el, lamp: b.defId === "streetlamp" ? 1 : 0, on: false, st: null, tf: "", op: "" }); }
+      this.items.push({ b, v, el, lamp: b.defId === "streetlamp" || BUILDINGS[b.defId]?.lamp ? 1 : 0, on: false, st: null, tf: "", op: "" }); }
     for (const [id, el] of this.els) if (!keep.has(id)) { el.remove(); this.els.delete(id); }
   }
 }

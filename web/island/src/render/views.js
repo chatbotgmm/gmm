@@ -15,6 +15,7 @@ import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { instanceChar } from "./charInstance.js";
 import { formOf } from "../world/evolve.js";
 import { packLook } from "./loadPack.js";
+import { WallLanterns } from "./wallLanterns.js";
 
 const _badgeP = new THREE.Vector3(), _badgeQ = new THREE.Vector3(), _lineP = new THREE.Vector3(), _tipP = new THREE.Vector3();
 const SITE_NEAR = 34;                                                            // 공사장 배지 둘째 줄은 카메라에서 이 거리(m) 안에서만(전기 없음 배지와 같은 거리)
@@ -22,6 +23,7 @@ const SITE_NEAR = 34;                                                           
 export class BuildingViews {
   constructor(scene, world, overlay) {
     this.scene = scene; this.world = world; this.views = new Map(); this.overlay = overlay; this.economy = () => world.economy;
+    this.lanterns = new WallLanterns(scene, world);                                 // 문 옆 벽 등불(data/wallLanterns.js): 섬 전체를 묶어 그리기 1번, 밤·전기는 render/wallLanterns.js
     world.on("buildingAdded", b => this.add(b));
     world.on("buildingRemoved", b => this.remove(b.id));
     world.on("buildingMoved", e => { this.remove(e.b.id); this.add(e.b); });        // ↔ 옮기기(relocate.js): 새 자리에 다시 그림(모델은 받아 둔 것 — 진행률·불빛·벤치 좌판 높이도 새로)
@@ -37,7 +39,7 @@ export class BuildingViews {
     const v = { holder, badge, building: b, height: def.height + 0.4 }; this.views.set(b.id, v); this.scene.add(holder);
     const model = await buildingModel(def, { ramp: b.ramp, season: this.world.season });
     if (this.views.get(b.id) !== v) return;                                       // 불러오는 사이 철거됐으면 버림
-    holder.add(model); v.model = model; v.baseY = model.scale.y;
+    holder.add(model); v.model = model; v.baseY = model.scale.y; this.lanterns.add(v, def);
     if ((def.field && def.prop) || def.asset?.startsWith("assets/deco/")) poolFor(this.scene).add(model);   // 밭 틀(칸마다 같은 모델)·Kenney 장식(종류마다 같은 모양·재질)은 묶어 그림
     if (def.id === "bench") {                                                       // 좌판 높이를 모델에서 직접 잼(앉을 때 엉덩이를 맞춤): 칸 가운데(앞쪽으로 0.12)에서 위→아래 광선
       holder.updateMatrixWorld(true); const o = new THREE.Vector3(0, 5, 0.2).applyMatrix4(holder.matrixWorld);
@@ -58,6 +60,7 @@ export class BuildingViews {
       const b = v.building, p = Math.min(1, b.hits / b.need);
       if (!v.model) continue;
       v.shown = v.shown ?? p; if (Math.abs(p - v.shown) > 0.002) this.animating = true; v.shown += (p - v.shown) * Math.min(1, dt * (p >= 1 && this.juice ? 14 : 4));   // 주스: 다 지으면 남은 솟음을 빨리 끝내고 팝(render/juice.js)
+      const lit = p >= 1 && v.shown >= 0.97; if (lit !== v.lanternDone) { v.lanternDone = lit; this.lanterns.dirty = true; }   // 다 지어 다 솟으면 벽 등불이 붙음(짓는 중·솟는 중엔 없음 — 낮은 모델 앞에 뜨지 않게, 주스 완공 팝과 같은 0.97)
       v.model.scale.y = v.baseY * Math.max(0.04, 0.08 + 0.92 * v.shown);
       if (p < 1 && !v.scaffold) {
         const def = BUILDINGS[b.defId], box = new THREE.Box3().setFromObject(v.model), size = box.getSize(new THREE.Vector3());
@@ -94,11 +97,13 @@ export class BuildingViews {
   }
   /** ↔ 옮기기 미리보기: 든 건물 모델을 p = { x, y, z, angle }(월드 좌표·라디안)로 띄워 옮겨 보임. null이면 제자리로(밑동 그늘도 다시) */
   preview(id, p) {
-    const v = this.views.get(id); if (!v) return;
+    const v = this.views.get(id); if (!v) return; this.lanterns.dirty = true;     // 벽 등불도 따라 움직임
     if (p) { v.home ||= { pos: v.holder.position.clone(), rot: v.holder.rotation.y }; v.holder.position.set(p.x, p.y, p.z); v.holder.rotation.y = p.angle; if (v.ground) v.ground.visible = false; return; }
     if (!v.home) return; v.holder.position.copy(v.home.pos); v.holder.rotation.y = v.home.rot; v.home = null; if (v.ground) v.ground.visible = true;
   }
-  remove(id) { const v = this.views.get(id); if (!v) return; this.scene.remove(v.holder); poolFor(this.scene).remove(v.holder); if (v.ground) this.scene.remove(v.ground); v.badge.remove(); this.views.delete(id); }   // 묶어 그리던 모델(밭 틀·Kenney 장식)은 바로 빼기(기다리면 4프레임쯤 남아 보임)
+  /** 섬을 바꿀 때(main.js mount): 묶어 그리던 벽 등불을 GPU에서 내림 */
+  dispose() { this.lanterns.dispose(); }
+  remove(id) { const v = this.views.get(id); if (!v) return; this.lanterns.remove(v); this.scene.remove(v.holder); poolFor(this.scene).remove(v.holder); if (v.ground) this.scene.remove(v.ground); v.badge.remove(); this.views.delete(id); }   // 묶어 그리던 모델(밭 틀·Kenney 장식)은 바로 빼기(기다리면 4프레임쯤 남아 보임)
   setHighlight(id) {                                                              // 철거 도구가 가리키는 건물을 붉게
     for (const [bid, v] of this.views) v.holder.traverse(o => { if (o.isMesh) {
       if (!o.userData.baseMat) o.userData.baseMat = o.material;

@@ -249,7 +249,7 @@ export class RoomView {
   }
   commit() {
     const g = this.ghost, ok = g.moving != null ? F.move(this.world, this.b, g.moving, g.x, g.z, g.rot, this.li) : F.place(this.world, this.b, g.id, g.x, g.z, g.rot, this.li);
-    if (!ok) return this.status("여기엔 놓을 수 없어요. 벽 밖이거나 다른 가구와 겹쳐요");
+    if (!ok) { this.onSound?.("no"); return this.status("여기엔 놓을 수 없어요. 벽 밖이거나 다른 가구와 겹쳐요"); }
     this.onSound?.("furniture"); this.status(`${FURNITURE[g.id].name}을 놓았어요`); this.ghost = null; this.build(); this.refreshUI();
   }
   /** 🪄 정리하기: 갈매미가 알아서 놓은 가구만 벽·앞면·길을 보고 다시 놓음(world/furniture.js relayout) */

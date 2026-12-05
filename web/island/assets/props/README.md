@@ -27,6 +27,22 @@
 | storehouse | 9,375 | stone_house_3d_model.glb |
 | street_lamp | 9,561 (+발광 마스크 256px) | tripo_convert_8a67f70c… |
 | windmill (풍차 발전소) | 44,733 = 몸통 33,108 + 날개 11,625 (+등불 발광 마스크 512px, 등불 1) | windmill_3d_model.glb (2026-11-28, 아래) |
+| airship_dock (비행선 승강장) | 19,302 | 사용자 제작(Tripo), 20c34359….glb (2026-12-05, 아래) |
+| bakery (베이커리) | 19,032 | 사용자 제작(Tripo), 478c9cb7….glb (2026-12-05, 아래) |
+| bathhouse (목욕탕) | 19,442 | 사용자 제작(Tripo), fd5699d3….glb (2026-12-05, 아래) |
+| embassy (외교대사관) | 19,724 | 사용자 제작(Tripo), 8256eef6….glb (2026-12-05, 아래) |
+| furniture_shop (가구가게) | 19,366 | 사용자 제작(Tripo), 466a7b30….glb (2026-12-05, 아래) |
+| guest_house (게스트하우스) | 18,736 | 사용자 제작(Tripo), 44834a05….glb (2026-12-05, 아래) |
+| lantern2 (랜턴) | 18,732 (+유리판 발광 마스크 512px) | 사용자 제작(Tripo), 2604e863….glb (2026-12-05, 아래) |
+| wall_lantern (벽 등불, 한 파일) | 1,599 (lantern2에서 줄임, 기본색 512px + 마스크 256px) | lantern2에서 만듦(tools/wall_lantern.py, 2026-12-05, 아래) |
+| library (도서관) | 19,430 | 사용자 제작(Tripo), 7d406955….glb (2026-12-05, 아래) |
+| museum (박물관) | 18,878 | 사용자 제작(Tripo), f832bbf7….glb (2026-12-05, 아래) |
+| stage (야외공연장) | 18,814 | 사용자 제작(Tripo), e344c005….glb (2026-12-05, 아래) |
+| stamp_shop (도장가게) | 19,616 | 사용자 제작(Tripo), ed8bbfdd….glb (2026-12-05, 아래) |
+| summon_plaza (소환의 광장) | 18,778 | 사용자 제작(Tripo), 2cf66d26….glb (2026-12-05, 아래) |
+| town_hall (마을회관) | 19,144 | 사용자 제작(Tripo), 327abca5….glb (2026-12-05, 아래) |
+| trade_port (무역 항구) | 19,396 | 사용자 제작(Tripo), dd1851de….glb (2026-12-05, 아래) |
+| weather_station (기상 관측소) | 18,942 | 사용자 제작(Tripo), 82d7b69c….glb (2026-12-05, 아래) |
 
 만든 방법: 모양은 이전 게임용 파일(원본 모양 그대로, 노멀·금속도 텍스처 뺌) 그대로 두고, 기본색 텍스처만 원본 4096px 그림에서
 4096 / 2048 / 1024px(JPEG 품질 92)로 다시 끼움. 원본을 이전 텍스처 크기로 줄여 비교한 평균 색 차이 1.2~4.5/255(같은 그림·같은 방향 확인).
@@ -156,3 +172,44 @@ Kenney building-type-d·b와 지붕 색 바꾸기(roof)는 뺌(파일은 assets/
     그리는 순서(renderOrder) 웅덩이 1.5 · 물줄기 1.6 · 물방울 1.7: 바다·밑동 그늘(1) 뒤, 눈·비(2) 앞 — 깊이를 안 쓰는 눈송이가 물 앞에서 덮이거나 깜빡이지 않게
 - 모델을 못 받으면 예전 코드 분수(views.js decoModel "fountain", 움직이는 fountainWater 원뿔) 그대로
 - 갤러리 사진: `node tools/thumbs.cjs fountain`(assets/thumbs/fountain.webp — 밤에 찍어도 분수 물은 낮 밝기, thumbs.js withFountainDay)
+
+
+## 사용자 모델 15개(2026-12-05) — 사용자 제작(Tripo)
+사용자가 Tripo로 만들어 보낸 15개(gltfpack 1.2, EXT_meshopt_compression + KHR_mesh_quantization, 메시 1개 · 18,732~19,724면, 4096px 텍스처 3장: 기본색 JPEG · 금속도 JPEG · 노멀 PNG).
+받은 파일 이름(한국어)이 곧 역할(사용자: 「파일명 그대로야 역할이」). 크림 벽 · 금빛 날개 · 남색 줄무늬 차양으로 모두 같은 그림체.
+- 만든 방법(분수와 같음, 면 수 그대로): `node tools/demopt.mjs 원본.glb 푼.glb`(meshopt 풀기, meshoptimizer npm 필요) → `python3 tools/import_prop.py <이름> 푼.glb assets/props`
+  (기본색만 4096 / 2048 / 1024px JPEG 92, metallic 0.1 · roughness 0.8, 노멀·금속도 텍스처 뺌, KHR_mesh_quantization). 랜턴만 그다음 `python3 tools/lantern_mask.py tools assets/props 미리보기.png`
+- 압축을 풀었으므로 게임 로더(characters.js loadGLB)에 MeshoptDecoder가 없어도 읽힘(다른 소품과 같은 형식). 시험: tests/models15.test.js가 파일마다 EXT_meshopt_compression이 없는지 봄
+- 크기(MB, 10⁶ bytes): 받은 파일 합 109.3 → 기기 한 대가 받는 양 4k 32.0 · 2k 14.2 · 1k 9.3(세 벌 합 55.5, 저장소에 늘어난 양). 파일 하나에 모양이 약 0.45 MB라 1k도 0.57~0.69 MB
+
+| 파일 | 받은 파일 | 받은 크기 | 4k · 2k · 1k | 칸(폭×깊이) · 높이 | 문(원본) |
+|---|---|---|---|---|---|
+| airship_dock | 비행선 승강장 (20c34359) | 7.44 | 2.35 · 1.07 · 0.69 | 5×5 · 5.07 m | +z (modelYaw 0) |
+| lantern2 | 랜턴 (2604e863) | 6.08 | 2.06 · 0.92 · 0.61 | 1×1(fit 0.7) · 1.05 m | 고리 −x → 뒤로 |
+| summon_plaza | 소환의 광장 (2cf66d26) | 6.36 | 2.07 · 0.93 · 0.60 | 5×5(fit 4.4) · 3.88 m | 계단 +x |
+| town_hall | 마을회관 (327abca5) | 8.94 | 2.43 · 1.07 · 0.66 | 5×5 · 3.86 m | +x |
+| guest_house | 게스트하우스 (44834a05) | 6.87 | 2.09 · 0.92 · 0.60 | 3×3(fit 2.5) · 3.32 m | +x |
+| furniture_shop | 가구가게 (466a7b30) | 7.08 | 2.05 · 0.93 · 0.61 | 5×3 · 2.84 m | +x |
+| bakery | 베이커리 (478c9cb7) | 6.98 | 1.96 · 0.86 · 0.58 | 3×3 · 2.57 m | +x |
+| library | 도서관 (7d406955) | 6.76 | 2.16 · 0.97 · 0.63 | 5×3 · 3.06 m | +x |
+| embassy | 외교대사관 (8256eef6) | 6.34 | 1.89 · 0.84 · 0.57 | 5×4 · 4.16 m | +x |
+| weather_station | 기상 관측소 (82d7b69c) | 7.49 | 2.03 · 0.90 · 0.59 | 5×3 · 3.41 m | +z (modelYaw 0) |
+| trade_port | 무역 항구 (dd1851de) | 7.68 | 2.15 · 0.96 · 0.63 | 5×3 · 3.66 m | +x |
+| stage | 야외공연장 (e344c005) | 7.97 | 2.11 · 0.93 · 0.60 | 5×4 · 3.00 m | 트인 앞 +x |
+| stamp_shop | 도장가게 (ed8bbfdd) | 6.71 | 2.12 · 0.95 · 0.63 | 3×3 · 2.70 m | +x |
+| museum | 박물관 (f832bbf7) | 9.40 | 2.34 · 1.03 · 0.64 | 5×5 · 3.96 m | +x |
+| bathhouse | 목욕탕 (fd5699d3) | 7.23 | 2.15 · 0.96 · 0.63 | 5×4 · 3.39 m | +x |
+
+- 방향: 네 방향(+x · +z · −x · −z)에서 찍어 문(차양·나무 문)을 확인. +x 문은 modelYaw −π/2로 +z(섬 규칙). 폭은 모두 홀수 칸이라 문 칸이 모델 가운데(modelShift 없음)
+- 크기: 비율 그대로 칸에 맞춤. 3칸에 꽉 채우면 너무 높은 게스트하우스(약 4 m)와 소환의 광장(4.4 m)만 fit으로 줄임. 우체국(5.1 m)보다 높은 것은 없음
+- 발광: 건물 15개 중 노란 등불 유리가 있는 모델은 없음(창은 남색 유리) → 건물에는 발광 마스크 없음(lit 아님). 랜턴만 유리판(밝은 회백색·채도 낮은 텍셀, 모델 높이 −0.43~0.13)을
+  512px 회색 마스크로 넣고 재질 이름 lampBody(가로등과 같은 규칙: 풍차 전기가 닿을 때만 밤에 켜짐), extras.lamp = 빛 번짐 자리 [0.04, −0.15, 0](유리 가운데, render/daylight.js)
+- 갤러리 사진: `node tools/thumbs.cjs lantern2 bakery stampShop guestHouse summonPlaza furnitureShop library bathhouse stage weatherStation townHall museum embassy tradePort airshipDock`
+
+## 벽 등불 wall_lantern.glb(2026-12-05)
+사용자: 「랜턴 모델은 따로 건설이 아니고, 건축물에 조그맣게 붙이고 발광용으로 쓸거야.」 → lantern2는 건설 목록에서 빼고(catalog `menu: false` · `retired`, 예전 저장의 랜턴은 그대로 불러옴),
+같은 모델을 작게 줄인 벽 등불을 건물 문 옆에 붙임(자리 src/data/wallLanterns.js, 그리기 src/render/wallLanterns.js).
+- 만든 방법: `python3 tools/wall_lantern.py <meshoptimizer가 든 node_modules 폴더>` → lantern2_1k.glb의 면 18,732 → 1,599(meshoptimizer simplify, 오차 0.006, 남은 꼭짓점의 위치·노멀·UV 그대로),
+  기본색 1024 → 512px JPEG 90, 유리판 발광 마스크 512 → 256px PNG. 재질 이름 `wallLantern`(가로등 lampBody 규칙에 안 걸리게), extras.lamp 그대로. 130 KB, 품질 단계 없이 한 파일
+- 벽에 0.22~0.28 m 높이로 붙어서(문 높이의 3분의 1쯤) 원본 면 수·4k 텍스처가 보이지 않음. 섬의 벽 등불 전부를 InstancedMesh 하나로 그림(그림자 안 드리움)
+- 자리: 건물마다 문 양옆 [x, 유리 높이 y, 벽 앞면 z](건물 모델 좌표, 문 +z). z는 앞에서 쏜 광선으로 잰 값(랜턴이 차지하는 둘레 중 가장 앞 면) → 고리판이 벽에 닿고 떠 있지 않음

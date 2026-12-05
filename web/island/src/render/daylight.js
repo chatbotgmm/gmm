@@ -153,9 +153,10 @@ export class Daylight {
       if (!o.userData.halo) {                                                      // 처음 볼 때 한 번: 모델 크기에 맞춰 머리에 빛 번짐을 붙이고 발밑 자리를 적어 둠
         o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox, s = o.getWorldScale(new THREE.Vector3()).y || 1, hgt = bb.max.y - bb.min.y;
         const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: LAMP_HALO, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: true }));
-        halo.position.set(0, bb.min.y + hgt * 0.88, 0);                            // 등불 유리 높이(가는 가로등)
+        const at = src.userData?.lamp;                                             // 랜턴(lantern2): glb 재질 extras.lamp = 유리 가운데(모델 좌표, tools/lantern_mask.py)
+        if (Array.isArray(at) && at.length === 3) halo.position.set(at[0], at[1], at[2]); else halo.position.set(0, bb.min.y + hgt * 0.88, 0);   // 가는 가로등: 등불 유리 높이
         halo.scale.setScalar(LAMP_HALO_M / s); halo.userData.noToon = true; halo.raycast = () => {}; o.add(halo);   // 예전엔 이 줄이 주석 끝에 붙어 있어 빛 번짐이 장면에 없었고, 실제 빛도 섬 가운데(원점)에 몰려 있었음
-        o.userData.halo = halo; o.userData.lampFoot = new THREE.Vector3(0, bb.min.y, 0);
+        o.userData.halo = halo; o.userData.lampFoot = new THREE.Vector3(halo.position.x, bb.min.y, halo.position.z);
       }
       const halo = o.userData.halo; halo.visible = on && n > 0.005; halo.material.opacity = LAMP_HALO_A * n;   // 예전 0.8
       if (on) lamps.push(o);

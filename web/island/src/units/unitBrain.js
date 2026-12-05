@@ -811,7 +811,7 @@ function nightOutArrive(u, world) { const spot = u.nightSpot; u.nightSpot = null
 
 // ---------------------------------------------------------------- 추위(climate.js)
 /** 들어가 몸을 녹일 수 있는 공공건물(다 지은 것): 은행·시장·저장고·카페·잡화점·우체국·수족관·병원 */
-const SHELTER = new Set(["bank", "market", "storehouse", "cafe", "shop", "post", "aquarium", "clinic", "hospital"]);
+const SHELTER = new Set(["bank", "market", "storehouse", "cafe", "shop", "post", "aquarium", "clinic", "hospital", "bathhouse"]);   // 목욕탕: 안에서 체온이 빨리 오름(catalog visit.warm)
 /** 추우면 몸 녹이러: 집이 있으면 집, 카페가 더 가깝고 돈이 있으면 카페에서 코코아(2🪙 → 금고, 체온 +0.6), 집이 없으면 가까운 공공건물(무료).
  *  맡은 공사는 그대로 둠(녹고 나면 바로 돌아감). 난수를 쓰지 않음. 갈 수 있으면 true */
 function startWarm(u, world) {
@@ -921,13 +921,13 @@ function chooseNext(u, world, rnd) {
       const h = [...deals, ...shares].filter(([, d]) => d.ok).sort((a, c) => nearPal(c[0]) - nearPal(a[0]) || cost(a) - cost(c))[0];
       if (h && startActivity(u, "market", world, rnd)) { const share = h[1].share != null; u.shop = { kind: share ? "share" : "house", b: h[0].id }; emote(u, share ? "같이 살 집 구하러!" : "집 사러!"); return; }
     }
-    const home = u.home && world.buildings.get(u.home), shop = world.shopB();
+    const home = u.home && world.buildings.get(u.home), shop = world.shopB(), fshop = world.furnShopB?.(u) || shop;   // 가구: 잡화점이나 가구가게 중 집에서 가까운 곳
     // 추웠던 적이 있으면 잡화점에서 옷을 삼(목도리 → 외투, 밥값 두 번어치는 남김). 난수를 안 써서 안 추운 계절엔 예전과 똑같음
     const cw = shop && (u.feltCold || 0) >= 1 ? CLO.nextClothes(u) : null, cdef = cw && CLOTHES[cw];
     if (cdef && (u.coins || 0) >= cdef.price + 2 * world.foodPrice() && startPath(u, world, shop.door.x, shop.door.z)) { u.state = US.GoMarket; u.shop = { kind: "clothes", id: cw }; emote(u, `추웠으니 ${cdef.name} 사야지 ${cdef.icon}`, 2.4); return; }
-    if (home && shop && rnd() < 0.35) {                                           // 집이 있으면 남는 돈으로 잡화점에서 가구를 삼(밥값 두 번어치는 남김)
+    if (home && fshop && rnd() < 0.35) {                                          // 집이 있으면 남는 돈으로 잡화점·가구가게에서 가구를 삼(밥값 두 번어치는 남김)
       const want = F.nextWant(home), price = want && FURNITURE[want].price;
-      if (want && (u.coins || 0) >= price + 2 * world.foodPrice() && startPath(u, world, shop.door.x, shop.door.z)) { u.state = US.GoMarket; u.shop = { kind: "furnish", id: want }; emote(u, `${FURNITURE[want].name} 사러!`); return; }
+      if (want && (u.coins || 0) >= price + 2 * world.foodPrice() && startPath(u, world, fshop.door.x, fshop.door.z)) { u.state = US.GoMarket; u.shop = { kind: "furnish", id: want }; emote(u, `${FURNITURE[want].name} 사러!`); return; }
     }
   }
   // 만족도가 낮으면(75 아래) 스스로 동네를 고침: 집 앞 마당 고르기 · 장식 주문. 낮을수록 더 자주(길은 깔지 않고 부탁만 — 아래 askRoad)
@@ -1006,6 +1006,17 @@ export function enterBuilding(u, b, rnd, world = null) {
   u.useFurni = HM.livesIn(b, u) ? F.pickUse(b, sleepy || go === "sick", rnd, busyIn(u, b, world)) : null;   // 자기 집(주인·같이 사는 갈매미)이면 가구를 씀(침대에서 낮잠 등, 아프면 침대에서 쉼). 남이 쓰는 침대는 피함
   if (u.useFurni && FURNITURE[u.useFurni.id].use === "sleep") u.timer += 6;
   if (!b.occupants.includes(u.unitId)) b.occupants.push(u.unitId);
+  const vd = BUILDINGS[b.defId]?.visit;                                           // 들르는 곳: 들어갈 때 한 번 성장 키(성격이 그쪽으로 조금) · 베이커리 빵 한 조각
+  if (vd && world && !sleepy && !u.sick) { if (vd.grow) world.noteGrowth?.(u, vd.grow, VISIT_GROW); if (vd.bread) world.buyBread?.(u); }
+}
+/** 들르는 곳 안에서 초마다: 재미·친구·기력이 조금씩, warm이면 체온이 보통 쪽으로(목욕탕). 값은 catalog def.visit */
+const VISIT_GROW = 0.5;
+function visitTick(u, dt, vd) {
+  if (!vd) return; const n = u.needs;
+  if (vd.fun) n.fun = Math.min(100, n.fun + vd.fun * dt);
+  if (vd.social) n.social = Math.min(100, n.social + vd.social * dt);
+  if (vd.energy) n.energy = Math.min(100, n.energy + vd.energy * dt);
+  if (vd.warm && (u.bodyT ?? CLIM.BODY_NORMAL) < CLIM.BODY_NORMAL) u.bodyT = Math.min(CLIM.BODY_NORMAL, u.bodyT + vd.warm * dt);
 }
 export function exitBuilding(u, world, rnd) {
   const b = world.buildings.get(u.insideBuildingId);
@@ -1073,6 +1084,7 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
   if (u.carried && u.insideBuildingId && u.needs) u.needs.energy = Math.min(100, u.needs.energy + (M.SLEEP_GAIN.bed - M.SLEEP_GAIN.inside) * dt);   // 쓰러져 실려 온 병원 침대 = 침대 잠 빠르기
   if (u.insideBuildingId && u.needs && world.buildings.get(u.insideBuildingId)?.defId === "cafe") { u.needs.fun = Math.min(100, u.needs.fun + 2 * dt); u.needs.social = Math.min(100, u.needs.social + 1.5 * dt); }   // 카페: 재미·친구
   if (u.insideBuildingId && u.needs && world.buildings.get(u.insideBuildingId)?.defId === "aquarium") u.needs.fun = Math.min(100, u.needs.fun + 2.5 * dt);   // 수족관 구경: 재미
+  if (u.insideBuildingId && u.needs) visitTick(u, dt, BUILDINGS[world.buildings.get(u.insideBuildingId)?.defId]?.visit);   // 들르는 곳(베이커리·도서관·목욕탕·야외공연장·박물관)
   if (u.needs && u.needs.energy < 15) u.eff *= 0.8;                       // 너무 지치면 일도 느림
   u.eff *= 0.85 + 0.3 * (u.sat ?? 50) / 100;                             // 만족도가 높으면 조금 더 빨리(0.85~1.15)
   if (cold) u.eff *= CLIM.COLD_EFF;
