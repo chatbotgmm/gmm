@@ -41,6 +41,20 @@ test("은행장 자동: 띠 위면 올리고 띠 아래면 내리고, 멀면 1%p
   assert.deepEqual(RT.autoRate(0, 0.5), { to: 0, why: null });
 });
 
+test("은행장 자동 안정: 띠 안 움직임은 바꾼 뒤 이틀을 기다리고, 막던 쪽 가장자리에선 2%로 돌아가지 않음(띠 밖은 날마다)", () => {
+  assert.deepEqual(RT.autoRate(2, 1.05, 0.02, 1), { to: 2, why: null }, "어제 바꿨으면 띠 안 오름에 그대로");
+  assert.deepEqual(RT.autoRate(2, 1.05, 0.02, RT.AUTO_HOLD), { to: 2.5, why: "rising" });
+  assert.deepEqual(RT.autoRate(4, 1.0, 0, 1), { to: 4, why: null }, "어제 바꿨으면 잔잔해도 그대로");
+  assert.deepEqual(RT.autoRate(2, 1.15, 0, 1), { to: 2.5, why: "high" }, "띠 밖은 기다리지 않음");
+  assert.deepEqual(RT.autoRate(5, 1.06, -0.003), { to: 5, why: null }, "높은 금리로 막던 103 넘는 쪽에선 내리지 않음");
+  assert.deepEqual(RT.autoRate(1, 0.95, 0.003), { to: 1, why: null }, "낮은 금리로 받치던 97 밑에선 올리지 않음");
+  // 오락가락 막기: 띠 안에서 물가가 하루씩 흔들려도(±2) 금리는 이틀에 한 번 넘게 바뀌지 않음
+  let r = 2, held = 9, moves = 0, flips = 0, last = 0;
+  for (let d = 0; d < 40; d++) { const P = d % 2 ? 0.95 : 0.93, pi = d % 2 ? 0.02 : -0.02, a = RT.autoRate(r, P, pi, held + 1); held++;
+    if (a.to !== r) { const s = Math.sign(a.to - r); if (last && s !== last) flips++; last = s; moves++; r = a.to; held = 0; } }
+  assert.ok(moves <= 20, `바뀐 날 ${moves}`); assert.ok(flips <= 1, `거꾸로 ${flips}`);
+});
+
 test("금고 알맞음 띠: 최근 3일 지출 평균 × 3 ~ × 5, 바닥은 마릿수 × 4", () => {
   assert.deepEqual(RT.vaultBand([], 5), { need: 20, lo: 60, hi: 100 });
   assert.deepEqual(RT.vaultBand([999, 30, 60, 90], 2), { need: 60, lo: 180, hi: 300 }, "최근 3일만");
@@ -67,10 +81,19 @@ test("월드: 새 섬은 2% 은행장 자동, 내가 정하면 다음 마을 날
   w.setRateAuto(true); assert.equal(w.monInfo().rauto, true);
 });
 
+test("내일 예상은 은행장 자동이 다음 날 고를 금리로 셈(판의 다음 날 = 실제 다음 날)", () => {
+  const w = town(), mon = w.bank.mon; mon.adapt = 0; mon.rquiet = 5; mon.P = 1.2; mon.pi = 0.01;
+  assert.equal(w.rateNext(), 2.5, "띠 위 → 은행장이 올릴 값"); assert.equal(w.monInfo().next, 2.5); assert.equal(w.rateForecast().pct, 2.5);
+  assert.equal(w.monInfo().rate, 2, "고른 값(rate)은 그대로");
+  w.applyRate(9); assert.equal(w.rateNow(), 2.5, "예정대로 바뀜"); assert.equal(mon.rquiet, 0);
+  w.setRateAuto(false); assert.equal(w.rateNext(), 2.5, "끄면 지금 금리 그대로");
+});
+
 test("저장: 금리·자동·쿨이 남고, 옛 저장(금리 1 또는 없음)은 2% 은행장 자동", () => {
   const w = town(); w.setRate(3.5); w.bank.mon.emDay = 4;
   const j = JSON.parse(JSON.stringify(w.bank.mon)), m = MON.monFromSave(j);
-  assert.equal(m.rate, 3.5); assert.equal(m.rauto, false); assert.equal(m.emDay, 4);
+  assert.equal(m.rate, 3.5); assert.equal(m.rauto, false); assert.equal(m.emDay, 4); assert.equal(m.rquiet, 0);
+  assert.equal(MON.monFromSave({ rate: 1 }).rquiet, RT.AUTO_HOLD, "옛 저장은 바로 움직일 수 있음");
   for (const old of [{}, { rate: 1 }]) { const o = MON.monFromSave(old); assert.equal(o.rate, old.rate == null ? 2 : 1); assert.equal(o.rauto, true, "옛 섬은 은행장이 맡음"); }
   const o = MON.monFromSave({ rate: 1 }); assert.equal(o.rateOn, 1);
 });

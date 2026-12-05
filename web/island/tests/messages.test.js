@@ -129,3 +129,8 @@ test("검토 고침: 은행장 방은 같은 소식을 실제 한 시간에 한 
   assert.ok(wage.lines.join(" ").includes("품삯"));
   assert.match(MAIN, /a\.via && a\.batch\) sendMsg\(ev, arg, null, null, true\)/);
 });
+
+test("기준금리 메시지: 은행장 자동이 바꾼 것은 살림 속사정(쉬운 보기에선 숨김), 내가 바꾼 것은 늘 보임", () => {
+  const a = M.MSG_KINDS.rateMove({ from: 2, to: 2.5, auto: true, why: "high" })[0], m = M.MSG_KINDS.rateMove({ from: 2, to: 3, auto: false })[0];
+  assert.equal(a.eco, true); assert.ok(!m.eco); assert.equal(M.visibleMsgs([a, m]).length, 1); assert.equal(M.visibleMsgs([a, m], true).length, 2);
+});

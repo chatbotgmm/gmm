@@ -57,19 +57,19 @@ export function emergCardHtml(ei) {
 /** 🏛️ 기준금리 칸 HTML(w = World). 금리가 없는 섬은 빈 글 */
 export function rateBoardHtml(w) {
   const mi = w?.monInfo?.(); if (!mi) return `<p class="k-foot">이 섬에는 기준금리가 없어요.</p>`;
-  const fc = w.rateForecast(mi.rate), rows = forecastRows(fc, mi.P), pend = mi.rate !== mi.rateOn;
+  const nx = mi.next ?? mi.rate, fc = w.rateForecast(nx), rows = forecastRows(fc, mi.P), pend = nx !== mi.rateOn;   // 다음 날 금리: 은행장 자동이면 은행장이 고를 값(World.rateNext)
   const idx = mi.index, band = RT.priceBand(mi.P);
   const knob = `<section class="rt-knob k-card" aria-label="기준금리">` +
     `<div class="rt-kh"><b>🏛️ 기준금리</b><span class="rt-dim">다음 마을 날부터 들어요</span></div>` +
-    `<div class="rt-row"><button type="button" class="rt-step" data-rate="down" aria-label="기준금리 내리기"${mi.rate <= RT.RATE_MIN ? " disabled" : ""}>▼</button>` +
-    `<div class="rt-val"><b class="rt-num" data-v="${mi.rate}">${RT.rateText(mi.rate)}</b><span class="rt-dim">${pend ? `지금 ${RT.rateText(mi.rateOn)} → 다음 날 ${RT.rateText(mi.rate)}` : `지금 ${RT.rateText(mi.rateOn)}`}</span></div>` +
-    `<button type="button" class="rt-step" data-rate="up" aria-label="기준금리 올리기"${mi.rate >= RT.RATE_MAX ? " disabled" : ""}>▲</button></div>` +
+    `<div class="rt-row"><button type="button" class="rt-step" data-rate="down" aria-label="기준금리 내리기"${nx <= RT.RATE_MIN ? " disabled" : ""}>▼</button>` +
+    `<div class="rt-val"><b class="rt-num" data-v="${nx}">${RT.rateText(nx)}</b><span class="rt-dim">${pend ? `지금 ${RT.rateText(mi.rateOn)} → 다음 날 ${RT.rateText(nx)}${mi.rauto ? " 은행장 예정" : ""}` : `지금 ${RT.rateText(mi.rateOn)}`}</span></div>` +
+    `<button type="button" class="rt-step" data-rate="up" aria-label="기준금리 올리기"${nx >= RT.RATE_MAX ? " disabled" : ""}>▲</button></div>` +
     `<div class="rt-auto" role="group" aria-label="금리 정하기"><button type="button" data-rate="auto" data-v="1" aria-pressed="${!!mi.rauto}"${mi.rauto ? ` class="on"` : ""}>🏛️ 은행장 자동</button>` +
     `<button type="button" data-rate="auto" data-v="0" aria-pressed="${!mi.rauto}"${mi.rauto ? "" : ` class="on"`}>✋ 내가 정하기</button></div>` +
     `<p class="rt-dim">${mi.rauto ? "은행장이 물가를 보고 날마다 정해요. ▼▲를 누르면 내가 정해요." : "높이면 갈매미들이 저금하고 덜 써요. 낮추면 더 쓰고 집도 잘 사요."}</p></section>`;
   const price = `<section class="rt-price k-card" data-band="${band}"><div class="rt-kh"><b>📈 물가 ${idx}</b><span class="rt-pill">${bandText(mi.P)} ${trendText(mi.pi)}</span></div>` +
     priceSpark(w.bank?.mon?.hist || [], fc ? fc.at.index : null, idx) + `<p class="rt-dim">띠 90에서 110 사이면 알맞아요.</p></section>`;
-  const fcH = `<section class="rt-fcard k-card"><div class="rt-kh"><b>${RT.rateText(mi.rate)}면 다음 마을 날 예상</b></div>` +
+  const fcH = `<section class="rt-fcard k-card"><div class="rt-kh"><b>${RT.rateText(nx)}면 다음 마을 날 예상</b></div>` +
     `<div class="rt-fl">${rows.map(r => `<div class="rt-fr"${r.tone ? ` data-tone="${r.tone}"` : ""} data-k="${r.key}"><span class="rt-fi" aria-hidden="true">${r.icon}</span><span class="rt-ft">${kEsc(r.title)}</span><b class="rt-fv">${kEsc(r.value)}</b></div>`).join("")}</div>` +
     `<p class="rt-dim">예상은 지난 3일 마을 숫자로 셈해요. 틀릴 수 있어요.</p></section>`;
   return `<div class="rt">` + knob + price + fcH + emergCardHtml(w.emergInfo?.()) + `</div>`;
@@ -91,6 +91,6 @@ export function vaultBandHtml(b, vault) {
 /** 내 금고 칸의 기준금리 한 줄(누르면 기준금리 칸) */
 export function rateMiniHtml(mi) {
   if (!mi) return "";
-  const who = mi.rauto ? "은행장이 맡아요" : "내가 정해요", pend = mi.rate !== mi.rateOn ? `, 다음 날 ${RT.rateText(mi.rate)}` : "";
+  const who = mi.rauto ? "은행장이 맡아요" : "내가 정해요", nx = mi.next ?? mi.rate, pend = nx !== mi.rateOn ? `, 다음 날 ${RT.rateText(nx)}` : "";
   return `<button type="button" class="k-row rt-mini" data-bktab="rate"><span class="k-ic" aria-hidden="true">🏛️</span><span class="k-tx"><b>기준금리 ${RT.rateText(mi.rateOn)}${pend}</b><span class="k-sub">${who}, 물가 ${mi.index} ${bandText(mi.P)}</span></span><i class="k-chev" aria-hidden="true">›</i></button>`;
 }

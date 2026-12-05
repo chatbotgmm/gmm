@@ -943,7 +943,12 @@ export class World {
     if (from !== rate) this.emit("monRate", { from, to: rate }); return true;
   }
   /** 🏛️ 은행장 자동(금리) 켜기·끄기. 켜면 다음 마을 날부터 은행장이 물가 띠를 보고 고름 */
-  setRateAuto(on) { if (!this.monOn()) return false; const mon = this.bank.mon; mon.rauto = !!on; if (on) mon.rate = mon.rateOn; return true; }
+  setRateAuto(on) { if (!this.monOn()) return false; const mon = this.bank.mon; mon.rauto = !!on; mon.rate = mon.rateOn; return true; }   // 켜도 끄도 다음 날은 지금 금리에서 시작(끄면 은행장 예정은 버림)
+  /** 다음 마을 날 들 기준금리(%): 은행장 자동이면 은행장이 그날 고를 값(어제 물가·변화로 정해져 있어 미리 알 수 있음, applyRate와 같은 셈), 아니면 고른 값 */
+  rateNext() {
+    if (!this.monOn()) return null; const mon = this.bank.mon;
+    return mon.rauto && mon.adapt <= 0 ? RT.autoRate(mon.rateOn, mon.P, mon.pi, (mon.rquiet || 0) + 1).to : mon.rate;
+  }
   /** 오늘 들고 있는 기준금리(%). 중앙은행이 없으면 null */
   rateNow() { return this.monOn() ? this.bank.mon.rateOn : null; }
   /** 금리가 씀씀이에 주는 배수 V(rate.js demandOf, 2%에서 1). 경제가 없으면 1 */
@@ -951,8 +956,9 @@ export class World {
   /** 마을 날이 바뀔 때(stepMon 처음): 은행장 자동이면 어제 물가로 금리를 고르고, 다음 날 금리(rate)를 오늘 금리(rateOn)로. 바뀌면 rateMove(은행장 방 메시지) */
   applyRate(d) {
     const mon = this.bank.mon; let why = null;
-    if (mon.rauto && mon.adapt <= 0) { const a = RT.autoRate(mon.rateOn, mon.P, mon.pi); mon.rate = a.to; why = a.why; }
-    const from = mon.rateOn; mon.rateOn = mon.rate;
+    mon.rquiet = (mon.rquiet || 0) + 1;
+    if (mon.rauto && mon.adapt <= 0) { const a = RT.autoRate(mon.rateOn, mon.P, mon.pi, mon.rquiet); mon.rate = a.to; why = a.why; }
+    const from = mon.rateOn; mon.rateOn = mon.rate; if (from !== mon.rateOn) mon.rquiet = 0;
     if (from !== mon.rateOn) this.emit("rateMove", { from, to: mon.rateOn, auto: !!mon.rauto, why, P: mon.P, d });
   }
   /** 금고 알맞음 띠 { need, lo, hi, word }(rate.js vaultBand): 최근 3일(오늘 빼고) 금고가 낸 설계비·품삯·예금 이자·축하금 */
@@ -971,7 +977,7 @@ export class World {
     return { ready: wait === 0 && short, wait, short, cost: MON.mintCost(RT.EMERG_MAX, this), max: RT.EMERG_MAX };
   }
   /** 🏛️ 내일 예상(rate.js forecastDay): 기준금리 pct(%)로 다음 마을 날 하루치. 지금 금리 그대로일 때(base)와 함께 */
-  rateForecast(pct = this.bank?.mon?.rate) {
+  rateForecast(pct = this.rateNext()) {
     if (!this.monOn()) return null; const mon = this.bank.mon, m = this.merchantU();
     const sale = this.housesForSale().map(b => this.housePrice(b)).sort((a, b) => a - b)[0] || 0;
     const s = { P: mon.P, n: this.units.length, vault: this.bank.vault, adapt: mon.adapt, push: mon.push || 0, hasMerchant: !!m, pocket: this.moneySupply(),
@@ -1013,7 +1019,7 @@ export class World {
   /** 화면용 중앙은행 숫자 */
   monInfo() {
     if (!this.monOn()) return null; const mon = this.bank.mon;
-    return { P: mon.P, index: MON.priceIndex(mon.P), pi: mon.pi, Pstar: mon.Pstar, step: mon.step, rate: mon.rate, rateOn: mon.rateOn, rauto: mon.rauto, auto: mon.auto, cap: mon.cap, left: this.monLeft(), used: mon.used, adapt: mon.adapt,
+    return { P: mon.P, index: MON.priceIndex(mon.P), pi: mon.pi, Pstar: mon.Pstar, step: mon.step, rate: mon.rate, rateOn: mon.rateOn, next: this.rateNext(), rauto: mon.rauto, auto: mon.auto, cap: mon.cap, left: this.monLeft(), used: mon.used, adapt: mon.adapt,
       pocket: this.moneySupply(), saved: this.units.reduce((a, u) => a + (u.saved || 0), 0), giftDone: mon.giftDay === newsDay(this.time), stable: mon.stableRun >= MON.STABLE_DAYS,
       buyLeft: this.buyLeft(), printLeft: this.printLeft(), printed: this.bank.printed, guestIn: this.bank.guestIn || 0 };   // guestIn: 손님 숙박비(섬 밖 돈) 누계
   }

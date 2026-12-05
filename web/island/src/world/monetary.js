@@ -50,6 +50,7 @@ export const newMon = (old = false) => ({
   P: 1, pi: 0, Pstar: 1,               // 물가 · 오늘 변화 · 목표 물가
   step: STEP_DEFAULT, rate: RT.RATE_DEFAULT, auto: true,
   rateOn: RT.RATE_DEFAULT, rauto: true,   // 🏛️ 오늘 들고 있는 금리(rate는 다음 마을 날부터 들 값) · 은행장 자동(금리)
+  rquiet: 0,                           // 기준금리를 마지막으로 바꾼 뒤 지난 마을 날(은행장 자동이 띠 안에서 오락가락하지 않게, rate.js AUTO_HOLD)
   emDay: 0, push: 0,                   // 🖨️ 마지막 긴급 발행 마을 날 · 다음 날 목표 물가에 더할 몫
   left: null,                          // 오늘 남은 매입 한도(null = 아직 안 채움 → 처음 쓸 때 채움)
   cap: 0, used: 0,                     // 오늘 한도 · 오늘 매입한 돈
@@ -71,7 +72,7 @@ export function monFromSave(j) {
   m.step = STEPS.includes(+j.step) ? +j.step : STEP_DEFAULT; m.auto = j.auto !== false;
   m.rate = RT.rateFix(j.rate); m.rateOn = RT.rateFix(j.rateOn ?? j.rate);   // 옛 저장(0~5 정수)은 그 값 그대로, 없으면 2%
   m.rauto = j.rauto != null ? !!j.rauto : (j.rate == null || +j.rate === 1);   // 옛 저장: 예전 기본 1%를 그대로 둔 섬은 은행장 자동, 손으로 바꾼 섬은 그 값을 지킴(직접)
-  m.emDay = Math.max(0, Math.floor(monNum(j.emDay))); m.push = monClamp(monNum(j.push), 0, 0.2);
+  m.rquiet = Math.max(0, Math.floor(monNum(j.rquiet, RT.AUTO_HOLD))); m.emDay = Math.max(0, Math.floor(monNum(j.emDay))); m.push = monClamp(monNum(j.push), 0, 0.2);
   m.left = j.left == null ? null : Math.max(0, monNum(j.left)); m.cap = Math.max(0, monNum(j.cap)); m.used = Math.max(0, monNum(j.used)); m.made = Math.max(0, monNum(j.made));
   m.Yd = (Array.isArray(j.Yd) ? j.Yd : []).map(x => Math.max(0, monNum(x))).slice(-3);
   m.adapt = monClamp(Math.floor(monNum(j.adapt)), 0, ADAPT_DAYS); m.days = Math.max(0, Math.floor(monNum(j.days)));

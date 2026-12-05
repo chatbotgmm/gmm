@@ -64,7 +64,7 @@ export class BankPhone {
   rateClick(act, v) {
     const h = this.hud, w = h.world, mi = w?.monInfo?.(); if (!mi) return;
     if (act === "auto") { w.setRateAuto(v === "1"); h.status(v === "1" ? "🏛️ 은행장이 물가를 보고 기준금리를 정해요" : "✋ 이제 기준금리는 내가 정해요", { kind: "info" }); }
-    else { const to = mi.rate + (act === "up" ? RATE_STEP : -RATE_STEP);
+    else { const to = (mi.next ?? mi.rate) + (act === "up" ? RATE_STEP : -RATE_STEP);   // 판에 보이는 다음 날 금리(은행장 예정 포함)에서 한 칸
       if (w.setRate(to)) { h.status(`🏛️ 기준금리 ${rateText(w.monInfo().rate)}, 다음 마을 날부터 들어요`, { kind: "info" }); } }
     this.render(true);
   }
