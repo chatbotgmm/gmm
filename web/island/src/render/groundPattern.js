@@ -8,6 +8,7 @@ import { CELL, GRID_W, GRID_H } from "../config.js";
 const gpf = n => (Number.isInteger(n) ? n.toFixed(1) : String(n));
 export const PATTERN = { deckRows: 4, stones: 3, stonesX: 2.5, pebbles: 7 };   // 칸당 널빤지 줄·돌 줄·한 줄의 돌 수·자갈 칸 수(시험용으로 내보냄)
 export const PLAZA_MAX = 8;                                                     // 둥글게 까는 분수 수(보는 곳에서 가까운 것부터)
+export const COBBLE_FAR = [1.18, 1.1, 1.02];                                    // 돌길을 멀리서 볼 때 곱하는 색 = 가까이 무늬(gpStone)의 평균
 
 const GLSL = `
 float gpH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -34,13 +35,13 @@ vec3 gpStone(vec2 f, vec2 hs, vec2 id, float fw) {            // f: 돌 가운�
   float rr = min(hs.x, hs.y) * 0.62; vec2 d = abs(f) - (hs - rr);
   float e = rr - length(max(d, 0.0)) - min(max(d.x, d.y), 0.0);   // 돌 테두리에서 안쪽으로 m(+ 안쪽)
   float aa = fw * 0.9;
-  float stone = smoothstep(0.018 - aa, 0.03 + aa * 1.4, e);    // 0 틈 ~ 1 돌(틈 가장자리는 부드럽게)
+  float stone = smoothstep(0.008 - aa, 0.02 + aa * 1.4, e);    // 0 틈 ~ 1 돌(틈 가장자리는 부드럽게, 시안처럼 가늘게: 돌 줄 폭의 약 10%)
   vec2 nd = f / hs; float shoulder = 1.0 - smoothstep(0.0, 0.07, e - 0.02);   // 돌 가장자리 쪽 둥근 어깨
   float lit = dot(nd, vec2(-0.85, 0.53)) * shoulder;           // 해(처음 해 방향 -x, +z) 쪽 어깨는 밝게, 반대쪽은 그늘
   float h1 = gpH(id + 0.37), h2 = gpH(id + 7.13);
-  vec3 tone = mix(vec3(1.08, 1.02, 0.92), vec3(0.96, 0.98, 1.01), h2 * h2) * (0.9 + 0.2 * h1);   // 따뜻한 쪽이 더 많게(시안)   // 돌마다: 따뜻한 베이지 ↔ 서늘한 회색, 밝기 ±10%
-  vec3 top = tone * (1.2 + 0.14 * lit - 0.06 * shoulder);   // 바탕(꼭짓점 색 L*54)보다 밝게: 틈까지 합친 평균이 바탕쯤
-  return mix(vec3(0.46, 0.43, 0.41), top, stone);               // 틈: 따뜻한 짙은 회갈색
+  vec3 tone = mix(vec3(1.12, 1.01, 0.90), vec3(0.98, 0.97, 0.99), h2 * h2) * (0.9 + 0.2 * h1);   // 따뜻한 쪽이 더 많게(시안)   // 돌마다: 따뜻한 베이지 ↔ 서늘한 회색, 밝기 ±10%
+  vec3 top = tone * (1.28 + 0.14 * lit - 0.06 * shoulder);  // 바탕(꼭짓점 색 L*54)보다 밝게(시안의 밝은 베이지 돌 쪽으로). 꼭짓점 색(밝기 구분 시험)은 그대로
+  return mix(vec3(0.50, 0.45, 0.42), top, stone);               // 틈: 따뜻한 짙은 회갈색
 }
 vec3 gpCobble(vec2 p, float fw) {
   float n = ${gpf(PATTERN.stones)}, nx = ${gpf(PATTERN.stonesX)};
@@ -58,7 +59,8 @@ vec3 gpCobble(vec2 p, float fw) {
   }
   float fine = gpFade(fw * n);
   vec2 cid = floor(p * 1.5); float coarse = (gpH(cid + 5.3) - 0.5) * 0.12;   // 멀리서: 칸 크기 얼룩
-  return mix(vec3(0.94 + coarse), gpStone(f, hs, id, fw), fine);
+  // 멀리서 색 = 가까이 돌+틈의 평균(gpStone을 8칸에 걸쳐 수치로 평균 낸 값 — 돌 색·틈을 바꾸면 다시 잴 것) — 다르면 줌아웃할 때 돌길이 한 띠로 어두워짐
+  return mix(vec3(${COBBLE_FAR.map(gpf).join(", ")}) * (1.0 + coarse), gpStone(f, hs, id, fw), fine);
 }
 // 흙길: 잔 자갈(어두운 점)·밝은 모래알, 멀리서는 굵은 얼룩
 float gpDirt(vec2 p, float fw) {
