@@ -1370,6 +1370,8 @@
     font-size: var(--fs-body); font-weight: 700; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: var(--hit-sm); }
   #topNav #goalLine[hidden] { display: none; }
   html[data-form="portrait"][data-chipfit] #stat .tn-v { font-size: calc(14*var(--u)); } html[data-form="portrait"][data-chipfit] #topNav .tn-isle b { font-size: var(--fs-body); }   /* 좁은 세로 폰(hud.js setForm data-chipfit: 320폭, 크기를 키운 360·390폭): 큰 값 한 단계 낮춤, 작은 낱말은 13px 그대로 */
+  html[data-form="portrait"][data-tight] #topNav { padding: calc(6*var(--u)); } html[data-form="portrait"][data-tight] #stat { gap: calc(4*var(--u)); }
+  html[data-form="portrait"][data-tight] #stat > .tn-c { padding-left: 1px; padding-right: 1px; } html[data-form="portrait"][data-tight] #stat .tn-v { letter-spacing: -0.02em; }   /* 380폭 아래(360, 320): 「🌙 22:…」, 「배고…」처럼 시각과 경고 낱말이 잘리던 것(낱말 앞 그림 글자는 hud.js cellWord가 뺌) */
   /* 가로 폰(높이가 귀함)과 건설 중: 1줄과 네 칸을 한 줄로, 작은 낱말은 접음 */
   :where(html[data-form="landscape"]) #topNav, body[data-mode="edit"] #topNav { flex-direction: row; flex-wrap: wrap; align-items: stretch; }
   :where(html[data-form="landscape"]) #topNav :is(.tn-isle, .tn-s), body[data-mode="edit"] #topNav :is(.tn-isle, .tn-s, #chipRank) { display: none; }

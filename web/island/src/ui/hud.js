@@ -1233,7 +1233,7 @@ export class Hud {
     if (document.body.dataset.mode === "edit" && this.tools?.mode === "nature") this.drawNatureMeta();
     const sat = w.avgSat ? w.avgSat() : 50, small = this.phoneForm, p = this.chipParts;
     const hungry = hungerCall(w, J.HUNGRY); this.hungry = hungry;                    // 배고픔: 내가 손쓸 수 있을 때만(시장·저장고가 없을 때) 🐦 칸 낱말이 「😣 배고파요」(예전 따로 뜨던 띠)
-    { const c = popCellOf(w.units.length, sat, { hungry: !!hungry, adv: VIEW.adv }); cardPut(p.uv, c.big); cardPut(p.us, c.word); toneSet(this.chipPop, c.tone);
+    { const c = popCellOf(w.units.length, sat, { hungry: !!hungry, adv: VIEW.adv }); cardPut(p.uv, c.big); cardPut(p.us, this.cellWord(c.word)); toneSet(this.chipPop, c.tone);
       const tip = hungry ? `${josa(hungry.name, "이", "가")} 배고파요. 시장을 지으면 배불러요` : "주민 수와 마을 기분. 누르면 📞 연락처"; if (this.chipPop.dataset.tip !== tip) { this.chipPop.dataset.tip = tip; this.chipPop.setAttribute("aria-label", `${c.big} ${c.word}`); } }
     { const il = isleOf(w); cardPut(p.name, il.name); cardPut(p.day, `${il.day}일째`); const r = document.getElementById("chipRank"), st = starRow(il.stars); cardPut(r, st);
       const al = `마을 별 ${il.stars}개`; if (r.getAttribute("aria-label") !== al) r.setAttribute("aria-label", al); }
@@ -1272,6 +1272,8 @@ export class Hud {
     if (btn.hidden !== hide) btn.hidden = hide;
     if (!hide) cardPut(btn, this.goalText);
   }
+  /** 네 칸 작은 낱말: 좁은 세로 폰(data-tight, 380폭 아래)은 앞 그림 글자를 빼서 「배고파요」, 「품삯 밀림」, 「그저 그럼」이 잘리지 않게(낱말은 그대로 남음) */
+  cellWord(t) { return document.documentElement.hasAttribute("data-tight") ? String(t).replace(/^\p{Extended_Pictographic}\uFE0F? /u, "") : t; }
   /** 🏦 칸 큰 값(줄어드는 숫자 연출도 같은 꼴) */
   vaultBig(vault) { const w = this.world; return vaultCellOf({ economy: !!w.economy, vault, coins: w.res?.coins ?? 0 }).big; }
   /** 금고 칩 글(금고 값 vault로): 이제 툴팁과 읽어 주는 글만 */
@@ -1282,7 +1284,7 @@ export class Hud {
     const v = this.vaultChip(bk.vault ?? 0), c = this.chipVault;
     const cell = vaultCellOf({ economy: eco, vault: bk.vault ?? 0, owed: bk.owed ?? 0, state: eco && w.vaultState ? w.vaultState() : "ok", coins: w.res?.coins ?? 0 });
     if (!(this.countEnd > performance.now())) cardPut(p.vv, cell.big);              // 줄어드는 숫자를 보이는 동안은 countVault가 씀
-    cardPut(p.vt, cell.word);
+    cardPut(p.vt, this.cellWord(cell.word));
     const tone = eco ? cell.tone : null; if ((c.dataset.tone || null) !== tone) { if (tone) c.dataset.tone = tone; else delete c.dataset.tone; }
     if (c.dataset.tip !== v.tip) { c.dataset.tip = v.tip; c.setAttribute("aria-label", v.tip); }
     const pr = eco ? priceCellOf(w.monInfo?.()) : null;                              // 📈 물가 칸: 중앙은행이 있는 섬만(없으면 세 칸)
