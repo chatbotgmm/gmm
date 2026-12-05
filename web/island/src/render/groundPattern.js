@@ -12,11 +12,48 @@ export const PATTERN = { deckRows: 4, stones: 3, stonesX: 2.5, pebbles: 7 };   /
 export const PLAZA_MAX = 8;                                                     // 둥글게 까는 분수 수(보는 곳에서 가까운 것부터)
 const PLAZA_FRAY = 3;                                                           // 둥근 줄 바깥 몇 줄을 돌마다 듬성듬성 끝낼지
 export const COBBLE_FAR = [1.095, 1.014, 0.946];                                  // 돌길을 멀리서 볼 때 곱하는 색 = 가까이 무늬(gpStone)의 평균
-// 길 테두리(돌길·흙길이 잔디 등과 맞닿는 곳) 그리는 법 — 사용자 의견 "테두리가 답답함"(칸 계단 모양 + 어두운 테두리 띠):
+// 길 테두리(돌길·흙길이 잔디 등과 맞닿는 곳) 그리는 법 — 사용자 의견 "테두리가 답답함"(칸 계단 모양 + 어두운 테두리 띠), "지그재그로 꺾이는 구간 보간"(→ 부드러운 곡선):
 //  0 = 예전(칸 선에서 딱 끊고 테두리 꼭짓점을 어둡게) · 1 = 부드럽게(모서리를 둥글게 + 테두리를 살짝 구불구불하게, 잔디가 길 가장자리를 조금 덮은 듯) ·
-//  2 = 연석(모서리를 둥글게 + 깔끔한 선 + 길 쪽 가장자리에 밝은 테두리 돌 한 줄)
-export const EDGE_STYLE = 1;
-export const EDGE = [null, { blend: 0.4, wob: 0.22, wob2: 0.12, soft: 0.05, curb: 0, saddle: 0.3 }, { blend: 0.3, wob: 0, wob2: 0, soft: 0.0, curb: 0.11, saddle: 0.3 }][EDGE_STYLE];   // blend: 둥글게 하는 폭(칸) · wob: 구불구불(굵게·잘게) · soft: 경계 흐림 · curb: 테두리 돌 폭(칸) · saddle: 대각선 이음
+//  2 = 연석(모서리를 둥글게 + 깔끔한 선 + 길 쪽 가장자리에 밝은 테두리 돌 한 줄) ·
+//  3 = 곡선(계단을 매끈하게: 45° 계단 → 곧은 대각선, 계단진 원 → 둥근 줄. 아래 curveEdge)
+export const EDGE_STYLE = 3;
+export const EDGES = [null,
+  { blend: 0.4, wob: 0.22, wob2: 0.12, soft: 0.05, curb: 0, saddle: 0.3 },
+  { blend: 0.3, wob: 0, wob2: 0, soft: 0.0, curb: 0.11, saddle: 0.3 },
+  { curve: true, core: 0.41, bridge: 0.41, gmin: 0.3, wob: 0.05, wob2: 0.025, soft: 0.03, curb: 0 }];
+export const EDGE = EDGES[EDGE_STYLE];   // blend: 둥글게 하는 폭(칸) · wob: 구불구불(굵게·잘게, 칸) · soft: 경계 흐림 · curb: 테두리 돌 폭(칸) · saddle: 대각선 이음 · core/bridge/gmin: 곡선(3)의 한 칸 심·대각선 다리 반지름(칸)·기울기 하한
+export const CORE_AA = 0.06;                    // 곡선(3): 심·다리의 흐림 폭 상한(칸) — 반지름 + 이 값 < 0.5라서 심·다리는 제 칸(다리는 맞닿은 네 칸) 밖으로 번지지 않음 → 칸 사이 이음매 없음
+
+/** 곡선 테두리(EDGE_STYLE 3)의 셰이더 식을 그대로 옮긴 것(시험용·설명용): 칸 안 자리 (fx, fz)(0~1)에서 테두리까지 대략의 거리(칸, + = 길 쪽).
+ *  self: 이 칸이 덮였는지(1/0), mask: 둘레 8칸 덮임 비트(groundLook.js edgeMask, EDGE_DIRS 순서). 흔들림(wob)은 뺀 값.
+ *  ① 칸 가운데 3×3의 덮임(1/0)을 2차 B-스플라인으로 이은 값 F(가운데에서 1.5칸 밖은 무게 0 → 옆 칸에서 재도 같은 값, 칸 사이 이음매 없음)의
+ *     0.5 선 = 테두리. 곧은 변은 칸 선 그대로, 한 칸 폭 길도 폭 1칸 그대로(B(0.5) = 0.5), 45° 계단은 거의 곧은 대각선(흔들림 ±0.04칸), 모서리는 둥글게.
+ *     거리로 바꿀 때는 기울기로 나눔((F − 0.5) / |∇F|): 화면 한 픽셀 폭으로 매끈하게 흐리고, 아래 ②③과 같은 단위로 합침.
+ *  ② 심: 곧은 이웃(상하좌우)이 하나 이하인 길 칸(외딴 한 칸·한 칸 길 끝·대각선 사슬)은 가운데 반지름 core 원을 꼭 칠함(F만으로는 작아지거나 사라짐).
+ *  ③ 다리: 2×2 칸이 대각선으로만 맞닿으면(길 둘·아닌 둘) 두 길 칸 가운데를 잇는 반지름 bridge 띠 → 대각선 한 칸 사슬이 구슬이 아니라 고른 띠(폭 2×bridge). */
+export function curveParts(self, mask, fx, fz, e = EDGES[3]) {
+  const b = i => (mask >> i) & 1, ux = fx - 0.5, uz = fz - 0.5;
+  const c = [[b(7), b(3), b(6)], [b(1), self, b(0)], [b(5), b(2), b(4)]];   // c[z+1][x+1]
+  const w = u => [0.5 * (0.5 - u) ** 2, 0.75 - u * u, 0.5 * (0.5 + u) ** 2], dw = u => [u - 0.5, -2 * u, 0.5 + u];
+  const wx = w(ux), wz = w(uz), dx = dw(ux), dz = dw(uz);
+  let F = 0, gx = 0, gz = 0;
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) if (c[j][i]) { F += wx[i] * wz[j]; gx += dx[i] * wz[j]; gz += wx[i] * dz[j]; }
+  let d = (F - 0.5) / Math.max(Math.hypot(gx, gz), e.gmin), k = -1;
+  if (self && c[1][0] + c[1][2] + c[0][1] + c[2][1] <= 1) k = e.core - Math.hypot(ux, uz);
+  const seg = (ax, az, bx, bz) => { const ex = bx - ax, ez = bz - az, t = Math.max(0, Math.min(1, ((ux - ax) * ex + (uz - az) * ez) / (ex * ex + ez * ez))); return Math.hypot(ux - ax - t * ex, uz - az - t * ez); };
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const h = c[1][1 + sx], v = c[1 + sz][1], dd = c[1 + sz][1 + sx];
+    if (self && dd && !h && !v) k = Math.max(k, e.bridge - seg(0, 0, sx, sz));
+    else if (!self && !dd && h && v) k = Math.max(k, e.bridge - seg(sx, 0, 0, sz));
+  }
+  return [d, k];                                                                     // [B-스플라인 쪽, 심·다리 쪽]
+}
+export const curveEdge = (self, mask, fx, fz, e) => Math.max(...curveParts(self, mask, fx, fz, e));
+/** 셰이더가 칠하는 길 쪽 비율(0~1): 두 쪽을 따로 흐림(심·다리는 CORE_AA 넘게 흐리지 않음). aa: 흐림 폭(칸, 셰이더 fw × 0.75 + soft) */
+export function curveCover(self, mask, fx, fz, aa = 0.03, e = EDGES[3]) {
+  const [d, k] = curveParts(self, mask, fx, fz, e), ss = (a, x) => { const t = Math.min(1, Math.max(0, (x + a) / (2 * a))); return t * t * (3 - 2 * t); }, ak = Math.min(aa, CORE_AA);
+  return Math.max(ss(aa, d), ss(ak, k));
+}
 
 const GLSL = `
 float gpH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -89,7 +126,7 @@ vec3 gpCobble(vec2 p, float fw) {
   vec3 st = mix(vec3(0.50, 0.45, 0.42), gpStone(f, hs, id, fw), smoothstep(0.008 - fw * 0.9, 0.02 + fw * 1.26, cut));   // 잘라 맞춘 변의 틈(gpStone 틈과 같은 폭·색)
   return mix(vec3(${COBBLE_FAR.map(gpf).join(", ")}) * (1.0 + coarse), st, fine);
 }
-${EDGE ? `
+${EDGE && !EDGE.curve ? `
 // 길 테두리 둥글게(EDGE_STYLE ${EDGE_STYLE}): 칸 (둘레 8칸 덮임 비트 m, groundLook.js edgeMask)에서 이 점에 가까운 칸 가운데 네 개(제 칸·옆·위아래·대각선)의
 //  덮임(1/0)을 이어(양선형, 이음 폭 ${EDGE.blend}칸) 0.5 선을 테두리로: 곧은 변은 칸 선 그대로, 바깥 모서리는 둥글게 깎이고 안쪽 모서리는 둥글게 채워짐.
 //  어느 칸에서 재도 같은 값(위치만의 함수)이라 칸 사이 이음매 없음. 돌려주는 값: x = 길 쪽(0~1), y = 테두리에서 길 안쪽으로 얼마나(연석 띠용)
@@ -105,6 +142,31 @@ vec2 gpEdge(vec2 p, vec2 fr, float self, float m, float fw) {
   ${EDGE.wob ? `f += ${gpf(EDGE.wob)} * (gpVN(p * 2.3 + 7.7) - 0.5) + ${gpf(EDGE.wob2)} * (gpVN(p * 7.1 - 3.1) - 0.5);   // 구불구불(위치만의 함수)` : ""}
   float aa = fw * ${gpf(+(0.75 * (1 / (2 * EDGE.blend) + EDGE.wob * 2.3 + EDGE.wob2 * 7.1)).toFixed(3))} + ${gpf(EDGE.soft)};   // 화면 한 픽셀 폭(fwidth(f)는 칸 경계에서 이웃 칸 비트로 튀어 줄이 생겨서 안 씀)
   return vec2(smoothstep(0.5 - aa, 0.5 + aa, f), (f - 0.5) * ${gpf(2 * EDGE.blend)});
+}` : ""}${EDGE && EDGE.curve ? `
+// 길 테두리 곡선(EDGE_STYLE 3, JS 거울 = curveEdge): 칸 가운데 3×3 덮임을 2차 B-스플라인으로 이은 F의 0.5 선(거리로: (F − 0.5)/|∇F|) ∪ 심(외딴 칸) ∪ 대각선 다리.
+//  어느 칸에서 재도 같은 값(가운데에서 1.5칸 밖 무게 0, 심·다리는 맞닿은 칸 밖으로 안 번짐)이라 칸 사이 이음매 없음. 돌려주는 값: x = 길 쪽(0~1), y = 테두리까지 거리(칸, + 길 쪽)
+float gpVN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(gpH(i), gpH(i + vec2(1.0, 0.0)), f.x), mix(gpH(i + vec2(0.0, 1.0)), gpH(i + vec2(1.0, 1.0)), f.x), f.y); }
+float gpBit(float m, float b) { return mod(floor(m / exp2(b) + 0.001), 2.0); }
+float gpSeg(vec2 u, vec2 a, vec2 b) { vec2 e = b - a; float t = clamp(dot(u - a, e) / dot(e, e), 0.0, 1.0); return length(u - a - t * e); }
+float gpBr(vec2 u, vec2 s, float a, float h, float v, float d) {   // 2×2(제 칸 a, 옆 h, 위아래 v, 대각선 d)이 대각선으로만 맞닿았으면 다리까지 거리
+  if (a * d * (1.0 - h) * (1.0 - v) > 0.5) return ${gpf(EDGE.bridge)} - gpSeg(u, vec2(0.0), s);
+  if (h * v * (1.0 - a) * (1.0 - d) > 0.5) return ${gpf(EDGE.bridge)} - gpSeg(u, vec2(s.x, 0.0), vec2(0.0, s.y));
+  return -1.0;
+}
+vec2 gpEdge(vec2 p, vec2 fr, float self, float m, float fw) {
+  vec2 u = fr - 0.5;
+  vec3 r0 = vec3(gpBit(m, 7.0), gpBit(m, 3.0), gpBit(m, 6.0)), r1 = vec3(gpBit(m, 1.0), self, gpBit(m, 0.0)), r2 = vec3(gpBit(m, 5.0), gpBit(m, 2.0), gpBit(m, 4.0));   // −z·가운데·+z 줄(각 줄 −x, 0, +x)
+  vec3 wx = vec3(0.5 * (0.5 - u.x) * (0.5 - u.x), 0.75 - u.x * u.x, 0.5 * (0.5 + u.x) * (0.5 + u.x)), dx = vec3(u.x - 0.5, -2.0 * u.x, 0.5 + u.x);
+  vec3 wz = vec3(0.5 * (0.5 - u.y) * (0.5 - u.y), 0.75 - u.y * u.y, 0.5 * (0.5 + u.y) * (0.5 + u.y)), dz = vec3(u.y - 0.5, -2.0 * u.y, 0.5 + u.y);
+  vec3 col = wz.x * r0 + wz.y * r1 + wz.z * r2, colD = dz.x * r0 + dz.y * r1 + dz.z * r2;
+  float d = (dot(wx, col) - 0.5) / max(length(vec2(dot(dx, col), dot(wx, colD))), ${gpf(EDGE.gmin)});
+  float k = self > 0.5 && r1.x + r1.z + r0.y + r2.y < 1.5 ? ${gpf(EDGE.core)} - length(u) : -1.0;   // 심
+  k = max(max(k, gpBr(u, vec2(1.0, 1.0), self, r1.z, r2.y, r2.z)), gpBr(u, vec2(-1.0, 1.0), self, r1.x, r2.y, r2.x));
+  k = max(max(k, gpBr(u, vec2(1.0, -1.0), self, r1.z, r0.y, r0.z)), gpBr(u, vec2(-1.0, -1.0), self, r1.x, r0.y, r0.x));
+  ${EDGE.wob ? `d += ${gpf(EDGE.wob)} * (gpVN(p * 2.3 + 7.7) - 0.5) + ${gpf(EDGE.wob2)} * (gpVN(p * 7.1 - 3.1) - 0.5);   // 아주 살짝 구불구불(위치만의 함수, 심·다리에는 안 줌: 제 칸 밖으로 번지지 않게)` : ""}
+  float aa = fw * 0.75 + ${gpf(EDGE.soft)}, ak = min(aa, ${gpf(CORE_AA)});
+  return vec2(max(smoothstep(-aa, aa, d), smoothstep(-ak, ak, k)), max(d, k));
 }` : ""}
 // 흙길: 잔 자갈(어두운 점)·밝은 모래알, 멀리서는 굵은 얼룩
 float gpDirt(vec2 p, float fw) {
