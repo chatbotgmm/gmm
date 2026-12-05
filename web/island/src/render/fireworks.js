@@ -15,27 +15,27 @@ function fwDot() {
 }
 export class Fireworks {
   constructor(scene, { lite = false } = {}) {
-    this.scene = scene; this.n = (lite ? Math.ceil(FW_BURSTS / 2) : FW_BURSTS) * FW_SPARKS; this.t = 0; this.next = 0; this.slot = 0; this.onBurst = null;
+    this.scene = scene; this.n = (lite ? Math.ceil(FW_BURSTS / 2) : FW_BURSTS) * FW_SPARKS; this.t = 0; this.next = 0; this.slot = 0; this.onBurst = null; this.first = true;
     const geo = new THREE.BufferGeometry(); this.pos = new Float32Array(this.n * 3); this.col = new Float32Array(this.n * 3); this.vel = new Float32Array(this.n * 3); this.age = new Float32Array(this.n).fill(FW_LIFE);
     geo.setAttribute("position", new THREE.BufferAttribute(this.pos, 3)); geo.setAttribute("color", new THREE.BufferAttribute(this.col, 3));
     this.mat = new THREE.PointsMaterial({ size: 0.7, map: fwDot(), vertexColors: true, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: false }); this.mat.userData.noToon = true;
     this.points = new THREE.Points(geo, this.mat); this.points.frustumCulled = false; this.points.visible = false; this.points.renderOrder = 3; scene.add(this.points);
   }
   dispose() { this.scene.remove(this.points); this.points.geometry.dispose(); this.mat.map?.dispose(); this.mat.dispose(); }
-  /** 한 번 터뜨림: (x, y, z) 둘레로 FW_SPARKS알 */
-  burst(x, y, z) {
+  /** 한 번 터뜨림: (x, y, z) 둘레로 FW_SPARKS알. onBurst({ first: 이번 밤 첫 불꽃인지, pos: 부두 자리(월드 m) }) → false면 첫 불꽃을 아직 안 쓴 것으로 둠(소리가 아직 안 켜졌을 때 첫 종을 다음 불꽃에) */
+  burst(x, y, z, pier = null) {
     const per = FW_SPARKS, base = (this.slot++ % Math.floor(this.n / per)) * per, c = new THREE.Color().setHSL(Math.random(), 1, 0.56);
     for (let i = 0; i < per; i++) {
       const k = base + i, u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u), sp = 4.2 + Math.random() * 1.4;
       this.pos.set([x, y, z], k * 3); this.vel.set([Math.cos(a) * r * sp, u * sp + 1.2, Math.sin(a) * r * sp], k * 3); this.col.set([c.r, c.g, c.b], k * 3); this.age[k] = 0;
     }
-    this.onBurst?.();
+    if (this.onBurst?.({ first: this.first, pos: pier || { x, z } }) !== false) this.first = false;
   }
   /** 매 프레임. at: 터뜨릴 곳 가운데(격자 좌표 { x, z, dx?, dz? }: 부두면 바다 쪽으로 조금 나가서) */
   update(dt, world, at) {
-    const on = fireworksOn(world); this.t += dt;
+    const on = fireworksOn(world); this.t += dt; if (!on) this.first = true;      // 꺼지면 다음 밤의 첫 불꽃을 다시 셈
     if (on && at && (this.next -= dt) <= 0) { this.next = FW_EVERY * (0.7 + Math.random() * 0.6); const ox = (at.dx || 0) * 6, oz = (at.dz || 0) * 6;
-      this.burst(toWorldX(at.x + ox + (Math.random() - 0.5) * 14), 7 + Math.random() * 4, toWorldZ(at.z + oz + (Math.random() - 0.5) * 14)); }
+      this.burst(toWorldX(at.x + ox + (Math.random() - 0.5) * 14), 7 + Math.random() * 4, toWorldZ(at.z + oz + (Math.random() - 0.5) * 14), { x: toWorldX(at.x), z: toWorldZ(at.z) }); }
     let alive = false;
     for (let k = 0; k < this.n; k++) {
       if (this.age[k] >= FW_LIFE) { this.pos[k * 3 + 1] = -999; continue; }

@@ -34,32 +34,32 @@ export const JU_RECIPES = {
   hop:     { tier: "hand", sq: [[[0, 0], [70, 0.08], [150, -0.14, "outBack"]], [240, 0.5]] },              // 톡 폴짝(hop·flee만, 이륙에 맞춤)
   sulk:    { tier: "hand", sq: [[[0, 0], [160, 0.05]], [220, 0.6]] },
   select:  { tier: "hand", ring: { r0: 0.3, r1: 0.6, ms: 220, hold: 180, fade: 220, col: "cream", a: 0.85, thick: 0.18 } },
-  combo5:  { tier: "small", bursts: [{ kind: "star", n: [4, 6, 8] }], sfx: [["pop", { vol: 0.9 }], ["twinkle", { at: 60 }]], haptic: ["pop", 0], combo: true },
-  lift:    { tier: "hand", sq: [[[0, 0], [120, -0.14, "outBack"]], [160, 0.5]], sfx: [["whoop", { rateVar: 0.06 }]], haptic: ["lift", 0] },
+  combo5:  { tier: "small", bursts: [{ kind: "star", n: [4, 6, 8] }], haptic: ["pop", 0], combo: true },
+  lift:    { tier: "hand", sq: [[[0, 0], [120, -0.14, "outBack"]], [160, 0.5]], haptic: ["lift", 0] },
   land:    { tier: "hand", fall: { ms: 160, ease: "inQuad" }, sq: [[[0, 0], [45, 0.18]], [260, 0.45]], freeze: 60,
              ring: { r0: 0.15, r1: 0.7, ms: 320, fade: 320, col: "cream", a: 0.6, thick: 0.2 }, bursts: [{ kind: "chip", n: [4, 6, 10] }],   // 크림 고리 0.7 m: 흙색 0.5 m는 발밑 그림자 안에 묻혀 풀밭에서 거의 안 보였음
-             sfx: [["thud", { vol: 0.35, rateVar: 0.08 }]], haptic: ["thud", 0], shake: 0.2 },
-  landFail: { tier: "hand", sq: [[[0, 0], [50, 0.1], [100, 0], [150, 0.1], [200, 0], [250, 0.1], [300, 0]], null], sfx: [["bonk"]], haptic: ["warn", 0] },
+             haptic: ["thud", 0], shake: 0.2 },
+  landFail: { tier: "hand", sq: [[[0, 0], [50, 0.1], [100, 0], [150, 0.1], [200, 0], [250, 0.1], [300, 0]], null], haptic: ["warn", 0] },
   splash:  { tier: "hand", bursts: [{ kind: "drop", n: [6, 8, 12] }], ring: { r0: 0.15, r1: 0.7, ms: 420, fade: 420, col: "sky", a: 0.6, thick: 0.16 } },
   place:   { tier: "hand", drop: { dy: 0.35, ms: 180, ease: "inQuad" }, sq: [[[0, 0], [50, 0.12]], [220, 0.5]],
              ring: { r: "foot", k: 1, r0k: 0.55, ms: 300, fade: 300, col: "dust", a: 0.5, thick: 0.14 },
              bursts: [{ kind: "puff", n: [8, 14, 20], at: "edge" }, { kind: "chip", n: [0, 4, 6] }],
-             sfx: [["thud", { at: 180, vol: 0.8, rateVar: 0.06 }]], haptic: ["thud", 180], shake: 0.2 },
+             haptic: ["thud", 180], shake: 0.2 },
   done:    { tier: "mid", sq: [[[0, 0], [70, 0.1], [210, -0.12, "outBack"]], [200, 0.42]],
              ring: { r: "foot", k: 1.2, r0k: 0.5, ms: 500, fade: 500, col: "gold", a: 0.75, thick: 0.12 },
              bursts: [{ kind: "star", n: [12, 20, 28] }, { kind: "puff", n: [4, 6, 10], at: "edge" }],
-             sfx: [["twinkle", {}]], haptic: ["success", 0], cam: "mid", busy: 900 },
+             haptic: ["success", 0], cam: "mid", busy: 900 },
   crack:   { tier: "mid", bursts: [{ kind: "shell", n: [6, 10, 14] }, { kind: "star", n: [6, 10, 14] }],
              ring: { r0: 0.15, r1: 0.6, ms: 360, fade: 360, col: "cream", a: 0.7, thick: 0.18 },
-             sfx: [["pop", {}], ["twinkle", { at: 80 }]], haptic: ["success", 0], cam: "mid", busy: 1600, keep: true },
+             haptic: ["success", 0], cam: "mid", busy: 1600, keep: true },
   arrive:  { tier: "small", sq: [[[0, 0], [70, 0.08], [150, -0.1, "outBack"]], [240, 0.5]], bursts: [{ kind: "puff", n: [3, 4, 6] }] },
   pet:     { tier: "hand", sq: [[[0, 0], [100, 0.12, "outQuad"], [240, -0.06]], [200, 0.5]], bursts: [{ kind: "heart", n: [3, 5, 7] }],   // ♥ 쓰다듬기: 몸 출렁 + 부비 기울임 ±6° 2번(500 ms) + 하트
-             wig: { deg: 6, n: 2, ms: 500 }, sfx: [["chime", { family: "wood" }], ["paint", { rate: 1.3, vol: 0.25 }]], haptic: ["pat", 0] },
-  petNo:   { tier: "hand", wig: { deg: 5, n: 2, ms: 300 }, sfx: [["bonk", { vol: 0.6 }]] },                                    // 쉬는 중: 고개 저음 + 작은 bonk(글은 하나만)
+             wig: { deg: 6, n: 2, ms: 500 }, haptic: ["pat", 0] },
+  petNo:   { tier: "hand", wig: { deg: 5, n: 2, ms: 300 } },                                    // 쉬는 중: 고개 저음 + 작은 bonk(글은 하나만)
   demolish: { tier: "mid", bursts: [{ kind: "cloud", n: [10, 18, 26], at: "edge" }, { kind: "chip", n: [4, 6, 8] }],         // 🧹 철거: 건물은 바로 떼고 먼지 펑으로 가림(늦게 떼지 않음 — 옮기기·되돌리기가 같은 remove를 지남)
              ring: { r: "foot", k: 1.25, r0k: 0.6, ms: 420, fade: 420, col: "dust", a: 0.55, thick: 0.2 },
-             sfx: [["crumble", { vol: 1 }], ["creak", { rate: 0.7, vol: 0.5 }], ["thud", { at: 220 }]], haptic: ["thud", 0], shake: 0.2 },
-  unbuild: { tier: "hand", bursts: [{ kind: "puff", n: [2, 3, 4], at: "edge" }], sfx: [["whoosh", {}]] },                    // 기대하지 않은 철거(↶ 되돌리기 등): 작은 whoosh + 먼지 3
+             haptic: ["thud", 0], shake: 0.2 },
+  unbuild: { tier: "hand", bursts: [{ kind: "puff", n: [2, 3, 4], at: "edge" }] },                    // 기대하지 않은 철거(↶ 되돌리기 등): 작은 whoosh + 먼지 3
   saw:     { tier: "bg", bursts: [{ kind: "saw", n: [3, 4, 5] }, { kind: "spark", n: [0, 1, 2] }] },                         // 🔨 망치질 톱밥(화면 중심 20 m 안, 초당 4번)
 };
 /** 🪙 동전 연속(+N → 금고 칩): 금액에 따라 1~7개(1, 2~3, 4~7, 8~15 … 64 이상 7), 화질 칸 L/M/H 3·5·7과 JU_TIER.coins로 자름. 강하게 ×1.5 */
@@ -95,7 +95,7 @@ export function juRecipe(key, ctx = {}) {
   return {
     key, tier: r.tier, sq, drop: calm || !r.drop ? null : { ...r.drop }, fall: calm || !r.fall ? null : { ...r.fall }, tilt: calm ? 0 : 1,
     freeze: calm ? 0 : r.freeze || 0, bursts, ring: r.ring ? { ...r.ring, a: (r.ring.a ?? 0.7) * (calm ? 0.8 : 1) } : null,
-    sfx: r.sfx || [], haptic: r.haptic || null, cam, shake, busy: r.busy || 0, combo: !!r.combo, keep: !!r.keep, calm, wig: calm || !r.wig ? null : { ...r.wig },
+    haptic: r.haptic || null, cam, shake, busy: r.busy || 0, combo: !!r.combo, keep: !!r.keep, calm, wig: calm || !r.wig ? null : { ...r.wig },
   };
 }
 
