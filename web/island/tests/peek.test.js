@@ -82,7 +82,17 @@ test("보이는 갈매미 상한(폰 8): 일꾼·줄이 먼저 · 나머지는 h
   assert.equal(life.g.size, 8); assert.equal(life.hidden, 3); assert.ok(life.get("u10") && life.get("u9"), "바리스타·줄 손님은 꼭 보임");
   const B = life.get("u10"); assert.equal(B.x, L.spots.staff[0][0]); assert.equal(B.sayT, 0, "지난 사건 말풍선 없음");
   life.sync(us, { kind: "cafe", bar, queue: [q] }, [{ id: 4, ev: "serve", uId: "u10", to: "u9", say: "☕ 나왔어요" }]);
-  assert.equal(B.say, "☕ 나왔어요"); assert.ok(B.sayT > 0); life.step(0.1); life.step(0.1); assert.equal(B.anim, "Attack", "한 잔 내리는 몸짓 한 번");
+  life.step(0.1); life.step(0.1); assert.equal(B.say, "☕ 나왔어요", "카운터 뒤(제자리)에서 말함"); assert.ok(B.sayT > 0); assert.equal(B.anim, "Attack", "한 잔 내리는 몸짓 한 번");
   life.sync(us.slice(0, 2), { kind: "cafe", bar: null, queue: [] }, []); const gone = life.get("u10"); assert.ok(gone.leaving, "나간 갈매미는 문으로 걸어감");
   for (let k = 0; k < 60; k++) life.step(0.1); assert.equal(life.get("u10"), undefined);
+});
+
+test("막 들어온 바리스타: 내림 사건은 카운터 뒤에 닿은 뒤에 말풍선(문 앞에서 「나왔어요」 하지 않음)", () => {
+  const L = interiorOf("cafe"), life = new PeekLife(L, "cafe"), bar = { unitId: "b", name: "목수", insideAct: "barista" }, c = { unitId: "c", name: "꽃", insideAct: "warm", bodyT: 39, cafeWait: 1 };
+  life.sync([c], { kind: "cafe", bar: null, queue: [c] }, []);                    // 처음 열 때: 손님만
+  life.sync([c, bar], { kind: "cafe", bar, queue: [c] }, [{ id: 1, ev: "serve", uId: "b", to: "c", say: "☕ 나왔어요" }]);
+  const B = life.get("b"), [hx, hz] = L.spots.staff[0]; assert.ok(Math.hypot(B.x - hx, B.z - hz) > 1, "문에서 들어옴");
+  life.step(0.1); assert.equal(B.sayT, 0, "아직 걸어가는 중이면 말 안 함");
+  for (let k = 0; k < 200 && !(B.sayT > 0); k++) life.step(0.1);
+  assert.equal(B.say, "☕ 나왔어요"); assert.ok(Math.hypot(B.x - hx, B.z - hz) < 0.1, "카운터 뒤에서 말함");
 });

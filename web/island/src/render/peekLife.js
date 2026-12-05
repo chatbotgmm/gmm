@@ -71,9 +71,9 @@ export class PeekLife {
     for (const e of events) {
       if (e.id <= this.since) continue; this.since = e.id; if (first) continue;
       const G = this.g.get(e.uId); if (!G) continue;
-      this.sayOn(G, e.say);
+      if (e.ev !== "serve") this.sayOn(G, e.say);                                // 내림은 카운터 뒤에 닿은 뒤 말함(아래)
       if (e.ev === "cocoa") { const s = sp.serve; if (s) G.acts.push({ at: s, t: PL.CUP_T, icon: "☕" }); }
-      else if (e.ev === "serve") { G.acts.push({ at: null, t: 0.9, once: "Attack" }); }
+      else if (e.ev === "serve") { G.acts.push({ at: G.role === "staff" ? G.home : null, t: 0.9, once: "Attack", say: e.say }); }   // 막 들어온 바리스타는 카운터 뒤까지 걸어간 뒤 「나왔어요」(시뮬은 들어온 뒤 바로 내림)
       else if (e.ev === "clinicVisit") { if (sp.desk) G.acts.push({ at: sp.desk, t: PL.DESK_T }); }
       else if (e.ev === "healed") { G.flash = { icon: "✨", t: 4 }; }
       else if (e.ev === "medicine") {                                            // 약: 의사가 약장 → 이 환자 침대 옆(의사가 안에 보일 때만)
