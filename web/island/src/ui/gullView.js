@@ -26,6 +26,7 @@ import { valueRows } from "./hudParts.js";
 import { VIEW, leftWord, moodFace } from "./viewPrefs.js";
 import { HUNGRY, OVERFULL, isLazy } from "../world/jobs.js";
 import { fatigueMult, chronoLabel, isNocturnal } from "../units/chrono.js";
+import { lightLineOf } from "../world/nightLight.js";
 import { BOND_STAGES, bondHearts } from "../world/bond.js";
 import { RARITY, TRIBES } from "../data/catalog.js";
 
@@ -254,6 +255,7 @@ export function gullDetailParts(u, world, extra = {}) {
     ["종족", tr ? `${tr.icon} ${gvEsc(u.tribe)}, ${gvEsc(tr.desc)}` : gvEsc(u.tribe || "")],
     ["등급", gvEsc(rar.name)],
     ["체질", gvEsc(chronoLineOf(u))],
+    ["🌙 밤길", gvEsc(lightLineOf(u))],                                       // 어둠을 겪고 불빛을 배운 만큼(world/nightLight.js). 배운 게 적으면 줄 없음
     ["직업", job ? `${job.icon} ${gvEsc(job.name)}` : ""],
     ["좋아하는 일", gvEsc(extra.fav || "아직 몰라요")],
     ["가장 친한 이", extra.friend ? gvEsc(extra.friend) : ""],
