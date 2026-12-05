@@ -12,6 +12,7 @@ export const PL = {
   STAFF_HURRY: 2.6,     // 일꾼(바리스타·당번 의사)은 이만큼 빨리 걸음: 시뮬에선 들어오자마자 카운터 뒤라 2.5초에 첫 잔을 내림(문 → 카운터 뒤 7칸)
   SAY_T: 2.6,           // 말풍선 시간(초)
   LEAVE_MAX: 4,         // 나간 갈매미(시뮬에선 이미 밖)가 문까지 걸어가는 최대 시간
+  WAIT_MAX: 8,          // 의사가 침대 옆에서 환자를 기다리는 최대 시간(초)
   CUP_T: 1.4, DESK_T: 1.5, CAB_T: 0.8, MED_T: 1.8,   // 카운터에서 컵 받기 · 접수 · 약장 · 침대 옆 약 주기(초)
   PHONE_MAX: 8, WIDE_MAX: 12,                     // 보이는 갈매미 상한(폰 · 넓은 화면). 나머지는 머리 판에 「+n마리」
 };
@@ -79,12 +80,14 @@ export class PeekLife {
       else if (e.ev === "healed") { G.flash = { icon: "✨", t: 4 }; }
       else if (e.ev === "medicine") {                                            // 약: 의사가 약장 → 이 환자 침대 옆(의사가 안에 보일 때만)
         const doc = ctx.doc && this.g.get(ctx.doc.unitId), bi = G.bed;
-        if (doc && bi != null && bi >= 0) { doc.acts.push({ at: sp.cabinet, t: PL.CAB_T }, { at: sp.bedside[bi], t: PL.MED_T, say: "💊 이 약 먹어요" }); }
+        if (doc && bi != null && bi >= 0) { doc.acts.push({ at: sp.cabinet, t: PL.CAB_T }, { at: sp.bedside[bi], t: PL.MED_T, say: "💊 이 약 먹어요", waitFor: G.id }); }
       }
     }
     for (const [id, G] of this.g) if (!live.has(id) && !G.leaving) { const left = G.acts.find(a => a.say && !a.said); if (left) this.sayOn(G, left.say); G.leaving = true; G.leaveT = PL.LEAVE_MAX; G.acts = []; G.pose = "stand"; this.goTo(G, entrySpot(L)); }
     this.seq++;
   }
+  /** 이 갈매미가 아직 걸어가거나 할 동작이 남았나(침대에 닿기 전) */
+  busy(id) { const P = this.g.get(id); return !!P && !P.leaving && (!!P.path || P.acts.length > 0 || P.pose !== P.homePose); }
   sayOn(G, text) { if (!text) return; G.say = text; G.sayT = PL.SAY_T; }
   /** 이 자리로 걸어감(칸 길찾기) */
   goTo(G, p) {
@@ -101,6 +104,7 @@ export class PeekLife {
       else if (!G.path) {
         const a = G.acts[0];
         if (a && !a.started) { a.started = true; if (a.at) this.goTo(G, a.at); }
+        else if (a && a.started && !G.path && a.waitFor && this.busy(a.waitFor) && (a.waited = (a.waited || 0) + dt) < PL.WAIT_MAX) { if (a.at) G.yaw = plTurn(G.yaw, a.at[2], dt * 8); }   // 약: 환자가 침대에 누울 때까지 침대 옆에서 기다림(바삐 걷는 의사가 빈 침대에 말하지 않게)
         else if (a && a.started && !G.path) { if (a.say && !a.said) { a.said = true; this.sayOn(G, a.say); } if (a.once && !a.played) { a.played = true; G.onceT = a.t; G.animSeq++; G.once = a.once; } if (a.at) G.yaw = plTurn(G.yaw, a.at[2], dt * 8); if ((a.t -= dt) <= 0) G.acts.shift(); }
         else if (G.home && (Math.hypot(G.x - G.home[0], G.z - G.home[1]) > 0.05 || G.pose !== G.homePose)) { if (Math.hypot(G.x - G.home[0], G.z - G.home[1]) > 0.05) this.goTo(G, G.home); else G.pose = G.homePose; }
         else if (G.home) G.yaw = plTurn(G.yaw, G.home[2], dt * 8);

@@ -100,3 +100,12 @@ test("막 들어온 바리스타: 내림 사건은 카운터 뒤에 닿은 뒤�
   l2.sync([c, bar], { kind: "cafe", bar, queue: [c] }, [{ id: 1, ev: "serve", uId: "b", to: "c", say: "☕ 나왔어요" }]); l2.step(0.1);
   l2.sync([c], { kind: "cafe", bar: null, queue: [] }, []); assert.equal(l2.get("b").say, "☕ 나왔어요"); assert.ok(l2.get("b").sayT > 0);
 });
+
+test("약: 바삐 걷는 의사는 환자가 침대에 누운 뒤에 「이 약 먹어요」(빈 침대에 말하지 않음)", () => {
+  const L = interiorOf("clinic"), life = new PeekLife(L, "clinic"), doc = { unitId: "d", name: "꽃", insideAct: "doctor" }, pt = { unitId: "p", name: "기본", insideAct: "sick", sick: { kind: "cold", med: false } };
+  life.sync([doc], { kind: "clinic", doc }, []);                                  // 처음 열 때: 의사만
+  pt.sick.med = true; life.sync([doc, pt], { kind: "clinic", doc }, [{ id: 1, ev: "clinicVisit", uId: "p", say: "🏥 접수했어요" }, { id: 2, ev: "medicine", uId: "p", say: "💊 약값 🪙4" }]);
+  const D = life.get("d"), P = life.get("p"); let saidAt = null;
+  for (let k = 0; k < 400 && saidAt == null; k++) { life.step(0.05); if (D.say === "💊 이 약 먹어요" && D.sayT > 0) saidAt = { busy: life.busy("p"), pose: P.pose }; }
+  assert.ok(saidAt, "말함"); assert.equal(saidAt.busy, false, "환자가 자리에 닿은 뒤"); assert.equal(saidAt.pose, "bed");
+});
