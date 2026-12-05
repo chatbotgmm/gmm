@@ -14,6 +14,7 @@ import { wishLabel, KIND_BY_ID } from "./guests.js";
 
 const stepName = v => STEP_NAME[STEPS.indexOf(v)] ?? `${v}`;
 
+const rtPct = p => `${Number.isInteger(+p) ? +p : (+p).toFixed(1)}%`;   // 기준금리 글(2% · 2.5%)
 export const NEWS_DAY_SECS = 600;       // 마을 하루 = 마을 시간(world.time) 600초
 export const NEWS_KEEP_DAYS = 7;        // 소식지는 최근 7일치만
 export const NEWS_MAX = 80;             // 모두 합쳐 80건까지(넘치면 덜 중요한 것·오래된 것부터 버림)
@@ -114,15 +115,18 @@ const NEWS_MAKERS = {
     return { icon: "🛣️", text: n >= 2 ? askNoticeMany(n, label) : askNotice(u.name, label), weight: 0 }; },
   // 중앙은행(monetary.js): 손잡이(찍어내기·매입 예산·금리·축하) · 물가 사태(사태마다 한 번) · 예산 참·자동(알림 줄에만)
   monIssue: ({ from, to }) => ({ icon: "🖨️", text: `은행이 하루에 사들이는 가공품을 '${stepName(to)}'${to > from ? "으로 늘렸어요" : to < from ? "으로 줄였어요" : "으로 정했어요"}`, weight: 3 }),
-  monRate: ({ from, to }) => ({ icon: "🏦", text: `금리를 ${from}% → ${to}%로 ${to > from ? "올렸어요. 갈매미들이 저금을 늘려요" : "내렸어요. 갈매미들이 저금을 덜 해요"}`, weight: 4 }),
+  monRate: ({ from, to }) => ({ icon: "🏦", text: `다음 마을 날 기준금리를 ${rtPct(from)}에서 ${rtPct(to)}로 ${to > from ? "올려요. 갈매미들이 저금을 늘려요" : "내려요. 갈매미들이 더 써요"}`, weight: 4 }),
   monGift: ({ per }) => ({ icon: "🎁", text: `은행이 금고에서 모두에게 🪙${per}씩 축하금을 나눠 줬어요`, weight: 3 }),
   inflation: ({ pi, P }) => ({ icon: "📈", text: `값이 하루 새 ${Math.round(pi * 1000) / 10}% 올랐어요. 물가 ${Math.round(P * 100)}`, weight: 6 }),
   deflation: () => ({ icon: "🧊", text: "값이 계속 내려가요. 재료를 못 파는 갈매미가 생길지도 몰라요", weight: 5 }),
   priceStable: () => ({ icon: "📊", text: "사흘째 값이 그대로예요. 마을 점수가 올랐어요", weight: 5 }),
   capFull: () => ({ icon: "🏦", text: "은행이 오늘 살 만큼 다 샀어요. 상인은 조금 쉬었다 또 팔아요", weight: 0 }),
   monAuto: ({ from, to, up }) => ({ icon: "🏛️", text: `은행장이 ${up ? "값이 내려서" : "값이 올라서"} 가공품을 '${stepName(to)}' 사기로 했어요`, weight: 0 }),
-  monPrint: ({ n, left }) => ({ icon: "🖨️", text: `은행이 새 동전 🪙${n}을 찍어 금고에 넣었어요. 동전이 늘면 값도 올라요`, weight: 3 }),
+  monPrint: ({ n }) => ({ icon: "🖨️", text: `은행이 긴급 발행으로 새 동전 🪙${n}을 찍어 금고에 넣었어요. 동전이 늘면 값도 올라요`, weight: 3 }),
   monStart: () => ({ icon: "🏛️", text: "은행에 중앙은행 창구가 열렸어요. 처음엔 은행장이 알아서 맡아요", weight: 5 }),
+  // 🏛️ 기준금리(개편 R4, world/rate.js): 바뀐 날 · 금고가 남아돎
+  rateMove: ({ from, to, auto }) => ({ icon: "🏛️", text: `${auto ? "은행장이 " : ""}기준금리를 ${rtPct(from)}에서 ${rtPct(to)}로 ${to > from ? "올렸어요" : "내렸어요"}`, weight: 3 }),
+  vaultIdle: ({ vault }) => ({ icon: "🏦", text: `금고에 동전 🪙${Math.floor(vault || 0)}이 놀고 있어요`, weight: 1 }),
   // 🗝️ 메인 스토리(story.js): 조각 · 별씨(알림 줄에만) · 고칠 곳 · 깜빡이는 대답(머릿기사) · 엔딩 · 엽서 · 이야기 반짝이(알림 줄에만)
   storyPiece: ({ piece, who }) => ({ icon: "🗝️", text: `비밀 수첩에 새 쪽: ${piece.title}${who ? `. ${who}에게 들었어요` : ""}`, weight: 4 }),
   storySeed: ({ n }) => ({ icon: "🌟", text: `별씨를 주웠어요. ${n}/3`, weight: 0 }),
@@ -137,7 +141,7 @@ const NEWS_MAKERS = {
 export const NEWS_EVENTS = Object.keys(NEWS_MAKERS);
 /** 이 일의 소식 한 줄(없으면 null) */
 /** 살림 속사정 소식(세금·숙박비·대출·물가·중앙은행 창구): 소식지에 eco 표시를 달아 둠 → 쉬운 보기(ui/viewPrefs.js)에서는 소식지가 거름. 규칙과 저장은 그대로 */
-export const ECO_NEWS = new Set(["lodging", "tax", "fee", "loanPaid", "loanRefused", "wageOwed", "wagePaid", "monIssue", "monRate", "monGift", "inflation", "deflation", "priceStable", "capFull", "monAuto", "monPrint", "monStart", "clinicVisit"]);   // faintCarried(🚑 실려 감)는 갈매미 일이라 남기고, 쉬운 보기에서는 진료비 꼬리만 뗌(ui/appViews.js)
+export const ECO_NEWS = new Set(["lodging", "tax", "fee", "rateMove", "vaultIdle", "loanPaid", "loanRefused", "wageOwed", "wagePaid", "monIssue", "monRate", "monGift", "inflation", "deflation", "priceStable", "capFull", "monAuto", "monPrint", "monStart", "clinicVisit"]);   // faintCarried(🚑 실려 감)는 갈매미 일이라 남기고, 쉬운 보기에서는 진료비 꼬리만 뗌(ui/appViews.js)
 export const newsFor = (ev, arg, world) => { const n = NEWS_MAKERS[ev]?.(arg, world) ?? null; if (n && ECO_NEWS.has(ev)) n.eco = true; return n; };
 
 /** 소식 하나를 넣고 정리: 같은 날 같은 글은 한 번만, 오래된 날은 버리고, 너무 많으면 덜 중요한 것(같으면 오래된 것)부터 버림. 넣었으면 true. */

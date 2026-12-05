@@ -92,17 +92,26 @@ export function roomMeta(w, id, jobIcon = () => "🐦", box = null) {
 const msgGoU = u => ({ label: "📍 보러 가기", at: { u: u.unitId } });
 const msgGoBank = { label: "🏦 은행 열기", at: { app: "bank" } };
 const msgGoWish = { label: "🎯 할 일 보기", at: { app: "wish" } };
+const msgGoRate = { label: "🏛️ 기준금리 보기", at: { app: "rate" } };
+const msgRatePct = p => `${Number.isInteger(+p) ? +p : (+p).toFixed(1)}%`;
+/** 은행장 자동이 금리를 바꾼 까닭(ui/rateView.js RATE_WHY와 같은 말) */
+export const RATE_WHY_SAY = { high: "물가가 띠 위라서", rising: "물가가 오르는 중이라서", low: "물가가 띠 아래라서", falling: "물가가 내리는 중이라서", calm: "물가가 잔잔해서 보통 금리로 돌아가려고" };
 const msgPct = pi => Math.round((pi || 0) * 1000) / 10;
 /** 이벤트 → [{ room, icon, text, act?, eco?, who? }]. 글감이 없으면 빈 배열. eco = 살림 속사정(쉬운 보기에선 숨김) */
 export const MSG_KINDS = {
   // 🏦 은행장: 금고와 물가
-  vaultShort: ({ kind }) => [{ room: "bank", icon: "🏦", text: kind === "loan" ? "금고가 바닥나 가서 집 대출을 잠깐 멈췄어요. 은행에서 동전을 찍으면 다시 빌려줄 수 있어요" : "금고가 바닥났어요. 품삯이 밀리고 집 대출도 멈췄어요. 은행에서 동전을 찍을 수 있어요", act: msgGoBank }],
+  vaultShort: ({ kind }) => [{ room: "bank", icon: "🏦", text: kind === "loan" ? "금고가 바닥나 가서 집 대출을 잠깐 멈췄어요. 은행에서 긴급 발행을 쓰면 다시 빌려줄 수 있어요" : "금고가 바닥났어요. 품삯이 밀리고 집 대출도 멈췄어요. 은행에서 긴급 발행을 쓸 수 있어요", act: msgGoBank }],
   vaultLow: ({ vault }) => [{ room: "bank", icon: "🏦", text: `금고에 동전이 🪙${Math.floor(vault || 0)}밖에 없어요. 큰 공사는 조금 쉬어 가도 좋아요`, act: msgGoBank }],
   vaultOk: () => [{ room: "bank", icon: "🏦", text: "금고가 다시 찼어요. 밀린 품삯도 모두 치렀어요. 고마워요" }],
-  inflation: ({ pi, P }) => [{ room: "bank", icon: "📈", text: `값이 하루 새 ${msgPct(pi)}% 올랐어요. 지금 물가 ${Math.round((P || 1) * 100)}, 동전을 덜 찍으면 가라앉아요`, eco: true }],
+  inflation: ({ pi, P }) => [{ room: "bank", icon: "📈", text: `값이 하루 새 ${msgPct(pi)}% 올랐어요. 지금 물가 ${Math.round((P || 1) * 100)}, 기준금리를 올리면 가라앉아요`, eco: true, act: msgGoRate }],
   deflation: () => [{ room: "bank", icon: "🧊", text: "값이 자꾸 내려가요. 재료를 못 파는 갈매미가 생길지도 몰라요", eco: true }],
   priceStable: () => [{ room: "bank", icon: "📊", text: "사흘째 값이 그대로예요. 덕분에 마을 점수가 올랐어요", eco: true }],
   monStart: () => [{ room: "bank", icon: "🏛️", text: "은행에 중앙은행 창구를 열었어요. 처음엔 제가 알아서 맡을게요", eco: true }],
+  // 🏛️ 기준금리(개편 R4): 바뀐 날 한 줄(마을 하루에 많아야 한 번, 같은 소식은 실제 한 시간에 한 번) · 금고 남아돎(사태마다 한 번)
+  rateMove: ({ from, to, auto, why }) => { const up = to > from;
+    const head = auto ? `기준금리를 ${msgRatePct(from)}에서 ${msgRatePct(to)}로 ${up ? "올렸어요" : "내렸어요"}${RATE_WHY_SAY[why] ? `. ${RATE_WHY_SAY[why]}요` : ""}` : `말씀하신 대로 오늘부터 기준금리 ${msgRatePct(to)}예요`;
+    return [{ room: "bank", icon: "🏛️", text: `${head}. ${up ? "갈매미들이 저금을 늘리고 조금 덜 쓸 거예요" : "갈매미들이 조금 더 쓰고 집도 잘 살 거예요"}`, act: msgGoRate }]; },
+  vaultIdle: ({ vault }) => [{ room: "bank", icon: "🏦", text: `금고에 동전 🪙${Math.floor(vault || 0)}이 놀고 있어요. 새 건물을 짓거나 섬을 꾸며 볼까요? 금리를 올리면 예금 이자로 갈매미들에게 돌아가요`, act: msgGoBank }],
   // 그 갈매미: 집 대출과 품삯(살림 속사정)
   loanRefused: ({ u }) => u ? [{ room: gullRoom(u), icon: "🏦", text: "금고가 비어서 집 대출을 못 받았어… 다음에 다시 물어볼게", eco: true }] : [],
   loanPaid: ({ u }) => u ? [{ room: gullRoom(u), icon: "🏠", text: "집값을 다 갚았어! 이제 정말 내 집이야", eco: true }] : [],
@@ -139,7 +148,7 @@ export function msgsFor(ev, arg, w) {
 /** 이벤트 → 전화 감 { room, icon, name, topic, lines: [짧은 말 2~3줄], act? } | null */
 export const CALL_KINDS = {
   vaultShort: (a, w) => { const name = bankerName(w); return { room: "bank", icon: "🏦", name, topic: "금고가 바닥났어요",
-    lines: [`여보세요, ${josa(name, "이에요", "예요")}`, a.kind === "loan" ? "금고가 바닥나 가서 집 대출을 멈췄어요" : "금고가 바닥나서 품삯이 밀리고 있어요", "은행에서 동전을 찍으면 다시 돌아가요"], act: msgGoBank }; },
+    lines: [`여보세요, ${josa(name, "이에요", "예요")}`, a.kind === "loan" ? "금고가 바닥나 가서 집 대출을 멈췄어요" : "금고가 바닥나서 품삯이 밀리고 있어요", "은행에서 긴급 발행을 쓰면 다시 돌아가요"], act: msgGoBank }; },
   starUp: ({ stars, def }, w) => { const u = bestGull(w), n = def?.name ? ` ${def.name}` : "";
     const h = w?.harbor?.(), act = h ? { label: "📍 부두 보기", at: { x: Math.round(h.x), z: Math.round(h.z) } } : null;
     if (u) return { room: gullRoom(u), icon: "⭐", name: u.name, topic: `별 ${stars}개 축하 전화`, lines: [`나야, ${u.name}!`, `마을에 별이 하나 늘었대! 이제 별 ${stars}개${n}`, "부두에 새로 생긴 게 있을지도 몰라"], act, u };
@@ -177,13 +186,15 @@ export function digestLines(w, prev = null) {
   const mi = typeof w?.monInfo === "function" ? w.monInfo() : null, units = w?.units || [];
   const people = { t: `🐦 주민 ${units.length}마리, 기다리는 소원 ${(w?.wishes || []).length}개` };
   const lines = [l1];
-  if (mi) { const ds = msgDir(mi.P, prev?.P); lines.push({ t: `📈 물가 ${mi.index ?? Math.round(mi.P * 100)}${ds ? `, ${ds}` : ""}`, eco: true }, people); }
+  if (mi) { const ds = msgDir(mi.P, prev?.P); lines.push({ t: `📈 물가 ${mi.index ?? Math.round(mi.P * 100)}${ds ? `, ${ds}` : ""}${mi.rateOn != null ? `, 기준금리 ${msgRatePct(mi.rateOn)}` : ""}`, eco: true }, people); }
   else lines.push(people);
   const owed = units.filter(u => (u.wageOwed || 0) > 0).length, sick = units.filter(u => u.sick).length, building = [...(w?.buildings?.values?.() || [])].filter(b => b.hits < b.need).length;
   const wish = (w?.wishes || [])[0], wu = wish && units.find(o => o.unitId === wish.unitId);
+  const idle = typeof w?.vaultBand === "function" && mi ? w.vaultBand().word === "idle" : false;
   const todo = w?.vaultState?.() === "empty" ? `🖨️ 금고가 비었어요${owed ? `. 품삯 밀린 갈매미 ${owed}마리` : ""}`
     : sick ? `🤧 감기 걸린 갈매미 ${sick}마리가 쉬고 있어요`
     : wu ? `💭 ${wu.name}의 소원이 기다려요`
+    : idle ? "🏦 금고에 돈이 놀아요. 새 건물을 지어 볼까요?"
     : building ? `🔨 짓는 중인 건물 ${building}채`
     : "☀️ 오늘도 조용하고 평화로운 날이에요";
   lines.push({ t: todo });

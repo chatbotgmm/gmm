@@ -42,8 +42,8 @@ export function orderCost(id) {
   const d = BUILDINGS[id], mat = Object.entries(d.cost || { wood: 1, stone: 1 }).reduce((s, [k, n]) => s + n * (MARKET_BUY[k] || 0), 0);
   return (Math.ceil((d.work ?? 1) / SLOW_HAMMER) + 1) * (WAGE + mat);
 }
-/** 이 갈매미가 장식을 주문할 돈이 있나(경제가 없으면 늘 됨): 가장 비싼 장식의 맡길 돈 + REPAY_KEEP */
-export const canOrder = (world, u) => !world.economy || (u?.coins || 0) >= Math.max(...DECO_IDS.map(orderCost)) + REPAY_KEEP;
+/** 이 갈매미가 장식을 주문할 돈이 있나(경제가 없으면 늘 됨): (가장 비싼 장식의 맡길 돈 + REPAY_KEEP) ÷ 금리 씀씀이 배수 */
+export const canOrder = (world, u) => !world.economy || (u?.coins || 0) >= (Math.max(...DECO_IDS.map(orderCost)) + REPAY_KEEP) / (world.demandNow?.() ?? 1);   // 🏛️ 기준금리가 높으면 더 모일 때까지 미룸(÷ V, rate.js demandOf · 2%에서 예전과 같음)
 /** 장식 공사장 놓기: 집 문에서 2~5칸 안의 빈 땅에 화단 또는 벤치. u(주문한 갈매미)가 있으면 그 갈매미가 값을 맡김(설계비는 늘 없음).
  *  u 없이 부르면 예전처럼 맡긴 돈 없음(품삯은 금고에서) */
 export function orderDeco(world, home, rnd, u = null) {
