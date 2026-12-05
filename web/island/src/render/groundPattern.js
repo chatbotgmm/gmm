@@ -16,7 +16,7 @@ export const COBBLE_FAR = [1.095, 1.014, 0.946];                                
 //  0 = 예전(칸 선에서 딱 끊고 테두리 꼭짓점을 어둡게) · 1 = 부드럽게(모서리를 둥글게 + 테두리를 살짝 구불구불하게, 잔디가 길 가장자리를 조금 덮은 듯) ·
 //  2 = 연석(모서리를 둥글게 + 깔끔한 선 + 길 쪽 가장자리에 밝은 테두리 돌 한 줄)
 export const EDGE_STYLE = 1;
-const EDGE = [null, { blend: 0.4, wob: 0.22, wob2: 0.12, soft: 0.05, curb: 0 }, { blend: 0.3, wob: 0, wob2: 0, soft: 0.0, curb: 0.11 }][EDGE_STYLE];   // blend: 둥글게 하는 폭(칸) · wob: 구불구불(굵게·잘게) · soft: 경계 흐림 · curb: 테두리 돌 폭(칸)
+export const EDGE = [null, { blend: 0.4, wob: 0.22, wob2: 0.12, soft: 0.05, curb: 0, saddle: 0.3 }, { blend: 0.3, wob: 0, wob2: 0, soft: 0.0, curb: 0.11, saddle: 0.3 }][EDGE_STYLE];   // blend: 둥글게 하는 폭(칸) · wob: 구불구불(굵게·잘게) · soft: 경계 흐림 · curb: 테두리 돌 폭(칸) · saddle: 대각선 이음
 
 const GLSL = `
 float gpH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -101,6 +101,7 @@ vec2 gpEdge(vec2 p, vec2 fr, float self, float m, float fw) {
   float h = gpBit(m, 1.0 - sg.x), v = gpBit(m, 3.0 - sg.y), d = gpBit(m, 7.0 - sg.x - 2.0 * sg.y);
   vec2 w = clamp((abs(fr - 0.5) - 0.5) / ${gpf(2 * EDGE.blend)} + 0.5, 0.0, 1.0);
   float f = mix(mix(self, h, w.x), mix(v, d, w.x), w.y);
+  f += ${gpf(EDGE.saddle)} * 4.0 * w.x * w.y * (self * d * (1.0 - h) * (1.0 - v) + h * v * (1.0 - self) * (1.0 - d));   // 대각선으로만 맞닿은 두 길 칸(계단처럼 칠한 비스듬한 길)은 모서리에서 이어지게(그냥 두면 0.5에 딱 걸려 구슬 꿰듯 끊김)
   ${EDGE.wob ? `f += ${gpf(EDGE.wob)} * (gpVN(p * 2.3 + 7.7) - 0.5) + ${gpf(EDGE.wob2)} * (gpVN(p * 7.1 - 3.1) - 0.5);   // 구불구불(위치만의 함수)` : ""}
   float aa = fw * ${gpf(+(0.75 * (1 / (2 * EDGE.blend) + EDGE.wob * 2.3 + EDGE.wob2 * 7.1)).toFixed(3))} + ${gpf(EDGE.soft)};   // 화면 한 픽셀 폭(fwidth(f)는 칸 경계에서 이웃 칸 비트로 튀어 줄이 생겨서 안 씀)
   return vec2(smoothstep(0.5 - aa, 0.5 + aa, f), (f - 0.5) * ${gpf(2 * EDGE.blend)});

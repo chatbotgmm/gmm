@@ -21,7 +21,7 @@ test("길 테두리 둥글게(groundLook.js edgeMask): 둘레 8칸 덮임 비트
   const { Grid } = await import("../src/world/Grid.js");
   const { GroundType: G } = await import("../src/data/types.js");
   const { edgeMask, EDGE_DIRS } = await import("../src/world/groundLook.js");
-  const { EDGE_STYLE } = await import("../src/render/groundPattern.js");
+  const { EDGE_STYLE, EDGE } = await import("../src/render/groundPattern.js");
   assert.ok([0, 1, 2].includes(EDGE_STYLE));
   const g = new Grid(12, 12, 16);
   for (let z = 0; z < 12; z++) for (let x = 0; x < 12; x++) { g.get(x, z).elevation = 0.15; g.get(x, z).groundType = G.Grass; }
@@ -39,7 +39,7 @@ test("길 테두리 둥글게(groundLook.js edgeMask): 둘레 8칸 덮임 비트
   g.get(2, 5).elevation = 1.15;                                                    // 높이가 다른 이웃(절벽)은 제 칸과 같게: 돌 칸 쪽으로는 덮인 것
   assert.ok(edgeMask(g, 3, 5).mask & bit(-1, 0));
   // 셰이더 gpEdge의 식(같은 식을 여기 옮김): 칸 가운데 넷의 덮임을 이은 값 f — 칸 경계 양쪽에서 같아야 이음매가 없음
-  const B = 0.4, SAD = 0, f = (self, m, fx, fz) => {
+  const B = EDGE?.blend ?? 0.4, SAD = EDGE?.saddle ?? 0, f = (self, m, fx, fz) => {
     const sx = fx >= 0.5 ? 1 : 0, sz = fz >= 0.5 ? 1 : 0, b = i => (m >> i) & 1;
     const h = b(1 - sx), v = b(3 - sz), d = b(7 - sx - 2 * sz), w = t => Math.min(1, Math.max(0, (Math.abs(t - 0.5) - 0.5) / (2 * B) + 0.5));
     const wx = w(fx), wz = w(fz), lerp = (a, c, t) => a + (c - a) * t;
@@ -53,8 +53,14 @@ test("길 테두리 둥글게(groundLook.js edgeMask): 둘레 8칸 덮임 비트
   }
   assert.ok(Math.abs(at(4, 3, 0.5, 0) - 0.5) < 1e-9);                              // 곧은 변 가운데: 테두리가 칸 선 그대로
   assert.ok(at(3, 3, 0.02, 0.02) < 0.5 && at(3, 3, 0.5, 0.5) > 0.5);              // 바깥 모서리 끝은 깎임, 칸 가운데는 길
-  // 돌길·흙길이 함께 닿은 잔디 칸: 한 가지(대표) 무늬로만 채우므로 다른 길 쪽은 덮이지 않은 것으로(흙빛이 돌 테두리에 묻지 않게)
+  // 대각선으로만 맞닿은 길(계단처럼 칠한 비스듬한 한 칸 길): 맞닿은 모서리에서 이어짐(0.5 넘게), 양쪽 잔디 칸에서 재도 같은 값
   for (let z = 0; z < 12; z++) for (let x = 0; x < 12; x++) { g.get(x, z).elevation = 0.15; g.get(x, z).groundType = G.Grass; }
+  g.get(2, 2).groundType = G.Cobble; g.get(3, 3).groundType = G.Cobble;
+  if (SAD) assert.ok(at(2, 2, 1, 1) > 0.5 && at(2, 2, 0.98, 0.98) > 0.5, String(at(2, 2, 1, 1)));
+  for (const [ax, az, bx, bz, p, q] of [[2, 2, 3, 2, 1, 0], [3, 2, 3, 3, 0, 1], [2, 3, 2, 2, 1, 0]]) for (const t of [0.6, 0.8, 0.95])
+    assert.ok(Math.abs(at(ax, az, p === 1 ? 1 : t, q === 1 ? 1 : t) - at(bx, bz, p === 1 ? 0 : t, q === 1 ? 0 : t)) < 1e-9, `대각선 이음 이음매 ${ax},${az}|${bx},${bz} ${t}`);
+  // 돌길·흙길이 함께 닿은 잔디 칸: 한 가지(대표) 무늬로만 채우므로 다른 길 쪽은 덮이지 않은 것으로(흙빛이 돌 테두리에 묻지 않게)
+  g.get(2, 2).groundType = G.Grass; g.get(3, 3).groundType = G.Grass;
   g.get(4, 5).groundType = G.Cobble; g.get(5, 4).groundType = G.Cobble; g.get(6, 5).groundType = G.Dirt;
   const mix = edgeMask(g, 5, 5);
   assert.equal(mix.other, G.Cobble); assert.ok(!(mix.mask & bit(1, 0)) && mix.mask & bit(-1, 0) && mix.mask & bit(0, -1));
