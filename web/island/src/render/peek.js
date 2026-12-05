@@ -31,7 +31,7 @@ const PK_CSS = `
 #peek .pkexit { flex: none; min-height: max(44px, var(--hit)); min-width: max(44px, var(--hit)); padding: 0 var(--s-3); border-radius: calc(12*var(--u)); font-weight: 700; font-size: var(--fs-body); background: var(--c-btn); box-shadow: var(--e-1); white-space: nowrap; }
 #peek .pkname { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: var(--lh-tight); }
 #peek .pktitle { font-size: var(--fs-title); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#peek .pksub { font-size: var(--fs-cap); color: var(--c-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#peek .pksub { font-size: max(13px, var(--fs-cap)); color: var(--c-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #peek .pkpills { flex: none; display: flex; gap: var(--s-1); }
 #peek .pkpill { display: inline-flex; align-items: center; gap: calc(3*var(--u)); min-height: calc(32*var(--u)); padding: 0 calc(10*var(--u)); border-radius: var(--r-pill); background: var(--c-surface-2); font-size: var(--fs-sm); white-space: nowrap; }
 #peek .pkwho, #peek .pknow { font-size: var(--fs-sm); color: var(--c-ink-2); padding: 0 var(--s-1); line-height: var(--lh-tight); word-break: keep-all; }
@@ -39,7 +39,7 @@ const PK_CSS = `
 #peek .pkempty { font-size: var(--fs-body); font-weight: 700; padding: 0 var(--s-1); word-break: keep-all; } #peek .pkempty:empty { display: none; }
 .peekTags { position: fixed; inset: 0; pointer-events: none; z-index: var(--z-roombubble); }
 .pkTag { position: absolute; transform: translate(-50%, -100%); display: inline-flex; align-items: center; gap: calc(3*var(--u)); padding: calc(1*var(--u)) calc(8*var(--u)) calc(1*var(--u)) calc(4*var(--u)); border-radius: var(--r-pill); background: rgba(255,253,248,.94); box-shadow: 0 1px 3px rgba(40,30,20,.25); white-space: nowrap; }
-.pkTag .ic { font-size: var(--fs-icon); line-height: 1.15; } .pkTag .nm { font-size: var(--fs-cap); font-weight: 700; color: #4a3a2a; }
+.pkTag .ic { font-size: var(--fs-icon); line-height: 1.15; } .pkTag .nm { font-size: max(13px, var(--fs-cap)); font-weight: 700; color: #4a3a2a; }
 .peekTags .emote { z-index: 1; } .pkTag[hidden], .peekTags .emote[hidden], .pkHint[hidden], #peek[hidden], #peekTouch[hidden], .peekTags[hidden] { display: none !important; }
 .pkHint { position: absolute; transform: translate(-50%, -100%); min-height: 44px; min-width: 44px; padding: 0 calc(12*var(--u)); border-radius: var(--r-pill); border: 0; background: #2f2a26; color: #fff; font-weight: 700; font-size: var(--fs-sm); box-shadow: var(--e-1); pointer-events: auto; white-space: nowrap; }
 .pkHint::after { content: ""; position: absolute; left: 50%; bottom: -7px; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: #2f2a26; }
