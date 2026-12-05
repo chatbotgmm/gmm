@@ -709,7 +709,7 @@
     --safe-t: max(var(--s-3), env(safe-area-inset-top, 0px)); --safe-r: calc(max(var(--s-3), env(safe-area-inset-right, 0px)) + var(--hud-inset-x));
     --safe-b: max(var(--s-3), env(safe-area-inset-bottom, 0px)); --safe-l: calc(max(var(--s-3), env(safe-area-inset-left, 0px)) + var(--hud-inset-x));
     --safe-sheet: max(var(--s-4), env(safe-area-inset-top, 0px)) max(var(--s-4), env(safe-area-inset-right, 0px)) max(var(--s-4), env(safe-area-inset-bottom, 0px)) max(var(--s-4), env(safe-area-inset-left, 0px));
-    --chips-l: calc(480*var(--u));   /* 가로 폰의 칩 묶음 최대 폭(평소엔 상태 묶음 + 🗺️ + ☰가 한 줄, 건설 중엔 돈만 남아 좁아짐 → 도구 막대 자리). 480: 터치 글자 13px + 🔧 자세히 보기 숫자에서 ☰가 둘째 줄로 밀려 칩 묶음이 한 줄 높아지고 가로 폰 카드가 그만큼 낮아지던 것(예전 440) */
+    --chips-l: calc(560*var(--u));   /* 가로 폰의 칩 묶음 최대 폭(평소엔 상태 묶음 + 🗺️ + ☰가 한 줄, 건설 중엔 돈만 남아 좁아짐 → 도구 막대 자리). 480: 터치 글자 13px + 🔧 자세히 보기 숫자에서 ☰가 둘째 줄로 밀려 칩 묶음이 한 줄 높아지고 가로 폰 카드가 그만큼 낮아지던 것(예전 440) */
     /* 그림자 3단계 */
     --e-1: 0 1px calc(3*var(--u)) rgba(40,30,10,.16); --e-2: 0 calc(3*var(--u)) calc(10*var(--u)) rgba(40,30,10,.20); --e-3: 0 calc(10*var(--u)) calc(30*var(--u)) rgba(40,30,10,.26);
     /* 층(아래 → 위). 월드 라벨 < 방 터치 < 방 말풍선 < HUD(칩·카드·미니맵) < 십자선 < 방 판 < 문맥 버튼(📱·당기기·칠하기·집 카드) < 확인 막대 < 시트(도감, 폰은 +1) < 편지 모달 < 알림 < 툴팁 < 로딩 */
@@ -1376,6 +1376,9 @@
   :where(html[data-form="landscape"]) #stat, body[data-mode="edit"] #stat { flex: 1 1 auto; order: -1; }
   :where(html[data-form="landscape"]) #stat > .tn-c, body[data-mode="edit"] #stat > .tn-c { min-height: var(--hit-sm); }
   :where(html[data-form="landscape"]) #topNav #goalLine { flex: 1 0 100%; }
+  :where(html[data-form="landscape"]) body:not([data-mode="edit"]) #stat { flex-basis: 0; min-width: 0; }
+  :where(html[data-form="landscape"]) #topNav { width: min(calc(560*var(--u)), 100%); } :where(html[data-form="landscape"]) #topNav .tn-r1 .kbd { display: none; }   /* 가로 폰: 시각·물가 값이 말줄임되지 않게 조금 넓히고 키 힌트는 뺌(터치) */
+  :where(html[data-form="landscape"]) body:not([data-mode="edit"]) #stat > :is(#chipPop[data-tone="warn"], #chipVault:is([data-tone="low"], [data-tone="empty"])) .tn-s:not(:empty) { display: block; }   /* 경고 낱말(배고파요·바닥)은 가로 폰에서도 보임: 색만으로 알리지 않게 */   /* 가로 폰: 네 칸과 별·지도·메뉴가 정말 한 줄에(네 칸이 제 폭을 고집하면 1줄이 아래로 밀려 카드가 화면 높이의 40%를 먹음) */
   body[data-mode="edit"] :is(#stat > :not(#chipVault), #topNav #goalLine) { display: none; }   /* 건설 중엔 상태 칸을 내 금고만(설계비·품삯이 여기서 나감) */
   body[data-mode="edit"] #topNav { width: auto; }
   /* ===== 🎯 할 일 앱 맨 위 「지금 할 일 하나」(개편 R3 · mock m23_todo): 큰 제목 + 왜 하는지 한 줄 + 큰 단추 둘(가기 · 그 갈매미와 대화) ===== */
