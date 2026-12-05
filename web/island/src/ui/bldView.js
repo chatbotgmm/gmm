@@ -114,7 +114,7 @@ export function fieldCardOf(b, w, more = bdMore) {
   const hasFarmer = w.units.some(u => u.job === "farmer");
   const who = farmers.length ? `<p class="bc-line">🌾 지금 일하는 농부: <b>${farmers.map(u => bdEsc(u.name)).join(", ")}</b></p>`
     : hasFarmer ? `<p class="bc-note">🌾 농부가 틈나면 와서 심고 거두고 물을 줘요</p>` : `<p class="bc-warn">🌾 농부 갈매미가 있어야 심고 거둬요</p>`;
-  const dry = fieldNearWater(b, w) ? "" : `<p class="bc-warn">🌧 물가가 멀어서 물을 못 길어요. 비가 와야 젖어요</p>`;
+  const dry = fieldNearWater(b, w) ? "" : `<p class="bc-warn">🌧️ 물가가 멀어서 물을 못 길어요. 비가 와야 젖어요</p>`;
   const rows = plots.map((p, i) => {
     const m = Math.round(Math.max(0, Math.min(1, p.moisture ?? 1)) * 20) * 5, ph = plotPhaseOf(p), left = plotLeftOf(p, w);
     const tone = (p.moisture ?? 1) < DRY_BELOW ? "dry" : (p.moisture ?? 1) < MOIST_OK ? "low" : "ok";
@@ -135,8 +135,8 @@ export function clinicBedsOf(b, w) {
 }
 export function clinicCardOf(b, w, more = bdMore) {
   const def = BUILDINGS[b.defId], beds = clinicBedsOf(b, w), used = beds.filter(Boolean).length, doc = w.doctorOf(b), docIn = w.doctorIn?.(b);
-  const head = sumHead({ icon: "🛏", big: `${used}/${def.beds || 0}`, label: "침대", line: doc ? `🩺 당번 의사: ${doc.name}${docIn ? ", 병원에 있어요" : ""}` : "🩺 당번이 없어도 침대에서 쉬며 나아요" });
-  const slots = `<ul class="bc-beds">${beds.map(s => !s ? `<li class="dim">🛏 빈 침대</li>`
+  const head = sumHead({ icon: "🛏️", big: `${used}/${def.beds || 0}`, label: "침대", line: doc ? `🩺 당번 의사: ${doc.name}${docIn ? ", 병원에 있어요" : ""}` : "🩺 당번이 없어도 침대에서 쉬며 나아요" });
+  const slots = `<ul class="bc-beds">${beds.map(s => !s ? `<li class="dim">🛏️ 빈 침대</li>`
     : `<li>${(SICK[s.u.sick.kind] || SICK.cold).icon} <b>${bdEsc(s.u.name)}</b> · ${s.coming ? "오는 중" : sickLeftText(sickLeftOf(s.u, w))}</li>`).join("")}</ul>`;
   const list = [{ id: "", name: "당번 없음", note: "침대만 써요" }, ...w.units.filter(u => !u.sick || u.unitId === b.doctor).map(u => ({ id: u.unitId, name: u.name, note: `${(JOBS[u.job] || {}).icon || ""} ${(JOBS[u.job] || {}).name || ""}` }))];
   const pick = `<p class="bc-note">당번은 환자가 오면 병원에 와서 약을 줘요. 약을 먹으면 더 빨리 나아요. 한 마리 고칠 때마다 금고에서 품삯 🪙${DOCTOR_WAGE}을 줘요</p><div class="bc-pick">` +
@@ -157,7 +157,7 @@ export function clinicCardOf(b, w, more = bdMore) {
 export const shopTabDefault = w => (w.air ?? 15) <= (CLOTHES.scarf?.below ?? 14) ? "clothes" : "furn";
 export const clothesOwners = (w, id) => w.units.filter(u => (u.clothes || []).includes(id)).length;
 export function shopCardOf(b, w, tab = shopTabDefault(w)) {
-  const tabs = `<div class="bc-tabs" role="tablist">${[["furn", "🛋 가구"], ["clothes", "🧣 옷"]].map(([k, t]) =>
+  const tabs = `<div class="bc-tabs" role="tablist">${[["furn", "🛋️ 가구"], ["clothes", "🧣 옷"]].map(([k, t]) =>
     `<button type="button" role="tab" data-act="tab" data-tab="${k}" aria-selected="${tab === k}"${tab === k ? ` class="on"` : ""}>${t}</button>`).join("")}</div>`;
   const n = w.units.length;
   let body;
@@ -191,7 +191,7 @@ export function roleCardOf(b, w) {
   if (def.visit) { const n = visitorsIn(b, w); parts.push(`<p class="bc-note">${n ? `지금 <b>${n}마리</b>가 안에 있어요` : "아직 들른 갈매미가 없어요"}</p>`); }
   if (def.inn) {
     const gs = (w.guests || []).filter(g => g.bed === b.id);
-    parts.push(`<p class="bc-note">🛏 손님 침대 <b>${gs.length}/${def.inn}</b></p>` + (gs.length ? `<p class="bc-note">묵는 손님 ${gs.map(g => bdEsc(g.name)).join(", ")}</p>` : ""));
+    parts.push(`<p class="bc-note">🛏️ 손님 침대 <b>${gs.length}/${def.inn}</b></p>` + (gs.length ? `<p class="bc-note">묵는 손님 ${gs.map(g => bdEsc(g.name)).join(", ")}</p>` : ""));
   }
   if (def.forecast) {
     const f = forecastOf(w), W = k => WEATHER[k] || WEATHER.clear;
@@ -206,10 +206,10 @@ export function roleCardOf(b, w) {
   const easyMon = r.app === "mon" && !VIEW.adv;                                    // 쉬운 보기엔 중앙은행 탭이 없어 은행 금고가 열림(hud.openRoleApp): 단추 글과 안내를 그에 맞춤
   if (easyMon) parts.push(`<p class="bc-note">금리는 🔧 자세히 보기를 켜면 정할 수 있어요</p>`);
   if (r.app) parts.push(`<button type="button" class="bc-go" data-act="app" data-app="${bdEsc(r.app)}">${bdEsc(easyMon ? "🏦 은행 금고 열기" : r.btn || "열기")}</button>`);
-  return { title: `${ROLE_ICON[def.id] || "🏛"} ${def.name}`, sub: r.sub || "", parts };
+  return { title: `${ROLE_ICON[def.id] || "🏛️"} ${def.name}`, sub: r.sub || "", parts };
 }
-export const ROLE_ICON = { bakery: "🥐", stampShop: "🏵", guestHouse: "🛏", summonPlaza: "🥚", furnitureShop: "🛋", library: "📚", bathhouse: "♨️", stage: "🎵",
-  weatherStation: "🌤", townHall: "🏛", museum: "🖼", embassy: "🕊", tradePort: "⚓", airshipDock: "🎈" };
+export const ROLE_ICON = { bakery: "🥐", stampShop: "🏵️", guestHouse: "🛏️", summonPlaza: "🥚", furnitureShop: "🛋️", library: "📚", bathhouse: "♨️", stage: "🎵",
+  weatherStation: "🌤️", townHall: "🏛️", museum: "🖼️", embassy: "🕊️", tradePort: "⚓", airshipDock: "🎈" };
 /** 섬에서 누른 건물이 카드 없이 바로 여는 앱(def.role.direct — 도장가게·소환의 광장): 둘러보기에서 다 지은 것만. 아니면 null */
 export function roleTapApp(b, w, mode = "view") {
   const r = b && BUILDINGS[b.defId]?.role;
@@ -223,10 +223,10 @@ const bdGo = (app, label) => `<button type="button" class="bc-go" data-act="app"
 const bdRole = t => `<p class="bc-line">${bdEsc(t)}</p>`;
 const bdOne = n => Math.round(n * 10) / 10;
 
-/** 🏚 저장고: 음식 n / 80(막대) · 역할 한 줄 · 오늘 맡김·사 먹음·나눠 받음 · 겨울에 며칠 버티나 */
+/** 🏚️ 저장고: 음식 n / 80(막대) · 역할 한 줄 · 오늘 맡김·사 먹음·나눠 받음 · 겨울에 며칠 버티나 */
 export function storeCardOf(b, w, more = bdMore) {
   const n = w.granary || 0, gf = granaryFact(w), t = granaryToday(w.granaryLog, newsDay(w.time));
-  const head = sumHead({ icon: "🏚", big: `${fmtNum(n)} / ${GRANARY_MAX}`, label: "음식", bar: n / GRANARY_MAX,
+  const head = sumHead({ icon: "🏚️", big: `${fmtNum(n)} / ${GRANARY_MAX}`, label: "음식", bar: n / GRANARY_MAX,
     tone: gf.tone, toneText: gf.tone === "empty" ? "비었어요" : gf.tone === "low" ? "얼마 안 남았어요" : "" });
   const pop = w.units.length, days = winterDaysOf(w), per = winterMealsPerDay(w);
   const winter = days == null ? `<p class="bc-note">❄️ 주민이 없어서 겨울 셈을 못 해요</p>`
@@ -240,7 +240,7 @@ export function storeCardOf(b, w, more = bdMore) {
     `<p class="bc-note">마을 하루는 10분이에요. 배는 1초에 ${HUNGER_PER_SEC}씩 줄고 겨울엔 ${SEASONS.winter.hunger}배 빨리 고파요. 음식 한 개는 배를 ${FOOD_FULL} 채워요${(w.hungerScale ?? 1) !== 1 ? `. 넓은 섬은 배고픔이 ${w.hungerScale}배예요` : ""}</p>` +
     `<p class="bc-note">깨어 있을 때로 셌어요. 자는 동안은 덜 고프고, 몸이 춥거나 눈이나 폭풍이 오면 조금 더 고파요</p>` +
     `<p class="bc-note">배가 ${RATION_FULL} 아래로 고프면 돈이 없어도 하나 나눠 받아요</p>`;
-  return { title: "🏚 저장고", sub: "겨울 대비 음식 창고", parts: [head, bdRole(GRANARY_ROLE), today + winter + warn, more("store.more", "자세히", how)] };
+  return { title: "🏚️ 저장고", sub: "겨울 대비 음식 창고", parts: [head, bdRole(GRANARY_ROLE), today + winter + warn, more("store.more", "자세히", how)] };
 }
 
 /** ☕ 카페: 들르면 재미·친구, 추우면 코코아 · 지금 안에 있는 갈매미 */
@@ -278,7 +278,7 @@ export function dockCardOf(b, w, more = bdMore) {
   const doing = by ? (by.fishing ? "낚싯대를 드리웠어요" : "오는 중이에요") : "";
   const head = sumHead({ icon: "🎣", big: by ? by.name : "비었어요", label: by ? doing : "지금 낚는 갈매미", line: `마을 어부 ${fishers.length}마리` });
   const who = by ? `<button type="button" class="bc-who" data-act="follow" data-id="${bdEsc(by.unitId)}">🎣 ${bdEsc(by.name)} 따라가기</button>` : "";
-  const warn = (w.fx?.fish ?? 1) <= 0 ? `<p class="bc-warn">⛈ 폭풍이라 지금은 못 낚아요</p>` : !fishers.length ? `<p class="bc-warn">🐟 어부 갈매미가 있어야 낚시해요</p>` : "";
+  const warn = (w.fx?.fish ?? 1) <= 0 ? `<p class="bc-warn">⛈️ 폭풍이라 지금은 못 낚아요</p>` : !fishers.length ? `<p class="bc-warn">🐟 어부 갈매미가 있어야 낚시해요</p>` : "";
   const body = `<p class="bc-note">낚은 물고기는 먹거나 팔아요. 수족관이 있으면 희귀한 물고기를 처음 낚을 때 기증해요</p><p class="bc-note">마을 낚시 자리 ${(w.spots || []).length}곳</p>`;
   return { title: "🎣 낚시터", sub: "어부의 낚시 자리", parts: [head, bdRole("어부 갈매미가 여기 앉아 물고기를 낚아요"), who + warn, more("dock.more", "자세히", body)] };
 }

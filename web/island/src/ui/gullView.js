@@ -3,7 +3,7 @@
 //  · bodyTempOf: 체온(숫자 · 0~100 · 색 상태 — 39° 이하 cold · 41° 이상 hot)
 //  · gullChips: 살림 글(개인 돈 · 집/대출 · 밀린 품삯 · 입은 옷 · 병 · 공사 짐). 없는 칸은 빈 글 — 갈매미 상세가 씀
 //  · giftPickHtml: 🎁 선물 판(내 주머니 개수 · 취향 · 주머니 목록 — 단추마다 아는 반응 「좋아해요 · 그냥 그래요 · 싫어해요 · 잘 모르겠어요」, 좋아하는 것 ♥ 먼저, 도장 선물 ⭐ 정 ×2)
-//  · stampShopHtml · stampBuyText: 📋 도장 가게(🎁 귀한 선물 8 · 🛋 한정 가구 4)와 산 뒤 안내 글
+//  · stampShopHtml · stampBuyText: 📋 도장 가게(🎁 귀한 선물 8 · 🛋️ 한정 가구 4)와 산 뒤 안내 글
 //  · petButtonOf: ♥ 쓰다듬기 단추 — 쉬는 동안 ♥ 둘레 동그라미가 차오르는 정도(숫자 없음)와 글·읽어 주는 이름
 //  · 가독성 개편(#31): gullPills(경고 알약 고르기, 최대 2개) · gullCellsOf(기분·배·기운 세 칸) · gullCardOf(카드에 남는 것만) · gullMiniLine(접힌 카드 둘째 줄)
 //    · gullDetailHtml(갈매폰 갈매미 상세: 카드에서 뺀 것을 모두 — 성장 노트 · 몸 상태 · 살림 · 이 갈매미는)
@@ -142,7 +142,7 @@ export function gullPills(u, world, max = 2) {
   if (full < HUNGRY) out.push({ key: "hungry", tone: "danger", text: "🍗 배고파서 일이 느려요", short: "🍗 배고파요" });
   else if (isLazy(u)) out.push({ key: "lazy", tone: "low", text: "😪 배불러서 게을러요", short: "😪 게을러요" });
   if (missesYou(u)) out.push({ key: "miss", tone: "low", text: "💭 보고 싶어해요", long: "💭 오래 못 챙겨 줘서 보고 싶어해요. 쓰다듬어 주세요" });   // 정이 옅어지는 중(bond.js fadeBond): 쓰다듬거나 좋아하는 선물이면 멈춤
-  if (!restingNow(u) && fatigueMult(u, world) > 1) out.push({ key: "chrono", tone: "info", text: world.isNight ? "🌙 밤이라 더 빨리 지쳐요" : "☀ 낮이라 더 빨리 지쳐요" });
+  if (!restingNow(u) && fatigueMult(u, world) > 1) out.push({ key: "chrono", tone: "info", text: world.isNight ? "🌙 밤이라 더 빨리 지쳐요" : "☀️ 낮이라 더 빨리 지쳐요" });
   const soon = evoSoonOf(u, world);
   if (soon) out.push({ key: "evo", tone: "grow", act: "growth", text: "🌱 성향 맞히기 ›", aria: `${soon === "today" ? "오늘" : "곧"} 무언가 달라질 것 같아요. 성향 맞히기`, long: soon === "today" ? "✨ 오늘 무언가 달라질 것 같아요" : "🌱 곧 무언가 달라질 것 같아요" });
   return out.slice(0, max);
@@ -225,10 +225,10 @@ export function gullDetailParts(u, world, extra = {}) {
   const [cm, cf, ce] = card.cells, sd = u.sick && (SICK[u.sick.kind] || SICK.cold);
   const body = gdRows([
     [`${cm.icon} 기분`, `${cm.word}${num(cm.num)}`], ["🍗 배", `${cf.word}${num(cf.num)}`], ["⚡ 기운", `${ce.word}${num(ce.num)}`],
-    ["🌡 체온", bt ? `${bt.tone ? (bt.tone === "cold" ? "🥶 " : "🥵 ") : ""}${bt.word || "알맞아요"}${VIEW.adv ? ` <span class="dim">${bt.text}</span>` : ""}` : ""],
+    ["🌡️ 체온", bt ? `${bt.tone ? (bt.tone === "cold" ? "🥶 " : "🥵 ") : ""}${bt.word || "알맞아요"}${VIEW.adv ? ` <span class="dim">${bt.text}</span>` : ""}` : ""],
     ["🧡 친구", `${socialWord(n.social ?? 0)}${num(n.social ?? 0)}`], ["🎈 재미", `${funWord(n.fun ?? 0)}${num(n.fun ?? 0)}`],
     ["🤧 병", sd ? gvEsc(ch.sick.replace(/^\S+ /, "")) : ""],
-    ["🛡 면역", (u.immune || 0) > 0 ? `${VIEW.adv ? `${fmtLeft(u.immune)} 동안` : "한동안"} 감기에 안 걸려요` : ""],
+    ["🛡️ 면역", (u.immune || 0) > 0 ? `${VIEW.adv ? `${fmtLeft(u.immune)} 동안` : "한동안"} 감기에 안 걸려요` : ""],
   ]);
   let why = "";
   if (u.satParts?.length && VIEW.adv) why = `<p class="gd-why"><b>😊 만족도 내역</b></p>${valueRows(u.satParts.map(([nm, v]) => [nm, v, `${v > 0 ? "+" : ""}${v}`]))}`;
@@ -298,7 +298,7 @@ export function giftPickHtml(u, world) {
 
 /** 도장 가게 그리기 열쇠(산 수가 바뀌면 다시 그림) */
 export const stampShopKey = world => STAMP_SHOP.concat(STAMP_GIFTS).map(s => world.stampBought?.[s.id] || 0).join(",");
-/** 📋 도장 가게 안쪽: 🎁 귀한 선물(STAMP_GIFTS) · 🛋 한정 가구(STAMP_SHOP). 단추는 data-stamp(누르면 onStampBuy) */
+/** 📋 도장 가게 안쪽: 🎁 귀한 선물(STAMP_GIFTS) · 🛋️ 한정 가구(STAMP_SHOP). 단추는 data-stamp(누르면 onStampBuy) */
 export function stampShopHtml(world) {
   const stamps = world.stamps || 0, bought = id => world.stampBought?.[id] || 0;
   const row = (s, sw, sub) => { const c = stampCost(s);
@@ -309,7 +309,7 @@ export function stampShopHtml(world) {
     return row(s, GIFT_SW[cat] || "#ddd", sub); }).join("");
   const furn = STAMP_SHOP.map(s => { const f = FURNITURE[s.furniture]; return row(s, gvHex(f.colors[0]), `가구 · 아늑함 +${f.comfort}`); }).join("");
   return `<div class="sgroups"><div class="sgroup"><h5>🎁 귀한 선물 <span class="dim">🎁 주머니로</span></h5>${gifts}</div>` +
-    `<div class="sgroup"><h5>🛋 한정 가구 <span class="dim">🏠 집 꾸미기에서 놓아요</span></h5>${furn}</div></div>`;
+    `<div class="sgroup"><h5>🛋️ 한정 가구 <span class="dim">🏠 집 꾸미기에서 놓아요</span></h5>${furn}</div></div>`;
 }
 /** 도장 가게에서 산 뒤 안내 글(가구 · 선물 둘 다). josa: (말, 받침 있을 때, 없을 때) → 말+조사 */
 export function stampBuyText(id, ok, josa) {

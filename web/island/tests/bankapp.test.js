@@ -73,9 +73,9 @@ test("금고 바닥: 빨간 카드, 밀린 품삯 줄, 「금고가 비면」 �
   const w = town(); w.bank.vault = 0; w.bank.owed = 12; w.units[0].wageOwed = 12;
   const h = bankApp2Html(w);
   assert.match(h, /data-tone="empty"/); assert.match(h, /바닥났어요/); assert.match(h, /밀린 품삯 <b>🪙12<\/b> 갈매미 1마리/);
-  assert.match(h, /금고가 비면 이렇게 돼요/); assert.match(h, /🖨 동전 찍어 품삯 주기/);
+  assert.match(h, /금고가 비면 이렇게 돼요/); assert.match(h, /🖨️ 동전 찍어 품삯 주기/);
   w.bank.vault = 1000; for (const n of [200, 100]) assert.equal(w.print(n), n);
-  assert.match(bankApp2Html(w), /<button type="button" class="bk2-mint" disabled>🖨 이번 날은 다 찍었어요/);
+  assert.match(bankApp2Html(w), /<button type="button" class="bk2-mint" disabled>🖨️ 이번 날은 다 찍었어요/);
 });
 
 test("은행 앞: 은행 안이나 볼일로 문 앞에 온 갈매미만, 아무도 없으면 줄을 안 그림, 이름은 이스케이프", () => {
@@ -95,11 +95,11 @@ test("찍기 아래 판: 50·100·200 큰 칸(남은 양보다 크면 꺼짐), �
   const w = town(); w.print(100);
   const h = mintSheetHtml(w, { step: 200, easy: true });
   assert.match(h, /data-mint="step" data-v="200" aria-pressed="true"/); assert.match(h, /이번 날 더 찍을 수 있어요[\s\S]*🪙200/); assert.match(h, /찍고 나면 금고[\s\S]*🪙600/);
-  assert.match(h, /data-mint="go" data-v="200">🖨 🪙200 찍기/); assert.ok(!/꿈방울|🫧/.test(h), "비용이 0이면 비용 줄 없음");
+  assert.match(h, /data-mint="go" data-v="200">🖨️ 🪙200 찍기/); assert.ok(!/꿈방울|🫧/.test(h), "비용이 0이면 비용 줄 없음");
   assert.ok(!/[()·]/.test(textOf(h)), "괄호·가운뎃점 없음");
   w.print(100); const h2 = mintSheetHtml(w, { step: 200 });
   assert.match(h2, /data-v="200" aria-pressed="false" disabled/); assert.match(h2, /data-v="100" aria-pressed="true"/, "남은 100이면 100으로 고침");
-  w.print(100); assert.match(mintSheetHtml(w), /class="go bk2-do" disabled>🖨 이번 날은 다 찍었어요/);
+  w.print(100); assert.match(mintSheetHtml(w), /class="go bk2-do" disabled>🖨️ 이번 날은 다 찍었어요/);
   const old = World.create(7, seededRandom(3)); if (!old.monInfo?.()) assert.equal(mintSheetHtml(old), "");
 });
 

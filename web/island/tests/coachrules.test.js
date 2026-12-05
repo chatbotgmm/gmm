@@ -74,7 +74,7 @@ test("첫 밤 안내 글: 주어진 한 줄 그대로 · 괄호 없음 · 🔨 �
 });
 
 test("접힌 알약은 주제로(가독성 개편 #31): 선물·입질·방·처음 안내 끝 · 모르는 안내는 글 맨 앞 그림 + 「안내」", () => {
-  assert.equal(coachTopic("gift"), "🎁 선물 안내"); assert.equal(coachTopic("tug"), "🎣 낚시 안내"); assert.equal(coachTopic("room"), "🛋 방 꾸미기 안내"); assert.equal(coachTopic("done"), "🔨 첫 공사 안내");
+  assert.equal(coachTopic("gift"), "🎁 선물 안내"); assert.equal(coachTopic("tug"), "🎣 낚시 안내"); assert.equal(coachTopic("room"), "🛋️ 방 꾸미기 안내"); assert.equal(coachTopic("done"), "🔨 첫 공사 안내");
   assert.equal(coachTopic("night", "🌙 밤이 깜깜하죠?"), "🌙 첫 밤 안내", "첫 밤 풍차 안내(quickfix)도 주제로");
   assert.equal(coachTopic("새안내", "🌙 밤에는 가로등 밑으로 다녀요."), "🌙 안내", "새 안내가 생겨도 「처음이에요」 대신 그림으로");
   assert.equal(coachTopic("x", "글만 있는 안내"), "처음이에요"); assert.equal(coachTopic(null), "처음이에요");

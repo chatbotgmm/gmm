@@ -2,7 +2,7 @@
 //  · sumHead: 핵심 요약 머리 — 큰 아이콘 + 큰 숫자 + 굵은 한 줄 + 진행 막대. 상태 색은 data-tone 하나(ok|low|empty|warn), 색만으로 알리지 않게 글 앞에 이모지도.
 //  · moreBox: 자세히 보기 접기 <details class="more">. 펼침 상태는 부르는 쪽(hud.js의 Map)이 open으로 넘김(5Hz로 다시 그려도 펼친 채).
 //  · valueRows: 값 표(큰 값 먼저, 0인 줄은 .zero로 흐리게).
-//  · vaultChipOf · townChipOf · tempChipOf: 위쪽 상태 줄의 🏦 내 금고 · 🪙 마을 돈 · 🌡 기온 글자와 색 상태(화면 꼴마다 길이가 다름).
+//  · vaultChipOf · townChipOf · tempChipOf: 위쪽 상태 줄의 🏦 내 금고 · 🪙 마을 돈 · 🌡️ 기온 글자와 색 상태(화면 꼴마다 길이가 다름).
 import { COMFORT_LO, COMFORT_HI } from "../world/climate.js";
 import { BUILDINGS } from "../data/catalog.js";
 
@@ -60,7 +60,7 @@ export const townChipOf = (supply, form = "wide") => phoneOf(form) ? `🪙${fmtS
 /** 기온 → 색 상태: 4°C 이하 cold(파랑) · 24°C 이상 hot(주황) · 그 밖 null */
 export const TEMP_COLD = 4, TEMP_HOT = 24;
 export const tempToneOf = air => air <= TEMP_COLD ? "cold" : air >= TEMP_HOT ? "hot" : null;
-/** 🌡 기온(날씨 칩 안): 휴대폰 "3°" · 태블릿·PC "3°C"(날씨 이름 뒤라 🌡 없이도 기온으로 읽힘 — 한 줄에 들어가게). 반올림, 음수는 진짜 빼기표(−) */
+/** 🌡️ 기온(날씨 칩 안): 휴대폰 "3°" · 태블릿·PC "3°C"(날씨 이름 뒤라 🌡️ 없이도 기온으로 읽힘 — 한 줄에 들어가게). 반올림, 음수는 진짜 빼기표(−) */
 export function tempChipOf(air, form = "wide") {
   const r = Math.round(Number.isFinite(air) ? air : 15), s = r < 0 ? `−${-r}` : String(r);
   return { text: phoneOf(form) ? `${s}°` : `${s}°C`, tone: tempToneOf(r) };
@@ -70,7 +70,7 @@ export function tempNote(air, indoor, units = []) {
   const s = v => { const r = Math.round(v); return r < 0 ? `−${-r}` : String(r); };
   const bare = units.filter(u => !(u.clothes && u.clothes.length)).length;
   const feel = air < COMFORT_LO ? `🥶 쌀쌀해요${bare ? ` · 옷 없는 갈매미 ${bare}마리` : ""}` : air > COMFORT_HI ? "🥵 더워요" : "😊 지내기 좋아요";
-  return `🌡 바깥 ${s(air)}° · 집 안 ${s(indoor)}° · ${feel}`;
+  return `🌡️ 바깥 ${s(air)}° · 집 안 ${s(indoor)}° · ${feel}`;
 }
 /** 한눈 칸 줄(요약 머리 바로 밑): items = [{ icon, text, tone }](null은 건너뜀). tone low|empty|warn이면 경고색 + 글 앞 ⚠️/🚨(색만으로 알리지 않게), ok는 초록 */
 export function factRow(items) {

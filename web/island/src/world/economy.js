@@ -11,7 +11,7 @@ export const WAGE = 2;                                                         /
 export const COMMISSION = 1;                                                   // 시장에서 한 번 팔릴 때 상인 몫
 export const ITEMS_ORDER = ["wood", "stone", "iron", "fish", "food"];
 export const ITEM_NAME = { wood: "나무", stone: "돌", iron: "철", fish: "물고기", food: "음식" };
-export const ITEM_ICON = { wood: "🪵", stone: "🪨", iron: "⛓", fish: "🐟", food: "🍗" };
+export const ITEM_ICON = { wood: "🪵", stone: "🪨", iron: "⛓️", fish: "🐟", food: "🍗" };
 
 export const newBag = () => ({ wood: 0, stone: 0, iron: 0, fish: 0, food: 0 });
 /** 은행에 팔 것: 자재는 전부, 음식·물고기는 합쳐서 FOOD_KEEP개를 남기고. */

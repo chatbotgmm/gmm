@@ -20,11 +20,11 @@ test("바라는 길: 다 지은 내 집 · 상인 아님 · 집-시장/집-은�
   assert.equal(RA.roadWant(world, { ...u, job: "merchant" }), null, "상인은 안 바람");
   assert.equal(RA.roadWant(world, { ...u, home: null }), null, "집이 없으면 안 바람");
   assert.equal(RA.roadWant({ ...world, isDone: () => false }, u), null, "짓는 중인 집");
-  assert.equal(RA.roadWant(world, { ...u, satParts: [["🛣 집-은행 포장도로", 15]] }), null, "이미 이어졌으면 안 바람");
+  assert.equal(RA.roadWant(world, { ...u, satParts: [["🛣️ 집-은행 포장도로", 15]] }), null, "이미 이어졌으면 안 바람");
 });
 
 test("글: 말풍선 3가지 · 알림 줄 '이름: 집에서 시장까지 길을 깔아 주세요'", () => {
-  assert.equal(RA.askBubble("시장", () => 0), "🛣 집에서 시장까지 길이 있으면 좋겠어");
+  assert.equal(RA.askBubble("시장", () => 0), "🛣️ 집에서 시장까지 길이 있으면 좋겠어");
   assert.match(RA.askBubble("은행", () => 0.99), /은행/);
   assert.equal(RA.askNotice("불씨", "시장"), "불씨: 집에서 시장까지 길을 깔아 주세요");
 });
@@ -71,7 +71,7 @@ test("월드: 갈매미는 바닥을 바꾸지 않고, 집이 시장과 안 이�
   w.updateRoads();
   const ground = () => { const a = []; w.grid.eachCell(c => a.push(c.groundType)); return a.join(","); };
   const g0 = ground(), asks = [], bubbles = new Set(); w.on("roadAsk", e => asks.push(e));
-  for (let t = 0; t < 900; t += 0.1) { for (const o of w.units) o.full = 90; w.update(0.1); if (u.emoteText?.startsWith("🛣")) bubbles.add(u.emoteText); }
+  for (let t = 0; t < 900; t += 0.1) { for (const o of w.units) o.full = 90; w.update(0.1); if (u.emoteText?.startsWith("🛣️")) bubbles.add(u.emoteText); }
   assert.equal(ground(), g0, "갈매미가 바닥 종류를 하나도 바꾸지 않음");
   const mine = asks.filter(a => a.u === u);
   assert.ok(mine.length >= 2, `여러 번 부탁(${mine.length})`); assert.ok(mine.length <= 900 / RA.ASK_GAP_MIN + 1, "너무 자주는 아님");
@@ -82,7 +82,7 @@ test("월드: 갈매미는 바닥을 바꾸지 않고, 집이 시장과 안 이�
   assert.ok(w.roadAsks.get(u.unitId), "world.roadAsks에 부탁한 길");
   // 알림 줄: 마을 하루에 한 번(바라는 갈매미가 여럿이면 "갈매미 N마리가…" 한 줄로 묶음)
   const pass = makeGate(), many = w.units.filter(o => RA.roadWant(w, o)).length;
-  assert.equal(alertLine("roadAsk", a, w), many >= 2 ? `🛣 갈매미 ${many}마리가 집에서 시장까지 길을 바라요` : "🛣 불씨: 집에서 시장까지 길을 깔아 주세요", "덧말 없이 한 줄(누르면 그 갈매미로)");
+  assert.equal(alertLine("roadAsk", a, w), many >= 2 ? `🛣️ 갈매미 ${many}마리가 집에서 시장까지 길을 바라요` : "🛣️ 불씨: 집에서 시장까지 길을 깔아 주세요", "덧말 없이 한 줄(누르면 그 갈매미로)");
   assert.equal(pass("roadAsk", a, 100), true); assert.equal(pass("roadAsk", a, 300), false); assert.equal(pass("roadAsk", a, 100 + NEWS_DAY_SECS), true);
   // 플레이어가 알려 준 길대로 깔면 이어지고 더는 부탁하지 않음
   for (const [x, z] of a.cells) if (w.canPaint(x, z)) w.paint(x, z, GroundType.Cobble);

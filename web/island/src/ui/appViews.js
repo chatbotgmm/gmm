@@ -39,9 +39,9 @@ export function daysToWinter(today, season) {
 }
 /** 저장고 한눈 칸: 없음 · 비었음(경고) · 4분의 1 밑(얼마 안 남음) · 넉넉 */
 export function granaryFact(w) {
-  if (!w.granaryB?.()) return { icon: "🏚", text: "저장고 없음", tone: null };
+  if (!w.granaryB?.()) return { icon: "🏚️", text: "저장고 없음", tone: null };
   const n = w.granary || 0, max = E.GRANARY_MAX;
-  return { icon: "🏚", text: `저장고 ${fmtNum(n)} / ${max}`, tone: n <= 0 ? "empty" : n < max / 4 ? "low" : null };
+  return { icon: "🏚️", text: `저장고 ${fmtNum(n)} / ${max}`, tone: n <= 0 ? "empty" : n < max / 4 ? "low" : null };
 }
 /** 마을 앱 HTML. today: 기기 날짜(Date) · more: 펼침을 기억하는 접기(hud.more) */
 export function townAppHtml(w, { today = new Date(), more = avMore } = {}) {
@@ -68,7 +68,7 @@ export function townAppHtml(w, { today = new Date(), more = avMore } = {}) {
 
   const winterH = `<p>${toWinter > 0 ? `12월 1일 겨울까지 <b>${toWinter}일</b>` : `<b>지금 겨울이에요</b>`}</p>` +
     `<ul class="av-list"><li>${SEASONS.winter.icon} 밭이 절반 속도로 자라요</li><li>🍗 배가 1.25배 빨리 고파요</li><li>🪙 음식 값이 올라요</li></ul>` +
-    (w.granaryB?.() ? `<p>🏚 저장고 음식 <b>${w.granary}</b> / ${E.GRANARY_MAX}</p><p class="dim">농부와 어부가 남는 음식을 🪙${E.GRANARY_BUY}에 팔아 쌓아요. 배고픈 갈매미는 사 먹고, 돈이 없으면 나눠 받아요.</p>`
+    (w.granaryB?.() ? `<p>🏚️ 저장고 음식 <b>${w.granary}</b> / ${E.GRANARY_MAX}</p><p class="dim">농부와 어부가 남는 음식을 🪙${E.GRANARY_BUY}에 팔아 쌓아요. 배고픈 갈매미는 사 먹고, 돈이 없으면 나눠 받아요.</p>`
       : `<p class="dim">저장고가 없어요. 🪚 목수가 있으면 🏠 건설에서 <b>저장고</b>를 지을 수 있어요.</p>`);
 
   const finder = bldFinderRows(w);                                                 // 🔎 건물 찾기(편의성 점검 7번): 줄을 누르면 그 건물로 + 카드
@@ -116,7 +116,7 @@ export function marketAppHtml(w, { more = avMore, price = k => priceCellHtml(w, 
 /** 소원 앱 맨 위 머리: 오늘의 부탁 n/N(막대) · 모은 도장(#stampCount) · 지금 소원 수 */
 export function dailyHead(w) {
   const d = w.daily, reqs = d?.reqs || [], done = reqs.filter(r => r.have >= r.need).length;
-  const stamp = `<span id="stampCount" title="모은 도장">🏵 도장 ${w.stamps}개</span>`;
+  const stamp = `<span id="stampCount" title="모은 도장">🏵️ 도장 ${w.stamps}개</span>`;
   if (!reqs.length) return sumHead({ icon: "📋", big: "—", label: "오늘의 부탁", lineHtml: `${stamp} · 💭 소원 ${w.wishes.length}개` });
   return sumHead({ icon: d.stamped ? "✅" : "📋", big: `${done} / ${reqs.length}`, label: "오늘의 부탁", tone: d.stamped ? "ok" : null, toneText: d.stamped ? "다 들어줬어요" : "",
     lineHtml: `${stamp} · 💭 소원 ${w.wishes.length}개`, bar: done / reqs.length });
@@ -135,13 +135,13 @@ export function wishListHtml(w, { more = avMore } = {}) {
     more("wish.hint", "💡 들어주는 법", hint, { note: list.length ? `${list.length}개` : "" });
 }
 
-// ---- 🛋 집 꾸미기
+// ---- 🛋️ 집 꾸미기
 /** 머리(다 지은 집 수 · 가장 아늑한 집) + 꾸미는 법 접기. houses: [{ name, comfort }] */
 export function decorHeadHtml(houses, { more = avMore } = {}) {
   const best = houses.slice().sort((a, b) => b.comfort - a.comfort)[0];
-  const head = sumHead({ icon: "🛋", big: `${houses.length}채`, label: "다 지은 집",
-    lineHtml: best && best.comfort > 0 ? `가장 아늑한 집: 🏠 <b>${avEsc(best.name)}</b> 🛋 ${best.comfort}` : houses.length ? "아직 꾸민 집이 없어요. 집을 누르면 들어갈 수 있어요" : "" });
-  return head + more("decor.how", "📖 꾸미는 법", `<p>집에 들어가 가구를 놓고 바닥과 벽지를 바꿔요.</p><ul class="av-list"><li>🛏 놓은 가구는 그 집 갈매미가 써요. 침대에서 낮잠도 자요</li><li>🪙 집주인은 돈이 모이면 잡화점에서 가구를 사 와요</li><li>🛋 아늑함이 높을수록 갈매미가 좋아해요</li></ul>`) +
+  const head = sumHead({ icon: "🛋️", big: `${houses.length}채`, label: "다 지은 집",
+    lineHtml: best && best.comfort > 0 ? `가장 아늑한 집: 🏠 <b>${avEsc(best.name)}</b> 🛋️ ${best.comfort}` : houses.length ? "아직 꾸민 집이 없어요. 집을 누르면 들어갈 수 있어요" : "" });
+  return head + more("decor.how", "📖 꾸미는 법", `<p>집에 들어가 가구를 놓고 바닥과 벽지를 바꿔요.</p><ul class="av-list"><li>🛏️ 놓은 가구는 그 집 갈매미가 써요. 침대에서 낮잠도 자요</li><li>🪙 집주인은 돈이 모이면 잡화점에서 가구를 사 와요</li><li>🛋️ 아늑함이 높을수록 갈매미가 좋아해요</li></ul>`) +
     (houses.length ? "" : `<p>아직 다 지은 집이 없어요.</p>`);
 }
 

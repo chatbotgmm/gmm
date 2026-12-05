@@ -22,8 +22,8 @@ export function noteTarget(arg) {
   if (qvIsBld(arg)) return { b: arg.id };
   for (const k of ["u", "a", "buyer", "seller"]) if (qvIsUnit(arg[k])) return { u: arg[k].unitId };
   if (qvIsBld(arg.b)) return { b: arg.b.id };
-  if (arg.s?.k === "story" && Number.isInteger(arg.x) && Number.isInteger(arg.z)) return { x: arg.x, z: arg.z };   // 🗝 이야기 반짝이: 누르면 그 칸으로
-  if (arg.go && Number.isFinite(arg.go.x) && Number.isFinite(arg.go.z)) return { x: Math.round(arg.go.x), z: Math.round(arg.go.z) };   // 🗝 이야기 장소(등대·동굴)
+  if (arg.s?.k === "story" && Number.isInteger(arg.x) && Number.isInteger(arg.z)) return { x: arg.x, z: arg.z };   // 🗝️ 이야기 반짝이: 누르면 그 칸으로
+  if (arg.go && Number.isFinite(arg.go.x) && Number.isFinite(arg.go.z)) return { x: Math.round(arg.go.x), z: Math.round(arg.go.z) };   // 🗝️ 이야기 장소(등대·동굴)
   return null;
 }
 /** 알림 대상 → 글자 열쇠("u:3" · "b:12")와 그 반대(지난 알림 줄의 data-at) */
@@ -36,7 +36,7 @@ export function atParse(s) {
 }
 /** 대상 이름(누르면 어디로 가는지 알려 주는 짧은 글) */
 /** 알림 줄 → 📱 앱으로(덧말 "(📱 은행)" 대신 누르면 열림) */
-const APP_GO = { bank: "📱 은행 열기", mon: "📱 중앙은행 열기", story: "🗝 비밀 수첩 열기" };
+const APP_GO = { bank: "📱 은행 열기", mon: "📱 중앙은행 열기", story: "🗝️ 비밀 수첩 열기" };
 export function atLabel(w, at) {
   if (at?.u != null) { const u = w.units.find(o => o.unitId === at.u); return u ? `${u.name} 따라가기` : ""; }
   if (at?.b != null) { const b = w.buildings.get(at.b); if (!b) return ""; const n = BUILDINGS[b.defId]?.name ?? "건물"; return `${n}${qvRo(n)} 가기`; }
@@ -96,13 +96,13 @@ export function bldFinderHtml(rows) {
 // ---- 10. 가구가 없는 집
 /** 이 집에 놓을 가구가 있나(그 집 창고 + 마을 가방) */
 export const hasFurniture = (w, b) => Object.keys(Fu.available(w, b)).length > 0;
-/** 집 카드 안내: 놓을 가구가 있으면 null. 없으면 안내 한 줄 + 바로가기(다 지은 잡화점이 있으면 🛍 잡화점으로 · 🏵 도장 가게) */
+/** 집 카드 안내: 놓을 가구가 있으면 null. 없으면 안내 한 줄 + 바로가기(다 지은 잡화점이 있으면 🛍️ 잡화점으로 · 🏵️ 도장 가게) */
 export function furniGuideHtml(w, b) {
   if (hasFurniture(w, b)) return null;
   const shop = w.shopB?.();
-  return `<p class="fg-line">🛋 놓을 가구가 없어요 · <b>가구는 잡화점·도장 가게에서</b></p>` +
+  return `<p class="fg-line">🛋️ 놓을 가구가 없어요 · <b>가구는 잡화점·도장 가게에서</b></p>` +
     `<p class="dim fg-sub">${shop ? "집주인이 돈이 모이면 잡화점에서 사 와요." : "잡화점은 별 2개 마을부터 지어요."} 들어가면 바닥·벽지는 바꿀 수 있어요.</p>` +
-    `<div class="fg-btns">${shop ? `<button data-act="shop" data-id="${qvEsc(shop.id)}">🛍 잡화점 보기</button>` : ""}<button data-act="stamp">🏵 도장 가게</button></div>`;
+    `<div class="fg-btns">${shop ? `<button data-act="shop" data-id="${qvEsc(shop.id)}">🛍️ 잡화점 보기</button>` : ""}<button data-act="stamp">🏵️ 도장 가게</button></div>`;
 }
 
 // ---- 12. ☰ 빠른 켜고 끄기

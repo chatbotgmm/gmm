@@ -11,7 +11,7 @@ export const BATCH_MS = 400;   // 묶음 알림: 이 사이에 온 같은 알림
 export const WAGE_GAP = 30;    // 같은 갈매미의 "품삯이 밀렸어요"는 마을 시간 30초에 한 번만
 
 /** 이벤트 → 알림 줄 모양. 한 줄에 일 하나만: 덧말(길안내·조언·금고 잔액)은 붙이지 않음 — 줄을 누르면 그 갈매미·건물로 감(hud data-go)
- *  app: 갈매미·건물이 없는 소식(금고·물가)은 누르면 그 📱 앱으로(bank = 은행 금고 탭, mon = 중앙은행 탭) — 예전 덧말 "(📱 은행 · 🏛 중앙은행)" 대신 */
+ *  app: 갈매미·건물이 없는 소식(금고·물가)은 누르면 그 📱 앱으로(bank = 은행 금고 탭, mon = 중앙은행 탭) — 예전 덧말 "(📱 은행 · 🏛️ 중앙은행)" 대신 */
 export const ALERTS = {
   vaultShort: { kind: "warn", snd: "low", app: "bank" },
   vaultOk: { kind: "good", snd: "coins" },
@@ -34,7 +34,7 @@ export const ALERTS = {
   upgradeStart: { kind: "info", snd: "bell" },
   upgraded: { kind: "good", snd: "bell" },
   roadAsk: { kind: "info", daily: true },   // 갈매미 길 부탁: 마을 하루에 한 줄만(갈매미마다 한 줄씩 늘어서지 않게 — 여럿이면 news.js가 "갈매미 N마리가…"로 묶음)
-  // 🏛 중앙은행: 물가 사태(world가 사태마다 한 번만 냄) · 옛 저장에 판이 처음 생김
+  // 🏛️ 중앙은행: 물가 사태(world가 사태마다 한 번만 냄) · 옛 저장에 판이 처음 생김
   inflation: { kind: "warn", app: "mon" },
   deflation: { kind: "warn", app: "mon" },
   priceStable: { kind: "good", snd: "bell" },
@@ -46,7 +46,7 @@ export const ALERTS = {
 export const SILENT = ["tax", "lodging", "fee", "clinicVisit", "faintCarried", "monIssue", "monRate", "monGift", "monPrint", "capFull", "monAuto", "guestWish", "guestDelight", "guestLeave", "guestSettle", "guestMeet", "islandName"];   // 중앙은행 손잡이(찍기·예산·금리·축하)는 플레이어가 누른 일 → 판의 상태 줄이 대답(hud.bankClick), 예산 참·자동 바꿈은 잦아서 소식지에만
 
 /** 🔧 자세히 보기(관리자)에서만 알림 줄에 띄우는 살림 속사정: 물가 사태·중앙은행 창구·대출·품삯 하나하나. 쉬운 보기(기본)에서는 지난 알림에만 남김
- *  (금고가 바닥나 품삯이 밀리는 일은 vaultShort 한 줄이 이미 알림 — 손쓸 길은 은행 앱의 🖨 동전 찍기) */
+ *  (금고가 바닥나 품삯이 밀리는 일은 vaultShort 한 줄이 이미 알림 — 손쓸 길은 은행 앱의 🖨️ 동전 찍기) */
 export const ADV_ALERTS = ["inflation", "deflation", "priceStable", "monStart", "loanRefused", "loanPaid", "wageOwed", "wagePaid"];
 export const advOnlyAlert = (ev, adv = false) => !adv && ADV_ALERTS.includes(ev);
 

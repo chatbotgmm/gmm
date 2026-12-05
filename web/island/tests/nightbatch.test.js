@@ -58,7 +58,7 @@ test("저장: 정 돌보기(careAt·fadeN·taste)와 🌙 불빛 배움(nightLig
   assert.ok(Math.abs(v.lightLove - 0.42) < 0.01, String(v.lightLove));
 });
 
-// 🌙 밤 불빛 × ☀ 은행 앞 첫 인사 모임(world/morningMeet.js, 갈매폰 쪽에서 들어옴)
+// 🌙 밤 불빛 × ☀️ 은행 앞 첫 인사 모임(world/morningMeet.js, 갈매폰 쪽에서 들어옴)
 import { UnitState } from "../src/data/types.js";
 import { UNITS } from "../src/data/catalog.js";
 const meetTown = () => {

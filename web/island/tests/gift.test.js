@@ -174,7 +174,7 @@ test("반짝이: 20초 뒤 마을 1(화면 안) → 다음 회차 바닷가 1(�
   // 마을 이틀(1200초)을 줍지 않고 돌려도 동시에 많아야 2개 · 하루 2개(20·320 / 620·920초) · 바닷가·마을 번갈아 · 다 사라지고 새로 생김
   const v = World.create(9, seededRandom(2), { wild: true, firstGull: true }); let most = 0; const made = [];
   v.on("sparkleSpawn", s => made.push([Math.floor(v.time / 600) + 1, v.grid.get(s.x, s.z).groundType === GroundType.Sand ? "beach" : "village"]));
-  const plain = () => v.sparkles.filter(s => !s.story);   // 🗝 이야기 반짝이(둘째 날 등대 문패)는 따로 셈(줍기 전까지 안 사라짐 · tests/story.test.js)
+  const plain = () => v.sparkles.filter(s => !s.story);   // 🗝️ 이야기 반짝이(둘째 날 등대 문패)는 따로 셈(줍기 전까지 안 사라짐 · tests/story.test.js)
   for (let i = 0; i < 1200; i++) { v.update(1); most = Math.max(most, plain().length); }
   assert.equal(most, S.SPARKLE_MAX); assert.deepEqual(made, [[1, "village"], [1, "beach"], [2, "village"], [2, "beach"]], "하루 2개, 마을 → 바닷가 번갈아");
   for (let i = 0; i < 300; i++) v.update(1);

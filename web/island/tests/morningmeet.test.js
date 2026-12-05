@@ -1,4 +1,4 @@
-// ☀ 아침 모임(world/morningMeet.js + World.greetToday/morningMeet/stepMeet): 첫 인사를 여러 마리 모임으로. three.js 없이
+// ☀️ 아침 모임(world/morningMeet.js + World.greetToday/morningMeet/stepMeet): 첫 인사를 여러 마리 모임으로. three.js 없이
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { World } from "../src/world/World.js";

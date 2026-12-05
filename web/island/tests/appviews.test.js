@@ -25,7 +25,7 @@ test("마을 별: 머리(별 줄·이름·평판 막대)가 맨 앞, 한눈 칸(
   assert.match(html, new RegExp(`평판 <b>0 / ${STARS[1].need}</b>`), "평판은 별 화면에서만");
   assert.match(html, /role="progressbar"/);
   assert.match(html, /class="facts".*❄️ 겨울까지 5일/, "11월 26일 → 12월 1일까지 5일");
-  assert.match(html, /🏚 저장고 없음/);
+  assert.match(html, /🏚️ 저장고 없음/);
   assert.deepEqual(details(html), [["town.find", false], ["town.reqs", true], ["town.next", false], ["town.fest", false], ["town.winter", false], ["town.ranks", false]]);
   assert.ok(html.indexOf("id=\"festNow\"") > html.indexOf('data-more="town.fest"'), "축제 줄은 접기 안쪽");
   const reqs = html.slice(html.indexOf('data-more="town.reqs"'), html.indexOf('data-more="town.next"'));
@@ -47,14 +47,14 @@ test("마을 한눈 칸: 겨울까지 날짜 · 저장고 비면 경고색(🚨)
   assert.equal(daysToWinter(new Date(2026, 10, 26), "autumn"), 5);
   assert.equal(daysToWinter(new Date(2026, 0, 3), "winter"), 0);
   const w = fresh(); w.granaryB = () => ({}); w.granary = 0;
-  assert.deepEqual(granaryFact(w), { icon: "🏚", text: "저장고 0 / 80", tone: "empty" });
+  assert.deepEqual(granaryFact(w), { icon: "🏚️", text: "저장고 0 / 80", tone: "empty" });
   w.granary = 10; assert.equal(granaryFact(w).tone, "low"); w.granary = 40; assert.equal(granaryFact(w).tone, null);
-  const f = factRow([{ icon: "🏚", text: "저장고 0 / 80", tone: "empty" }, null, { icon: "❄️", text: "겨울까지 5일" }]);
-  assert.match(f, /data-tone="empty">🚨 🏚 저장고 0 \/ 80</, "색만으로 알리지 않게 🚨");
+  const f = factRow([{ icon: "🏚️", text: "저장고 0 / 80", tone: "empty" }, null, { icon: "❄️", text: "겨울까지 5일" }]);
+  assert.match(f, /data-tone="empty">🚨 🏚️ 저장고 0 \/ 80</, "색만으로 알리지 않게 🚨");
   assert.equal((f.match(/class="fact"/g) || []).length, 2, "null은 건너뜀");
   assert.equal(factRow([null]), "");
   const html = townAppHtml(Object.assign(fresh(), { granaryB: () => ({}), granary: 0 }), { today: new Date(2026, 10, 26) });
-  assert.match(html, /data-tone="empty">🚨 🏚 저장고 0 \/ 80/);
+  assert.match(html, /data-tone="empty">🚨 🏚️ 저장고 0 \/ 80/);
 });
 
 test("시장: 시장이 없으면 안내 한 줄, 있으면 머리(음식 값·팔리는 집·상인 돈) + 접기 넷", () => {
@@ -72,7 +72,7 @@ test("소원: 머리(오늘의 부탁 n/N · 도장 · 소원 수), 다 들어�
   const w = fresh();
   w.daily = { key: "k", stamped: false, reqs: [{ id: "a", have: 1, need: 1 }, { id: "b", have: 0, need: 2 }, { id: "c", have: 0, need: 1 }] }; w.stamps = 2;
   let h = dailyHead(w);
-  assert.match(h, /sum-big">1 \/ 3</); assert.match(h, /id="stampCount"[^>]*>🏵 도장 2개</); assert.match(h, /aria-valuenow="33"/);
+  assert.match(h, /sum-big">1 \/ 3</); assert.match(h, /id="stampCount"[^>]*>🏵️ 도장 2개</); assert.match(h, /aria-valuenow="33"/);
   w.daily.stamped = true; w.daily.reqs.forEach(r => { r.have = r.need; });
   h = dailyHead(w); assert.match(h, /data-tone="ok"/); assert.match(h, /✅ 다 들어줬어요/);
   const l = wishListHtml(w);
@@ -81,7 +81,7 @@ test("소원: 머리(오늘의 부탁 n/N · 도장 · 소원 수), 다 들어�
 
 test("집 꾸미기·관계도·도감 머리", () => {
   const d = decorHeadHtml([{ name: "작은 집", comfort: 2 }, { name: "2층집(미니)", comfort: 7 }]);
-  assert.match(d, /sum-big">2채</); assert.match(d, /가장 아늑한 집: 🏠 <b>2층집\(미니\)<\/b> 🛋 7/); assert.deepEqual(details(d).map(x => x[0]), ["decor.how"]);
+  assert.match(d, /sum-big">2채</); assert.match(d, /가장 아늑한 집: 🏠 <b>2층집\(미니\)<\/b> 🛋️ 7/); assert.deepEqual(details(d).map(x => x[0]), ["decor.how"]);
   assert.match(decorHeadHtml([]), /아직 다 지은 집이 없어요/);
   const r = relHeadHtml([{ stage: 2 }, { stage: 2 }, { stage: 1 }, { stage: 0 }], 4);
   assert.match(r, /sum-big">2쌍</); assert.match(r, /친구 <b>1<\/b>쌍 · 🐦 갈매미 4마리/);

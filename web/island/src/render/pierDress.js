@@ -10,6 +10,7 @@ import { toWorldX, toWorldZ, WATER_Y } from "../config.js";
 import { guestBoatModel, berthOff } from "./boats.js";
 import { ISLAND_DEFAULT, starDress } from "../world/fame.js";
 import { pierShape } from "../world/guests.js";
+import { UI_FONT_FAMILY } from "../ui/fontStack.js";
 
 export const PD_GROW_SECS = 0.8, PD_GROW_GAP = 0.55;   // 솟아나는 시간 · 다음 것까지 사이(초)
 const PD_STONE = 0xb9b2a4, PD_WOOD = 0x7a5236, PD_RED = 0xd2553f, PD_CREAM = 0xf3e6c8;
@@ -28,8 +29,8 @@ function pdTextTex(text, { w = 256, h = 96, bg = "#8a5a36", fg = "#fff6e2", font
   if (typeof document === "undefined") return null;
   const cv = document.createElement("canvas"); cv.width = w; cv.height = h; const x = cv.getContext("2d"); if (!x) return null;
   x.fillStyle = bg; x.fillRect(0, 0, w, h); x.strokeStyle = "rgba(0,0,0,.25)"; x.lineWidth = 6; x.strokeRect(3, 3, w - 6, h - 6);
-  x.fillStyle = fg; x.textAlign = "center"; x.textBaseline = "middle"; let f = font; x.font = `700 ${f}px sans-serif`;
-  while (x.measureText(text).width > w - 24 && f > 16) { f -= 2; x.font = `700 ${f}px sans-serif`; }
+  x.fillStyle = fg; x.textAlign = "center"; x.textBaseline = "middle"; let f = font; x.font = `700 ${f}px ${UI_FONT_FAMILY}`;
+  while (x.measureText(text).width > w - 24 && f > 16) { f -= 2; x.font = `700 ${f}px ${UI_FONT_FAMILY}`; }
   x.fillText(text, w / 2, h / 2 + 2);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }

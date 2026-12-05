@@ -27,7 +27,7 @@ export class PhoneShell {
     this.el.homeBar.onclick = () => { if (hud.app == null) hud.closePhone(); else hud.openApp(null); };
     // 앱 아이콘을 누른 자리(확대 시작점): 단추 onclick(hud)보다 먼저 듣도록 잡는 단계에서
     this.phone.querySelector(".apps").addEventListener("click", e => { const b = e.target.closest?.("button[data-app]"); this.zoomFrom = b ? b.querySelector("span")?.getBoundingClientRect() || null : null; }, true);
-    // ⚙ 설정 갈래 줄 → 그 쪽(hud.showSetTab이 판을 고르고, 여기선 목록 ↔ 쪽만)
+    // ⚙️ 설정 갈래 줄 → 그 쪽(hud.showSetTab이 판을 고르고, 여기선 목록 ↔ 쪽만)
     this.phone.querySelector(".stabs")?.addEventListener("click", e => { const t = e.target.closest?.("[data-stab]"); if (t) this.openSub(t.dataset.stab); });
     this.initDrag();
   }
@@ -60,7 +60,7 @@ export class PhoneShell {
     s.style.setProperty("--zy", `${Math.round(r.top + r.height / 2 - (b.top + b.height / 2))}px`);
     void s.offsetWidth; s.classList.add("pz-in"); this.zT = setTimeout(() => s.classList.remove("pz-in"), 400);
   }
-  // ---- ⚙ 설정: 목록 ↔ 갈래 쪽
+  // ---- ⚙️ 설정: 목록 ↔ 갈래 쪽
   openSub(t) { this.sub = t; setData(this.card, "sub", t); this.sbody.scrollTop = 0; this.drawBar(); }
   closeSub() { this.sub = null; setData(this.card, "sub", null); }
   /** ‹ 뒤로 · Esc 한 단계를 여기서 처리했으면 true(설정 쪽 → 설정 목록) */

@@ -1,6 +1,6 @@
 // 🏦 갈매폰 은행 앱(폰 개편 #46 P4·P8, 순수 HTML: DOM을 모름 → tests/bankapp.test.js). DOM은 ui/bankPhone.js가 얇게.
 //  · 쉬운 보기(기본, 사용자 결정 「쉽게: 금고·찍기·내역」): 나눔 [내 금고 | 내역]
-//    내 금고 = 잔액 카드(단색, 바닥이면 빨강) + 🖨 동전 찍기 + 「은행 앞」 줄(지금 은행에 있는 갈매미, 없으면 안 그림) + 오늘 쉬운 말 장부
+//    내 금고 = 잔액 카드(단색, 바닥이면 빨강) + 🖨️ 동전 찍기 + 「은행 앞」 줄(지금 은행에 있는 갈매미, 없으면 안 그림) + 오늘 쉬운 말 장부
 //    대출·마을 돈·물가는 화면에 없음(가독성 개편 #31 결정 그대로). 🔧 자세히 보기면 [대출]·[중앙은행] 칸이 더 생김
 //  · 장부 줄은 하루 합계로(bank.ledger). 줄마다의 거래(누가 무엇을)는 아직 없음(설계의 bank.feed는 다음 단계)
 //  · 찍기 아래 판: 50·100·200 큰 칸 + 「이번 날 더 찍을 수 있어요」 + 「찍고 나면 금고」 + 비용 줄(꿈방울 훅, 값이 0이면 안 그림)
@@ -32,13 +32,13 @@ export function plainLedger(flow) {
   const back = Object.entries(v).filter(([k]) => !["printed", "guest", "refunds", "customBack"].includes(k)).reduce((s, [, n]) => s + (n || 0), 0);
   const rows = [
     { key: "back", icon: "🛒", title: "갈매미들이 낸 돈", sub: "장 보고 집 사며 냈어요", n: back, dir: "in" },
-    { key: "printed", icon: "🖨", title: "찍은 동전", sub: "금고에 새로 넣었어요", n: v.printed || 0, dir: "in" },
+    { key: "printed", icon: "🖨️", title: "찍은 동전", sub: "금고에 새로 넣었어요", n: v.printed || 0, dir: "in" },
     { key: "guest", icon: "⛵", title: "손님 돈", sub: "손님이 묵고 냈어요", n: v.guest || 0, dir: "in" },
     { key: "refund", icon: "↩️", title: "돌려받은 돈", sub: "설계비와 꾸미기 값을 돌려받았어요", n: (v.refunds || 0) + (v.customBack || 0), dir: "in" },
     { key: "fees", icon: "📐", title: "설계비", sub: "지을 갈매미에게 줬어요", n: o.fees || 0, dir: "out" },
     { key: "wages", icon: "🔨", title: "품삯", sub: "공사한 갈매미에게 줬어요", n: o.wages || 0, dir: "out" },
     { key: "custom", icon: "🌳", title: "섬 꾸미기", sub: "섬을 꾸미는 데 썼어요", n: o.custom || 0, dir: "out" },
-    { key: "bank", icon: "🏛", title: "은행이 쓴 돈", sub: "가공품을 사고 갈매미에게 나눠 줬어요", n: (o.buy || 0) + (o.interest || 0) + (o.grant || 0), dir: "out" },
+    { key: "bank", icon: "🏛️", title: "은행이 쓴 돈", sub: "가공품을 사고 갈매미에게 나눠 줬어요", n: (o.buy || 0) + (o.interest || 0) + (o.grant || 0), dir: "out" },
   ];
   return rows.filter(r => Math.floor(r.n) > 0);
 }
@@ -56,7 +56,7 @@ export function bankFrontOf(w, max = 8) {
     if (u.state === UnitState.Sleep || u.state === UnitState.Faint || u.state === UnitState.Held || u.sailing) continue;
     const d = Math.hypot((u.x ?? 0) - door.x, (u.z ?? 0) - door.z);
     let doing = null;
-    if (w.meet?.ids?.includes(u.unitId) && d <= 4 && !u.path) doing = w.meet.morning ? "아침 모임에 왔어요" : "모임에 왔어요";   // ☀ 아침 모임(World.morningMeet)
+    if (w.meet?.ids?.includes(u.unitId) && d <= 4 && !u.path) doing = w.meet.morning ? "아침 모임에 왔어요" : "모임에 왔어요";   // ☀️ 아침 모임(World.morningMeet)
     else if (u.insideBuildingId === bk.id) doing = "은행 안에 있어요";
     else if (u.state === UnitState.GoBank && d <= 4) doing = "가공품을 팔러 왔어요";
     else if (u.state === UnitState.GoFetch && d <= 4) doing = "자재를 가지러 왔어요";
@@ -87,16 +87,16 @@ function bankVaultHtml(w, { hint = false } = {}) {
   const owedGulls = (w.units || []).filter(u => (u.wageOwed || 0) > 0), owed = Math.floor(bk.owed || 0);
   const tone = st === "empty" || st === "low" ? st : "ok", left = mi ? mi.printLeft : 0;
   const mintBtn = !mi ? "" : left > 0
-    ? `<button type="button" class="bk2-mint" data-mint="open">${tone === "empty" && owed > 0 ? "🖨 동전 찍어 품삯 주기" : "🖨 동전 찍기"}</button>`
-    : `<button type="button" class="bk2-mint" disabled>🖨 이번 날은 다 찍었어요</button>`;
+    ? `<button type="button" class="bk2-mint" data-mint="open">${tone === "empty" && owed > 0 ? "🖨️ 동전 찍어 품삯 주기" : "🖨️ 동전 찍기"}</button>`
+    : `<button type="button" class="bk2-mint" disabled>🖨️ 이번 날은 다 찍었어요</button>`;
   const card = `<section class="bk2-card" data-tone="${tone}" aria-label="내 금고 ${fmtNum(vault)}, ${vaultToneText(st)}">` +
     `<div class="bk2-top"><span>내 금고</span><span class="bk2-pill">${vaultToneText(st)}</span></div>` +
     `<div class="bk2-bal"><span class="bk2-coin" aria-hidden="true">🪙</span><b class="bk2-num" data-v="${vault}">${fmtNum(vault)}</b></div>` +
     `<p class="bk2-line">오늘 들어온 돈 <b>${bkSum(t.inSum, "+")}</b> 나간 돈 <b>${bkSum(t.outSum, "−")}</b></p>` +
     (owed > 0 ? `<p class="bk2-line">밀린 품삯 <b>🪙${fmtNum(owed)}</b> 갈매미 ${owedGulls.length || 1}마리</p>` : "") + mintBtn + `</section>`;
   const empty = tone === "empty" ? kList([
-    { icon: "🏗", title: "공사가 멈춰요", sub: "설계비와 품삯을 못 줘요", tag: "div" },
-    { icon: "🖨", title: mi ? "동전을 찍으면 다시 돌아가요" : "갈매미들이 돈을 내면 다시 차요", sub: mi ? "이번 날 더 찍을 수 있는 만큼 찍어요" : "장보기와 집값이 금고로 와요", tag: "div" },
+    { icon: "🏗️", title: "공사가 멈춰요", sub: "설계비와 품삯을 못 줘요", tag: "div" },
+    { icon: "🖨️", title: mi ? "동전을 찍으면 다시 돌아가요" : "갈매미들이 돈을 내면 다시 차요", sub: mi ? "이번 날 더 찍을 수 있는 만큼 찍어요" : "장보기와 집값이 금고로 와요", tag: "div" },
   ], { head: "금고가 비면 이렇게 돼요" }) : "";
   const rows = plainLedger(t);
   const ledger = bkHead("오늘", t.inSum, t.outSum) + (rows.length ? `<div class="k-list bk2-led">${bkLedRows(rows).map(kRow).join("")}</div>`
@@ -128,7 +128,7 @@ export function bankApp2Html(w, { tab = "vault", adv = false, more = (k, t, h, o
   return `<div class="bk2" data-tab="${on}">${seg}${body}</div>`;
 }
 
-/** 🖨 찍기 아래 판 HTML. step = 고른 양 · have = 가진 꿈방울 등(비용 훅) · easy = 쉬운 보기 글 */
+/** 🖨️ 찍기 아래 판 HTML. step = 고른 양 · have = 가진 꿈방울 등(비용 훅) · easy = 쉬운 보기 글 */
 export function mintSheetHtml(w, { step = 100, easy = true, have = null } = {}) {
   const mi = w?.monInfo?.(); if (!mi) return "";
   const left = mi.printLeft, pick = printPick(step, left), vault = Math.floor(w.bank?.vault || 0);
@@ -140,10 +140,10 @@ export function mintSheetHtml(w, { step = 100, easy = true, have = null } = {}) 
     pick ? { title: "찍고 나면 금고", value: `🪙${fmtNum(vault + pick)}`, tag: "div" } : null,
     cost.dream > 0 ? { icon: "🫧", title: `꿈방울 ${cost.dream}개 들어요`, value: `가진 것 ${fmtNum(have?.dream || 0)}`, tag: "div", danger: !pay } : null,
   ];
-  const go = pick ? `<button type="button" class="go bk2-do" data-mint="go" data-v="${pick}"${pay ? "" : " disabled"}>🖨 🪙${pick} 찍기</button>`
-    : `<button type="button" class="go bk2-do" disabled>🖨 이번 날은 다 찍었어요</button>`;
+  const go = pick ? `<button type="button" class="go bk2-do" data-mint="go" data-v="${pick}"${pay ? "" : " disabled"}>🖨️ 🪙${pick} 찍기</button>`
+    : `<button type="button" class="go bk2-do" disabled>🖨️ 이번 날은 다 찍었어요</button>`;
   return `<div class="k-scrim" data-mint="close" aria-hidden="true"></div><div class="k-sheet" role="dialog" aria-modal="true" aria-labelledby="mintTitle" tabindex="-1">` +
-    `<div class="k-sheethd"><b id="mintTitle">🖨 동전을 얼마나 찍을까요?</b><button type="button" class="k-close" data-mint="close" aria-label="닫기">✕</button></div>` +
+    `<div class="k-sheethd"><b id="mintTitle">🖨️ 동전을 얼마나 찍을까요?</b><button type="button" class="k-close" data-mint="close" aria-label="닫기">✕</button></div>` +
     `<p class="k-stext">${kEsc(text)}</p><div class="bk2-steps" role="group" aria-label="찍을 양">${steps}</div>${kList(rows)}${go}</div>`;
 }
 

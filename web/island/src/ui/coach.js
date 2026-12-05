@@ -16,7 +16,7 @@ const COACH_APP_HINTS = {
 };
 /** 화면에서 처음 만나는 상호작용(말풍선으로) */
 const COACH_MOMENT_HINTS = {
-  room: { touch: "🛋 가구를 눌러 고르고, 놓을 자리를 눌러요. 끌면 방이 돌아가요. 다 꾸몄으면 🚪 나가기.", mouse: "🛋 가구를 눌러 고르고, 놓을 자리를 눌러요. R로 가구를 돌리고, 다 꾸몄으면 Esc." },
+  room: { touch: "🛋️ 가구를 눌러 고르고, 놓을 자리를 눌러요. 끌면 방이 돌아가요. 다 꾸몄으면 🚪 나가기.", mouse: "🛋️ 가구를 눌러 고르고, 놓을 자리를 눌러요. R로 가구를 돌리고, 다 꾸몄으면 Esc." },
   tug: { touch: "❗ 입질이 오면 🎣 당기기!를 눌러요. 같이 당기면 귀한 물고기가 잘 걸려요.", mouse: "❗ 입질이 오면 스페이스나 🎣 당기기! 같이 당기면 귀한 물고기가 잘 걸려요." },
   gift: { touch: "🎁 좋아하는 걸 건네면 정이 들고, 아니면 조금 줄어요. 쓰다듬어 친해지면 좋아하는 걸 ♥로 알려 줘요.", mouse: "🎁 좋아하는 걸 건네면 정이 들고, 아니면 조금 줄어요. 쓰다듬어 친해지면 좋아하는 걸 ♥로 알려 줘요." },   // 호감도 관리: 아무거나 주면 정이 깎이므로 처음 안내에서 바로 알림
   // 첫 밤(night): 창·가로등은 풍차 전기가 있어야 켜짐. 지름길을 누르면 풍차를 고른 채 건설 모드
@@ -129,7 +129,7 @@ export class CoachMarks {
   }
   stepView() {
     const h = this.hud, tools = h.tools, touch = document.documentElement.dataset.input === "touch";
-    if (this.step === 1) return { kind: "step", stepNo: 1, text: touch ? "👆 화면을 한 손가락으로 끌어 마을을 둘러봐요. 두 손가락으로 벌리면 가까이 봐요." : "🖱 화면을 끌어 마을을 둘러봐요. 휠로 가까이 보고, WASD로도 옮겨요." };
+    if (this.step === 1) return { kind: "step", stepNo: 1, text: touch ? "👆 화면을 한 손가락으로 끌어 마을을 둘러봐요. 두 손가락으로 벌리면 가까이 봐요." : "🖱️ 화면을 끌어 마을을 둘러봐요. 휠로 가까이 보고, WASD로도 옮겨요." };
     if (this.step === 2) return { kind: "step", stepNo: 2, text: h.world?.units?.length ? "🐦 갈매미를 눌러 봐요. 따라가며 무얼 하는지 볼 수 있어요." : "🐦 아직 갈매미가 없어요. 📱 → 🥚 소환으로 불러서 눌러 봐요." };
     // 첫 갈매미는 목수라 집을 지을 건축가가 아직 없으면 소환부터(구제 규칙으로 집이 없어도 옴 · coachRules.js builderFirst). 건축가가 오면 아래 짓기 안내로
     if (builderFirst(h.world)) return { kind: "step", stepNo: 3, text: "🔨 집은 건축가가 지어요. 📱 → 🥚 소환으로 한 마리 더 불러요." };
@@ -174,7 +174,7 @@ export class CoachMarks {
       const q = e.getBoundingClientRect(); if (q.width < 2 || q.top >= bottom || q.bottom <= top || q.right <= b.left || q.left >= b.right) continue;
       if (q.right + 8 + b.width > innerWidth - 8) continue;
       const nl = q.right + 8, hit = ["#minimap", "#phoneBtn", "#homeBtn"].some(t => { const o = document.querySelector(t); if (!o || o.hidden || !o.getClientRects().length) return false;
-        const r = o.getBoundingClientRect(); return r.left < nl + b.width && r.right > nl && r.top < bottom && r.bottom > top; });   // 🏝 전체 보기 단추도 덮지 않음
+        const r = o.getBoundingClientRect(); return r.left < nl + b.width && r.right > nl && r.top < bottom && r.bottom > top; });   // 🏝️ 전체 보기 단추도 덮지 않음
       if (!hit) left = `${Math.round(nl + b.width / 2)}px`;
     }
     box.style.left = left;
@@ -183,7 +183,7 @@ export class CoachMarks {
       for (const sel of ["#tugBtn"]) { const e = document.querySelector(sel); if (!e || e.hidden || !e.getClientRects().length) continue;
         const q = e.getBoundingClientRect(); if (q.width >= 2 && q.top < bottom && q.bottom > top && q.right > b.left && q.left < b.right) lim = Math.min(lim, q.top); }
       if (lim < Infinity) { const up = `${Math.round(Math.max(8, lim - b.height - 8))}px`; if (box.style.top !== up) box.style.top = up; } }
-    // 따라가기 카드·선물 판·건물 카드를 가리면: 접힌 알약은 잠깐 숨김(비키면 다시 보임), 펼친 안내는 위쪽 칩·알림·🏝 전체 보기를 덮지 않는 데까지만 올림(자리가 없으면 제자리) — 가독성 개편 #31
+    // 따라가기 카드·선물 판·건물 카드를 가리면: 접힌 알약은 잠깐 숨김(비키면 다시 보임), 펼친 안내는 위쪽 칩·알림·🏝️ 전체 보기를 덮지 않는 데까지만 올림(자리가 없으면 제자리) — 가독성 개편 #31
     const avoid = ["#info", "#giftPick", "#houseCard"].map(sel => { const e = document.querySelector(sel); return e && !e.hidden && e.getClientRects().length ? e.getBoundingClientRect() : null; });
     const block = ["#chips", "#msg", "#minimap", "#homeBtn"].map(sel => { const e = document.querySelector(sel); return e && !e.hidden && e.getClientRects().length ? e.getBoundingClientRect() : null; });
     const r = box.getBoundingClientRect(), d = coachDodge(r, avoid, box.classList.contains("cfold"), 8, block);

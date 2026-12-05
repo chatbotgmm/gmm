@@ -35,7 +35,7 @@ export class CloudCard {
     // 자세히 보기(접기)
     const more = this.more = cvEl("details", "more cc-more"); const ms = cvEl("summary", "", "자세히 보기"); more.append(ms);
     this.moreBody = cvEl("div", "more-b"); more.append(this.moreBody);
-    this.bDelete = cvBtn("danger cc-del", "🗑 계정에서 섬 지우기", () => this.remove());
+    this.bDelete = cvBtn("danger cc-del", "🗑️ 계정에서 섬 지우기", () => this.remove());
     box.append(sum, this.note, this.link, acts, this.logout, more);
     cloud.onChange(() => this.render());
     this.render();
@@ -60,7 +60,7 @@ export class CloudCard {
     if (ok) await this.run(() => this.cloud.restore(), "바로 전 계정 섬으로 되돌렸어요");
   }
   async remove() {
-    const ok = await this.confirm({ title: "🗑 계정에서 섬을 지울까요?", body: "계정의 섬만 지워요. 이 기기 섬은 그대로 남고, 자동으로 올리지 않게 멈춰요. [한 단계 되돌리기]로 한 번 되살릴 수 있어요.", ok: "지우기", danger: true });
+    const ok = await this.confirm({ title: "🗑️ 계정에서 섬을 지울까요?", body: "계정의 섬만 지워요. 이 기기 섬은 그대로 남고, 자동으로 올리지 않게 멈춰요. [한 단계 되돌리기]로 한 번 되살릴 수 있어요.", ok: "지우기", danger: true });
     if (ok) await this.run(() => this.cloud.remove(), "계정에서 섬을 지웠어요");
   }
   ask() { this.onAsk?.(); }
@@ -131,7 +131,7 @@ export class CloudAsk {
   open() {
     const c = this.cloud.conflict; if (!c) return;
     const del = c.kind === "askDeleted" || c.server?.deleted, mine = readSummary(summaryOf(this.getWorld(), this.savedAt()));   // 이 기기 섬의 마지막 저장 = 이 브라우저에 마지막으로 저장한 때
-    this.title.textContent = del ? "🗑 다른 기기에서 계정 섬을 지웠어요" : "⚖️ 어느 섬을 쓸까요?";
+    this.title.textContent = del ? "🗑️ 다른 기기에서 계정 섬을 지웠어요" : "⚖️ 어느 섬을 쓸까요?";
     this.body.textContent = del ? "이 기기 섬을 계정에 다시 올릴까요? 올리지 않으면 이 기기에만 저장하고 자동으로 올리지 않아요." : "이 기기와 계정의 섬이 둘 다 바뀌었어요. 쓸 섬을 골라 주세요.";
     this.cards.textContent = "";
     this.cards.append(this.card("📱 이 기기 섬", mine, "ca-mine"));

@@ -45,7 +45,7 @@ export class Daylight {
     const wlMoved = Math.abs(this.wl - this.wlShown) > 0.003;                       // 날씨 밝기가 움직이는 동안(1~2초)은 0.5초 간격을 안 기다림: 계단처럼 툭툭 어두워지지 않게
     if (nowMs - this.last < (this.mult > 60 ? 0 : 500)) {                          // 빨리 감을 땐 해가 뚝뚝 끊기지 않게 매 프레임
       if (wlMoved && this.elev != null) this.light(); this.beam(dt);
-      const fill = this.lampFill ?? 1;                                              // 🗝 등불 켜는 연출·차오름 중, 잠든 등대 불씨가 숨 쉬는 밤엔 매 프레임
+      const fill = this.lampFill ?? 1;                                              // 🗝️ 등불 켜는 연출·차오름 중, 잠든 등대 불씨가 숨 쉬는 밤엔 매 프레임
       if (this.lampBoost > 0 || this.lampBoostWas > 0 || this.lampLit !== this.lampLitWas || fill < 1 || this.lampFillWas < 1 || (this.lampLit === false && (this.glow ?? 0) > 0.005)) {
         this.lampBoostWas = this.lampBoost || 0; this.lampLitWas = this.lampLit; this.lampFillWas = fill; this.lamp(nowMs);
       }
@@ -90,7 +90,7 @@ export class Daylight {
   }
   /** 날씨 밝기(0.45~1). 움직이는 동안은 다음 프레임에 바로, 그 밖에는 0.5초마다 하는 다시 계산 때 반영 */
   setWeatherLight(v) { this.wl = v; }
-  /** 등대: 램프 발광(밤에 세게), 둘레를 비추는 불빛, 회전하는 빛줄기. 세기·색은 render/lampLook.js(🗝 등불을 고치기 전엔 빛줄기 없이 숨 쉬는 불씨) */
+  /** 등대: 램프 발광(밤에 세게), 둘레를 비추는 불빛, 회전하는 빛줄기. 세기·색은 render/lampLook.js(🗝️ 등불을 고치기 전엔 빛줄기 없이 숨 쉬는 불씨) */
   lamp(nowMs = performance.now()) {
     const lamp = this.lhFind("lighthouseLamp"); if (!lamp) return;
     const k = this.lhLook(nowMs), m = lamp.material, src = m.userData.src;
@@ -106,7 +106,7 @@ export class Daylight {
     this.lampHalo.visible = k.halo > 0.005; this.lampHalo.material.opacity = k.halo;   // 보일락 말락 할 때 켜짐(툭 나타나지 않게)
     this.lampHalo.scale.setScalar(k.haloScale); this.lampHalo.material.color.copy(LH_C.haloEmber).lerp(LH_C.haloLit, k.warm);
   }
-  /** 등대 불빛 값(render/lampLook.js): 밤(glow) · 🗝 등불을 고쳤나(lampLit, 모르면 켜진 것으로) · 연출(lampBoost) · 고친 뒤 차오름(lampFill) */
+  /** 등대 불빛 값(render/lampLook.js): 밤(glow) · 🗝️ 등불을 고쳤나(lampLit, 모르면 켜진 것으로) · 연출(lampBoost) · 고친 뒤 차오름(lampFill) */
   lhLook(nowMs = performance.now()) { return lighthouseLook({ glow: this.glow ?? 0, lit: this.lampLit !== false, boost: this.lampBoost || 0, fill: this.lampFill ?? 1, t: nowMs / 1000 }); }
   /** 등대 램프·빛줄기 찾기: 장면 전체를 매 프레임 훑지 않게 기억해 두고, 장면에서 빠졌으면(새 섬·불러오기) 다시 찾음. 없으면 0.5초마다만 다시 봄 */
   lhFind(name) {
@@ -167,7 +167,7 @@ export class Daylight {
     setLampPools(near.map(it => it[1]), n);
     (this.lampLights || []).forEach((l, i) => { const it = near[i]; if (it && n > 0.005) { l.position.copy(it[0]).y += 0.6; l.intensity = LAMP_I * n; } else l.intensity = 0; });
   }
-  /** 등대 불빛 세기(0~1): 밤(glow) · 🗝 이야기 등불을 아직 안 고쳤으면(lampLit === false) 0 · 엔딩·불 켜는 연출(lampBoost)은 낮에도 · 고친 순간엔 차오름(lampFill) */
+  /** 등대 불빛 세기(0~1): 밤(glow) · 🗝️ 이야기 등불을 아직 안 고쳤으면(lampLit === false) 0 · 엔딩·불 켜는 연출(lampBoost)은 낮에도 · 고친 순간엔 차오름(lampFill) */
   lampGlow() { return this.lhLook().n; }
   beam(dt) {
     const b = this.lhFind("lighthouseBeam"); if (!b) return;

@@ -9,7 +9,7 @@ export function roomHeadOf(name, who, comfort) {
   const sub = [who.owner ? `주인 ${who.owner}` : "주인 없음", ...(who.mates?.length ? [`같이 사는 ${who.mates.join(", ")}`] : [])].join(", ");
   const pills = [];
   if ((who.cap || 1) > 1) pills.push({ key: "res", icon: "👥", text: `${who.count}/${who.cap}`, label: `주민 ${who.cap}명 중 ${who.count}명` });
-  pills.push({ key: "comfort", icon: "🛋", text: String(comfort), label: `아늑함 ${comfort}` });
+  pills.push({ key: "comfort", icon: "🛋️", text: String(comfort), label: `아늑함 ${comfort}` });
   return { title: name, sub, pills };
 }
 

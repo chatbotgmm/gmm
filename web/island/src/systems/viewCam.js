@@ -48,9 +48,9 @@ export function twistTurn(acc) {
   const th = NEAR_VIEW.twistDeg * VIEW_RAD;
   return Math.abs(acc) > th ? { turn: Math.sign(acc), acc: 0 } : { turn: 0, acc };
 }
-/** 🏝 전체 보기 거리: 가장 멀리(max) — 위에서 보는 쪽(58°)으로 */
+/** 🏝️ 전체 보기 거리: 가장 멀리(max) — 위에서 보는 쪽(58°)으로 */
 export const nearOverviewLen = () => NEAR_VIEW.max;
-/** 🏝 단추를 보일 거리 기준(이보다 70% 미만으로 가까이 보면 보임): 가까운 비스듬히는 기본 거리 */
+/** 🏝️ 단추를 보일 거리 기준(이보다 70% 미만으로 가까이 보면 보임): 가까운 비스듬히는 기본 거리 */
 export const viewHomeLen = (mode, portrait) => mode === "near" ? nearHomeDist(portrait) : null;
 
 const viewEase = t => 1 - Math.pow(1 - t, 3);
@@ -102,7 +102,7 @@ export class ViewCam {
     this.yaw = quarterNorm(snap90(this.yaw) + Math.sign(dir || 1) * Math.PI / 2);
     const o = this.orbit(); this.go(o, this.yaw, nearPitch(o.r, this.portrait()), null, NEAR_VIEW.turnSec); return true;
   }
-  /** 🏝 전체 보기 목표(camAssist.overviewGoal과 같은 모양): 가까운 비스듬히는 max 거리·58°, 방향은 지금 90° 방향 그대로 */
+  /** 🏝️ 전체 보기 목표(camAssist.overviewGoal과 같은 모양): 가까운 비스듬히는 max 거리·58°, 방향은 지금 90° 방향 그대로 */
   overviewGoal(target, portrait) {
     const len = nearOverviewLen(), o = quarterOffset(len, this.yaw, nearPitch(len, portrait));
     return { target: { ...target }, off: o, len };

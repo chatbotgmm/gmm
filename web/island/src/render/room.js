@@ -12,6 +12,7 @@ import * as F from "../world/furniture.js";
 import { homeCap, residentsOf } from "../world/homes.js";
 import { roomHeadOf, roomActsOf, furniCardOf, roomSelLine, roomFreeRect, roomFitStep } from "../ui/roomUi.js";
 import { furnitureModel } from "./furniture.js";
+import { UI_FONT_FAMILY } from "../ui/fontStack.js";
 import { Toon } from "./toon.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { formOf } from "../world/evolve.js";
@@ -67,8 +68,8 @@ function measureAt(v, ws) {
 }
 /** 문 위 글씨(스프라이트) */
 function label(text) {
-  const c = document.createElement("canvas"), x = c.getContext("2d"), f = 30; x.font = `bold ${f}px sans-serif`; const w = Math.ceil(x.measureText(text).width) + 24;
-  c.width = w; c.height = f + 18; x.font = `bold ${f}px sans-serif`; x.fillStyle = "rgba(255,255,255,0.92)"; x.beginPath(); x.roundRect(0, 0, w, c.height, 14); x.fill();
+  const c = document.createElement("canvas"), x = c.getContext("2d"), f = 30; x.font = `bold ${f}px ${UI_FONT_FAMILY}`; const w = Math.ceil(x.measureText(text).width) + 24;
+  c.width = w; c.height = f + 18; x.font = `bold ${f}px ${UI_FONT_FAMILY}`; x.fillStyle = "rgba(255,255,255,0.92)"; x.beginPath(); x.roundRect(0, 0, w, c.height, 14); x.fill();
   x.fillStyle = "#4a3a2a"; x.textBaseline = "middle"; x.fillText(text, 12, c.height / 2 + 1);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); sp.scale.set(w / c.height * 0.32, 0.32, 1); sp.userData.base = sp.scale.clone(); sp.renderOrder = 5; sp.userData.noToon = true; return sp;
@@ -315,13 +316,13 @@ export class RoomView {
         const f = FURNITURE[id], bag = av[id].from !== "stash", c = furniCardOf(f, av[id].n, bag), bt = rel("button", "fcard" + (this.ghost?.id === id && this.ghost.moving == null ? " on" : "")), sw = rel("i", "fsw");
         bt.type = "button"; sw.style.background = "#" + (f.colors?.[0] ?? 0xcccccc).toString(16).padStart(6, "0"); sw.setAttribute("aria-hidden", "true");
         const top = rel("span", "fnm"); top.append(rel("b", "", c.name), rel("span", "fn", c.count));
-        const meta = rel("span", "fmeta"); meta.append(rel("span", "fsz", c.size), rel("span", "fcf", `🛋 ${c.comfort}`)); if (bag) meta.append(rel("span", "fbag", "🎒 가방"));
+        const meta = rel("span", "fmeta"); meta.append(rel("span", "fsz", c.size), rel("span", "fcf", `🛋️ ${c.comfort}`)); if (bag) meta.append(rel("span", "fbag", "🎒 가방"));
         bt.append(sw, top, meta); bt.setAttribute("aria-label", `${c.name} ${c.count}, ${c.size}, 아늑함 ${c.comfort}${bag ? ", 마을 가방" : ""}`);
         if (bag) bt.dataset.tip = `${roomFurniSource(av[id].item)}, 마을 가방에 있어요`;
         bt.onclick = () => this.startPlace(id); list.appendChild(bt); }
-      if (!ids.length) { list.classList.add("empty");                                                             // 가구가 없으면: 어디서 얻는지 + 🏵 도장 가게 바로가기(편의성 점검 10번) · 바닥·벽지는 탭에서 바꿀 수 있음
+      if (!ids.length) { list.classList.add("empty");                                                             // 가구가 없으면: 어디서 얻는지 + 🏵️ 도장 가게 바로가기(편의성 점검 10번) · 바닥·벽지는 탭에서 바꿀 수 있음
         list.appendChild(rel("span", "dim", `놓을 가구가 없어요. ${w.shopB() ? "집주인이 돈이 모이면 잡화점에서 사 와요." : "별 2개 마을이 되어 잡화점이 생기면 집주인이 가구를 사 와요."} 도장 가게나 낚시, 축제에서 얻은 가구도 놓을 수 있어요.`));
-        if (this.onShop) { const sb = rel("button", "go", "🏵 도장 가게 보기"); sb.onclick = () => { this.close(); this.onShop(); }; list.appendChild(sb); } }
+        if (this.onShop) { const sb = rel("button", "go", "🏵️ 도장 가게 보기"); sb.onclick = () => { this.close(); this.onShop(); }; list.appendChild(sb); } }
     } else {
       const table = this.tab === "floor" ? FLOORS : WALLPAPERS, key = this.tab === "floor" ? "floor" : "wallpaper";
       for (const [id, d] of Object.entries(table)) { const bt = rel("button", "fcard sw1" + (it[key] === id ? " on" : "")); bt.type = "button"; bt.setAttribute("aria-pressed", String(it[key] === id));
@@ -331,7 +332,7 @@ export class RoomView {
     // 고른 가구·놓는 가구 줄: 이름 + 아늑함, 그 아래 행동 단추(그림 + 낱말). 주요 행동(옮기기·놓기)은 맨 앞, 치우기는 빨간 테
     const cur = this.ghost ? FURNITURE[this.ghost.id] : this.sel != null ? FURNITURE[this.L.furniture[this.sel]?.id] : null;
     this.ui.classList.toggle("picking", !!cur);
-    if (cur) { const h = rel("div", "rsh"); h.append(rel("b", "", cur.name), rel("span", "fcf", `🛋 +${cur.comfort || 0}`)); act.appendChild(h); }
+    if (cur) { const h = rel("div", "rsh"); h.append(rel("b", "", cur.name), rel("span", "fcf", `🛋️ +${cur.comfort || 0}`)); act.appendChild(h); }
     const row = rel("div", "rbtns"), run = { cancel: () => this.cancel(), rotate: () => this.rotate(), commit: () => this.commit(), move: () => this.startMove(), stow: () => this.stow(), tidy: () => this.tidy() };
     const addRot = () => { const bt = rel("button", "rotObj"); bt.type = "button"; bt.innerHTML = `${objTurnSvg()}<span class="rl">돌리기</span>`; bt.setAttribute("aria-label", "가구 방향 돌리기"); bt.dataset.tip = "가구를 시계 방향으로 90° 돌려요. R 키로도 돼요"; bt.onclick = run.rotate; row.appendChild(bt); };   // 섬의 건물 돌리기와 같은 주황 고리 그림
     for (const a of roomActsOf({ ghost: !!this.ghost, ghostOk: !!this.ghostOk, sel: this.sel != null, hasAuto: F.allFurniture(b).some(o => !o.hand) })) {

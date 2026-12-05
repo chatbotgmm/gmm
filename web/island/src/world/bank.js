@@ -1,7 +1,7 @@
 // 은행 금고(순수 계산·숫자). 금고(bank.vault) = 플레이어의 돈. 갈매미 각자의 돈(u.coins)은 그 갈매미 것.
 //  · 금고로 들어오는 돈: 갈매미가 은행에 낸 돈(집 계약금·대출 상환·저장고 음식·가구 = bank.returned) + 세금(마을 하루마다, 가진 돈의 일부).
 //  · 금고에서 나가는 돈: 플레이어가 놓는 건물의 설계비(놓을 때) + 공사 품삯(망치질 한 바퀴마다). 갈매미 돈은 건설에 쓰지 않음.
-//  · 중앙은행(monetary.js)이 켜진 섬: 새 돈은 플레이어의 🖨 찍어내기로만(bank.issued·printed). 예외 하나: ⛵ 손님 숙박비는 섬 밖에서 들어오는 돈(bank.guestIn, 장부 guest). 상인 가공품·저장고 매입·소지품 판매·창업 자금·축하금·예금 이자는 금고에서 나감.
+//  · 중앙은행(monetary.js)이 켜진 섬: 새 돈은 플레이어의 🖨️ 찍어내기로만(bank.issued·printed). 예외 하나: ⛵ 손님 숙박비는 섬 밖에서 들어오는 돈(bank.guestIn, 장부 guest). 상인 가공품·저장고 매입·소지품 판매·창업 자금·축하금·예금 이자는 금고에서 나감.
 //    (중앙은행이 꺼진 예전 규칙에서만 이것들을 새로 찍음) 설계비는 지을 갈매미(건축가·목수)에게 가서 마을로 돎(예전 규칙은 그냥 나감).
 //    저절로 나가는 돈(매입·이자·축하금 등)은 금고에 BUY_KEEP × P를 남기고 그 위로만(품삯·설계비 몫).
 //  · 집: 집값을 다 못 가진 갈매미는 계약금(LOAN_DOWN)을 내고 나머지를 금고에서 빌림. 마을 하루마다 하루 몫(per)이 밀린 몫(due)에 더해지고(loanDay),
@@ -34,7 +34,7 @@ export function stayKey(date, night) {
   const d = new Date(date.getTime()); if (night && d.getHours() < 12) d.setDate(d.getDate() - 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
-/** 중앙은행(monetary.js) 장부 칸: printed 🖨 찍어 금고에 넣은 돈(유일한 새 돈) · buy 금고로 산 가공품·저장고 음식·소지품 · grant 금고에서 준 축하금·창업 자금·나눠주기 ·
+/** 중앙은행(monetary.js) 장부 칸: printed 🖨️ 찍어 금고에 넣은 돈(유일한 새 돈) · buy 금고로 산 가공품·저장고 음식·소지품 · grant 금고에서 준 축하금·창업 자금·나눠주기 ·
  *  interest 금고에서 낸 예금 이자. seig(발행 수수료)·retired(거둬 없앤 돈)는 MON-4 옛 칸(이제 늘 0, 옛 저장 장부 읽기용) */
 export const LEDGER_MON = ["seig", "retired", "interest", "printed", "buy", "grant", "guest"];   // guest: 손님 숙박비(섬 밖에서 들어온 돈, 찍은 돈과 따로)
 const LEDGER_KEYS = ["tax", "returned", "fees", "wages", "lent", "refunds", "custom", ...LEDGER_PARTS, ...LEDGER_MON];
@@ -126,7 +126,7 @@ export const newBank = (time = 0) => ({
   need: 0,                               // 거절한 대출이 요구한 금고(대출금 + 여유). 이만큼 차면 거절 표시(u.loanRefused)를 풂(사태 끝남과는 따로)
   low: 0,                                // 1 = "얼마 안 남음"을 이미 알림
   seig: 0, retired: 0, interest: 0,      // 누계(중앙은행): MON-4 발행 수수료·거둬 없앤 돈(이제 안 늚) · 금고에서 낸 예금 이자
-  printed: 0, bought: 0, granted: 0,     // 누계(중앙은행): 🖨 찍은 돈 · 금고로 산 물건 · 금고에서 준 축하금 등
+  printed: 0, bought: 0, granted: 0,     // 누계(중앙은행): 🖨️ 찍은 돈 · 금고로 산 물건 · 금고에서 준 축하금 등
   guestIn: 0,                            // 누계: ⛵ 손님 숙박비(섬 밖 돈 — 돈의 합 보존의 예외, guests.js)
   mon: newMon(),                         // 중앙은행(monetary.js): 물가 · 발행 단계 · 금리 · 자동 · 오늘 한도
   ledger: [],                            // 최근 7일 [{ day, tax, returned, fees, wages, lent, refunds, custom, house, repay, clinic, clothes, shop, lodging }] (house·repay·clinic·clothes·shop·lodging: returned 안의 몫, LEDGER_PARTS) (custom: 그날 꾸미기에 쓴 돈) (clinic: 그날 의원 진료비·약값, returned 안에 든 몫) (refunds: 그날 공사 취소로 돌려받은 설계비, 놓은 날과 다를 수 있음)

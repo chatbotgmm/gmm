@@ -1,4 +1,4 @@
-// 중앙은행 규칙(monetary.js + World 연결): 물가 식 · 🖨 찍어내기(유일한 새 돈) · 자동 발행 0 · 금고로 사는 매입 예산 · 이자(금고에서) · 장보기 금고 몫 · 상인 헛걸음 0 · 자동 와인드업 방지 · 저장 호환 · 옛 저장 4일 적응
+// 중앙은행 규칙(monetary.js + World 연결): 물가 식 · 🖨️ 찍어내기(유일한 새 돈) · 자동 발행 0 · 금고로 사는 매입 예산 · 이자(금고에서) · 장보기 금고 몫 · 상인 헛걸음 0 · 자동 와인드업 방지 · 저장 호환 · 옛 저장 4일 적응
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { World } from "../src/world/World.js";
@@ -64,7 +64,7 @@ test("가공품 매입: 금고 돈으로(새로 찍지 않음) · 오늘 예산(
   const b3 = w.sellProcessed(m); assert.ok(b3.items.stone > 0, "돌부터"); assert.equal(b3.items.wood, 0, "예산이 돌에서 다 쓰임(나무는 창고에 400)");
 });
 
-test("🖨 찍어내기: 유일한 새 돈 · 50·100·200 · 하루 합 300까지 · 금고로 · 다음 마을 날 다시 · 저장됨", () => {
+test("🖨️ 찍어내기: 유일한 새 돈 · 50·100·200 · 하루 합 300까지 · 금고로 · 다음 마을 날 다시 · 저장됨", () => {
   assert.deepEqual(MON.PRINT_STEPS, [50, 100, 200]); assert.equal(MON.PRINT_DAY_MAX, 300);
   assert.equal(MON.canPrint(200, 100), true); assert.equal(MON.canPrint(200, 150), false); assert.equal(MON.canPrint(70, 0), false, "없는 단계"); assert.equal(MON.printLeftOf(250), 50);
   const { w } = town(); nextDay(w); const v0 = w.bank.vault, iss0 = w.bank.issued, ev = []; w.on("monPrint", e => ev.push(e));

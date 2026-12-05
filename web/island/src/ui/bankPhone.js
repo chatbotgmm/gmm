@@ -62,10 +62,10 @@ export class BankPhone {
   mint(n) {
     const h = this.hud, w = h.world; if (!w || !n) return;
     const from = Math.floor(w.bank?.vault ?? 0), got = w.print(n);
-    if (!got) { h.status("🖨 이번 날은 더 찍을 수 없어요", { kind: "warn" }); this.drawSheet(); return; }
+    if (!got) { h.status("🖨️ 이번 날은 더 찍을 수 없어요", { kind: "warn" }); this.drawSheet(); return; }
     this.closeSheet();
     const left = w.printLeft();
-    h.status(VIEW.adv ? `🖨 동전 🪙${got}을 찍었어요. 이번 날 더 찍을 수 있는 돈 🪙${left}` : `🖨 동전 🪙${got}을 찍어 금고에 넣었어요`, { kind: "good" });
+    h.status(VIEW.adv ? `🖨️ 동전 🪙${got}을 찍었어요. 이번 날 더 찍을 수 있는 돈 🪙${left}` : `🖨️ 동전 🪙${got}을 찍어 금고에 넣었어요`, { kind: "good" });
     h.sfx?.play?.("coins", { vol: 0.6 });
     const plan = mintPlan({ n: got, first: mintFirstToday({ n: got, today: w.bank?.mon?.printed }), calm: bankCalm() });
     this.render(true); this.playIn(from, Math.floor(w.bank?.vault ?? 0), plan);

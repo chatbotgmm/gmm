@@ -82,7 +82,7 @@ test("때: 밤(마을 규칙)이 먼저, 9시 전 새벽, 17시부터 노을, �
 
 test("상태 막대 글: 시각은 HH:MM만, 날씨는 아이콘만", () => {
   assert.equal(H.phoneClock("☀️ 08:53"), "08:53"); assert.equal(H.phoneClock("🌙 11/29 22:02 ×60"), "22:02"); assert.equal(H.phoneClock(undefined), "");
-  assert.equal(H.weatherShort("🍂 가을 · ☁️ 흐림"), "🍂☁️"); assert.equal(H.weatherShort("❄️ 겨울 · 🌨 눈 · 🌈 무지개"), "❄️🌨🌈"); assert.equal(H.weatherShort("❄️ 겨울 · ☀️ 맑음", true), "❄️🌙", "밤엔 해 대신 달"); assert.equal(H.weatherShort("❄️ 겨울 · ☀️ 맑음"), "❄️☀️");
+  assert.equal(H.weatherShort("🍂 가을 · ☁️ 흐림"), "🍂☁️"); assert.equal(H.weatherShort("❄️ 겨울 · 🌨️ 눈 · 🌈 무지개"), "❄️🌨️🌈"); assert.equal(H.weatherShort("❄️ 겨울 · ☀️ 맑음", true), "❄️🌙", "밤엔 해 대신 달"); assert.equal(H.weatherShort("❄️ 겨울 · ☀️ 맑음"), "❄️☀️");
 });
 
 test("위젯: 마을 n일째 · 갈매미 · 다 지은 집 · 별 · 다음 목표와 막대(have/need가 있을 때만), 글은 이스케이프", () => {

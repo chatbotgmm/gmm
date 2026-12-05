@@ -4,14 +4,14 @@
 /** 단축키 표(한곳에서 정의 → 버튼 키 힌트 · 툴팁 · 도움말 표가 모두 이 표를 읽음). sel = 누르면 대신 눌러 줄 버튼, app = 갈매폰 앱 */
 export const KEY_LIST = [
   { code: ["Digit1", "Numpad1"], key: "1", what: "✓ 건설 모드 끝내기", sel: '#tools [data-mode="view"]' },
-  { code: ["Digit2", "Numpad2"], key: "2", what: "🖌 바닥 칠하기", sel: '#tools [data-mode="paint"]' },
-  { code: ["Digit3", "Numpad3"], key: "3", what: "⛰ 높이", sel: '#tools [data-mode="height"]' },
+  { code: ["Digit2", "Numpad2"], key: "2", what: "🖌️ 바닥 칠하기", sel: '#tools [data-mode="paint"]' },
+  { code: ["Digit3", "Numpad3"], key: "3", what: "⛰️ 높이", sel: '#tools [data-mode="height"]' },
   { code: ["Digit4", "Numpad4"], key: "4", what: "🏠 건물 짓기", sel: '#tools [data-mode="build"]' },
   { code: ["Digit5", "Numpad5"], key: "5", what: "🧹 철거", sel: '#tools [data-mode="demolish"]' },
   { code: ["Digit6", "Numpad6"], key: "6", what: "🌳 자연·지형", sel: '#tools [data-mode="nature"]' },
   { code: ["Digit7", "Numpad7"], key: "7", what: "↔ 건물 옮기기", sel: '#tools [data-mode="move"]' },
   { code: ["KeyP"], key: "P", what: "📱 갈매폰 열기·닫기", sel: "#phoneBtn" },
-  { code: ["KeyM"], key: "M", what: "🗺 미니맵 켜기·끄기", sel: "#mapBtn" },
+  { code: ["KeyM"], key: "M", what: "🗺️ 미니맵 켜기·끄기", sel: "#mapBtn" },
   { code: ["KeyJ"], key: "J", what: "🎯 할 일: 목표, 소원, 오늘의 부탁", app: "wish" },
   { code: ["KeyN"], key: "N", what: "💬 소식", app: "news" },
   { code: ["KeyK"], key: "K", what: "💞 관계도", app: "rel" },

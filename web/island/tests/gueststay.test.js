@@ -1,4 +1,4 @@
-// 🛏 손님이 머무르기(world/guests.js · World.stepGuests): 침대 = 집 자리 − 보통 갈매미 수(주민이 먼저) · 주인 없는 다 지은 집만 · 숙박비(손님 돈) ·
+// 🛏️ 손님이 머무르기(world/guests.js · World.stepGuests): 침대 = 집 자리 − 보통 갈매미 수(주민이 먼저) · 주인 없는 다 지은 집만 · 숙박비(손님 돈) ·
 // 당일 손님 300초 · 묵는 손님 600초(다 이루면 300초) 뒤 떠날 준비 → 부두로 가서 떠남 · 꺼 둔 동안은 기다림 · 준비된 채 저장한 손님은 다음에 먼저 떠남 · 평판·선물 · 저장
 import { test } from "node:test";
 import assert from "node:assert/strict";
