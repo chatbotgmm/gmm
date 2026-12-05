@@ -50,7 +50,7 @@ test("저장고 카드: 음식 n / 80 크게 · 역할 한 줄 · 오늘 기록 
   assert.match(c.parts[2], /오늘 맡김 <b>0개<\/b>, 사 먹음 <b>0번<\/b>, 나눠 받음 <b>0번<\/b>/);
   const per = 0.25 * 600 * 1.25 * (w.hungerScale ?? 1) / E.FOOD_FULL; assert.ok(Math.abs(GR.winterMealsPerDay(w) - per) < 1e-9);
   const days = Math.floor(40 / (w.units.length * per) * 10) / 10; assert.equal(GR.winterDaysOf(w), days);
-  assert.match(c.parts[2], new RegExp(`버틸 수 있는 날 <b>${days}일</b>`));
+  assert.match(c.parts[2], new RegExp(`버틸 수 있는 날 마을 시간 <b>${days}일</b>`));
   w.granary = 0; assert.match(V.storeCardOf(sh, w).parts[0], /비었어요/);
   assert.equal(GR.winterDaysOf({ units: [], granary: 5 }), null);
 });

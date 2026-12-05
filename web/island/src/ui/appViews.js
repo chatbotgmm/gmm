@@ -65,7 +65,7 @@ export function townAppHtml(w, { today = new Date(), more = avMore } = {}) {
 
   const winterH = `<p>${toWinter > 0 ? `12월 1일 겨울까지 <b>${toWinter}일</b>` : `<b>지금 겨울이에요</b>`}</p>` +
     `<ul class="av-list"><li>${SEASONS.winter.icon} 밭이 절반 속도로 자라요</li><li>🎣 물고기가 덜 물어요</li><li>🍗 배가 ${SEASONS.winter.hunger}배 빨리 고파요</li><li>🪙 음식 값이 올라요</li></ul>` +
-    (w.granaryB?.() ? `<p>🏚 저장고 음식 <b>${w.granary}</b> / ${Math.max(E.GRANARY_MAX, w.granaryCap?.() || 0)}, 버틸 수 있는 날 <b>${winterDaysOf(w) ?? 0}일</b></p><p class="dim">농부와 어부가 남는 음식을 🪙${E.GRANARY_BUY}에 팔아 쌓아요. 배고픈 갈매미는 사 먹고, 돈이 없으면 나눠 받아요. 음식 값이 너무 오르면 저장고가 모은 음식을 풀어요.</p>`
+    (w.granaryB?.() ? `<p>🏚 저장고 음식 <b>${w.granary}</b> / ${Math.max(E.GRANARY_MAX, w.granaryCap?.() || 0)}, 버틸 수 있는 날 마을 시간 <b>${winterDaysOf(w) ?? 0}일</b></p><p class="dim">농부와 어부가 남는 음식을 🪙${E.GRANARY_BUY}에 팔아 쌓아요. 배고픈 갈매미는 사 먹고, 돈이 없으면 나눠 받아요. 음식 값이 너무 오르면 저장고가 모은 음식을 풀어요.</p>`
       : `<p class="dim">저장고가 없어요. 🪚 목수가 있으면 🏠 건설에서 <b>저장고</b>를 지을 수 있어요.</p>`);
 
   const finder = bldFinderRows(w);                                                 // 🔎 건물 찾기(편의성 점검 7번): 줄을 누르면 그 건물로 + 카드
