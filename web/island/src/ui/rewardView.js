@@ -4,15 +4,19 @@
 //  · small: 큰 「+N 🪙」이 떠올라 금고 칩으로 날아가고, 닿으면 칩 숫자가 올라감(hud.vaultSpent + count). 날아가는 동안 칩은 예전 값(hud.holdVault)
 //  · 움직임 줄이기(html[data-motion="reduce"]): 색종이·빛살·튐·날기 없이 나타났다 사라지기만(CSS + 여기서 날기 건너뜀)
 //  · 건설 모드·방 안·편지·불러오기 화면에서는 큰 카드를 미뤘다가(hold) 돌아오면 보여 줌
+//  · 알림 미루기(ui/overlayGate.js, hud.gate): 읽는 카드·판이 열려 있으면 띠는 기다렸다가 닫힌 뒤 차례로(판 안 단추를 방금 누른 대답은 바로) · 큰 카드는 그대로
+//    · +N은 판이 열려 있으면 가운데 큰 숫자 없이 금고 칩만 올라가고 튐(카드를 가리지 않게)
 import { makeRewardQueue, makeSmallSum, smallText, confetti, rewardText, RF_FLY_MS, RF_BIG_MS } from "./rewardFx.js";
 import { juHaptic } from "./haptics.js";
+import { GATE_STAGGER } from "./overlayGate.js";
 
 const rwEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const BIG_NOTES = [1047, 1319, 1568, 2093], MED_NOTES = [784, 988, 1319], GLINT = [1319, 1760, 2093];
 
 export class RewardView {
   constructor({ sfx, hud }) {
-    this.sfx = sfx; this.hud = hud; this.queue = makeRewardQueue(); this.small = makeSmallSum(); this.seed = 7;
+    this.sfx = sfx; this.hud = hud; this.gate = hud?.gate || null; this.queue = makeRewardQueue();
+    this.gate?.count("reward", () => this.queue.q.filter(x => x.tier !== "big").length); this.small = makeSmallSum(); this.seed = 7;
     const root = this.root = rwEl("div", "rw"); root.id = "reward"; root.setAttribute("aria-live", "polite");
     // 띠
     this.ban = rwEl("div", "rwBan"); this.ban.hidden = true; this.banIco = rwEl("span", "rwBanIco"); this.banTxt = rwEl("span", "rwBanTxt");
@@ -41,6 +45,7 @@ export class RewardView {
   reset() { this.queue.clear(); this.small.clear(); this.hideBan(); this.card.hidden = true; }
   push(r) {
     if (!r) return;
+    if (r.tier !== "small" && r.tier !== "big" && this.gate?.freshIn(performance.now())) r = { ...r, now: true };   // 판 안 단추를 방금 누른 대답(선물·쓰다듬기 → 정)은 미루지 않음
     if (r.tier === "small") { const a = this.small.add(r, performance.now()); if (r.to === "vault") this.hud?.holdVault?.(a.p.n, RF_FLY_MS + 1600); return; }
     if (this.queue.push(r, performance.now()) === "cur") this.refresh(); else this.tick();   // 보이는 띠·카드에 같은 갈래가 붙으면 글만 다시 씀(「5마리와 아는 사이가 됐어요!」)
   }
@@ -55,7 +60,9 @@ export class RewardView {
     const now = performance.now();
     for (const s of this.small.due(now)) this.flyNumber(s);
     const hold = this.hold, wait = hold || !!this.isBusy?.(); if (hold && this.queue.cur?.tier === "big") this.queue.collect(now, true);   // 보던 카드 중에 건설 모드·방으로 가면 바로 받아 비켜 줌(건설을 가리지 않게)
-    const { show, end } = this.queue.step(now, { hold: wait });                    // wait: 큰 3D 연출(완공·알 깨기, main.js isBusy = juice.busy) 동안은 새 큰 카드만 미룸 — 떠 있는 카드는 그대로
+    const quiet = !!this.gate && !this.gate.ready(now, GATE_STAGGER.reward); this.queue.roomy = quiet;   // 알림 미루기: 읽는 판이 열려 있으면 띠는 기다림(닫히고 잠깐 뒤 차례로)
+    if (quiet && this.queue.cur && this.queue.cur.tier !== "big" && !this.queue.cur.now && this.queue.requeue()) this.hideBan();   // 판이 열릴 때 보이던 띠는 닫힌 뒤 다시
+    const { show, end } = this.queue.step(now, { hold: wait, quiet });                    // wait: 큰 3D 연출(완공·알 깨기, main.js isBusy = juice.busy) 동안은 새 큰 카드만 미룸 — 떠 있는 카드는 그대로
     if (end) end.tier === "big" ? this.endBig(end) : this.hideBan();
     if (show) show.tier === "big" ? this.showBig(show) : this.showBan(show);
     const c = this.queue.cur; if (c?.tier === "big") this.bar.style.transform = `scaleX(${Math.max(0, 1 - (now - c.t0) / ((c.until - c.t0) || RF_BIG_MS)).toFixed(3)})`;
@@ -103,6 +110,7 @@ export class RewardView {
   bump(to, ms) { const e = this.targetEl(to); if (!e) return; e.classList.remove("rwHit"); void e.offsetWidth; e.classList.add("rwHit"); setTimeout(() => e.classList.remove("rwHit"), ms); }
   /** small: 큰 +N이 화면 위쪽에서 톡 튀어나와 금고 칩으로 날아감. 닿으면 칩 숫자가 올라가고 동전 소리 */
   flyNumber(s) {
+    if (this.gate?.isBusy()) { if (s.to === "vault") this.hud?.vaultSpent?.(s.n, { count: true }); this.bump(s.to, 700); this.sfx?.play?.("coins", { vol: 0.5 }); return; }   // 읽는 판이 열려 있으면 가운데 큰 숫자 없이 칩만
     const n = rwEl("div", "rwNum"); n.setAttribute("aria-hidden", "true");
     n.append(rwEl("b", "", smallText(s.n)), rwEl("span", "rwNumIco", s.icon || "🪙")); if (s.line) n.append(rwEl("small", "", s.line));
     this.root.appendChild(n);

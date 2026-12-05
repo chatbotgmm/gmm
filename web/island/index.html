@@ -561,6 +561,11 @@
   :where(html[data-form="portrait"], html[data-form="landscape"]) #stat > * { font-size: var(--fs-cap); padding: 0 calc(4*var(--u)); }   /* 칸 사이를 조금 좁힘: 금고 칸이 늘어도 390폭에서 🗺·☰까지 한 줄 */
   :where(html[data-form="portrait"], html[data-form="landscape"]) #stat > button::after { margin-left: 1px; }
   /* 알림(토스트): 위쪽 가운데, 칩 묶음·미니맵·도구 막대를 피한 자리. 누르면 뒤의 화면이 그대로 받음. 갈매폰 시트 바로 아래 층(열린 시트의 머리·뒤로 단추를 가리지 않게) */
+  /* 알림 미루기(ui/overlayGate.js): 읽는 카드·판이 오래 열려 있으면 기다리는 알림 수만 작게. 누를 수 없음(카드를 가리지 않는 자리 — hud.placeGateBadge) */
+  #gateBadge { position: fixed; z-index: calc(var(--z-sheet) - 1); pointer-events: none; padding: calc(3*var(--u)) calc(9*var(--u)); border-radius: 999px; background: var(--c-surface); color: var(--c-ink); font-size: var(--fs-sm); font-weight: 700; line-height: 1.3; box-shadow: var(--e-1); white-space: nowrap; animation: gateIn 240ms ease-out; }
+  #gateBadge[hidden] { display: none; }
+  @keyframes gateIn { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
+  html[data-motion="reduce"] #gateBadge { animation: none; } @media (prefers-reduced-motion: reduce) { html:not([data-motion="full"]) #gateBadge { animation: none; } }
   #msg { position: fixed; z-index: calc(var(--z-sheet) - 1); top: calc(var(--safe-t) + var(--toast-t, 0px)); left: var(--safe-l); right: calc(var(--safe-r) + max(var(--chips-w), var(--mm-space)) + var(--s-2));
     width: fit-content; max-width: min(calc(560*var(--u)), calc(100vw - var(--safe-l) - var(--safe-r))); margin: 0 auto; box-sizing: border-box; pointer-events: none;
     background: var(--c-surface); border-radius: var(--r-md); padding: var(--gap) calc(12*var(--u)) var(--gap) calc(10*var(--u)); font-size: var(--fs-body); line-height: var(--lh-tight); box-shadow: var(--e-2);

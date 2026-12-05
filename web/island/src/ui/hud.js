@@ -20,6 +20,7 @@ import { stashTotals } from "../world/belongings.js";
 import { SKY_EVENTS } from "../world/skywatch.js";
 import { DAILY_COUNT } from "../world/daily.js";
 import { CoachMarks } from "./coach.js";
+import { makeOverlayGate, GATE_MAX, queueToast, requeueToast, badgeText, badgeLabel, badgeSpot } from "./overlayGate.js";
 import { josa } from "../util.js";
 import { moreBox, vaultChipOf, townChipOf, tempChipOf, hungerCall, HUNGER_CHIP, DECO_GROUPS, decoGroupOf, galleryOrder, galleryShows } from "./hudParts.js";
 import { makeSpendSum, chipSpendText, countAt, VF_SUM_MS, VF_COUNT_MS, VF_FLASH_MS } from "./vaultFx.js";
@@ -86,6 +87,7 @@ export class Hud {
     for (const ev of ["pointerup", "pointercancel"]) crossGo.addEventListener(ev, () => tools.crossPress(false));
     const bar = document.getElementById("tools"), sub = document.getElementById("sub");
     this.initUiPrefs();
+    this.initGate();                                                                 // 알림 미루기(overlayGate.js): 읽는 카드·판이 열려 있으면 저절로 오는 알림은 닫힌 뒤로 — coach·보상 화면도 씀
     this.coach = new CoachMarks(this);                                               // 처음 안내(3단계 말풍선 · 처음 여는 앱 안내)
     // 도구 버튼: [아이콘, 이름, 휴대폰용 짧은 이름]. 건설 모드에서만 보이고, 맨 앞 ✓ 완료(view)를 누르면 평소 화면으로
     const modes = [["view", "✓", "완료", "완료"], ["paint", "🖌", "바닥 칠하기", "칠하기"], ["height", "⛰", "높이", "높이"], ["build", "🏠", "건물 짓기", "짓기"], ["demolish", "🧹", "철거", "철거"], ["nature", "🌳", "자연·지형", "자연"], ["move", "↔", "건물 옮기기", "옮기기"]];
@@ -1093,17 +1095,62 @@ export class Hud {
     const kind = opt?.kind || "info", at = opt?.at || null, act = opt?.act || null;                      // at = 누르면 갈 곳 { u: 갈매미 id } | { b: 건물 id }(qolViews.noteTarget · 편의성 점검 5번)
     if (opt?.queue) return this.notify(text, kind, !!opt.full, at);
     if (!text) { if (this.toastCur && !this.toastCur.q) this.toastEnd(); return; }
+    const now = performance.now();
+    if (this.gate?.isBusy() && !this.gate.fresh(now) && document.body.dataset.mode !== "edit") return this.notify(text, kind, true, at);   // 알림 미루기: 누른 지 오래인데 오는 바로 알림(변신 시작·소동 등)은 마을 소식처럼 판이 닫힌 뒤로(건설 안내·방금 누른 대답은 바로)
     if (opt?.kind === "warn" || opt?.kind === "error") this.logNote(text, kind, at);
     if (this.toastCur?.q) this.toastQ.unshift(this.toastCur);                     // 보이던 소식은 맨 앞으로 되돌려 안내 다음에 다시
-    while (this.toastQ.length > 3) this.toastQ.pop();
+    for (let cap = this.gate?.isBusy() ? GATE_MAX : 3, i; this.toastQ.length > cap && (i = this.toastQ.findLastIndex(x => x.kind !== "warn" && x.kind !== "error")) >= 0;) this.toastQ.splice(i, 1);   // 넘치면 뒤쪽 소식부터(주의는 남김 · 지난 알림엔 남음)
     this.toastShow({ text, kind, q: false, n: 1, at, act }, document.body.dataset.mode === "edit" ? 4000 : 6000);   // 건설 중 안내는 4초(화면을 덜 가리게)
   }
   notify(text, kind = "info", full = false, at = null) {
     if (!text) return; this.logNote(text, kind, at);
-    const same = [this.toastCur, this.toastQ[this.toastQ.length - 1]].find(x => x?.q && x.text === text);
-    if (same) { same.n++; if (atKey(same.at) !== atKey(at)) same.at = null; if (same === this.toastCur) this.toastShow(same, this.toastMs(same)); return; }   // 같은 소식이 이어지면 ×2, ×3(대상이 다르면 누르기 없음)
-    this.toastQ.push({ text, kind, q: true, n: 1, full, at }); while (this.toastQ.length > 3) this.toastQ.shift();   // 너무 밀리면 오래된 것부터 버림(지난 알림엔 남음)
+    const cur = this.toastCur;
+    if (cur?.q && cur.text === text) { cur.n++; if (atKey(cur.at) !== atKey(at)) cur.at = null; this.toastShow(cur, this.toastMs(cur)); return; }   // 같은 소식이 이어지면 ×2, ×3(대상이 다르면 누르기 없음)
+    queueToast(this.toastQ, { text, kind, q: true, n: 1, full, at }, { held: !!this.gate?.isBusy() });   // 너무 밀리면 주의가 아닌 오래된 것부터 버림(지난 알림엔 남음) · 판이 열린 동안은 8개까지 기다리고 같은 글은 어디에 있든 묶음
     if (!this.toastCur) this.toastNext();
+  }
+  /** 알림 미루기(overlayGate.js): 지금 플레이어가 읽는 카드·판(없으면 null) */
+  readingSurface() {
+    const $ = id => document.getElementById(id), open = e => !!e && !e.hidden && e.getClientRects().length > 0, b = document.body;
+    if (open($("houseCard"))) return "card";                                       // 건물·집·손님·부두 카드
+    if (this.phone && !this.phone.hidden) return "phone";                          // 갈매폰과 앱(은행·역할 앱·도장 가게 포함)
+    if (b.classList.contains("inroom")) return "room";
+    for (const id of ["letter", "ask", "cloudAsk"]) if (open($(id))) return "modal";
+    const ld = $("loading"); if (ld && !ld.hidden && !ld.classList.contains("done") && getComputedStyle(ld).display !== "none") return "modal";
+    if (open(this.giftPick)) return "gift";                                        // 🎁 선물 판
+    if (this.phoneForm && open(this.info) && !this.info.classList.contains("mini")) return "gull";   // 휴대폰에서 펼친 갈매미 카드(접힌 한 줄·넓은 화면의 왼쪽 아래 카드는 위쪽 알림과 안 겹쳐 빼 둠)
+    if (b.dataset.mode === "edit" && open($("sub"))) return "build";             // 건설 갤러리
+    return null;
+  }
+  initGate() {
+    const g = this.gate = makeOverlayGate({ probe: () => this.readingSurface() });
+    g.count("toast", () => this.toastQ.filter(x => x.q).length);
+    addEventListener("pointerdown", e => { const busy = !!g.isBusy(); g.tap(performance.now(), busy && !!e.target?.closest?.("button, [role=button], a, [data-gift]")); }, true);   // 판 안 단추를 누른 직후의 대답은 미루지 않음(끌어 읽기는 셈 안 함)
+    addEventListener("keydown", () => g.tap(performance.now()), true);
+    const bd = this.gateBadge = document.createElement("div"); bd.id = "gateBadge"; bd.hidden = true; bd.setAttribute("role", "status"); document.body.appendChild(bd);
+    setInterval(() => this.gateTick(), 250);
+  }
+  /** 0.25초마다: 판이 열리면 보이던 마을 소식을 되돌리고, 닫히면 잠깐 뒤 기다리던 것을 차례로 · 오래 열려 있으면 🔔 n */
+  gateTick() {
+    const g = this.gate, now = performance.now(); g.tick(now);
+    if (g.isBusy()) { if (this.toastCur?.q && requeueToast(this.toastQ, this.toastCur)) { clearTimeout(this.msgT); this.msgT = 0; this.toastCur = null; this.msg.hidden = true; } }
+    else if (!this.toastCur && this.toastQ.length && g.ready(now) && !this.msgT) this.toastNext();
+    this.placeGateBadge(g.badge(now));
+  }
+  /** 🔔 n 표: 칩 줄 아래 왼쪽 → 오른쪽 → 화면 왼쪽 위 중 열린 판과 겹치지 않는 첫 자리. 자리가 없으면 안 띄움(닫히면 차례로 보임) */
+  placeGateBadge({ show, n }) {
+    const bd = this.gateBadge; if (!show) { if (!bd.hidden) bd.hidden = true; return; }
+    const t = badgeText(n); if (bd.textContent !== t) { bd.textContent = t; bd.setAttribute("aria-label", badgeLabel(n)); }
+    const wasHidden = bd.hidden; if (wasHidden) bd.hidden = false;
+    const r = bd.getBoundingClientRect(), w = r.width, h = r.height, rect = id => { const e = document.getElementById(id); return e && !e.hidden && e.getClientRects().length ? e.getBoundingClientRect() : null; };
+    const ch = rect("chips"), y = (ch ? ch.bottom : 8) + 8, L = ch ? ch.left : 8, R = innerWidth - 8;
+    const box = (x, yy) => ({ left: x, top: yy, right: x + w, bottom: yy + h });
+    const cands = [box(8, 8), box(L, y), box(R - w, y), box(8, y)];   // 넓은 화면: 알림 줄이 뜨던 왼쪽 위 · 휴대폰: 칩 줄과 겹치면 그 아래
+    const avoid = ["houseCard", "phone", "giftPick", "info", "letter", "ask", "cloudAsk", "chips", "minimap", "homeBtn", "menuBtn", "coach", "goalLine"].map(rect);
+    if (document.body.dataset.mode === "edit") avoid.push(rect("tools"), rect("ebar"), rect("sub"));
+    const spot = badgeSpot(cands, avoid, { left: 0, top: 0, right: innerWidth, bottom: innerHeight });
+    if (!spot) { bd.hidden = true; return; }
+    bd.style.left = `${Math.round(spot.left)}px`; bd.style.top = `${Math.round(spot.top)}px`;
   }
   toastMs(it) { return toastHtml(it.text, { keepTail: !it.q || it.full }).len > 40 ? 6500 : 4500; }
   toastShow(it, ms) {
@@ -1135,8 +1182,8 @@ export class Hud {
     if (u) this.onUnitFollow?.(u); else { this.onGoto?.(b); if (document.getElementById("houseCard").hidden) this.status(`📍 ${atLabel(w, at).replace(/ 가기$/, "")} 왔어요`, { kind: "info" }); }   // 카드가 없는 건물(시장·은행·장식…): 어느 건물로 왔는지 한 줄
     return true;
   }
-  toastEnd() { clearTimeout(this.msgT); this.toastCur = null; this.msg.hidden = true; if (this.toastQ.length) this.msgT = setTimeout(() => this.toastNext(), 220); }   // 잠깐 비웠다가 다음 것
-  toastNext() { const it = this.toastQ.shift(); if (it) this.toastShow(it, this.toastMs(it)); }
+  toastEnd() { clearTimeout(this.msgT); this.msgT = 0; this.toastCur = null; this.msg.hidden = true; if (this.toastQ.length) this.msgT = setTimeout(() => { this.msgT = 0; this.toastNext(); }, 220); }   // 잠깐 비웠다가 다음 것
+  toastNext() { if (this.toastCur || (this.gate && !this.gate.ready(performance.now()))) return; const it = this.toastQ.shift(); if (it) this.toastShow(it, this.toastMs(it)); }   // 알림 미루기: 읽는 판이 열려 있으면 기다림(gateTick이 닫힌 뒤 꺼냄)
   logNote(text, kind, to = null) {
     this.noteLog.unshift({ text, kind, at: Date.now(), to }); if (this.noteLog.length > 30) this.noteLog.length = 30;
     if (!this.phone.hidden && this.app === "log") this.drawLog();
