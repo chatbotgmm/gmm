@@ -1,7 +1,9 @@
 // 발자국: 눈 쌓인 땅(겨울)과 모래사장에 갈매미가 걸을 때마다 물갈퀴 발자국을 찍고 25초에 걸쳐 사라짐.
 // 판 하나짜리 InstancedMesh를 돌려 씀(그리기 호출 1번). 개수는 그래픽 설정(성능 우선 0 = 끔). 물·다리·포장도로·집 안에선 안 찍음.
+// 발소리: 걸음마다 onStep(u, 바닥 재질) — 재질은 audio/steps.js stepSurface(풀·모래·젖은 모래·흙·돌길·돌·나무·눈·물). 헤엄치면 물장구(0.8 m마다). 발자국 개수(그래픽 설정)와 상관없이 냄
 import * as THREE from "three";
 import { toWorldX, toWorldZ } from "../config.js";
+import { stepSurface } from "../audio/steps.js";
 
 const LIFE = 25, FADE = 5, CAP_MAX = 500;
 function printTex() {                                                            // 세 발가락 물갈퀴 발자국(흰색 + 투명 배경)
@@ -47,9 +49,10 @@ export class Footprints {
     for (const u of world.units) {                                                // 걸은 거리로 발 디딤(0.32 m × 몸 크기마다 번갈아)
       const cur = this.last.get(u); if (!cur) { this.last.set(u, { x: u.x, z: u.z, side: 1, acc: 0 }); continue; }
       const d = Math.hypot(u.x - cur.x, u.z - cur.z); cur.x = u.x; cur.z = u.z;       // 갈매미마다 기록 하나를 고쳐 씀(매 프레임 새로 만들지 않음)
-      if (u.insideBuildingId || u.swimming || u.sailing || u.state === "Held" || d > 1.5) continue;   // 옮겨진 것(순간 이동)은 빼고
+      if (u.insideBuildingId || u.sailing || u.state === "Held" || d > 1.5) continue;   // 옮겨진 것(순간 이동)은 빼고
       cur.acc += d;
-      if (cur.acc > 0.32 * (u.scale || 1)) { cur.acc = 0; cur.side = -cur.side; this.stamp(world, u, cur.side); if (u.running ? cur.side > 0 : true) this.onStep?.(u, this.surface(world, u.x, u.z)); }
+      if (u.swimming) { if (cur.acc > 0.8 * (u.scale || 1)) { cur.acc = 0; this.onStep?.(u, "water"); } continue; }   // 헤엄: 발자국 없이 물장구 소리만
+      if (cur.acc > 0.32 * (u.scale || 1)) { cur.acc = 0; cur.side = -cur.side; this.stamp(world, u, cur.side); if (this.onStep && (u.running ? cur.side > 0 : true)) this.onStep(u, stepSurface(world, u.x, u.z, u)); }
     }
     let n = 0, dead = 0;
     for (let i = 0; i < this.prints.length; i++) {

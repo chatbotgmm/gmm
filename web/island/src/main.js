@@ -69,6 +69,7 @@ import { ViewCam, readViewPref, saveViewPref, viewFov, viewHomeLen } from "./sys
 import { installKeys } from "./ui/keys.js";
 import { createEdition, simSteps } from "./systems/edition.js";
 import { Sfx } from "./audio/sfx.js";
+import { stepSurface } from "./audio/steps.js";
 import { SparkleView } from "./render/sparkles.js";
 import { DreamView } from "./render/dreamView.js";
 import { Dreams } from "./world/dreams.js";
@@ -132,7 +133,11 @@ const festaView = new FestaView(scene);                                         
 let seasonPick = null;                                                            // null = 실제 날짜
 const seasonNow = () => seasonPick || seasonOf(daylight.now());
 const seasonLook = new SeasonLook(toon), leaves = new FallingLeaves(scene), footprints = new Footprints(scene);   // 눈·모래 위 발자국
-footprints.onStep = (u, kind) => sfx.play("step", { pos: { x: toWorldX(u.x), z: toWorldZ(u.z) }, vol: kind === "snow" ? 0.35 : 0.22, rate: kind === "snow" ? 0.7 : kind === "sand" ? 0.85 : 1.05 });   // 발소리(가까운 갈매미만)
+// 발소리(audio/steps.js 규칙): 바닥 재질마다 다른 소리. 따라가는 갈매미는 늘 · 둘레 갈매미는 가까이 볼 때 화면 중심 가까운 것만(동시 2~3개 · 초당 3개). 방을 보는 동안 섬 발소리는 끔
+footprints.onStep = (u, surf) => {
+  if (roomView.isOpen) return; const fol = unitControl.follow === u, pos = { x: toWorldX(u.x), z: toWorldZ(u.z) };
+  sfx.step(surf, pos, { followed: fol, night: world.isNight === true });
+};
 weatherViews.onBolt = () => sfx.thunder(0.9);
 let moduleObjs = null, moduleViews = null;                                        // 나무 등 모듈 물체(계절 잎 색·거리 숨기기) · 그것을 꾸미기에 맞춰 만들고 빼는 것(views.js)
 function tintGround() {                                                           // 나무 잎·덤불을 지금 계절로(땅은 셰이더가 천천히 바꿈)
@@ -464,7 +469,7 @@ sfx.listener = { target: controls.target, camera };
 tools.onEdit = kind => { if (kind !== "nature") sfx.play(kind === "height" ? "dig" : "paint", { vol: 0.5 }); };   // 자연·지형은 월드 custom 이벤트가 소리를 냄
 tools.onUndoSound = () => sfx.play("undo", { vol: 0.6 });
 tools.seedAt = (x, z) => decor ? decor.seedAt(x, z) : true;                   // 🪓 치우기: 씨앗 소품이 보이는 칸만
-roomView.onSound = n => n === "no" ? sfx.no() : sfx.play(n, { vol: 0.6 });
+roomView.onSound = n => n === "no" ? sfx.no() : n === "step" ? sfx.step("room", null, { night: world.isNight === true }) : sfx.play(n, { vol: 0.6 });   // step: 방 안 갈매미 발소리(방 바닥)
 hud.sfx = sfx; hud.initSound?.();
 addEventListener("pointerdown", e => { if (e.target.closest?.("button")) sfx.play("click", { vol: 0.18 }); }, true);   // 버튼 누를 때 작은 소리
 const minimap = new Minimap({ getWorld: () => world, camera, controls });   // 넓은 지도: 미니맵(누르면 그곳으로)
@@ -519,7 +524,7 @@ function makeFuss(w) {
   f.near = () => ({ x: toGridX(controls.target.x), z: toGridZ(controls.target.z) });   // 화면 중심 가까이에서만 소동(FUSS_SEE칸) — 안 보이는 곳의 🆘는 하루 상한만 씀
   f.onStart = (u, kind, road) => hud.status(kind === "perch" ? `🆘 ${josa(u.name, "이", "가")} 바위 위에서 못 내려와요. 꾹 눌러 내려 주세요` : `🆘 ${josa(u.name, "이", "가")} ${road ? "길 한가운데서" : "낮에"} 꾸벅 졸아요. 꾹 눌러 옮겨 주세요`, { kind: "info", at: { u: u.unitId } });   // at: 알림을 누르면 그 갈매미를 따라가며 가까이(편의성 점검 5번)
   world.on("fussSolved", ({ u }) => { if (rewards) { hud.logNote(`💕 ${josa(u.name, "이", "가")} 고마워해요`, "good", { u: u.unitId }); return; } hud.status(`💕 ${josa(u.name, "이", "가")} 고마워해요`, { kind: "good" }); sfx.chime([659, 784, 1047], 0.1, 0.08); });   // 보상 띠(rewards)가 크게 보여 줌   // 알림 줄에 직접 연결(newsAlerts 표 밖)
-  f.onLand = (u, shook) => { const k = footprints.thud(world, u); if (k) sfx.play("step", { pos: at(u), vol: 0.6, rate: k === "snow" ? 0.5 : 0.6 }); juice.land(u, k, shook); return k; };   // 주스: 떨어져 닿는 순간 찌그러짐·먼지·쿵
+  f.onLand = (u, shook) => { const k = footprints.thud(world, u); sfx.step(stepSurface(world, u.x, u.z, u), at(u), { followed: true, vol: 1.5, rate: 0.75, pri: 2 }); juice.land(u, k, shook); return k; };   // 쿵: 내려놓은 바닥 재질의 발소리를 크고 낮게(플레이어가 한 일이라 늘 들림)   // 주스: 떨어져 닿는 순간 찌그러짐·먼지·쿵
   return f;
 }
 // 🎁 플레이어 보상 화면: 반짝이·선물·기념 가구·등급·부탁·소원·소동은 띠나 큰 카드로, 세금·숙박비는 금고 칩으로 날아가는 +N(ui/rewardFx.js · rewardView.js)

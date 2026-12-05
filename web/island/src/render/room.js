@@ -85,7 +85,8 @@ export class RoomView {
     const sun = this.sun = new THREE.DirectionalLight(0xfff0d8, 1.6); sun.position.set(4, 7, 6); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
     Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 0.5, far: 30 }); sun.shadow.bias = -0.0008; s.add(sun);
     this.root = new THREE.Group(); s.add(this.root); this.gulls = new Map(); this.chars = null;   // chars: 갈매미 모델(main이 넣어 줌)
-    this.life = new RoomLife(); this.tmpV = new THREE.Vector3(); this.seen = new Set();    // 방 안 갈매미 생활(roomLife.js: 걷기·들르기·수다) · 말풍선 계산 그릇(매 프레임 새로 안 만듦)
+    this.life = new RoomLife(); this.life.onStep = G => { if (this.isOpen && G.li === this.li) this.onSound?.("step"); };   // 보이는 층 갈매미가 걸을 때마다 방 바닥 발소리(roomLife.js walkStep)
+    this.tmpV = new THREE.Vector3(); this.seen = new Set();    // 방 안 갈매미 생활(roomLife.js: 걷기·들르기·수다) · 말풍선 계산 그릇(매 프레임 새로 안 만듦)
     this.toon = new Toon(s, { snow: false });                                   // 방 안 가구엔 눈이 안 쌓임
     this.touch = document.getElementById("roomTouch"); this.ui = document.getElementById("room");
     this.bubbleBox = document.createElement("div"); this.bubbleBox.className = "roomBubbles"; this.bubbleBox.hidden = true; document.body.appendChild(this.bubbleBox); this.bubbles = new Map();

@@ -3,11 +3,14 @@
 // 화면 중심에서 먼 곳의 소리는 작게, 30 m 넘게 멀면 안 냄. 같은 소리를 너무 자주 내지 않게(소리마다 최소 간격 · 배경 일 소리는 배속만큼 길게). 설정: 켜기/끄기 · 크기(이 브라우저에 저장).
 // 연결: 소리 하나(호출 하나)마다 목소리 gain → 버스(ui · sfx · amb) → master(크기) → 리미터 → 스피커. 날씨 배경음도 마지막 리미터를 거침(크기 100%에서도 0 dBFS를 넘지 않게).
 // 동시 소리 상한(폰 14 · PC 24)은 호출 단위로 셈: 넘치면 우선순위가 낮은 것(발소리 < 배경 < 손 < 보상)부터, 같으면 오래된 것부터 0.03초에 걸쳐 끔.
+// 발소리는 따로(step): 바닥 재질마다 다른 파일(assets/sfx/steps/, CC0), 규칙(크기·반경·동시 상한)은 audio/steps.js
+import { STEP_FILES, STEP_LOOK, STEP_RULE, stepGain, stepPick } from "./steps.js";
 const FILES = {
   chop: ["chop"], mine: ["metalPot1", "metalPot2"], hammer: ["metalPot3", "metalClick"], coins: ["handleCoins", "handleCoins2"],
   place: ["bookPlace1"], done: ["doorOpen_1"], doorIn: ["doorOpen_2"], doorOut: ["doorClose_2"], click: ["bookPlace3"], undo: ["bookFlip2"],
   phoneOpen: ["bookOpen"], phoneClose: ["bookClose"], paint: ["cloth1", "cloth2", "cloth3"], dig: ["dropLeather"], furniture: ["bookPlace2", "bookPlace3"],
-  bag: ["handleSmallLeather"], step: ["footstep00", "footstep01", "footstep02", "footstep03"], creak: ["creak1"],
+  bag: ["handleSmallLeather"], creak: ["creak1"],
+  ...Object.fromEntries(Object.entries(STEP_FILES).map(([k, v]) => ["step_" + k, v])),   // 발소리: step_grass · step_sand … (sfx.step이 냄)
 };
 // 폴더에 있지만 받지 않는 파일: metalLatch(부르는 곳 없음 — 단추 소리는 bookPlace3) · bookFlip1(예전 단추, 0.58초 늦음) · doorClose_1
 // 파일마다 이득: 원본 OGG에서 다시 만들 때 −6 dB로 줄여 둠(mp3가 0 dBFS를 넘어 해독할 때 잘리던 것) → 여기서 되돌림. 쇠 소리 셋은 −6 dB로도 mp3 꼭대기가
@@ -16,12 +19,12 @@ const FILE_DB = { metalPot2: -8, metalPot3: -8, metalLatch: -8 };
 const FILE_EQ = { metalPot1: 1.6, metalPot2: -1.6, metalPot3: -12.2, metalClick: 12.2, handleCoins: -6, handleCoins2: 6, cloth1: -3.2, cloth2: 0.6, cloth3: 2.6,
   footstep00: -0.4, footstep01: -2.1, footstep02: 3.9, footstep03: -1.4 };
 export const juFileGain = f => 10 ** ((-(FILE_DB[f] ?? -6) + (FILE_EQ[f] ?? 0)) / 20);
-// 소리마다 최소 간격(초). 발소리는 0.5초 · 불꽃 펑은 0.6초. 우선순위 1(배경 일)은 배속을 곱함 — 간격이 0.08초라 ⏩×3에서 줄어드는 몫은 작음(바쁜 섬 10분 두 번씩 잼: 찍기·캐기 분당 수가 ×1의 2.3~2.8배 → 1.9~2.7배)
-const GAP = { step: 0.5, chop: 0.08, mine: 0.08, hammer: 0.08, paint: 0.09, coins: 0.15, click: 0.04, fwPop: 0.6, no: 0.25,
+// 소리마다 최소 간격(초). 불꽃 펑은 0.6초(발소리는 sfx.step이 따로: 갈매미마다 걸음대로 + 둘레 갈매미 발소리끼리 0.1초 · 초당 3개). 우선순위 1(배경 일)은 배속을 곱함 — 간격이 0.08초라 ⏩×3에서 줄어드는 몫은 작음(바쁜 섬 10분 두 번씩 잼: 찍기·캐기 분당 수가 ×1의 2.3~2.8배 → 1.9~2.7배)
+const GAP = { chop: 0.08, mine: 0.08, hammer: 0.08, paint: 0.09, coins: 0.15, click: 0.04, fwPop: 0.6, no: 0.25,
   thud: 0.05, pop: 0.04, whoop: 0.06, plink: 0.025, twinkle: 0.08, bonk: 0.08, crumble: 0.15, whoosh: 0.08, tick: 0.03 };
-const JU_SFX_RANGE = { step: 5, fwPop: 60 }, JU_SFX_VOL = { step: 0.64 };   // 발소리: 화면 중심 5 m 안만(7 m · 0.35초는 멀어서 안 나는 발소리가 간격을 막던 버그를 고친 뒤 바쁜 섬 분당 62.7 → 84로 늘어서 줄임), 크기 .22 → .14 · 불꽃 펑은 부두가 멀어도 60 m까지
+const JU_SFX_RANGE = { fwPop: 60 }, JU_SFX_VOL = {};   // 불꽃 펑은 부두가 멀어도 60 m까지
 // 우선순위: 0 발소리·배경음 · 1 배경(갈매미 혼자 하는 일) · 2 손(단추·놓기·쿵) · 3 보상(종소리)
-const JU_SFX_PRI = { step: 0, chop: 1, mine: 1, hammer: 1, creak: 1, splash: 1, thunder: 0, fwPop: 1 };
+const JU_SFX_PRI = { chop: 1, mine: 1, hammer: 1, creak: 1, splash: 1, thunder: 0, fwPop: 1 };
 // 보상 종(우선순위 3 chime: 팡파르·소원·알림·완공 종 등)은 +3.5 dB — 배경 일 소리보다 크게 들리게(결정 D3)
 const JU_REWARD_GAIN = 1.5;
 /** 안전 클리퍼 곡선(입력 ±JU_CLIP_K를 ±1로 줄여 받음): |x| ≤ 0.75면 그대로, 넘으면 0.97로 부드럽게 다가감(tanh) */
@@ -32,7 +35,7 @@ export function juClipCurve(n = 4097, T = 0.75, C = 0.97) {
 }
 /** 크기 막대(0~1) → master 이득: 제곱(귀에 고르게 줄어듦). 기본 0.7에서 예전 크기(0.7)와 같게 0.7로 나눔 → 100%는 +3.1 dB(마지막 리미터가 받음) */
 export const juVolGain = v => (v * v) / 0.7;
-const JU_VOICE_CAP = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches ? 14 : 24;
+const JU_PHONE = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches, JU_VOICE_CAP = JU_PHONE ? 14 : 24, JU_STEP_CAP = JU_PHONE ? STEP_RULE.capPhone : STEP_RULE.cap;
 const SFX_KEY = "galmaemiman-sfx";
 
 /** 동시 소리 고르기(순수): voices = [{ end, pri, t0 }](끝난 것은 미리 뺌). 상한 안이면 -2(그냥 냄), 넘치면 끌 칸(새 소리보다 우선순위가 낮거나 같은 것 중
@@ -111,10 +114,10 @@ export class Sfx {
     const d = Math.hypot(pos.x - t.x, pos.z - t.z), zoom = Math.max(0.35, 1 - (cam.position.distanceTo(t) - 10) / 90);   // 멀리서 보면 전체를 조금 작게
     return d > range ? 0 : Math.max(0, 1 - d / range) * zoom;
   }
+  alive() { if (!this.ctx || !this.on) return false; const st = this.ctx.state; return st === "running" || (st === "suspended" && performance.now() - this.bornAt < 500); }   // 소리를 낼 수 있는 상태(켜짐 · 막 만든 컨텍스트는 잠깐 suspended — 첫 손길의 소리도 내게)
   /** 낼 수 있나 + 최소 간격(낼 때만 시각을 적음 — 멀어서 안 나는 소리는 부르기 전에 걸러서 가까운 소리를 막지 않게). pri 1(배경 일)은 간격 × 배속 */
   ok(name, pri = 2) {
-    if (!this.ctx || !this.on) return false;
-    const st = this.ctx.state; if (st !== "running" && !(st === "suspended" && performance.now() - this.bornAt < 500)) return false;   // 막 만든 컨텍스트는 잠깐 suspended — 첫 손길의 소리도 내게
+    if (!this.alive()) return false;
     const now = this.ctx.currentTime, g = (GAP[name] ?? 0.05) * (pri === 1 ? Math.max(1, +this.speedOf?.() || 1) : 1);
     if (now - (this.last.get(name) ?? -9) < g) return false; this.last.set(name, now); return true;
   }
@@ -142,9 +145,35 @@ export class Sfx {
     const t0 = performance.now(); wait.then(b2 => { if (b2 && performance.now() - t0 < 250) this.playFile(b2, file, P, this.ctx.currentTime + Math.max(0, delay), k, r, bus); });
   }
   playFile(b, file, P, t, k, r, bus) {
-    const out = this.voice(P, t, b.duration / r, bus || "sfx"); if (!out) return;
+    const out = this.voice(P, t, b.duration / r, bus || "sfx"); if (!out) return null;
     const src = this.ctx.createBufferSource(), g = this.ctx.createGain(); src.buffer = b; src.playbackRate.value = r;
-    g.gain.value = k * juFileGain(file); src.connect(g).connect(out); src.start(t);
+    g.gain.value = k * juFileGain(file); src.connect(g).connect(out); src.start(t); return out;
+  }
+  /** 발소리 하나(규칙: audio/steps.js). surf: 바닥 재질, pos: 월드 m(null = 바로 앞 — 방 안), followed: 따라가는 갈매미(멀리 봐도 들리고 간격·초당 상한을 받지 않음),
+   *  vol·rate: 더 곱함(쿵 착지), pri: 동시 소리 우선순위(기본 0 = 가장 낮음), night: 조금 작게. 돌려줌: 냈으면 true. 거른 까닭은 stepStat에 셈 */
+  step(surf, pos = null, { followed = false, vol = 1, rate = 1, pri = 0, night = false } = {}) {
+    const S = this.stepStat ??= { calls: 0, quiet: 0, gap: 0, rate: 0, cap: 0, voice: 0, played: 0 }; S.calls++;
+    if (!this.alive()) return false;
+    const L = this.listener, t = L?.target, R = STEP_RULE, look = STEP_LOOK[surf] || STEP_LOOK.grass;
+    const len = pos && L ? L.camera.position.distanceTo(t) : R.near, d = pos && t ? Math.hypot(pos.x - t.x, pos.z - t.z) : 0;
+    const g = stepGain({ d, len, followed: followed || !pos, night }) * vol * look.vol * (0.9 + Math.random() * 0.2); if (!g) { S.quiet++; return false; }
+    const now = this.ctx.currentTime;
+    if (!followed) {                                                                // 둘레 갈매미·방 안 갈매미: 발소리끼리 0.1초 · 초당 3개까지(20마리가 걸어도 다다닥 하지 않게. 방 안 6마리가 초당 5.2개 · 1초에 14개 나던 것)
+      if (now - (this.stepAt ?? -9) < R.gap) { S.gap++; return false; }
+      this.stepTok = Math.min(R.rate, (this.stepTok ?? R.rate) + (now - (this.stepTokAt ?? now)) * R.rate); this.stepTokAt = now;
+      if (this.stepTok < 1) { S.rate++; return false; }
+    }
+    const live = this.steps = (this.steps || []).filter(v => v.end > now), k = stepPick(live, JU_STEP_CAP, g);   // 동시 발소리 2~3개: 꽉 차면 가장 작은(먼) 것을 끄고 큰(가까운) 것을 냄
+    if (k === -1) { S.cap++; return false; }
+    const names = FILES["step_" + surf] || FILES.step_grass, last = (this.stepFile ??= {})[surf];
+    let i = Math.floor(Math.random() * names.length); if (names.length > 1 && i === last) i = (i + 1) % names.length;   // 같은 파일을 두 번 잇지 않게
+    const file = names[i], b = this.buf.get(file); if (!b) { S.nobuf = (S.nobuf || 0) + 1; return false; }   // 아직 해독 전(첫 손길 직후) — 이번 한 발만 빠짐
+    const r = rate * look.rate * (0.94 + Math.random() * 0.12);                      // 높낮이 ±6%
+    const out = this.playFile(b, file, pri, now, g * R.base, r, "sfx"); if (!out) { S.voice++; return false; }
+    if (k >= 0) { const o = live[k].out.gain; o.cancelScheduledValues(now); o.setValueAtTime(o.value, now); o.linearRampToValueAtTime(0, now + 0.03); live.splice(k, 1); }
+    live.push({ g, t0: now, end: now + b.duration / r, out }); this.stepFile[surf] = i; if (!followed) { this.stepAt = now; this.stepTok -= 1; }
+    S.played++; this.stepLog?.push({ surf, file, g, k: g * R.base, followed, d: +d.toFixed(2), len: +len.toFixed(1) });
+    return true;
   }
   /** 공용 「안 돼요」: 작은 bonk(ui 버스) — 못 짓는 자리·못 놓는 가구·업그레이드·당번 실패. 효과 설정과 상관없이 남(소리 끔·크기만 따름) */
   no() { this.play("no", { vol: 0.5, bus: "ui", rateVar: 0.03, volVar: 0 }); }

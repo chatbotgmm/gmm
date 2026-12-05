@@ -13,6 +13,7 @@ import { ARR_FRONT, arrKind, arrFrontCells, arrSide } from "../world/arrange.js"
 
 export const RLIFE = {
   OUT_ANIM: 2.2 * 1.6,      // 섬에서 쓰는 걷기 동작 배속(characters.js WALK_SCALE × World.js SPEED_BOOST): 이 배속으로 u.walkSpeed만큼 걸으면 발이 안 미끄러짐
+  STEP: 0.3,                // 방 안 발소리 간격(칸): 섬 발자국(0.32 m × 몸 크기)과 비슷하게
   SPEED_K: 1.1,             // 방 안 걷기 = 섬 걷기(u.walkSpeed) × 이만큼(기본 갈매미 0.65칸/초). 0.78(0.46칸/초)로는 작은 집 현관에서 의자까지(5칸) 11초라
                             // 방문 대부분(가운데 9.5~10.5초)을 걷다 끝났음
   SPEED_MIN: 0.4, SPEED_MAX: 0.95,   // 칸/초. 미니(섬 0.18칸/초)는 받쳐 줌(대신 발이 조금 미끄러짐), 자이언트는 방이 좁아 위를 막음
@@ -386,6 +387,7 @@ export class RoomLife {
     const d = wrapPi(yawTo(ux, uz) - G.yaw); this.turn(G, yawTo(ux, uz), dt);
     const v = this.speed(G) * (G.leaving ? 1.15 : 1), k = Math.abs(d) > 1.2 ? 0 : Math.abs(d) > 0.5 ? 0.4 : 1, s = Math.min(dist, v * k * dt);   // 많이 돌아야 하면 먼저 돌고(뒷걸음 없게) 걸음
     G.x += ux * s; G.z += uz * s; this.anim(G, "Walk", G.walkAnim);
+    if ((G.stepAcc = (G.stepAcc || 0) + s) > RLIFE.STEP) { G.stepAcc = 0; this.onStep?.(G); }   // 발소리(room.js → 방 바닥 소리): 걸은 거리마다
   }
   /** 걷는 쪽(ux, uz)으로 SPACE 안에 있는 다른 갈매미(좌판에 앉은 갈매미는 가구 위라 빼고) 또는 null */
   blocker(G, ux, uz) {
