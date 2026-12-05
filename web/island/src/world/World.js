@@ -794,12 +794,11 @@ export class World {
     if (u.loanRefused) return; u.loanRefused = true; const bk = this.bank; bk.need = Math.max(bk.need || 0, deal.loan + BK.LOAN_RESERVE);
     emote(u, "은행에 돈이 없대…", 2.5); this.emit("loanRefused", { u, loan: deal.loan }); if (bk.vault < BK.VAULT_LOW) this.vaultShort("loan", u);
   }
-  /** 마을 날이 바뀔 때 한 번(난수 안 씀): 대출 상환을 먼저 받고, 남은 돈으로 세금 */
+  /** 마을 날이 바뀔 때 한 번(난수 안 씀): 대출 상환을 먼저 받고(이자는 collectDues가 다 갚은 날에만), 남은 돈으로 세금 */
   stepBank() {
     const bk = this.bank, d = newsDay(this.time); if (d === bk.day) return;
     const prev = bk.day; bk.day = d; if (!this.economy) return;
     const mon = this.monOn() ? bk.mon : null;
-    if (mon) for (const u of this.units) if (u.loan && u.loan.left > 0) u.loan.left = Math.ceil(u.loan.left * (1 + mon.rate / 100 + 0.01));   // 대출 이자(금리 + 1%p, 갚을 때 금고로)
     for (const b of this.buildings.values()) if (b.order && this.isDone(b)) this.settleOrder(b);   // 다 지었는데 마지막 품삯 전에 일이 끊긴 주문 공사: 남은 돈 돌려줌
     const { total, n } = this.collectDues(true);
     this.emit("tax", { total, n });
@@ -812,9 +811,10 @@ export class World {
     for (const u of this.units) {
       const out = talk && !u.insideBuildingId; let said = false;
       if (u.loan) {
-        const k = BK.repayOf(u.loan, u.coins);
-        if (k) { u.coins -= k; u.loan.left -= k; bk.repaid += k; repaid += k; this.deposit(k, "returned", "repay"); }
-        if (u.loan.left <= 0) { u.loan = null; if (talk) emote(u, "🏠 집값 다 갚았다!", 2.4); said = true; this.emit("loanPaid", { u }); }
+        u.loan = BK.loanDay(u.loan, this.monOn() ? this.bank.mon.rate : null);    // 이자(밀린 몫이 없을 때만, 처음 빚의 LOAN_CAP배까지) + 오늘 몫을 밀린 몫에(bank.js)
+        const k = u.loan ? BK.repayOf(u.loan, u.coins, u.saved, this.repayKeep(u)) : 0;   // 주머니(REPAY_KEEP · 옷값은 남김, repayKeep) → 모자라면 예금에서
+        if (k) { this.takeRepay(u, k); repaid += k; }
+        if (!u.loan) { if (talk) emote(u, "🏠 집값 다 갚았다!", 2.4); said = true; this.emit("loanPaid", { u }); }
         else if (!k && out) { emote(u, "집값은 다음에 갚을게…", 2); said = true; }
       }
       const t = BK.taxOf(u.coins); if (!t) continue;
@@ -822,6 +822,28 @@ export class World {
       if (out && !said) emote(u, `🏦 -${t}`, 1.6);
     }
     return { total, n, repaid };
+  }
+
+  /** 대출을 갚고도 주머니에 남길 돈: REPAY_KEEP과 밥값 두 번어치 중 큰 것, 추웠던 적이 있어 다음 옷을 사야 하는 갈매미는 옷값 + 밥값 두 번어치(unitBrain이 옷을 사러 가는 문턱).
+   *  낮 동안 갚기가 REPAY_KEEP 위를 5초마다 다 가져가 빚진 갈매미가 겨우내 목도리·외투를 못 사던 것을 막음(밥과 같이 옷도 빚보다 먼저) */
+  repayKeep(u) {
+    const cw = (u.feltCold || 0) >= 1 && this.shopB() ? CLO.nextClothes(u) : null, meals = 2 * this.foodPrice();   // 밥값 두 번어치: 물가 P가 2까지 오르면 음식 값이 10까지 → REPAY_KEEP 10이 한 끼뿐이라 늘 둘 중 큰 쪽
+    return Math.max(BK.REPAY_KEEP, meals, cw ? CLOTHES[cw].price + meals : 0);
+  }
+  /** 대출 k 갚기(repayOf가 정한 돈): 주머니(repayKeep 위) → 모자라면 예금에서 → 금고(장부 repay) */
+  takeRepay(u, k) {
+    const c = Math.min(k, Math.max(0, (u.coins || 0) - this.repayKeep(u))); u.coins -= c; if (k > c) u.saved = Math.max(0, (u.saved || 0) - (k - c));
+    u.loan = BK.loanPay(u.loan, k); this.bank.repaid += k; this.deposit(k, "returned", "repay");
+  }
+  /** 낮 동안 갚기(5초마다, 난수 안 씀): 밀린 몫이 있는 갈매미가 주머니에 repayKeep보다 많이 가지면 그만큼 바로 갚음(예금은 안 건드림).
+   *  번 돈을 날이 바뀌기 전에 다 써 버려 늘 0~10닢으로 날을 넘기던 일을 막음. 다 갚으면 날이 바뀔 때처럼 말풍선 · loanPaid */
+  payDueLoans() {
+    if (!this.economy) return;
+    for (const u of this.units) {
+      const l = u.loan, keep = l && l.due > 0 ? this.repayKeep(u) : 0; if (!l || !(l.due > 0) || (u.coins || 0) <= keep) continue;
+      const k = BK.repayOf(l, u.coins, 0, keep); if (!k) continue; this.takeRepay(u, k);
+      if (!u.loan) { if (!u.insideBuildingId) emote(u, "🏠 집값 다 갚았다!", 2.4); this.emit("loanPaid", { u }); }
+    }
   }
 
   // ---- 중앙은행(monetary.js): 물가 P · 🖨 하루 발행(가공품 매입 한도) · 🏦 금리(예금·대출) · 🎁 축하 나눠주기 · 🤖 자동
@@ -956,7 +978,7 @@ export class World {
     if (!deal.ok) { if (deal.reason === "vault") this.refuseLoan(u, deal); return false; }
     if (u.saved > 0) { u.coins = (u.coins || 0) + u.saved; u.saved = 0; }             // 집 살 때는 예금을 다 꺼내 씀(중앙은행)
     this.pay(u, deal.down, "house");                                                    // 빌려준 돈은 곧바로 집값으로 돌아오므로 금고에는 계약금만큼 늘어남
-    if (deal.loan) { u.loan = { left: deal.loan, per: BK.perOf(deal.loan) }; this.bank.lent += deal.loan; this.led("lent", deal.loan); }
+    if (deal.loan) { u.loan = { left: deal.loan, per: BK.perOf(deal.loan), orig: deal.loan, due: 0 }; this.bank.lent += deal.loan; this.led("lent", deal.loan); }
     u.loanRefused = false; b.owner = u.unitId; u.home = b.id;
     for (const [id, n] of Object.entries(u.stash || {})) { const fid = stashFurniture(id); if (!fid || !(n > 0)) continue; const it = F.room(b); it.stash[fid] = (it.stash[fid] || 0) + n; delete u.stash[id]; }   // 들고 다니던 낚시 가구는 새 집 창고로
     this.emit("market", { u, kind: "house", b, down: deal.down, loan: deal.loan }); return true;
@@ -1761,13 +1783,11 @@ export class World {
     if (wages) this.checkLow();
     return { built: [...out.values()].filter(r => r.done || r.to > r.from), stop, wages };
   }
-  /** 다녀온 사이 세금·집값 갚기(마을 awayDuesDays일치, collectDues와 같은 규칙 · 대출 이자도 그날마다)와 숙박비(밤을 넘겼으면 집 없는 갈매미가
+  /** 다녀온 사이 세금·집값 갚기(마을 awayDuesDays일치, collectDues와 같은 규칙 · 대출 이자도 그날 몫을 다 갚은 날만)와 숙박비(밤을 넘겼으면 집 없는 갈매미가
    *  주인 없는 빈 집에서 하룻밤 — lodge와 같은 값). 갈매미 돈에서 금고로 옮길 뿐(새 돈 없음). 돌려주는 값: { tax, repay, lodging } */
   awayDues(hours, ms, now) {
     const r = { tax: 0, repay: 0, lodging: 0 }; if (!this.economy) return r;
-    const mon = this.monOn() ? this.bank.mon : null;
     for (let d = awayDuesDays(hours); d > 0; d--) {
-      if (mon) for (const u of this.units) if (u.loan && u.loan.left > 0) u.loan.left = Math.ceil(u.loan.left * (1 + mon.rate / 100 + 0.01));
       const g = this.collectDues(false); r.tax += g.total; r.repay += g.repaid;
     }
     const at = d => BK.stayKey(d, d.getHours() < 6 || d.getHours() >= 18), key = at(now);
@@ -2638,7 +2658,7 @@ export class World {
     this.stepWeather(dt); this.stepSnow(dt); this.stepSky(dt); this.stepSparkles(dt); this.stepStory(dt); this.stepMeet(dt);
     const grow = this.fx.grow;                                                   // 계절·비에 따라 밭이 빨리/늦게 자람 × 촉촉함(마른 밭은 1/4 빠르기까지 느려짐, farming.js)
     for (const p of this.plots) { FM.stepMoisture(p, dt, this.season, this.weather.kind); if (p.stage === "growing" && (p.t -= dt * grow * FM.waterFactor(p.moisture)) <= 0) { p.stage = "ripe"; this.emit("plot", p); } }
-    if ((this.priceClock += dt) >= 5) { this.priceClock = 0; this.updatePrices(); this.tallyJobless(5); }
+    if ((this.priceClock += dt) >= 5) { this.priceClock = 0; this.updatePrices(); this.tallyJobless(5); this.payDueLoans(); }
     if ((this.histClock += dt) >= 20) { this.histClock = 0; this.priceHist.push({ t: Math.round(this.time), ...this.prices }); if (this.priceHist.length > 48) this.priceHist.shift(); }
     this.stepWishes(dt); this.stepFestival(dt); this.stepBank(); this.stepLodging();
     this.stepBoats(dt); this.stepGuests(dt);
@@ -2919,15 +2939,17 @@ export class World {
     if (gulls) w.spawnSaved(saved || []);                                           // 새 저장: id·이름·모습을 저장한 그대로
     else w.spawnLegacy(saved ? saved.map(u => u.name) : undefined);                 // 예전 저장(이름 = 모습): 옛 차례 그대로(units 없음은 9마리 모두) → 아래 migrateGulls가 id로 옮김
     const byIdx = (s, k) => gulls ? w.units[k] : w.units.find(o => o.name === s.name);
+    let loanCut = 0;
     (saved || []).forEach((s, k) => { const u = byIdx(s, k); if (!u) return; u.coins = s.coins || 0; u.saved = Math.max(0, Math.floor(+s.saved || 0)); if (s.inv) u.inv = { ...E.newBag(), ...s.inv }; u.home = s.home || null; if (s.raw) u.raw = { ...u.raw, ...s.raw }; if (s.goods) u.goods = { ...u.goods, ...s.goods }; if (gulls) friendsFromIds(u, s.friends, w.units); else friendsFromNames(u, s.friends, w.units);
       u.bond = Math.max(0, Math.min(BOND_MAX, +s.bond || 0)); u.bondGifts = Math.max(0, Math.min(BOND_STAGES.length - 1, s.bondGifts | 0)); u.lodgeNight = typeof s.lodgeNight === "string" ? s.lodgeNight : null; u.petDay = typeof s.petDay === "string" ? s.petDay : s.petDay | 0; u.petN = Math.max(0, s.petN | 0); u.petAt = Number.isFinite(+s.petAt) ? Math.max(0, +s.petAt) : 0; u.careAt = +s.careAt > 0 ? +s.careAt : null; u.fadeN = Math.max(0, s.fadeN | 0); u.taste = tasteFromSave(s.taste); u.cheer = Math.max(0, Math.min(FESTIVAL_CHEER_SECS, +s.cheer || 0)); u.stash = stashFromSave(s.stash);
-      u.loan = BK.loanFromSave(s.loan); u.wageOwed = Math.max(0, Math.floor(+s.wageOwed || 0)); u.loanRefused = !!s.loanRefused;   // 대출·밀린 품삯(예전 저장엔 없음 → 없음)                       // 정·답례·쓰다듬기(예전 저장엔 없음 → 0)   // 친구 사이는 이름으로(예전 저장엔 없음 → 처음부터)
+      u.loan = BK.loanFromSave(s.loan); if (u.loan) loanCut += Math.max(0, Math.floor(+s.loan.left || 0) - u.loan.left); u.wageOwed = Math.max(0, Math.floor(+s.wageOwed || 0)); u.loanRefused = !!s.loanRefused;   // 대출·밀린 품삯(예전 저장엔 없음 → 없음)                       // 정·답례·쓰다듬기(예전 저장엔 없음 → 0)   // 친구 사이는 이름으로(예전 저장엔 없음 → 처음부터)
       u.bodyT = Number.isFinite(+s.bodyT) && s.bodyT != null ? Math.max(35, Math.min(43, +s.bodyT)) : CLIM.BODY_NORMAL; u.feltCold = Math.max(0, s.feltCold | 0);   // 체온·추웠던 횟수(예전 저장엔 없음 → 40.0 · 0)
       u.clothes = CLO.clothesFromSave(s.clothes); u.wear = CLO.wearFromSave(s.wear, u.clothes);   // 가진 옷·입은 옷(예전 저장엔 없음 → 빈 옷장)
       u.sick = HL.sickFromSave(s.sick); u.immune = Math.max(0, Math.min(HL.IMMUNE_SECS, +s.immune || 0)); u.wet = Math.max(0, Math.min(1, +s.wet || 0)); });   // 병·면역(예전 저장엔 없음 → 건강)
     w.evoPending = w.evoPending.filter(id => w.units.some(u => u.unitId === id && !u.evo));   // 저장해 둔 오늘 차례(없는 갈매미·이미 변신한 갈매미는 뺌)
     if (!gulls) w.migrateGulls(saved);                                              // 이름 = 모습이던 예전 저장 → id·모습·성향·새 이름(evolve.js)
     w.bank = BK.bankFromSave(j.bank, w.time);                                     // 갈매미를 다시 만든 뒤에(상인 창업 자금이 두 번 세지지 않게). 금고가 없는 예전 저장은 100 + 돌아온 돈
+    w.bank.forgiven += loanCut;                                                   // 옛 저장의 불어난 빚을 줄인 몫(bank.js loanFromSave, 위 갈매미 읽기에서 셈)
     w.bank.owed = w.units.reduce((s, u) => s + (u.wageOwed || 0), 0);
     for (const b of w.buildings.values()) if (b.doctor && !w.units.some(u => u.unitId === b.doctor)) b.doctor = null;   // 마을에 없는 당번 의사는 비움
     NL.loveFromSave(w.units, j.nightLight);                                       // 🌙 불빛 배움(예전 저장엔 없음 → 0)

@@ -21,6 +21,11 @@
 //    첫날 첫 접속은 게임(main.js 갓 만든 섬)처럼 greetDay를 오늘로 두어 다음 날부터. 시뮬엔 기기 시계가 없어 isNight·hour가 비어 있음 → 늘 낮 쪽(모임이 가장 큰 쪽)으로 잼(FAME_NIGHT=1이면 접속 시각의 밤낮으로)
 //  · 동전 찍기(World.print 100): 금고가 바닥(vaultState "empty")일 때만. 가볍게는 접속을 열 때와 접속 한가운데 두 번만 봄, 열심히는 20초 습관마다 봄
 //    (하루 찍기 한도 · 중앙은행이 꺼진 섬은 World.print가 0을 돌려줌). 셈: stat.greet 인사 수 · stat.meet 모인 갈매미 수 합 · stat.printed 찍은 동전 합
+//  · 경제 칸(R0, 설계 scratchpad revamp/sim/famesim2.mjs에서 옮김 — 켜지 않으면 출력은 예전과 같음):
+//    FAMESIM_ECON=1 → 날마다 줄에 경제 숫자(econOf: 금고 · 물가 P · 목표 물가 P* · 만든 물건 3일 평균 Ybar · 주머니 합 · 예금 합 · 밀린 품삯 · 대출 수 · 대출 잔액 합 ·
+//      가장 큰 빚 · 그날 빌려준 돈 · 갚은 돈 · 붙은 이자(= 잔액 변화 − 빌려줌 + 갚음 + 없애 줌) · 새 대출·다 갚은 대출 누계 · 빚진 갈매미 주머니 · 선물 주머니 · 도장 · 찍은 돈 누계 · 품삯 누계 · 다 지은 건물)
+//      + 끝에 경제 표(날마다 씨앗 가운데 값)
+//    RATE=n → 접속마다 금리를 n%로 고정(World.setRate) · WORKX=x → 모든 건물 공사량(work) × x · FAMESIM_JSON=경로 → 모든 씨앗의 결과(날마다 줄)를 JSON으로
 import { World } from "../src/world/World.js";
 import { seededRandom } from "../src/util.js";
 import * as BT from "../src/world/boats.js";
@@ -31,12 +36,27 @@ import { pickGoal } from "../src/ui/goalLine.js";
 import { festivalKey, festivalOf } from "../src/world/festival.js";
 import { seasonOf } from "../src/world/season.js";
 import { BUILDINGS } from "../src/data/catalog.js";
-import { PET_COOL_MS, bondStage, giftables, giftTier } from "../src/world/bond.js";
+import { PET_COOL_MS, bondStage, giftables, giftTier, pocketCount } from "../src/world/bond.js";
 import { sunPosition } from "../src/world/sun.js";
 
 const NIGHT = !!process.env.FAME_NIGHT;
 /** FAME_NIGHT: 시뮬 시계(ms) → 밤인가·몇 시인가(main.js tickClock: 해 높이 2°→−6° 중간 넘으면 밤) */
 const clockNight = (w, ms) => { const t = new Date(ms); w.isNight = (2 - sunPosition(t).elev) / 8 > 0.5; w.hour = t.getHours() + t.getMinutes() / 60; };
+
+if (process.env.WORKX) for (const d of Object.values(BUILDINGS)) if (d.work) d.work = Math.round(d.work * +process.env.WORKX);
+const ECON = !!process.env.FAMESIM_ECON;
+/** 경제 숫자 한 줄(FAMESIM_ECON). prev = 어제 누계 { lent, repaid, forgiven, loanLeft } → 그날 몫 */
+function econOf(w, prev, stat = {}) {
+  const bk = w.bank, mon = bk?.mon, us = w.units, debt = us.filter(u => u.loan && u.loan.left > 0), loanLeft = debt.reduce((a, u) => a + u.loan.left, 0);
+  const cum = { lent: bk?.lent || 0, repaid: bk?.repaid || 0, forgiven: bk?.forgiven || 0, loanLeft };
+  const d = k => cum[k] - (prev?.[k] || 0), Yd = mon?.Yd || [];
+  const e = { vault: Math.round(bk?.vault ?? 0), P: mon ? +mon.P.toFixed(3) : 1, Pstar: mon ? +(+mon.Pstar).toFixed(3) : 1, Ybar: Yd.length ? Math.round(Yd.reduce((a, x) => a + x, 0) / Yd.length) : 0,
+    rate: mon?.rate ?? null, coins: Math.round(us.reduce((a, u) => a + (u.coins || 0), 0)), saved: Math.round(us.reduce((a, u) => a + (u.saved || 0), 0)), owed: Math.round(bk?.owed || 0),
+    loans: debt.length, loanLeft: Math.round(loanLeft), maxLoan: Math.max(0, ...debt.map(u => u.loan.left)), lentDay: d("lent"), repaidDay: d("repaid"),
+    interestDay: Math.round(d("loanLeft") - d("lent") + d("repaid") + d("forgiven")), loanCoins: debt.map(u => Math.round(u.coins || 0)).join("/"),
+    loansNew: stat.loansNew || 0, loansPaid: stat.loansPaid || 0, pocket: pocketCount(w), stamps: w.stamps | 0, printedTot: Math.round(bk?.printed || 0), wagesTot: Math.round(bk?.wages || 0), done: [...w.buildings.values()].filter(b => w.isDone(b)).length };
+  return { e, cum };
+}
 
 export const PROFILES = {
   // 가볍게: 하루 한 번 저녁 7시에 15분 · 손님 바람·소원은 1분쯤 뒤에, 열에 일곱만 · 반짝이는 반쯤 · 쓰다듬기 한 번(접속마다 3마리) · 선물 하나 · 이틀에 새 건물 하나
@@ -87,6 +107,7 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
   let day = 0, sessT = 0, totalOpen = 0, plazaN = 0, decoN = 0, festDone = {}, clockMs = dateOf(START).getTime() - 12 * 3600e3; const kindFail = new Set();
   const hook = ww => {
     ww.realNow = () => clockMs;                                                   // 쓰다듬기 쉬는 시간(실제 90초)은 시뮬 시계로: 기기 시계면 하루 접속이 몇 초에 끝나 첫 번째 말고는 늘 「쉬는 중」
+    if (ECON) { ww.on("loanPaid", () => { stat.loansPaid = (stat.loansPaid || 0) + 1; }); ww.on("market", e => { if (e.kind === "house" && e.loan > 0) stat.loansNew = (stat.loansNew || 0) + 1; }); }
     ww.on("guestArrive", e => { stat.arrive += e.n; }); ww.on("guestLeave", e => { stat.leave++; stat.guestRep += e.rep; }); ww.on("guestSettle", () => { stat.settle++; });
     ww.on("starUp", e => { if (!at[e.stars]) at[e.stars] = day === 0 ? `d1 ${(sessT / 60).toFixed(1)}분` : `d${day + 1}`; });
     ww.on("bondStage", e => { if (e.stage >= 2) bond.h2 ??= day + 1; if (e.stage >= 3) bond.h3 ??= day + 1; });   // 처음 닿은 날만(답례가 나가는 때)
@@ -124,7 +145,7 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
       if (g && prng() < P.blind) giveOne(fav, g); return;
     }
   };
-  let petList = [];
+  let petList = [], econPrev = null;
   hook(w);
   for (day = 0; day < days; day++) {
     const key = BT.shiftKey(START, day), date = dateOf(key);
@@ -139,6 +160,7 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
         else w.stepBoats(0);
       } else { w.boatClock = { key, hour }; w.festKey = festivalKey(date); w.setSeason?.(seasonOf(date)); w.setDay?.(key); w.boatHold = true; w.summon(); w.greetDay = key; }
       if (NIGHT) clockNight(w, date.getTime() + (hour - 12) * 3600e3);              // 첫 인사가 이 접속 시각의 밤낮을 보게(밤이면 아침 모임 없이 한 마리 인사)
+      if (process.env.RATE) w.setRate?.(+process.env.RATE);
       const gr = w.greetToday?.(key); if (gr) { stat.greet++; stat.meet += gr.meet?.length || 1; }   // 오늘의 첫 인사(모임이면 모인 수, 예전 코드면 1)
       mint();
       let goal = null, goalT = 0, didKind = false, didHouse = 0, festWait = 0, gave = false; BUDGET = P.builds; fill(w); kindFail.clear(); petList = petPick();
@@ -202,6 +224,7 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
     const info = nextStarInfo(w);
     rows.push({ day: day + 1, stars: w.fame.stars, rep: w.fame.rep, gulls: w.units.length, guests: w.guests.length, forms: new Set([...w.formsSeen, ...Object.keys(w.fame.forms || {})]).size,
       chapter: w.story?.chapter ?? 0, vault: Math.round(w.bank?.vault ?? 0), sites: [...w.buildings.values()].filter(b => !w.isDone(b)).length, houses: [...w.buildings.values()].filter(b => b.defId === "house").length, kinds: info ? info.rows.map(r => `${r.kind}${r.done ? "✓" : `${r.have}/${r.need}`}`).join(" ") : "끝" });
+    if (ECON) { const { e, cum } = econOf(w, econPrev, stat); econPrev = cum; Object.assign(rows[rows.length - 1], e); }
     if (log) log(profileName, seed, rows[rows.length - 1]);
   }
   const top = Math.max(0, ...w.units.map(u => u.bond || 0)), h3n = w.units.filter(u => bondStage(u.bond) >= 3).length;
@@ -231,6 +254,17 @@ export function bondTable(out, days) {
     lines.push(`| ${name} | ${["h2", "h3", "s1", "s2", "lamp"].map(cell).join(" | ")} | ${g} | ${rs.map(r => r.bond.top).join(" ")} | ${rs.map(r => r.bond.h3n).join(" ")} |`); }
   return lines.join("\n");
 }
+/** 경제 표(마크다운, FAMESIM_ECON): 플레이어마다 고른 날의 씨앗 가운데 값. 물가는 지수(× 100). 갚음·이자·빌려줌은 그날 몫, 찍은 돈은 누계 */
+export const ECON_COLS = [["vault", "금고"], ["P", "물가"], ["Pstar", "목표 물가"], ["Ybar", "만든 물건"], ["coins", "주머니 합"], ["saved", "예금 합"], ["owed", "밀린 품삯"], ["loans", "대출 수"],
+  ["loanLeft", "대출 잔액"], ["maxLoan", "가장 큰 빚"], ["lentDay", "빌려줌"], ["repaidDay", "갚음"], ["interestDay", "붙은 이자"], ["loansNew", "새 대출 누계"], ["loansPaid", "다 갚은 대출 누계"], ["printedTot", "찍은 돈 누계"], ["done", "다 지은 건물"]];
+export function econTable(out, days, at = [1, 5, 10, 15, 20, 25, 30]) {
+  const lines = [];
+  for (const name of [...new Set(out.map(r => r.profile))]) { const rs = out.filter(r => r.profile === name);
+    lines.push(`\n${name} (씨앗 ${rs.length}개 가운데 값)`, `| 날 | ${ECON_COLS.map(c => c[1]).join(" | ")} |`, `|---|${ECON_COLS.map(() => "---").join("|")}|`);
+    for (const d of at.filter(d => d <= days)) { const row = c => { const v = median(rs.map(r => r.rows[d - 1]?.[c]).filter(Number.isFinite)); return !Number.isFinite(v) ? "-" : c === "P" || c === "Pstar" ? Math.round(v * 100) : Math.round(v); };
+      lines.push(`| ${d} | ${ECON_COLS.map(([c]) => row(c)).join(" | ")} |`); } }
+  return lines.join("\n");
+}
 if (import.meta.url === `file://${process.argv[1]}`) {
   const which = process.argv[2] || "all", days = +process.argv[3] || 45, seeds = +process.argv[4] || 3, dt = +process.argv[5] || 0.5;
   if (process.env.FAME_NEED) process.env.FAME_NEED.split(",").map(Number).forEach((v, i) => { if (STARS[i + 1] && Number.isFinite(v)) STARS[i + 1].need = v; });   // 문턱 바꿔 보기: FAME_NEED=2,20,100,200,320
@@ -250,6 +284,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     out.sort((a, b) => a.profile.localeCompare(b.profile) || a.seed - b.seed);
     console.log("\n" + famesimTable(out, days));
     console.log("\n" + bondTable(out, days));
+    if (ECON) console.log("\n경제" + econTable(out, days));
+    if (process.env.FAMESIM_JSON) (await import("node:fs")).writeFileSync(process.env.FAMESIM_JSON, JSON.stringify(out));
     console.log(`문턱: ${STARS.slice(1).map(s => `★${s.n} ${s.need}`).join(" · ")} · ${days}일 · 씨앗 ${seeds}개`);
   }
 }

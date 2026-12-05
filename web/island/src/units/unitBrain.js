@@ -23,6 +23,7 @@ import * as HL from "../world/health.js";
 import { FESTIVAL_JOIN_CHANCE, FESTIVAL_FUN, FESTIVAL_PAL } from "../world/festival.js";
 import { STASH_SELL_AT, stashSellable } from "../world/belongings.js";
 import * as CLIM from "../world/climate.js";
+import { spareOf } from "../world/bank.js";
 import * as CH from "./chrono.js";
 import * as NL from "../world/nightLight.js";
 import * as WB from "./batch.js";
@@ -817,7 +818,7 @@ const SHELTER = new Set(["bank", "market", "storehouse", "cafe", "shop", "post",
 function startWarm(u, world) {
   const d = b => Math.hypot(b.door.x + 0.5 - u.x, b.door.z + 0.5 - u.z), all = [...world.buildings.values()].filter(b => world.isDone(b));
   const home = u.home && world.buildings.get(u.home), homeOk = home && world.canEnter(u, home) ? home : null;
-  const cafe = all.filter(b => b.defId === "cafe").sort((a, b) => d(a) - d(b))[0], rich = (u.coins || 0) >= CLIM.COCOA_PRICE;
+  const cafe = all.filter(b => b.defId === "cafe").sort((a, b) => d(a) - d(b))[0], rich = spareOf(u) >= CLIM.COCOA_PRICE;   // 빚이 있으면 그날 갚을 몫은 남김(bank.js spareOf) — 집·공공건물에서는 공짜로 녹음
   const order = [], cafeFirst = cafe && rich && (!homeOk || d(cafe) < d(homeOk));
   if (cafeFirst) order.push([cafe, true]);
   if (homeOk) order.push([homeOk, false]);
@@ -925,9 +926,9 @@ function chooseNext(u, world, rnd) {
     // 추웠던 적이 있으면 잡화점에서 옷을 삼(목도리 → 외투, 밥값 두 번어치는 남김). 난수를 안 써서 안 추운 계절엔 예전과 똑같음
     const cw = shop && (u.feltCold || 0) >= 1 ? CLO.nextClothes(u) : null, cdef = cw && CLOTHES[cw];
     if (cdef && (u.coins || 0) >= cdef.price + 2 * world.foodPrice() && startPath(u, world, shop.door.x, shop.door.z)) { u.state = US.GoMarket; u.shop = { kind: "clothes", id: cw }; emote(u, `추웠으니 ${cdef.name} 사야지 ${cdef.icon}`, 2.4); return; }
-    if (home && fshop && rnd() < 0.35) {                                          // 집이 있으면 남는 돈으로 잡화점·가구가게에서 가구를 삼(밥값 두 번어치는 남김)
+    if (home && fshop && rnd() < 0.35) {                                          // 집이 있으면 남는 돈으로 잡화점·가구가게에서 가구를 삼(밥값 두 번어치는 남김, 빚이 있으면 그날 갚을 몫도 — bank.js spareOf)
       const want = F.nextWant(home), price = want && FURNITURE[want].price;
-      if (want && (u.coins || 0) >= price + 2 * world.foodPrice() && startPath(u, world, fshop.door.x, fshop.door.z)) { u.state = US.GoMarket; u.shop = { kind: "furnish", id: want }; emote(u, `${FURNITURE[want].name} 사러!`); return; }
+      if (want && spareOf(u) >= price + 2 * world.foodPrice() && startPath(u, world, fshop.door.x, fshop.door.z)) { u.state = US.GoMarket; u.shop = { kind: "furnish", id: want }; emote(u, `${FURNITURE[want].name} 사러!`); return; }
     }
   }
   // 만족도가 낮으면(75 아래) 스스로 동네를 고침: 집 앞 마당 고르기 · 장식 주문. 낮을수록 더 자주(길은 깔지 않고 부탁만 — 아래 askRoad)
