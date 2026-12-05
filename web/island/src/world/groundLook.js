@@ -61,12 +61,12 @@ export const cellSub = (grid, x, z, sub) => (sub < EDGE_SUB && (nearThin(grid, x
 export const ROUND_TYPES = new Set([GroundType.Cobble, GroundType.Dirt]);
 /** 둘레 8칸 비트 순서: +x, −x, +z, −z, (+x,+z), (−x,+z), (+x,−z), (−x,−z) — groundPattern.js gpEdge와 같아야 함 */
 export const EDGE_DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
-/** 칸 (x, z)의 테두리 정보: { self(1 덮임·0 아님), mask(둘레 8비트), other(테두리 너머 바닥 종류: 덮인 칸이면 둘레의 잔디 등, 아니면 둘레 길 종류) } 또는 null(둥글게 할 것 없음).
+/** 칸 (x, z)의 테두리 정보: { self(1 덮임·0 아님), mask(둘레 8비트), other(테두리 너머 바닥 종류: 덮인 칸이면 둘레의 잔디 등, 아니면 둘레 길 종류), types(방향마다 너머 종류 또는 null) } 또는 null(둥글게 할 것 없음).
  *  물·밖·높이가 다른 이웃(절벽)·(덮인 칸에게) 나무 데크는 제 칸과 같은 것으로 봄 → 그쪽으로는 깎거나 채우지 않음 */
 export function edgeMask(grid, x, z) {
   const c = grid.get(x, z); if (!c || grid.isWater(x, z)) return null;
   const t = c.groundType; if (t === GroundType.WoodDeck) return null;
-  const self = ROUND_TYPES.has(t) ? 1 : 0, cnt = new Map();
+  const self = ROUND_TYPES.has(t) ? 1 : 0, cnt = new Map(), types = new Array(8).fill(null);
   let mask = 0;
   EDGE_DIRS.forEach(([dx, dz], i) => {
     const n = grid.get(x + dx, z + dz);
@@ -74,11 +74,13 @@ export function edgeMask(grid, x, z) {
     if (n && !grid.isWater(x + dx, z + dz) && Math.abs(n.elevation - c.elevation) < 0.05) {
       const u = n.groundType;
       o = ROUND_TYPES.has(u) ? 1 : u === GroundType.WoodDeck ? self : 0;
-      if (o !== self) cnt.set(u, (cnt.get(u) || 0) + (i < 4 ? 2 : 1));                 // 곧은 이웃을 더 쳐서 대표 종류 고름
+      if (o !== self) { cnt.set(u, (cnt.get(u) || 0) + (i < 4 ? 2 : 1)); types[i] = u; }   // 곧은 이웃을 더 쳐서 대표 종류 고름
     }
     if (o) mask |= 1 << i;
   });
   if (!cnt.size) return null;                                                          // 둘레가 다 같은 쪽: 둥글게 할 것 없음
   let other = null, best = -1; for (const [u, k] of cnt) if (k > best) { best = k; other = u; }
-  return { self, mask, other };
+  // 길 아닌 칸은 한 가지 무늬로만 채우므로(셰이더), 대표 종류가 아닌 길(돌길 옆 흙길 등)은 덮이지 않은 것으로 → 흙빛이 돌길 테두리에 묻는 일 없음
+  if (!self) types.forEach((u, i) => { if (u !== null && u !== other) { mask &= ~(1 << i); types[i] = null; } });
+  return { self, mask, other, types };
 }

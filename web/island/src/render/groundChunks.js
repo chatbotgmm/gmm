@@ -10,7 +10,7 @@ import { CELL, WATER_Y, toWorldX, toWorldZ } from "../config.js";
 import { GroundType } from "../data/types.js";
 import { GROUND_STYLE } from "../data/catalog.js";
 import { corners as cornersRaw, heightIn, joined } from "../world/terrain.js";
-import { cellSub, snowClear, hardPair, hardCell, isPathType, pathIn, edgeMask } from "../world/groundLook.js";
+import { cellSub, snowClear, hardPair, hardCell, isPathType, pathIn, edgeMask, EDGE_DIRS } from "../world/groundLook.js";
 
 let SUB = 4;                                   // 가까운 땅의 칸당 조각(화질 낮음이면 2: 삼각형 1/4)
 // 거리별 상세도(오픈월드 지형의 LOD와 같은 생각): 보는 곳(화면 중심)에서 가까운 청크만 촘촘히, 멀수록 성기게.
@@ -268,10 +268,21 @@ function deepSea(grid, x, z) {
 }
 /** 꼭짓점 (gx, gz)가 길 가까이인지(위치만의 함수: 이 점에 닿은 칸들과 그 바로 옆 칸 중 길이 있으면). 아니면 길에서 1칸 넘게 떨어져 비틀기(≤0.28)+섞기(BLEND_R)로도 길 색이 닿지 않음 */
 const hardAt = (grid, gx, gz) => pathIn(grid, Math.ceil(gx) - 2, Math.floor(gx) + 1, Math.ceil(gz) - 2, Math.floor(gz) + 1);
+/** 테두리 너머 종류(꼭짓점마다): 길 칸이면 이 점에 가장 가까운 너머 칸의 종류(한쪽은 모래·한쪽은 잔디면 깎인 자리도 제 쪽 색 — 모래 옆에 풀빛 띠가 생겼음), 아니면 대표 종류 */
+function edgeOther(edge, u, v) {
+  if (!edge.self) return edge.other;
+  let best = edge.other, bd = Infinity;
+  edge.types.forEach((t, i) => {
+    if (t === null) return;
+    const [dx, dz] = EDGE_DIRS[i], ex = Math.max(0, Math.abs(u - 0.5 - dx) - 0.5), ez = Math.max(0, Math.abs(v - 0.5 - dz) - 0.5), d = Math.hypot(ex, ez) + (i < 4 ? 0 : 1e-3);
+    if (d < bd) { bd = d; best = t; }
+  });
+  return best;
+}
 /** 테두리 너머 색(꼭짓점마다): 너머 종류의 제 색에, 이 점의 명암(구석 그늘·비탈 등 = 다 칠한 색 ÷ 처음 색)을 똑같이 곱함 */
-function edgeCol(edge, pre, col, gx, gz) {
+function edgeCol(edge, pre, col, gx, gz, u, v) {
   if (!edge) return NO_EDGE;
-  const o = typeColor(edge.other, gx, gz, new THREE.Color()), r = (a, b) => (b > 1e-4 ? a / b : 1);
+  const o = typeColor(edgeOther(edge, u, v), gx, gz, new THREE.Color()), r = (a, b) => (b > 1e-4 ? a / b : 1);
   return [b8(o.r * r(col.r, pre.r)), b8(o.g * r(col.g, pre.g)), b8(o.b * r(col.b, pre.b)), edge.mask];
 }
 function cellSurface(b, grid, x, z, c, sub) {
@@ -289,7 +300,7 @@ function cellSurface(b, grid, x, z, c, sub) {
         if (edge && !edge.self) w = -1 - PATH_SLOT[edge.other];                 // 길 아닌 칸: 채울 때 그릴 무늬 종류(음수 = 이 칸은 길 아님)
         if (rim && onHardRim(grid, x, z, t, u, v)) col.multiplyScalar(PATH_RIM);
         seabedTint(col, WATER_Y - heightIn(c, e, u, v));
-        if (flat) { pc = { n, c: col, s, w, e: edgeCol(edge, pre, col, gx, gz) }; pointCache.set(k, pc); return { p: toW(gx, heightIn(c, e, u, v), gz), n, c: col, s, w, e: pc.e, uv: [Math.round(u * 16), Math.round(v * 16)] }; }
+        if (flat) { pc = { n, c: col, s, w, e: edgeCol(edge, pre, col, gx, gz, u, v) }; pointCache.set(k, pc); return { p: toW(gx, heightIn(c, e, u, v), gz), n, c: col, s, w, e: pc.e, uv: [Math.round(u * 16), Math.round(v * 16)] }; }
         const steep = Math.min(1, Math.max(0, (0.86 - n[1]) / 0.2));             // 가파를수록 흙·바위 빛
         if (steep > 0 && !grid.isWater(Math.floor(gx), Math.floor(gz))) col.lerp(cliffColor(grid, Math.floor(gx), Math.floor(gz), 0, gx, gz), steep * 0.85);
         if (!grid.isWater(Math.floor(gx), Math.floor(gz))) {
@@ -298,7 +309,7 @@ function cellSurface(b, grid, x, z, c, sub) {
           if (t === GroundType.Sand) sandTone(col, hh);                             // 둔덕 마루는 밝은 마른 모래, 물가는 젖은 모래
           col.multiplyScalar(relief(n, t === GroundType.Sand ? RELIEF_SAND : RELIEF_K));   // 비탈 명암(밑그림)
         }
-        pc = { n, c: col, s, w, e: edgeCol(edge, pre, col, gx, gz) }; pointCache.set(k, pc);
+        pc = { n, c: col, s, w, e: edgeCol(edge, pre, col, gx, gz, u, v) }; pointCache.set(k, pc);
       }
       return { p: toW(gx, heightIn(c, e, u, v), gz), n: pc.n, c: pc.c, s: pc.s, w: pc.w, e: pc.e, uv: [Math.round(u * 16), Math.round(v * 16)] };
     });

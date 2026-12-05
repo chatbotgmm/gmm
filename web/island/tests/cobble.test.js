@@ -39,10 +39,11 @@ test("길 테두리 둥글게(groundLook.js edgeMask): 둘레 8칸 덮임 비트
   g.get(2, 5).elevation = 1.15;                                                    // 높이가 다른 이웃(절벽)은 제 칸과 같게: 돌 칸 쪽으로는 덮인 것
   assert.ok(edgeMask(g, 3, 5).mask & bit(-1, 0));
   // 셰이더 gpEdge의 식(같은 식을 여기 옮김): 칸 가운데 넷의 덮임을 이은 값 f — 칸 경계 양쪽에서 같아야 이음매가 없음
-  const B = 0.4, f = (self, m, fx, fz) => {
+  const B = 0.4, SAD = 0, f = (self, m, fx, fz) => {
     const sx = fx >= 0.5 ? 1 : 0, sz = fz >= 0.5 ? 1 : 0, b = i => (m >> i) & 1;
     const h = b(1 - sx), v = b(3 - sz), d = b(7 - sx - 2 * sz), w = t => Math.min(1, Math.max(0, (Math.abs(t - 0.5) - 0.5) / (2 * B) + 0.5));
-    const wx = w(fx), wz = w(fz), lerp = (a, c, t) => a + (c - a) * t; return lerp(lerp(self, h, wx), lerp(v, d, wx), wz);
+    const wx = w(fx), wz = w(fz), lerp = (a, c, t) => a + (c - a) * t;
+    return lerp(lerp(self, h, wx), lerp(v, d, wx), wz) + SAD * 4 * wx * wz * (self * d * (1 - h) * (1 - v) + h * v * (1 - self) * (1 - d));
   };
   const at = (x, z, fx, fz) => { const e = edgeMask(g, x, z); return f(e.self, e.mask, fx, fz); };
   for (const t of [0.05, 0.3, 0.6, 0.95]) {
@@ -52,4 +53,12 @@ test("길 테두리 둥글게(groundLook.js edgeMask): 둘레 8칸 덮임 비트
   }
   assert.ok(Math.abs(at(4, 3, 0.5, 0) - 0.5) < 1e-9);                              // 곧은 변 가운데: 테두리가 칸 선 그대로
   assert.ok(at(3, 3, 0.02, 0.02) < 0.5 && at(3, 3, 0.5, 0.5) > 0.5);              // 바깥 모서리 끝은 깎임, 칸 가운데는 길
+  // 돌길·흙길이 함께 닿은 잔디 칸: 한 가지(대표) 무늬로만 채우므로 다른 길 쪽은 덮이지 않은 것으로(흙빛이 돌 테두리에 묻지 않게)
+  for (let z = 0; z < 12; z++) for (let x = 0; x < 12; x++) { g.get(x, z).elevation = 0.15; g.get(x, z).groundType = G.Grass; }
+  g.get(4, 5).groundType = G.Cobble; g.get(5, 4).groundType = G.Cobble; g.get(6, 5).groundType = G.Dirt;
+  const mix = edgeMask(g, 5, 5);
+  assert.equal(mix.other, G.Cobble); assert.ok(!(mix.mask & bit(1, 0)) && mix.mask & bit(-1, 0) && mix.mask & bit(0, -1));
+  // 길 칸의 방향별 너머 종류(꼭짓점마다 가까운 쪽 색을 고름, groundChunks.js edgeOther): 모래와 잔디가 함께 닿으면 둘 다 기억
+  g.get(4, 4).groundType = G.Sand; const tc = edgeMask(g, 4, 5);
+  assert.equal(tc.types[EDGE_DIRS.findIndex(([a, b]) => a === 0 && b === -1)], G.Sand); assert.equal(tc.types[EDGE_DIRS.findIndex(([a, b]) => a === -1 && b === 0)], G.Grass);
 });
