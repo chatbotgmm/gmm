@@ -305,10 +305,12 @@ export const MODULES = {
 // 바닥 색(두 색을 칸마다 번갈아 칠함)과 이름. asset: 오토타일 조각 모델을 쓸 때 경로(1단계는 도형으로 그림).
 export const GROUND_STYLE = {
   [GroundType.Grass]:    { label: "잔디",     colors: [0x9dcd7d, 0x90c070] },   // 수채 톤 풀빛(예전 0x9fd35b·0x8cc44e보다 채도 낮게, 형광 연두 아님). 한낮 따뜻한 햇빛·ACES를 거치면 노래지므로 바탕은 조금 푸르게. 밝기 L*77.5는 길 셋보다 15 넘게 밝게 유지
-  // 길 셋은 잔디(밝기 L*79)·서로와 밝기부터 다르게(색맹도 구분): 돌길 푸른 회색 L*54 · 데크 진한 밤색 L*45 · 흙길 황토 L*62(바위 L*65와는 노란기로 구분)
-  [GroundType.Cobble]:   { label: "돌길",     colors: [0x74829a, 0x6b788f] },
-  [GroundType.WoodDeck]: { label: "나무 데크", colors: [0x935e38, 0x875533] },
-  [GroundType.Dirt]:     { label: "흙길",     colors: [0xbd8b5c, 0xb28154] },
+  // 길 셋은 잔디(L*77.5)와 밝기부터 15 넘게 다르게, 서로는 밝기나 노란기로(적록 색맹도 구분 — 시험 logic.test.js "바닥 그림"):
+  //  돌길 밝은 분홍빛 베이지 L*62(시안처럼 밝게, 노란기 거의 없음) · 흙길 진한 황토 L*58(노란기 b*35) · 데크 진한 밤색 L*42
+  // 돌길 돌마다 베이지·회색·밝기 차이와 틈은 셰이더(render/groundPattern.js) — 그 평균이 이 색과 거의 같게 맞춤(COBBLE_FAR)
+  [GroundType.Cobble]:   { label: "돌길",     colors: [0xa0958b, 0x9a8f86] },
+  [GroundType.WoodDeck]: { label: "나무 데크", colors: [0x8c5633, 0x80502f] },
+  [GroundType.Dirt]:     { label: "흙길",     colors: [0xb3804e, 0xa87749] },
   [GroundType.Sand]:     { label: "모래",     colors: [0xf3e0a6, 0xecd496] },
   [GroundType.Rock]:     { label: "바위",     colors: [0xb39f82, 0xa69176] },   // 따뜻한 회갈색(황토 섞인 돌빛): 잔디·모래 사이에서 아늑하게, 모래보다 어둡게
 };

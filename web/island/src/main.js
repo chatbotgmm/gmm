@@ -76,6 +76,7 @@ import { Fuss } from "./units/fuss.js";
 import { ALERTS, BATCH_MS, batchText, makeGate, alertLine, makeBudget, quietAlert, advOnlyAlert } from "./ui/newsAlerts.js";
 import { VIEW } from "./ui/viewPrefs.js";
 import { setTerrainDetail } from "./render/groundChunks.js";
+import { plazaSlots, setPlazas } from "./render/groundPattern.js";
 import { stepGridLines } from "./render/gridLines.js";
 import { gridShown } from "./ui/gridView.js";
 import { loadCharacterSet, loadCharacter, loadTools, playAnim, WALK_SCALE, RUN_SCALE, loadProgress } from "./render/characters.js";
@@ -225,7 +226,9 @@ const quality = new Quality(renderer, sun, c => {
 setFountainQuality(quality.cfg);
 const juice = new Juice({ scene, camera, renderer, sfx, quality, overlay });     // ✨ 게임 주스(render/juice.js): 들기·놓기·톡·짓기 쿵·완공·알 깨기의 손맛 · 효과 세기는 설정(html[data-juice])
 water.userData.setLite(quality.cfg.waterLite); weatherViews.setAmount(quality.cfg.decor.density); leaves.setAmount(quality.cfg.decor.density); festaView.setAmount(quality.cfg.decor.density); footprints.setCapacity(quality.cfg.footprints);
+let plazaKey = "";                                                            // 분수 둘레 둥근 돌길: 마지막으로 고른 분수 목록 열쇠(아래 loop)
 function mount(w) {
+  plazaKey = "";
   if (worldRoot) { scene.remove(worldRoot); chunks.dispose(); stream.dispose(); poolFor(worldRoot).dispose(); overlay.innerHTML = ""; }
   world = w; world.animateShape = false; worldRoot = new THREE.Group(); scene.add(worldRoot);   // 높이는 누르는 대로 바로 바뀜(스르르 효과는 끔)
   view = new ViewGrid(world.grid, world.seed);                                  // 끝없는 보기 격자: 시작 섬 안은 world.grid 그대로, 밖은 씨앗으로 생성(시뮬은 world.grid만 봄)
@@ -657,6 +660,10 @@ function frameBody() {
   buildingViews.updateConstruction(dt, controls.target);
   juice.update();                                                                // 주스: 몸·건물 찌그러짐·떨어짐을 이번 프레임 자리에 더함(이름표·말풍선이 그 자리를 봄)
   buildingViews.lanterns.update(dt, daylight.glow, controls.target, drawDist * 0.7, quality.cfg.lampLights > 0);   // 문 옆 벽 등불: 밤·전기 세기(매 프레임), 자리·켜짐은 0.25초마다 또는 건물이 움직일 때(render/wallLanterns.js), 주스가 건물을 움직인 뒤에 불러야 같은 프레임에 따라감 · 빛 번짐은 성능 우선에서 끔
+  { const fx = Math.round(toGridX(controls.target.x) / 8), fz = Math.round(toGridZ(controls.target.z) / 8), key = `${world.powerRev},${world.buildings.size},${fx},${fz}`;   // 분수 둘레 둥근 돌길(groundPattern.js): 건물이 바뀌거나 보는 곳이 8칸 옮겨질 때만 다시 고름
+    if (key !== plazaKey) { plazaKey = key; const fs = [];
+      for (const b of world.buildings.values()) if (BUILDINGS[b.defId]?.fountainFx && b.cells?.length) { let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (const [x, z] of b.cells) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); } fs.push({ x: x0, z: z0, w: x1 - x0 + 1, d: z1 - z0 + 1 }); }
+      setPlazas(plazaSlots(fs, { x: fx * 8, z: fz * 8 })); } }
   tickFountains(dt, renderer.domElement.height);                                 // 분수 물·물방울 시간(셰이더가 움직임) · 물방울 크기는 그리는 화면 높이로
   evolveFx.update(world, dt);
   gullTags.update(dt, world, unitViews, camera, innerWidth, innerHeight, { mode: hud.uiPrefs?.tags, build: tools.mode !== "view", follow: unitControl.follow, form: document.documentElement.dataset.form, night: (daylight.night ?? 0) > 0.5 });   // 말풍선보다 먼저(말풍선이 이름표 위로)

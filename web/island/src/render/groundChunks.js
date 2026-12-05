@@ -5,12 +5,12 @@
 import * as THREE from "three";
 import { seasonalGround } from "./seasons.js";
 import { gridGround } from "./gridLines.js";
-import { groundPattern } from "./groundPattern.js";
+import { groundPattern, EDGE_STYLE } from "./groundPattern.js";
 import { CELL, WATER_Y, toWorldX, toWorldZ } from "../config.js";
 import { GroundType } from "../data/types.js";
 import { GROUND_STYLE } from "../data/catalog.js";
 import { corners as cornersRaw, heightIn, joined } from "../world/terrain.js";
-import { cellSub, snowClear, hardPair, hardCell, isPathType, pathIn } from "../world/groundLook.js";
+import { cellSub, snowClear, hardPair, hardCell, isPathType, pathIn, edgeMask, EDGE_DIRS } from "../world/groundLook.js";
 
 let SUB = 4;                                   // 가까운 땅의 칸당 조각(화질 낮음이면 2: 삼각형 1/4)
 // 거리별 상세도(오픈월드 지형의 LOD와 같은 생각): 보는 곳(화면 중심)에서 가까운 청크만 촘촘히, 멀수록 성기게.
@@ -107,8 +107,9 @@ function packPath() {
   let k = 0; if (lastPath[1] > lastPath[k]) k = 1; if (lastPath[2] > lastPath[k]) k = 2;
   return lastPath[k] > 0.001 ? 1 + k + 0.05 + 0.9 * Math.min(1, lastPath[k]) : 0;   // 칸 안에서 보간돼도 정수를 안 넘게 0.05~0.95
 }
-/** 길 칸 테두리(다른 종류와 또렷하게 끊긴 변) 꼭짓점을 조금 어둡게: 길에 얕은 턱·그늘이 진 것처럼 윤곽이 생김 */
-const PATH_RIM = 0.84;
+/** 길 칸 테두리(다른 종류와 또렷하게 끊긴 변) 꼭짓점을 조금 어둡게: 길에 얕은 턱·그늘이 진 것처럼 윤곽이 생김.
+ *  테두리를 둥글게 그릴 때(EDGE_STYLE > 0)는 안 씀 — 어두운 띠가 길을 가두는 것처럼 답답해 보였음(사용자 의견) */
+const PATH_RIM = EDGE_STYLE ? 1 : 0.84;
 function onHardRim(grid, x, z, t, u, v) {
   const sx = u === 0 ? -1 : u === 1 ? 1 : 0, sz = v === 0 ? -1 : v === 1 ? 1 : 0;
   if (!sx && !sz) return false;
@@ -116,15 +117,17 @@ function onHardRim(grid, x, z, t, u, v) {
   return (sx && k(sx, 0)) || (sz && k(0, sz)) || (sx && sz && k(sx, sz));
 }
 
+const NO_EDGE = [0, 0, 0, 0], NO_UV = [0, 0];    // 테두리 정보 없음(셰이더가 아무것도 안 함)
+const b8 = v => Math.max(1, Math.min(255, Math.round(v * 255)));   // 0..1 → 1..255(0은 '정보 없음'과 헷갈리지 않게)
 class Builder {
-  constructor() { this.pos = []; this.nor = []; this.col = []; this.clr = []; this.pat = []; }
-  vert(p, n, c, s = 0, w = 0) { this.pos.push(p[0], p[1], p[2]); this.nor.push(n[0], n[1], n[2]); this.col.push(c.r, c.g, c.b); this.clr.push(s); this.pat.push(w); }
+  constructor() { this.pos = []; this.nor = []; this.col = []; this.clr = []; this.pat = []; this.edg = []; this.uv = []; }
+  vert(p, n, c, s = 0, w = 0, e = NO_EDGE, uv = NO_UV) { this.pos.push(p[0], p[1], p[2]); this.nor.push(n[0], n[1], n[2]); this.col.push(c.r, c.g, c.b); this.clr.push(s); this.pat.push(w); this.edg.push(e[0], e[1], e[2], e[3]); this.uv.push(uv[0], uv[1]); }
   /** 사각형 하나(a→b→c→d 둘레 순서). 각 꼭짓점에 법선·색. 위에서 볼 때 반시계가 앞면이 되게 맞춤. */
   quad(v) {
     const [a, b, c] = v, ab = [b.p[0] - a.p[0], b.p[1] - a.p[1], b.p[2] - a.p[2]], ac = [c.p[0] - a.p[0], c.p[1] - a.p[1], c.p[2] - a.p[2]];
     const cr = [ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]];
     const want = v[0].n; if (cr[0] * want[0] + cr[1] * want[1] + cr[2] * want[2] < 0) v = [v[0], v[3], v[2], v[1]];
-    for (const i of [0, 1, 2, 0, 2, 3]) this.vert(v[i].p, v[i].n, v[i].c, v[i].s, v[i].w);
+    for (const i of [0, 1, 2, 0, 2, 3]) this.vert(v[i].p, v[i].n, v[i].c, v[i].s, v[i].w, v[i].e, v[i].uv);
   }
   geometry() {
     const g = new THREE.BufferGeometry();
@@ -133,6 +136,8 @@ class Builder {
     g.setAttribute("color", new THREE.Float32BufferAttribute(this.col, 3));
     g.setAttribute("aSnowClear", new THREE.Float32BufferAttribute(this.clr, 1));
     g.setAttribute("aPath", new THREE.Float32BufferAttribute(this.pat, 1));
+    g.setAttribute("aCellUV", new THREE.Uint8BufferAttribute(this.uv, 2));          // 칸 안 자리 ×16(0~16): 칸 경계 픽셀에서 fract(위치)가 옆 칸으로 넘어가 비트를 잘못 읽는 일 없게(점선 줄이 생겼음)
+    g.setAttribute("aEdge", new THREE.Uint8BufferAttribute(this.edg, 4, true));   // 길 테두리 둥글게(groundPattern.js gpEdge): 너머 색(rgb) + 둘레 8칸 비트(a). 꼭짓점당 4바이트
     g.computeBoundingSphere(); return g;
   }
 }
@@ -263,18 +268,39 @@ function deepSea(grid, x, z) {
 }
 /** 꼭짓점 (gx, gz)가 길 가까이인지(위치만의 함수: 이 점에 닿은 칸들과 그 바로 옆 칸 중 길이 있으면). 아니면 길에서 1칸 넘게 떨어져 비틀기(≤0.28)+섞기(BLEND_R)로도 길 색이 닿지 않음 */
 const hardAt = (grid, gx, gz) => pathIn(grid, Math.ceil(gx) - 2, Math.floor(gx) + 1, Math.ceil(gz) - 2, Math.floor(gz) + 1);
+/** 테두리 너머 종류(꼭짓점마다): 길 칸이면 이 점에 가장 가까운 너머 칸의 종류(한쪽은 모래·한쪽은 잔디면 깎인 자리도 제 쪽 색 — 모래 옆에 풀빛 띠가 생겼음), 아니면 대표 종류 */
+function edgeOther(edge, u, v) {
+  if (!edge.self) return edge.other;
+  let best = edge.other, bd = Infinity;
+  edge.types.forEach((t, i) => {
+    if (t === null) return;
+    const [dx, dz] = EDGE_DIRS[i], ex = Math.max(0, Math.abs(u - 0.5 - dx) - 0.5), ez = Math.max(0, Math.abs(v - 0.5 - dz) - 0.5), d = Math.hypot(ex, ez) + (i < 4 ? 0 : 1e-3);
+    if (d < bd) { bd = d; best = t; }
+  });
+  return best;
+}
+/** 테두리 너머 색(꼭짓점마다): 너머 종류의 제 색에, 이 점의 명암(구석 그늘·비탈 등 = 다 칠한 색 ÷ 처음 색)을 똑같이 곱함 */
+function edgeCol(edge, pre, col, gx, gz, u, v) {
+  if (!edge) return NO_EDGE;
+  const o = typeColor(edgeOther(edge, u, v), gx, gz, new THREE.Color()), r = (a, b) => (b > 1e-4 ? a / b : 1);
+  return [b8(o.r * r(col.r, pre.r)), b8(o.g * r(col.g, pre.g)), b8(o.b * r(col.b, pre.b)), edge.mask];
+}
 function cellSurface(b, grid, x, z, c, sub) {
   const e = grid.get(x, z).elevation, S = deepSea(grid, x, z) ? 1 : cellSub(grid, x, z, sub);   // 좁게 칠한 곳·길 테두리는 멀리서도 촘촘히(칠한 곳이 이웃 색에 묻히지 않게, groundLook.js)
   const step = 1 / S, flat = flatAround(grid, x, z), t = grid.get(x, z).groundType, rim = isPathType(t) && hardCell(grid, x, z), near = pathIn(grid, x - 2, x + 2, z - 2, z + 2);   // near: 칸 둘레 5×5에 길이 없으면 꼭짓점마다 따질 것 없음(대부분의 칸)
+  const edge = EDGE_STYLE && near ? edgeMask(grid, x, z) : null;            // 길 테두리 둥글게: 이 칸 둘레 비트·너머 종류(groundLook.js)
   for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
     const pts = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, d]) => {
       const u = a * step, v = d * step, gx = x + u, gz = z + v, k = (((z & 15) * 16 + (x & 15)) * 9 + d) * 9 + a;   // 조각(16칸) 안 지역 좌표: 음수·먼 좌표에서도 겹치지 않음
       let pc = pointCache.get(k);                                           // 색·법선(칸마다: 절벽 위·아래가 다름)
       if (!pc) {
-        const n = flat ? FLAT_N : normalAt(grid, gx, gz, x, z), col = groundColor(grid, gx, gz, new THREE.Color(), t, near && hardAt(grid, gx, gz)), w = packPath(), s = lastClear;
+        const n = flat ? FLAT_N : normalAt(grid, gx, gz, x, z), col = groundColor(grid, gx, gz, new THREE.Color(), t, near && hardAt(grid, gx, gz)), s = lastClear;
+        let w = packPath();
+        const pre = edge && col.clone();
+        if (edge && !edge.self) w = -1 - PATH_SLOT[edge.other];                 // 길 아닌 칸: 채울 때 그릴 무늬 종류(음수 = 이 칸은 길 아님)
         if (rim && onHardRim(grid, x, z, t, u, v)) col.multiplyScalar(PATH_RIM);
         seabedTint(col, WATER_Y - heightIn(c, e, u, v));
-        if (flat) { pc = { n, c: col, s, w }; pointCache.set(k, pc); return { p: toW(gx, heightIn(c, e, u, v), gz), n, c: col, s, w }; }
+        if (flat) { pc = { n, c: col, s, w, e: edgeCol(edge, pre, col, gx, gz, u, v) }; pointCache.set(k, pc); return { p: toW(gx, heightIn(c, e, u, v), gz), n, c: col, s, w, e: pc.e, uv: [Math.round(u * 16), Math.round(v * 16)] }; }
         const steep = Math.min(1, Math.max(0, (0.86 - n[1]) / 0.2));             // 가파를수록 흙·바위 빛
         if (steep > 0 && !grid.isWater(Math.floor(gx), Math.floor(gz))) col.lerp(cliffColor(grid, Math.floor(gx), Math.floor(gz), 0, gx, gz), steep * 0.85);
         if (!grid.isWater(Math.floor(gx), Math.floor(gz))) {
@@ -283,9 +309,9 @@ function cellSurface(b, grid, x, z, c, sub) {
           if (t === GroundType.Sand) sandTone(col, hh);                             // 둔덕 마루는 밝은 마른 모래, 물가는 젖은 모래
           col.multiplyScalar(relief(n, t === GroundType.Sand ? RELIEF_SAND : RELIEF_K));   // 비탈 명암(밑그림)
         }
-        pc = { n, c: col, s, w }; pointCache.set(k, pc);
+        pc = { n, c: col, s, w, e: edgeCol(edge, pre, col, gx, gz, u, v) }; pointCache.set(k, pc);
       }
-      return { p: toW(gx, heightIn(c, e, u, v), gz), n: pc.n, c: pc.c, s: pc.s, w: pc.w };
+      return { p: toW(gx, heightIn(c, e, u, v), gz), n: pc.n, c: pc.c, s: pc.s, w: pc.w, e: pc.e, uv: [Math.round(u * 16), Math.round(v * 16)] };
     });
     b.quad(pts);
   }
