@@ -108,14 +108,14 @@ function gatherFor(u, world, b, rnd, lack = lackFor(world, b, u)) {
 }
 const lackText = lack => Object.entries(lack).map(([k, n]) => `${E.ITEM_ICON[k] || k}${n}`).join(" ");
 /** 창고에서 이 갈매미가 꺼낼 수 있는 수: 창고 − 다른 건축가가 가지러 가는 중인 몫(u.fetch = 예약). 두 건축가가 같은 자재를 겹쳐 가지러 가지 않게.
- *  src: 은행 건물(은행 창고 몫 = 마을 재료 − 저장고들 몫) · 저장고 건물(그 저장고에 놓인 몫, 🏚 공용 창고) · 없으면 마을 재료 전부 */
+ *  src: 은행 건물(은행 창고 몫 = 마을 재료 − 저장고들 몫) · 저장고 건물(그 저장고에 놓인 몫, 🏚️ 공용 창고) · 없으면 마을 재료 전부 */
 export function spareStock(world, k, u = null, src = null) {
   let n = !src ? Math.floor(world.res[k] || 0) : BUILDINGS[src.defId]?.storehouse ? Math.min(src.mat?.[k] || 0, Math.floor(world.res[k] || 0)) : world.bankMat ? world.bankMat(k) : Math.floor(world.res[k] || 0);
   for (const o of world.units) if (o !== u && o.fetch?.take?.[k] && (!src || (o.fetch.at ?? null) === (BUILDINGS[src.defId]?.storehouse ? src.id : null))) n -= o.fetch.take[k];
   return Math.max(0, n);
 }
 /** 재료를 꺼내 올 곳: 은행 + 재료가 놓인 저장고들 중 모자란 것을 가장 많이 채우는 곳, 같으면 (갈매미 → 그곳 → 공사장) 거리가 짧은 곳.
- *  저장고를 공사장 가까이 지으면 가지러 가는 길이 짧아짐(🏚 공용 창고). { src, take, n } | null */
+ *  저장고를 공사장 가까이 지으면 가지러 가는 길이 짧아짐(🏚️ 공용 창고). { src, take, n } | null */
 export function fetchSource(u, world, b, lack) {
   const bk = world.bankB(); if (!bk) return null;
   const site = world.workSpot?.(b) || b.door || { x: b.x, z: b.z }, srcs = [bk, ...(world.storeBs?.() || []).filter(s => s.mat)];
@@ -129,12 +129,12 @@ export function fetchSource(u, world, b, lack) {
   }
   return best;
 }
-/** 창고(은행 또는 🏚 저장고)에 모자란 재료가 있으면 한 번에 꺼내러 감(공식은행이 있을 때만). 정한 몫은 가는 동안 예약(u.fetch)돼 다른 건축가가 못 가져감 */
+/** 창고(은행 또는 🏚️ 저장고)에 모자란 재료가 있으면 한 번에 꺼내러 감(공식은행이 있을 때만). 정한 몫은 가는 동안 예약(u.fetch)돼 다른 건축가가 못 가져감 */
 function fetchFor(u, world, b, lack) {
   const f = fetchSource(u, world, b, lack); if (!f || !startPath(u, world, f.src.door.x, f.src.door.z)) return false;
   const store = !!BUILDINGS[f.src.defId]?.storehouse;
   u.fetch = { b: b.id, take: f.take, at: store ? f.src.id : null }; u.state = US.GoFetch; u.supplyTrips = (u.supplyTrips || 0) + 1; markSupply(world, b, u, "fetch");
-  emote(u, `${store ? "🏚" : "🏦"} 자재 가지러 ${lackText(f.take)}`); return true;
+  emote(u, `${store ? "🏚️" : "🏦"} 자재 가지러 ${lackText(f.take)}`); return true;
 }
 /** 창고 문 앞에 닿음: 정한 만큼(그새 줄었으면 있는 만큼) 그 창고에서 짐으로 옮김(저장고면 그 저장고 몫도 줄임) */
 function takeFetch(u, world) {
@@ -506,7 +506,7 @@ function startActivityInner(u, kind, world, rnd) {
       if (!best || !startPath(u, world, best[0], best[1])) return false;
       u.state = US.GoShore; u.shoreDir = best[2]; chatter(u, "바다로 먹이 잡으러", world); return true;
     }
-    case "deposit": {                                                             // 상인: 가공품을 공식은행에 팔러. 🏚 자리가 남은 저장고가 있으면 가장 가까운 저장고에 내려놓음(값은 은행이 똑같이 쳐 줌)
+    case "deposit": {                                                             // 상인: 가공품을 공식은행에 팔러. 🏚️ 자리가 남은 저장고가 있으면 가장 가까운 저장고에 내려놓음(값은 은행이 똑같이 쳐 줌)
       const bk = world.bankB(); if (!bk || E.total(u.goods) <= 0) return false;
       const st = world.nearStore?.(u.x, u.z, s => world.matRoom(s) > 0), to = st || bk;
       if (!startPath(u, world, to.door.x, to.door.z)) return false;
@@ -1399,9 +1399,9 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
     case US.GoBank:                                                               // 공식은행: 가방의 물건을 팔고 새 돈을 받음
       if (followPath(u, dt, world, rnd)) {
         const st = u.dropAt != null ? world.buildings.get(u.dropAt) : null; u.dropAt = null;
-        const r = world.sellProcessed(u), put = st && world.isDone(st) ? world.matPut(st, r.items) : null;   // 🏚 저장고에 내려놓음: 산 가공품을 그 저장고 칸으로(자리만큼, 나머지는 은행 창고)
+        const r = world.sellProcessed(u), put = st && world.isDone(st) ? world.matPut(st, r.items) : null;   // 🏚️ 저장고에 내려놓음: 산 가공품을 그 저장고 칸으로(자리만큼, 나머지는 은행 창고)
         if (put && Object.keys(put).length) world.emit("storeMat", { u, b: st, items: put });
-        chatter(u, r.coins ? (nums(world) ? `${put ? "🏚" : "🏦"} 가공품 🪙+${r.coins}` : put ? "저장고에 내려놨다" : "다 팔았다, 후련해") : "팔 게 없네", world, 2.2); done(u, 0.4 + r.coins / 20, rnd, world);
+        chatter(u, r.coins ? (nums(world) ? `${put ? "🏚️" : "🏦"} 가공품 🪙+${r.coins}` : put ? "저장고에 내려놨다" : "다 팔았다, 후련해") : "팔 게 없네", world, 2.2); done(u, 0.4 + r.coins / 20, rnd, world);
       }
       break;
     case US.GoMarket: {                                                           // 시장: 음식 또는 집을 삼

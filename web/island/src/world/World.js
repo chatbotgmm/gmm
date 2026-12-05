@@ -1494,7 +1494,7 @@ export class World {
   granaryCap() { return E.GRANARY_MAX * this.storeBs().length; }
   /** (x, z)에서 가장 가까운 저장고(ok(b)를 만족하는 것만). 없으면 null */
   nearStore(x, z, ok = null) { let best = null, bd = Infinity; for (const b of this.storeBs()) { if (ok && !ok(b)) continue; const d = Math.hypot(b.door.x - x, b.door.z - z); if (d < bd) { bd = d; best = b; } } return best; }
-  /** 🏚 공용 창고: 저장고 b에 놓인 재료 { wood, stone, iron } (마을 재료 res의 일부) */
+  /** 🏚️ 공용 창고: 저장고 b에 놓인 재료 { wood, stone, iron } (마을 재료 res의 일부) */
   matOf(b) { return (b.mat ||= { wood: 0, stone: 0, iron: 0 }); }
   /** 저장고 b에 더 둘 수 있는 재료 수(E.MAT_CAP − 지금) */
   matRoom(b) { return Math.max(0, E.MAT_CAP - GR.matSum(b.mat)); }
@@ -1552,7 +1552,7 @@ export class World {
     const spare = this.units.filter(E.isProducer).reduce((s, u) => s + Math.max(0, E.meals(u) - E.FOOD_KEEP), 0);
     const hungry = this.units.filter(u => (u.full ?? 80) < J.HUNGRY + 10).length / Math.max(1, this.units.length);
     this.prices.food = this.foodIdx0 = E.foodPriceFor(spare, hungry, this.fx.foodPrice);
-    if (this.stabSelling()) this.prices.food = this.stabPrice();                // 🏚 물가 안정: 저장고가 모은 음식을 푸는 값 위로는 안 오름(사 먹는 갈매미가 저장고로 감)
+    if (this.stabSelling()) this.prices.food = this.stabPrice();                // 🏚️ 물가 안정: 저장고가 모은 음식을 푸는 값 위로는 안 오름(사 먹는 갈매미가 저장고로 감)
     if (this.monOn()) this.prices.food = MON.scaleP(this.prices.food, this.bank.mon.P);   // 음식 값 × 물가
   }
 

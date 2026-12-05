@@ -152,7 +152,7 @@ test("저장고 카드: 세 역할이 한 장에, 글은 깨끗하고 가운뎃�
   const c = V.storeCardOf(st, w, (k, t, h) => `<details><summary>${t}</summary>${h}</details>`, new Date(2026, 10, 20));
   const t = words(c); assert.ok(!/undefined|NaN|\[object|null/.test(t), t); assert.ok(!/[·()]/.test(t), `가운뎃점·괄호 없음: ${t}`);
   assert.ok(t.includes(GR.GRANARY_ROLE));
-  assert.match(c.parts[3], /이 저장고 재료 <b>15 \/ 60<\/b> 🪵 12 🪨 3 ⛓ 0/);
+  assert.match(c.parts[3], /이 저장고 재료 <b>15 \/ 60<\/b> 🪵 12 🪨 3 ⛓️ 0/);
   assert.match(c.parts[4], /⚖️ 음식 값 <b>🪙\d+<\/b>/);
   const btns = c.parts[4].match(/data-act="stab" data-v="\d"/g); assert.equal(btns.length, 3);
   assert.match(c.parts[4], /data-v="1" aria-checked="true" class="on">보통/);
