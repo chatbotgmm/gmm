@@ -280,7 +280,11 @@ function followPath(u, dt, world, rnd) {
   while (move > 0 && u.path && u.pathIndex < u.path.length && guard++ < 20) {
     const [nx, nz] = u.path[u.pathIndex], [cx, cz] = cellOf(u);
     const tx = nx + 0.5, tz = nz + 0.5, dx = tx - u.x, dz = tz - u.z, d = Math.hypot(dx, dz);
-    const stepLen = Math.min(d, move, 0.45), ex = d > 1e-6 ? u.x + dx / d * stepLen : tx, ez = d > 1e-6 ? u.z + dz / d * stepLen : tz;
+    // 한 걸음이 칸 경계를 하나만 넘게(경계 바로 너머까지만): 큰 걸음(famesim dt 0.5 → 0.45칸)이 곧은 길의 옆 칸을 건너뛰어 대각선 모서리 금지에 걸리면
+    //  같은 길을 다시 찾고 또 막혀 제자리에 얼어붙음(famesim 열심히 씨앗 5, 9일째: 저장고로 가던 광부가 같은 칸에서 4분 굶음). 게임 dt 0.05초 걸음과 같은 칸 순서가 됨
+    const ux = d > 1e-6 ? dx / d : 0, uz = d > 1e-6 ? dz / d : 0;
+    const edge = Math.min(ux > 0 ? (cx + 1 - u.x) / ux : ux < 0 ? (u.x - cx) / -ux : Infinity, uz > 0 ? (cz + 1 - u.z) / uz : uz < 0 ? (u.z - cz) / -uz : Infinity) + 1e-3;
+    const stepLen = Math.min(d, move, 0.45, edge), ex = d > 1e-6 ? u.x + dx / d * stepLen : tx, ez = d > 1e-6 ? u.z + dz / d * stepLen : tz;
     const [ncx, ncz] = [Math.floor(ex), Math.floor(ez)];
     if ((ncx !== cx || ncz !== cz) && !(grid.canStep(cx, cz, ncx, ncz) && (ncx === cx || ncz === cz || (grid.canStep(cx, cz, ncx, cz) && grid.canStep(cx, cz, cx, ncz))))) {
       // 대각선 다음 칸으로 가다 모서리(한쪽 옆이 턱)에서 막힘: 지나갈 수 있는 옆 칸을 거쳐 감(제자리 왔다 갔다 방지)
