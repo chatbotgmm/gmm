@@ -137,7 +137,7 @@ test("은행 건물 누르기: 둘러보기에서 다 지은 은행만 폰을 �
   assert.equal(bankTapOpens(bk, { isDone: () => false }), false, "공사 중 은행은 공사장 카드 그대로");
   assert.equal(bldKindOf(bk, w), null, "bldKindOf는 은행을 모름(5Hz 카드 갱신 길이 안 바뀜)");
   const src = readFileSync(new URL("../src/main.js", import.meta.url), "utf8"), i = src.indexOf("unitControl.onTapGround = "), body = src.slice(i, src.indexOf("\n};", i));
-  const open = body.indexOf("bankTapOpens(b, world, tools.mode)"), card = body.indexOf("hud.houseCard(b || null)");
+  const open = body.indexOf("bankTapOpens(b, world, tools.mode)"), card = body.indexOf("hud.houseCard(pick)");
   assert.ok(open > 0 && card > open, "은행 고르기가 카드 열기보다 먼저"); assert.match(body, /hud\.bankUI\.openFromBuilding\(\)/);
 });
 
