@@ -67,9 +67,10 @@ test("새 이모지(Emoji 12.0 이후)는 모두 GMM Emoji 글꼴 목록에 있�
 test("글꼴 파일(woff2 cmap)에 목록의 글자가 다 들어 있고, index.html unicode-range가 목록과 같음", () => {
   const cps = woff2Cmap(readFileSync(new URL("assets/fonts/gmm-emoji.woff2", root)));
   assert.deepEqual(font.codepoints.filter(c => !cps.has(c)).map(c => c.toString(16)), []);
-  const m = html.match(/\/\* gmm-emoji-range \*\/ unicode-range: ([^;]+);/);
-  assert.ok(m, "@font-face GMM Emoji의 unicode-range 줄");
-  assert.deepEqual(m[1].split(/,\s*/).map(s => parseInt(s.slice(2), 16)), font.codepoints);
+  const ms = [...html.matchAll(/\/\* gmm-emoji-range \*\/ unicode-range: ([^;]+);/g)];
+  assert.equal(ms.length, 2, "@font-face 둘(GMM 기기 이모지 · GMM Emoji)의 unicode-range 줄");
+  for (const m of ms) assert.deepEqual(m[1].split(/,\s*/).map(s => parseInt(s.slice(2), 16)), font.codepoints);
+  assert.match(html, /@font-face \{ font-family: "GMM 기기 이모지"; src: local\("Apple Color Emoji"\)[^}]*local\("Segoe UI Emoji"\)[^}]*local\("Noto Color Emoji"\)/);
   assert.match(html, /@font-face \{ font-family: "GMM Emoji";[^}]*url\("assets\/fonts\/gmm-emoji\.woff2"\) format\("woff2"\) tech\(color-COLRv1\)/);
 });
 
@@ -88,7 +89,10 @@ test("기본이 글자 모양인 그림 이모지는 뒤에 U+FE0F(컬러) — W
 test("글꼴을 적는 곳마다 이모지 글꼴 줄: body(--ff-ui) · font 줄임 · 캔버스(UI_FONT_FAMILY)", () => {
   const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
   const ffEmoji = css.match(/--ff-emoji: ([^;]+);/)[1], ffUi = css.match(/--ff-ui: ([^;]+);/)[1];
-  assert.match(ffEmoji, /"Segoe UI Emoji".*"GMM Emoji"$/, "기기 이모지 글꼴 뒤에 GMM Emoji(기기에 그림이 있으면 기기 것)");
+  assert.equal(ffEmoji, `"GMM 기기 이모지", "GMM Emoji"`, "기기 이모지(local(), 새 글자만) 뒤에 GMM Emoji(기기에 그림이 있으면 기기 것)");
+  // 기기 이모지 글꼴을 글꼴 줄에 이름으로 바로 적으면 ☑ ⏸ ⬇ 〰 ⤴ 같은 글자 기호(TEXT_OK)까지 컬러 그림으로 바뀜 → @font-face local()로만
+  for (const v of [css.replace(/@font-face \{[^}]*\}/g, ""), UI_FONT_FAMILY])
+    assert.doesNotMatch(v, /"(Apple Color Emoji|Segoe UI Emoji|Noto Color Emoji)"/, "글꼴 줄에 기기 이모지 글꼴 이름을 바로 적지 않음");
   assert.equal(ffUi.replace("var(--ff-emoji)", ffEmoji), UI_FONT_FAMILY, "캔버스 글꼴 줄 = --ff-ui");
   assert.match(css, /html, body \{[^}]*font-family: var\(--ff-ui\)/);
   const decls = [...css.matchAll(/(?:^|[;{\s])(font-family|font)\s*:\s*([^;}]+)/g)].map(m => m[2].trim()).filter(v => v !== "inherit" && !/^var\(--ff-(ui|emoji)\)$/.test(v));

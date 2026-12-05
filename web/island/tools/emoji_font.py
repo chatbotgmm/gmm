@@ -6,7 +6,7 @@
 
 왜: Windows 10의 Segoe UI Emoji·옛 안드로이드/iOS 글꼴에는 Emoji 12.0 이후 그림(🪙 동전 E13, 🪵 통나무 E13, 🧊 E12 …)이
 없다. 그래서 그 글자들만(unicode-range) 담은 작은 컬러 글꼴(Noto Color Emoji, SIL OFL 1.1, COLRv1)을 assets/fonts/에 두고,
-index.html 글꼴 줄의 시스템 이모지 글꼴 '뒤'에 둔다 — 기기에 그림이 있으면 기기 것, 없으면 이 글꼴. bundle.py가 한 파일에 넣는다.
+index.html에서 같은 글자만 담은 "GMM 기기 이모지"(local()로 기기 이모지 글꼴) '뒤'에 둔다 — 기기에 그림이 있으면 기기 것, 없으면 이 글꼴. bundle.py가 한 파일에 넣는다.
 글꼴은 Google Fonts의 text= 부분 글꼴(Chrome 기준 COLRv1 woff2)을 그대로 받는다(fontTools 없이).
 """
 import json
@@ -97,7 +97,7 @@ def main():
                "chars": "".join(map(chr, keep)), "codepoints": keep}, open(LIST, "w", encoding="utf8"), ensure_ascii=False)
     html_path = os.path.join(ROOT, "index.html")
     html = open(html_path, encoding="utf8").read()
-    assert len(RANGE.findall(html)) == 1, "index.html에 /* gmm-emoji-range */ 줄이 하나 있어야 함"
+    assert len(RANGE.findall(html)) == 2, "index.html에 /* gmm-emoji-range */ 줄이 둘(GMM 기기 이모지·GMM Emoji) 있어야 함"
     open(html_path, "w", encoding="utf8").write(RANGE.sub(lambda m: m.group(1) + unicode_range(keep) + ";", html))
     print(f"→ {FONT} ({len(data):,} bytes), {len(keep)}자, index.html unicode-range 고침")
 

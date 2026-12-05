@@ -8,8 +8,11 @@
 <style>
   :root { color-scheme: only light; }   /* 색·크기 값은 맨 아래 디자인 토큰 블록에 */
   /* 새 이모지(🪙 E13 등)용 컬러 글꼴: Windows 10·옛 폰 글꼴엔 그림이 없어 네모(□)로 나옴. 이 글자들만(unicode-range) 받아 씀.
-     글꼴 줄(--ff-emoji)에서 기기 이모지 글꼴 '뒤'라 기기에 그림이 있으면 기기 것. COLRv1이라 tech()로 못 그리는 브라우저(사파리)는 건너뜀.
+     글꼴 줄(--ff-emoji)에서 "GMM 기기 이모지"(기기 이모지 글꼴을 local()로, 같은 글자만) '뒤'라 기기에 그림이 있으면 기기 것. COLRv1이라 tech()로 못 그리는 브라우저(사파리)는 건너뜀.
+     기기 이모지 글꼴을 글꼴 줄에 이름으로 바로 적지 않는 까닭: 그러면 ☑ ⏸ ⬇ 〰 ⤴처럼 글자로 쓰는 기호까지 컬러 그림으로 바뀜(그림으로 쓸 것은 U+FE0F로 충분).
      글자를 더할 때: python3 tools/emoji_font.py (tests/emojifont.test.js가 빠진 글자를 잡음). bundle.py가 한 파일 안에 넣음 */
+  @font-face { font-family: "GMM 기기 이모지"; src: local("Apple Color Emoji"), local("AppleColorEmoji"), local("Segoe UI Emoji"), local("SegoeUIEmoji"), local("Noto Color Emoji"), local("NotoColorEmoji");
+    /* gmm-emoji-range */ unicode-range: U+1f6d6, U+1f7e1, U+1f7eb, U+1f971, U+1f9aa, U+1f9ca, U+1fa7a, U+1fa84, U+1fa91, U+1fa93, U+1fa94, U+1fa99, U+1fa9a, U+1fa9c, U+1fa9f, U+1faa3, U+1faa7, U+1faa8, U+1fab4, U+1fab5, U+1fab6, U+1fab8, U+1faba, U+1fabd, U+1fae3, U+1fae7; }
   @font-face { font-family: "GMM Emoji"; font-display: swap; src: url("assets/fonts/gmm-emoji.woff2") format("woff2") tech(color-COLRv1);
     /* gmm-emoji-range */ unicode-range: U+1f6d6, U+1f7e1, U+1f7eb, U+1f971, U+1f9aa, U+1f9ca, U+1fa7a, U+1fa84, U+1fa91, U+1fa93, U+1fa94, U+1fa99, U+1fa9a, U+1fa9c, U+1fa9f, U+1faa3, U+1faa7, U+1faa8, U+1fab4, U+1fab5, U+1fab6, U+1fab8, U+1faba, U+1fabd, U+1fae3, U+1fae7; }
   html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--c-sky); color: var(--c-ink);
@@ -690,9 +693,9 @@
   /* 방 화면: 가구 카드(이름 · 개수 · 크기 · 아늑함) · 행동 줄 [치우기 ··· 취소 · 돌리기 · 놓기] */
   /* ===== 디자인 토큰: 색·간격·반경·글자·그림자·층을 한곳에. 위의 규칙들은 값을 직접 쓰지 않고 여기 이름을 씀 ===== */
   :root {
-    /* 글꼴: 한글 → 시스템 → 기기 컬러 이모지 → GMM Emoji(새 이모지만, 위 @font-face). 이모지 글꼴을 이름으로 적어 두면
-       Windows에서 🖨️·🗝️처럼 기본이 글자 모양인 그림도 흑백 Segoe UI Symbol 대신 컬러로 나옴. 캔버스 글씨는 src/ui/fontStack.js */
-    --ff-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "GMM Emoji";
+    /* 글꼴: 한글 → 시스템 → 새 이모지만(위 @font-face 둘: 기기 컬러 이모지 → GMM Emoji). 🖨️·🗝️처럼 기본이 글자 모양인 그림은
+       글 속 U+FE0F로 컬러가 됨 — 기기 이모지 글꼴을 여기 이름으로 적으면 ☑ ⏸ ⬇ 같은 글자 기호까지 컬러로 바뀌어서 안 적음. 캔버스 글씨는 src/ui/fontStack.js */
+    --ff-emoji: "GMM 기기 이모지", "GMM Emoji";
     --ff-ui: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, var(--ff-emoji), sans-serif;
     /* 배율: hud.js가 --ui-auto(아주 큰 PC 화면에서만 1보다 큼)·--ui-user(설정 → 화면 → 글자·버튼 크기, 0.75~1.5)를 넣음. 위 규칙의 길이는 모두 N*var(--u) */
     --ui-auto: 1; --ui-user: 1; --ui-scale: calc(var(--ui-auto) * var(--ui-user)); --u: calc(1px * var(--ui-scale));
