@@ -12,7 +12,7 @@ function printTex() {                                                           
 }
 export class Footprints {
   constructor(scene) {
-    const geo = new THREE.PlaneGeometry(0.17, 0.2).rotateX(-Math.PI / 2);
+    const geo = new THREE.PlaneGeometry(0.17, 0.2).rotateX(-Math.PI / 2).rotateY(Math.PI);   // 그림 위쪽(발가락)이 갈매미 앞(+z, heading 0 = atan2(dx, dz))을 보게: rotateX만 하면 발가락이 −z(뒤)를 봐서 발자국이 거꾸로였음
     this.mesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ map: printTex(), transparent: true, depthWrite: false, opacity: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }), CAP_MAX);
     this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; this.mesh.userData.noToon = true; scene.add(this.mesh);
     this.mesh.setColorAt(0, new THREE.Color()); this.prints = []; this.next = 0; this.cap = 200; this.last = new Map();
@@ -33,7 +33,7 @@ export class Footprints {
     const s = u.scale || 1, h = u.heading || 0, y = world.standHeight(u.x, u.z) + 0.013;
     for (const side of [-1, 1]) this.push({ x: u.x + Math.cos(h) * 0.07 * s * side, z: u.z - Math.sin(h) * 0.07 * s * side, y, h, s: 1.2 + 0.4 * s, t: LIFE, kind });
     for (let i = 0; i < 6; i++) { const a = h + (i + 0.5) / 6 * Math.PI * 2, r = 0.26 * Math.sqrt(s);   // 바깥을 향한 튐 자국
-      this.push({ x: u.x + Math.sin(a) * r, z: u.z + Math.cos(a) * r, y: y + 0.001, h: a + Math.PI, s: 0.55 + 0.25 * s, t: LIFE, kind }); }
+      this.push({ x: u.x + Math.sin(a) * r, z: u.z + Math.cos(a) * r, y: y + 0.001, h: a, s: 0.55 + 0.25 * s, t: LIFE, kind }); }
     return kind;
   }
   stamp(world, u, side) {
