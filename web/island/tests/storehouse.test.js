@@ -172,3 +172,11 @@ test("길 없이 남은 뛰어놀기는 바로 끝남(한자리에 서서 굶지
   w.update(0.1);
   assert.ok(u.state !== "Zoomies" || u.path, "뛰어놀기에 갇히지 않음(끝내고 다음 일을 고름)");
 });
+
+test("굶는 갈매미가 같은 칸에 20초 넘게 갇혀 있으면 하던 것을 놓고 먹으러 감", () => {
+  const w = town(); w.instantBuild = true; put(w, "storehouse"); w.granary = 30;
+  const u = w.units[0], b = [...w.buildings.values()].find(q => q.defId === "bank");
+  u.state = "GoToBuilding"; u.targetBuildingId = b.id; u.path = null; u.once = null; u.full = 0; u.activity = "enter"; u.coins = 0;
+  const seen = new Set(); for (let t = 0; t < 25; t += 0.1) { u.full = 0; w.update(0.1); seen.add(u.activity); }
+  assert.ok(seen.has("eat") || u.state !== "GoToBuilding", `먹으러 감: ${[...seen].join(",")} ${u.state}`);
+});

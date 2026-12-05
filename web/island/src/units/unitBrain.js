@@ -716,6 +716,16 @@ function startSleep(u, world, rnd) {
 // ---------------------------------------------------------------- 쓰러짐(chrono.js FAINT_AT·FAINT_LIE)
 /** 쓰러질까: 깨어 밖에 있고(건물 안·잠·들림·배·헤엄 아님) 기력이 FAINT_AT 이하. 한 번 쓰러지면 기력이 잠 문턱(20) 위로 올라와야 다시 쓰러질 수 있음
  *  (배고파 깬 갈매미가 기력 2 근처에서 먹으러 가다 곧장 또 쓰러지지 않게. 저장 안 함 — 불러오면 처음부터) */
+/** 굶는 갈매미(포만감 0)가 밖에서 깨어 있는데 STARVE_STUCK_SECS 넘게 같은 칸에 서 있나(famesim 무겁게 씨앗 1·4·5: 뛰어놀기·건물로 가기 상태로
+ *  같은 칸에 100초 넘게 서서 굶음, 저장고엔 음식 56~80개). 맞으면 시계를 0으로 돌리고 true */
+const STARVE_STUCK_SECS = 20;
+function starveStuck(u, dt) {
+  if ((u.full ?? 80) > 0 || u.insideBuildingId || u.sailing || u.swimming || asleep(u) || u.state === US.Held || u.state === US.Fish) { u.stuckT = 0; return false; }   // 바닷가 낚시(먹이 잡기)는 제자리가 맞음
+  const c = Math.floor(u.x) * 4096 + Math.floor(u.z);
+  if (u.stuckCell !== c) { u.stuckCell = c; u.stuckT = 0; return false; }
+  u.stuckT = (u.stuckT || 0) + dt; if (u.stuckT <= STARVE_STUCK_SECS) return false;
+  u.stuckT = 0; return true;
+}
 const canFaint = u => !!u.needs && u.needs.energy <= CH.FAINT_AT && u.faintArm !== false && !u.insideBuildingId && !asleep(u) && u.state !== US.Held && !u.sailing && !u.swimming;
 /** 그 자리에서 쓰러짐: 하던 일·맡은 공사를 내려놓고(은행 짐은 창고로) FAINT_LIE초 누워 있음(😵). 알림 한 줄(world "faint") */
 function faintNow(u, world) {
@@ -1116,6 +1126,10 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
   }
   if ((u.needs?.energy ?? 0) > CH.SLEEP_BELOW) u.faintArm = true;
   if (canFaint(u)) faintNow(u, world);                                  // 기력이 0 가까이(FAINT_AT 이하) → 그 자리에서 쓰러짐
+  if (starveStuck(u, dt)) {                                             // 🆘 굶는데 한자리에 20초 넘게 서 있음(길이나 동작이 끊겨 같은 상태에 갇힘) → 하던 것을 놓고 먹을 것부터
+    u.once = null; u.path = null; u.ferry = null; setIdle(u, rnd, world, 0); emote(u, "배고파…");
+    startActivity(u, "eat", world, rnd); return settle(u, dt, world);
+  }
   if (u.once) {                                                         // 한 번 하는 동작이 끝날 때까지 기다림
     const o = u.once; o.t += dt;
     if (o.onHit && o.t >= o.hit) { const f = o.onHit; o.onHit = null; f(); }
