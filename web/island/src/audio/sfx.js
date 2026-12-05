@@ -158,7 +158,7 @@ export class Sfx {
     const len = pos && L ? L.camera.position.distanceTo(t) : R.near, d = pos && t ? Math.hypot(pos.x - t.x, pos.z - t.z) : 0;
     const g = stepGain({ d, len, followed: followed || !pos, night }) * vol * look.vol * (0.9 + Math.random() * 0.2); if (!g) { S.quiet++; return false; }
     const now = this.ctx.currentTime;
-    if (!followed && pos) {                                                         // 둘레 갈매미: 발소리끼리 0.1초 · 초당 3개까지(20마리가 걸어도 다다닥 하지 않게)
+    if (!followed) {                                                                // 둘레 갈매미·방 안 갈매미: 발소리끼리 0.1초 · 초당 3개까지(20마리가 걸어도 다다닥 하지 않게. 방 안 6마리가 초당 5.2개 · 1초에 14개 나던 것)
       if (now - (this.stepAt ?? -9) < R.gap) { S.gap++; return false; }
       this.stepTok = Math.min(R.rate, (this.stepTok ?? R.rate) + (now - (this.stepTokAt ?? now)) * R.rate); this.stepTokAt = now;
       if (this.stepTok < 1) { S.rate++; return false; }
@@ -171,7 +171,7 @@ export class Sfx {
     const r = rate * look.rate * (0.94 + Math.random() * 0.12);                      // 높낮이 ±6%
     const out = this.playFile(b, file, pri, now, g * R.base, r, "sfx"); if (!out) { S.voice++; return false; }
     if (k >= 0) { const o = live[k].out.gain; o.cancelScheduledValues(now); o.setValueAtTime(o.value, now); o.linearRampToValueAtTime(0, now + 0.03); live.splice(k, 1); }
-    live.push({ g, t0: now, end: now + b.duration / r, out }); this.stepFile[surf] = i; if (!followed && pos) { this.stepAt = now; this.stepTok -= 1; }
+    live.push({ g, t0: now, end: now + b.duration / r, out }); this.stepFile[surf] = i; if (!followed) { this.stepAt = now; this.stepTok -= 1; }
     S.played++; this.stepLog?.push({ surf, file, g, k: g * R.base, followed, d: +d.toFixed(2), len: +len.toFixed(1) });
     return true;
   }

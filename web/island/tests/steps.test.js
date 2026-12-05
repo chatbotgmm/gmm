@@ -123,3 +123,15 @@ test("방 안 발소리: 걷는 갈매미는 걸은 거리(RLIFE.STEP 칸)마다
   const want = walked / RLIFE.STEP;
   assert.ok(steps.length >= Math.floor(want * 0.8) && steps.length <= Math.ceil(want) + 1, `발소리 ${steps.length}번 · 걸은 거리로 ${want.toFixed(1)}번`);
 });
+
+test("방 안 발소리도 둘레 갈매미처럼 간격·초당 상한(6마리가 걸어도 다다닥 하지 않게), 따라가는 갈매미는 그대로", async () => {
+  const { Sfx } = await import("../src/audio/sfx.js");
+  const mk = () => { const s = new Sfx(); s.ctx = { state: "running", currentTime: 0 }; s.on = true; s.bornAt = 0; for (const f of Object.values(STEP_FILES).flat()) s.buf.set(f, { duration: 0.05 }); s.playFile = () => ({ gain: {} }); return s; };
+  const s = mk(); let n = 0;
+  for (let i = 0; i < 100; i++) { s.ctx.currentTime = i * 0.05; if (s.step("room", null)) n++; }   // 5초 동안 초당 20번 디딤(방 안 여러 마리)
+  assert.ok(n <= 5 * STEP_RULE.rate + STEP_RULE.rate, `방 안 5초에 ${n}번`);
+  assert.ok(n >= 5 * STEP_RULE.rate - 1, `방 안 발소리가 너무 적게 걸러짐(${n})`);
+  const f = mk(); let m = 0;
+  for (let i = 0; i < 100; i++) { f.ctx.currentTime = i * 0.05; if (f.step("grass", { x: 0, z: 0 }, { followed: true })) m++; }
+  assert.equal(m, 100, "따라가는 갈매미는 간격·상한 없음");
+});
