@@ -112,6 +112,7 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
   const hook = ww => {
     ww.realNow = () => clockMs;                                                   // 쓰다듬기 쉬는 시간(실제 90초)은 시뮬 시계로: 기기 시계면 하루 접속이 몇 초에 끝나 첫 번째 말고는 늘 「쉬는 중」
     if (ECON) { ww.on("loanPaid", () => { stat.loansPaid = (stat.loansPaid || 0) + 1; }); ww.on("market", e => { if (e.kind === "house" && e.loan > 0) stat.loansNew = (stat.loansNew || 0) + 1; }); }
+    ww.on("granary", e => { sto.gr[e.kind] = (sto.gr[e.kind] || 0) + (e.n || 1); });   // 저장고 맡김·사 먹음·나눔 수(검토: 풀기가 진짜 일어나나)
     ww.on("guestArrive", e => { stat.arrive += e.n; }); ww.on("guestLeave", e => { stat.leave++; stat.guestRep += e.rep; }); ww.on("guestSettle", () => { stat.settle++; });
     ww.on("starUp", e => { if (!at[e.stars]) at[e.stars] = day === 0 ? `d1 ${(sessT / 60).toFixed(1)}분` : `d${day + 1}`; });
     ww.on("bondStage", e => { if (e.stage >= 2) bond.h2 ??= day + 1; if (e.stage >= 3) bond.h3 ??= day + 1; });   // 처음 닿은 날만(답례가 나가는 때)
@@ -151,15 +152,17 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
   };
   let petList = [], econPrev = null;
   // 저장고 숫자(FAMESIM_STORE): 음식 값 10초마다 · 포만감 0인 갈매미-초 · 굶은 갈매미 · 공사 재료 가지러 간 길(칸 수: 가지러 가는 길 + 거기서 공사장까지)
-  const sto = { price: [], idx: [], winterPrice: [], starveSecs: 0, starved: new Set(), lowSecs: 0, trips: [], tripOpen: new Map(), lastState: new Map(), days: [] };
+  const sto = { price: [], idx: [], winterPrice: [], starveSecs: 0, starved: new Set(), lowSecs: 0, trips: [], tripOpen: new Map(), lastState: new Map(), days: [], idx0: [], sellN: 0, gr: {}, storeFetch: 0, bankFetch: 0 };
+  // 걸어갈 길이(칸): 지금 자리 → 남은 길 점들(길 점 수가 아니라 실제 거리)
+  const pathLen = u => { let L = 0, x = u.x, z = u.z; for (let i = u.pathIndex || 0; i < (u.path?.length || 0); i++) { const [px, pz] = u.path[i]; L += Math.hypot(px + 0.5 - x, pz + 0.5 - z); x = px + 0.5; z = pz + 0.5; } return L; };
   const stoSample = (ww, t) => {
-    if (Math.floor(t / 10) !== Math.floor((t - dt) / 10)) { const p = ww.foodPrice?.() ?? ww.prices?.food, P = ww.monOn?.() ? ww.bank.mon.P : 1; sto.price.push(p); sto.idx.push(p / P); if (ww.season === "winter") sto.winterPrice.push(p); }
+    if (Math.floor(t / 10) !== Math.floor((t - dt) / 10)) { const p = ww.foodPrice?.() ?? ww.prices?.food, P = ww.monOn?.() ? ww.bank.mon.P : 1; sto.price.push(p); sto.idx.push(p / P); if (ww.season === "winter") sto.winterPrice.push(p); if (ww.foodIdx0 != null) sto.idx0.push(ww.foodIdx0); if (ww.stabSelling?.()) sto.sellN++; }
     for (const u of ww.units) { const f = u.full ?? 80; if (f <= 0) { sto.starveSecs += dt; sto.starved.add(u.unitId);
         if (process.env.FAMESIM_DUMP && !sto.dumped) { sto.dumped = true; (await_fs()).writeFileSync(process.env.FAMESIM_DUMP, JSON.stringify({ save: ww.serialize(Date.now()), unit: u.unitId, season: ww.season })); }
         if (process.env.FAMESIM_STARVELOG && Math.floor(t / 15) !== Math.floor((t - dt) / 15)) console.log(`STARVE d${day + 1} ${Math.round(t)}s ${u.name} ${u.job} state=${u.state} act=${u.activity} in=${u.insideBuildingId || "-"} coins=${Math.round(u.coins || 0)} saved=${u.saved || 0} meals=${(u.inv?.food || 0) + (u.inv?.fish || 0)} gran=${ww.granary} price=${ww.foodPrice()} energy=${Math.round(u.needs?.energy ?? -1)} bodyT=${(u.bodyT ?? 0).toFixed(1)} sick=${!!u.sick} night=${ww.isNight} full=${(u.full ?? 0).toFixed(1)} at=${Math.floor(u.x)},${Math.floor(u.z)} cu=${ww.compAt?.(Math.floor(u.x), Math.floor(u.z))} cs=${ww.storeBs?.().map(b => `${b.door.x},${b.door.z}:${ww.compAt?.(b.door.x, b.door.z)}`).join("/")} walk=${ww.grid.isWalkable(Math.floor(u.x), Math.floor(u.z))} hint=${u.emoteText || ""}`); } if (f < 25) sto.lowSecs += dt;
       const was = sto.lastState.get(u.unitId); if (was !== u.state) { sto.lastState.set(u.unitId, u.state);
-        if (u.state === "GoFetch" && u.path) sto.tripOpen.set(u.unitId, u.path.length);
-        else if (u.state === "GoBuild" && sto.tripOpen.has(u.unitId)) { sto.trips.push(sto.tripOpen.get(u.unitId) + (u.path?.length || 0)); sto.tripOpen.delete(u.unitId); }
+        if (u.state === "GoFetch" && u.path) { sto.tripOpen.set(u.unitId, pathLen(u)); if (u.fetch?.at != null) sto.storeFetch++; else sto.bankFetch++; }
+        else if (u.state === "GoBuild" && sto.tripOpen.has(u.unitId)) { sto.trips.push(Math.round(sto.tripOpen.get(u.unitId) + pathLen(u))); sto.tripOpen.delete(u.unitId); }
         else if (u.state !== "GoFetch" && was === "GoFetch") {} } }
   };
   hook(w);
@@ -248,7 +251,7 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
   const top = Math.max(0, ...w.units.map(u => u.bond || 0)), h3n = w.units.filter(u => bondStage(u.bond) >= 3).length;
   const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0, sd = a => { const m = mean(a); return Math.sqrt(mean(a.map(x => (x - m) ** 2))); };
   const store = { priceMean: +mean(sto.price).toFixed(3), priceSd: +sd(sto.price).toFixed(3), priceMin: Math.min(...sto.price), priceMax: Math.max(...sto.price), winterPriceMean: +mean(sto.winterPrice).toFixed(3), winterPriceSd: +sd(sto.winterPrice).toFixed(3),
-    priceN: sto.price.length, idxMean: +mean(sto.idx).toFixed(3), idxSd: +sd(sto.idx).toFixed(3), starveSecs: Math.round(sto.starveSecs), starved: sto.starved.size, lowSecs: Math.round(sto.lowSecs), trips: sto.trips.length, tripMean: +mean(sto.trips).toFixed(1), tripMedian: median(sto.trips),
+    priceN: sto.price.length, idxMean: +mean(sto.idx).toFixed(3), idxSd: +sd(sto.idx).toFixed(3), starveSecs: Math.round(sto.starveSecs), starved: sto.starved.size, lowSecs: Math.round(sto.lowSecs), trips: sto.trips.length, tripMean: +mean(sto.trips).toFixed(1), tripMedian: median(sto.trips), idx0Mean: +mean(sto.idx0).toFixed(3), idx0Sd: +sd(sto.idx0).toFixed(3), storeFetch: sto.storeFetch, bankFetch: sto.bankFetch, sellShare: +(sto.sellN / Math.max(1, sto.price.length)).toFixed(3), gr: sto.gr,
     days: sto.days };
   return { seed, profile: profileName, at, rows, store, bond: { ...bond, top: Math.round(top * 10) / 10, h3n, gulls: w.units.length }, stat: { ...stat, perDay: +(stat.arrive / days).toFixed(2), repPerGuest: +(stat.guestRep / Math.max(1, stat.leave)).toFixed(2) } };
 }
