@@ -534,19 +534,20 @@ function peekDoor(e) {
 }
 function openPeek(b) {
   hud.houseCard(null); powerRange.tap(null); noPower.tap(null); unitControl.setFollow(null, true);
-  peekHint.hidden = true; return peekView.open(world, b);
+  peekHint.hidden = true; markPeekSeen(); return peekView.open(world, b);
 }
 // 처음 한 번 안내: 섬에 카페·병원이 있고 아직 들여다본 적이 없으면 화면에 보이는 문 위에 「👆 문을 톡」(누르면 바로 들여다봄 · 한 번 열면 다시 안 나옴)
 const peekHint = document.createElement("button"); peekHint.type = "button"; peekHint.className = "pkHint"; peekHint.textContent = "👆 문을 톡"; peekHint.hidden = true;
 peekHint.setAttribute("aria-label", "문을 누르면 안을 들여다봐요"); peekHint.style.position = "fixed"; peekHint.style.zIndex = "5"; document.body.appendChild(peekHint);
 let peekSeen = (() => { try { return localStorage.getItem("galmaemiman-peekSeen") === "1"; } catch { return false; } })();
+function markPeekSeen() { if (peekSeen) return; peekSeen = true; peekHint.hidden = true; try { localStorage.setItem("galmaemiman-peekSeen", "1"); } catch {} }   // 한 번 들여다보면 안내는 다시 안 나옴(안내가 건물 몸통을 덮어 카드 대신 안이 열리지 않게 · 다시 열어도 그대로)
 function stepPeekHint() {
   if (peekSeen || peekView.isOpen) { peekSeen ||= peekView.isOpen; peekHint.hidden = true; return; }
   if (tools.mode !== "view" || unitControl.follow) { peekHint.hidden = true; return; }
   const W = innerWidth, H = innerHeight, v = new THREE.Vector3(); let best = null, bd = 1e9;
   const others = [...world.buildings.values()].filter(o => world.isDone(o));
   for (const b of world.buildings.values()) { if (!canPeek(world, b) || !doorFaces(b, camera)) continue; const dp = doorPoint(b, toWorldX, toWorldZ); if (doorHidden(b, dp, camera, others, toWorldX, toWorldZ)) continue; v.copy(dp).project(camera); if (v.z > 1 || Math.abs(v.x) > 0.85 || Math.abs(v.y) > 0.75) continue; const d = Math.hypot(v.x, v.y); if (d < bd) { bd = d; best = { b, x: (v.x * 0.5 + 0.5) * W, y: (-v.y * 0.5 + 0.5) * H }; } }
-  peekHint.hidden = !best; if (best) { peekHint.style.left = `${best.x}px`; peekHint.style.top = `${best.y - 26}px`; peekHint.onclick = () => { peekSeen = true; openPeek(best.b); }; }
+  peekHint.hidden = !best; if (best) { peekHint.style.left = `${best.x}px`; peekHint.style.top = `${best.y - 26}px`; peekHint.onclick = () => openPeek(best.b); }
 }
 // 👉 톡: 성격별 반응(units/poke.js). 정·돈은 안 바뀜 · 소리만 반응 종류마다
 const POKE_SFX = { poke: [784, 988], sleep: [392, 330], sulk: [440, 370], sulkStart: [523, 440, 370], zoom: [659, 880, 1175] };
