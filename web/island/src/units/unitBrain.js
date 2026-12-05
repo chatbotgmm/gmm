@@ -883,7 +883,7 @@ function startDoctor(u, world) {
   const b = !u.sick && world.dutyClinic?.(u); if (!b || !world.patientsIn(b) || !startPath(u, world, b.door.x, b.door.z)) return false;
   u.state = US.GoToBuilding; u.targetBuildingId = b.id; u.goFor = "doctor"; emote(u, "🩺 진료하러!", 2.2); return true;
 }
-/** ☕ 바리스타(world/cafe.js): 맡은 카페에 줄 선 손님·코코아 사러 오는 손님·안에 쉬는 손님이 있으면 카페 카운터로(난수 안 씀, 당번 의사처럼).
+/** ☕ 바리스타(world/cafe.js): 맡은 카페에 줄 선 손님·코코아 사러 오는 손님이 있으면 카페 카운터로(난수 안 씀, 당번 의사처럼).
  *  배고프거나 지쳤으면 가지 않음(손님은 CAFE_WAIT_MAX초 뒤 스스로 사 마심) */
 function startBarista(u, world) {
   const b = !u.sick && world.dutyCafe?.(u); if (!b || (u.full ?? 80) < J.HUNGRY || (u.needs?.energy ?? 100) < M.TIRED) return false;
@@ -905,7 +905,7 @@ function keepInside(u, world) {
   if (u.insideAct === "sick") return !!u.sick;
   if (u.insideAct === "doctor") { const b = world.buildings.get(u.insideBuildingId); return !!b && !u.sick && world.patientsIn(b) > 0; }
   if (u.cafeWait != null) return true;                                             // ☕ 카운터 줄에서 코코아를 기다리는 중(바리스타가 안 오면 CAFE_WAIT_MAX초 뒤 World.stepCafes가 풀어 줌)
-  if (u.insideAct === "barista") { const b = world.buildings.get(u.insideBuildingId); return !!b && !u.sick && world.dutyCafe?.(u) === b && (CF.cafeQueueOf(world.units, b).length > 0 || CF.cafeGuestsOf(world.units, b, u).length > 0); }   // 바리스타: 손님이 있는 동안
+  if (u.insideAct === "barista") { const b = world.buildings.get(u.insideBuildingId); return !!b && !u.sick && world.dutyCafe?.(u) === b && CF.cafeNeedsBarista(world.units, b, u); }   // 바리스타: 줄 선 손님·오는 코코아 손님이 있는 동안
   if (u.insideAct === "warm") return (u.bodyT ?? CLIM.BODY_NORMAL) < CLIM.WARM_DONE || (CH.offHours(u, world) && (u.needs?.energy ?? 100) < CH.WAKE_AT && outdoorCold(u, world));
   return false;
 }
