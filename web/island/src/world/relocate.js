@@ -15,6 +15,7 @@ import { UnitState, GroundType } from "../data/types.js";
 import { checkPlacement } from "./placement.js";
 import { matchGround } from "./groundMatch.js";
 import { setIdle, rerouteMoved } from "../units/unitBrain.js";
+import { smallDef } from "./sizedDef.js";
 
 /** 이 건물을 옮길 수 없는 까닭(되면 "") */
 export function moveBlock(w, b) {
@@ -57,13 +58,16 @@ export function moveLinkProblem(w, b, fp) {
   return "";
 }
 
+/** 옮길 때 쓸 크기: 보통은 catalog 그대로(2×2로 남은 예전 분수도 옮기면 3×3), opt.small(↶ 되돌리기로 2×2였던 자리로)이면 예전 크기 */
+const sizedFor = (b, opt) => { const d = BUILDINGS[b.defId]; return opt.small && d.fountainFx ? smallDef(d) : d; };
+
 /** 옮길 수 있나: { ok, reason, cells, door, center, angle, elevation, … }. opt.links === false면 길 검사를 건너뜀(빈 자리 찾기용 빠른 판정) */
 export function moveCheck(w, id, ax, az, rot, opt = {}) {
   const b = w.buildings.get(id), why = moveBlock(w, b); rot = ((rot | 0) % 4 + 4) % 4;
   if (why) return { ok: false, reason: why };
-  const def = BUILDINGS[b.defId], r = lifted(w, b, () => checkPlacement(w.grid, def, ax, az, rot, w.units)), fail = reason => ({ ...r, ok: false, reason });
+  const def = sizedFor(b, opt), r = lifted(w, b, () => checkPlacement(w.grid, def, ax, az, rot, w.units)), fail = reason => ({ ...r, ok: false, reason });
   if (!r.ok) return r;
-  if (ax === b.x && az === b.z && rot === b.rot) return fail("지금 자리와 같아요");
+  if (ax === b.x && az === b.z && rot === b.rot && !opt.grow) return fail("지금 자리와 같아요");   // grow: 예전 2×2 분수를 그 자리 그대로 3×3으로 넓힘(fountainSize.js)
   const own = new Set(b.cells.map(([x, z]) => `${x},${z}`));
   if (r.cells.some(([x, z]) => w.isPlot(x, z) && !own.has(`${x},${z}`))) return fail("밭에는 놓을 수 없어요");
   if (opt.links !== false) { const lw = moveLinkProblem(w, b, r); if (lw) return fail(lw); }
@@ -74,7 +78,7 @@ export function moveCheck(w, id, ax, az, rot, opt = {}) {
 export function moveBuilding(w, id, ax, az, rot, opt = {}) {
   const r = moveCheck(w, id, ax, az, rot, opt); if (!r.ok || opt.dry) return r;
   const b = w.buildings.get(id), def = BUILDINGS[b.defId], g = w.grid, rnd = w.rnd;
-  const from = { x: b.x, z: b.z, rot: b.rot, cells: b.cells.map(c => [c[0], c[1]]), door: { ...b.door } }, matched = b.matched || null;
+  const from = { x: b.x, z: b.z, rot: b.rot, cells: b.cells.map(c => [c[0], c[1]]), door: { ...b.door }, small: !!b.small }, matched = b.matched || null;
   // 일을 그만둘 갈매미: 벤치에 앉은(일어나 옛 자리 문 앞에) · 이 밭 칸·낚시 자리를 찜한
   const plots = def.field ? from.cells.map(([x, z]) => w.plots.find(p => p.x === x && p.z === z) || null) : [];
   const spots = w.spots.filter(s => s.dock === id);
@@ -84,6 +88,7 @@ export function moveBuilding(w, id, ax, az, rot, opt = {}) {
   g.release(id);
   { const k = g.index(from.door.x, from.door.z), o = doorMate(w, b, k); if (o) g.reserveDoor(from.door.x, from.door.z, o.id); }   // 같이 쓰던 문 앞은 남은 건물 것으로
   b.x = ax; b.z = az; b.rot = r.rot; b.cells = r.cells.map(c => [c[0], c[1]]); b.door = { ...r.door }; b.elevation = r.elevation; b.matched = null;   // ↶ 짓기 되돌리기의 바닥 기록은 옛 자리 것이라 버림(새 자리에서 맞춘 바닥으로 다시 적음)
+  b.small = !!opt.small && !!def.fountainFx;                                     // 2×2로 남았던 예전 분수는 옮기면 3×3(되돌리기만 2×2로)
   g.occupy(b.cells, id, { ...info, surface: r.elevation });
   if (!def.bridge) g.reserveDoor(b.door.x, b.door.z, id);
   w.dropDecor(b.cells);
@@ -103,7 +108,7 @@ export function moveBuilding(w, id, ax, az, rot, opt = {}) {
   if (def.bank && w.wild) { const zb = w.zones.find(z => z.id === "bank"), c = w.center; if (zb) { zb.x = c.x; zb.z = c.z - 3; } }
   for (const u of w.units) rerouteMoved(u, w, b, rnd);
   w.emit("buildingMoved", { b, from });
-  return { ok: true, reason: "", building: b, undo: { id, from: { x: from.x, z: from.z, rot: from.rot }, to: { x: b.x, z: b.z, rot: b.rot }, ground, matched } };
+  return { ok: true, reason: "", building: b, undo: { id, from: { x: from.x, z: from.z, rot: from.rot, ...(from.small ? { small: true } : {}) }, to: { x: b.x, z: b.z, rot: b.rot }, ground, matched } };
 }
 
 /** ↶ 옮기기 되돌리기: 그사이 그 건물이 또 옮겨지거나 없어지지 않았으면 옛 자리로. 옮길 때 바꾼 새 자리 바닥(그 뒤 손으로 다시 칠하지 않은 칸)도 되돌림.
@@ -112,7 +117,7 @@ export function undoMove(w, rec) {
   const b = rec && w.buildings.get(rec.id);
   if (!b) return { ok: false, reason: "이미 없어요" };
   if (b.x !== rec.to.x || b.z !== rec.to.z || b.rot !== rec.to.rot) return { ok: false, reason: "그사이 또 옮겨서 되돌릴 수 없어요" };
-  const r = moveBuilding(w, rec.id, rec.from.x, rec.from.z, rec.from.rot, { noMatch: true, matched: rec.matched ?? null });
+  const r = moveBuilding(w, rec.id, rec.from.x, rec.from.z, rec.from.rot, { noMatch: true, matched: rec.matched ?? null, small: !!rec.from.small });
   if (!r.ok) return { ok: false, reason: `그사이 바뀌어서 되돌릴 수 없어요. ${r.reason}` };
   for (const [x, z, t, old] of rec.ground || []) if (w.grid.get(x, z)?.groundType === t && !w.isPlot(x, z) && w.grid.setGround(x, z, old)) w.emit("ground", { x, z });
   return { ok: true, reason: "", building: b, redo: rec };

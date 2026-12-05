@@ -184,7 +184,7 @@ float gpDirt(vec2 p, float fw) {
 export const PLAZA_RING = 1 / PATTERN.stones, PLAZA_RINGS = 15;                // 둥근 줄 폭(돌 줄과 같음) · 줄 수(바깥 반지름 = 안쪽 + 15줄 ≈ 6 m)
 const PLAZA_U = { value: new Float32Array(PLAZA_MAX * 4) };
 /** 분수 건물들 → 셰이더 자리(보는 곳 focus{x,z}(격자)에서 가까운 PLAZA_MAX개). three.js 없이 시험할 수 있게 숫자 배열만 다룸.
- *  buildings: [{x, z, w, d}] (차지 칸 왼위 + 크기). 안쪽 반지름은 분수 모델 반지름(차지 칸의 0.475배: 2칸 → 0.95 m) */
+ *  buildings: [{x, z, w, d}] (차지 칸 왼위 + 크기). 안쪽 반지름은 분수 모델 반지름(차지 칸의 0.475배: 3칸 → 1.425 m, 2×2로 남은 예전 분수 2칸 → 0.95 m). 3×3이면 가운데 = 가운데 칸 한가운데 */
 export function plazaSlots(buildings, focus = null, max = PLAZA_MAX) {
   const s = buildings.map(b => { const x = b.x + b.w / 2, z = b.z + b.d / 2, r0 = Math.min(b.w, b.d) * 0.475; return [x, z, r0, r0 + PLAZA_RING * PLAZA_RINGS, focus ? Math.hypot(x - focus.x, z - focus.z) : 0]; });
   if (focus) s.sort((a, b) => a[4] - b[4]);
