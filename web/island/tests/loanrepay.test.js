@@ -98,3 +98,16 @@ test("밥값 두 번어치는 빚보다 먼저: 물가가 올라 음식 값 × 2
   mini.coins = 20; mini.saved = 0; const due = mini.loan.due; w.prices.food = 8;
   const k = BK.repayOf(mini.loan, mini.coins, 0, w.repayKeep(mini)); assert.equal(k, Math.min(due, 4), "날이 바뀔 때도 같은 문턱");
 });
+
+test("돈의 합: 빚진 갈매미들이 낮 동안 갚기 · 날이 바뀔 때(예금 포함) · 다녀온 사이로 갚으며 마을 3일을 돌아도 M은 찍은 돈·손님 돈·꾸미기 값만큼만 바뀜(리뷰 확인)", () => {
+  const w = World.create(7, seededRandom(5), { wild: true, firstGull: true });
+  for (const n of ["목수", "미니", "건축가", "나무꾼"]) w.addUnitByName(n);
+  w.bank.vault = 500; const us = w.units;
+  us.forEach((u, i) => { u.coins = [3, 25, 60, 12, 40][i % 5]; u.saved = [0, 30, 5, 0, 20][i % 5]; u.loan = { left: 30 + 10 * i, per: 6 + 2 * i, orig: 30 + 10 * i, due: i % 2 ? 9 : 0 }; });
+  const M = () => w.bank.vault + us.reduce((a, u) => a + (u.coins || 0) + (u.saved || 0), 0) + [...w.buildings.values()].reduce((a, b) => a + (b.order?.left || 0), 0) + w.feesHeld();
+  const ext = () => (w.bank.printed || 0) + (w.bank.guestIn || 0) - (w.bank.custom || 0), m0 = M(), e0 = ext(), r0 = w.bank.repaid;
+  for (let t = 0; t < 3 * NEWS_DAY_SECS; t += 0.25) w.update(0.25);
+  w.awayDues(20, 20 * 3600e3, new Date(2026, 11, 5, 12));
+  assert.ok(w.bank.repaid - r0 > 0, "실제로 갚았음");
+  assert.equal(M() - m0, ext() - e0);
+});
