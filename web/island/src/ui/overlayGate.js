@@ -59,6 +59,14 @@ export function makeOverlayGate({ probe = () => null, tapMs = GATE_TAP_MS, calmM
   return api;
 }
 
+/** 누름을 「방금 누른 것」으로 셀까(gate.tap에 넘길 값). 판이 없으면 모두 셈. 판이 열려 있으면 단추(판 안 대답 · inPanel)와 3D 화면(판 밖 섬을 누름)만 셈 —
+ *  판의 글을 읽거나 끌어 내리며 누른 것은 안 셈(그 사이에 저절로 온 바로 알림이 카드 위에 뜨지 않게). 돌려주는 값 null = 안 셈 | { inPanel } */
+export function tapKind(busy, { button = false, canvas = false } = {}) {
+  if (!busy) return { inPanel: false };
+  if (button) return { inPanel: true };
+  return canvas ? { inPanel: false } : null;
+}
+
 const importantKind = k => k === "warn" || k === "error";
 /** 알림 줄 대기열에 넣기(같은 글은 ×n으로 묶음 · 넘치면 주의가 아닌 오래된 것부터 버림). 돌려주는 값 = 버린 것들
  *  q: [{ text, kind, n, at? }] · held: 판이 열려 있나(그때는 대기열 전체에서 같은 글을 찾음 · 더 많이 기다림) */

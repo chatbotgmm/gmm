@@ -201,3 +201,12 @@ test("닫히자마자 묻는 ready도 방금 닫힌 때를 앎(tick을 기다리
 test("처음 안내는 닫힌 뒤 첫 보상 띠가 다 지나간 다음에(말풍선이 띠를 덮지 않게)", () => {
   assert.ok(G.GATE_STAGGER.coach >= G.GATE_STAGGER.reward + R.RF_MEDIUM_MS);
 });
+
+test("tapKind: 판이 열려 있으면 단추·섬 누름만 「방금 누른 것」(카드 글을 읽으며 누른 것은 아님)", () => {
+  assert.deepEqual(G.tapKind(null, {}), { inPanel: false }, "판이 없으면 어디를 눌러도 셈");
+  assert.deepEqual(G.tapKind("card", { button: true }), { inPanel: true });
+  assert.deepEqual(G.tapKind("card", { canvas: true }), { inPanel: false }, "넓은 화면에서 카드를 연 채 섬을 누름");
+  assert.equal(G.tapKind("card", {}), null, "카드 글을 끌어 읽은 누름은 안 셈 → 그 사이 저절로 온 바로 알림(변신 시작 등)은 미룸");
+  const hud = src("src/ui/hud.js");
+  assert.match(hud, /tapKind\(!!g\.isBusy\(\), \{ button: .*canvas: t\?\.tagName === "CANVAS" \}\); if \(k\) g\.tap\(performance\.now\(\), k\.inPanel\)/);
+});

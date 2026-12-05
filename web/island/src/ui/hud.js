@@ -20,7 +20,7 @@ import { stashTotals } from "../world/belongings.js";
 import { SKY_EVENTS } from "../world/skywatch.js";
 import { DAILY_COUNT } from "../world/daily.js";
 import { CoachMarks } from "./coach.js";
-import { makeOverlayGate, GATE_MAX, queueToast, requeueToast, badgeText, badgeLabel, badgeSpot } from "./overlayGate.js";
+import { makeOverlayGate, tapKind, GATE_MAX, queueToast, requeueToast, badgeText, badgeLabel, badgeSpot } from "./overlayGate.js";
 import { josa } from "../util.js";
 import { moreBox, vaultChipOf, townChipOf, tempChipOf, hungerCall, HUNGER_CHIP, DECO_GROUPS, decoGroupOf, galleryOrder, galleryShows } from "./hudParts.js";
 import { makeSpendSum, chipSpendText, countAt, VF_SUM_MS, VF_COUNT_MS, VF_FLASH_MS } from "./vaultFx.js";
@@ -1125,7 +1125,7 @@ export class Hud {
   initGate() {
     const g = this.gate = makeOverlayGate({ probe: () => this.readingSurface() });
     g.count("toast", () => this.toastQ.filter(x => x.q).length);
-    addEventListener("pointerdown", e => { const busy = !!g.isBusy(); g.tap(performance.now(), busy && !!e.target?.closest?.("button, [role=button], a, [data-gift]")); }, true);   // 판 안 단추를 누른 직후의 대답은 미루지 않음(끌어 읽기는 셈 안 함)
+    addEventListener("pointerdown", e => { const t = e.target, k = tapKind(!!g.isBusy(), { button: !!t?.closest?.("button, [role=button], a, [data-gift]"), canvas: t?.tagName === "CANVAS" }); if (k) g.tap(performance.now(), k.inPanel); }, true);   // 판 안 단추·섬을 누른 직후의 대답은 미루지 않음(판 글을 읽거나 끌어 내리는 누름은 셈 안 함)
     addEventListener("keydown", () => g.tap(performance.now()), true);
     const bd = this.gateBadge = document.createElement("div"); bd.id = "gateBadge"; bd.hidden = true; bd.setAttribute("role", "status"); document.body.appendChild(bd);
     setInterval(() => this.gateTick(), 250);
