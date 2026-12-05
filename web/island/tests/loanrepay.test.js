@@ -77,3 +77,15 @@ test("옷값은 빚보다 먼저: 추웠던 적이 있고 잡화점이 있으면
   mini.clothes = ["scarf", "coat"]; assert.equal(w.repayKeep(mini), BK.REPAY_KEEP, "옷을 다 가졌으면 10");
   mini.clothes = []; w.shopB = () => null; assert.equal(w.repayKeep(mini), BK.REPAY_KEEP, "잡화점이 없으면 살 수 없으니 10");
 });
+
+test("옛 저장의 불어난 빚(orig 없음): 처음 빚 ≈ per × 5로 보고 그 1.5배까지 줄임 → 줄인 몫은 bank.forgiven, 돈의 합은 그대로(리뷰 고침)", () => {
+  assert.deepEqual(BK.loanFromSave({ left: 6614, per: 6 }), { left: 45, per: 6, orig: 30, due: 0 }, "famesim 열심히 30일 옛 저장의 빚: 처음 ≈ 30 → 45");
+  assert.deepEqual(BK.loanFromSave({ left: 12, per: 6 }), { left: 12, per: 6, orig: 12, due: 0 }, "덜 갚은 빚은 그대로");
+  assert.deepEqual(BK.loanFromSave({ left: 6614, per: 6, orig: 30, due: 9 }), { left: 6614, per: 6, orig: 30, due: 9 }, "새 저장(orig 있음)은 손대지 않음");
+  const { w, mini } = town(); mini.loan = { left: 30, per: 6, orig: 30, due: 0 }; mini.coins = 7; mini.saved = 3;
+  const j = JSON.parse(JSON.stringify(w.serialize(0))), ju = j.units.find(u => u.name === "미니"); ju.loan = { left: 6614, per: 6 };   // 예전 모양 대출
+  const f0 = j.bank.forgiven || 0, w2 = World.fromJSON(j, seededRandom(1)), m2 = w2.units.find(u => u.name === "미니");
+  assert.deepEqual(m2.loan, { left: 45, per: 6, orig: 30, due: 0 }); assert.equal(w2.bank.forgiven - f0, 6614 - 45, "줄인 빚은 장부에");
+  const M = x => x.bank.vault + x.units.reduce((a, u) => a + (u.coins || 0) + (u.saved || 0), 0);
+  assert.equal(M(w2), M(w), "빚을 줄여도 금고·주머니·예금은 그대로");
+});

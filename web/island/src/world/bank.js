@@ -145,5 +145,11 @@ export function bankFromSave(j, time = 0) {
 /** 저장에서 읽은 갈매미 대출(없으면 null) */
 export function loanFromSave(l) {
   const left = Math.max(0, Math.floor(num(l?.left))), per = Math.max(1, Math.floor(num(l?.per))), orig = Math.max(0, Math.floor(num(l?.orig))), due = Math.max(0, Math.floor(num(l?.due)));
-  return left > 0 ? { left, per, orig: orig || left, due: Math.min(left, due) } : null;   // orig(처음 빌린 돈)가 없는 옛 저장: 지금 빚을 처음 빚으로(더 불어나지 않게) · due(밀린 몫)가 없으면 0
+  if (!(left > 0)) return null;
+  if (orig) return { left, per, orig, due: Math.min(left, due) };
+  // orig(처음 빌린 돈)가 없는 옛 저장: 예전 규칙은 빌릴 때 per = ceil(빌린 돈 ÷ LOAN_DAYS)로 정하고 바꾸지 않았으므로 처음 빚 ≈ per × LOAN_DAYS(올림 탓에 4닢까지 큼).
+  // 예전 이자(갚든 못 갚든 마을 날마다)로 불어난 빚(famesim 열심히 30일: 처음 25~35닢이 4,000~6,600닢)은 그 LOAN_CAP배로 줄임 — 아니면 하루 몫이 수백~천 닢이 되어
+  // 그 갈매미 주머니를 몇 달 동안 10닢으로 묶음. 줄인 몫은 World.fromJSON이 bank.forgiven에(빚은 돈이 아니라 돈의 합 M은 그대로)
+  const o = Math.min(left, per * LOAN_DAYS);
+  return { left: Math.min(left, Math.ceil(o * LOAN_CAP)), per, orig: o, due: 0 };
 }
