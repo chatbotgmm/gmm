@@ -660,7 +660,7 @@ test("실내 꾸미기: 집마다 구조(방·문·계단), 놓기·옮기기·�
   // 2층집: 1층 거실(계단) + 2층 침실(계단 구멍), 계단 칸엔 못 놓음, 침대는 침실 층에 알아서
   const q2 = spot("cottage"), c2 = w.placeBuilding("cottage", q2[0], q2[1], 0, null, 1e9).building, ls = F.levels(c2);
   assert.equal(ls.length, 3, "거실·침실·부엌"); assert.equal(ls[0].stairs.dir, "up"); assert.equal(ls[1].stairs.dir, "down"); assert.equal(ls[1].role, "bedroom");
-  assert.equal(F.fits(ls[0], "chair", 4, 0, 0), false, "계단 칸"); assert.equal(F.fits(ls[0], "chair", 5, 1, 0), false, "계단 앞 디딤 칸"); assert.equal(F.fits(ls[1], "chair", 5, 0, 0), false, "계단 구멍");
+  assert.equal(F.fits(ls[0], "chair", 0, 1, 0), false, "계단 칸(왼쪽 뒤 구석)"); assert.equal(F.fits(ls[0], "chair", 0, 2, 0), false, "계단 앞 디딤 칸"); assert.equal(F.fits(ls[1], "chair", 0, 0, 0), false, "계단 구멍");
   assert.equal(F.autoPlace(w, c2, "bed"), true); assert.equal(ls[1].furniture.some(o => o.id === "bed"), true, "침대는 2층 침실에");
   assert.equal(F.autoPlace(w, c2, "sofa"), true); assert.equal(ls[0].furniture.some(o => o.id === "sofa"), true, "소파는 1층에");
   c2.interior.stash.plant = 1; const pc = [[0, 4], [5, 4], [0, 1]].find(([x, z]) => F.fits(ls[1], "plant", x, z, 0)); assert.equal(F.place(w, c2, "plant", pc[0], pc[1], 0, 1), true); assert.ok(ls[1].furniture.some(o => o.id === "plant"), "2층에 직접 놓기");
