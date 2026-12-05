@@ -763,8 +763,8 @@ function nightWander(u, world, sx, sz) {
 }
 /** 노는 중일 때만 어둠을 무서워함(일·먹기·잠자리·몸 녹이기·병·축제·모임·배·헤엄은 막지 않음) */
 const FEAR_STATES = new Set([US.Idle, US.Wander, US.Visit, US.Zoomies, US.Curious, US.Sit, US.Avoid]);
-/** 축제 광장 둘레·🗝 이야기 모임 자리는 다 같이 있어 안 무서움 */
-const togetherSafe = (u, world) => (!!world.festival && Math.hypot(world.festival.x - u.x, world.festival.z - u.z) < 8) || (!!world.gather && u.gathered === world.gather.id);
+/** 축제 광장 둘레·🗝 이야기 모임 자리·☀ 은행 앞 첫 인사 모임(world/morningMeet.js, 모임이 이어지는 동안)은 다 같이 있어 안 무서움 */
+const togetherSafe = (u, world) => (!!world.festival && Math.hypot(world.festival.x - u.x, world.festival.z - u.z) < 8) || (!!world.gather && u.gathered === world.gather.id) || !!world.meet?.ids?.includes(u.unitId);
 /** 어둠 무서움 한 걸음: 밤에 노는 중인 아침형이 무서운 어둠(NL.scaryAt: 빛 0이고 집 둘레 밖)에 FEAR_AFTER초 넘게 있으면 한 번(갈매미마다 FEAR_COOL초에 한 번):
  *  배움 +, 재미 조금 −, 말풍선(마을 전체 FEAR_SAY_GAP초에 하나, 한글은 하루 3번 chatter 「fear」), 가까운 불빛 한가운데 → 내 집 문으로 조금 빨리(u.hurry).
  *  갈 곳이 없으면(집도 빛도 없음) 그 자리에서 놀라기만. 무서워했으면 true. 난수 안 씀 */

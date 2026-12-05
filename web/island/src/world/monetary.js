@@ -86,6 +86,10 @@ export const payableOf = (want, vault, P = 1) => Math.max(0, Math.min(Math.max(0
 export const printLeftOf = printed => Math.max(0, PRINT_DAY_MAX - Math.max(0, printed || 0));
 /** 이만큼 찍어도 되나 */
 export const canPrint = (n, printed) => PRINT_STEPS.includes(n) && n <= printLeftOf(printed);
+/** 🫧 찍기 비용 훅(꿈방울 #47 자리): 지금은 늘 { dream: 0 }. 0이면 찍기 판에 비용 줄을 그리지 않고 World.print도 예전과 같음 */
+export function mintCost(n, world = null) { void n; void world; return { dream: 0 }; }
+/** 비용을 낼 수 있나(have = { dream: 가진 꿈방울 }). 비용이 0이면 늘 true */
+export const mintPayable = (cost, have = null) => !(cost?.dream > 0) || (have?.dream || 0) >= cost.dream;
 /** 남겨 둘 돈(장보기·예금에 안 씀) */
 export const keepOf = (P, merchant = false) => (KEEP + (merchant ? MERCHANT_KEEP : 0)) * P;
 /** 오늘 예금을 얼마나 옮길지(+ 맡김, − 꺼냄): 목표 = 여윳돈 × saveShare(r), 하루에 차이의 STICK만. 맡기는 건 주머니에 있는 만큼만 */

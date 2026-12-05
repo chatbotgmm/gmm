@@ -4,10 +4,7 @@ import assert from "node:assert/strict";
 import { World } from "../src/world/World.js";
 import { seededRandom } from "../src/util.js";
 import * as MON from "../src/world/monetary.js";
-import { monHtml, monArrow, printAsk, printPick, printRise, flowWeek, bankAppHtml } from "../src/ui/monView.js";
-import { setAdv } from "../src/ui/viewPrefs.js";
-/** 🔧 자세히 보기(관리자)를 켠 채로 fn을 돌림(끝나면 쉬운 보기로 되돌림) */
-const withAdv = fn => { setAdv(true); try { return fn(); } finally { setAdv(false); } };
+import { monHtml, monArrow, printAsk, printPick, printRise, flowWeek } from "../src/ui/monView.js";
 
 function town() {
   const w = World.create(7, seededRandom(3), { wild: true, firstGull: true });
@@ -64,19 +61,11 @@ test("손잡이: 금리 0~5 · 매입 예산 자동이면 단계 칸 숨김, 직
   assert.equal([...h.matchAll(/data-mon="issue"/g)].length, MON.STEPS.length); assert.match(h, /data-mon="issue" data-v="30" class="on"/); assert.match(h, /다음 날부터 하루 🪙/, "단계를 바꾸면 한도는 다음 날부터라고 알림");
 });
 
-test("돈 흐름 표: 찍은 돈은 새 돈, 품삯은 금고 → 마을, 탭은 중앙은행이 있을 때만", () => {
+test("돈 흐름 표: 찍은 돈은 새 돈, 품삯은 금고 → 마을", () => {
   const w = town(); w.print(100); w.led("wages", 7); w.led("tax", 3);
   const f = flowWeek(w);
   assert.equal(f.neu[0][1], 100); assert.equal(f.out.find(r => r[0].includes("품삯"))[1], 7); assert.equal(f.back.find(r => r[0].includes("세금"))[1], 3);
-  withAdv(() => {
-    assert.match(bankAppHtml(w), /data-banktab="vault" aria-selected="true"/);
-    assert.match(bankAppHtml(w, undefined, { tab: "mon" }), /data-banktab="mon" aria-selected="true"[\s\S]*mon-kpis/);
-    const old = World.create(7, seededRandom(3)); assert.ok(!/data-banktab/.test(bankAppHtml(old)), "예전 섬은 탭 없음");
-  });
-  // 쉬운 보기(기본): 탭·중앙은행 판·세금·물가 없이 금고 하나 + 🖨 동전 찍기(새 돈이 생기는 유일한 길이라 남김)
-  for (const tab of ["vault", "mon"]) { const h = bankAppHtml(w, undefined, { tab });
-    assert.ok(!/data-banktab|mon-kpis|금리|물가|세금|숙박|대출|마을에 도는 돈|×\d/.test(h), `쉬운 은행(${tab})엔 속사정 없음`);
-    assert.match(h, /내 금고/); assert.match(h, /data-mon="print" data-v="100"/); assert.match(h, /갈매미들이 낸 돈/); }
+  // 은행 앱 칸·쉬운 보기 검사는 tests/bankapp.test.js(ui/bankApp.js)로 옮김
 });
 
 test("🎁 축하 단추: 금고에 품삯 몫(BUY_KEEP × P)이 남을 때만 켜짐, 모자라면 까닭 한 줄", () => {

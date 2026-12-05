@@ -1,8 +1,8 @@
 // 플레이어가 받는 보상을 크게 보여 주는 효과의 순수 로직(DOM·소리·타이머 없음 → tests/rewardfx.test.js). 화면은 ui/rewardView.js.
 //  · 단계(tier) 셋:
 //    small  = 큰 「+N 🪙」 숫자가 떠올라 금고 칩으로 날아감(세금·숙박비처럼 자주·저절로 들어오는 돈). 같은 곳으로 가는 것은 RF_SUM_MS 안에 합침
-//    medium = 화면 위쪽 가운데 띠(큰 아이콘 + 굵은 한 줄 + 짧은 덧말). RF_MEDIUM_MS 뒤 저절로 사라짐, 누를 수 없음(놀이를 막지 않음)
-//    big    = 화면 가운데 큰 카드(빛·색종이·통통 튐 + 팡파르). 누르면 받기, 안 눌러도 RF_BIG_MS 뒤 저절로 받음
+//    medium = 화면 위쪽 가운데 띠(큰 아이콘 + 굵은 한 줄 + 짧은 덧말). 위쪽 알림 줄(#msg) 아래에 뜨고, RF_MEDIUM_MS 뒤 저절로 사라지거나 누르면 바로 사라짐
+//    big    = 화면 가운데 큰 카드(빛·색종이·통통 튐 + 팡파르). 카드나 화면 어디를 눌러도 받기, 안 눌러도 RF_BIG_MS 뒤 저절로 받음
 //  · 한 번에 하나만(띠·카드가 겹치지 않음): 차례(큐)로. 큰 카드가 먼저. 건설 모드·방 안·편지가 떠 있는 동안 큰 카드는 기다렸다가 돌아오면 보여 줌
 //    (띠는 그대로 보임 — 작고 저절로 사라짐). 너무 밀리면(RF_MAX_Q) 오래된 띠부터 버림(알림 기록엔 남음)
 //  · rewardOf(ev, arg, world): 월드 이벤트 → 보상 모양 { tier, icon, title, line, n?, to, snd, key } 또는 null(플레이어 보상이 아님)
@@ -54,7 +54,8 @@ export function rewardOf(ev, a, world) {
       if (it.rareOf) return { tier: "medium", rare: true, icon: itemIcon(it), title: got(nameOf(it)), line: `🌟 드문 반짝이! ${nameOf(ITEMS.find(i => i.id === it.rareOf))}의 귀한 모습`, to: "bag", snd: "glint", key: `sparkleRare:${it.id}`, ms: RF_RARE_MS };   // 🌟 드문 반짝이: 조금 더 큰 띠, 따로 보임
       return { tier: it.rarity && it.rarity !== "common" ? "big" : "medium", icon: itemIcon(it), title: got(nameOf(it)), line: "🎁 내 주머니에 쏙!", to: "bag", snd: "glint", key: `sparkle:${it.id}`, group: "sparkle", gift: { id: it.id, name: nameOf(it) } }; }
     case "greet": { const it = a.item, u = a.u; if (!it || !u) return null;   // 오늘의 첫 인사: 실제 날짜마다 한 번 갈매미가 문 앞으로 달려와 준 작은 물건
-      return { tier: "medium", icon: itemIcon(it), title: got(nameOf(it)), line: `💛 ${u.name}의 오늘의 첫 인사 · 🎁 내 주머니로`, to: "bag", snd: "glint", key: "greet" }; }
+      const n = a.meet?.length || 0;   // ☀ 아침 모임(World.morningMeet): 모인 수
+      return { tier: "medium", icon: itemIcon(it), title: got(nameOf(it)), line: n > 1 ? `💛 오늘의 첫 인사 ☀ 은행 앞에 ${n}마리가 모였어요` : `💛 ${u.name}의 오늘의 첫 인사 🎁 내 주머니로`, to: "bag", snd: "glint", key: "greet" }; }
     case "stampBuy": { const it = a.item; if (!it) return null;   // 도장 가게: 도장으로 바꾼 한정 가구·귀한 선물
       return { tier: "big", icon: itemIcon(it), title: got(it.name), line: it.furniture ? `🏪 도장 가게 한정 가구 · ${FURNI_LINE}` : "🏪 도장 가게 귀한 선물 · 🎁 내 주머니로", to: "bag", snd: "fanfare", key: `stamp:${it.id}` }; }
     case "medalGift": case "donateGift": { const it = a.item; if (!it) return null;   // 수족관 금메달·기증 기념 가구
@@ -180,6 +181,8 @@ export function makeRewardQueue({ mediumMs = RF_MEDIUM_MS, bigMs = RF_BIG_MS, bi
     },
     /** 큰 카드 받기(누름). 너무 빨리 누르면(bigMin 전) 무시(force면 언제나) */
     collect(now, force = false) { if (!cur || cur.tier !== "big" || (!force && now - cur.t0 < bigMin)) return false; cur.until = now; return true; },   // force: 건설 모드·방에 들어가면 보이던 카드는 바로 받음
+    /** 띠 닫기(누름): 보이는 띠를 바로 끝냄. 큰 카드는 collect로 */
+    dismiss(now) { if (!cur || cur.tier === "big") return false; cur.until = now; return true; },
     step(now, { hold = false } = {}) {
       let end = null;
       if (cur && now >= cur.until) { end = cur; cur = null; freeAt = now + gap + (end.tier === "big" ? 380 : 0); }   // 큰 카드는 날아가는 동안 조금 더 비움

@@ -35,6 +35,7 @@ import { sizeNoise, fishSize, donatable, giftsEarned, DONATE_GIFTS, donatedFromS
 import { fishMedal, grantMedalGifts, medalGiftsFromSave } from "./medals.js";
 import { newsFor, addNews, newsFromSave, awayHours, awayCasts, newsDay, awayBuildCycles, awayDuesDays, awayGiftCount } from "./news.js";
 import { SKY_EVENTS, skySeed, RAINBOW_CHANCE, METEOR_CHECK_SECS, METEOR_CHANCE, STAR_CHECK_SECS, STAR_CHANCE, STAR_MAX, STAR_ITEM, SKY_LOOK_CHANCE, skySeenFromSave } from "./skywatch.js";
+import * as MM from "./morningMeet.js";
 import { FESTIVAL_RANK, FESTIVAL_SECS, FESTIVAL_CHEER_SECS, festivalOf, festivalGift, festivalPlaza, festiveCount, festivalFromSave, festivalsFromSave } from "./festival.js";
 import { paintableUnder, matchGround } from "./groundMatch.js";
 import { rollDaily, dailyNote, dailyAllDone, dailyFromSave, stampBoughtFromSave, STAMP_SHOP, STAMP_GIFTS, stampCost, hashText, STAMP_COINS, DAILY_COUNT, DAILY_GROUP, DAILY_POOL } from "./daily.js";
@@ -185,7 +186,7 @@ export class World {
     // 오늘의 부탁: 그날의 부탁 { key 실제 날짜, reqs, stamped }(화면이 setDay로 날짜를 넣어 줄 때 고름. 그 전엔 null) · 모은 도장 · 도장 가게에서 산 것 { id: 개수 }
     this.daily = null; this.stamps = Math.max(0, extra.stamps | 0); this.stampBought = stampBoughtFromSave(extra.stampBought);
     // 오늘의 첫 인사(greetToday): 마지막으로 인사받은 실제 날짜 열쇠(예전 저장엔 없음 → 다음 접속에 인사) · 다녀온 사이 문 앞에서 기다리는 갈매미 id(저장 안 함)
-    this.greetDay = typeof extra.greetDay === "string" ? extra.greetDay : null; this.doorGull = null; this.doorSay = null;
+    this.greetDay = typeof extra.greetDay === "string" ? extra.greetDay : null; this.doorGull = null; this.doorSay = null; this.meet = null;   // meet: ☀ 아침 모임(저장 안 함, 90초)
     // ✨ 반짝이(sparkles.js): 지도에 있는 것 [{ id, k 물건 id, x, z, t 남은 초 }] · 다음 회차까지 쌓는 시계(SPARKLE_EVERY) · 다음 회차가 먼저 찾을 곳(바닷가·마을 번갈아) ·
     //  이야기 차례 시계(STORY_WAVE_SECS — 반짝이 회차와 따로, 예전 200초 그대로) · 반짝이만 쓰는 난수(다른 일의 순서를 바꾸지 않음)
     this.sparkles = []; this.sparkId = 1; this.sparkClock = SPARKLE_EVERY - SPARKLE_FIRST; this.sparkNext = SPARKLE_FIRST_WHERE; this.waveClock = STORY_WAVE_SECS - SPARKLE_FIRST;
@@ -911,7 +912,7 @@ export class World {
   print(n) {
     const bk = this.bank, mon = bk?.mon, d = newsDay(this.time); if (!this.monOn()) return 0;
     if (mon.printDay !== d) { mon.printDay = d; mon.printed = 0; }
-    if (!MON.canPrint(n, mon.printed)) return 0;
+    if (!MON.canPrint(n, mon.printed) || !MON.mintPayable(MON.mintCost(n, this), this.mintPurse?.())) return 0;   // 🫧 비용 훅(#47): 지금은 늘 0이라 그대로
     mon.printed += n; bk.vault += n; bk.issued += n; bk.printed += n; this.led("printed", n);
     if (bk.vault >= BK.VAULT_REARM) bk.low = 0;
     this.emit("monPrint", { n, today: mon.printed, left: MON.printLeftOf(mon.printed) }); this.settleOwed(); return n;
@@ -1824,10 +1825,38 @@ export class World {
     const rnd = seededRandom(hashText(`greet:${this.seed ?? 7}:${key}`)), pool = [...this.units].sort((a, b) => a.unitId.localeCompare(b.unitId));
     const outside = pool.filter(u => !u.insideBuildingId && !u.sailing && u.state !== UnitState.Held), pick = Math.floor(rnd() * pool.length), k = kinds[Math.floor(rnd() * kinds.length)].id;
     const u = outside.find(o => o.unitId === this.doorGull) || outside[pick % Math.max(1, outside.length)] || pool[pick];
-    const item = ITEMS.find(it => it.id === k), says = ["좋은 아침! 이거 주웠어 ♪", "오늘 처음 만났네! 선물이야", "히히, 너 주려고 챙겼어", "왔다! 이거 받아 ♪"], say = says[Math.floor(rnd() * says.length)];
+    const item = ITEMS.find(it => it.id === k), says = [MM.meetMorning(this.hour) ? "좋은 아침! 이거 주웠어 ♪" : "반가워! 이거 주웠어 ♪", "오늘 처음 만났네! 선물이야", "히히, 너 주려고 챙겼어", "왔다! 이거 받아 ♪"], say = says[Math.floor(rnd() * says.length)];
     this.items[k] = (this.items[k] || 0) + 1; this.doorGull = null;
-    if (!this.meetAtDoor(u, say, 10)) emote(u, say, 6);
-    this.emit("greet", { u, item, say }); return { u, item, say };
+    const free = MM.meetFree(u); if (!free && !this.meetAtDoor(u, say, 10)) emote(u, say, 6);   // 바쁜 갈매미는 예전처럼 잠깐(10초)만 문 앞에
+    const meet = this.isNight === true || this.festival || this.gather ? [] : this.morningMeet(u, say, rnd);   // ☀ 아침 모임(밤 · 축제 · 등대 이야기 모임 중이면 한 마리 인사만, 예전처럼: 그 자리의 갈매미를 데려오지 않음)
+    if (free && !meet.includes(u) && !this.meetAtDoor(u, say, 10)) emote(u, say, 6);
+    this.emit("greet", { u, item, say, meet }); return { u, item, say, meet };
+  }
+  /** ☀ 아침 모임(world/morningMeet.js): 첫 인사의 따로 난수(rnd)를 이어 써서 한가한 갈매미 많아야 8마리를 은행 문 앞 반원에 세움(i번째는 meetStay(i)초 쉬며 차례로 말풍선).
+   *  둘이 안 되면(한가한 갈매미가 없음) 모이지 않음 → 빈 배열. 사이 점수 없음 · 마을 난수 안 씀. 돌려주는 값: 모인 갈매미들 */
+  morningMeet(greeter, say, rnd) {
+    const pool = [...this.units].sort((a, b) => a.unitId.localeCompare(b.unitId)), who = MM.meetPick(pool, greeter, rnd);
+    const b = this.bankB(); if (who.length < 2 || !b) return [];
+    const door = { x: b.door.x, z: b.door.z }, cx = b.cells.reduce((a, c) => a + c[0], 0) / b.cells.length, cz = b.cells.reduce((a, c) => a + c[1], 0) / b.cells.length;
+    const spots = MM.meetSpots(door, { x: door.x - cx, z: door.z - cz }, who.length, (x, z) => this.grid.isWalkable(x, z) && this.grid.doorOwner(x, z) == null && !this.sparkles.some(s => s.x === x && s.z === z)
+      && (who.includes(greeter) || Math.floor(greeter.x) !== x || Math.floor(greeter.z) !== z));   // 문 앞에 먼저 선 바쁜 인사꾼 자리는 비킴
+    const go = who.map((u, i) => [u, spots[i]]).filter(([u, at]) => at && u.state !== UnitState.Held); if (go.length < 2) return [];   // 둘이 안 서면 아무도 옮기지 않음
+    const here = go.map(([u, at], i) => {
+      setIdle(u, null, this, MM.meetStay(i)); u.x = at[0] + 0.5; u.z = at[1] + 0.5; u.y = this.standHeight(u.x, u.z);
+      u.heading = Math.atan2(door.x + 0.5 - u.x, door.z + 0.5 - u.z); return u;
+    });
+    if (here[0] === greeter) emote(greeter, say, 8);
+    this.meet = { t: MM.MEET_SECS, age: 0, ids: here.map(u => u.unitId), morning: MM.meetMorning(this.hour), plan: MM.meetPlan(here.length, this.hour, rnd) };
+    return here;
+  }
+  /** 모임 말풍선 차례(난수 안 씀): 아직 그 자리에서 쉬는 갈매미만 말함(플레이어가 들어 옮겼으면 넘김) */
+  stepMeet(dt) {
+    const m = this.meet; if (!m) return;
+    m.age += dt; if ((m.t -= dt) <= 0) { this.meet = null; return; }
+    while (m.plan.length && m.plan[0].at <= m.age) {
+      const p = m.plan.shift(), u = this.units.find(o => o.unitId === m.ids[p.i]);
+      if (u && u.state === UnitState.Idle && !u.insideBuildingId) emote(u, p.say, 3);
+    }
   }
 
   // ---- 시장(상인만): 남는 자재·음식·보물·물건을 팔고, 공사에 모자란 나무·돌·철을 사 온다. 상인 희귀도만큼 비싸게 팔고 싸게 산다.
@@ -2593,7 +2622,7 @@ export class World {
     this.time += dt;
     if (this.shaping.size) this.stepShaping(dt);
     this.stepCustom(dt);
-    this.stepWeather(dt); this.stepSnow(dt); this.stepSky(dt); this.stepSparkles(dt); this.stepStory(dt);
+    this.stepWeather(dt); this.stepSnow(dt); this.stepSky(dt); this.stepSparkles(dt); this.stepStory(dt); this.stepMeet(dt);
     const grow = this.fx.grow;                                                   // 계절·비에 따라 밭이 빨리/늦게 자람 × 촉촉함(마른 밭은 1/4 빠르기까지 느려짐, farming.js)
     for (const p of this.plots) { FM.stepMoisture(p, dt, this.season, this.weather.kind); if (p.stage === "growing" && (p.t -= dt * grow * FM.waterFactor(p.moisture)) <= 0) { p.stage = "ripe"; this.emit("plot", p); } }
     if ((this.priceClock += dt) >= 5) { this.priceClock = 0; this.updatePrices(); this.tallyJobless(5); }

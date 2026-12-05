@@ -57,3 +57,34 @@ test("저장: 정 돌보기(careAt·fadeN·taste)와 🌙 불빛 배움(nightLig
   assert.deepEqual([v.careAt, v.fadeN, v.taste], [u.careAt, 2, { shiny: 2 }]);
   assert.ok(Math.abs(v.lightLove - 0.42) < 0.01, String(v.lightLove));
 });
+
+// 🌙 밤 불빛 × ☀ 은행 앞 첫 인사 모임(world/morningMeet.js, 갈매폰 쪽에서 들어옴)
+import { UnitState } from "../src/data/types.js";
+import { UNITS } from "../src/data/catalog.js";
+const meetTown = () => {
+  const w = World.create(7, seededRandom(3), { wild: true, firstGull: true }); w.setSeason("autumn");
+  for (const d of UNITS.slice(0, 10)) w.addUnitByName(d.name);
+  for (const u of w.units) { u.state = UnitState.Idle; u.timer = 5; u.committed = null; u.full = 90; if (u.needs) u.needs.energy = 90; }
+  return w;
+};
+
+test("밤에 연 첫 인사는 모임 없이 한 마리 인사만(밤 갈매미를 어두운 은행 앞에 세우지 않음)", () => {
+  const w = meetTown(); w.hour = 21; w.isNight = true;
+  const g = w.greetToday("2026-12-05"); assert.ok(g); assert.deepEqual(g.meet, []); assert.equal(w.meet, null);
+});
+
+test("저녁 모임 도중 밤이 되어도 모인 갈매미는 어둠을 무서워하지 않고 끝까지 섬, 모임이 끝나면 다시 무서워함", () => {
+  const w = meetTown(); w.hour = 18;
+  const g = w.greetToday("2026-12-05"); assert.ok(g.meet.length >= 2);
+  w.isNight = true; for (const u of g.meet) u.activity = "rest";                 // 쉬며 서 있는 것 = 어둠에 머문 시간으로 셈
+  const scared = g.meet.filter(u => NL.lightPref(u, w) > 0 && NL.scaryAt(w, u, Math.floor(u.x), Math.floor(u.z)));
+  assert.ok(scared.length >= 2, "무서운 칸에 선 아침형이 있어야 시험이 뜻이 있음");
+  const pos = scared.map(u => [u.x, u.z]);
+  for (let t = 0; t < 15; t += 0.1) w.update(0.1);
+  assert.ok(w.meet, "모임은 아직 이어짐");
+  assert.ok(scared.every(u => u.fearAt == null), "모임 중엔 무서워하지 않음");
+  assert.deepEqual(scared.map(u => [u.x, u.z]), pos, "자리에 그대로 섬");
+  w.meet = null; for (const u of scared) { u.state = UnitState.Idle; u.activity = "rest"; u.timer = 30; }
+  for (let t = 0; t < 10; t += 0.1) w.update(0.1);
+  assert.ok(scared.some(u => u.fearAt != null), "모임이 끝난 뒤 어둠에선 다시 무서워함");
+});
