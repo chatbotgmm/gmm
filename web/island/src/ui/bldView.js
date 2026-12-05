@@ -183,19 +183,21 @@ export function roleCardOf(b, w) {
   if (def.visit) { const n = visitorsIn(b, w); parts.push(`<p class="bc-note">${n ? `지금 <b>${n}마리</b>가 안에 있어요` : "아직 들른 갈매미가 없어요"}</p>`); }
   if (def.inn) {
     const gs = (w.guests || []).filter(g => g.bed === b.id);
-    parts.push(`<p class="bc-note">🛏 손님 침대 <b>${gs.length}/${def.inn}</b>${gs.length ? ` · ${gs.map(g => bdEsc(g.name)).join(", ")}` : ""}</p>`);
+    parts.push(`<p class="bc-note">🛏 손님 침대 <b>${gs.length}/${def.inn}</b></p>` + (gs.length ? `<p class="bc-note">묵는 손님 ${gs.map(g => bdEsc(g.name)).join(", ")}</p>` : ""));
   }
   if (def.forecast) {
     const f = forecastOf(w), W = k => WEATHER[k] || WEATHER.clear;
-    parts.push(`<p class="bc-line">${W(f.now).icon} 지금 <b>${W(f.now).name}</b> · ${f.soon}</p>` +
-      `<p class="bc-note">다음 날씨: ${f.next.slice(0, 3).map(x => `${W(x.k).icon} ${W(x.k).name} ${x.p}%`).join(" · ")}</p>`);
+    parts.push(`<p class="bc-line">${W(f.now).icon} 지금 <b>${W(f.now).name}</b>, ${f.soon}</p>` +
+      `<p class="bc-note">다음 날씨 ${f.next.slice(0, 3).map(x => `${W(x.k).icon} ${W(x.k).name} ${x.p}%`).join(", ")}</p>`);
   }
   if (def.furnShop) {
     const houses = [...w.buildings.values()].filter(h => BUILDINGS[h.defId].house && w.isDone(h));
     parts.push(`<ul class="bc-shop">${SHOP_FURNITURE.map(id => { const f = FURNITURE[id], have = houses.filter(h => owns(h, id)).length;
-      return `<li><div><b>${bdEsc(f.name)}</b> <span class="bc-price">🪙${f.price}</span> <span class="dim">· 아늑함 +${f.comfort} · 가진 집 ${have}/${houses.length}</span></div></li>`; }).join("")}</ul>`);
+      return `<li><div><b>${bdEsc(f.name)}</b> <span class="bc-price">🪙${f.price}</span> <span class="dim">아늑함 +${f.comfort}, 가진 집 ${have}/${houses.length}</span></div></li>`; }).join("")}</ul>`);
   }
-  if (r.app) parts.push(`<button type="button" class="bc-go" data-act="app" data-app="${bdEsc(r.app)}">${bdEsc(r.btn || "열기")}</button>`);
+  const easyMon = r.app === "mon" && !VIEW.adv;                                    // 쉬운 보기엔 중앙은행 탭이 없어 은행 금고가 열림(hud.openRoleApp): 단추 글과 안내를 그에 맞춤
+  if (easyMon) parts.push(`<p class="bc-note">금리는 🔧 자세히 보기를 켜면 정할 수 있어요</p>`);
+  if (r.app) parts.push(`<button type="button" class="bc-go" data-act="app" data-app="${bdEsc(r.app)}">${bdEsc(easyMon ? "🏦 은행 금고 열기" : r.btn || "열기")}</button>`);
   return { title: `${ROLE_ICON[def.id] || "🏛"} ${def.name}`, sub: r.sub || "", parts };
 }
 export const ROLE_ICON = { bakery: "🥐", stampShop: "🏵", guestHouse: "🛏", summonPlaza: "🥚", furnitureShop: "🛋", library: "📚", bathhouse: "♨️", stage: "🎵",

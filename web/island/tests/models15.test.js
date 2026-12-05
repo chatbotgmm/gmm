@@ -123,3 +123,14 @@ test("갤러리: ★0엔 새 건물 중 랜턴과 ★1 넷만 보임(잠금 카�
   assert.equal(shown(1).length, 10); assert.equal(shown(2).length, 15);
   assert.ok(galleryShows(BUILDINGS.manor, 0), "큰 집(★3)은 예전처럼 ★0에도 잠금 카드로");
 });
+
+test("역할 카드 글: 플레이어에게 보이는 글에 괄호·가운뎃점 없음 · 쉬운 보기의 마을회관 단추는 은행 금고라고 말함", async () => {
+  const { VIEW } = await import("../src/ui/viewPrefs.js");
+  const w = fresh(); w.fame.stars = 3; w.rank = 3;
+  for (const id of NEW) { if (BUILDINGS[id].deco) continue; const b = placeNear(w, id); assert.ok(b, id);
+    const txt = roleCardOf(b, w).parts.join("").replace(/<[^>]+>/g, " ");
+    assert.doesNotMatch(txt, /[()·（）]/, `${id}: ${txt}`); }
+  const th = [...w.buildings.values()].find(b => b.defId === "townHall"), adv = VIEW.adv;
+  VIEW.adv = false; assert.match(roleCardOf(th, w).parts.join(""), /은행 금고 열기/);
+  VIEW.adv = true; assert.match(roleCardOf(th, w).parts.join(""), /중앙은행 열기/); VIEW.adv = adv;
+});
