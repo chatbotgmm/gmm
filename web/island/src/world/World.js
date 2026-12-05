@@ -11,6 +11,8 @@ import { CompLabels, FrozenComps } from "./chunkComps.js";
 import * as SD from "./saveDelta.js";
 import { generateIsland, generateWildIsland } from "./islandGen.js";
 import { checkPlacement, footprint } from "./placement.js";
+import { smallDef } from "./sizedDef.js";
+import * as FSZ from "./fountainSize.js";
 import { terrainHeight } from "./terrain.js";
 import { nearestWalkable, findPath } from "./pathfinding.js";
 import { updateUnit, exitBuilding, enterBuilding, setIdle, emote, uncommit, interactNear, startSwimHere } from "../units/unitBrain.js";
@@ -2443,9 +2445,10 @@ export class World {
   }
   /** 건물 놓기. hits를 넘기면(불러오기·섬 만들기·시험 받침) 검사·설계비 없이. 플레이어가 놓으면 설계비를 금고에서 내고 b.fee에 적음 */
   placeBuilding(defId, ax, az, rot, id = null, hits = null, opt = {}) {
-    const def = BUILDINGS[defId], r = hits !== null ? checkPlacement(this.grid, def, ax, az, rot, this.units) : this.check(defId, ax, az, rot, opt);
+    const def = opt.small && BUILDINGS[defId]?.fountainFx ? smallDef(BUILDINGS[defId]) : BUILDINGS[defId], r = hits !== null ? checkPlacement(this.grid, def, ax, az, rot, this.units) : this.check(defId, ax, az, rot, opt);   // opt.small: 불러오기만 — 2×2로 남은 예전 분수(fountainSize.js)
     if (!r.ok) return { ok: false, reason: r.reason, fee: r.fee };
     const b = createBuildingData(id || `b${this.nextId++}`, def, ax, az, rot, r.cells, r.door);
+    if (def.small) b.small = true;
     b.elevation = r.elevation; b.need = 3 * (def.work ?? def.footprint.w * def.footprint.d); b.hits = hits ?? (this.instantBuild ? b.need : 0); b.busy = null;
     b.ramp = r.ramp; if (b.ramp) b.hits = Math.min(b.hits, b.need);
     b.fee = hits === null ? r.fee || 0 : 0;
@@ -2918,7 +2921,7 @@ export class World {
       festival: this.festival, festivals: this.festivals,
       daily: this.daily, stamps: this.stamps, stampBought: this.stampBought, greetDay: this.greetDay,
       sparkles: this.sparkles.filter(s => !s.story).map(({ k, x, z, t, rare }) => rare ? { k, x, z, t, r: 1 } : { k, x, z, t }), sparkClock: this.sparkClock, sparkNext: this.sparkNext, waveClock: this.waveClock, story: ST.storyToSave(this.story),
-      buildings: [...this.buildings.values()].map(b => ({ id: b.id, defId: b.defId, x: b.x, z: b.z, rot: b.rot, hits: b.hits, interior: b.interior, owner: b.owner || null, ...(b.mates?.length ? { mates: b.mates } : {}), fee: b.fee || 0, ...(b.feeHeld ? { feeHeld: 1 } : {}), ...(b.feeTo ? { feeTo: b.feeTo } : {}), order: b.order ? { by: b.order.by, left: b.order.left } : null, ...(b.doctor ? { doctor: b.doctor } : {}), ...(b.upFrom ? { up: b.upFrom } : {}) })) };
+      buildings: [...this.buildings.values()].map(b => ({ id: b.id, defId: b.defId, x: b.x, z: b.z, rot: b.rot, hits: b.hits, interior: b.interior, owner: b.owner || null, ...(b.mates?.length ? { mates: b.mates } : {}), fee: b.fee || 0, ...(b.feeHeld ? { feeHeld: 1 } : {}), ...(b.feeTo ? { feeTo: b.feeTo } : {}), order: b.order ? { by: b.order.by, left: b.order.left } : null, ...(b.doctor ? { doctor: b.doctor } : {}), ...(b.upFrom ? { up: b.upFrom } : {}), ...(b.small ? { small: 1 } : {}) })), fount: FSZ.FOUNT_SAVE };   // fount: 3×3 분수를 아는 저장(없으면 예전 2×2 → 불러올 때 넓혀 봄)
   }
   /** 저장의 격자: version 3 = 바뀐 칸만(ChunkGrid) · 넓은 섬 예전 저장(192칸 격자 전체) = 그 격자를 시작 섬 기준으로 옮김 · 옛 작은 섬 = Grid 그대로 */
   static gridFromSave(j) {
@@ -2933,7 +2936,8 @@ export class World {
     if (j.firstSnowYear === undefined && w.snow > 0.02) w.firstSnowYear = "?";    // 예전 저장(첫눈 기록 없음)인데 눈이 쌓여 있으면 이번 겨울 첫눈은 지난 일
     w.seed = j.seed; if (j.res) Object.assign(w.res, j.res);
     Object.assign(w.treasures, j.treasures || {}); Object.assign(w.collection, j.collection || {}); Object.assign(w.items, j.items || {});
-    for (const s of j.buildings) { const r = w.placeBuilding(s.defId, s.x, s.z, s.rot, s.id, s.hits ?? 1e9); if (r.ok) { r.building.interior = s.interior; r.building.hits = Math.min(r.building.hits, r.building.need); r.building.owner = s.owner || null; r.building.mates = HM.matesFromSave(s.mates); r.building.fee = Math.max(0, +s.fee || 0); r.building.feeHeld = !!s.feeHeld && r.building.fee > 0; r.building.feeTo = typeof s.feeTo === "string" ? s.feeTo : null; r.building.order = s.order && s.order.by != null ? { by: s.order.by, left: Math.max(0, Math.floor(+s.order.left || 0)) } : null; r.building.doctor = BUILDINGS[s.defId]?.clinic && typeof s.doctor === "string" ? s.doctor : null;
+    const oldFount = j.fount !== FSZ.FOUNT_SAVE, grow = [];                       // 예전 저장의 분수는 2×2(fountainSize.js) — 다 불러온 뒤 넓혀 봄
+    for (const s of j.buildings) { const small = !!BUILDINGS[s.defId]?.fountainFx && (oldFount || !!s.small), r = w.placeBuilding(s.defId, s.x, s.z, s.rot, s.id, s.hits ?? 1e9, { small }); if (r.ok) { if (small && oldFount) grow.push(r.building); r.building.interior = s.interior; r.building.hits = Math.min(r.building.hits, r.building.need); r.building.owner = s.owner || null; r.building.mates = HM.matesFromSave(s.mates); r.building.fee = Math.max(0, +s.fee || 0); r.building.feeHeld = !!s.feeHeld && r.building.fee > 0; r.building.feeTo = typeof s.feeTo === "string" ? s.feeTo : null; r.building.order = s.order && s.order.by != null ? { by: s.order.by, left: Math.max(0, Math.floor(+s.order.left || 0)) } : null; r.building.doctor = BUILDINGS[s.defId]?.clinic && typeof s.doctor === "string" ? s.doctor : null;
       r.building.upFrom = !w.isDone(r.building) && BUILDINGS[s.defId]?.upgradeFrom === s.up ? s.up : null; } }   // 업그레이드 공사 중(예전 저장엔 없음 → 보통 공사)
     w.wild = !!j.wild; if (w.wild) { w.hungerScale = 0.48; w.seedFood = 20; }
     w.decor = CU.decorFromSave(j.decor, (x, z, k) => !w.landProblem(x, z, k));      // 덤불·꽃 겹(예전 저장엔 없음 → 빈 겹). 건물을 다시 놓은 뒤에(그사이 못 쓰게 된 칸은 버림)
@@ -2955,6 +2959,7 @@ export class World {
     w.bank.owed = w.units.reduce((s, u) => s + (u.wageOwed || 0), 0);
     for (const b of w.buildings.values()) if (b.doctor && !w.units.some(u => u.unitId === b.doctor)) b.doctor = null;   // 마을에 없는 당번 의사는 비움
     NL.loveFromSave(w.units, j.nightLight);                                       // 🌙 불빛 배움(예전 저장엔 없음 → 0)
+    { const avoid = new Set(sparklesFromSave(j.sparkles).map(s => `${s.x},${s.z}`)); for (const b of grow) FSZ.growFountain(w, b, avoid); }   // 예전 2×2 분수: 둘레가 비어 있으면 3×3으로, 아니면 2×2 그대로(b.small) — 갈매미·덤불·꽃·반짝이를 다 놓은 뒤에 판정
     w.tidyResidents();
     GU.assignBeds(w);                                                             // 손님 숙소(b.guest는 저장 안 함 → 손님 목록에서 다시)
     for (const b of w.buildings.values()) if (b.feeHeld && w.isDone(b)) w.releaseFee(b);   // 다 지은 건물에 맡아 둔 설계비(⚡ 완공 고치기 전 저장): 갈매미를 다시 만든 뒤 건축가에게

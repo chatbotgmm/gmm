@@ -11,6 +11,7 @@ import { poolFor } from "./instances.js";
 import { placeEl, showEl, textEl } from "../util.js";
 import { siteStepOf } from "../ui/bldView.js";
 import { fountainWater } from "./fountain.js";
+import { defOf } from "../world/sizedDef.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { instanceChar } from "./charInstance.js";
 import { formOf } from "../world/evolve.js";
@@ -30,7 +31,7 @@ export class BuildingViews {
     this.ready = Promise.allSettled([...world.buildings.values()].map(b => this.add(b)));   // 처음 있던 건물들을 다 그렸을 때
   }
   async add(b) {
-    const def = BUILDINGS[b.defId], holder = new THREE.Group();
+    const def = defOf(b), holder = new THREE.Group();
     holder.position.set(toWorldX(b.x + (b.rot % 2 ? def.footprint.d : def.footprint.w) / 2), b.elevation ?? 0,
                         toWorldZ(b.z + (b.rot % 2 ? def.footprint.w : def.footprint.d) / 2));
     holder.rotation.y = b.rot * Math.PI / 2; holder.userData.buildingId = b.id;
@@ -63,7 +64,7 @@ export class BuildingViews {
       const lit = p >= 1 && v.shown >= 0.97; if (lit !== v.lanternDone) { v.lanternDone = lit; this.lanterns.dirty = true; }   // 다 지어 다 솟으면 벽 등불이 붙음(짓는 중·솟는 중엔 없음 — 낮은 모델 앞에 뜨지 않게, 주스 완공 팝과 같은 0.97)
       v.model.scale.y = v.baseY * Math.max(0.04, 0.08 + 0.92 * v.shown);
       if (p < 1 && !v.scaffold) {
-        const def = BUILDINGS[b.defId], box = new THREE.Box3().setFromObject(v.model), size = box.getSize(new THREE.Vector3());
+        const def = defOf(b), box = new THREE.Box3().setFromObject(v.model), size = box.getSize(new THREE.Vector3());
         v.scaffold = new THREE.Mesh(new THREE.BoxGeometry(def.footprint.w * 0.95, Math.max(0.6, v.height - 0.3), def.footprint.d * 0.95),
           new THREE.MeshBasicMaterial({ color: 0xc8955a, wireframe: true, transparent: true, opacity: 0.55 }));
         v.scaffold.position.y = Math.max(0.6, v.height - 0.3) / 2; v.holder.add(v.scaffold); void size;
@@ -136,10 +137,12 @@ export class BuildingViews {
   }
 }
 
+/** 코드로 만든 분수(모델을 못 받았을 때)는 2×2칸 크기로 만들어 둠(폭 1.8 m) → 칸 수에 맞춰 키움(3×3이면 1.5배, 2×2로 남은 예전 분수는 그대로) */
+function fitDeco(g, def) { if (def.decoShape === "fountain") g.scale.setScalar(def.footprint.w / 2); return g; }
 /** 건물 종류 하나의 모델(문 = +z, 바닥 가운데가 원점). 섬에 놓인 건물과 건설 갤러리 사진(thumbs.js)이 같은 것을 씀.
  *  ramp: 계단 높이({ h0, h1 }), season: 계절 장식의 모습 */
 export async function buildingModel(def, { ramp = null, season = null } = {}) {
-  const model = def.stairs ? await stairsProp(def, ramp) : def.field ? await fieldProp(def) : def.dock ? dockModel() : def.bridge ? bridgeModel() : def.pier ? pierModel() : def.decoShape && !def.asset ? decoModel(def.decoShape, season) : await modelFor(def, () => def.power ? windmillModel() : def.decoShape ? decoModel(def.decoShape, season) : buildingPlaceholder(def));   // 풍차·분수: 사용자 모델, 못 받으면 코드로 만든 풍차·분수
+  const model = def.stairs ? await stairsProp(def, ramp) : def.field ? await fieldProp(def) : def.dock ? dockModel() : def.bridge ? bridgeModel() : def.pier ? pierModel() : def.decoShape && !def.asset ? decoModel(def.decoShape, season) : await modelFor(def, () => def.power ? windmillModel() : def.decoShape ? fitDeco(decoModel(def.decoShape, season), def) : buildingPlaceholder(def));   // 풍차·분수: 사용자 모델, 못 받으면 코드로 만든 풍차·분수
   if (def.fountainFx && model.children.length === 1 && !model.getObjectByName("fountainWater")) { const fx = fountainWater(); fx.position.copy(model.children[0].position); model.add(fx); }   // 분수 모델(normalize한 wrap 안, 원본 좌표) 위에 셰이더 물·물줄기·물방울
   if (def.asset) { tintRoofs(model, def.roof); model.rotation.y = def.modelYaw ?? 0; model.position.x += def.modelShift ?? 0; }   // 지붕 초록 → 테라코타·하늘색, 정문을 +z로, 문이 문 칸 앞에 오게 옆으로(modelShift m, 칸 안에서)
   return model;

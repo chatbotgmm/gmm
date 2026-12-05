@@ -13,6 +13,7 @@ import { juHaptic } from "../ui/haptics.js";
 import { JuPoints, JuRings, juAtlas, juColor } from "./juiceBurst.js";
 import { toWorldX, toWorldZ } from "../config.js";
 import { BUILDINGS } from "../data/catalog.js";
+import { defOf } from "../world/sizedDef.js";
 import { LONG_MS, DRAG_PX } from "../systems/unitControl.js";
 import { POKE_COMBO_GAP } from "../units/poke.js";
 import { followZoomLen } from "../systems/camAssist.js";
@@ -224,7 +225,7 @@ export class Juice {
   // ---- 3 짓기 확정 쿵(↔ 옮기기 포함 · 다리는 40 ms 도미노 8칸까지)
   onPlace(id, moved, age) {
     const b = this.world.buildings.get(id), v = this.refs.buildingViews.views.get(id), rec = this.R.place; if (!b || !v || !rec || v.home) return;
-    const def = BUILDINGS[b.defId], hp = v.holder.position, foot = Math.max(def.footprint.w, def.footprint.d);
+    const def = defOf(b), hp = v.holder.position, foot = Math.max(def.footprint.w, def.footprint.d);
     if (!this.seen(hp.x, hp.y + 0.5, hp.z, foot)) return;
     const bridge = !!def.bridge, idx = bridge ? this.domino++ : 0; if (bridge && idx >= 8) { this.later_(8 * 40, () => this.dust(b, v, def, 0.5)); return; }
     const st = this.bst(id, v), k = idx ? 1 : this.fatigue(moved ? "move" : "place", this.now), delay = Math.max(0, idx * 40 - age);
@@ -253,7 +254,7 @@ export class Juice {
   // ---- 4 완공: 솟음이 끝난 뒤(shown ≥ 0.97) 팝 + 금빛 고리 + 별 + twinkle · 펀치·진동은 플레이어가 놓은 건물이 화면 안일 때만
   onDone(id) {
     const b = this.world.buildings.get(id), v = this.refs.buildingViews.views.get(id); if (!b || !v || v.home) return;
-    const def = BUILDINGS[b.defId], hp = v.holder.position; if (!this.seen(hp.x, hp.y + 1, hp.z, Math.max(def.footprint.w, def.footprint.d))) return;
+    const def = defOf(b), hp = v.holder.position; if (!this.seen(hp.x, hp.y + 1, hp.z, Math.max(def.footprint.w, def.footprint.d))) return;
     const st = this.bst(id, v); if (this.now - st.placedAt < 500) return;          // 방금 놓은 즉시 완공은 쿵에서 같이 냄
     st.pop = { t0: this.now, player: !b.order };
     this.busyUntil = Math.max(this.busyUntil, this.now + (this.R.done?.busy || 900));
@@ -445,7 +446,7 @@ export class Juice {
     const px = toWorldX(u.x), py = u.y + 0.25, pz = toWorldZ(u.z), yaw = Math.atan2(ox, oz), h = Math.hypot(ox, oz) * k, y = oy * k;
     const blocked = d => { const a = yaw + d * Math.PI / 2; _juO.set(Math.sin(a) * h, y, Math.cos(a) * h).normalize(); _juR.set(_juV.set(px, py, pz), _juO);
       for (const v of this.refs.buildingViews.views.values()) {
-        const b = v.building, def = BUILDINGS[b.defId], hp = v.holder.position; if (!def || def.field || Math.hypot(hp.x - px, hp.z - pz) > L + 4) continue;
+        const b = v.building, def = defOf(b), hp = v.holder.position; if (!def || def.field || Math.hypot(hp.x - px, hp.z - pz) > L + 4) continue;
         const w = (b.rot % 2 ? def.footprint.d : def.footprint.w) * 0.42, dd = (b.rot % 2 ? def.footprint.w : def.footprint.d) * 0.42;   // 모델은 발자국보다 작음(0.84배 상자)
         _juB.min.set(hp.x - w, hp.y, hp.z - dd); _juB.max.set(hp.x + w, hp.y + Math.max(0.6, (v.height || 2) - 0.6), hp.z + dd);
         if (_juB.containsPoint(_juV)) continue; const hit = _juR.intersectBox(_juB, _juA); if (hit && hit.distanceTo(_juV) < L) return true;
@@ -625,7 +626,7 @@ export class Juice {
     const v = st.v; if (this.refs.buildingViews.views.get(st.id) !== v || v.home) { this.restoreBld(st); this.blds.delete(st.id); return; }
     const H = v.holder; let a = 0, active = false;
     if (st.pop) {                                                                    // 완공 팝: 솟음이 거의 끝난 뒤
-      if ((v.shown ?? 1) >= 0.97) { const b = this.world.buildings.get(st.id), p = st.pop; st.pop = null; if (b) this.donePop(b, v, BUILDINGS[b.defId], p.player); }
+      if ((v.shown ?? 1) >= 0.97) { const b = this.world.buildings.get(st.id), p = st.pop; st.pop = null; if (b) this.donePop(b, v, defOf(b), p.player); }
       else if (now - st.pop.t0 > 2500) st.pop = null;
       active = true;
     }
