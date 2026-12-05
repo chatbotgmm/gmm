@@ -495,7 +495,9 @@ unitControl.onTapGround = (c, e) => {
   if (hb && (world.modules.some(m => m.id === id && m.defId === "pier") || Math.hypot(c.x - hb.x, c.z - hb.z) <= 1.5)) { hud.guestCard(null); powerRange.tap(null); noPower.tap(null); return; }   // ⛵ 부두(지형지물 부두나 손님이 내리는 바닷가)를 누르면 부두 카드
   if (bankTapOpens(b, world, tools.mode)) { hud.houseCard(null); powerRange.tap(null); noPower.tap(null); hud.bankUI.openFromBuilding(); return; }   // 🏦 다 지은 은행 → 갈매폰 은행 앱(bldKindOf는 그대로: 카드 갱신 길은 안 바뀜)
   const roleApp = roleTapApp(b, world, tools.mode); if (roleApp) { hud.houseCard(null); powerRange.tap(null); noPower.tap(null); hud.openRoleApp(roleApp); return; }   // 🏵 도장가게 · 🥚 소환의 광장 → 그 화면 바로
-  hud.houseCard(b || null); powerRange.tap(b || null, tools.ray.ray, c); if (powerRange.sel) hud.moveBtnFor(powerRange.sel); noPower.tap(powerRange.sel ? null : b || null); };   // 풍차 카드에도 ↔ 옮기기
+  // 광선으로 먼저 고름: 키 큰 풍차 몸통을 누르면 뒤쪽 땅 칸(시장·저장고 등)이 잡혀도 풍차. 고른 건물 하나로만 카드를 열어 풍차 제목 + 다른 건물 내용이 섞이지 않게
+  const pick = powerRange.pickOnRay(tools.ray.ray, c, b || null) || null;
+  hud.houseCard(pick); powerRange.tap(pick); if (powerRange.sel) hud.moveBtnFor(powerRange.sel); noPower.tap(powerRange.sel ? null : pick); };   // 풍차 카드에도 ↔ 옮기기
 const noPower = new NoPowerBadges({ camera, overlay, getWorld: () => world, getViews: () => buildingViews, card: document.getElementById("houseCard") });   // 전기 범위 밖 가로등·등불 건물 위 「전기 없음」 말풍선
 // 첫 탭 규칙(갈매미·땅보다 먼저): 💤 꿈방울을 누르면 터뜨려 잠꼬대 → ✨ 반짝이를 누르면 줍기. 아니면 unitControl이 하던 대로(갈매미 따라가기·땅 누르기)
 unitControl.onTapFirst = e => {

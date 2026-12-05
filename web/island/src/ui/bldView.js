@@ -1,11 +1,18 @@
 // 일반 건물 카드(#houseCard 안쪽 칸)의 글(순수: DOM을 모름 → node 시험 가능).
-//  · bldKindOf: 누른 건물이 어떤 카드인가 — site(짓는 중) · house(다 지은 집, 예전 집 카드 그대로) · field(밭) · clinic(의원) · shop(잡화점) · null(카드 없음)
+//  · bldKindOf: 누른 건물이 어떤 카드인가 — site(짓는 중) · house(다 지은 집, 예전 집 카드 그대로) · field(밭) · clinic(의원) · shop(잡화점) · role(역할 건물)
+//    · store 저장고 · cafe · post 우체국 · market 시장 · dock 낚시터 · aquarium 수족관 · path 다리·선착장·계단(PLAIN_KIND) · null(장식·풍차·은행: 카드 없음, 풍차는 powerRange)
 //  · siteStepOf: 공사장 준비 단계 한 줄(🪵 3/5 모으는 중 · 🏦 재료 가지러 가는 중 · 🔨 짓는 중 · ⏳ 일꾼을 기다려요 · 🚧 길이 막혔어요)
 //  · siteCardOf · fieldCardOf · clinicCardOf · shopCardOf: { title, sub, parts } — title·sub는 카드를 열 때 한 번(b·span.dim: noPower가 span 뒤에 까닭을 덧붙임),
 //    parts는 따로따로 다시 그리는 칸들의 HTML(값이 같은 칸은 hud가 손대지 않음 → 당번 목록 단추를 누르는 중에 환자 시간이 바뀌어도 누름이 사라지지 않음)
 //  · 접기(자세히)는 more(key, title, html, opts)를 받아 씀(hud.more = 이번 실행 동안 펼침 기억)
-import { BUILDINGS, JOBS, CLOTHES, CLOTHES_ORDER, FURNITURE, SHOP_FURNITURE } from "../data/catalog.js";
-import { ITEM_ICON } from "../world/economy.js";
+import { BUILDINGS, JOBS, CLOTHES, CLOTHES_ORDER, FURNITURE, SHOP_FURNITURE, ITEMS } from "../data/catalog.js";
+import { ITEM_ICON, ITEM_NAME, RAW, GRANARY_BUY, GRANARY_MAX, RATION_FULL, FOOD_FULL } from "../world/economy.js";
+import { HUNGER_PER_SEC } from "../world/jobs.js";
+import { COCOA_PRICE } from "../world/climate.js";
+import { GRANARY_ROLE, granaryToday, winterDaysOf, winterMealsPerDay } from "../world/granary.js";
+import { DONATE_KINDS, DONATE_GIFTS, donatedCount } from "../world/aquarium.js";
+import { WISH_REWARD } from "../world/wishes.js";
+import { granaryFact } from "./appViews.js";
 import { siteNeed } from "../units/unitBrain.js";
 import { waterFactor, waterEdges, DRY_BELOW, MOIST_OK } from "../world/farming.js";
 import { DOCTOR_WAGE, SICK } from "../world/health.js";
@@ -15,6 +22,7 @@ import { fmtLeft, sickLeftOf, stateLabelOf, sickLeftText } from "./gullView.js";
 import { VIEW, leftWord } from "./viewPrefs.js";
 import { WEATHER, SEASONS } from "../world/season.js";
 import { sumHead, moreBox, fmtNum } from "./hudParts.js";
+import { josa } from "../util.js";
 /** 밭이 다 자라기까지: 쉬운 보기는 낱말, 🔧 자세히 보기는 분·초 */
 const growLeft = s => VIEW.adv ? `${fmtLeft(s)} 남음` : { "곧": "곧 다 자라요", "조금 더": "조금 더 자라야 해요", "한참": "한참 자라야 해요" }[leftWord(s)];
 
@@ -32,7 +40,7 @@ export function bldKindOf(b, w) {
   if (def.clinic) return "clinic";
   if (b.defId === "shop") return "shop";
   if (def.role) return "role";
-  return null;
+  return PLAIN_KIND[b.defId] || null;
 }
 
 // ---- 공사장
@@ -207,3 +215,95 @@ export function roleTapApp(b, w, mode = "view") {
   const r = b && BUILDINGS[b.defId]?.role;
   return r?.direct && r.app && mode === "view" && (!w?.isDone || w.isDone(b)) ? r.app : null;
 }
+
+// ---- 역할이 없던 시설 카드(저장고 · 카페 · 우체국 · 시장 · 낚시터 · 수족관)와 길 카드(다리 · 선착장 · 계단).
+//  예전엔 bldKindOf가 null이라 눌러도 아무 창이 안 떴음. 한 줄 역할 + 이미 있는 숫자만 보여 줌(지어낸 값 없음). 글에는 가운뎃점·괄호를 쓰지 않음
+export const PLAIN_KIND = { storehouse: "store", cafe: "cafe", post: "post", market: "market", dock: "dock", aquarium: "aquarium", bridge: "path", pier: "path", stairs: "path" };
+const bdGo = (app, label) => `<button type="button" class="bc-go" data-act="app" data-app="${bdEsc(app)}">${bdEsc(label)}</button>`;
+const bdRole = t => `<p class="bc-line">${bdEsc(t)}</p>`;
+const bdOne = n => Math.round(n * 10) / 10;
+
+/** 🏚 저장고: 음식 n / 80(막대) · 역할 한 줄 · 오늘 맡김·사 먹음·나눠 받음 · 겨울에 며칠 버티나 */
+export function storeCardOf(b, w, more = bdMore) {
+  const n = w.granary || 0, gf = granaryFact(w), t = granaryToday(w.granaryLog, newsDay(w.time));
+  const head = sumHead({ icon: "🏚", big: `${fmtNum(n)} / ${GRANARY_MAX}`, label: "음식", bar: n / GRANARY_MAX,
+    tone: gf.tone, toneText: gf.tone === "empty" ? "비었어요" : gf.tone === "low" ? "얼마 안 남았어요" : "" });
+  const pop = w.units.length, days = winterDaysOf(w), per = winterMealsPerDay(w);
+  const winter = days == null ? `<p class="bc-note">❄️ 주민이 없어서 겨울 셈을 못 해요</p>`
+    : `<p class="bc-line">❄️ 겨울에 저장고만으로 주민 ${pop}마리가 마을 시간으로 <b>${days}일</b> 먹어요</p>`;
+  const producers = w.units.filter(u => u.job === "farmer" || u.job === "fisher").length;
+  const warn = !producers ? `<p class="bc-warn">🌾 농부나 어부가 없어서 채울 갈매미가 없어요</p>`
+    : w.granaryCanBuy && !w.granaryCanBuy() ? `<p class="bc-warn">🏦 금고 돈이 모자라서 지금은 음식을 못 받아요</p>` : "";
+  const today = `<p class="bc-line">📅 오늘 맡김 <b>${t.stock}개</b>, 사 먹음 <b>${t.buy}번</b>, 나눠 받음 <b>${t.free}번</b></p>`;
+  const how = `<table class="tbl bc-tbl"><tr><td>한 마리가 겨울 하루에 먹는 음식</td><td>${bdOne(per)}개</td></tr><tr><td>주민 ${pop}마리가 겨울 하루에 먹는 음식</td><td>${bdOne(per * pop)}개</td></tr>` +
+    `<tr><td>맡길 때 한 개 값</td><td>🪙${GRANARY_BUY}</td></tr><tr><td>사 먹을 때 한 개 값</td><td>🪙${w.foodPrice?.() ?? w.prices?.food ?? "?"}</td></tr><tr><td>가득 차는 양</td><td>${GRANARY_MAX}개</td></tr></table>` +
+    `<p class="bc-note">마을 하루는 10분이에요. 배는 1초에 ${HUNGER_PER_SEC}씩 줄고 겨울엔 ${SEASONS.winter.hunger}배 빨리 고파요. 음식 한 개는 배를 ${FOOD_FULL} 채워요${(w.hungerScale ?? 1) !== 1 ? `. 넓은 섬은 배고픔이 ${w.hungerScale}배예요` : ""}</p>` +
+    `<p class="bc-note">깨어 있을 때로 셌어요. 자는 동안은 덜 고프고, 몸이 춥거나 눈이나 폭풍이 오면 조금 더 고파요</p>` +
+    `<p class="bc-note">배가 ${RATION_FULL} 아래로 고프면 돈이 없어도 하나 나눠 받아요</p>`;
+  return { title: "🏚 저장고", sub: "겨울 대비 음식 창고", parts: [head, bdRole(GRANARY_ROLE), today + winter + warn, more("store.more", "자세히", how)] };
+}
+
+/** ☕ 카페: 들르면 재미·친구, 추우면 코코아 · 지금 안에 있는 갈매미 */
+export function cafeCardOf(b, w, more = bdMore) {
+  const inside = w.units.filter(u => u.insideBuildingId === b.id);
+  const head = sumHead({ icon: "☕", big: `${inside.length}마리`, label: "지금 안에 있어요", line: inside.length ? inside.slice(0, 4).map(u => u.name).join(", ") + (inside.length > 4 ? ` 외 ${inside.length - 4}마리` : "") : "아직 들른 갈매미가 없어요" });
+  const body = `<p class="bc-note">안에 있는 동안 재미가 1초에 2씩, 친구 마음이 1.5씩 차올라요</p>` +
+    `<p class="bc-note">추워진 갈매미는 돈이 🪙${COCOA_PRICE} 이상 있으면 카페에 와서 코코아를 사 마시고 몸을 녹여요. 낸 돈은 금고로 가요</p>`;
+  return { title: "☕ 카페", sub: "쉬어 가는 곳", parts: [head, bdRole(`갈매미가 들러 쉬면 재미와 친구 마음이 차올라요. 추운 날엔 🪙${COCOA_PRICE} 코코아로 몸을 녹여요`), more("cafe.more", "자세히", body)] };
+}
+
+/** 📮 우체국: 소원이 더 자주 · 축하금 두 배 · 지금 소원 수 · 이룬 소원 · 기다리는 손님 엽서 */
+export function postCardOf(b, w, more = bdMore) {
+  const wishes = w.wishes?.length || 0;
+  const head = sumHead({ icon: "💭", big: `${wishes}개`, label: "지금 소원", line: `이룬 소원 ${fmtNum(w.wishDone || 0)}개` });
+  const role = w.economy ? `우체국이 있으면 갈매미가 소원을 더 자주 말하고, 들어주면 축하금을 두 배로 🪙${WISH_REWARD * 2}씩 받아요` : "우체국이 있으면 갈매미가 소원을 더 자주 말해요";
+  const body = `<p class="bc-note">소원을 말하는 틈이 우체국이 없을 때의 10분의 6으로 짧아져요</p>`;
+  return { title: "📮 우체국", sub: "소원과 편지", parts: [head, bdRole(role), bdGo("wish", "💭 소원 보러 가기"), more("post.more", "자세히", body)] };
+}
+
+/** 🛒 시장: 음식 값(크게) · 팔리는 집 · 상인 돈 → 자세히: 상인이 사는 값 */
+export function marketCardOf(b, w, more = bdMore) {
+  const m = w.merchantU?.(), sale = w.housesForSale?.() || [];
+  const head = sumHead({ icon: "🍗", big: `🪙${fmtNum(w.prices?.food ?? 0)}`, label: "음식 한 개 값",
+    lineHtml: `🏠 팔리는 집 <b>${sale.length}채</b>, ${m ? `상인 돈 🪙<b>${fmtNum(m.coins || 0)}</b>` : "상인 없음"}` });
+  const rows = m ? `<table class="tbl bc-tbl">${RAW.map(k => `<tr><td>${ITEM_ICON[k]} ${ITEM_NAME[k]}</td><td>🪙${w.prices[k]}, 창고 ${(m.raw[k] || 0) + (m.goods[k] || 0)}개</td></tr>`).join("")}</table>` +
+    `<p class="bc-note">상인 창고에 많이 쌓이면 싸지고, 모자라면 비싸져요</p>` : `<p class="bc-note">아직 상인 갈매미가 없어요. 🥚 소환으로 불러요</p>`;
+  return { title: "🛒 시장", sub: "음식과 집을 사요", parts: [head, bdRole("갈매미가 음식과 집을 사는 곳이에요. 나무와 돌과 철은 상인이 사서 다듬어 은행에 팔아요"),
+    bdGo("market", "🛒 시장 앱 열기"), more("market.card", "상인이 사는 값", rows, { note: m ? RAW.map(k => `${ITEM_ICON[k]}${w.prices[k]}`).join(" ") : "" })] };
+}
+
+/** 🎣 낚시터: 이 자리에서 낚는 어부 · 마을 어부 수 · 폭풍이면 못 낚음 */
+export function dockCardOf(b, w, more = bdMore) {
+  const s = (w.spots || []).find(p => p.dock === b.id), by = s && bdUnit(w, s.claimed), fishers = w.units.filter(u => u.job === "fisher");
+  const doing = by ? (by.fishing ? "낚싯대를 드리웠어요" : "오는 중이에요") : "";
+  const head = sumHead({ icon: "🎣", big: by ? by.name : "비었어요", label: by ? doing : "지금 낚는 갈매미", line: `마을 어부 ${fishers.length}마리` });
+  const who = by ? `<button type="button" class="bc-who" data-act="follow" data-id="${bdEsc(by.unitId)}">🎣 ${bdEsc(by.name)} 따라가기</button>` : "";
+  const warn = (w.fx?.fish ?? 1) <= 0 ? `<p class="bc-warn">⛈ 폭풍이라 지금은 못 낚아요</p>` : !fishers.length ? `<p class="bc-warn">🐟 어부 갈매미가 있어야 낚시해요</p>` : "";
+  const body = `<p class="bc-note">낚은 물고기는 먹거나 팔아요. 수족관이 있으면 희귀한 물고기를 처음 낚을 때 기증해요</p><p class="bc-note">마을 낚시 자리 ${(w.spots || []).length}곳</p>`;
+  return { title: "🎣 낚시터", sub: "어부의 낚시 자리", parts: [head, bdRole("어부 갈매미가 여기 앉아 물고기를 낚아요"), who + warn, more("dock.more", "자세히", body)] };
+}
+
+/** 🐠 수족관: 기증한 종류 n / N(막대) · 안에서 구경하는 갈매미 · 다음 기증 선물 */
+export function aquariumCardOf(b, w, more = bdMore) {
+  const n = donatedCount(w.donated), N = DONATE_KINDS.length, inside = visitorsIn(b, w), next = DONATE_GIFTS[w.donateGifts || 0];
+  const head = sumHead({ icon: "🐠", big: `${n} / ${N}`, label: "기증한 물고기", bar: N ? n / N : 0, line: inside ? `지금 ${inside}마리가 구경해요` : "지금 구경하는 갈매미가 없어요" });
+  const nextH = next ? (() => { const it = ITEMS.find(i => i.id === next.item); return `<p class="bc-note">🎁 ${bdEsc(next.label)} 기증하면 ${bdEsc(josa(it ? it.name : next.item, "을", "를"))} 받아요</p>`; })() : `<p class="bc-note">🎁 기증 선물을 모두 받았어요</p>`;
+  const list = DONATE_KINDS.map(f => `<li>${w.donated?.[f.id] ? "✅" : "⬜"} ${bdEsc(f.name)}</li>`).join("");
+  return { title: "🐠 수족관", sub: "희귀한 물고기 전시", parts: [head, bdRole("희귀한 물고기를 처음 낚으면 한 마리를 기증받아 보여 줘요. 누구나 들어와 구경하며 재미를 채워요"),
+    nextH + bdGo("dex", "📖 도감 열기"), more("aqua.list", "기증한 물고기", `<ul class="bc-list">${list}</ul>`, { note: `${n}종` })] };
+}
+
+/** 다리 · 선착장 · 계단: 이름 + 한 줄(옮기기·철거는 건설 모드 그대로) */
+export const PATH_LINE = {
+  bridge: ["🌉", "물 위에 놓는 길이에요. 다 지으면 갈매미가 걸어서 건너요"],
+  pier: ["⛵", "물가에 놓아요. 땅이 이어지지 않은 섬끼리 선착장이 있으면 갈매미가 배를 타고 오가요"],
+  stairs: ["🪜", "높이가 다른 두 칸을 이어요. 앞뒤로만 오르내려요"],
+};
+export function pathCardOf(b, w) {
+  const def = BUILDINGS[b.defId], [icon, line] = PATH_LINE[b.defId] || ["🧱", ""], parts = [bdRole(line)];
+  if (def.pier) { const n = w.piers?.().length || 0, sail = w.units.filter(u => u.sailing).length;
+    parts.push(`<p class="bc-note">지은 선착장 <b>${n}곳</b>${sail ? `, 지금 배 타는 갈매미 <b>${sail}마리</b>` : ""}</p>`); }
+  return { title: `${icon} ${def.name}`, sub: "길", parts };
+}
+/** 종류 → 카드(hud.bldCardOf가 부름) */
+export const PLAIN_CARD = { store: storeCardOf, cafe: cafeCardOf, post: postCardOf, market: marketCardOf, dock: dockCardOf, aquarium: aquariumCardOf, path: pathCardOf };
