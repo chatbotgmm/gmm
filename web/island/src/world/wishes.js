@@ -32,7 +32,7 @@ export const WISHES = [
     ok: w => hasJob(w, "fisher") && !builtAny(w, d => d.dock), done: w => builtAny(w, d => d.dock) },
   { id: "home", icon: "🏠", text: "내 집이 생기면 좋겠다", hint: "집을 지으면 시장에서 사요",
     ok: (w, u) => !u.home && !!w.bankB(), done: (w, u) => !!u.home },
-  { id: "friend", icon: "🥚", text: "같이 놀 친구가 더 있으면…", hint: "📱 소환으로 불러요. 집이 모자라면 한 채 더 지어요",
+  { id: "friend", icon: "🥚", text: "같이 놀 친구가 더 있으면…", hint: "📞 전화에서 🥚 새 갈매미를 불러요. 집이 모자라면 한 채 더 지어요",
     ok: w => w.units.length < 6, done: (w, u, wish) => w.units.length > wish.base },
   { id: "stairs", icon: "🪜", text: "저 위에선 바다가 어떻게 보일까?", hint: "🔨 건축가가 계단을 지어요",
     ok: w => !builtAny(w, d => d.id === "stairs"), done: w => builtAny(w, d => d.id === "stairs") },

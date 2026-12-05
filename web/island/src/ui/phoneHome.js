@@ -1,21 +1,30 @@
 // 갈매폰 홈(순수: DOM을 모름 → tests/phonehome.test.js). 폰 개편 #46 P1.
 //  · 앱 이름과 아이콘, 홈 격자와 독의 차례(생긴 앱만 빈칸 없이 앞으로 당김)
-//  · 배지 규칙: 한 아이콘엔 하나만(숫자 > 점 > 「새 앱」), 9를 넘으면 9+, 정보만 있는 앱(마을 별, 시장)은 배지 없음
+//  · 배지 규칙: 한 아이콘엔 하나만(숫자 > 점 > 「새 앱」), 9를 넘으면 9+, 정보만 있는 앱(마을 별, 갈매마켓)과 곧 열리는 앱(끼룩, 카메라)은 배지 없음
 //  · 배경 화면: 때(새벽, 낮, 노을, 밤) × 계절 16가지 색 묶음 + 그 위 글자 색(대비 4.5:1 넘게)
 //  · 위젯(오늘의 마을)과 상태 막대 값
 import { newsDay } from "../world/news.js";
 
-/** 앱 이름(가운뎃점 없는 짧은 이름). 머리 막대 제목과 홈 아이콘 이름이 같음 */
-export const APP_NAMES = { wish: "할 일", gulls: "갈매미", news: "소식", bank: "은행", town: "마을 별", market: "시장", rel: "관계도", summon: "소환", decor: "꾸미기",
-  dex: "도감", story: "비밀 수첩", files: "저장", settings: "설정", help: "도움말", log: "지난 알림", menu: "제어 센터", build: "건설" };
-export const APP_ICONS = { wish: "🎯", gulls: "🐦", news: "💬", bank: "🏦", town: "⭐", market: "🛒", rel: "💞", summon: "🥚", decor: "🛋️", dex: "📷", story: "🗝️", files: "💾", settings: "⚙️", help: "❓", log: "🔔", build: "🏠" };
-/** 독 네 칸(이름도 둠: 아이콘만으로 💬 = 소식을 알기 어려움) */
-export const DOCK_APPS = ["wish", "gulls", "news", "bank"];
+/** 앱 이름(가운뎃점 없는 짧은 이름). 머리 막대 제목과 홈 아이콘 이름이 같음. 개편 R1: 독 = 전화, 메시지, 끼룩, 은행 */
+export const APP_NAMES = { phone: "전화", msg: "메시지", kiruk: "끼룩", bank: "은행", wish: "할 일", market: "갈매마켓", bag: "배낭", camera: "카메라", town: "마을 별",
+  story: "비밀 수첩", dex: "도감", settings: "설정", summon: "소환", files: "저장", help: "도움말", log: "지난 알림", menu: "제어 센터", build: "건설" };
+export const APP_ICONS = { phone: "📞", msg: "💬", kiruk: "📸", bank: "🏦", wish: "🎯", market: "🛒", bag: "🎒", camera: "📷", town: "⭐", story: "🗝️", dex: "📖", settings: "⚙️",
+  summon: "🥚", files: "💾", help: "❓", log: "🔔", build: "🏠" };
+/** 독 네 칸(이름도 둠) */
+export const DOCK_APPS = ["phone", "msg", "kiruk", "bank"];
 /** 격자 차례(4칸씩). 🏠 건설은 홈에 두지 않음(화면의 🔨 버튼) */
-export const GRID_APPS = ["town", "market", "rel", "summon", "decor", "dex", "story", "files", "settings", "help"];
+export const GRID_APPS = ["wish", "market", "bag", "camera", "town", "story", "dex", "settings"];
+/** 홈에 아이콘이 없는 화면: 다른 앱 안에서 엶. 값 = 들어가는 앱(‹ 뒤로 글) */
+export const INNER_APPS = { summon: "phone", files: "settings", help: "settings", log: "msg" };
+/** 옛 앱 id → 새 앱 id(옛 단축키, 건물 카드, 저장해 둔 안내 기록이 깨지지 않게). 관계도는 연락처로 */
+export const APP_ALIAS = { gulls: "phone", news: "msg", rel: "phone", decor: "bag" };
+/** 앱 id 하나를 지금 쓰는 id로(모르는 id는 그대로) */
+export const appIdOf = id => (id != null && Object.prototype.hasOwnProperty.call(APP_ALIAS, id) ? APP_ALIAS[id] : id);
+/** 아직 다 열리지 않은 앱(정직한 「곧 열려요」 쪽): 배지를 달지 않음 */
+export const SOON_APPS = new Set(["kiruk", "camera"]);
 export const GRID_COLS = 4, GRID_PAGE = 16;
 /** 정보만 있는 앱: 배지를 달지 않음 */
-export const NO_BADGE = new Set(["town", "market"]);
+export const NO_BADGE = new Set(["town", "market", "kiruk", "camera"]);
 
 /** 홈 배치: vis = 지금 보이는 앱(Set 또는 배열). 생긴 것만 차례대로(빈칸 없음), 한 쪽 16칸 */
 export function homeLayout(vis) {
@@ -41,14 +50,14 @@ export function bankAlertOf(w) {
   const left = typeof w.printLeft === "function" ? w.printLeft() : 0;
   return w.vaultState() === "empty" && left > 0;
 }
-/** 앱마다 배지. s = { act(쓸 수 있는 도장), summon, story, bankAlert, newNews, newDex, fresh(Set) } */
+/** 앱마다 배지. s = { act(쓸 수 있는 도장), summon(📞 연락처의 🥚 새 갈매미), story, bankAlert, newNews(💬 마을 소식지), newDex, fresh(Set) } */
 export function homeBadges(s = {}) {
   const fresh = s.fresh instanceof Set ? s.fresh : new Set(s.fresh || []), out = {};
   for (const a of [...DOCK_APPS, ...GRID_APPS]) {
     const b = NO_BADGE.has(a) ? appBadge({ fresh: fresh.has(a) }) : appBadge({
-      count: a === "wish" ? s.act || 0 : a === "summon" ? s.summon || 0 : a === "story" ? s.story || 0 : 0,
+      count: a === "wish" ? s.act || 0 : a === "phone" ? s.summon || 0 : a === "story" ? s.story || 0 : 0,
       alert: a === "bank" && !!s.bankAlert,
-      dot: (a === "news" && !!s.newNews) || (a === "dex" && !!s.newDex),
+      dot: (a === "msg" && !!s.newNews) || (a === "dex" && !!s.newDex),
       fresh: fresh.has(a) });
     if (b) out[a] = b;
   }

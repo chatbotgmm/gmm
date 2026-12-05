@@ -217,7 +217,7 @@ test("소환: 빈 섬(공식은행 없음)에서 한 마리씩 UNGATED_CAP마리
   assert.equal(new Set(added).size, N, "이름이 겹치지 않음");
   const w2 = World.create(7, seededRandom(8), { empty: true });
   w2.addUnitByName("미니");                                                   // 건축가가 아닌 갈매미 하나
-  assert.equal(w2.placeBuilding("house", 38, 26, 0).reason, "건축 갈매미가 있어야 지을 수 있어요. 🥚 소환으로 불러요");
+  assert.equal(w2.placeBuilding("house", 38, 26, 0).reason, "건축 갈매미가 있어야 지을 수 있어요. 📞 전화에서 🥚 새 갈매미를 불러요");
   assert.equal(w2.summon().job, "carpenter", "차례는 목수 먼저(population.js 「첫 갈매미는 목수」) · 집 수 규칙이 없는 섬이라 구제 없이 다음 소환이 바로 건축가");
   assert.equal(w2.placeBuilding("house", 38, 26, 0).ok, false, "목수로는 집을 못 지음");
   assert.equal(w2.summon().job, "builder", "그다음 건축가");

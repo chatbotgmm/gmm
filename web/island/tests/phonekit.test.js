@@ -15,7 +15,7 @@ test("머리 막대 글: 홈에서 연 앱은 「‹ 홈」, 제어 센터에서
   assert.deepEqual(K.appBarOf("settings", { sub: "sound" }), { back: "설정", title: "소리" });
   assert.deepEqual(K.appBarOf("settings", { sub: "모름" }), { back: "홈", title: "설정" });
   assert.deepEqual(K.appBarOf("menu"), { back: "", title: "제어 센터" });
-  assert.deepEqual(K.appBarOf("wish"), { back: "홈", title: "할 일" }); assert.deepEqual(K.appBarOf("news").title, "소식");
+  assert.deepEqual(K.appBarOf("wish"), { back: "홈", title: "할 일" }); assert.deepEqual(K.appBarOf("msg").title, "메시지"); assert.deepEqual(K.appBarOf("phone").title, "전화"); assert.deepEqual(K.appBarOf("files", { from: "settings" }), { back: "설정", title: "저장" });
   for (const s of Object.values(K.SET_SECTIONS)) assert.ok(!/[·()]/.test(s.name));
 });
 

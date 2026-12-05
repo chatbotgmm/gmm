@@ -4,12 +4,10 @@ import assert from "node:assert/strict";
 import { World } from "../src/world/World.js";
 import { seededRandom } from "../src/util.js";
 import { STARS } from "../src/world/fame.js";
-import { NEWS_DAY_SECS } from "../src/world/news.js";
-import { FRIEND_STAGES } from "../src/units/mind.js";
 import { factRow } from "../src/ui/hudParts.js";
 import { daysToWinter } from "../src/world/granary.js";
-import { townAppHtml, granaryFact, marketAppHtml, dailyHead, wishListHtml, decorHeadHtml, relHeadHtml, relLegendHtml,
-  dexCounts, dexHeadHtml, newsAppHtml, toastParts, toastHtml, TOAST_TAIL_MAX, avRo } from "../src/ui/appViews.js";
+import { townAppHtml, granaryFact, marketAppHtml, dailyHead, wishListHtml,
+  dexCounts, dexHeadHtml, toastParts, toastHtml, TOAST_TAIL_MAX, avRo } from "../src/ui/appViews.js";
 import { setAdv } from "../src/ui/viewPrefs.js";
 /** 🔧 자세히 보기(관리자)를 켠 채로 fn을 돌림(끝나면 쉬운 보기로 되돌림) */
 const withAdv = fn => { setAdv(true); try { return fn(); } finally { setAdv(false); } };
@@ -80,30 +78,10 @@ test("소원: 머리(오늘의 부탁 n/N · 도장 · 소원 수), 다 들어�
   assert.match(l, /이룬 소원 0개/); assert.match(l, /지금은 바라는 게 없어요/); assert.deepEqual(details(l).map(d => d[0]), ["wish.hint"]);
 });
 
-test("집 꾸미기·관계도·도감 머리", () => {
-  const d = decorHeadHtml([{ name: "작은 집", comfort: 2 }, { name: "2층집(미니)", comfort: 7 }]);
-  assert.match(d, /sum-big">2채</); assert.match(d, /가장 아늑한 집: 🏠 <b>2층집\(미니\)<\/b> 🛋️ 7/); assert.deepEqual(details(d).map(x => x[0]), ["decor.how"]);
-  assert.match(decorHeadHtml([]), /아직 다 지은 집이 없어요/);
-  const r = relHeadHtml([{ stage: 2 }, { stage: 2 }, { stage: 1 }, { stage: 0 }], 4);
-  assert.match(r, /sum-big">2쌍</); assert.match(r, /친구 <b>1<\/b>쌍 · 🐦 갈매미 4마리/);
-  assert.match(relLegendHtml(FRIEND_STAGES), /class="rellegend"/);
+test("도감 머리(꾸미기, 관계도, 소식지 화면은 개편 R1에서 배낭, 연락처, 메시지로 옮김 → tests/homeapps.test.js)", () => {
   const w = fresh(), c = dexCounts(w);
   assert.equal(c.fish, 0); assert.ok(c.fishAll > 0 && c.skyAll > 0 && c.bagAll > 0);
   assert.match(dexHeadHtml(c), new RegExp(`sum-big">0 / ${c.fishAll}<`));
-});
-
-test("소식지: 가장 새 날 머리기사 하나만 크게, 그날 나머지·지난 날짜는 날짜마다 접기", () => {
-  const w = fresh(); w.time = NEWS_DAY_SECS * 2 + 5;
-  assert.match(newsAppHtml(w), /아직 실을 소식이 없어요/);
-  w.newsLog = [];
-  for (const [day, k] of [[3, 0], [3, 1], [3, 2], [2, 0], [1, 0], [1, 1]]) w.newsLog.push({ day, t: k, weight: 5 - k, icon: "📰", text: `${day}일 소식 ${k}` });
-  const html = newsAppHtml(w);
-  assert.equal((html.match(/<li class="top">/g) || []).length, 3, "날마다 맨 위 기사는 굵게(지난 날은 접기 안쪽)");
-  const lead = html.slice(0, html.indexOf("<details"));
-  assert.match(lead, /오늘 <span class="dim">마을 3일째/); assert.match(lead, /3일 소식 0/); assert.doesNotMatch(lead, /3일 소식 1/);
-  assert.deepEqual(details(html).map(d => d[0]), ["news.rest.3", "news.day.2", "news.day.1"]);
-  assert.match(html, /어제 · 마을 2일째/);
-  assert.ok(details(html).every(d => !d[1]));
 });
 
 test("토스트: 아이콘 · 머리(굵게) · 꼬리. 마을 소식의 긴 꼬리말은 버림(지난 알림에서만), 대답·까닭은 다 보임", () => {

@@ -51,7 +51,7 @@ const DAILY_BY_ID = Object.fromEntries(DAILY_POOL.map(d => [d.id, d]));
 /** 부탁 id → 묶음(같은 묶음은 하루에 하나만 — World.topUpDaily가 덧붙일 때도) */
 export const DAILY_GROUP = Object.fromEntries(DAILY_POOL.filter(d => d.group).map(d => [d.id, d.group]));
 
-// 도장 가게: 도장으로만 바꾸는 한정 가구(ITEMS의 stamp = 도장 값). 사면 내 가방(world.items)으로 → 🏠 집 꾸미기에서 아무 집에나 놓음
+// 도장 가게: 도장으로만 바꾸는 한정 가구(ITEMS의 stamp = 도장 값). 사면 내 가방(world.items)으로 → 🎒 배낭의 집에 놓기에서 아무 집에나 놓음
 export const STAMP_SHOP = ITEMS.filter(i => i.stamp > 0);
 // 도장 선물: 도장으로 사는 귀한 선물(ITEMS의 stampGift = 도장 값). 사면 내 주머니로 → 갈매미에게 주면 정이 두 배(bond.js STAMP_GIFT_BOND).
 // STAMP_SHOP(가구)과 따로 둠: 화면(hud.js)이 STAMP_SHOP을 가구로 읽음
