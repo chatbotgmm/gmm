@@ -3,7 +3,7 @@
 // 화면을 막지 않는 말풍선(버튼만 눌림)이고 저절로 닫히지 않음(「처음이에요」·「처음 안내 끝」은 몇 초 뒤 한 줄로 접히고 건설·방 화면에선 숨음 — coachRules.js). 상태는 이 기기에만(galmaemiman-hints) — 섬 저장과는 따로.
 // 매 프레임 돌지 않음: 안내가 떠 있거나 기다릴 때만 0.4초마다 살핌(글자·자리는 바뀔 때만 고침).
 import { BUILDINGS } from "../data/catalog.js";
-import { GATE_STAGGER } from "./overlayGate.js";
+import { coachQuiet } from "./overlayGate.js";
 import { pickMoment, momentFolded, nightTipFits, coachTopic, coachDodge, builderFirst } from "./coachRules.js";
 
 const COACH_KEY = "galmaemiman-hints";
@@ -102,7 +102,7 @@ export class CoachMarks {
     const h = this.hud, inRoom = document.body.classList.contains("inroom"), editMode = document.body.dataset.mode === "edit";
     if (inRoom) this.moment("room");
     let want = null;                                                              // { kind, text, stepNo, target, fold }
-    const blocked = this.blocked(), quiet = !!h.gate && !h.gate.ready(performance.now(), GATE_STAGGER.coach);   // quiet: 읽는 카드·판이 열려 있음(overlayGate.js) → 단계·첫 밤·끝 안내는 닫힌 뒤로(방·낚시·선물처럼 방금 만난 것의 안내는 그대로)
+    const blocked = this.blocked(), quiet = coachQuiet(h.gate, performance.now());   // quiet: 읽는 카드·판이 열려 있음(overlayGate.js) → 단계·첫 밤·끝 안내는 닫힌 뒤로(방·낚시·선물처럼 방금 만난 것의 안내는 그대로)
     if (!inRoom) this.moments = this.moments.filter(k => k !== "room");          // 방을 이미 나왔으면 방 안내는 안 보여 줌
     if (this.moments.includes("night") && (!nightTipFits(h.world, isPower) || (!this.state.seen.night && !h.world?.isNight)))   // 풍차를 놓았거나, 못 본 채 아침이 됐으면 거둠(다음 밤에 다시)
       this.moments = this.moments.filter(k => k !== "night");

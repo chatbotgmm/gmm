@@ -166,7 +166,7 @@ test("연결: 알림 줄·보상 띠·처음 안내가 모두 같은 판(hud.gat
   assert.match(hud, /this\.gate\?\.isBusy\(\) && !this\.gate\.fresh\(now\) && document\.body\.dataset\.mode !== "edit"/, "누른 지 오래인 바로 알림만 미룸");
   assert.match(rv, /this\.queue\.step\(now, \{ hold: wait, quiet \}\)/);
   assert.match(rv, /freshIn\(performance\.now\(\)\)\) r = \{ \.\.\.r, now: true \}/);
-  assert.match(co, /quiet = !!h\.gate && !h\.gate\.ready\(performance\.now\(\), GATE_STAGGER\.coach\)/);
+  assert.match(co, /quiet = coachQuiet\(h\.gate, performance\.now\(\)\)/);
   assert.match(co, /if \(!quiet\) want = this\.stepView\(\)/);
 });
 
@@ -227,4 +227,13 @@ test("닫힌 뒤 아직 다 못 꺼낸 것은 다음 알림이 와도 버리지 
   assert.equal(rq2.q.length, R.RF_MAX_Q, "평소 상한은 그대로");
   const hud = src("src/ui/hud.js");
   assert.match(hud, /const roomy = !!this\.gate\?\.isBusy\(\) \|\| this\.toastQ\.length > 3;[^\n]*\n[^\n]*unshift[^\n]*\n\s*for \(let cap = roomy \? GATE_MAX : 3/, "바로 알림이 와도 기다리던 것을 3개로 자르지 않음(되돌린 소식을 넣기 전에 셈)");
+});
+
+test("처음 안내: 건설 갤러리는 미루지 않음(3단계 「집을 고르고 땅을 눌러요」가 건설 모드 안의 일) · 카드·폰은 미룸", () => {
+  const { g, set } = panel();
+  set("build"); g.tick(0); assert.equal(G.coachQuiet(g, 100), false);
+  set("card"); assert.equal(G.coachQuiet(g, 200), true);
+  set(null); assert.equal(G.coachQuiet(g, 300), true, "닫힌 지 얼마 안 됨");
+  assert.equal(G.coachQuiet(g, 300 + G.GATE_CALM_MS + G.GATE_STAGGER.coach), false);
+  assert.equal(G.coachQuiet(null, 0), false, "판이 없는 화면(시험)");
 });

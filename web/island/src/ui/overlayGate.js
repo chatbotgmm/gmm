@@ -59,6 +59,10 @@ export function makeOverlayGate({ probe = () => null, tapMs = GATE_TAP_MS, calmM
   return api;
 }
 
+/** 처음 안내(coach)를 미룰까: 읽는 판이 열려 있거나 닫힌 지 얼마 안 됨(GATE_STAGGER.coach). 단 건설 갤러리는 아님 —
+ *  처음 안내 3단계(집 고르고 땅 누르기)가 바로 건설 모드 안에서 하는 일이고, 「첫 공사장이 섰어요」는 방금 놓은 것의 대답이라서 */
+export function coachQuiet(gate, now) { return !!gate && gate.isBusy() !== "build" && !gate.ready(now, GATE_STAGGER.coach); }
+
 /** 누름을 「방금 누른 것」으로 셀까(gate.tap에 넘길 값). 판이 없으면 모두 셈. 판이 열려 있으면 단추(판 안 대답 · inPanel)와 3D 화면(판 밖 섬을 누름)만 셈 —
  *  판의 글을 읽거나 끌어 내리며 누른 것은 안 셈(그 사이에 저절로 온 바로 알림이 카드 위에 뜨지 않게). 돌려주는 값 null = 안 셈 | { inPanel } */
 export function tapKind(busy, { button = false, canvas = false } = {}) {
