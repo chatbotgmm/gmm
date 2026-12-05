@@ -134,3 +134,11 @@ test("역할 카드 글: 플레이어에게 보이는 글에 괄호·가운뎃�
   VIEW.adv = false; assert.match(roleCardOf(th, w).parts.join(""), /은행 금고 열기/);
   VIEW.adv = true; assert.match(roleCardOf(th, w).parts.join(""), /중앙은행 열기/); VIEW.adv = adv;
 });
+
+test("부두 카드: 게스트하우스가 있으면 「빈 집 N채」가 아니라 손님 몇 명이 더 묵을 수 있는지로 말함", async () => {
+  const { pierCardOf } = await import("../src/ui/guestView.js");
+  const w = fresh(); w.fame.stars = 1; w.rank = 1;
+  const txt0 = pierCardOf(w).parts.join("");
+  placeNear(w, "guestHouse"); const n = GU.bedsFree(w); assert.ok(n >= 3);
+  const txt = pierCardOf(w).parts.join(""); assert.match(txt, new RegExp(`손님이 ${n}명 더 묵을 수 있어요`)); assert.doesNotMatch(txt, /빈 집 \d+채/, txt0);
+});
