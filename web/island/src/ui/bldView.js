@@ -299,8 +299,8 @@ export function marketCardOf(b, w, more = bdMore) {
     lineHtml: `🏠 팔리는 집 <b>${sale.length}채</b>, ${m ? `상인 돈 🪙<b>${fmtNum(m.coins || 0)}</b>` : "상인 없음"}` });
   const rows = m ? `<table class="tbl bc-tbl">${RAW.map(k => `<tr><td>${ITEM_ICON[k]} ${ITEM_NAME[k]}</td><td>🪙${w.prices[k]}, 창고 ${(m.raw[k] || 0) + (m.goods[k] || 0)}개</td></tr>`).join("")}</table>` +
     `<p class="bc-note">상인 창고에 많이 쌓이면 싸지고, 모자라면 비싸져요</p>` : `<p class="bc-note">아직 상인 갈매미가 없어요. 📞 전화에서 🥚 새 갈매미를 불러요</p>`;
-  return { title: "🛒 시장", sub: "음식과 집을 사요", parts: [head, bdRole("갈매미가 음식과 집을 사는 곳이에요. 나무와 돌과 철은 상인이 사서 다듬어 은행에 팔아요"),
-    bdGo("market", "🛒 갈매마켓 열기"), more("market.card", "상인이 사는 값", rows, { note: m ? RAW.map(k => `${ITEM_ICON[k]}${w.prices[k]}`).join(" ") : "" })] };
+  return { title: "🛒 시장", sub: "음식과 집을 사요", parts: [head, bdRole("갈매미가 안으로 들어와 창구에 줄을 서요. 상인이 창구에 있으면 한 명씩 받아 줘요. 나무와 돌과 철을 팔고 집도 여기서 사요"),
+    bdGo("market", "🛒 갈매마켓 열기"), PEEK_HINT, more("market.card", "상인이 사는 값", rows, { note: m ? RAW.map(k => `${ITEM_ICON[k]}${w.prices[k]}`).join(" ") : "" })] };
 }
 
 /** 🎣 낚시터: 이 자리에서 낚는 어부 · 마을 어부 수 · 폭풍이면 못 낚음 */

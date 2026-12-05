@@ -21,6 +21,7 @@ import { FURNITURE, CLOTHES } from "../data/catalog.js";
 import * as CLO from "../world/clothes.js";
 import * as HL from "../world/health.js";
 import * as CF from "../world/cafe.js";
+import * as CT from "../world/counter.js";
 import { FESTIVAL_JOIN_CHANCE, FESTIVAL_FUN, FESTIVAL_PAL } from "../world/festival.js";
 import { STASH_SELL_AT, stashSellable } from "../world/belongings.js";
 import * as CLIM from "../world/climate.js";
@@ -134,7 +135,7 @@ export function fetchSource(u, world, b, lack) {
 function fetchFor(u, world, b, lack) {
   const f = fetchSource(u, world, b, lack); if (!f || !startPath(u, world, f.src.door.x, f.src.door.z)) return false;
   const store = !!BUILDINGS[f.src.defId]?.storehouse;
-  u.fetch = { b: b.id, take: f.take, at: store ? f.src.id : null }; u.state = US.GoFetch; u.supplyTrips = (u.supplyTrips || 0) + 1; markSupply(world, b, u, "fetch");
+  u.fetch = { b: b.id, take: f.take, at: store ? f.src.id : null }; u.dealTo = store ? null : f.src.id; u.state = US.GoFetch; u.supplyTrips = (u.supplyTrips || 0) + 1; markSupply(world, b, u, "fetch");
   emote(u, `${store ? "🏚️" : "🏦"} 자재 가지러 ${lackText(f.take)}`); return true;
 }
 /** 창고 문 앞에 닿음: 정한 만큼(그새 줄었으면 있는 만큼) 그 창고에서 짐으로 옮김(저장고면 그 저장고 몫도 줄임) */
@@ -144,6 +145,7 @@ function takeFetch(u, world) {
   const st = f.at != null ? world.buildings.get(f.at) : null, bk = world.bankB(), src = st || bk;
   for (const [k, t] of Object.entries(f.take)) { const g = Math.min(t, src ? spareStock(world, k, u, src) : Math.max(0, Math.floor(world.res[k] || 0))); if (g > 0) { world.res[k] -= g; if (st?.mat) st.mat[k] -= g; u.load[k] = (u.load[k] || 0) + g; n += g; } }
   const b = world.buildings.get(f.b); if (b && b.busy === u.unitId) markSupply(world, b, u, "build");
+  if (n && !st) world.emit?.("fetch", { u, n, b: (u.insideBuildingId && world.buildings.get(u.insideBuildingId)) || null });   // 🏦 은행 창구에서 자재를 받음(들여다보기 world/peekLog.js · 문 앞이면 b 없음)
   return n;
 }
 /** 들고 있던 은행 짐을 창고로 돌려놓음(공사가 끝나 남았거나, 맡은 공사를 내려놓을 때) */
@@ -175,6 +177,7 @@ export function setIdle(u, rnd, world = null, secs = null) {
   if (u.sitOn && world) standUp(u, world);                                // 앉아 있다가 다른 일을 하면 일어남
   u.hurry = 0; u.nightSpot = null;                                        // 어둠에서 달아나던 걸음 · 가던 밤 나들이 장소도 그만(world/nightLight.js)
   u.running = false; u.state = US.Idle; u.timer = secs ?? M.pauseSecs(rnd); u.path = null; u.pathIndex = 0; u.goal = null; if (!u.sailing) u.ferry = null;
+  u.dealTo = null;                                                        // 🛒🏦 창구로 가던 길도 그만(world/counter.js 은행원이 헛걸음하지 않게)
   u.targetBuildingId = null; u.moveT = 0; u.lookAt = undefined; u.swimming = false; u.swimGoal = null;   // 물속에서 그만두면 다음 프레임에 가까운 땅으로 올라옴
   if (u.goFor) { u.goFor = null; u.cocoa = false; }                       // 몸 녹이러·쉬러 가던 길도 그만
 }
@@ -511,22 +514,22 @@ function startActivityInner(u, kind, world, rnd) {
       const bk = world.bankB(); if (!bk || E.total(u.goods) <= 0) return false;
       const st = world.nearStore?.(u.x, u.z, s => world.matRoom(s) > 0), to = st || bk;
       if (!startPath(u, world, to.door.x, to.door.z)) return false;
-      u.state = US.GoBank; u.dropAt = st ? st.id : null; return true;
+      u.state = US.GoBank; u.dropAt = st ? st.id : null; u.bankFor = "goods"; u.dealTo = st ? null : bk.id; return true;
     }
     case "sell": {                                                                // 원자재를 시장(상인)에 팔러
       const m = world.merchantU(), mk = world.marketB(); if (!mk || !m || m === u || (m.coins || 0) < 2 || E.total(E.rawOf(u)) <= 0) return false;
       if (!startPath(u, world, mk.door.x, mk.door.z)) return false;
-      u.state = US.GoMarket; u.shop = { kind: "sell" }; return true;
+      u.state = US.GoMarket; u.shop = { kind: "sell", to: mk.id }; u.dealTo = mk.id; return true;
     }
     case "peddle": {                                                              // 소지품(잡거나 주운 것)을 시장에 팔러. 상인 자신도 됨
       const mk = world.marketB(); if (!mk || !world.merchantU()) return false;
       if (!startPath(u, world, mk.door.x, mk.door.z)) return false;
-      u.state = US.GoMarket; u.shop = { kind: "peddle" }; return true;
+      u.state = US.GoMarket; u.shop = { kind: "peddle", to: mk.id }; u.dealTo = mk.id; return true;
     }
     case "process": {                                                             // 상인: 사 들인 원자재를 시장에서 가공
       const mk = world.marketB(); if (!mk || u.job !== "merchant" || E.total(u.raw) <= 0) return false;
       if (!startPath(u, world, mk.door.x, mk.door.z)) return false;
-      u.state = US.GoMarket; u.shop = { kind: "process" }; return true;
+      u.state = US.GoMarket; u.shop = { kind: "process", to: mk.id }; return true;
     }
     case "stock": case "granary": {                                               // 저장고: 남는 음식 팔기 / 배고플 때 음식 얻기
       const gr = world.nearStore?.(u.x, u.z) || world.granaryB(); if (!gr || !startPath(u, world, gr.door.x, gr.door.z)) return false;   // 가장 가까운 저장고(음식은 저장고 모두가 같이 씀)
@@ -890,6 +893,12 @@ function startBarista(u, world) {
   if (!CF.cafeNeedsBarista(world.units, b, u) || !startPath(u, world, b.door.x, b.door.z)) return false;
   u.state = US.GoToBuilding; u.targetBuildingId = b.id; u.goFor = "barista"; emote(u, "☕ 카페 일하러!", 2.2); return true;
 }
+/** 🏦 은행원(world/counter.js): 맡은 은행에 줄 선 손님·거래하러 오는 손님이 있으면 창구로(난수 안 씀, 바리스타처럼). 배고프거나 지쳤으면 가지 않음(손님은 기다리다 스스로 함) */
+function startBanker(u, world) {
+  const b = !u.sick && world.dutyBank?.(u); if (!b || (u.full ?? 80) < J.HUNGRY || (u.needs?.energy ?? 100) < M.TIRED) return false;
+  if (!CT.bankNeedsBanker(world.units, b) || !startPath(u, world, b.door.x, b.door.z)) return false;
+  u.state = US.GoToBuilding; u.targetBuildingId = b.id; u.goFor = "banker"; emote(u, "🏦 은행 일하러!", 2.2); return true;
+}
 /** 회복: 있는 곳에 따라 left를 깎고(밖 0.5 · 건물 안 1 · 잠 2 · 의원 3 · 의원+당번 의사 4.5, 약 ×1.5), 다 깎으면 나음. 면역 시간도 줄임 */
 function healthTick(u, dt, world) {
   if (u.immune > 0) u.immune = Math.max(0, u.immune - dt);
@@ -905,6 +914,7 @@ function keepInside(u, world) {
   if (u.insideAct === "sick") return !!u.sick;
   if (u.insideAct === "doctor") { const b = world.buildings.get(u.insideBuildingId); return !!b && !u.sick && world.patientsIn(b) > 0; }
   if (u.cafeWait != null) return true;                                             // ☕ 카운터 줄에서 코코아를 기다리는 중(바리스타가 안 오면 CAFE_WAIT_MAX초 뒤 World.stepCafes가 풀어 줌)
+  if (u.insideAct === "banker") { const b = world.buildings.get(u.insideBuildingId); return !!b && !u.sick && world.dutyBank?.(u) === b && CT.bankNeedsBanker(world.units, b); }   // 🏦 은행원: 줄 선 손님·오는 손님이 있는 동안
   if (u.insideAct === "barista") { const b = world.buildings.get(u.insideBuildingId); return !!b && !u.sick && world.dutyCafe?.(u) === b && CF.cafeNeedsBarista(world.units, b, u); }   // 바리스타: 줄 선 손님·오는 코코아 손님이 있는 동안
   if (u.insideAct === "warm") return (u.bodyT ?? CLIM.BODY_NORMAL) < CLIM.WARM_DONE || (CH.offHours(u, world) && (u.needs?.energy ?? 100) < CH.WAKE_AT && outdoorCold(u, world));
   return false;
@@ -942,6 +952,7 @@ function chooseNext(u, world, rnd) {
   // 🗝️ 이야기 모임(엔딩·노을): 맡은 공사가 없고 지치지 않았으면 등대 앞으로(한 모임에 한 번, 난수 안 씀)
   if (world.gather && u.gathered !== world.gather.id && !u.committed && (u.needs?.energy ?? 100) > CH.SLEEP_BELOW && startStoryGather(u, world)) return;
   // (예전 '밤이면 무조건 잠'은 없음: 밤에도 기력이 남아 있으면 일함. 잠은 아래 '지치면 잠'(기력 CH.SLEEP_BELOW 이하) 하나)
+  if (startBanker(u, world)) return;                                               // 🏦 은행원: 맡은 은행에 손님이 있으면 창구로(난수 안 씀)
   if (startBarista(u, world)) return;                                              // ☕ 바리스타: 맡은 카페에 손님이 있으면 카운터로(난수 안 씀)
   if (startDoctor(u, world)) return;                                               // 당번 의사: 맡은 의원에 환자가 있으면 진료하러(난수 안 씀)
   if (u.committed && !(u.needs && u.needs.energy <= CH.SLEEP_BELOW) && startActivity(u, "build", world, rnd)) return;   // 맡은 공사가 먼저(지쳤으면 아래에서 잠부터 — 공사는 맡은 채)
@@ -953,6 +964,10 @@ function chooseNext(u, world, rnd) {
       if (E.total(u.raw) >= 3 && startActivity(u, "process", world, rnd)) return;
     }
     if (E.isProducer(u) && world.granaryB() && E.meals(u) >= E.FOOD_KEEP + 5 && world.granary < (world.granaryCap?.() ?? E.GRANARY_MAX) && (world.granaryCanBuy?.() ?? true) && startActivity(u, "stock", world, rnd)) return;   // 남는 음식은 저장고에(은행이 못 사는 날은 안 감)
+    if (!u.committed && Math.abs(u.saveDue || 0) >= CT.SAVE_MIN) {                // 🏦 예금: 은행이 오늘 정해 둔 몫을 맡기거나 찾으러 창구로(난수 안 씀). 은행까지 길이 없으면 예전처럼 그 자리에서 옮김
+      if (goBank(u, world, "save")) { emote(u, u.saveDue > 0 ? "🏦 예금하러!" : "🏦 예금 찾으러!", 2); return; }
+      world.bankSave?.(u);
+    }
     const n = E.total(E.rawOf(u));
     if (!u.committed && (n >= E.CARRY || (n >= 2 && rnd() < 0.2)) && startActivity(u, "sell", world, rnd)) return;   // 원자재가 모이면 시장(상인)에 팖
     if (!u.committed && E.total(stashSellable(u)) >= STASH_SELL_AT && (world.stashCanSell?.(u) ?? true) && startActivity(u, "peddle", world, rnd)) return;   // 팔 소지품이 모이면 시장에 팖(좋아하는 건 하나씩 간직, 난수 안 씀). 은행이 못 사는 날은 안 감(헛걸음 되풀이 방지)
@@ -963,7 +978,8 @@ function chooseNext(u, world, rnd) {
       if (!deals.some(([, d]) => d.ok) && !shares.some(([, d]) => d.ok)) { const v = deals.find(([, d]) => d.reason === "vault"); if (v) world.refuseLoan(u, v[1]); }   // 금고가 비어 대출 거절(한 사태에 한 번 말풍선)
       const cost = ([b, d]) => d.share ?? BUILDINGS[b.defId].price;
       const h = [...deals, ...shares].filter(([, d]) => d.ok).sort((a, c) => nearPal(c[0]) - nearPal(a[0]) || cost(a) - cost(c))[0];
-      if (h && startActivity(u, "market", world, rnd)) { const share = h[1].share != null; u.shop = { kind: share ? "share" : "house", b: h[0].id }; emote(u, share ? "같이 살 집 구하러!" : "집 사러!"); return; }
+      const share = h && h[1].share != null, bk = h && !share && h[1].loan > 0 ? world.bankB() : null;   // 🏦 대출이 드는 집은 은행 창구에서 빌려 삼(world/counter.js loan), 현금 집·같이 살기는 시장 창구
+      if (h && (bk ? goBank(u, world, "loan", bk) : startActivity(u, "market", world, rnd))) { const to = bk || world.marketB(); u.state = US.GoMarket; u.shop = { kind: share ? "share" : bk ? "loan" : "house", b: h[0].id, to: to?.id ?? null }; u.dealTo = to?.id ?? null; if (bk) { u.activity = "market"; u.bankFor = null; } emote(u, share ? "같이 살 집 구하러!" : bk ? "🏦 대출 받아 집 사러!" : "집 사러!"); return; }
     }
     const home = u.home && world.buildings.get(u.home), shop = world.shopB(), fshop = world.furnShopB?.(u) || shop;   // 가구: 잡화점이나 가구가게 중 집에서 가까운 곳
     // 추웠던 적이 있으면 잡화점에서 옷을 삼(목도리 → 외투, 밥값 두 번어치는 남김). 난수를 안 써서 안 추운 계절엔 예전과 똑같음
@@ -1062,16 +1078,106 @@ function visitTick(u, dt, vd) {
   if (vd.energy) n.energy = Math.min(100, n.energy + vd.energy * dt);
   if (vd.warm && (u.bodyT ?? CLIM.BODY_NORMAL) < CLIM.BODY_NORMAL) u.bodyT = Math.min(CLIM.BODY_NORMAL, u.bodyT + vd.warm * dt);
 }
-export function exitBuilding(u, world, rnd) {
+/** 건물 문 앞으로 나섬(자리·안 칸만 정리, 일·보람은 부르는 쪽이). 줄 서던 거래는 그만둠(가지러 가던 자재 예약도 풂) */
+function stepOut(u, world) {
   const b = world.buildings.get(u.insideBuildingId);
   if (b) b.occupants = b.occupants.filter(id => id !== u.unitId);
   const spot = b ? nearestWalkable(world.grid, b.door.x, b.door.z) : nearestWalkable(world.grid, Math.floor(u.x), Math.floor(u.z));
   if (spot) { u.x = spot[0] + 0.5; u.z = spot[1] + 0.5; }
-  u.insideBuildingId = null; u.activity = u.insideAct === "barista" ? null : u.insideAct || null; u.insideAct = null; u.useFurni = null; u.dressT = 0; u.carried = false; u.cafeWait = null; u.cocoaQ = false;   // 나서면 바로 옷을 고름 · 병원에 실려 왔던 것도 끝
+  if (u.deal?.kind === "fetch") u.fetch = null;
+  u.insideBuildingId = null; u.insideAct = null; u.useFurni = null; u.dressT = 0; u.carried = false; u.cafeWait = null; u.cocoaQ = false; u.deal = null; u.dealGo = null; u.dealTo = null; u.processing = false;   // 나서면 바로 옷을 고름 · 병원에 실려 왔던 것도 끝
+}
+const WORK_ACTS = new Set(["barista", "banker", "merchant", "process", "deal"]);   // 일하러·거래하러 들어온 것(나올 때 '들르기' 보람으로 세지 않음)
+export function exitBuilding(u, world, rnd) {
+  const act = u.insideAct; stepOut(u, world);
+  u.activity = WORK_ACTS.has(act) ? null : act || null;
   done(u, 0.7, rnd, world);                                                // 집 구경·잠 = 좋은 경험
   if (u.lodgeSay) { chatter(u, u.lodgeSay, world, 2.4); u.lodgeSay = null; }        // 빈 집에서 자고 나오면 숙박비 말풍선(안에 있을 땐 바깥 화면에 말풍선이 안 보임)
 }
 
+// ---- 🛒🏦 시장·은행 창구(world/counter.js): 문에 닿으면 안으로 들어가 줄에 서고, 차례가 오면(World.stepCounters → u.dealGo) 거래하고 나감
+/** 은행 문으로 감(예금·가공품·대출). 길이 없으면 false */
+function goBank(u, world, kind, bk = world.bankB()) {
+  if (!bk || !startPath(u, world, bk.door.x, bk.door.z)) return false;
+  u.state = US.GoBank; u.bankFor = kind; u.dropAt = null; u.dealTo = bk.id; return true;
+}
+/** 창구 건물 안으로 들어가 줄에 섬(난수 안 씀 · 하던 일 u.activity는 거래가 끝날 때 보람으로 셈). 들어갔으면 true */
+function enterDeal(u, b, deal, world) {
+  if (!b || !world.isDone(b) || !world.dealArrive) return false;
+  u.state = US.Inside; u.insideBuildingId = b.id; u.insideAct = "deal"; u.timer = CT.DEAL_MAX + 5; u.path = null; u.goal = null; u.running = false; u.useFurni = null;
+  if (!b.occupants.includes(u.unitId)) b.occupants.push(u.unitId);
+  world.dealArrive(u, b, deal); return true;
+}
+/** 시장 안으로 일하러 들어감(상인: 손님 기다림 "merchant" · 다듬기 "process"). 시간은 부르는 쪽이 정함 */
+function enterWork(u, b, act, world) {
+  if (!b || !world.isDone(b)) return false;
+  u.state = US.Inside; u.insideBuildingId = b.id; u.insideAct = act; u.path = null; u.goal = null; u.running = false; u.useFurni = null;
+  if (!b.occupants.includes(u.unitId)) b.occupants.push(u.unitId);
+  return true;
+}
+/** 줄에서 기다림 → 차례(u.dealGo)가 오거나 건물이 없어지면 거래하고 나감. 거래는 안에 있는 채로(알림이 그 건물을 앎) */
+function dealStep(u, world, rnd) {
+  const b = world.buildings.get(u.insideBuildingId), gone = !b || !world.isDone(b);
+  if (!gone && !u.dealGo && (world.time || 0) - (u.dealAt ?? 0) < CT.DEAL_MAX + 5) return;
+  const d = u.deal; u.deal = null; u.dealGo = null;
+  runDeal(u, d, world, rnd); stepOut(u, world);
+}
+/** 거래 하나(예전 문 앞 거래와 같은 값·말·보람) */
+function runDeal(u, d, world, rnd) {
+  const k = d?.kind;
+  if (CT.MARKET_DEALS.has(k)) doShop(u, { kind: k, b: d.b, id: d.id }, world, rnd);
+  else if (k === "loan") doShop(u, { kind: "house", b: d.b }, world, rnd);
+  else if (k === "goods") bankGoods(u, world, rnd);
+  else if (k === "fetch") fetchArrive(u, world, rnd);
+  else if (k === "save") { const n = world.bankSave?.(u) || 0; chatter(u, n > 0 ? (nums(world) ? `🏦 예금 🪙${n}` : "🏦 예금했다") : n < 0 ? (nums(world) ? `🏦 찾음 🪙${-n}` : "🏦 예금 찾았다") : "…", world, 2); done(u, 0.2, rnd, world); }
+  else setIdle(u, rnd, world);
+}
+/** 상인이 시장 안 일을 마침: 다듬기면 가공품으로, 손님 기다림이면 번 만큼 보람(예전 시장 앞 Trade와 같음) */
+function marketWorkDone(u, world, rnd) {
+  const mk = world.buildings.get(u.insideBuildingId);
+  if (u.insideAct === "process") { const n = world.processRaw(u); world.emit?.("processed", { u, n, b: mk || null }); stepOut(u, world); chatter(u, nums(world) ? `📦 가공품 ${n}개` : "다 만들었다!", world); done(u, 0.6 + n / 10, rnd, world); return; }
+  const got = (u.coins || 0) - (u.tradeStart || 0); stepOut(u, world);
+  chatter(u, got > 0 ? (nums(world) ? `🪙+${got}` : got >= 10 ? "오늘 장사 잘됐다!" : "조금 팔았다") : "오늘은 한산하네", world); done(u, 0.4 + got / 4, rnd, world);
+}
+/** 상인: 가공품을 은행(또는 🏚️ 저장고)에 팖 */
+function bankGoods(u, world, rnd) {
+  const st = u.dropAt != null ? world.buildings.get(u.dropAt) : null; u.dropAt = null;
+  const r = world.sellProcessed(u), put = st && world.isDone(st) ? world.matPut(st, r.items) : null;   // 🏚️ 저장고에 내려놓음: 산 가공품을 그 저장고 칸으로(자리만큼, 나머지는 은행 창고)
+  if (put && Object.keys(put).length) world.emit("storeMat", { u, b: st, items: put });
+  chatter(u, r.coins ? (nums(world) ? `${put ? "🏚️" : "🏦"} 가공품 🪙+${r.coins}` : put ? "저장고에 내려놨다" : "다 팔았다, 후련해") : "팔 게 없네", world, 2.2); done(u, 0.4 + r.coins / 20, rnd, world);
+}
+/** 건축가: 창고에서 자재를 받음(맡은 공사가 없어졌으면 그만) */
+function fetchArrive(u, world, rnd) {
+  if (!u.committed || !world.buildings.has(u.committed)) { u.fetch = null; setIdle(u, rnd, world); return; }
+  const n = takeFetch(u, world); emote(u, n ? `📦 자재 ${n}개` : "창고가 비었네…", 2); done(u, 0.5, rnd, world, 0.2);
+}
+
+/** 시장·가게 거래 하나(예전 문 앞 거래 그대로: 값·말풍선·보람). 시장 거래는 안 창구에서(runDeal), 가게·저장고·건물이 없어진 시장은 문 앞에서 부름 */
+function doShop(u, shop, world, rnd) {
+  if (shop.kind === "sell") {
+    const r = world.sellToMarket(u); chatter(u, r.coins ? (nums(world) ? `원자재 🪙+${r.coins}` : "재료 잘 팔았다") : "상인이 돈이 없대…", world, 2.2); done(u, r.coins ? 0.5 + r.coins / 20 : 0.1, rnd, world);
+  } else if (shop.kind === "peddle") {                                         // 소지품 팔기(동전은 내 것, 상인은 1개에 1동전)
+    const r = world.sellStash(u); chatter(u, r.coins ? (nums(world) ? `소지품 ${r.n}개 🪙+${r.coins - r.cut}` : "소지품 정리 끝!") : r.donated.length ? "🐠 수족관에 기증!" : "오늘은 안 팔래", world, 2.2); done(u, r.coins ? 0.5 + r.coins / 30 : 0.1, rnd, world);
+  } else if (shop.kind === "process") {                                        // 가공: 개수만큼 망치질하는 시간
+    const n = E.total(u.raw); u.state = US.Trade; u.processing = true; u.timer = 1.5 + n * 0.6; u.tool = "hammer"; u.anim = "Build"; chatter(u, nums(world) ? `🔨 가공 중(${n})` : "뚝딱뚝딱…", world);
+  } else if (shop.kind === "food") {
+    if (world.buyFood(u)) { emote(u, "🛒 음식"); world.eatFood(u); done(u, 0.8, rnd, world); } else { emote(u, "다 팔렸네…"); setIdle(u, rnd, world); }
+  } else if (shop.kind === "furnish") {
+    if (world.buyFurniture(u, shop.id)) { emote(u, `🛋️ ${FURNITURE[shop.id].name}!`, 2.6); done(u, 1.5, rnd, world); } else { emote(u, "돈이 모자라…"); setIdle(u, rnd, world); }
+  } else if (shop.kind === "clothes") {
+    if (world.buyClothes(u, shop.id)) { emote(u, `${CLOTHES[shop.id].icon} ${CLOTHES[shop.id].name}!`, 2.6); done(u, 1.2, rnd, world); } else { emote(u, "돈이 모자라…"); setIdle(u, rnd, world); }
+  } else if (shop.kind === "stock") {
+    const n = world.stockFood(u); chatter(u, n ? (nums(world) ? `🏚️ 저장고에 ${n}개 🪙+${n * E.GRANARY_BUY}` : "저장고 채웠다!") : world.stabBuyOk?.() === false ? "음식 값이 올라서 지금은 안 받는대" : "저장고가 꽉 찼네", world, 2.2); done(u, n ? 0.6 : 0.1, rnd, world);
+  } else if (shop.kind === "granary") {
+    const r = world.takeFood(u); if (r) { world.eatFood(u); emote(u, r === "buy" ? "🏚️ 저장고 음식 냠" : "🏚️ 나눠 받았다, 고마워", 2.2); done(u, 0.8, rnd, world); } else { emote(u, "저장고가 비었네…"); setIdle(u, rnd, world); }
+  } else if (shop.kind === "share") {                                          // 2층집에 같이 살기(homes.js)
+    const b = world.buildings.get(shop.b);
+    if (b && world.moveIn(u, b)) { emote(u, "🏡 같이 살자!", 3); world.notice(u.x, u.z, "building", u); done(u, 2.5, rnd, world); } else { emote(u, "놓쳤다…"); setIdle(u, rnd, world); }
+  } else if (shop.kind === "house") {
+    const b = world.buildings.get(shop.b);
+    if (b && world.buyHouse(u, b)) { emote(u, "🏠 내 집!", 3); world.notice(u.x, u.z, "building", u); done(u, 2.5, rnd, world); } else { emote(u, b && world.houseDeal(u, b).reason === "vault" ? "은행에 돈이 없대…" : "놓쳤다…"); setIdle(u, rnd, world); }
+  } else setIdle(u, rnd, world);
+}
 /** 건물을 옮겼을 때(world/relocate.js): 그 건물로 가던 갈매미는 새 문으로, 짓던 갈매미는 새 공사장 옆으로 길을 다시 찾음(못 찾으면 그만둠).
  *  망치질하던 갈매미는 이번 바퀴 재료를 이미 썼으므로 도착하면 재료를 또 쓰지 않고 하던 바퀴의 남은 망치질부터(u.paidCycle · u.work) */
 export function rerouteMoved(u, world, b, rnd) {
@@ -1321,7 +1427,7 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
     }
     case US.GoFetch:                                                              // 공사 재료를 은행 창고에서 꺼내러(맡은 공사가 없어졌으면 그만)
       if (!u.committed || !world.buildings.has(u.committed)) { u.fetch = null; setIdle(u, rnd, world); break; }
-      if (followPath(u, dt, world, rnd)) { const n = takeFetch(u, world); emote(u, n ? `📦 자재 ${n}개` : "창고가 비었네…", 2); done(u, 0.5, rnd, world, 0.2); }
+      if (followPath(u, dt, world, rnd)) { const bk = u.fetch && u.fetch.at == null ? world.bankB() : null; if (bk && enterDeal(u, bk, { kind: "fetch" }, world)) break; fetchArrive(u, world, rnd); }   // 🏦 은행 창고는 안 창구에서(저장고는 문 앞)
       break;
     case US.GoBuild: {
       const b = u.focus;
@@ -1362,19 +1468,24 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
         if (b.defId === "cafe") { if (u.insideAct === "barista") world.baristaArrived?.(u, b); else if (cocoa) { if (world.cafeArrive) world.cafeArrive(u, b); else world.buyCocoa?.(u); } else world.cafeOrder?.(u, b); }   // ☕ 바리스타가 있으면 카운터 줄(world/cafe.js), 없으면 예전처럼 문에서 바로
         if (u.insideAct === "nightOut") { u.timer += NL.NIGHT_IN_SECS; nightOutArrive(u, world); }   // 🌙 밤 카페: 조금 더 머묾(카페 안 재미·친구는 아래 카페 줄)
         if (u.insideAct === "sleep") world.lodge?.(u, b);                         // 빈 집 손님이면 숙박비(하룻밤에 한 번, World.lodge가 가림)
+        if (u.insideAct === "banker") world.bankerArrived?.(u, b);
         if (BUILDINGS[b.defId].clinic) { if (u.insideAct === "sick") world.clinicCheckIn?.(u, b); else if (u.insideAct === "doctor") world.doctorArrived?.(u, b); }
       }
       break;
     }
     case US.Inside:
+      if (u.deal) { dealStep(u, world, rnd); break; }                            // 🛒🏦 창구 줄(world/counter.js)
+      if (u.insideAct === "merchant" || u.insideAct === "process") { if (u.timer <= 0) marketWorkDone(u, world, rnd); break; }   // 🛒 상인: 시장 안 창구·작업대
       if (u.timer <= 0 && keepInside(u, world)) { u.timer = 2; break; }       // 몸 녹이는 중(체온 39.6까지, 아침형의 밤에 밖이 추우면 기력이 찰 때까지 안에서 쉼)
       // 자는 중이면 피로 0이 되는 대로 일어남(밤이어도)
       if (u.timer <= 0 || (u.insideAct === "sleep" && (u.needs?.energy ?? 100) >= CH.WAKE_AT)) { const ib = world.buildings.get(u.insideBuildingId), taken = ib && ib.owner != null && !HM.livesIn(ib, u) && world.isHouse(ib);   // 손님으로 자던 빈 집을 누가 샀으면 깨서 나옴(다시 잠자리를 고름). 같이 사는 갈매미는 자기 집
         if (u.insideAct === "sleep" && !taken && keepSleeping(u, world)) { u.timer = 8; if (u.useFurni?.id && !/bed/i.test(u.useFurni.id)) { const b = world.buildings.get(u.insideBuildingId); u.useFurni = b ? F.pickUse(b, true, rnd, busyIn(u, b, world)) : u.useFurni; } } else exitBuilding(u, world, rnd); }   // 기력이 덜 찼으면 계속 잠(배고프거나 축제가 열리면 자다가도 나옴)
       break;
     case US.GoTrade:
-      if (world.economy && followPath(u, dt, world, rnd)) {                         // 경제: 시장 앞에서 한동안 손님을 기다림
-        u.state = US.Trade; u.timer = 8 + rnd() * 6; emote(u, "자, 구경하고 가!"); u.tradeStart = u.coins || 0; break;
+      if (world.economy && followPath(u, dt, world, rnd)) {                         // 경제: 시장 안 창구에서 한동안 손님을 받음(없으면 예전처럼 시장 앞)
+        const mk = world.marketB(); u.timer = 8 + rnd() * 6; u.tradeStart = u.coins || 0;
+        if (enterWork(u, mk, "merchant", world)) { world.emit("merchantIn", { u, b: mk }); break; }
+        u.state = US.Trade; emote(u, "자, 구경하고 가!"); break;
       }
       if (world.economy) break;
       if (followPath(u, dt, world, rnd)) {
@@ -1410,38 +1521,20 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
       break;
     case US.GoBank:                                                               // 공식은행: 가방의 물건을 팔고 새 돈을 받음
       if (followPath(u, dt, world, rnd)) {
-        const st = u.dropAt != null ? world.buildings.get(u.dropAt) : null; u.dropAt = null;
-        const r = world.sellProcessed(u), put = st && world.isDone(st) ? world.matPut(st, r.items) : null;   // 🏚️ 저장고에 내려놓음: 산 가공품을 그 저장고 칸으로(자리만큼, 나머지는 은행 창고)
-        if (put && Object.keys(put).length) world.emit("storeMat", { u, b: st, items: put });
-        chatter(u, r.coins ? (nums(world) ? `${put ? "🏚️" : "🏦"} 가공품 🪙+${r.coins}` : put ? "저장고에 내려놨다" : "다 팔았다, 후련해") : "팔 게 없네", world, 2.2); done(u, 0.4 + r.coins / 20, rnd, world);
+        const kind = u.bankFor || "goods", bk = u.dropAt == null ? world.bankB() : null; u.bankFor = null;
+        if (bk && enterDeal(u, bk, { kind, n: kind === "save" ? u.saveDue || 0 : null }, world)) break;   // 🏦 은행 안 창구 줄(world/counter.js)
+        if (kind === "save") runDeal(u, { kind }, world, rnd); else bankGoods(u, world, rnd);              // 은행이 없어졌으면 예전처럼 그 자리에서(저장고는 늘 문 앞)
       }
       break;
     case US.GoMarket: {                                                           // 시장: 음식 또는 집을 삼
       if (!followPath(u, dt, world, rnd)) break;
       const shop = u.shop || {}; u.shop = null;
-      if (shop.kind === "sell") {
-        const r = world.sellToMarket(u); chatter(u, r.coins ? (nums(world) ? `원자재 🪙+${r.coins}` : "재료 잘 팔았다") : "상인이 돈이 없대…", world, 2.2); done(u, r.coins ? 0.5 + r.coins / 20 : 0.1, rnd, world);
-      } else if (shop.kind === "peddle") {                                         // 소지품 팔기(동전은 내 것, 상인은 1개에 1동전)
-        const r = world.sellStash(u); chatter(u, r.coins ? (nums(world) ? `소지품 ${r.n}개 🪙+${r.coins - r.cut}` : "소지품 정리 끝!") : r.donated.length ? "🐠 수족관에 기증!" : "오늘은 안 팔래", world, 2.2); done(u, r.coins ? 0.5 + r.coins / 30 : 0.1, rnd, world);
-      } else if (shop.kind === "process") {                                        // 가공: 개수만큼 망치질하는 시간
-        const n = E.total(u.raw); u.state = US.Trade; u.processing = true; u.timer = 1.5 + n * 0.6; u.tool = "hammer"; u.anim = "Build"; chatter(u, nums(world) ? `🔨 가공 중(${n})` : "뚝딱뚝딱…", world);
-      } else if (shop.kind === "food") {
-        if (world.buyFood(u)) { emote(u, "🛒 음식"); world.eatFood(u); done(u, 0.8, rnd, world); } else { emote(u, "다 팔렸네…"); setIdle(u, rnd, world); }
-      } else if (shop.kind === "furnish") {
-        if (world.buyFurniture(u, shop.id)) { emote(u, `🛋️ ${FURNITURE[shop.id].name}!`, 2.6); done(u, 1.5, rnd, world); } else { emote(u, "돈이 모자라…"); setIdle(u, rnd, world); }
-      } else if (shop.kind === "clothes") {
-        if (world.buyClothes(u, shop.id)) { emote(u, `${CLOTHES[shop.id].icon} ${CLOTHES[shop.id].name}!`, 2.6); done(u, 1.2, rnd, world); } else { emote(u, "돈이 모자라…"); setIdle(u, rnd, world); }
-      } else if (shop.kind === "stock") {
-        const n = world.stockFood(u); chatter(u, n ? (nums(world) ? `🏚️ 저장고에 ${n}개 🪙+${n * E.GRANARY_BUY}` : "저장고 채웠다!") : world.stabBuyOk?.() === false ? "음식 값이 올라서 지금은 안 받는대" : "저장고가 꽉 찼네", world, 2.2); done(u, n ? 0.6 : 0.1, rnd, world);
-      } else if (shop.kind === "granary") {
-        const r = world.takeFood(u); if (r) { world.eatFood(u); emote(u, r === "buy" ? "🏚️ 저장고 음식 냠" : "🏚️ 나눠 받았다, 고마워", 2.2); done(u, 0.8, rnd, world); } else { emote(u, "저장고가 비었네…"); setIdle(u, rnd, world); }
-      } else if (shop.kind === "share") {                                          // 2층집에 같이 살기(homes.js)
-        const b = world.buildings.get(shop.b);
-        if (b && world.moveIn(u, b)) { emote(u, "🏡 같이 살자!", 3); world.notice(u.x, u.z, "building", u); done(u, 2.5, rnd, world); } else { emote(u, "놓쳤다…"); setIdle(u, rnd, world); }
-      } else if (shop.kind === "house") {
-        const b = world.buildings.get(shop.b);
-        if (b && world.buyHouse(u, b)) { emote(u, "🏠 내 집!", 3); world.notice(u.x, u.z, "building", u); done(u, 2.5, rnd, world); } else { emote(u, b && world.houseDeal(u, b).reason === "vault" ? "은행에 돈이 없대…" : "놓쳤다…"); setIdle(u, rnd, world); }
-      } else setIdle(u, rnd, world);
+      const at = shop.to != null ? world.buildings.get(shop.to) : null;             // 🛒🏦 시장·은행 거래는 안 창구에서(world/counter.js). 건물이 없어졌으면 예전처럼 문 앞에서
+      if (at && (CT.MARKET_DEALS.has(shop.kind) || shop.kind === "loan") && enterDeal(u, at, { kind: shop.kind, b: shop.b ?? null, id: shop.id ?? null }, world)) break;
+      if (shop.kind === "process" && at && enterWork(u, at, "process", world)) {   // 🔨 상인 다듬기: 시장 안 작업대
+        const n = E.total(u.raw); u.processing = true; u.timer = 1.5 + n * 0.6; world.emit("processStart", { u, n, b: at }); chatter(u, nums(world) ? `🔨 가공 중(${n})` : "뚝딱뚝딱…", world); break;
+      }
+      doShop(u, shop.kind === "loan" ? { ...shop, kind: "house" } : shop, world, rnd);
       break;
     }
     case US.GoSit: {

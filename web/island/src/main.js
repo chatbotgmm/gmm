@@ -62,7 +62,7 @@ import { shadowRadius, snapToTexels, needsRecenter, ahead } from "./render/sunSh
 import { PROP_LOD } from "./render/assets.js";
 import { poolFor } from "./render/instances.js";
 import { RoomView } from "./render/room.js";
-import { PeekView, doorHit, doorPoint, doorFaces } from "./render/peek.js";
+import { PeekView, doorHit, doorPoint, doorFaces, doorHidden } from "./render/peek.js";
 import { PeekLog } from "./world/peekLog.js";
 import { canPeek } from "./world/interiors.js";
 import { ROOM_EXPOSURE } from "./render/roomLight.js";
@@ -528,7 +528,8 @@ unitControl.onTapFirst = e => {
 function peekDoor(e) {
   if (tools.mode !== "view" || inRoom()) return false;
   const list = [...world.buildings.values()].filter(b => canPeek(world, b)); if (!list.length) return false;
-  const hit = doorHit(list, camera, renderer.domElement.getBoundingClientRect(), e.clientX, e.clientY, toWorldX, toWorldZ); if (!hit) return false;
+  const others = [...world.buildings.values()].filter(b => world.isDone(b));       // 다른 건물에 가려진 문은 안 열림(doorHidden)
+  const hit = doorHit(list, camera, renderer.domElement.getBoundingClientRect(), e.clientX, e.clientY, toWorldX, toWorldZ, others); if (!hit) return false;
   return openPeek(hit.b);
 }
 function openPeek(b) {
@@ -543,7 +544,8 @@ function stepPeekHint() {
   if (peekSeen || peekView.isOpen) { peekSeen ||= peekView.isOpen; peekHint.hidden = true; return; }
   if (tools.mode !== "view" || unitControl.follow) { peekHint.hidden = true; return; }
   const W = innerWidth, H = innerHeight, v = new THREE.Vector3(); let best = null, bd = 1e9;
-  for (const b of world.buildings.values()) { if (!canPeek(world, b) || !doorFaces(b, camera)) continue; v.copy(doorPoint(b, toWorldX, toWorldZ)).project(camera); if (v.z > 1 || Math.abs(v.x) > 0.85 || Math.abs(v.y) > 0.75) continue; const d = Math.hypot(v.x, v.y); if (d < bd) { bd = d; best = { b, x: (v.x * 0.5 + 0.5) * W, y: (-v.y * 0.5 + 0.5) * H }; } }
+  const others = [...world.buildings.values()].filter(o => world.isDone(o));
+  for (const b of world.buildings.values()) { if (!canPeek(world, b) || !doorFaces(b, camera)) continue; const dp = doorPoint(b, toWorldX, toWorldZ); if (doorHidden(b, dp, camera, others, toWorldX, toWorldZ)) continue; v.copy(dp).project(camera); if (v.z > 1 || Math.abs(v.x) > 0.85 || Math.abs(v.y) > 0.75) continue; const d = Math.hypot(v.x, v.y); if (d < bd) { bd = d; best = { b, x: (v.x * 0.5 + 0.5) * W, y: (-v.y * 0.5 + 0.5) * H }; } }
   peekHint.hidden = !best; if (best) { peekHint.style.left = `${best.x}px`; peekHint.style.top = `${best.y - 26}px`; peekHint.onclick = () => { peekSeen = true; openPeek(best.b); }; }
 }
 // 👉 톡: 성격별 반응(units/poke.js). 정·돈은 안 바뀜 · 소리만 반응 종류마다

@@ -1,8 +1,11 @@
 // 들여다보기 사건 버퍼(순수, 메모리만 · 저장 안 함): 건물 안에서 실제로 일어난 일(World 알림)을 건물마다 최근 PEEK_KEEP개만 쌓음.
 //  · 들여다보는 화면(render/peek.js)은 여기 있는 사건만 동작·말풍선으로 보여 줌(가짜 활동 없음). 알림이 없는 일은 표에 넣지 않음
 //  · 안 볼 때 비용: 알림 한 번에 배열 push 하나. 다시 불러오면 비어 있음(첫 화면이 빌 수 있음)
-//  · 어느 건물인지: 알림에 b가 있으면 그것, 없으면 그 갈매미가 지금 들어가 있는 건물(heal은 안에 있을 때 불림)
+//  · 어느 건물인지: 알림에 b가 있으면 그것, 없으면 그 갈매미가 지금 들어가 있는 건물(heal은 안에 있을 때 불림).
+//    inside: 알림의 b가 다른 건물(집 사기의 집)이면 그 갈매미가 있는 건물로만 셈 → 시장·은행 창구 거래는 안에서 했을 때만(건물이 없어져 문 앞에서 한 거래는 안 셈)
 import { josa } from "../util.js";
+import { BUILDINGS } from "../data/catalog.js";
+import { dealLook } from "./counter.js";
 
 export const PEEK_KEEP = 8;
 /** 듣는 알림 → 사건 하나(누가 u, 상대 to, 말 say, 그 건물에서만). null이면 버림 */
@@ -17,7 +20,23 @@ export const PEEK_EVENTS = {
   healed: ({ u, where }) => where === "clinic" || where === "doctor" ? { u, say: "✨ 다 나았다" } : null,
   faintCarried: ({ u }) => ({ u, say: "😵 실려 왔어요" }),
   nightOut: ({ u, spot }) => spot === "cafe" ? { u, say: "🌙 밤 카페" } : null,
+  // 🛒🏦 시장·은행 창구(world/counter.js)
+  dealQueue: ({ u, kind, n }) => ({ u, say: dealLook({ kind, n }).say, inside: true }),
+  dealServe: ({ u, to, b }) => ({ u, to, say: BUILDINGS[b?.defId]?.bank ? "🏦 다음 손님 오세요" : "🛒 다음 손님 오세요" }),
+  market: ({ u, kind, coins, loan, down }) => kind === "sell" ? { u, say: coins > 0 ? `🪵 재료 팔았어요 🪙${coins}` : "🪵 상인 돈이 없대요", inside: true }
+    : kind === "house" ? { u, say: loan > 0 ? `🏠 대출 🪙${loan} 받아 집 샀어요` : `🏠 집 샀어요 🪙${down}`, inside: true }
+    : kind === "share" ? { u, say: "🏡 같이 살게 됐어요", inside: true } : null,
+  stashSale: ({ u, coins, cut }) => ({ u, say: `🎒 소지품 팔았어요 🪙${coins - cut}`, inside: true }),
+  bank: ({ u, coins }) => ({ u, say: coins > 0 ? `📦 가공품 팔았어요 🪙${coins}` : "📦 오늘은 못 팔았어요", inside: true }),
+  fetch: ({ u, n }) => ({ u, say: `🧱 자재 ${n}개 받았어요`, inside: true }),
+  bankSave: ({ u, n }) => ({ u, say: n > 0 ? `🪙${n} 맡겼어요` : `🪙${-n} 찾았어요`, inside: true }),
+  merchantIn: ({ u }) => ({ u, say: "🛒 가게 열었어요" }),
+  bankerIn: ({ u }) => ({ u, say: "🏦 창구 열게요" }),
+  processStart: ({ u, n }) => ({ u, say: `🔨 ${n}개 다듬을게요` }),
+  processed: ({ u, n }) => ({ u, say: `📦 가공품 ${n}개 다 됐어요` }),
 };
+/** 손님이 창구에서 한 거래(들여다보기에서 창구 앞에 서서 보여 줌) */
+export const DEAL_DONE = new Set(["market", "stashSale", "bank", "fetch", "bankSave"]);
 /** 사건 한 줄(머리 판 「방금」): 갈매미 이름이 앞 */
 export function peekLine(e) {
   const n = e.name || "갈매미";
@@ -32,6 +51,17 @@ export function peekLine(e) {
     case "healed": return `${josa(n, "이", "가")} 다 나았어요`;
     case "faintCarried": return `${josa(n, "이", "가")} 쓰러져 실려 왔어요`;
     case "nightOut": return `${josa(n, "이", "가")} 밤 나들이를 왔어요`;
+    case "dealQueue": return `${josa(n, "이", "가")} 창구에 줄을 섰어요`;
+    case "dealServe": return `${josa(n, "이", "가")} 손님을 받았어요`;
+    case "market": return (e.say || "").startsWith("🪵 재료 팔") ? `${josa(n, "이", "가")} 재료를 팔았어요` : (e.say || "").startsWith("🏡") ? `${josa(n, "이", "가")} 같이 살 집을 구했어요` : (e.say || "").startsWith("🏠") ? `${josa(n, "이", "가")} 집을 샀어요` : `${josa(n, "이", "가")} 창구에 들렀어요`;
+    case "stashSale": return `${josa(n, "이", "가")} 소지품을 팔았어요`;
+    case "bank": return `${josa(n, "이", "가")} 가공품을 팔았어요`;
+    case "fetch": return `${josa(n, "이", "가")} 자재를 받아 갔어요`;
+    case "bankSave": return (e.say || "").includes("맡겼") ? `${josa(n, "이", "가")} 예금을 맡겼어요` : `${josa(n, "이", "가")} 예금을 찾았어요`;
+    case "merchantIn": return `${josa(n, "이", "가")} 판매대에 섰어요`;
+    case "bankerIn": return `${josa(n, "이", "가")} 창구에 섰어요`;
+    case "processStart": return `${josa(n, "이", "가")} 재료를 다듬기 시작했어요`;
+    case "processed": return `${josa(n, "이", "가")} 가공품을 만들었어요`;
     default: return "";
   }
 }
@@ -46,7 +76,7 @@ export class PeekLog {
   note(world, ev, arg) {
     if (world !== this.world) return null;
     const e = PEEK_EVENTS[ev]?.(arg || {}); if (!e?.u) return null;
-    const b = arg.b || (e.u.insideBuildingId && world.buildings.get(e.u.insideBuildingId)); if (!b) return null;
+    const b = (e.inside ? null : arg.b) || (e.u.insideBuildingId && world.buildings.get(e.u.insideBuildingId)); if (!b) return null;
     const rec = { ev, id: ++this.seq, t: world.time || 0, b: b.id, uId: e.u.unitId, name: e.u.name, toId: e.to?.unitId ?? null, say: e.say, by: e.by || null };
     let list = this.by.get(b.id); if (!list) this.by.set(b.id, list = []);
     list.push(rec); while (list.length > PEEK_KEEP) list.shift(); return rec;

@@ -139,8 +139,9 @@ test("다 모으면 바로 가져감: 시장이 있으면 마지막 나무 다�
   assert.equal(packMax, 9, "베는 동안 등짐이 커짐");
   assert.equal(BT.packPieces(9), 5); assert.equal(BT.packPieces(3), 2); assert.equal(BT.packPieces(0), 0);
   const coins0 = u.coins || 0;
-  run(w, u, 200, () => u.state !== "GoMarket", () => { m.full = 90; });
-  assert.ok((u.coins || 0) > coins0, "팔아서 돈");
+  let inMarket = false;                                                         // 🛒 시장 안 창구에서 팔고 나옴(world/counter.js)
+  run(w, u, 200, () => u.state !== "GoMarket" && !u.insideBuildingId, () => { m.full = 90; if (u.deal?.kind === "sell") inMarket = true; });
+  assert.ok(inMarket, "시장 안 창구 줄에 섬"); assert.ok((u.coins || 0) > coins0, "팔아서 돈");
   assert.equal(u.carry, null); assert.equal(BT.packOf(u), null);
 });
 

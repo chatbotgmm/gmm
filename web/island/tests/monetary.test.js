@@ -150,11 +150,13 @@ test("저녁 장보기: 여윳돈의 25% → 60%는 상인에게, 40%는 은행 
   mini.coins = 220; m.coins = 0; w.res.wood = 40; w.res.stone = 0; w.setRate(0);
   const v0 = w.bank.vault, iss0 = w.bank.issued;
   nextDay(w);
-  // 세금 = (220 − 20) × 5% = 10 → 상한 8 → 212 · 예금(금리 0, 10%) 목표 floor((212 − 20) × 0.1) = 19 → 절반 round(9.5) = 10 → 주머니 202
-  assert.equal(mini.saved, 10);
+  // 세금 = (220 − 20) × 5% = 10 → 상한 8 → 212 · 예금(금리 0, 10%) 목표 floor((212 − 20) × 0.1) = 19 → 절반 round(9.5) = 10
+  // 🏦 예금은 은행 창구에서 옮김(world/counter.js): 오늘 몫 saveDue = 10, 장보기는 그 몫을 뺀 202로 셈
+  assert.equal(mini.saveDue, 10); assert.equal(mini.saved, 0);
   const s = MON.shopOf(220 - 8 - 10, 1, false, true);   // 여윳돈 (202 − 20) × 0.25 = 45 → 상인 27 · 은행 가게 18
   assert.deepEqual(s, { x: 45, toM: 27, rest: 18 });
-  assert.equal(m.coins, 27, "상인 몫"); assert.equal(mini.coins, 202 - 45);
+  assert.equal(m.coins, 27, "상인 몫"); assert.equal(mini.coins, 212 - 45);
+  assert.equal(w.bankSave(mini), 10); assert.equal(mini.saved, 10); assert.equal(mini.coins, 202 - 45, "창구에서 맡기면 예전과 같은 주머니");
   assert.equal(w.bank.vault - v0, 8 + 18, "세금 8 + 은행 가게 18이 금고로");
   assert.equal(todayOf(w).evening, 18, "장부 칸 evening");
   assert.equal(w.res.wood, 36, "창고 나무 40 → 30개 넘는 것 중 목재 4개(18 ÷ 4 = 4)를 씀");

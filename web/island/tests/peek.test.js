@@ -14,14 +14,14 @@ function town(seed = 5) {
   return { w, u: w.units[0] };
 }
 
-test("안 모양 표: 카페·일반병원·종합병원만 · 크기는 catalog와 같음 · 가구 id가 있고 방 안 · 모든 자리에 문에서 걸어갈 수 있음", () => {
-  assert.deepEqual([...PEEKABLE].sort(), ["cafe", "clinic", "hospital"]);
-  assert.equal(interiorOf("house"), null); assert.equal(interiorOf("bank"), null, "은행·시장은 2단계");
+test("안 모양 표: 카페·일반병원·종합병원·시장·은행 · 크기는 catalog와 같음 · 가구 id가 있고 방 안 · 모든 자리에 문에서 걸어갈 수 있음", () => {
+  assert.deepEqual([...PEEKABLE].sort(), ["bank", "cafe", "clinic", "hospital", "market"]);
+  assert.equal(interiorOf("house"), null); assert.equal(interiorOf("bank").w, 8); assert.equal(interiorOf("market").w, 6);
   for (const [id, L] of Object.entries(INTERIORS)) {
     assert.ok(sizeMatches(id), `${id} 크기`); assert.ok(BUILDINGS[id]);
     for (const o of L.furniture) { const f = FURNITURE[o.id]; assert.ok(f, o.id); const s = o.rot % 2 ? { w: f.footprint.d, d: f.footprint.w } : f.footprint; assert.ok(o.x >= 0 && o.z >= 0 && o.x + s.w <= L.w && o.z + s.d <= L.d, `${id} ${o.id} 방 안`); }
     const m = walkMap(L), e = entrySpot(L), sp = L.spots;
-    const all = [...(sp.staff || []), ...(sp.queue || []), ...(sp.seats || []), ...(sp.stand || []), ...(sp.bedside || []), sp.serve, sp.cabinet, sp.desk].filter(Boolean);
+    const all = [...(sp.staff || []), ...(sp.queue || []), ...(sp.seats || []), ...(sp.stand || []), ...(sp.bedside || []), sp.serve, sp.cabinet, sp.desk, sp.work].filter(Boolean);
     for (const p of all) assert.ok(pathOn(m, e[0], e[1], p[0], p[1]), `${id} 자리 ${p.slice(0, 2)}에 갈 수 있음`);
     for (const [bx, bz] of sp.beds || []) assert.ok(L.furniture.some(o => o.id === "bed" && o.x === bx && o.z === bz), `${id} 침대 칸`);
   }
@@ -30,7 +30,7 @@ test("안 모양 표: 카페·일반병원·종합병원만 · 크기는 catalog
 test("들여다보기는 저장을 바꾸지 않음: 공공 건물 b.interior는 그대로 · F.room을 안 부름 · 저장 JSON 같음 · 다 지은 건물만", () => {
   const { w, u } = town(); w.instantBuild = false; const site = placeNear(w, "cafe", u.x, u.z, 0); assert.equal(canPeek(w, site), false, "공사 중이면 못 봄"); w.removeBuilding(site.id); w.instantBuild = true;
   const cafe = placeNear(w, "cafe", u.x, u.z), cl = placeNear(w, "clinic", u.x - 6, u.z - 6), bank = [...w.buildings.values()].find(b => b.defId === "bank");
-  assert.ok(canPeek(w, cafe) && canPeek(w, cl)); assert.equal(canPeek(w, bank), false);
+  assert.ok(canPeek(w, cafe) && canPeek(w, cl) && canPeek(w, bank), "다 지은 은행도 볼 수 있음(2단계)");
   const j0 = JSON.stringify(w.serialize()), i0 = JSON.stringify(cafe.interior ?? null);
   const log = new PeekLog(); log.attach(w); const life = new PeekLife(interiorOf("cafe"), "cafe");
   for (let k = 0; k < 5; k++) { life.sync(w.units.filter(o => o.insideBuildingId === cafe.id), { kind: "cafe", bar: null, queue: [] }, log.of(cafe.id)); life.step(0.1); }

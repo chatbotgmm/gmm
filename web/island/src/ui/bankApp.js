@@ -15,6 +15,7 @@ import { newsDay } from "../world/news.js";
 import { BUILDINGS, JOBS } from "../data/catalog.js";
 import { UnitState } from "../data/types.js";
 import { josa } from "../util.js";
+import { dealQueueOf, dealLook, DEALS_PER_WAGE } from "../world/counter.js";
 
 /** 은행 앱 칸: 쉬운 보기는 둘, 자세히 보기는 대출(+ 중앙은행이 있으면 중앙은행) */
 export function bankTabsOf({ adv = false, mon = false } = {}) {
@@ -57,7 +58,7 @@ export function bankFrontOf(w, max = 8) {
     const d = Math.hypot((u.x ?? 0) - door.x, (u.z ?? 0) - door.z);
     let doing = null;
     if (w.meet?.ids?.includes(u.unitId) && d <= 4 && !u.path) doing = w.meet.morning ? "아침 모임에 왔어요" : "모임에 왔어요";   // ☀️ 아침 모임(World.morningMeet)
-    else if (u.insideBuildingId === bk.id) doing = "은행 안에 있어요";
+    else if (u.insideBuildingId === bk.id) doing = u.insideAct === "banker" ? "창구 뒤에서 손님을 받아요" : u.deal ? `창구에 ${dealLook(u.deal).label.replace(" 줄 서는 중", " 줄을 섰어요")}` : "은행 안에 있어요";
     else if (u.state === UnitState.GoBank && d <= 4) doing = "가공품을 팔러 왔어요";
     else if (u.state === UnitState.GoFetch && d <= 4) doing = "자재를 가지러 왔어요";
     else if (d <= 2 && !u.path && !u.insideBuildingId) doing = "은행 앞에 있어요";
@@ -79,10 +80,23 @@ export function bankFrontHtml(list) {
     `<button type="button" class="bk2-go" data-bkfront="go" aria-label="은행 보러 가기">보러 가기</button></div>`;
 }
 
+/** 🏦 은행원 정하기(world/counter.js): 은행 앱 내 금고 칸의 접기. 바리스타·당번 의사와 같은 방식(마을 갈매미 하나, 한 역할만) */
+export function bankerPickHtml(w, more = (k, t, h, o) => moreBox(k, t, h, o)) {
+  const bk = w?.bankB?.(); if (!bk) return "";
+  const bar = w.bankerOf?.(bk) || null, inB = w.bankerIn?.(bk) || null, q = dealQueueOf(w.units || [], bk).length;
+  const now = bar ? `${josa(bar.name, "이", "가")} ${inB ? "지금 창구에 있어요" : "손님이 오면 와요"}` : "지금은 손님이 스스로 창구를 써요";
+  const list = [{ id: "", name: "은행원 없음", note: "손님이 스스로" }, ...(w.units || []).filter(u => !u.sick || u.unitId === bk.banker).map(u => ({ id: u.unitId, name: u.name || "갈매미", note: `${JOBS[u.job]?.icon || ""} ${JOBS[u.job]?.name || ""}`.trim() }))];
+  const btns = list.map(o => { const on = (o.id === "" && !bar) || (!!bar && o.id === bar.unitId);
+    return `<button type="button" data-banker="${kEsc(o.id)}" aria-pressed="${on}"${on ? ` class="on"` : ""}>${on ? "✓ " : ""}${kEsc(o.name)} <span class="dim">${kEsc(o.note)}</span></button>`; }).join("");
+  const body = `<p class="k-foot">${kEsc(now)}${q ? `. 지금 창구 줄 ${q}마리` : ""}</p>` +
+    `<p class="k-foot">은행원은 손님이 오면 은행에 와서 창구 뒤에서 한 명씩 받아요. 손님 ${DEALS_PER_WAGE}명마다 금고에서 품삯을 줘요. 하던 일은 그대로 하고 바리스타나 당번 의사와는 함께 못 맡아요</p>` +
+    `<div class="bk2-pick" role="group" aria-label="은행원 고르기">${btns}</div>`;
+  return more("bank.banker", "🏦 은행원 정하기", body, { note: bar ? bar.name : "없음" });
+}
 /** 잔액 카드 상태 글 */
 export const vaultToneText = st => st === "empty" ? "바닥났어요" : st === "low" ? "얼마 안 남았어요" : "넉넉해요";
 /** 내 금고 칸 */
-function bankVaultHtml(w, { hint = false } = {}) {
+function bankVaultHtml(w, { hint = false, more } = {}) {
   const bk = w.bank, st = w.vaultState(), t = dayFlow(todayOf(w)), mi = w.monInfo?.(), vault = Math.floor(bk.vault || 0);
   const owedGulls = (w.units || []).filter(u => (u.wageOwed || 0) > 0), owed = Math.floor(bk.owed || 0);
   const tone = st === "empty" || st === "low" ? st : "ok", left = mi ? mi.printLeft : 0;
@@ -102,7 +116,8 @@ function bankVaultHtml(w, { hint = false } = {}) {
   const ledger = bkHead("오늘", t.inSum, t.outSum) + (rows.length ? `<div class="k-list bk2-led">${bkLedRows(rows).map(kRow).join("")}</div>`
     : `<p class="k-foot bk2-none">아직 오늘 오간 돈이 없어요.</p>`);
   const band = hint ? `<p class="bk2-band" role="note">🏦 은행 건물을 누르면 여기로 와요</p>` : "";
-  return band + card + bankFrontHtml(bankFrontOf(w)) + empty + ledger;
+  const peek = `<p class="k-foot bk2-peek">🚪 섬에서 은행 문을 톡 누르면 안을 들여다볼 수 있어요</p>`;
+  return band + card + bankFrontHtml(bankFrontOf(w)) + bankerPickHtml(w, more) + peek + empty + ledger;
 }
 /** 내역 칸: 날짜별(오늘·어제·n일 전, 많아야 7일) 쉬운 말 줄 */
 export function bankLogDays(w) {
@@ -124,7 +139,7 @@ export function bankApp2Html(w, { tab = "vault", adv = false, more = (k, t, h, o
   const body = on === "log" ? (adv ? bankHtml(w, more, { only: ["today"] }) : "") + bankLogHtml(w)   // 🔧 자세히 보기면 오늘 장부를 세금·숙박비·대출 상환까지 나눈 접기도(예전 자세히 보기 은행에 있던 것)
     : on === "loan" ? bankHtml(w, more, { only: ["loan", "town", "goods"] })
     : on === "mon" ? monHtml(w, { more, pstep })
-    : bankVaultHtml(w, { hint }) + (adv ? "" : `<p class="k-foot">대출과 마을 돈은 설정에서 자세히 보기를 켜면 나와요.</p>`);
+    : bankVaultHtml(w, { hint, more }) + (adv ? "" : `<p class="k-foot">대출과 마을 돈은 설정에서 자세히 보기를 켜면 나와요.</p>`);
   return `<div class="bk2" data-tab="${on}">${seg}${body}</div>`;
 }
 
