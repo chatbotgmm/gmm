@@ -252,7 +252,7 @@ export function storeCardOf(b, w, more = bdMore, today = null) {
     : idx0 <= band.buy ? `싸서 남는 음식을 사 모아요`
     : (w.granary || 0) < (w.granaryCap?.() ?? GRANARY_MAX) * STAB_FLOOR ? `비싸지만 저장고가 반도 안 차서 겨울 몫을 먼저 모아요`
     : `평소보다 비싸서 지금은 사 모으지 않아요`;
-  const rule = mode === 0 ? "" : `<p class="bc-note">🪙${show(band.buy)} 이하면 사 모으고, 🪙${show(band.sell)}보다 비싸지면 ${mode === 2 ? `🪙${show(band.n)}에` : "지금 값보다 한 칸 싸게"} 풀어요. 저장고가 반도 안 찼으면 값과 상관없이 모아요</p>`;
+  const rule = mode === 0 ? "" : `<p class="bc-note">🪙${show(band.buy)} 이하면 사 모으고, 🪙${show(band.sell)}보다 비싸지면 ${mode === 2 ? `🪙${show(band.sell)}에` : "지금 값보다 한 칸 싸게"} 풀어요. 저장고가 반도 안 찼으면 값과 상관없이 모아요</p>`;
   const stab = `<p class="bc-line">⚖️ 음식 값 <b>🪙${price}</b>, ${state}</p>${rule}` +
     `<div class="bc-tabs" role="radiogroup" aria-label="물가 안정 세기">${STAB_MODES.map(o => `<button type="button" role="radio" data-act="stab" data-v="${o.v}" aria-checked="${o.v === mode}"${o.v === mode ? ` class="on"` : ""}>${o.name}</button>`).join("")}</div>`;
   const how = `<table class="tbl bc-tbl"><tr><td>한 마리가 겨울 하루에 먹는 음식</td><td>${bdOne(per)}개</td></tr><tr><td>주민 ${pop}마리가 겨울 하루에 먹는 음식</td><td>${bdOne(per * pop)}개</td></tr>` +

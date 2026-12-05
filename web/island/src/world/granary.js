@@ -59,8 +59,10 @@ export const STAB_FLOOR = 0.5;
  *  끄기 = 예전처럼 늘 사 모으고 풀지 않음.
  *  (검토: 예전 띠 보통 { buy n, cap n+1 }은 음식 값 지수가 2~5라 겨울(n 4 → cap 5)엔 풀 수가 없었고, 30일 × 6씨앗에서 푸는 때가 0~0.7%뿐.
  *   강하게 { buy n+1, cap n }은 n+1일 때 사 모으며 동시에 풀어 남는 음식을 빙빙 돌림) */
-export function stabBand(mode, n) {
-  return mode === 1 || mode === 2 ? { buy: n, sell: n } : { buy: Infinity, sell: Infinity };
+//  강하게는 계절 덧값 없는 한 해 평소 값 base(겨울에도 3)를 지킴: 겨울 덧값까지 모은 음식으로 눌러 저장고가 더 빨리 빔.
+//  (검토: 띠를 둘 다 n으로 두었을 땐 강하게와 보통이 지수 n+2일 때만 달라 famesim 30일 × 6씨앗 숫자가 거의 같았음)
+export function stabBand(mode, n, base = n) {
+  return mode === 2 ? { buy: n, sell: Math.min(n, base) } : mode === 1 ? { buy: n, sell: n } : { buy: Infinity, sell: Infinity };
 }
-/** 풀 때 값(지수): 보통 = 지금 값보다 한 칸 싸게(평소 값 n 밑으로는 안 내림) · 강하게 = 평소 값 n */
-export const stabPrice = (mode, n, idx0) => mode === 2 ? n : Math.max(n, idx0 - 1);
+/** 풀 때 값(지수): 보통 = 지금 값보다 한 칸 싸게(평소 값 n 밑으로는 안 내림) · 강하게 = 한 해 평소 값 base */
+export const stabPrice = (mode, n, idx0, base = n) => mode === 2 ? Math.min(n, base) : Math.max(n, idx0 - 1);

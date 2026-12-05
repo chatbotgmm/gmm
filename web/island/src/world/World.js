@@ -1517,9 +1517,9 @@ export class World {
    *  (famesim 무겁게 씨앗 4: 겨울에 값이 비싸 안 사 모으자 저장고가 닷새 0개 → 돈 없는 갈매미 둘이 굶음) */
   stabBuyOk() { const b = this.stabBand(); return !Number.isFinite(b.buy) || (this.granary || 0) < this.granaryCap() * GR.STAB_FLOOR || (this.foodIdx0 ?? E.FOOD_PRICE) <= b.buy; }
   /** 지금 계절의 물가 안정 띠 { n 평소 값, buy 사 모으는 값, cap 푸는 값 } (지수, 물가 P를 곱하기 전) */
-  stabBand() { const n = E.FOOD_PRICE + (this.fx.foodPrice || 0); return { n, ...GR.stabBand(this.granaryStab, n) }; }
+  stabBand() { const n = E.FOOD_PRICE + (this.fx.foodPrice || 0); return { n, ...GR.stabBand(this.granaryStab, n, E.FOOD_PRICE) }; }
   /** 저장고가 풀 때 값(지수, 물가 P 곱하기 전): 보통은 지금 값보다 한 칸 싸게, 강하게는 평소 값 */
-  stabPrice() { return GR.stabPrice(this.granaryStab, this.stabBand().n, this.foodIdx0 ?? E.FOOD_PRICE); }
+  stabPrice() { return GR.stabPrice(this.granaryStab, this.stabBand().n, this.foodIdx0 ?? E.FOOD_PRICE, E.FOOD_PRICE); }
   /** 물가 안정 세기 바꾸기(저장고 카드): 0 끄기 · 1 보통 · 2 강하게. 바뀌었으면 true(음식 값을 바로 다시 셈) */
   setGranaryStab(v) { if (![0, 1, 2].includes(v) || v === this.granaryStab) return false; this.granaryStab = v; this.updatePrices(); this.emit("granaryStab", { v }); return true; }
   /** 저장고가 지금 음식을 풀고 있나(값이 평소 값보다 비싸고 음식이 STAB_MIN개 이상) */

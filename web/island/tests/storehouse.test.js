@@ -107,6 +107,7 @@ test("물가 안정 띠: 평소 값 이하면 사 모으고 넘으면 풂. 보�
   assert.deepEqual(GR.stabBand(0, 3), { buy: Infinity, sell: Infinity });
   assert.equal(GR.stabPrice(1, 3, 5), 4); assert.equal(GR.stabPrice(1, 3, 4), 3); assert.equal(GR.stabPrice(2, 3, 5), 3);
   assert.equal(GR.stabPrice(1, 4, 5), 4, "겨울(평소 값 4)에도 가장 비싼 5보다 싸게 풂: 예전 띠는 겨울에 풀 수 없었음");
+  assert.deepEqual(GR.stabBand(2, 4, 3), { buy: 4, sell: 3 }, "강하게 겨울: 덧값 없는 3을 넘으면 풂"); assert.equal(GR.stabPrice(2, 4, 4, 3), 3);
   assert.equal(GR.stabFromSave(undefined), 1, "예전 저장 → 보통"); assert.equal(GR.stabFromSave(2), 2); assert.equal(GR.stabFromSave(7), 1);
 });
 
@@ -121,7 +122,7 @@ test("물가 안정: 값이 오르면 저장고가 정한 값에 풀고(음식 4
   w.granary = 39; assert.equal(w.stabBuyOk(), true, "저장고가 반(40)도 안 차면 비싸도 겨울 몫부터 모음"); assert.ok(w.stockFood(f) > 0); f.inv.food = 12; w.granary = 50;
   assert.ok(w.setGranaryStab(2)); hungry(); w.updatePrices(); assert.equal(w.foodPrice(), 3, "강하게: 평소 값 3에서 멈춤");
   w.setSeason("winter"); hungry(); w.granary = 50; w.setGranaryStab(1); w.updatePrices(); assert.equal(w.foodIdx0, 5, "겨울 + 배고픔 = 가장 비싼 5");
-  assert.equal(w.stabSelling(), true, "겨울에도 풂"); assert.equal(w.foodPrice(), 4); w.setGranaryStab(2); w.setSeason("autumn"); hungry();
+  assert.equal(w.stabSelling(), true, "겨울에도 풂"); assert.equal(w.foodPrice(), 4); w.setGranaryStab(2); assert.equal(w.foodPrice(), 3, "강하게 겨울: 겨울 덧값까지 눌러 3"); w.setGranaryStab(1); w.setGranaryStab(2); w.setSeason("autumn"); hungry();
   w.granary = 3; w.updatePrices(); assert.equal(w.foodPrice(), w.foodIdx0, "음식이 4개보다 적으면 안 풂(겨울 몫)");
   assert.ok(w.setGranaryStab(0)); w.granary = 20; hungry(); w.updatePrices(); assert.equal(w.foodPrice(), w.foodIdx0, "끄기: 안 풂");
   assert.equal(w.stabBuyOk(), true, "끄기: 늘 사 모음"); assert.ok(w.stockFood(f) > 0);
