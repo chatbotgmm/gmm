@@ -5,6 +5,7 @@
 //  · every + 같은 갈매미: 그 갈매미의 같은 알림은 마을 시간 every초에 한 번만
 //  · batch: 짧은 사이(BATCH_MS)에 여러 번 오면 한 줄로 묶음(batchText)
 //  · now: 플레이어가 누른 일의 대답 → 차례를 기다리지 않고 바로 보임(소환 단추·반짝이 줍기)
+//  · via·from(개편 R2): 이 소식을 알림 줄 대신 💬 메시지(그 갈매미·은행장 대화방 + 섬 위 얼굴 띠)나 📞 전화로. 하루 예산·거르기는 그대로 씀
 import { newsDay, newsFor } from "../world/news.js";
 
 export const BATCH_MS = 400;   // 묶음 알림: 이 사이에 온 같은 알림은 한 줄로(밀린 품삯을 한꺼번에 치를 때 등)
@@ -13,13 +14,13 @@ export const WAGE_GAP = 30;    // 같은 갈매미의 "품삯이 밀렸어요"�
 /** 이벤트 → 알림 줄 모양. 한 줄에 일 하나만: 덧말(길안내·조언·금고 잔액)은 붙이지 않음 — 줄을 누르면 그 갈매미·건물로 감(hud data-go)
  *  app: 갈매미·건물이 없는 소식(금고·물가)은 누르면 그 📱 앱으로(bank = 은행 금고 탭, mon = 중앙은행 탭) — 예전 덧말 "(📱 은행 · 🏛️ 중앙은행)" 대신 */
 export const ALERTS = {
-  vaultShort: { kind: "warn", snd: "low", app: "bank" },
-  vaultOk: { kind: "good", snd: "coins" },
-  vaultLow: { kind: "warn", app: "bank" },
-  wageOwed: { kind: "warn", every: WAGE_GAP },
-  wagePaid: { kind: "good", batch: true, snd: "coins" },
-  loanRefused: { kind: "warn" },
-  loanPaid: { kind: "good", snd: "bell" },
+  vaultShort: { kind: "warn", snd: "low", app: "bank", via: "call", from: "bank" },   // 📞 그날 처음은 은행장 전화, 그 뒤는 메시지
+  vaultOk: { kind: "good", snd: "coins", via: "msg", from: "bank" },
+  vaultLow: { kind: "warn", app: "bank", via: "msg", from: "bank" },
+  wageOwed: { kind: "warn", every: WAGE_GAP, via: "msg", from: "u" },
+  wagePaid: { kind: "good", batch: true, snd: "coins", via: "msg", from: "u" },
+  loanRefused: { kind: "warn", via: "msg", from: "u" },
+  loanPaid: { kind: "good", snd: "bell", via: "msg", from: "u" },
   summonBlocked: { kind: "warn", now: true },
   sparkle: { kind: "good", snd: "glint", now: true },
   stashSale: { kind: "info", snd: "coins" },
@@ -27,25 +28,34 @@ export const ALERTS = {
   cocoa: { kind: "info", batch: true },
   dress: { kind: "info", batch: true },
   buyClothes: { kind: "good", snd: "bag" },
-  sick: { kind: "warn", snd: "sneeze" },
+  sick: { kind: "warn", snd: "sneeze", via: "msg", from: "u" },
   healed: { kind: "good" },
   doctor: { kind: "good" },
   barista: { kind: "good" },
   banker: { kind: "good" },
-  faint: { kind: "warn" },
+  faint: { kind: "warn", via: "msg", from: "u" },
   upgradeStart: { kind: "info", snd: "bell" },
   upgraded: { kind: "good", snd: "bell" },
-  roadAsk: { kind: "info", daily: true },   // 갈매미 길 부탁: 마을 하루에 한 줄만(갈매미마다 한 줄씩 늘어서지 않게 — 여럿이면 news.js가 "갈매미 N마리가…"로 묶음)
+  roadAsk: { kind: "info", daily: true, via: "msg", from: "u" },   // 갈매미 길 부탁: 마을 하루에 한 줄만(갈매미마다 한 줄씩 늘어서지 않게 — 여럿이면 news.js가 "갈매미 N마리가…"로 묶음)
   winterSoon: { kind: "info", daily: true },   // 🍂 가을: 겨울까지 14일 안쪽이면 마을 하루에 한 줄(저장고 버틸 날 또는 지으라는 말)
   rescued: { kind: "warn" },                    // 🆘 갇힌 배고픈 갈매미를 은행 앞으로(누르면 그 갈매미로)
   // 🏛️ 중앙은행: 물가 사태(world가 사태마다 한 번만 냄) · 옛 저장에 판이 처음 생김
-  inflation: { kind: "warn", app: "mon" },
-  deflation: { kind: "warn", app: "mon" },
-  priceStable: { kind: "good", snd: "bell" },
-  monStart: { kind: "info", app: "mon" },
+  inflation: { kind: "warn", app: "mon", via: "msg", from: "bank" },
+  deflation: { kind: "warn", app: "mon", via: "msg", from: "bank" },
+  priceStable: { kind: "good", snd: "bell", via: "msg", from: "bank" },
+  monStart: { kind: "info", app: "mon", via: "msg", from: "bank" },
   // ⛵ 배 도착: 마을 하루에 한 줄만(다녀온 사이 편지에 이미 쓴 배는 quietAlert가 거름). 바람 ✓·반했어요·떠남·주민 되기·처음 보는 모습·섬 이름은 줄 없이(SILENT · 머리 위 ✨와 보상 띠 · 누른 일은 상태 줄이 대답)
   guestArrive: { kind: "good", daily: true },   // 소리는 main.js hookSounds의 뱃고동 하나(종과 겹치지 않게)
 };
+/** 개편 R2(설계 3-2): ALERTS 표 밖에서 main.js가 직접 받는 소식 가운데 메시지·전화로 가는 것. via = "msg" | "call", from = 보내는 이
+ *  (u 그 갈매미 · bank 은행장 · post 우체국 · best 가장 정든 갈매미 · bom 보름 할머니). 문장은 world/messages.js(1인칭) */
+export const ROUTES = {
+  wish: { via: "msg", from: "u" }, wishDone: { via: "msg", from: "u" }, bondStage: { via: "msg", from: "u" }, bondFade: { via: "msg", from: "u" },
+  festival: { via: "msg", from: "best" }, guestSettle: { via: "msg", from: "u" }, storyPostcard: { via: "msg", from: "post" },
+  starUp: { via: "call", from: "best" }, storyRestore: { via: "call", from: "bom" }, storyEnd: { via: "call", from: "bom" },
+};
+/** 이 소식이 어디로 가나: { via, from } | null(지금처럼 알림 줄) */
+export const routeOf = ev => (ALERTS[ev]?.via ? { via: ALERTS[ev].via, from: ALERTS[ev].from } : ROUTES[ev] || null);
 /** 일부러 알림 줄에 안 띄우는 소식(소식지에는 실림): 세금·숙박비 영수증은 금고 칩의 작은 +N(rewardFx small)과 소식지로 충분 · 설계비는 건설 도구가 상태 줄에 이미 씀 · 병원 접수·쓰러져 실려 감은 소식지만(쓰러짐 알림 한 줄이 이미 알림) */
 export const SILENT = ["tax", "lodging", "fee", "clinicVisit", "faintCarried", "monIssue", "monRate", "monGift", "monPrint", "capFull", "monAuto", "guestWish", "guestDelight", "guestLeave", "guestSettle", "guestMeet", "islandName"];   // 중앙은행 손잡이(찍기·예산·금리·축하)는 플레이어가 누른 일 → 판의 상태 줄이 대답(hud.bankClick), 예산 참·자동 바꿈은 잦아서 소식지에만
 

@@ -34,7 +34,9 @@ import { TAG_MODE_DEFAULT, tagMode } from "./nameTagRules.js";
 import { stateLabelOf, giftPickHtml, giftSwaps, GIFT_IN_MIN, stampShopHtml, stampShopKey, stampBadge, FORM_ICONS, petButtonOf, gullCardOf, gullMiniLine, gullDetailParts } from "./gullView.js";
 import { mountUpgrade, hideUpgrade } from "./upgradeView.js";
 import { townAppHtml, marketAppHtml, priceCellHtml, dailyHead, wishListHtml, dexCounts, dexHeadHtml, toastHtml } from "./appViews.js";
-import { phoneTopHtml, contactsEmptyHtml, callsEmptyHtml, msgListHtml, msgThreadHtml, msgTitleOf, bagHtml, soonHtml } from "./homeApps.js";
+import { phoneTopHtml, contactsEmptyHtml, callsHtml, msgListHtml, msgThreadHtml, msgTitleOf, roomIdOf, bagHtml, soonHtml } from "./homeApps.js";
+import { unreadRooms, markSeen, roomMeta, canCall, countCall, logCall, postMsg, CALL_RING_MS, CALL_WAIT_MS } from "../world/messages.js";
+import { dailyKey } from "../world/daily.js";
 import { readGridPref, saveGridPref } from "./gridView.js";
 import { tapTool } from "../systems/pressKind.js";
 import { atKey, atParse, atLabel, furniGuideHtml, quickLabels } from "./qolViews.js";
@@ -77,6 +79,12 @@ const cardPut = (node, t) => { if (node.textContent !== t) node.textContent = t;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
 /** 갈매폰 화면 id → 페이지(개편 R1: 📞 전화 = 연락처 페이지, 💬 메시지 = 대화방, 🎒 배낭 = 옛 꾸미기 자리) */
+/** 💬 섬 위 얼굴 띠(개편 R2, 설계 m06): 보낸 이 얼굴 + 이름 + 「💬 메시지」 + 한 줄. 같은 글이 이어지면 ×n */
+function faceStripHtml(it) {
+  const w = it.who, n = it.n > 1 ? ` ×${it.n}` : "";
+  const html = `<span class="t-face" aria-hidden="true">${escHtml(w.face)}</span><span class="t-txt"><span class="t-who"><b>${escHtml(w.name)}</b> <span class="t-via">💬 메시지</span></span><span class="t-say">${escHtml(it.text)}${n}</span></span>`;
+  return { html, len: it.text.length + w.name.length, label: `${w.name}: ${it.text}` };
+}
 const HUD_PAGES = { null: "pageHome", menu: "pageMenu", log: "pageLog", phone: "pageGulls", msg: "pageMsg", kiruk: "pageKiruk", bank: "pageBank", market: "pageMarket", bag: "pageBag", camera: "pageCamera",
   summon: "pageSummon", files: "pageFiles", settings: "pageSettings", help: "pageHelp", wish: "pageWish", town: "pageTown", dex: "pageDex", story: "pageStory" };
 export class Hud {
@@ -200,12 +208,13 @@ export class Hud {
       onReset(); this.closePhone(); };
     this.list = document.getElementById("units"); this.stats = document.getElementById("stats"); this.msg = document.getElementById("msg");
     this.buildGullDetail();                                                         // 📞 전화의 연락처: 목록 줄 · 카드 「자세히 ›」 → 그 갈매미 상세
+    this.wireCall();                                                                // 개편 R2: 📞 섬 위 작은 수신 띠(받기 · 나중에)
     this.wireApps();                                                                // 개편 R1: 📞 전화 나눔 · 💬 메시지 대화방 · 🎒 배낭 · 곧 열리는 앱 · ⚙️ 설정의 저장과 도움말
     // 알림: 버튼 안내(바로 바꿈) + 차례로 보여 주는 알림(최대 3개 대기) · 지난 알림 30개(이번에 켠 동안만, 저장 안 함)
     this.toastQ = []; this.toastCur = null; this.noteLog = [];
     document.getElementById("logOpen").onclick = () => this.openApp("log", "msg");
     // 알림 눌러 그곳으로(편의성 점검 5번): 토스트 · 지난 알림 줄 → 그 갈매미 따라가기 / 그 건물로 + 카드
-    this.msg.addEventListener("click", () => { const it = this.toastCur; if (!(it?.at || it?.act) || this.msg.dataset.go == null) return; this.toastEnd(); if (it.act) it.act.run(); else this.gotoAt(it.at); });   // act: 누르면 할 일(짓기 「↶ 되돌리기」 · 편의성 점검 8번)
+    this.msg.addEventListener("click", () => { const it = this.toastCur; if (!(it?.at || it?.act || it?.who) || this.msg.dataset.go == null) return; this.toastEnd(); if (it.act) it.act.run(); else if (it.who) this.openThread(it.who.room); else this.gotoAt(it.at); });   // 💬 얼굴 띠(개편 R2): 누르면 그 대화방   // act: 누르면 할 일(짓기 「↶ 되돌리기」 · 편의성 점검 8번)
     { const lb = document.getElementById("logBody"), go = e => { const li = e.target.closest?.("li[data-at]"); if (!li) return false; this.closePhone(); this.gotoAt(atParse(li.dataset.at)); return true; };
       lb.addEventListener("click", go); lb.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && go(e)) e.preventDefault(); }); }
     // 소원 줄 → 그 갈매미 따라가기 · 「🔨 지으러 가기」 → 그 건물을 고른 채 건설 모드(편의성 점검 6번)
@@ -692,7 +701,7 @@ export class Hud {
   badgeNow() {
     const w = this.world, log = w.newsLog || [], last = log[log.length - 1];
     const si = w.summonInfo();
-    return { act: stampBadge(w), summon: si.can ? si.count : 0,
+    return { act: stampBadge(w), summon: si.can ? si.count : 0, msg: w.msgs ? unreadRooms(w.msgs, VIEW.adv) : 0,   // 💬 안 읽은 대화방 수(개편 R2)
       news: `${log.length}|${last?.t}|${last?.text}`,
       dex: Object.keys(w.collection || {}).length + Object.keys(w.items || {}).filter(k => w.items[k]).length + Object.keys(w.skySeen || {}).length };
   }
@@ -705,9 +714,9 @@ export class Hud {
     const story = storyBadge(this.world), started = !!this.world?.story?.chapter;   // 🗝️ 비밀 수첩: 이야기를 시작해야 앱이 보임 · 안 본 새 쪽 수
     const fresh = this.appsFresh?.size || 0;                                         // 새로 생긴 앱(「새 앱」)도 📱에 점
     const bankAlert = bankAlertOf(this.world);                                       // 🏦 「!」: 금고 바닥이고 이번 날 더 찍을 수 있을 때
-    const key = `${now.act}|${newNews}|${newDex}|${now.summon}|${story}|${started}|${fresh}|${bankAlert}`; if (key === this.badgeKey) return; this.badgeKey = key;
+    const key = `${now.act}|${newNews}|${newDex}|${now.summon}|${story}|${started}|${fresh}|${bankAlert}|${now.msg}`; if (key === this.badgeKey) return; this.badgeKey = key;
     const stb = this.appBtns?.story; if (stb) stb.hidden = !started;
-    this.shell?.drawBadges({ act: now.act, summon: now.summon, story, bankAlert, newNews, newDex, fresh: this.appsFresh });   // 숫자 > 점 > 「새 앱」(ui/phoneHome.js)
+    this.shell?.drawBadges({ act: now.act, summon: now.summon, story, bankAlert, newNews, newDex, msg: now.msg, fresh: this.appsFresh });   // 숫자 > 점 > 「새 앱」(ui/phoneHome.js)
   }
   /** 앱 칸: 필요할 때 생기는 앱(appUnlock.js). 새로 생긴 앱엔 「새 앱」 꼬리표 — 처음 그릴 때(새 섬·불러온 섬)는 꼬리표 없이 지금 보일 것만.
    *  앱이 다 숨은 묶음은 머리글째 숨김. 🗝️ 비밀은 drawBadges가, 🏠 건설은 늘 숨김 */
@@ -744,23 +753,28 @@ export class Hud {
     body.innerHTML = `${dailyHead(w)}${reqs}${note}` +
       `<details class="sshop"${open ? " open" : ""}><summary>🏪 도장 가게 ${can ? `<b class="sshop-can">🔔 지금 바꿀 수 있어요</b>` : `<span class="dim">귀한 선물 · 한정 가구</span>`}</summary>${stampShopHtml(w)}</details>`;
   }
-  /** 💬 메시지(ui/homeApps.js): 대화방 목록 ↔ 대화방(📰 마을 소식지 · 소식지에 이름이 나온 갈매미). 바뀐 때만 다시 그림(읽는 중에 화면이 튀지 않게) */
+  /** 💬 메시지(ui/homeApps.js, 개편 R2): 대화방 목록 ↔ 대화방(갈매미 · 🏦 은행장 · ✉️ 우체국 · 📰 마을 소식지). 바뀐 때만 다시 그림(읽는 중에 화면이 튀지 않게).
+   *  보고 있는 대화방은 읽은 것으로(안 읽은 수가 빠짐) */
   drawMsg() {
-    const w = this.world, log = w.newsLog || [], last = log[log.length - 1], th = this.msgThread, list = document.getElementById("msgList"), box = document.getElementById("msgThread");
+    const w = this.world, log = w.newsLog || [], last = log[log.length - 1], th = this.msgThread, list = document.getElementById("msgList"), box = document.getElementById("msgThread"), mb = w.msgs;
     if (list.hidden !== (th != null)) list.hidden = th != null; if (box.hidden !== (th == null)) box.hidden = th == null;
-    const key = `${th}|${newsDay(w.time)}|${log.length}|${last?.t}|${last?.text}|${VIEW.adv}|${w.units.map(u => u.unitId + u.name).join(",")}`;
+    if (th != null && th !== "news" && mb && !this.phone.hidden) markSeen(mb, th);
+    const now = Date.now(), dayKey = dailyKey(new Date(now)), minute = Math.floor(now / 60000);   // 「n분 전」은 1분마다 새로
+    const mk = mb ? Object.entries(mb.rooms).map(([k, l]) => `${k}:${l.length}:${l[l.length - 1]?.at}:${mb.seen[k] || 0}`).join(",") : "";
+    const key = `${th}|${newsDay(w.time)}|${log.length}|${last?.t}|${last?.text}|${VIEW.adv}|${w.units.map(u => u.unitId + u.name).join(",")}|${mk}|${minute}|${dayKey}`;
     if (key === this.msgKey) return; const first = this.msgKey == null || !this.msgKey.startsWith(`${th}|`); this.msgKey = key;
-    const opts = { adv: VIEW.adv, jobIcon: u => JOBS[u.job]?.icon ?? "🐦", jobName: u => `${JOBS[u.job]?.icon ?? ""} ${JOBS[u.job]?.name ?? ""}`.trim() };
+    const opts = { adv: VIEW.adv, jobIcon: u => JOBS[u.job]?.icon ?? "🐦", jobName: u => `${JOBS[u.job]?.icon ?? ""} ${JOBS[u.job]?.name ?? ""}`.trim(), now, dayKey };
     if (th == null) { document.getElementById("msgBody").innerHTML = msgListHtml(w, opts); return; }
     const sb = this.sbody, atEnd = !first && sb && sb.scrollHeight - sb.scrollTop - sb.clientHeight < 24;
     box.innerHTML = msgThreadHtml(w, th, opts);
     if (sb && (first || atEnd)) sb.scrollTop = sb.scrollHeight;                     // 대화방은 아래가 최신: 처음 열 때와 맨 아래를 보던 중이면 맨 아래로
+    this.drawBadges();
   }
-  /** 대화방 하나를 엶: "news" = 마을 소식지, 그 밖은 갈매미 unitId(카드의 💬 이야기 · 연락처의 💬 메시지) */
+  /** 대화방 하나를 엶: "news" = 마을 소식지, "bank" 은행장, "post" 우체국, 그 밖은 갈매미(unitId 또는 "u:unitId" — 카드의 💬 이야기 · 연락처의 💬 메시지 · 얼굴 띠) */
   openThread(id) {
     if (this.phone.hidden) this.openPhone();
     if (this.app !== "msg") this.openApp("msg"); else { this.msgThread = null; }
-    this.msgThread = String(id); this.msgKey = null; this.msgTitle = msgTitleOf(this.world, this.msgThread); this.drawMsg(); this.shell?.drawBar();
+    this.msgThread = roomIdOf(id); this.msgKey = null; this.msgTitle = msgTitleOf(this.world, this.msgThread); this.drawMsg(); this.shell?.drawBar();
   }
   /** 📱 🗝️ 비밀 수첩(ui/storyView.js): 바뀐 때만 다시 그림. 보고 있으면 새 쪽을 읽은 것으로(다음에 그릴 때 「새 쪽」 표시가 빠짐) */
   drawStory() {
@@ -792,6 +806,7 @@ export class Hud {
     this.world = world; this.drawGullRows();
     if (this.gullSel != null) { this.gullSel = null; this.showGullPage(); }           // 새 섬·불러오기: 보던 갈매미 상세는 닫고 목록으로
     this.follow = null; this.seen = null; this.badgeKey = null; this.trayKey = null;   // 새 섬·불러오기: 배지 기준 · 건물 갤러리도 새로
+    if (this.callWorld !== world) { this.callWorld = world; if (this.callQ) this.callQ.length = 0; if (this.callCur) { clearInterval(this.callRingT); clearTimeout(this.callT); this.callCur = null; this.callAnswered = false; this.callEl.hidden = true; this.gate?.release("call"); } }   // 다른 섬: 그 섬의 전화는 버림
   }
   /** 🐦 갈매미 목록 줄(직업 아이콘 · 이름(희귀도 색) · 하는 일 · 포만감). 줄을 누르면 그 갈매미 상세(따라가기는 상세의 👀 단추) */
   drawGullRows() {
@@ -1086,7 +1101,7 @@ export class Hud {
    *  kind: info(파랑) · good(초록) · warn(주황) · error(빨강) — 왼쪽 색 띠(색만으로 알리지 않게 글 앞에 이모지가 붙어 옴) */
   status(text, opt) {
     const kind = opt?.kind || "info", at = opt?.at || null, act = opt?.act || null;                      // at = 누르면 갈 곳 { u: 갈매미 id } | { b: 건물 id }(qolViews.noteTarget · 편의성 점검 5번)
-    if (opt?.queue) return this.notify(text, kind, !!opt.full, at);
+    if (opt?.queue) return this.notify(text, kind, !!opt.full, at, opt.who || null);
     if (!text) { if (this.toastCur && !this.toastCur.q) this.toastEnd(); return; }
     const now = performance.now();
     if (this.gate?.isBusy() && !this.gate.fresh(now) && document.body.dataset.mode !== "edit") return this.notify(text, kind, true, at);   // 알림 미루기: 누른 지 오래인데 오는 바로 알림(변신 시작·소동 등)은 마을 소식처럼 판이 닫힌 뒤로(건설 안내·방금 누른 대답은 바로)
@@ -1096,11 +1111,11 @@ export class Hud {
     for (let cap = roomy ? GATE_MAX : 3, i; this.toastQ.length > cap && (i = this.toastQ.findLastIndex(x => x.kind !== "warn" && x.kind !== "error")) >= 0;) this.toastQ.splice(i, 1);   // 넘치면 뒤쪽 소식부터(주의는 남김 · 지난 알림엔 남음)
     this.toastShow({ text, kind, q: false, n: 1, at, act }, document.body.dataset.mode === "edit" ? 4000 : 6000);   // 건설 중 안내는 4초(화면을 덜 가리게)
   }
-  notify(text, kind = "info", full = false, at = null) {
-    if (!text) return; this.logNote(text, kind, at);
+  notify(text, kind = "info", full = false, at = null, who = null) {
+    if (!text) return; this.logNote(who ? `${who.name}: ${text}` : text, kind, who ? { thread: who.room } : at);
     const cur = this.toastCur;
     if (cur?.q && cur.text === text) { cur.n++; if (atKey(cur.at) !== atKey(at)) cur.at = null; this.toastShow(cur, this.toastMs(cur)); return; }   // 같은 소식이 이어지면 ×2, ×3(대상이 다르면 누르기 없음)
-    queueToast(this.toastQ, { text, kind, q: true, n: 1, full, at }, { held: !!this.gate?.isBusy() });   // 너무 밀리면 주의가 아닌 오래된 것부터 버림(지난 알림엔 남음) · 판이 열린 동안은 8개까지 기다리고 같은 글은 어디에 있든 묶음
+    queueToast(this.toastQ, { text, kind, q: true, n: 1, full, at, ...(who ? { who } : {}) }, { held: !!this.gate?.isBusy() });   // 너무 밀리면 주의가 아닌 오래된 것부터 버림(지난 알림엔 남음) · 판이 열린 동안은 8개까지 기다리고 같은 글은 어디에 있든 묶음
     if (!this.toastCur) this.toastNext();
   }
   /** 알림 미루기(overlayGate.js): 지금 플레이어가 읽는 카드·판(없으면 null) */
@@ -1129,7 +1144,7 @@ export class Hud {
     const g = this.gate, now = performance.now(); g.tick(now);
     if (g.isBusy()) { if (this.toastCur?.q && requeueToast(this.toastQ, this.toastCur)) { clearTimeout(this.msgT); this.msgT = 0; this.toastCur = null; this.msg.hidden = true; } }
     else if (!this.toastCur && this.toastQ.length && g.ready(now) && !this.msgT) this.toastNext();
-    this.placeGateBadge(g.badge(now));
+    this.placeGateBadge(g.badge(now)); this.callTick();
   }
   /** 🔔 n 표: 칩 줄 아래 왼쪽 → 오른쪽 → 화면 왼쪽 위 중 열린 판과 겹치지 않는 첫 자리. 자리가 없으면 안 띄움(닫히면 차례로 보임) */
   placeGateBadge({ show, n }) {
@@ -1148,9 +1163,10 @@ export class Hud {
   }
   toastMs(it) { return toastHtml(it.text, { keepTail: !it.q || it.full }).len > 40 ? 6500 : 4500; }
   toastShow(it, ms) {
-    this.toastCur = it; const t = toastHtml(it.text, { keepTail: !it.q || it.full, count: it.n });   // 아이콘 + 핵심 낱말 굵게 · 마을 소식의 긴 꼬리말은 지난 알림에서만
+    this.toastCur = it; const t = it.who ? faceStripHtml(it) : toastHtml(it.text, { keepTail: !it.q || it.full, count: it.n });   // 💬 메시지: 보낸 이 얼굴 + 이름 + 한 줄(설계 m06)   // 아이콘 + 핵심 낱말 굵게 · 마을 소식의 긴 꼬리말은 지난 알림에서만
     if (this.msgHtml !== t.html) { this.msgHtml = t.html; this.msg.innerHTML = t.html; } this.msg.dataset.kind = it.kind; this.msg.hidden = false;
-    const go = it.act?.label || it.at && atLabel(this.world, it.at);                               // 누르면 그곳으로(따라가기 · 건물): 그때만 손가락을 받음(CSS #msg[data-go])
+    if (!!it.who !== this.msg.classList.contains("face")) this.msg.classList.toggle("face", !!it.who);
+    const go = it.act?.label || (it.who ? "💬 대화방 열기" : it.at && atLabel(this.world, it.at));   // 누르면 그곳으로(따라가기 · 건물): 그때만 손가락을 받음(CSS #msg[data-go])
     if (go) { this.msg.dataset.go = go; this.msg.title = `누르면 ${go}`; this.msg.setAttribute("role", "button"); } else if (this.msg.dataset.go != null) { delete this.msg.dataset.go; this.msg.removeAttribute("title"); this.msg.removeAttribute("role"); }
     clearTimeout(this.msgT); this.msgT = setTimeout(() => this.toastEnd(), ms);
   }
@@ -1168,6 +1184,7 @@ export class Hud {
   /** 알림 대상으로 가기: 갈매미는 따라가기(+ 가까이), 건물은 그 건물로 + 카드. 건설 모드·방 안이면 먼저 둘러보기로. 이미 없으면 안내 */
   gotoAt(at) {
     const w = this.world; if (!at) return false;
+    if (at.thread) { this.leaveRoom?.(); this.openThread(at.thread); return true; }   // 💬 대화방(개편 R2)
     if (at.app) { this.leaveRoom?.(); const bank = at.app === "bank" || at.app === "mon"; if (bank) this.bankTab = at.app === "mon" && VIEW.adv ? "mon" : "vault"; this.openPhone(); this.openApp(bank ? "bank" : at.app); return true; }   // 📱 앱(금고·물가 경보 → 은행 앱의 그 탭)
     if (at.x != null && at.z != null) { this.leaveRoom?.(); if (this.tools.mode !== "view") this.tools.setMode("view"); this.onGotoXZ?.(at.x, at.z); return true; }   // 🗝️ 칸 자리(이야기 반짝이·등대·동굴)
     const u = at.u != null ? w.units.find(o => o.unitId === at.u) : null, b = at.b != null ? w.buildings.get(at.b) : null;
@@ -1222,6 +1239,7 @@ export class Hud {
     this.hungry = hungry; this.alertBtn.hidden = !hungry; if (hungry) cardPut(this.alertBtn, HUNGER_CHIP);
     if (!this.phone.hidden && this.app && this.app !== "phone" && this.app !== "dex" && this.app !== "menu") this.refreshApp();
     if (!this.phone.hidden && this.app === "phone" && this.gullSel == null) this.drawPhoneTop();   // 연락처 머리(🥚 부를 수 있는 수)
+    if (!this.phone.hidden && this.app === "phone" && this.gullSel == null && this.phoneTab === "calls") this.drawCalls();   // 📞 최근 통화(받는 중에 온 전화도)
     if (!this.phone.hidden && this.app === "phone" && this.gullSel != null) { this.gdT = (this.gdT || 0) + 1; if (this.gdT % 5 === 0) this.drawGullDetail(); }   // 갈매미 상세: 1초에 한 번, 바뀐 때만
     w.units.forEach((u, i) => { if (!this.rows[i]) return; const b = u.insideBuildingId && w.buildings.get(u.insideBuildingId);
       this.rows[i].querySelector(".act").textContent = b ? (u.useFurni ? `🏠 ${FURNITURE[u.useFurni.id].useLabel}` : `${BUILDINGS[b.defId].name} 안`) : stateLabelOf(u);
@@ -1319,14 +1337,65 @@ export class Hud {
     cardPut(k.grow, cd.growth); if (k.grow.hidden !== !!grow) k.grow.hidden = !!grow;   // 성향 맞히기 알약이 뜨면 같은 곳으로 가는 링크는 숨김
     this.showBond(u); if (reopen) this.placeGift();                                  // 선물 판을 연 채 건설에 갔다 오면 판이 카드 위에 쌓여 화면 61~71%를 덮던 것
   }
+  // ---- 📞 전화(개편 R2, 설계 3-2 · 시안 m05_call_v2): 섬 위 작은 수신 띠(받기 · 나중에, 각 48px). 받으면 짧은 말이 글자로 차례로.
+  //  실제 하루 2통(messages.canCall). 읽는 판·건설·방 안·처음 안내 중이면 울리지 않고 CALL_WAIT_MS까지 기다렸다 울림 → 그래도 안 되면 메시지로만(onCallSkip).
+  //  울리면 하루 2통에 셈. 20초 안 받거나 「나중에」면 못 받은 전화 → 할 말이 그 대화방에 남음. 소리는 소리 설정을 따름(sfx)
+  wireCall() {
+    const el = this.callEl = document.getElementById("callBand"); if (!el) return;
+    this.callQ = []; this.callCur = null;
+    el.querySelector(".cb-yes").onclick = () => this.callAnswer();
+    el.querySelector(".cb-no").onclick = () => this.callEnd(false);
+    el.querySelector(".cb-end").onclick = () => this.callEnd(true);
+    el.querySelector(".cb-go").onclick = () => { const c = this.callCur; this.callEnd(true); if (c?.act) { if (!c.act.at.app) this.closePhone(); this.gotoAt(c.act.at); } };
+  }
+  /** 전화를 맡김(main.js). call = messages.callFor(ev) 결과 + { ev, arg } */
+  ringCall(call) { if (!this.callEl || !call) return false; this.callQ.push({ call, t0: performance.now() }); this.callTick(); return true; }
+  /** 지금 울려도 되나: 다른 전화 없음 · 읽는 판 없음 · 건설·방 안 아님 · 처음 안내 중 아님 · 화면이 보임 */
+  callFree() { const b = document.body; return !this.callCur && !this.gate?.isBusy() && b.dataset.mode !== "edit" && !b.classList.contains("inroom") && !this.coach?.step && !document.hidden; }
+  callTick() {
+    const q = this.callQ; if (!q?.length) return;
+    const now = performance.now(), box = this.world?.msgs, key = dailyKey(new Date());
+    while (q.length && (!box || now - q[0].t0 > CALL_WAIT_MS || !canCall(box, key, q[0].call.ev))) { const { call } = q.shift(); this.onCallSkip?.(call); }   // 기다리다 놓침 · 오늘 2통을 다 씀 → 메시지로만
+    if (!q.length || !this.callFree()) return;
+    const { call } = q.shift(); countCall(box, key, call.ev); this.callShow(call);
+  }
+  callShow(call) {
+    const el = this.callEl; this.callCur = call; this.gate?.hold("call");                       // 받는 동안 마을 소식은 띠 뒤에서 기다림
+    el.querySelector(".cb-face").textContent = call.icon; el.querySelector(".cb-name").textContent = call.name;
+    el.querySelector(".cb-topic").textContent = call.topic;
+    const talk = el.querySelector(".cb-talk"); talk.hidden = true; talk.querySelector(".cb-lines").replaceChildren();
+    const go = el.querySelector(".cb-go"); go.hidden = !call.act; go.textContent = call.act?.label || "";
+    el.classList.remove("talk"); el.hidden = false; el.setAttribute("aria-label", `${call.name}에게서 걸려 온 전화`);
+    const ring = () => this.sfx?.chime([880, 1175, 880, 1175], 0.11, 0.12, { pri: 2 }); ring(); this.callRingT = setInterval(ring, 2600);
+    juHaptic("tap", { legacy: 30 });
+    this.callT = setTimeout(() => this.callEnd(false), CALL_RING_MS);
+    setTimeout(() => el.querySelector(".cb-yes")?.focus({ preventScroll: true }), 50);
+  }
+  callAnswer() {
+    const c = this.callCur, el = this.callEl; if (!c) return;
+    clearInterval(this.callRingT); clearTimeout(this.callT); this.callAnswered = true;
+    el.classList.add("talk"); const talk = el.querySelector(".cb-talk"), box = talk.querySelector(".cb-lines"); talk.hidden = false;
+    el.querySelector(".cb-topic").textContent = "📞 통화 중";
+    c.lines.forEach((l, i) => setTimeout(() => { if (this.callCur !== c) return; const p = document.createElement("p"); p.textContent = l; box.appendChild(p); }, i * 1300));
+    this.callT = setTimeout(() => { if (this.callCur === c) this.callEnd(true); }, c.lines.length * 1300 + 9000);   // 다 듣고 가만히 두면 저절로 끊김
+  }
+  /** 끊기. ok = 받은 전화(통화 기록 「받은 전화」, 대화방엔 읽은 것으로), 아니면 못 받은 전화(할 말이 메시지로 남아 안 읽은 수에 듦) */
+  callEnd(ok) {
+    const c = this.callCur; if (!c) return; clearInterval(this.callRingT); clearTimeout(this.callT);
+    ok = ok && this.callAnswered; this.callAnswered = false; this.callCur = null; this.callEl.hidden = true; this.gate?.release("call");
+    const box = this.world?.msgs; if (box) { logCall(box, c, ok, Date.now()); if (ok) markSeen(box, c.room); }
+    this.badgeKey = null; this.drawBadges(); if (!this.phone.hidden && this.app === "phone") this.drawCalls?.();
+  }
   // ---- 개편 R1: 새 앱 연결(그리기는 ui/homeApps.js)
   wireApps() {
     this.phoneTab = "contacts"; this.msgThread = null;
     document.getElementById("pageGulls").addEventListener("click", e => {
       const t = e.target.closest?.("[data-ptab]"); if (t) { this.phoneTab = t.dataset.ptab; this.gullSel = null; this.showGullPage(); return; }
-      if (e.target.closest?.('[data-call="summon"]')) this.openApp("summon", "phone"); });   // 🥚 새 갈매미 부르기(소환의 광장이 없어도 여기서)
+      if (e.target.closest?.('[data-call="summon"]')) { this.openApp("summon", "phone"); return; }
+      const th = e.target.closest?.("#callsBody [data-thread]"); if (th) this.openThread(th.dataset.thread); });   // 최근 통화 줄 → 그 대화방   // 🥚 새 갈매미 부르기(소환의 광장이 없어도 여기서)
     document.getElementById("pageMsg").addEventListener("click", e => {
       const t = e.target.closest?.("[data-thread]"); if (t) { this.openThread(t.dataset.thread); return; }
+      const ma = e.target.closest?.("[data-mact]"); if (ma) { const at = atParse(ma.dataset.mact); if (!at) return; if (at.app) { this.gotoAt(at); return; } this.closePhone(); this.gotoAt(at); return; }   // 말풍선의 바로 가기 단추(📍 보러 가기 · 🏦 은행 열기 · 🎯 할 일 보기)
       const g = e.target.closest?.("[data-mgo]"), u = g && this.world.units.find(o => String(o.unitId) === g.dataset.u); if (!u) return;
       if (g.dataset.mgo === "contact") this.openGullDetail(u); else { this.closePhone(); if (this.tools.mode !== "view") this.tools.setMode("view"); this.onUnitFollow?.(u); } });
     document.getElementById("pageBag").addEventListener("click", e => {
@@ -1373,10 +1442,15 @@ export class Hud {
     const u = this.gullSel != null ? this.world.units.find(o => o.unitId === this.gullSel) : null; if (!u) this.gullSel = null;
     const calls = !u && this.phoneTab === "calls", cb = document.getElementById("callsBody");
     this.list.hidden = !!u || calls; this.gdBox.hidden = !u; document.getElementById("phoneTop").hidden = !!u;
-    cb.hidden = !calls; if (calls && !cb.firstChild) cb.innerHTML = callsEmptyHtml();
+    cb.hidden = !calls; if (calls) this.drawCalls();
     this.phoneTopNow = null; if (!u) this.drawPhoneTop();
     document.getElementById("phoneTitle").textContent = u ? `🐦 ${u.title ? u.title + " " : ""}${u.name}` : APP_NAMES.phone;
     if (u) { this.drawGullDetail(true); if (this.sbody) this.sbody.scrollTop = 0; }
+  }
+  /** 📞 최근 통화(실제로 울린 전화만): 바뀐 때만 */
+  drawCalls() {
+    const cb = document.getElementById("callsBody"), html = callsHtml(this.world.msgs, Date.now());
+    if (html !== this.callsNow || !cb.firstChild) { this.callsNow = html; cb.innerHTML = html; }
   }
   /** 상세 다시 그리기: 글이 같으면 손대지 않음(1초에 한 번 불러도 누름·펼침이 끊기지 않게) */
   drawGullDetail(force = false) {

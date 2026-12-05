@@ -1,5 +1,6 @@
 // 섬 전체 상태: 격자, 해안 모듈, 자원(나무·광석·씨앗·낚시 자리), 건물, 유닛.
 // 그림과 입력은 모르고, 바뀐 일을 이벤트(on/emit)로 알린다. 뷰가 이벤트와 매 프레임 상태를 읽어 그린다.
+import * as MSG from "./messages.js";
 import { BUILDINGS, MODULES, UNITS, RARITY, JOBS, FISH, ITEMS, PRICES, FURNITURE, CLOTHES } from "../data/catalog.js";
 import { WATER_Y, SEA_LEVEL, MAX_STEP } from "../config.js";
 import * as J from "./jobs.js";
@@ -181,6 +182,7 @@ export class World {
     this.foodIdx0 = null;                                                         // 저장고가 풀기 전 음식 값 지수(물가 P 곱하기 전, updatePrices가 5초마다 셈. 저장 안 함)
     this.granaryLog = GR.granaryLogFromSave(extra.granaryLog);                    // 저장고 오늘 기록 { day, stock 맡긴 개수, buy 사 먹은 수, free 나눠 받은 수 } — 날이 바뀌면 0부터(granary.js)
     // 소식지: 기억할 만한 일 { day, t, icon, text, weight } · 마지막으로 알린 계절 · 저장한 실제 시각(밖에서 넣어 줌, 다녀온 사이 편지용)
+    this.msgs = MSG.boxFromSave(extra.msgs);                                       // 💬 메시지·📞 통화 기록(개편 R2, world/messages.js): 화면이 받아 적기만 함 — 마을 규칙과 난수는 안 씀. 예전 저장엔 없음 → 빈 상자
     this.newsLog = newsFromSave(extra.newsLog); this.newsSeason = extra.newsSeason ?? null; this.savedAt = Number.isFinite(extra.savedAt) ? extra.savedAt : null;
     // 수족관: 기증한 물고기 종류 { id: true } · 종류별 가장 큰 크기(cm) · 받은 기증 기념 선물 수(예전 저장엔 없음 → 처음부터)
     this.donated = donatedFromSave(extra.donated); this.fishRecord = recordsFromSave(extra.fishRecord); this.donateGifts = Math.max(0, Math.min(DONATE_GIFTS.length, extra.donateGifts | 0));
@@ -3078,7 +3080,7 @@ export class World {
       nightLight: NL.loveToSave(this.units),                                       // 🌙 갈매미마다 불빛 배움(nightLight.js, 0은 안 적음)
       skySeen: this.skySeen, firstSnowYear: this.firstSnowYear, beachSeen: this.beachSeen,
       festival: this.festival, festivals: this.festivals,
-      daily: this.daily, stamps: this.stamps, stampBought: this.stampBought, greetDay: this.greetDay,
+      daily: this.daily, stamps: this.stamps, stampBought: this.stampBought, greetDay: this.greetDay, msgs: MSG.boxToSave(this.msgs),
       sparkles: this.sparkles.filter(s => !s.story).map(({ k, x, z, t, rare }) => rare ? { k, x, z, t, r: 1 } : { k, x, z, t }), sparkClock: this.sparkClock, sparkNext: this.sparkNext, waveClock: this.waveClock, story: ST.storyToSave(this.story),
       buildings: [...this.buildings.values()].map(b => ({ id: b.id, defId: b.defId, x: b.x, z: b.z, rot: b.rot, hits: b.hits, interior: b.interior, owner: b.owner || null, ...(b.mates?.length ? { mates: b.mates } : {}), fee: b.fee || 0, ...(b.feeHeld ? { feeHeld: 1 } : {}), ...(b.feeTo ? { feeTo: b.feeTo } : {}), order: b.order ? { by: b.order.by, left: b.order.left } : null, ...(b.doctor ? { doctor: b.doctor } : {}), ...(b.barista ? { barista: b.barista } : {}), ...(b.banker ? { banker: b.banker } : {}), ...(b.upFrom ? { up: b.upFrom } : {}), ...(b.small ? { small: 1 } : {}), ...(GR.matSum(b.mat) > 0 ? { mat: { ...b.mat } } : {}) })), fount: FSZ.FOUNT_SAVE };   // fount: 3×3 분수를 아는 저장(없으면 예전 2×2 → 불러올 때 넓혀 봄)
   }

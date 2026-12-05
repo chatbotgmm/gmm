@@ -10,7 +10,7 @@ const COACH_KEY = "galmaemiman-hints";
 /** 앱 페이지를 처음 열 때 위에 붙는 안내(2문장 이내, 도움말·화면에 있던 말을 줄여 씀) */
 const COACH_APP_HINTS = {
   phone: "갈매미 연락처예요. 이름을 누르면 자세히 보고, 🥚 새 갈매미 부르기로 친구를 불러요.",
-  msg: "마을 소식지가 대화방으로 와요. 🔔 지난 알림에서 지나간 알림도 다시 볼 수 있어요.",
+  msg: "갈매미와 은행장이 부탁이나 소식을 메시지로 보내요. 말풍선 단추를 누르면 바로 그곳으로 가요.",
   dex: "낚은 물고기와 바닷가에서 건진 물건이 여기에 모여요. 그 계절에만 나오는 것도 있어요.",
   wish: "갈매미가 바라는 걸 들어주면 기뻐하고 축하금을 받아요. 맨 위 오늘의 부탁을 모두 들어주면 도장을 하나 받아요.",
   bag: "가진 물건이 모여요. 집을 고르면 들어가 가구를 놓고 바닥과 벽지를 바꿔요.",
@@ -164,7 +164,7 @@ export class CoachMarks {
   place() {
     const box = this.box; box.style.left = "";                                   // 기본 자리(가운데)에서 재고, 끝에 정한 자리로(같은 프레임이라 깜빡이지 않음)
     const b = box.getBoundingClientRect(); let top = 0;
-    for (const sel of ["#chips", "#msg", "#minimap", "#homeBtn", "#room .rhead", "#tools", "#ebar", "#sub"]) {
+    for (const sel of ["#chips", "#msg", "#callBand", "#minimap", "#homeBtn", "#room .rhead", "#tools", "#ebar", "#sub"]) {
       const e = document.querySelector(sel); if (!e || e.hidden || !e.getClientRects().length) continue;
       const q = e.getBoundingClientRect(); if (q.width < 2 || q.height < 2 || q.top > innerHeight * 0.45) continue;   // 아래쪽에 있는 것은 상관없음
       if (q.right > b.left && q.left < b.right) top = Math.max(top, q.bottom);
@@ -189,7 +189,7 @@ export class CoachMarks {
       if (lim < Infinity) { const up = `${Math.round(Math.max(8, lim - b.height - 8))}px`; if (box.style.top !== up) box.style.top = up; } }
     // 따라가기 카드·선물 판·건물 카드를 가리면: 접힌 알약은 잠깐 숨김(비키면 다시 보임), 펼친 안내는 위쪽 칩·알림·🏝️ 전체 보기를 덮지 않는 데까지만 올림(자리가 없으면 제자리) — 가독성 개편 #31
     const avoid = ["#info", "#giftPick", "#houseCard"].map(sel => { const e = document.querySelector(sel); return e && !e.hidden && e.getClientRects().length ? e.getBoundingClientRect() : null; });
-    const block = ["#chips", "#msg", "#minimap", "#homeBtn"].map(sel => { const e = document.querySelector(sel); return e && !e.hidden && e.getClientRects().length ? e.getBoundingClientRect() : null; });
+    const block = ["#chips", "#msg", "#callBand", "#minimap", "#homeBtn"].map(sel => { const e = document.querySelector(sel); return e && !e.hidden && e.getClientRects().length ? e.getBoundingClientRect() : null; });
     const r = box.getBoundingClientRect(), d = coachDodge(r, avoid, box.classList.contains("cfold"), 8, block);
     if (Math.round(d.top) !== Math.round(r.top)) box.style.top = `${Math.round(d.top)}px`;
     if (box.classList.contains("cout") !== d.hide) box.classList.toggle("cout", d.hide);

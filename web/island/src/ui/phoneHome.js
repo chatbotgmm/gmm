@@ -50,12 +50,12 @@ export function bankAlertOf(w) {
   const left = typeof w.printLeft === "function" ? w.printLeft() : 0;
   return w.vaultState() === "empty" && left > 0;
 }
-/** 앱마다 배지. s = { act(쓸 수 있는 도장), summon(📞 연락처의 🥚 새 갈매미), story, bankAlert, newNews(💬 마을 소식지), newDex, fresh(Set) } */
+/** 앱마다 배지. s = { act(쓸 수 있는 도장), summon(📞 연락처의 🥚 새 갈매미), story, bankAlert, msg(💬 안 읽은 대화방 수), newNews(💬 마을 소식지 새 기사 점), newDex, fresh(Set) } */
 export function homeBadges(s = {}) {
   const fresh = s.fresh instanceof Set ? s.fresh : new Set(s.fresh || []), out = {};
   for (const a of [...DOCK_APPS, ...GRID_APPS]) {
     const b = NO_BADGE.has(a) ? appBadge({ fresh: fresh.has(a) }) : appBadge({
-      count: a === "wish" ? s.act || 0 : a === "phone" ? s.summon || 0 : a === "story" ? s.story || 0 : 0,
+      count: a === "wish" ? s.act || 0 : a === "phone" ? s.summon || 0 : a === "story" ? s.story || 0 : a === "msg" ? s.msg || 0 : 0,   // 💬 = 안 읽은 대화방 수(개편 R2)
       alert: a === "bank" && !!s.bankAlert,
       dot: (a === "msg" && !!s.newNews) || (a === "dex" && !!s.newDex),
       fresh: fresh.has(a) });
