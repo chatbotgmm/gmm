@@ -20,6 +20,7 @@ import * as FM from "../world/farming.js";
 import { FURNITURE, CLOTHES } from "../data/catalog.js";
 import * as CLO from "../world/clothes.js";
 import * as HL from "../world/health.js";
+import * as CF from "../world/cafe.js";
 import { FESTIVAL_JOIN_CHANCE, FESTIVAL_FUN, FESTIVAL_PAL } from "../world/festival.js";
 import { STASH_SELL_AT, stashSellable } from "../world/belongings.js";
 import * as CLIM from "../world/climate.js";
@@ -882,6 +883,13 @@ function startDoctor(u, world) {
   const b = !u.sick && world.dutyClinic?.(u); if (!b || !world.patientsIn(b) || !startPath(u, world, b.door.x, b.door.z)) return false;
   u.state = US.GoToBuilding; u.targetBuildingId = b.id; u.goFor = "doctor"; emote(u, "🩺 진료하러!", 2.2); return true;
 }
+/** ☕ 바리스타(world/cafe.js): 맡은 카페에 줄 선 손님·코코아 사러 오는 손님·안에 쉬는 손님이 있으면 카페 카운터로(난수 안 씀, 당번 의사처럼).
+ *  배고프거나 지쳤으면 가지 않음(손님은 CAFE_WAIT_MAX초 뒤 스스로 사 마심) */
+function startBarista(u, world) {
+  const b = !u.sick && world.dutyCafe?.(u); if (!b || (u.full ?? 80) < J.HUNGRY || (u.needs?.energy ?? 100) < M.TIRED) return false;
+  if (!CF.cafeNeedsBarista(world.units, b, u) || !startPath(u, world, b.door.x, b.door.z)) return false;
+  u.state = US.GoToBuilding; u.targetBuildingId = b.id; u.goFor = "barista"; emote(u, "☕ 카페 일하러!", 2.2); return true;
+}
 /** 회복: 있는 곳에 따라 left를 깎고(밖 0.5 · 건물 안 1 · 잠 2 · 의원 3 · 의원+당번 의사 4.5, 약 ×1.5), 다 깎으면 나음. 면역 시간도 줄임 */
 function healthTick(u, dt, world) {
   if (u.immune > 0) u.immune = Math.max(0, u.immune - dt);
@@ -896,6 +904,8 @@ function keepInside(u, world) {
   if ((u.full ?? 80) < J.HUNGRY) return false;
   if (u.insideAct === "sick") return !!u.sick;
   if (u.insideAct === "doctor") { const b = world.buildings.get(u.insideBuildingId); return !!b && !u.sick && world.patientsIn(b) > 0; }
+  if (u.cafeWait != null) return true;                                             // ☕ 카운터 줄에서 코코아를 기다리는 중(바리스타가 안 오면 CAFE_WAIT_MAX초 뒤 World.stepCafes가 풀어 줌)
+  if (u.insideAct === "barista") { const b = world.buildings.get(u.insideBuildingId); return !!b && !u.sick && world.dutyCafe?.(u) === b && (CF.cafeQueueOf(world.units, b).length > 0 || CF.cafeGuestsOf(world.units, b, u).length > 0); }   // 바리스타: 손님이 있는 동안
   if (u.insideAct === "warm") return (u.bodyT ?? CLIM.BODY_NORMAL) < CLIM.WARM_DONE || (CH.offHours(u, world) && (u.needs?.energy ?? 100) < CH.WAKE_AT && outdoorCold(u, world));
   return false;
 }
@@ -932,6 +942,7 @@ function chooseNext(u, world, rnd) {
   // 🗝️ 이야기 모임(엔딩·노을): 맡은 공사가 없고 지치지 않았으면 등대 앞으로(한 모임에 한 번, 난수 안 씀)
   if (world.gather && u.gathered !== world.gather.id && !u.committed && (u.needs?.energy ?? 100) > CH.SLEEP_BELOW && startStoryGather(u, world)) return;
   // (예전 '밤이면 무조건 잠'은 없음: 밤에도 기력이 남아 있으면 일함. 잠은 아래 '지치면 잠'(기력 CH.SLEEP_BELOW 이하) 하나)
+  if (startBarista(u, world)) return;                                              // ☕ 바리스타: 맡은 카페에 손님이 있으면 카운터로(난수 안 씀)
   if (startDoctor(u, world)) return;                                               // 당번 의사: 맡은 의원에 환자가 있으면 진료하러(난수 안 씀)
   if (u.committed && !(u.needs && u.needs.energy <= CH.SLEEP_BELOW) && startActivity(u, "build", world, rnd)) return;   // 맡은 공사가 먼저(지쳤으면 아래에서 잠부터 — 공사는 맡은 채)
   if (batch && batchGo(u, world, rnd, batch)) return;                            // 급한 일이 없으면 하던 일을 새로 뽑지 않고 이어 함 → 몫을 채우면 바로 팔러·저장고로
@@ -1056,7 +1067,7 @@ export function exitBuilding(u, world, rnd) {
   if (b) b.occupants = b.occupants.filter(id => id !== u.unitId);
   const spot = b ? nearestWalkable(world.grid, b.door.x, b.door.z) : nearestWalkable(world.grid, Math.floor(u.x), Math.floor(u.z));
   if (spot) { u.x = spot[0] + 0.5; u.z = spot[1] + 0.5; }
-  u.insideBuildingId = null; u.activity = u.insideAct || null; u.insideAct = null; u.useFurni = null; u.dressT = 0; u.carried = false;   // 나서면 바로 옷을 고름 · 병원에 실려 왔던 것도 끝
+  u.insideBuildingId = null; u.activity = u.insideAct === "barista" ? null : u.insideAct || null; u.insideAct = null; u.useFurni = null; u.dressT = 0; u.carried = false; u.cafeWait = null; u.cocoaQ = false;   // 나서면 바로 옷을 고름 · 병원에 실려 왔던 것도 끝
   done(u, 0.7, rnd, world);                                                // 집 구경·잠 = 좋은 경험
   if (u.lodgeSay) { chatter(u, u.lodgeSay, world, 2.4); u.lodgeSay = null; }        // 빈 집에서 자고 나오면 숙박비 말풍선(안에 있을 땐 바깥 화면에 말풍선이 안 보임)
 }
@@ -1347,7 +1358,8 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
       if (!b) { setIdle(u, rnd, world); break; }
       if (followPath(u, dt, world, rnd)) {
         if (u.doorNap) { u.doorNap = false; u.sleepy = false; u.targetBuildingId = null; setIdle(u, rnd, world, 10 + rnd() * 6); u.state = US.Sleep; u.nap = false; emote(u, "💤", 2.2); break; }   // 자이언트: 작은 집 문 앞에서 잠
-        const cocoa = u.cocoa; u.cocoa = false; enterBuilding(u, b, rnd, world); if (cocoa && b.defId === "cafe") world.buyCocoa?.(u);
+        const cocoa = u.cocoa; u.cocoa = false; enterBuilding(u, b, rnd, world);
+        if (b.defId === "cafe") { if (u.insideAct === "barista") world.baristaArrived?.(u, b); else if (cocoa) { if (world.cafeArrive) world.cafeArrive(u, b); else world.buyCocoa?.(u); } else world.cafeOrder?.(u, b); }   // ☕ 바리스타가 있으면 카운터 줄(world/cafe.js), 없으면 예전처럼 문에서 바로
         if (u.insideAct === "nightOut") { u.timer += NL.NIGHT_IN_SECS; nightOutArrive(u, world); }   // 🌙 밤 카페: 조금 더 머묾(카페 안 재미·친구는 아래 카페 줄)
         if (u.insideAct === "sleep") world.lodge?.(u, b);                         // 빈 집 손님이면 숙박비(하룻밤에 한 번, World.lodge가 가림)
         if (BUILDINGS[b.defId].clinic) { if (u.insideAct === "sick") world.clinicCheckIn?.(u, b); else if (u.insideAct === "doctor") world.doctorArrived?.(u, b); }

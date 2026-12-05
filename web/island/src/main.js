@@ -62,6 +62,9 @@ import { shadowRadius, snapToTexels, needsRecenter, ahead } from "./render/sunSh
 import { PROP_LOD } from "./render/assets.js";
 import { poolFor } from "./render/instances.js";
 import { RoomView } from "./render/room.js";
+import { PeekView, doorHit, doorPoint } from "./render/peek.js";
+import { PeekLog } from "./world/peekLog.js";
+import { canPeek } from "./world/interiors.js";
 import { ROOM_EXPOSURE } from "./render/roomLight.js";
 import { Minimap } from "./ui/minimap.js";
 import { HOME_OFF, HOME_TARGET, showOverviewBtn } from "./systems/camAssist.js";
@@ -135,7 +138,7 @@ const seasonNow = () => seasonPick || seasonOf(daylight.now());
 const seasonLook = new SeasonLook(toon), leaves = new FallingLeaves(scene), footprints = new Footprints(scene);   // 눈·모래 위 발자국
 // 발소리(audio/steps.js 규칙): 바닥 재질마다 다른 소리. 따라가는 갈매미는 늘 · 둘레 갈매미는 가까이 볼 때 화면 중심 가까운 것만(동시 2~3개 · 초당 3개). 방을 보는 동안 섬 발소리는 끔
 footprints.onStep = (u, surf) => {
-  if (roomView.isOpen) return; const fol = unitControl.follow === u, pos = { x: toWorldX(u.x), z: toWorldZ(u.z) };
+  if (inRoom()) return; const fol = unitControl.follow === u, pos = { x: toWorldX(u.x), z: toWorldZ(u.z) };
   sfx.step(surf, pos, { followed: fol, night: world.isNight === true });
 };
 weatherViews.onBolt = () => sfx.thunder(0.9);
@@ -452,11 +455,15 @@ hud.onPet = u => { const r = world.pet(u), j = juice.pet(u, r, !!poke?.sulking(u
   if (r.ok && !r.thanks.length) { if (r.bond && r.bondLeft === 0) hud.status(j ? "♥ 오늘 정은 가득 들었어요. 그래도 쓰다듬으면 좋아해요" : `♥ ${josa(u.name, "을", "를")} 쓰다듬었어요. 오늘 정은 가득 들었어요. 그래도 쓰다듬으면 좋아해요`); else if (!j) hud.status(`♥ ${josa(u.name, "을", "를")} 쓰다듬었어요`); }
   else if (!r.ok) hud.status(r.reason === "cool" ? `${josa(u.name, "은", "는")} 잠깐 쉬는 중이에요. 하트 둘레 동그라미가 다 차면 또 쓰다듬어 줘요` : `지금은 ${josa(u.name, "을", "를")} 쓰다듬을 수 없어요`);
   return r; };
-addEventListener("keydown", e => { if (e.code !== "Space" || e.repeat || e.target?.tagName === "INPUT" || roomView?.isOpen) return; if (tugNow()) e.preventDefault(); });
+addEventListener("keydown", e => { if (e.code !== "Space" || e.repeat || e.target?.tagName === "INPUT" || inRoom()) return; if (tugNow()) e.preventDefault(); });
 // 집 꾸미기(방 화면): 섬 화면 대신 방을 그림. 마을 시간은 계속 흐름
 const roomView = new RoomView({ renderer, onExit: () => hud.status("집에서 나왔어요") });
+// 🚪 카페·병원 들여다보기(render/peek.js): 섬에서 그 건물의 문을 톡 → 안을 3D로(아래 판 없음 · 머리 아이콘·말풍선). 안 모양은 world/interiors.js(저장 안 함)
+const peekLog = new PeekLog();
+const peekView = new PeekView({ renderer, log: peekLog, onExit: () => hud.status("🚪 밖으로 나왔어요") });
+function inRoom() { return roomView.isOpen || peekView.isOpen; }
 roomView.onShop = () => hud.openStampShop();                                     // 가구 없는 방: 🏵️ 도장 가게 바로가기(편의성 점검 10번)
-hud.leaveRoom = () => { if (roomView.isOpen) roomView.close(); };                 // 알림 눌러 그곳으로: 방 안이면 먼저 나옴
+hud.leaveRoom = () => { if (roomView.isOpen) roomView.close(); if (peekView.isOpen) peekView.close(); };                 // 알림 눌러 그곳으로: 방 안이면 먼저 나옴
 // ✨ 화면 밖 반짝이 방향 표시(편의성 점검 11번): 가장자리 화살표 · 누르면 그쪽으로(따라가기는 풀되 거리는 그대로)
 const sparkleEdge = new SparkleEdge({ box: document.getElementById("sparkEdge"), camera, controls, getWorld: () => world,
   onGo: () => { unitControl.setFollow(null, true); hud.houseCard(null); hud.status("✨ 반짝이 쪽으로 왔어요 · 반짝이를 톡 눌러 주워요", { kind: "info" }); } });
@@ -464,18 +471,19 @@ function edgeBox(W, H) {                                                        
   const chipR = document.getElementById("chips").getBoundingClientRect(), phoneR = document.getElementById("phoneBtn").getBoundingClientRect();
   return { l: 26, r: W - 26, t: Math.min(H / 2, chipR.bottom + 26), b: Math.max(H / 2, (phoneR.height ? phoneR.top : H - 70) - 26) };
 }
-roomView.daylight = daylight;                                                   // 방 조명이 바깥 시간대(daylight.glow)를 따름
+roomView.daylight = daylight; peekView.daylight = daylight;                                                   // 방 조명이 바깥 시간대(daylight.glow)를 따름
 sfx.listener = { target: controls.target, camera };
 tools.onEdit = kind => { if (kind !== "nature") sfx.play(kind === "height" ? "dig" : "paint", { vol: 0.5 }); };   // 자연·지형은 월드 custom 이벤트가 소리를 냄
 tools.onUndoSound = () => sfx.play("undo", { vol: 0.6 });
 tools.seedAt = (x, z) => decor ? decor.seedAt(x, z) : true;                   // 🪓 치우기: 씨앗 소품이 보이는 칸만
+peekView.onSound = n => sfx.play(n, { vol: 0.6 });
 roomView.onSound = n => n === "no" ? sfx.no() : n === "step" ? sfx.step("room", null, { night: world.isNight === true }) : sfx.play(n, { vol: 0.6 });   // step: 방 안 갈매미 발소리(방 바닥)
 hud.sfx = sfx; hud.initSound?.();
 addEventListener("pointerdown", e => { if (e.target.closest?.("button")) sfx.play("click", { vol: 0.18 }); }, true);   // 버튼 누를 때 작은 소리
 const minimap = new Minimap({ getWorld: () => world, camera, controls });   // 넓은 지도: 미니맵(누르면 그곳으로)
 // 키보드·포인터 층(Esc 단계 닫기 · 열린 창 뒤로 키 안 새게 · 단축키 · 툴팁) + 새 섬·불러오기 확인창은 hud.confirm
 hud.hasSave = () => { try { return !!localStorage.getItem(SAVE_KEY); } catch { return false; } };
-installKeys({ hud, tools, roomView });
+installKeys({ hud, tools, roomView: { get isOpen() { return inRoom(); } } });   // 집 방·들여다보기 둘 다 「방」(Esc는 각자 닫음)
 // ☁️ 계정 저장: 💾 저장 앱 맨 위 카드. 받은 계정 섬은 여기서 올림(다녀온 사이 편지는 계정 판마다 한 번만 — cloudSync.awayFor)
 cloud = installCloud({ hud, saveKey: SAVE_KEY, gridW: GRID_W, getWorld: () => world, saveLocal: () => saveNow(), fromJSON: j => World.fromJSON(j),
   mountPulled: (w, awayBase) => { mount(w); world.savedAt = awayBase; hud.setSummon(world); const L = welcomeBack(world); hud.showLetter(L); if (!L) greetSoon(); saveNow(); } });   // 받은 섬을 바로 이 기기에도(savedAt 새로 → 다시 열어도 보상 두 번 없음)
@@ -484,7 +492,7 @@ const edition = createEdition();
 sfx.speedOf = () => edition.speed;                                                 // 배경 일 소리의 최소 간격 × 배속
 hud.edition = edition; hud.syncEdition();
 edition.onChange(() => hud.syncEdition());
-roomView.chars = charPool;                                                      // 방 안 갈매미 모델(같은 메모리 캐시를 복제해 씀)
+roomView.chars = charPool; peekView.chars = charPool;                                                      // 방 안 갈매미 모델(같은 메모리 캐시를 복제해 씀)
 hud.onDecorate = b => { unitControl.setFollow(null, true); roomView.open(world, b); };
 const powerRange = new PowerRange({ scene, camera, controls, getWorld: () => world, card: document.getElementById("houseCard") });   // 풍차 전기 범위 고리(풍차를 누르거나 풍차·가로등 자리를 고를 때)
 // 땅을 한 번 누름: ✨ 반짝이가 있으면 먼저 줍고(손가락 판정 지름 48px 이상 또는 1.2칸 안) 카드는 안 엶. 갈매미를 누른 것은 unitControl이 먼저 받음
@@ -511,10 +519,33 @@ unitControl.onTapFirst = e => {
   if (r) { dreamView.pop(id, r.talk); hud.status(r.line, { kind: "info" }); sfx.chime([523, 659, 784], 0.12, 0.08); return true; }
   const s = sparkleView?.hit(e.clientX, e.clientY, camera, dom);
   if (s && world.pickSparkle(s.id)) { hud.houseCard(null); powerRange.tap(null); noPower.tap(null); return true; }
+  if (peekDoor(e)) return true;                                                   // 🚪 카페·병원 문을 누르면 안을 들여다봄(문 밖 다른 곳은 하던 대로 건물 카드)
   const gid = boatViews?.hitGuest(e.clientX, e.clientY, camera, dom);             // 🧳 손님을 누르면 손님 카드 · ⛵ 부두 배지를 누르면 부두 카드
   if (gid || boatViews?.hitBadge(e.clientX, e.clientY, dom)) { powerRange.tap(null); noPower.tap(null); hud.guestCard(gid || null); return true; }
   return false;
 };
+/** 🚪 문 누르기: 둘러보기 모드에서 다 지은 카페·병원의 문(화면 지름 44px 이상) */
+function peekDoor(e) {
+  if (tools.mode !== "view" || inRoom()) return false;
+  const list = [...world.buildings.values()].filter(b => canPeek(world, b)); if (!list.length) return false;
+  const hit = doorHit(list, camera, renderer.domElement.getBoundingClientRect(), e.clientX, e.clientY, toWorldX, toWorldZ); if (!hit) return false;
+  return openPeek(hit.b);
+}
+function openPeek(b) {
+  hud.houseCard(null); powerRange.tap(null); noPower.tap(null); unitControl.setFollow(null, true);
+  peekHint.hidden = true; return peekView.open(world, b);
+}
+// 처음 한 번 안내: 섬에 카페·병원이 있고 아직 들여다본 적이 없으면 화면에 보이는 문 위에 「👆 문을 톡」(누르면 바로 들여다봄 · 한 번 열면 다시 안 나옴)
+const peekHint = document.createElement("button"); peekHint.type = "button"; peekHint.className = "pkHint"; peekHint.textContent = "👆 문을 톡"; peekHint.hidden = true;
+peekHint.setAttribute("aria-label", "문을 누르면 안을 들여다봐요"); peekHint.style.position = "fixed"; peekHint.style.zIndex = "5"; document.body.appendChild(peekHint);
+let peekSeen = (() => { try { return localStorage.getItem("galmaemiman-peekSeen") === "1"; } catch { return false; } })();
+function stepPeekHint() {
+  if (peekSeen || peekView.isOpen) { peekSeen ||= peekView.isOpen; peekHint.hidden = true; return; }
+  if (tools.mode !== "view" || unitControl.follow) { peekHint.hidden = true; return; }
+  const W = innerWidth, H = innerHeight, v = new THREE.Vector3(); let best = null, bd = 1e9;
+  for (const b of world.buildings.values()) { if (!canPeek(world, b)) continue; v.copy(doorPoint(b, toWorldX, toWorldZ)).project(camera); if (v.z > 1 || Math.abs(v.x) > 0.85 || Math.abs(v.y) > 0.75) continue; const d = Math.hypot(v.x, v.y); if (d < bd) { bd = d; best = { b, x: (v.x * 0.5 + 0.5) * W, y: (-v.y * 0.5 + 0.5) * H }; } }
+  peekHint.hidden = !best; if (best) { peekHint.style.left = `${best.x}px`; peekHint.style.top = `${best.y - 26}px`; peekHint.onclick = () => { peekSeen = true; openPeek(best.b); }; }
+}
 // 👉 톡: 성격별 반응(units/poke.js). 정·돈은 안 바뀜 · 소리만 반응 종류마다
 const POKE_SFX = { poke: [784, 988], sleep: [392, 330], sulk: [440, 370], sulkStart: [523, 440, 370], zoom: [659, 880, 1175] };
 unitControl.onPoke = (u, first) => { if (fuss?.nudge(u)) { hud.status(`🆘 ${josa(u.name, "을", "를")} 꾹 눌러 옮겨 주세요`, { kind: "info" }); return; } const r = poke?.poke(u, { x: toGridX(camera.position.x), z: toGridZ(camera.position.z) }); if (r && !juice.poke(u, r, first)) sfx.chime(POKE_SFX[r.kind] || POKE_SFX.poke, 0.07, 0.07); };
@@ -532,7 +563,7 @@ rewards = new RewardView({ sfx, hud }); rewards.isBusy = () => juice.busy; rewar
 hud.onUnitClick = u => unitControl.setFollow(unitControl.follow === u ? null : u);   // 카드 ✕·키보드(Esc): 같은 갈매미면 그만(다가갔으면 원래 거리로)
 hud.onUnitFollow = u => unitControl.followClose(u);                                   // 목록 줄·건물 카드 「따라가기」·배고픔 칩: 늘 따라가기 + 10 m로 가까이(편의성 점검 1·2번)
 // 🏝️ 마을 전체 보기(편의성 점검 9번): 오른쪽 위 단추(가까이 보거나 따라갈 때만 보임) · ☰ 메뉴. 처음 시점의 높이·거리·중심으로(보던 방향은 그대로)
-hud.onOverview = () => { if (tools.mode !== "view" || roomView.isOpen) { hud.status("🏝️ 전체 보기는 둘러보기에서 써요 · ✓ 완료를 누른 뒤 다시 눌러요", { kind: "info" }); return; }
+hud.onOverview = () => { if (tools.mode !== "view" || inRoom()) { hud.status("🏝️ 전체 보기는 둘러보기에서 써요 · ✓ 완료를 누른 뒤 다시 눌러요", { kind: "info" }); return; }
   hud.houseCard(null); unitControl.overview(portrait(), viewCam.locked ? (off, p) => viewCam.overviewGoal(HOME_TARGET, p) : undefined); };   // 가까운 비스듬히: 55 m·58°(위에서 보는 쪽)
 const homeBtn = document.getElementById("homeBtn"); homeBtn.onclick = () => hud.onOverview();
 // 🏠 집 보기(따라가기 카드): 따라가기를 풀고 보던 각도 그대로 그 집으로 화면을 옮김 + 집 카드
@@ -576,7 +607,7 @@ const clock = new THREE.Clock(); let simT = 0, lastSync = 0, lastHud = 0, lastSe
 // 키보드로 화면: Q 올리기 · E 내리기(카메라 높이), W·A·S·D·방향키 옮기기(입력창이 아닐 때)
 const keys = new Set();
 const WASD = { KeyW: "ArrowUp", KeyS: "ArrowDown", KeyA: "ArrowLeft", KeyD: "ArrowRight" };   // W·A·S·D = 방향키
-addEventListener("keydown", e => { if (e.target?.tagName === "INPUT" || roomView?.isOpen || e.ctrlKey || e.metaKey) return; const code = WASD[e.code] || e.code; if (/^(KeyQ|KeyE|Arrow(Up|Down|Left|Right))$/.test(code)) { keys.add(code); if (code.startsWith("Arrow")) e.preventDefault(); } if (e.shiftKey) keys.add("Fast"); });
+addEventListener("keydown", e => { if (e.target?.tagName === "INPUT" || inRoom() || e.ctrlKey || e.metaKey) return; const code = WASD[e.code] || e.code; if (/^(KeyQ|KeyE|Arrow(Up|Down|Left|Right))$/.test(code)) { keys.add(code); if (code.startsWith("Arrow")) e.preventDefault(); } if (e.shiftKey) keys.add("Fast"); });
 addEventListener("keyup", e => { keys.delete(WASD[e.code] || e.code); if (!e.shiftKey) keys.delete("Fast"); });
 addEventListener("blur", () => keys.clear());
 /** 카메라가 땅(또는 물) 아래로 내려가지 않게: 낮은 각도·가까운 거리에서 언덕 뒤로 돌아가도 땅을 뚫지 않음 */
@@ -639,12 +670,13 @@ function frameBody() {
   const steps = simSteps(simSpeed, edition.speed);                                // ⏩ 배속(유료판 ×1·×2·×3) × 시간 배수(시험) — 프레임당 최대 12번, 한 번의 dt는 그대로(0.05초 이하)
   world.showNumbers = !!tools && tools.mode !== "view";                           // 건설 모드에서만 갈매미 말풍선에 자원·돈 숫자(나무+2 · 🪙+12)
   if (ready) for (let k = 0; k < steps; k++) world.update(dt);                    // 불러오는 동안은 멈춤(탭이 숨으면 프레임 자체가 멈춤 + dt 상한 0.05초)
-  stepGridLines(dt, gridShown({ mode: tools?.mode, on: hud?.gridOn, room: roomView.isOpen }));   // 건설 모드 격자선(▦, 땅 셰이더 세기만)
-  if (roomView.isOpen) {                                                          // 방 화면: 섬은 그리지 않음
+  stepGridLines(dt, gridShown({ mode: tools?.mode, on: hud?.gridOn, room: inRoom() }));   // 건설 모드 격자선(▦, 땅 셰이더 세기만)
+  peekLog.attach(world); if (peekView.isOpen && peekView.world !== world) peekView.close();                                                          // 들여다보기 사건 버퍼(안 볼 때도 카페·병원 사건만 쌓음 · 저장 안 함)
+  if (inRoom()) {                                                          // 방 화면: 섬은 그리지 않음
     daylight.world = world; storyFx.update(dt); daylight.update(dt, performance.now()); tickClock();  // 방 안에서도 바깥 시간이 흐름(방 조명·갈매미 잠자기가 따라감)
-    roomView.update(dt); quality.frame(dt, performance.now());
+    const rv = peekView.isOpen ? peekView : roomView; rv.update(dt); quality.frame(dt, performance.now());   // 🚪 카페·병원 들여다보기(peek.js)도 같은 길
     const ex = renderer.toneMappingExposure; renderer.toneMappingExposure = ROOM_EXPOSURE;   // 방 밝기는 방 조명이 정함(섬 노출과 따로)
-    renderer.render(roomView.scene, roomView.camera); renderer.toneMappingExposure = ex; requestAnimationFrame(frame); return;
+    if (rv.isOpen) renderer.render(rv.scene, rv.camera); renderer.toneMappingExposure = ex; requestAnimationFrame(frame); return;
   }
   // 바뀐 청크만 다시 만듦. 높이가 스르르 바뀌는 동안은 60 ms에 한 번만(매 프레임 다시 그리면 무거움)
   const now = performance.now(); if (!world.shaping.size || now - lastSync > 60) { chunks.sync(controls.target, 4, camera.position.distanceTo(controls.target)); lastSync = now; }   // + 거리별 상세도(프레임당 4 ms만큼만 나눠 만듦)
@@ -679,21 +711,22 @@ function frameBody() {
   sparkleView.update(dt, world, camera, innerHeight);
   boatViews.update(dt, camera, innerWidth, innerHeight);                         // ⛵ 손님·배·부두 배지
   pierDress.update(dt, { hideBoat: !!boatViews.incoming }); fireworks.update(dt, world, world.harbor?.() || world.center);   // ⭐ 부두 꾸밈 · 🎆 ★5 밤 불꽃
-  sparkleEdge.update(dt, ready && tools.mode === "view" && !roomView.isOpen, edgeBox);
+  sparkleEdge.update(dt, ready && tools.mode === "view" && !inRoom(), edgeBox);
   dreams.step(); poke.stepReal(performance.now()); dreamView.update(dt, world, dreams, camera, innerWidth, innerHeight);
   water.userData.tick(simT); water.userData.setRain(world.weather.kind === "rain" || world.weather.kind === "storm", dt); clouds.userData.tick(dt); clouds.position.set(controls.target.x, 0, controls.target.z);   // 구름은 보는 곳을 따라감
   if (waterDirty && now - lastWater > 300) { waterWin.dirty = true; waterDirty = false; lastWater = now; }   // 땅을 바꾸면 물가 자료(깊이·파도·쓸려 오는 물)도 다시
   waterWin.update(controls.target);                                              // 보는 곳이 32칸 넘게 옮겨지면 창을 옮김
   unitControl.update(dt);                           // 따라가기
   { const ms = performance.now(); fuss.step(ready ? dt * steps : 0, fussMs == null ? dt : Math.min(0.25, (ms - fussMs) / 1000)); fussMs = ms; }   // 🆘 깜짝 소동(마을 시간)·흔들기·어질어질(실제 초)·착지 — 들고 있는 위치가 정해진 뒤
-  hud.showTug(!roomView.isOpen && world.canTug(unitControl.follow), unitControl.follow?.fishT);   // 입질 동안만 당기기 버튼
+  hud.showTug(!inRoom() && world.canTug(unitControl.follow), unitControl.follow?.fishT);   // 입질 동안만 당기기 버튼
   minimap.update(dt); tools.tick();                  // 십자선 모드: 화면 가운데 칸
   const lim = SOFT - GRID_W; controls.target.x = THREE.MathUtils.clamp(controls.target.x, -lim, lim); controls.target.z = THREE.MathUtils.clamp(controls.target.z, -lim, lim);   // 섬 밖 바다로도 감(끝없는 세계). 아주 먼 곳(소프트 한계)만 막음
   controls.update(); viewCam.tick(now);   // 가까운 비스듬히: 90° 방향·거리별 각도 지킴(건설 모드도 같음)
   hud.setHeading(viewCam.orbit().yaw);    // 화면 돌리기 알약의 나침반(바뀔 때만 DOM을 고침)
   keepCameraAboveGround();
   buildingViews.updateBadges(camera, innerWidth, innerHeight); noPower.update(innerWidth, innerHeight); spendFx.update(innerWidth, innerHeight);
-  if (now - lastHud > 200) { const hb = showOverviewBtn({ len: camera.position.distanceTo(controls.target), following: !!unitControl.follow, portrait: portrait(), homeLen: viewHomeLen(viewCam.mode, portrait()), mode: tools.mode, inRoom: roomView.isOpen, away: Math.hypot(controls.target.x - HOME_TARGET.x, controls.target.z - HOME_TARGET.z) }); if (homeBtn.hidden === hb) homeBtn.hidden = !hb; }
+  if (now - lastHud > 200) { const hb = showOverviewBtn({ len: camera.position.distanceTo(controls.target), following: !!unitControl.follow, portrait: portrait(), homeLen: viewHomeLen(viewCam.mode, portrait()), mode: tools.mode, inRoom: inRoom(), away: Math.hypot(controls.target.x - HOME_TARGET.x, controls.target.z - HOME_TARGET.z) }); if (homeBtn.hidden === hb) homeBtn.hidden = !hb; }
+  if (now - lastHud > 200) stepPeekHint();
   if (now - lastHud > 200) { lastHud = now; hud.update({ count: chunks.meshes.size, rebuilt: chunks.rebuilt, fps: quality.fps, tris: chunks.triangles }); }   // 글자판은 1초에 5번만
   // 그림자 지도: 해·그림자 범위가 옮겨지면 바로, 그림자를 드리우는 것이 움직이면 설정 간격대로, 아무것도 안 움직이면 20프레임에 한 번만 다시 그림
   if (Math.abs(sun.position.x - sunAt.x) + Math.abs(sun.position.y - sunAt.y) + Math.abs(sun.position.z - sunAt.z) > 0.05) { sunAt.copy(sun.position); quality.kickShadow(); }
@@ -718,7 +751,7 @@ hud.onSpeed = v => { const r = v === "next" ? edition.cycleSpeed() : edition.set
 const TIME_MODES = [["real", "실제 시간"], ["noon", "낮 고정"], ["fast", "빠르게, 1분에 한 시간"]];
 hud.onTimeMode = to => { const j = TIME_MODES.findIndex(m => m[0] === to), i = j >= 0 ? j : (TIME_MODES.findIndex(m => m[0] === daylight.mode) + 1) % TIME_MODES.length; daylight.mode = TIME_MODES[i][0]; daylight.last = -1; return TIME_MODES[i][1]; };
 const STYLES = [["toon", "툰"], ["clay", "클레이"], ["basic", "기본"]];
-function applyStyle(s) { toon.setStyle(s); roomView.toon.setStyle(s); tintGround(); try { localStorage.setItem("galmaemiman-style", s); } catch { /* 무시 */ } return STYLES.find(x => x[0] === s)[1]; }
+function applyStyle(s) { toon.setStyle(s); roomView.toon.setStyle(s); peekView.toon.setStyle(s); tintGround(); try { localStorage.setItem("galmaemiman-style", s); } catch { /* 무시 */ } return STYLES.find(x => x[0] === s)[1]; }
 hud.onToon = to => applyStyle(STYLES.some(x => x[0] === to) ? to : STYLES[(STYLES.findIndex(x => x[0] === toon.style) + 1) % STYLES.length][0]);   // 그림체: 툰 → 클레이 → 기본
 { let s0 = null; try { s0 = localStorage.getItem("galmaemiman-style"); } catch { /* 무시 */ } if (s0 && s0 !== "toon" && STYLES.some(x => x[0] === s0)) document.getElementById("toonBtn").textContent = `그림체: ${applyStyle(s0)}`; }
 hud.savedLabel = () => lastSaved ? `마지막 저장 ${new Date(lastSaved).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}` : "아직 저장 안 함";
@@ -735,7 +768,7 @@ hud.setQuality(quality.mode);
 requestAnimationFrame(frame);
 
 // 자동 시험용 손잡이
-window.__island = { storyFx, sfx, juice, edition, footprints, roomView, festaView, daylight, toon, quality, weatherViews, seasonLook, skyShow,
+window.__island = { peekView, peekLog, openPeek, camera, controls, storyFx, sfx, juice, edition, footprints, roomView, festaView, daylight, toon, quality, weatherViews, seasonLook, skyShow,
   sky: kind => kind === "firstSnow" ? world.firstSnow(true) : world.startSky(kind, true),   // 드문 하늘을 바로 띄워 보기: "rainbow" | "meteor" | "firstSnow"
   setSeason: s => { seasonPick = s; world.setSeason(seasonNow()); }, get world() { return world; }, get chunks() { return chunks; }, get view() { return view; }, get stream() { return stream; }, get waterWin() { return waterWin; }, get tools() { return tools; }, get unitControl() { return unitControl; }, get sparkleView() { return sparkleView; }, get dreams() { return dreams; }, get dreamView() { return dreamView; }, get poke() { return poke; }, get fuss() { return fuss; }, get lifeViews() { return lifeViews; }, get moduleViews() { return moduleViews; }, get decor() { return decor; }, get unitViews() { return unitViews; }, get buildingViews() { return buildingViews; }, get boatViews() { return boatViews; }, get pierDress() { return pierDress; }, get fireworks() { return fireworks; }, get hud() { return hud; }, get rewards() { return rewards; }, reward: (ev, arg) => { const r = rewardOf(ev, arg, world); if (r) rewards.push(r); return r; }, get cloud() { return cloud; }, camera, controls, renderer, scene, viewCam, twoFinger, thumbs: buildingThumbs,
   run(seconds) { for (let i = 0, n = Math.round(seconds * 30); i < n; i++) world.update(1 / 30); } };
