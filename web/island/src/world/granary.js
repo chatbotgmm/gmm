@@ -55,7 +55,12 @@ export const stabFromSave = v => (v === 0 || v === 1 || v === 2 ? v : STAB_DEFAU
 export const STAB_MIN = 4;
 /** 저장고 음식이 칸의 이 몫보다 적으면 값이 비싸도 사 모음(겨울 몫이 먼저) */
 export const STAB_FLOOR = 0.5;
-/** 세기 → { buy: 이 값 이하일 때만 사 모음, cap: 이 값보다 비싸지면 이 값에 풂 }. 끄기 = 예전처럼 늘 사 모으고 풀지 않음 */
+/** 세기 → { buy: 이 값 이하일 때만 사 모음, sell: 이 값보다 비싸지면 풂 }. 보통·강하게 모두 평소 값 n이 기준(풀 때 값만 다름: stabPrice).
+ *  끄기 = 예전처럼 늘 사 모으고 풀지 않음.
+ *  (검토: 예전 띠 보통 { buy n, cap n+1 }은 음식 값 지수가 2~5라 겨울(n 4 → cap 5)엔 풀 수가 없었고, 30일 × 6씨앗에서 푸는 때가 0~0.7%뿐.
+ *   강하게 { buy n+1, cap n }은 n+1일 때 사 모으며 동시에 풀어 남는 음식을 빙빙 돌림) */
 export function stabBand(mode, n) {
-  return mode === 2 ? { buy: n + 1, cap: n } : mode === 1 ? { buy: n, cap: n + 1 } : { buy: Infinity, cap: Infinity };
+  return mode === 1 || mode === 2 ? { buy: n, sell: n } : { buy: Infinity, sell: Infinity };
 }
+/** 풀 때 값(지수): 보통 = 지금 값보다 한 칸 싸게(평소 값 n 밑으로는 안 내림) · 강하게 = 평소 값 n */
+export const stabPrice = (mode, n, idx0) => mode === 2 ? n : Math.max(n, idx0 - 1);

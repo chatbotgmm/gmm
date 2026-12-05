@@ -1518,10 +1518,12 @@ export class World {
   stabBuyOk() { const b = this.stabBand(); return !Number.isFinite(b.buy) || (this.granary || 0) < this.granaryCap() * GR.STAB_FLOOR || (this.foodIdx0 ?? E.FOOD_PRICE) <= b.buy; }
   /** 지금 계절의 물가 안정 띠 { n 평소 값, buy 사 모으는 값, cap 푸는 값 } (지수, 물가 P를 곱하기 전) */
   stabBand() { const n = E.FOOD_PRICE + (this.fx.foodPrice || 0); return { n, ...GR.stabBand(this.granaryStab, n) }; }
+  /** 저장고가 풀 때 값(지수, 물가 P 곱하기 전): 보통은 지금 값보다 한 칸 싸게, 강하게는 평소 값 */
+  stabPrice() { return GR.stabPrice(this.granaryStab, this.stabBand().n, this.foodIdx0 ?? E.FOOD_PRICE); }
   /** 물가 안정 세기 바꾸기(저장고 카드): 0 끄기 · 1 보통 · 2 강하게. 바뀌었으면 true(음식 값을 바로 다시 셈) */
   setGranaryStab(v) { if (![0, 1, 2].includes(v) || v === this.granaryStab) return false; this.granaryStab = v; this.updatePrices(); this.emit("granaryStab", { v }); return true; }
-  /** 저장고가 지금 음식을 풀고 있나(값이 푸는 값보다 비싸고 음식이 STAB_MIN개 이상) */
-  stabSelling() { return !!this.granaryB() && (this.granary || 0) >= GR.STAB_MIN && (this.foodIdx0 ?? 0) > this.stabBand().cap; }
+  /** 저장고가 지금 음식을 풀고 있나(값이 평소 값보다 비싸고 음식이 STAB_MIN개 이상) */
+  stabSelling() { return !!this.granaryB() && (this.granary || 0) >= GR.STAB_MIN && (this.foodIdx0 ?? 0) > this.stabBand().sell; }
   /** 농부·어부: 먹을 것 FOOD_KEEP+2개를 남기고 나머지를 저장고에 팖(1개 🪙GRANARY_BUY, 중앙은행이 켜진 섬은 금고에서·꺼진 예전 규칙은 새로 찍음) */
   stockFood(u) {
     let n = Math.min(E.meals(u) - (E.FOOD_KEEP + 2), this.granaryCap() - this.granary); if (!this.stabBuyOk()) n = 0;   // 물가 안정: 값이 비싼 때는 사 모으지 않음(저장고가 반도 안 찼으면 그래도 모음)
@@ -1548,7 +1550,7 @@ export class World {
     const spare = this.units.filter(E.isProducer).reduce((s, u) => s + Math.max(0, E.meals(u) - E.FOOD_KEEP), 0);
     const hungry = this.units.filter(u => (u.full ?? 80) < J.HUNGRY + 10).length / Math.max(1, this.units.length);
     this.prices.food = this.foodIdx0 = E.foodPriceFor(spare, hungry, this.fx.foodPrice);
-    if (this.stabSelling()) this.prices.food = this.stabBand().cap;               // 🏚 물가 안정: 저장고가 모은 음식을 푸는 값 위로는 안 오름(사 먹는 갈매미가 저장고로 감)
+    if (this.stabSelling()) this.prices.food = this.stabPrice();                // 🏚 물가 안정: 저장고가 모은 음식을 푸는 값 위로는 안 오름(사 먹는 갈매미가 저장고로 감)
     if (this.monOn()) this.prices.food = MON.scaleP(this.prices.food, this.bank.mon.P);   // 음식 값 × 물가
   }
 

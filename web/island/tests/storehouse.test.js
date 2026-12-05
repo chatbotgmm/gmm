@@ -41,7 +41,7 @@ test("겨울 대비: 가을 14일 안쪽이면 새 날마다 소식 한 줄, 저
   w.setDay("2026-11-20"); assert.equal(got.length, 1, "같은 날은 한 번만");
   w.instantBuild = true; put(w, "storehouse"); w.granary = 30; w.setDay("2026-11-28");
   assert.equal(got[1].days, 3); assert.equal(got[1].has, true); assert.equal(got[1].hold, GR.winterDaysOf(w));
-  assert.match(newsFor("winterSoon", got[1], w).text, new RegExp(`저장고 음식 30개로 ${got[1].hold}일 버틸 수 있어요`));
+  assert.match(newsFor("winterSoon", got[1], w).text, new RegExp(`저장고 음식 30개로 마을 시간 ${got[1].hold}일을 버틸 수 있어요`));
   w.setSeason("winter"); w.setDay("2026-12-02"); assert.equal(got.length, 2, "겨울이 되면 안 띄움");
   assert.equal(ALERTS.winterSoon.daily, true, "알림 줄은 마을 하루 한 줄");
 });
@@ -49,7 +49,7 @@ test("겨울 대비: 가을 14일 안쪽이면 새 날마다 소식 한 줄, 저
 test("겨울 대비 카드: 겨울까지 N일, 버틸 수 있는 날 M일 · 여러 채면 음식 칸이 채 수만큼", () => {
   const w = town(); w.instantBuild = true; const a = put(w, "storehouse"); w.granary = 40; w.setSeason("autumn");
   const c = V.storeCardOf(a, w, undefined, new Date(2026, 10, 26, 12));
-  assert.match(c.parts[2], new RegExp(`겨울까지 <b>5일</b>, 버틸 수 있는 날 <b>${GR.winterDaysOf(w)}일</b>`));
+  assert.match(c.parts[2], new RegExp(`겨울까지 <b>5일</b>, 버틸 수 있는 날 마을 시간 <b>${GR.winterDaysOf(w)}일</b>`));
   assert.match(c.parts[0], /40 \/ 80/);
   put(w, "storehouse", -8, 9); assert.equal(w.granaryCap(), 160); assert.match(V.storeCardOf(a, w).parts[0], /40 \/ 160/);
   w.setSeason("winter"); assert.match(V.storeCardOf(a, w, undefined, new Date(2026, 11, 5)).parts[2], /지금 겨울, 버틸 수 있는 날/);
@@ -102,9 +102,11 @@ test("공용 창고: 예약은 창고마다 따로, 마을 재료가 줄면 저�
 });
 
 // ---- ⚖️ 물가 안정
-test("물가 안정 띠: 보통은 평소 값 이하에서 사 모으고 한 칸 위에서 풂, 강하게는 한 칸 위까지 사 모으고 평소 값에서 풂, 끄기는 예전처럼", () => {
-  assert.deepEqual(GR.stabBand(1, 3), { buy: 3, cap: 4 }); assert.deepEqual(GR.stabBand(2, 3), { buy: 4, cap: 3 });
-  assert.deepEqual(GR.stabBand(0, 3), { buy: Infinity, cap: Infinity });
+test("물가 안정 띠: 평소 값 이하면 사 모으고 넘으면 풂. 보통은 한 칸 싸게, 강하게는 평소 값에, 끄기는 예전처럼", () => {
+  assert.deepEqual(GR.stabBand(1, 3), { buy: 3, sell: 3 }); assert.deepEqual(GR.stabBand(2, 3), { buy: 3, sell: 3 });
+  assert.deepEqual(GR.stabBand(0, 3), { buy: Infinity, sell: Infinity });
+  assert.equal(GR.stabPrice(1, 3, 5), 4); assert.equal(GR.stabPrice(1, 3, 4), 3); assert.equal(GR.stabPrice(2, 3, 5), 3);
+  assert.equal(GR.stabPrice(1, 4, 5), 4, "겨울(평소 값 4)에도 가장 비싼 5보다 싸게 풂: 예전 띠는 겨울에 풀 수 없었음");
   assert.equal(GR.stabFromSave(undefined), 1, "예전 저장 → 보통"); assert.equal(GR.stabFromSave(2), 2); assert.equal(GR.stabFromSave(7), 1);
 });
 
@@ -113,11 +115,13 @@ test("물가 안정: 값이 오르면 저장고가 정한 값에 풀고(음식 4
   const hungry = () => { for (const u of w.units) u.full = 10; };            // 배고픈 갈매미가 많음 → 값 +1
   for (const u of w.units) { u.inv = E.newBag(); u.full = 10; }
   w.granary = 50; w.updatePrices(); const idx = w.foodIdx0; assert.ok(idx >= 4, `값이 오름 ${idx}`);
-  assert.equal(w.foodPrice(), Math.min(idx, 4), "보통: 4에서 멈춤"); assert.equal(w.stabSelling(), idx > 4);
+  assert.equal(w.stabSelling(), true, "평소 값 3보다 비쌈: 풂"); assert.equal(w.foodPrice(), idx - 1, "보통: 한 칸 싸게");
   assert.equal(w.stabBuyOk(), false, "평소 값 3보다 비쌈: 사 모으지 않음");
   const f = w.units[0]; f.job = "farmer"; f.inv.food = 12; assert.equal(w.stockFood(f), 0, "비싼 때는 맡기지 않음");
   w.granary = 39; assert.equal(w.stabBuyOk(), true, "저장고가 반(40)도 안 차면 비싸도 겨울 몫부터 모음"); assert.ok(w.stockFood(f) > 0); f.inv.food = 12; w.granary = 50;
   assert.ok(w.setGranaryStab(2)); hungry(); w.updatePrices(); assert.equal(w.foodPrice(), 3, "강하게: 평소 값 3에서 멈춤");
+  w.setSeason("winter"); hungry(); w.granary = 50; w.setGranaryStab(1); w.updatePrices(); assert.equal(w.foodIdx0, 5, "겨울 + 배고픔 = 가장 비싼 5");
+  assert.equal(w.stabSelling(), true, "겨울에도 풂"); assert.equal(w.foodPrice(), 4); w.setGranaryStab(2); w.setSeason("autumn"); hungry();
   w.granary = 3; w.updatePrices(); assert.equal(w.foodPrice(), w.foodIdx0, "음식이 4개보다 적으면 안 풂(겨울 몫)");
   assert.ok(w.setGranaryStab(0)); w.granary = 20; hungry(); w.updatePrices(); assert.equal(w.foodPrice(), w.foodIdx0, "끄기: 안 풂");
   assert.equal(w.stabBuyOk(), true, "끄기: 늘 사 모음"); assert.ok(w.stockFood(f) > 0);
