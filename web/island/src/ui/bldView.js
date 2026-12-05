@@ -190,7 +190,7 @@ export function forecastOf(w) {
 }
 export function roleCardOf(b, w) {
   const def = BUILDINGS[b.defId], r = def.role || {}, parts = [`<p class="bc-line">${bdEsc(r.line || "")}</p>`];
-  if (def.visit) { const n = visitorsIn(b, w); parts.push(`<p class="bc-note">${n ? `지금 <b>${n}마리</b>가 안에 있어요` : "아직 들른 갈매미가 없어요"}</p>`); }
+  if (def.visit) { const n = visitorsIn(b, w); parts.push(`<p class="bc-note">${n ? `지금 <b>${n}마리</b>가 안에 있어요` : "아직 들른 갈매미가 없어요"}</p>`, PEEK_HINT); }   // 🚪 들르는 곳은 문을 눌러 들여다볼 수 있음(render/peek.js 3단계)
   if (def.inn) {
     const gs = (w.guests || []).filter(g => g.bed === b.id);
     parts.push(`<p class="bc-note">🛏️ 손님 침대 <b>${gs.length}/${def.inn}</b></p>` + (gs.length ? `<p class="bc-note">묵는 손님 ${gs.map(g => bdEsc(g.name)).join(", ")}</p>` : ""));
@@ -299,7 +299,7 @@ export function marketCardOf(b, w, more = bdMore) {
     lineHtml: `🏠 팔리는 집 <b>${sale.length}채</b>, ${m ? `상인 돈 🪙<b>${fmtNum(m.coins || 0)}</b>` : "상인 없음"}` });
   const rows = m ? `<table class="tbl bc-tbl">${RAW.map(k => `<tr><td>${ITEM_ICON[k]} ${ITEM_NAME[k]}</td><td>🪙${w.prices[k]}, 창고 ${(m.raw[k] || 0) + (m.goods[k] || 0)}개</td></tr>`).join("")}</table>` +
     `<p class="bc-note">상인 창고에 많이 쌓이면 싸지고, 모자라면 비싸져요</p>` : `<p class="bc-note">아직 상인 갈매미가 없어요. 📞 전화에서 🥚 새 갈매미를 불러요</p>`;
-  return { title: "🛒 시장", sub: "음식과 집을 사요", parts: [head, bdRole("갈매미가 안으로 들어와 창구에 줄을 서요. 상인이 창구에 있으면 한 명씩 받아 줘요. 나무와 돌과 철을 팔고 집도 여기서 사요"),
+  return { title: "🛒 시장", sub: "재료를 팔고 집을 사요", parts: [head, bdRole("갈매미가 안으로 들어와 창구에 줄을 서요. 상인이 창구에 있으면 한 명씩 받아 줘요. 나무와 돌과 철을 팔고 집도 여기서 사요"),
     bdGo("market", "🛒 갈매마켓 열기"), PEEK_HINT, more("market.card", "상인이 사는 값", rows, { note: m ? RAW.map(k => `${ITEM_ICON[k]}${w.prices[k]}`).join(" ") : "" })] };
 }
 
@@ -321,7 +321,7 @@ export function aquariumCardOf(b, w, more = bdMore) {
   const nextH = next ? (() => { const it = ITEMS.find(i => i.id === next.item); return `<p class="bc-note">🎁 ${bdEsc(next.label)} 기증하면 ${bdEsc(josa(it ? it.name : next.item, "을", "를"))} 받아요</p>`; })() : `<p class="bc-note">🎁 기증 선물을 모두 받았어요</p>`;
   const list = DONATE_KINDS.map(f => `<li>${w.donated?.[f.id] ? "✅" : "⬜"} ${bdEsc(f.name)}</li>`).join("");
   return { title: "🐠 수족관", sub: "희귀한 물고기 전시", parts: [head, bdRole("희귀한 물고기를 처음 낚으면 한 마리를 기증받아 보여 줘요. 누구나 들어와 구경하며 재미를 채워요"),
-    nextH + bdGo("dex", "📖 도감 열기"), more("aqua.list", "기증한 물고기", `<ul class="bc-list">${list}</ul>`, { note: `${n}종` })] };
+    nextH + bdGo("dex", "📖 도감 열기"), PEEK_HINT, more("aqua.list", "기증한 물고기", `<ul class="bc-list">${list}</ul>`, { note: `${n}종` })] };
 }
 
 /** 다리 · 선착장 · 계단: 이름 + 한 줄(옮기기·철거는 건설 모드 그대로) */

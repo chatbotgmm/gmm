@@ -34,7 +34,12 @@ export const PEEK_EVENTS = {
   bankerIn: ({ u }) => ({ u, say: "🏦 창구 열게요" }),
   processStart: ({ u, n }) => ({ u, say: `🔨 ${n}개 다듬을게요` }),
   processed: ({ u, n }) => ({ u, say: `📦 가공품 ${n}개 다 됐어요` }),
+  // 🥐📚♨️🎵🖼️🐠 들르는 곳·수족관(3단계): 들어옴(enterBuilding의 visitIn) · 빵 한 조각(World.buyBread의 bread)
+  visitIn: ({ u, b, act, bread }) => bread ? null : { u, say: act === "warm" ? "🥶 몸 녹이러 왔어요" : act === "sick" ? "🤧 따뜻한 데서 쉴래요" : VISIT_SAY[b?.defId] || "😊 들렀어요" },
+  bread: ({ u, price }) => ({ u, say: `🥐 빵 한 조각 🪙${price}` }),
 };
+/** 들르는 곳에 들어올 때 말(그 건물에서 실제로 하는 일: catalog visit) */
+export const VISIT_SAY = { bakery: "🥐 빵 사러 왔어요", library: "📚 책 읽으러 왔어요", bathhouse: "♨️ 몸 담그러 왔어요", stage: "🎵 노래하러 왔어요", museum: "🖼️ 구경하러 왔어요", aquarium: "🐠 물고기 보러 왔어요" };
 /** 손님이 창구에서 한 거래(들여다보기에서 창구 앞에 서서 보여 줌) */
 export const DEAL_DONE = new Set(["market", "stashSale", "bank", "fetch", "bankSave"]);
 /** 사건 한 줄(머리 판 「방금」): 갈매미 이름이 앞 */
@@ -62,6 +67,8 @@ export function peekLine(e) {
     case "bankerIn": return `${josa(n, "이", "가")} 창구에 섰어요`;
     case "processStart": return `${josa(n, "이", "가")} 재료를 다듬기 시작했어요`;
     case "processed": return `${josa(n, "이", "가")} 가공품을 만들었어요`;
+    case "visitIn": return `${josa(n, "이", "가")} 들어왔어요`;
+    case "bread": return `${josa(n, "이", "가")} 빵을 한 조각 샀어요`;
     default: return "";
   }
 }

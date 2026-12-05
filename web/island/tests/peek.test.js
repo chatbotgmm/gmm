@@ -4,9 +4,12 @@ import assert from "node:assert/strict";
 import { World } from "../src/world/World.js";
 import { seededRandom } from "../src/util.js";
 import { BUILDINGS, FURNITURE } from "../src/data/catalog.js";
-import { INTERIORS, PEEKABLE, interiorOf, canPeek, walkMap, pathOn, entrySpot, sizeMatches } from "../src/world/interiors.js";
+import { INTERIORS, PEEKABLE, interiorOf, canPeek, walkMap, pathOn, entrySpot, sizeMatches, exhibitsOf } from "../src/world/interiors.js";
+import { enterBuilding } from "../src/units/unitBrain.js";
+import { DONATE_KINDS } from "../src/world/aquarium.js";
+import { BREAD_PRICE } from "../src/world/World.js";
 import { PeekLog, PEEK_EVENTS, PEEK_KEEP, peekLine } from "../src/world/peekLog.js";
-import { PeekLife, peekRole, PL } from "../src/render/peekLife.js";
+import { PeekLife, peekRole, PL, ateOf } from "../src/render/peekLife.js";
 
 const placeNear = (w, defId, x0, z0, hits = 1e9) => { for (let r = 3; r < 40; r++) for (let k = 0; k < 64; k++) { const a = k / 64 * 6.28, x = Math.floor(x0 + Math.cos(a) * r), z = Math.floor(z0 + Math.sin(a) * r); const q = w.placeBuilding(defId, x, z, 0, null, hits); if (q.ok) return q.building; } return null; };
 function town(seed = 5) {
@@ -15,13 +18,13 @@ function town(seed = 5) {
 }
 
 test("안 모양 표: 카페·일반병원·종합병원·시장·은행 · 크기는 catalog와 같음 · 가구 id가 있고 방 안 · 모든 자리에 문에서 걸어갈 수 있음", () => {
-  assert.deepEqual([...PEEKABLE].sort(), ["bank", "cafe", "clinic", "hospital", "market"]);
+  assert.deepEqual([...PEEKABLE].sort(), ["aquarium", "bakery", "bank", "bathhouse", "cafe", "clinic", "hospital", "library", "market", "museum", "stage"]);
   assert.equal(interiorOf("house"), null); assert.equal(interiorOf("bank").w, 8); assert.equal(interiorOf("market").w, 6);
   for (const [id, L] of Object.entries(INTERIORS)) {
     assert.ok(sizeMatches(id), `${id} 크기`); assert.ok(BUILDINGS[id]);
     for (const o of L.furniture) { const f = FURNITURE[o.id]; assert.ok(f, o.id); const s = o.rot % 2 ? { w: f.footprint.d, d: f.footprint.w } : f.footprint; assert.ok(o.x >= 0 && o.z >= 0 && o.x + s.w <= L.w && o.z + s.d <= L.d, `${id} ${o.id} 방 안`); }
     const m = walkMap(L), e = entrySpot(L), sp = L.spots;
-    const all = [...(sp.staff || []), ...(sp.queue || []), ...(sp.seats || []), ...(sp.stand || []), ...(sp.bedside || []), sp.serve, sp.cabinet, sp.desk, sp.work].filter(Boolean);
+    const all = [...(sp.staff || []), ...(sp.queue || []), ...(sp.seats || []), ...(sp.stand || []), ...(sp.bedside || []), ...(sp.tub || []), ...(sp.sing || []), ...(sp.shelf || []), ...(L.view || []), sp.serve, sp.cabinet, sp.desk, sp.work].filter(Boolean);
     for (const p of all) assert.ok(pathOn(m, e[0], e[1], p[0], p[1]), `${id} 자리 ${p.slice(0, 2)}에 갈 수 있음`);
     for (const [bx, bz] of sp.beds || []) assert.ok(L.furniture.some(o => o.id === "bed" && o.x === bx && o.z === bz), `${id} 침대 칸`);
   }
@@ -108,4 +111,67 @@ test("약: 바삐 걷는 의사는 환자가 침대에 누운 뒤에 「이 약 
   const D = life.get("d"), P = life.get("p"); let saidAt = null;
   for (let k = 0; k < 400 && saidAt == null; k++) { life.step(0.05); if (D.say === "💊 이 약 먹어요" && D.sayT > 0) saidAt = { busy: life.busy("p"), pose: P.pose }; }
   assert.ok(saidAt, "말함"); assert.equal(saidAt.busy, false, "환자가 자리에 닿은 뒤"); assert.equal(saidAt.pose, "bed");
+});
+
+// ---- 3단계: 들르는 곳(베이커리·도서관·목욕탕·야외공연장·박물관) + 수족관
+test("3단계 알림: 빵 한 조각은 bread 사건(값·금고는 예전과 같음) · 들르는 곳에 들어오면 visitIn · 빵을 못 사면 bread 없음", () => {
+  const { w, u } = town(); const bk = placeNear(w, "bakery", u.x, u.z), lib = placeNear(w, "library", u.x + 6, u.z + 6), log = new PeekLog(); log.attach(w);
+  assert.ok(canPeek(w, bk) && canPeek(w, lib));
+  const j0 = JSON.stringify(bk.interior ?? null);
+  u.coins = 5; u.full = 50; const v0 = w.bank.vault; enterBuilding(u, bk, () => 0.5, w);
+  assert.equal(u.coins, 5 - BREAD_PRICE); assert.equal(w.bank.vault, v0 + BREAD_PRICE, "빵 값은 금고로(예전과 같음)");
+  const ev = log.of(bk.id).map(e => e.ev); assert.deepEqual(ev, ["bread"], "빵을 산 갈매미는 bread 하나(visitIn 말풍선과 겹치지 않게)");
+  assert.equal(log.of(bk.id)[0].say, `🥐 빵 한 조각 🪙${BREAD_PRICE}`);
+  const o = w.addUnitByName("꽃"); o.coins = 0; o.full = 50; enterBuilding(o, bk, () => 0.5, w);
+  assert.deepEqual(log.of(bk.id).map(e => e.ev), ["bread", "visitIn"], "돈이 없으면 빵 없이 들어옴만");
+  enterBuilding(w.addUnitByName("목수"), lib, () => 0.5, w); assert.equal(log.of(lib.id).at(-1).say, "📚 책 읽으러 왔어요");
+  assert.equal(peekLine({ ev: "bread", name: "꽃" }), "꽃이 빵을 한 조각 샀어요");
+  assert.equal(JSON.stringify(bk.interior ?? null), j0, "b.interior 그대로(F.room 안 씀)");
+});
+test("3단계 빵 먹는 중: 이번에 들어와 실제로 산 갈매미만(나갔다가 빵 없이 다시 들어오면 빵 구경)", () => {
+  const { w, u } = town(); const bk = placeNear(w, "bakery", u.x, u.z), log = new PeekLog(); log.attach(w);
+  u.coins = 5; u.full = 50; enterBuilding(u, bk, () => 0.5, w);
+  const o = w.addUnitByName("꽃"); o.coins = 0; o.full = 50; enterBuilding(o, bk, () => 0.5, w);
+  assert.deepEqual([...ateOf(log.of(bk.id))], [u.unitId], "산 갈매미만");
+  u.full = 99; enterBuilding(u, bk, () => 0.5, w);                                  // 배가 불러 이번엔 안 삼(진짜 buyBread가 false)
+  assert.equal(log.of(bk.id).at(-1).ev, "visitIn"); assert.equal(ateOf(log.of(bk.id)).size, 0, "다시 들어와 못 샀으면 빵 먹는 중이 아님");
+  assert.equal(peekRole(u, { kind: "bakery", ate: ateOf(log.of(bk.id)) }).label, "빵 구경하는 중");
+});
+
+test("3단계 자리: 목욕탕 체온(진짜 bodyT) · 공연장은 둘 이상일 때만 노래 · 박물관·수족관은 기증한 물고기만", () => {
+  assert.deepEqual(peekRole({ bodyT: 38.5, insideAct: "warm" }, { kind: "bath" }), { role: "tub", icon: "🥶", label: "탕에서 몸 녹이는 중" });
+  assert.equal(peekRole({ bodyT: 39.8 }, { kind: "bath" }).icon, "♨️");
+  assert.equal(peekRole({ bodyT: 40 }, { kind: "bath" }).label, "탕에서 기운 차리는 중");
+  assert.equal(peekRole({}, { kind: "stage", n: 1 }).role, "seat", "혼자면 노래 안 함");
+  assert.equal(peekRole({}, { kind: "stage", n: 2 }).role, "sing");
+  assert.equal(peekRole({ sick: { kind: "cold" } }, { kind: "stage", n: 3 }).role, "seat", "아픈 갈매미는 노래 안 함");
+  assert.equal(peekRole({ insideAct: "warm", bodyT: 38.5 }, { kind: "aquarium", exhibits: [] }).icon, "🥶", "수족관에서 몸 녹이는 갈매미는 그대로");
+  assert.equal(peekRole({ unitId: "a" }, { kind: "bakery", ate: new Set(["a"]) }).icon, "🥐"); assert.equal(peekRole({ unitId: "b" }, { kind: "bakery", ate: new Set(["a"]) }).icon, "😊");
+  assert.deepEqual(exhibitsOf("museum", {}, DONATE_KINDS), [], "기증이 없으면 전시도 없음");
+  const don = { tuna: true, crab: true, anchovy: true }, ex = exhibitsOf("museum", don, DONATE_KINDS);
+  assert.deepEqual(ex.map(e => e.fish.id), ["tuna", "crab"], "기증한 희귀 물고기만(흔한 물고기는 기증 안 됨)");
+  assert.equal(peekRole({}, { kind: "museum", exhibits: [] }).role, "seat"); assert.equal(peekRole({}, { kind: "museum", exhibits: ex }).role, "view");
+  const L = interiorOf("museum"), life = new PeekLife(L, "museum"), us = [{ unitId: "a", name: "꽃" }, { unitId: "b", name: "기본" }];
+  life.sync(us, { kind: "museum", n: 2, exhibits: ex }, []);
+  assert.deepEqual([...life.g.values()].map(G => G.label).sort(), ["꽃게 구경 중", "참치 구경 중"], "서로 다른 진열대 앞");
+  assert.deepEqual(life.get("a").home, ex[0].spot);
+});
+
+test("3단계 공연장: 두 번째가 들어오면 무대로 올라가 노래(말풍선 한 번) · 나가는 갈매미는 👋", () => {
+  const L = interiorOf("stage"), life = new PeekLife(L, "stage"), a = { unitId: "a", name: "꽃" }, b = { unitId: "b", name: "기본" };
+  life.sync([a], { kind: "stage", n: 1 }, []); assert.equal(life.get("a").role, "seat");
+  life.sync([a, b], { kind: "stage", n: 2 }, []); const A = life.get("a"); assert.equal(A.role, "sing"); assert.equal(A.say, "🎵 같이 노래해요");
+  assert.deepEqual(A.home, L.spots.sing[0]);
+  for (let k = 0; k < 200; k++) life.step(0.05);
+  assert.ok(Math.hypot(A.x - A.home[0], A.z - A.home[1]) < 0.05, "무대 자리에 닿음");
+  let hop = false; for (let k = 0; k < 80; k++) { life.step(0.05); if (A.anim === "Jump") hop = true; } assert.ok(hop, "노래하며 폴짝");
+  life.sync([a], { kind: "stage", n: 1 }, []); assert.equal(A.role, "seat", "혼자 남으면 객석으로");
+  const B = life.get("b"); assert.ok(B.leaving); assert.equal(life.iconOf(B), "👋");
+});
+
+test("3단계 저장: 들여다보기 전후 저장 JSON 같음(목욕탕·수족관·박물관)", () => {
+  const { w, u } = town(); const bh = placeNear(w, "bathhouse", u.x, u.z), aq = placeNear(w, "aquarium", u.x - 7, u.z), ms = placeNear(w, "museum", u.x + 7, u.z - 7);
+  w.donated.tuna = true; const j0 = JSON.stringify(w.serialize()), log = new PeekLog(); log.attach(w);
+  for (const [b, k] of [[bh, "bath"], [aq, "aquarium"], [ms, "museum"]]) { assert.ok(canPeek(w, b)); const life = new PeekLife(interiorOf(b.defId), k); life.sync(w.units.filter(o => o.insideBuildingId === b.id), { kind: k, n: 0, exhibits: exhibitsOf(b.defId, w.donated, DONATE_KINDS) }, log.of(b.id)); life.step(0.1); }
+  assert.equal(JSON.stringify(w.serialize()), j0);
 });
