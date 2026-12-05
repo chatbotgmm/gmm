@@ -118,6 +118,7 @@ export function placeTownBank(w, R = 16) {
 
 /** 이야기(story.js)가 듣는 월드 알림: 반짝이 줍기 · 하트 단계 · 쓰다듬기 · 기증 · 축제 끝 · 첫눈 · 무지개·유성우 */
 /** ★1부터 주민 대신 손님이 바라는 건물 소원(첫 시장·밭은 주민에게 남김: 처음 15분의 「소원 → 축하금」 고리) */
+export const BREAD_PRICE = 1, BREAD_FULL = 8;   // 베이커리 빵 한 조각(🪙 → 금고) · 배부름(끼니 한 번의 일부)
 export const GUEST_TAKES = new Set(["dock", "stairs", "storehouse", "cafe", "lamp", "bench", "power"]);
 const STORY_EVENTS = new Set(["sparkle", "bondStage", "pet", "donate", "festivalEnd", "firstSnow", "sky"]);
 export const SPEED_BOOST = 1.6;        // 섬은 마을보다 넓어서 걷기·달리기를 이만큼 빠르게(애니메이션도 같은 배율로 빨라짐)
@@ -331,7 +332,7 @@ export class World {
   /** 불빛 곁인가: 등불이 있는 다 지은 건물(lit) 안이거나, 그 문·가로등에서 NEAR_LIGHT칸 안 */
   nearLight(u) {
     if (u.insideBuildingId) return !!BUILDINGS[this.buildings.get(u.insideBuildingId)?.defId]?.lit;
-    for (const b of this.buildings.values()) { const d = BUILDINGS[b.defId]; if (!(d.lit || b.defId === "streetlamp") || !this.isDone(b)) continue;
+    for (const b of this.buildings.values()) { const d = BUILDINGS[b.defId]; if (!(d.lit || d.lamp || b.defId === "streetlamp") || !this.isDone(b)) continue;
       if (Math.hypot((b.door?.x ?? b.x) + 0.5 - u.x, (b.door?.z ?? b.z) + 0.5 - u.z) <= NEAR_LIGHT) return true; }
     return false;
   }
@@ -1021,6 +1022,11 @@ export class World {
   // ---- 옷(clothes.js): 잡화점에서 자기 돈으로 사거나(금고로) 도장 가게 선물 "손뜨개 목도리"로 받음
   /** 입은 옷의 보온(°C, 체감에 더함) */
   warmthOf(u) { return CLO.warmthOf(u); }
+  /** 베이커리 빵 한 조각: 🪙BREAD_PRICE가 있으면 → 금고(가게 몫), 배부름 +BREAD_FULL. 끼니는 아니라 조금만(장보기·농부 수입을 건너뛰지 않게). 먹었으면 true */
+  buyBread(u) {
+    if (!u || (u.coins || 0) < BREAD_PRICE || (u.full ?? 80) >= 95) return false;
+    u.coins -= BREAD_PRICE; this.deposit(BREAD_PRICE, "returned", "shop"); u.full = Math.min(100, (u.full ?? 80) + BREAD_FULL); emote(u, "🥐 냠", 2); return true;
+  }
   /** 지금 기온에 맞게 갈아입힘(난수 안 씀). 바꿨으면 dress 알림, 새로 입은 옷이 있으면 말풍선. 바꿨으면 true */
   dressUnit(u) {
     if (!u.clothes?.length && !u.wear) return false;
@@ -1239,9 +1245,15 @@ export class World {
 
   // ---- 실내 꾸미기: 잡화점(별 2개 마을)에서 집주인이 자기 돈으로 가구를 사서 자기 집에 놓음(낸 돈은 은행으로 = 회수)
   shopB() { for (const b of this.buildings.values()) if (b.defId === "shop" && this.isDone(b)) return b; return null; }
+  /** 가구를 파는 곳(다 지은 잡화점·가구가게 가운데 집에서 가까운 것). 가구가게는 잡화점과 같이 팖: 잡화점만 있는 예전 섬은 그대로, 옷은 잡화점에서만 */
+  furnShopB(u = null) {
+    const home = u?.home && this.buildings.get(u.home), d = b => home ? Math.hypot(b.door.x - home.door.x, b.door.z - home.door.z) : 0; let best = null;
+    for (const b of this.buildings.values()) if ((b.defId === "shop" || BUILDINGS[b.defId]?.furnShop) && this.isDone(b) && (!best || d(b) < d(best))) best = b;
+    return best;
+  }
   buyFurniture(u, id) {
     const def = FURNITURE[id], home = u.home && this.buildings.get(u.home);
-    if (!def?.price || !home || !this.shopB() || (u.coins || 0) < def.price) return false;
+    if (!def?.price || !home || !this.furnShopB(u) || (u.coins || 0) < def.price) return false;
     u.coins -= def.price; this.deposit(def.price, "returned", "shop");
     if (!F.autoPlace(this, home, id)) { const it = F.room(home); it.stash[id] = (it.stash[id] || 0) + 1; emote(u, F.NO_ROOM_SAY, 2.4); }   // 자리가 없으면 억지로 안 놓고 창고에
     this.emit("furnitureBought", { u, id, b: home }); return true;
@@ -2537,7 +2549,7 @@ export class World {
   isHouse(b) { const d = BUILDINGS[b.defId]; return this.economy ? !!d.house : !d.stairs && !d.field && !d.dock && !d.deco; }   // 들어가 쉬는 건물(경제가 있으면 집만)
   /** 이 갈매미가 이 건물에 들어갈 수 있나: 전용 집(forUnit)은 그 갈매미만, 전용 집이 있는 갈매미(자이언트)는 그 집에만 */
   canEnter(u, b) {
-    if ((b.defId === "cafe" || b.defId === "aquarium") && this.isDone(b)) return true;   // 카페·수족관은 누구나(카페: 재미·친구, 수족관: 재미가 차오름)
+    if ((b.defId === "cafe" || b.defId === "aquarium" || BUILDINGS[b.defId].visit) && this.isDone(b)) return true;   // 카페·수족관·들르는 곳(visit: 베이커리·도서관·목욕탕·야외공연장·박물관)은 누구나
     if (BUILDINGS[b.defId].clinic) return this.isDone(b) && (!!u.sick || b.doctor === u.unitId);   // 의원: 아픈 갈매미와 당번 의사만
     if (!this.isHouse(b) || !this.isDone(b)) return false;
     if (this.economy) return HM.livesIn(b, u) && this.canFit(u, b);               // 경제가 있으면 사는 집만(산 주인 + 같이 사는 갈매미, homes.js) · 몸에 맞아야(변신한 자이언트는 작은 집에 못 들어감)

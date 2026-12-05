@@ -94,6 +94,8 @@ export const DECO_GROUPS = [["all", "모두"], ["yard", "마당"], ["sea", "바�
 /** 장식 → 갈래 id(장식이 아니면 null). decoGroup이 없는 예전 장식(가로등·벤치·화단·분수)은 마당 */
 export const decoGroupOf = def => (!def?.deco ? null : def.festive ? "fest" : def.decoGroup || "yard");
 /** 갤러리 카드 차례: 장식끼리는 갈래 차례(마당 → 바닷가 → 석상 → 축제)로 모으고, 나머지와 같은 갈래 안은 카탈로그 차례 그대로 */
+/** 갤러리에 보일까: 역할 건물(사용자 모델 15개, def.role)은 다음 별 것까지만 잠금 카드로 미리 보여 줌(★0 갤러리가 잠긴 카드로 넘치지 않게). 다른 건물은 예전처럼 늘 보임 */
+export const galleryShows = (d, rank = 0) => !d.role || (d.rank || 0) <= (rank || 0) + 1;
 export function galleryOrder(defs) {
   const rank = d => { const g = decoGroupOf(d); return g ? DECO_GROUPS.findIndex(([id]) => id === g) : 0; };
   const firstDeco = defs.findIndex(d => d.deco); if (firstDeco < 0) return defs.slice();
