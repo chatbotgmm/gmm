@@ -27,6 +27,8 @@ const DEAL_GO = new Set([UnitState.GoBank, UnitState.GoFetch, UnitState.GoMarket
 export const dealComingTo = (units, b) => units.filter(u => u.dealTo === b.id && !u.insideBuildingId && DEAL_GO.has(u.state));
 /** 은행원이 일하러 갈·머물 까닭(난수 안 씀): 줄 · 오는 손님 */
 export const bankNeedsBanker = (units, b) => dealQueueOf(units, b).length > 0 || dealComingTo(units, b).length > 0;
+/** 정해진 은행원이 곧 창구에 올 수 있나(기다릴 까닭): 아프거나, 자기도 손님으로 줄에 섰거나, 자는 중이면 기다리지 않고 손님이 스스로 창구를 씀 */
+export const bankerMayCome = d => !!d && !d.sick && !d.deal && d.insideAct !== "sleep";
 /** 상인이 창구에 있나(시장 안에서 손님 기다림·다듬기) */
 export const tendsMarket = (m, b) => !!m && !!b && m.insideBuildingId === b.id && (m.insideAct === "merchant" || m.insideAct === "process") && !m.sick;
 /** 맨 앞 손님 차례인가: { go, by }. srv = 안에 있는 일꾼(없으면 null) · waitFor = 정해져 있지만 아직 안 온 일꾼이 있나 · front = 맨 앞 손님 · t = 지금 · at = 맨 앞이 된 시각 · T = 일꾼의 다음 받기까지 남은 초 */

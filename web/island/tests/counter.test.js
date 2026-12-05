@@ -129,3 +129,18 @@ test("들여다보기: 은행 안 줄 손님은 queue 역할(거래 아이콘) �
   const role = peekRole(q, { kind: "bank", bar }); assert.equal(role.role, "queue"); assert.equal(role.icon, "🪙");
   const s = { ...bar, insideBuildingId: bk.id, insideAct: "banker" }; assert.equal(peekRole(s, { kind: "bank", bar: s }).role, "staff");
 });
+
+test("은행원이 올 수 없으면(자기도 손님으로 줄에 섬·자는 중·아픔) 손님은 기다리지 않고 스스로 창구를 씀", () => {
+  assert.equal(CT.bankerMayCome(null), false);
+  assert.equal(CT.bankerMayCome({ sick: null, deal: null, insideAct: null }), true);
+  assert.equal(CT.bankerMayCome({ sick: { kind: "cold" } }), false, "아픔");
+  assert.equal(CT.bankerMayCome({ deal: { kind: "save" } }), false, "자기도 줄에 섬");
+  assert.equal(CT.bankerMayCome({ insideAct: "sleep" }), false, "자는 중");
+  // 은행원 자신이 예금하러 와서 맨 앞이면 자기를 BANKER_WAIT_MAX초 기다리지 않음
+  const w = town(5); w.bank.mon = null; const bar = w.units.find(o => o.name === "목수"), bk = w.bankB(), m0 = M(w);
+  w.setBanker(bk.id, bar.unitId); bar.coins = 30; bar.saved = 0; bar.saveDue = 6; bar.state = "Idle"; bar.timer = 0; bar.committed = false;
+  let qAt = null, done = null; w.on("bankSave", e => { if (e.u === bar) done = w.time; });
+  for (let t = 0; t < 300 && done == null; t += 0.1) { feed(w); w.update(0.1); if (bar.deal && qAt == null) qAt = w.time; }
+  assert.ok(qAt != null && done != null, "은행원도 손님으로 맡김");
+  assert.ok(done - qAt < CT.COUNTER_SECS + 1, `자기를 기다리지 않음 ${(done - qAt).toFixed(1)}초`); assert.equal(M(w), m0);
+});

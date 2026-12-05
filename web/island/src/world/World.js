@@ -1140,7 +1140,7 @@ export class World {
       if (b.frontId !== front.unitId) { b.frontId = front.unitId; b.frontAt = this.time; }
       const srv = this.counterServer(b), want = kind === "bank" ? this.bankerOf(b) : null;
       if (srv) b.serveT = (b.serveT ?? CT.DEAL_SERVE_SECS) - dt;
-      const turn = CT.frontTurn({ srv, waitFor: !!want && !want.sick, front, t: this.time, at: b.frontAt, T: b.serveT ?? 0 });
+      const turn = CT.frontTurn({ srv, waitFor: CT.bankerMayCome(want), front, t: this.time, at: b.frontAt, T: b.serveT ?? 0 });
       if (!turn.go) continue;
       front.dealGo = { by: turn.by ? turn.by.unitId : null }; b.serveT = CT.DEAL_SERVE_SECS; b.frontId = null;
       if (turn.by) {
