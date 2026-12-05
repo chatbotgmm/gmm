@@ -21,8 +21,9 @@ test("길 테두리 둥글게(groundLook.js edgeMask): 둘레 8칸 덮임 비트
   const { Grid } = await import("../src/world/Grid.js");
   const { GroundType: G } = await import("../src/data/types.js");
   const { edgeMask, EDGE_DIRS } = await import("../src/world/groundLook.js");
-  const { EDGE_STYLE, EDGE } = await import("../src/render/groundPattern.js");
-  assert.ok([0, 1, 2].includes(EDGE_STYLE));
+  const { EDGE_STYLE, EDGES } = await import("../src/render/groundPattern.js");
+  assert.ok([0, 1, 2, 3].includes(EDGE_STYLE));
+  const EDGE = EDGES[1];                                                           // 아래 식은 1안(부드럽게)의 양선형 식 — 곡선(3안)은 curve.test.js
   const g = new Grid(12, 12, 16);
   for (let z = 0; z < 12; z++) for (let x = 0; x < 12; x++) { g.get(x, z).elevation = 0.15; g.get(x, z).groundType = G.Grass; }
   for (let z = 3; z < 7; z++) for (let x = 3; x < 7; x++) g.get(x, z).groundType = G.Cobble;   // 4×4 돌길
