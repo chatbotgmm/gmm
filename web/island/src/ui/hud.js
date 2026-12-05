@@ -28,7 +28,7 @@ import { VIEW, setAdv } from "./viewPrefs.js";
 import { appsVisible } from "./appUnlock.js";
 import { planInfo, bridgeInfo, planHtml, cardMeta } from "./buildView.js";
 import { summonHtml, summonButton } from "./summonView.js";
-import { bldKindOf, siteCardOf, fieldCardOf, clinicCardOf, shopCardOf, shopTabDefault, roleCardOf } from "./bldView.js";
+import { bldKindOf, siteCardOf, fieldCardOf, clinicCardOf, shopCardOf, shopTabDefault, roleCardOf, PLAIN_CARD } from "./bldView.js";
 import { TAG_MODE_DEFAULT, tagMode } from "./nameTagRules.js";
 import { stateLabelOf, giftPickHtml, giftSwaps, GIFT_IN_MIN, stampShopHtml, stampShopKey, stampBadge, FORM_ICONS, petButtonOf, gullCardOf, gullMiniLine, gullDetailParts } from "./gullView.js";
 import { mountUpgrade, hideUpgrade } from "./upgradeView.js";
@@ -451,6 +451,7 @@ export class Hud {
     if (kind === "field") return fieldCardOf(b, w, more);
     if (kind === "clinic") return clinicCardOf(b, w, more);
     if (kind === "role") return roleCardOf(b, w);
+    if (PLAIN_CARD[kind]) return PLAIN_CARD[kind](b, w, more);                    // 저장고·카페·우체국·시장·낚시터·수족관·길(다리·선착장·계단)
     return shopCardOf(b, w, this.shopTab || shopTabDefault(w));
   }
   /** 건물 카드 아래 칸: 칸마다 HTML이 바뀐 것만 고침(update 5Hz). 다 지어져 종류가 바뀌면 다시 열고, 철거되면 닫음 */
