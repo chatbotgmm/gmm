@@ -58,7 +58,7 @@ export const WISH_TODO = { market: "시장 짓기", field: "밭 짓기", dock: "
 const STAR_GO = {
   deco: { label: "🔨 장식 놓으러 가기", build: "" }, plaza: { label: "🔨 장식 놓으러 가기", build: "" }, plazas: { label: "🔨 장식 놓으러 가기", build: "" },
   kinds: { label: "🔨 새 건물 지으러 가기", build: "" }, gulls: { label: "🥚 갈매미 부르러 가기", at: { app: "phone" } },
-  wishes: { label: "💬 소원 메시지 보기", at: { app: "msg" } }, chapter: { label: "🗝️ 비밀 수첩 열기", at: { app: "story" } },
+  wishes: { label: "💬 소원 메시지 보기", at: { app: "msg" } }, festivals: { label: "🎪 축제 준비 보기", at: { app: "town" } }, delighted: { label: "⛵ 손님 보기", at: { app: "town" } }, chapter: { label: "🗝️ 비밀 수첩 열기", at: { app: "story" } },
   lamp: { label: "🗝️ 비밀 수첩 열기", at: { app: "story" } }, ended: { label: "🗝️ 비밀 수첩 열기", at: { app: "story" } },
 };
 const STAR_GO_ELSE = { label: "⭐ 마을 별 보기", at: { app: "town" } };
@@ -69,7 +69,9 @@ export function nowTaskOf(w, g) {
   if (!g) return null;
   if (g.kind === "star") {
     const info = nextStarInfo(w), left = info ? info.rows.filter(r => !r.done).length : 0;
-    return { icon: g.icon, title: g.label, sub: left > 1 ? `★${g.star}까지 남은 목표 ${left}개` : `이것만 하면 ★${g.star} 조건이 다 차요`, have: g.have, need: g.need, go: STAR_GO[g.reqKind] || STAR_GO_ELSE, talk: null };
+    const house = g.reqKind === "gulls" && w.summonInfo?.().needHouse ? wishBuildId(w, { id: "friend" }) : null;   // 빈 집이 없으면 부를 수 없음 → 집 짓기부터
+    return { icon: g.icon, title: g.label, sub: left > 1 ? `★${g.star}까지 남은 목표 ${left}개` : `이것만 하면 ★${g.star} 조건이 다 차요`, have: g.have, need: g.need,
+      go: house ? { label: "🔨 집 지으러 가기", build: house } : STAR_GO[g.reqKind] || STAR_GO_ELSE, talk: null };
   }
   if (g.kind === "wish") {
     const { x, u, d } = wishParts(w, g); if (!d) return { icon: g.icon, title: g.label, sub: "", go: { label: "💬 메시지 보기", at: { app: "msg" } }, talk: null };

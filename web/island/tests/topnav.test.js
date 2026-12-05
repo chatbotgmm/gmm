@@ -50,7 +50,10 @@ test("지금 할 일 하나 = pickGoal이 실제 월드에서 고른 것(famesim
   const w = fresh(), g = pickGoal(w); assert.equal(g.req, "s1.gulls");
   const t = T.nowTaskOf(w, g);
   assert.equal(t.title, "갈매미 식구 늘리기"); assert.equal(t.have, 1); assert.equal(t.need, 2); assert.match(t.sub, /^★1까지 남은 목표 \d+개$/);
-  assert.deepEqual(t.go, { label: "🥚 갈매미 부르러 가기", at: { app: "phone" } }); assert.equal(t.talk, null);
+  assert.equal(w.summonInfo().needHouse, true, "새 섬은 집 한 채에 갈매미 한 마리: 빈 집이 없음");
+  assert.deepEqual(t.go, { label: "🔨 집 지으러 가기", build: "house" }, "빈 집이 없으면 부를 수 없으니 집 짓기부터"); assert.equal(t.talk, null);
+  w.summonInfo = () => ({ can: true, needHouse: false });
+  assert.deepEqual(T.nowTaskOf(w, g).go, { label: "🥚 갈매미 부르러 가기", at: { app: "phone" } }, "부를 수 있으면 🥚 소환"); delete w.summonInfo;
   assert.equal(T.nowLineText(w, g), "🐦 갈매미 식구 늘리기  1/2 ›"); assert.equal(T.nowLineText(w, g, { done: true }), "✓ 🐦 갈매미 식구 늘리기  2/2 ›");
   w.fame.met["s1.gulls"] = true; const d = pickGoal(w); assert.equal(d.req, "s1.deco");
   assert.deepEqual(T.nowTaskOf(w, d).go, { label: "🔨 장식 놓으러 가기", build: "" });

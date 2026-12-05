@@ -281,7 +281,7 @@ export class Hud {
     document.getElementById("chipRank").onclick = () => { this.openPhone(); this.openApp("town"); };
     this.chipVault.onclick = () => { this.bankTab = "vault"; this.openPhone(); this.openApp("bank"); };       // 금고 → 🏦 은행(금고 탭)
     this.chipPrice.onclick = () => { this.bankTab = VIEW.adv ? "mon" : "vault"; this.openPhone(); this.openApp("bank"); };   // 물가 → 🏦 은행(자세히 보기면 중앙은행 탭)
-    this.chipPop.onclick = () => { if (this.hungry) { this.onUnitFollow?.(this.hungry); return; } this.phoneTab = "contacts"; this.gullSel = null; this.openPhone(); this.openApp("phone"); };   // 배고프면 가장 배고픈 갈매미로, 아니면 📞 연락처
+    this.chipPop.onclick = () => { if (this.hungry) { this.onUnitFollow?.(this.hungry); this.status(`😣 ${josa(this.hungry.name, "이", "가")} 배고파요. 시장을 지으면 배불러요`, { kind: "warn" }); return; } this.phoneTab = "contacts"; this.gullSel = null; this.openPhone(); this.openApp("phone"); };   // 배고프면 가장 배고픈 갈매미로, 아니면 📞 연락처
     this.bankTab = "vault"; this.printStep = 100; this.bankUI = new BankPhone(this); document.getElementById("bankBody").addEventListener("click", e => this.bankClick(e));   // 은행 앱 탭(🏦 금고 | 🏛️ 중앙은행) · 중앙은행 단추(칸을 다시 그려도 그대로)   // 마을 돈 → 은행 앱의 「마을에 도는 돈」 접기를 펼친 채로(2단계가 열쇠 bank.town을 씀)
     // 자세히 보기 접기(details.more): 펼침을 이번 실행 동안 기억(저장 안 함) → 앱이 5Hz로 다시 그려도 펼친 채. toggle은 거품이 안 올라와서 잡는 단계(capture)에서 들음
     this.moreOpen = new Map();
@@ -1234,7 +1234,7 @@ export class Hud {
     const sat = w.avgSat ? w.avgSat() : 50, small = this.phoneForm, p = this.chipParts;
     const hungry = hungerCall(w, J.HUNGRY); this.hungry = hungry;                    // 배고픔: 내가 손쓸 수 있을 때만(시장·저장고가 없을 때) 🐦 칸 낱말이 「😣 배고파요」(예전 따로 뜨던 띠)
     { const c = popCellOf(w.units.length, sat, { hungry: !!hungry, adv: VIEW.adv }); cardPut(p.uv, c.big); cardPut(p.us, c.word); toneSet(this.chipPop, c.tone);
-      const tip = hungry ? `${hungry.name}이 배고파요. 누르면 따라가요` : "주민 수와 마을 기분. 누르면 📞 연락처"; if (this.chipPop.dataset.tip !== tip) { this.chipPop.dataset.tip = tip; this.chipPop.setAttribute("aria-label", `${c.big} ${c.word}`); } }
+      const tip = hungry ? `${josa(hungry.name, "이", "가")} 배고파요. 시장을 지으면 배불러요` : "주민 수와 마을 기분. 누르면 📞 연락처"; if (this.chipPop.dataset.tip !== tip) { this.chipPop.dataset.tip = tip; this.chipPop.setAttribute("aria-label", `${c.big} ${c.word}`); } }
     { const il = isleOf(w); cardPut(p.name, il.name); cardPut(p.day, `${il.day}일째`); const r = document.getElementById("chipRank"), st = starRow(il.stars); cardPut(r, st);
       const al = `마을 별 ${il.stars}개`; if (r.getAttribute("aria-label") !== al) r.setAttribute("aria-label", al); }
     const mb = document.getElementById("mapBtn"), mt = small ? "🗺️" : "🗺️ 지도";       // 글자만 바꿈(키 힌트 칸은 그대로)
