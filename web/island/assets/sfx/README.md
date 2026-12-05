@@ -8,3 +8,5 @@
   줄인 만큼은 `src/audio/sfx.js`의 `FILE_DB`가 되돌림(×2 · ×2.5). 소리 내용은 원본 그대로(잘라낸 앞 무음과 끝 5 ms 페이드만 다름) — CC0라 바꿔 써도 됨.
 - 폴더에 두지만 게임이 받지 않는 파일: `metalLatch`(부르는 곳 없음), `bookFlip1`(예전 단추 소리), `doorClose_1`. 배포에는 함께 복사됨(29개 합계에 들어 있음).
 - 묶음에 없는 소리(물 튀김, 종소리·팡파르, 천둥, 빗소리·바람)는 `src/audio/sfx.js`에서 Web Audio로 합성.
+
+- 발소리(바닥 재질마다 31개)는 `steps/` 폴더: OpenGameArt의 CC0 녹음 3묶음에서 만듦. 출처·만든 방법은 `steps/README.md`.

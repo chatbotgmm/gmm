@@ -32,12 +32,12 @@ test("node에서 만들어도(문서·창 없음) 미리 받기를 시작하지 
 
 test("부르는 곳: 단추 소리·발소리·불꽃·완공·선물·항구·실패 소리", () => {
   assert.match(SRC, /click: \["bookPlace3"\]/, "단추: 앞이 바로 나는 bookPlace3(bookFlip1은 0.58초 늦음)");
-  assert.match(SRC, /JU_SFX_RANGE = \{ step: 5,/); assert.match(SRC, /GAP = \{ step: 0\.5,/);
+  assert.match(SRC, /JU_SFX_RANGE = \{ fwPop: 60 \}/); assert.ok(!/GAP = \{ step:/.test(SRC), "발소리 간격은 sfx.step(audio/steps.js)이 따로 — 예전 0.5초 공용 간격이 따라가는 갈매미 발소리의 61%를 막았음");
   assert.match(SRC, /if \(k < 0\.02\) return;\s*\n\s*if \(!this\.ok\(name, P\)\) return;/, "멀어서 안 나는 소리는 최소 간격을 차지하지 않음");
   assert.ok(!/removeEventListener\("pointerdown"/.test(SRC), "손길 리스너를 지우지 않음(멈춘 소리를 다시 깨움)");
   assert.match(SRC, /visibilitychange/);
   assert.match(MAIN, /if \(e\.first\) return sfx\.chime\(\[392, 523\]/, "불꽃 종은 그 밤 첫 불꽃에만(못 냈으면 false → 다음 불꽃에)");
-  assert.match(MAIN, /sfx\.play\("step", \{ pos: at\(u\)/, "착지 발소리에 자리");
+  assert.match(MAIN, /sfx\.step\(stepSurface\(world, u\.x, u\.z, u\), at\(u\), \{ followed: true/, "착지 발소리: 내려놓은 바닥 재질 · 자리");
   assert.match(MAIN, /sfx\.play\("done", \{ pos: at\(b\.door\), vol: 0\.4 \}\); sfx\.chime\(\[659, 784\], 0\.08, 0\.2, \{ delay: 0\.25 \}\)/);
   assert.match(MAIN, /sfx\.chime\(\[392, 330\], 0\.16, 0\.14, \{ pri: 2 \}\)/, "싫어하는 선물: 낮게 내려가는 두 음");
   assert.ok(!/pierDress\?\.grow\(e\.stars\); sfx\.chime\(\[196/.test(MAIN), "항구 확장에 뱃고동 없음(배 전용)");
