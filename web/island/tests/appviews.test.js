@@ -7,7 +7,8 @@ import { STARS } from "../src/world/fame.js";
 import { NEWS_DAY_SECS } from "../src/world/news.js";
 import { FRIEND_STAGES } from "../src/units/mind.js";
 import { factRow } from "../src/ui/hudParts.js";
-import { townAppHtml, granaryFact, daysToWinter, marketAppHtml, dailyHead, wishListHtml, decorHeadHtml, relHeadHtml, relLegendHtml,
+import { daysToWinter } from "../src/world/granary.js";
+import { townAppHtml, granaryFact, marketAppHtml, dailyHead, wishListHtml, decorHeadHtml, relHeadHtml, relLegendHtml,
   dexCounts, dexHeadHtml, newsAppHtml, toastParts, toastHtml, TOAST_TAIL_MAX, avRo } from "../src/ui/appViews.js";
 import { setAdv } from "../src/ui/viewPrefs.js";
 /** 🔧 자세히 보기(관리자)를 켠 채로 fn을 돌림(끝나면 쉬운 보기로 되돌림) */

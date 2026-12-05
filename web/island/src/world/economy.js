@@ -60,6 +60,7 @@ export function foodPriceFor(spareFood, hungryShare, seasonExtra = 0) {
 
 // ---- 저장고(겨울 대비)
 export const GRANARY_BUY = 2;                                                  // 은행이 저장고용으로 음식 1개를 사 주는 값(새 돈)
-export const GRANARY_MAX = 80;                                                 // 저장고에 쌓을 수 있는 음식
+export const GRANARY_MAX = 80;                                                 // 저장고 한 채에 쌓을 수 있는 음식(여러 채면 채 수만큼 곱함: World.granaryCap)
+export const MAT_CAP = 60;                                                     // 저장고 한 채에 둘 수 있는 공사 재료(나무·돌·철 합)
 export const FOOD_FULL = 35, FISH_FULL = 30;                                   // 음식·물고기 한 개를 먹으면 오르는 포만감(World.eatFood)
 export const RATION_FULL = 25;                                                 // 돈이 없어도 이보다 배고프면 저장고에서 나눠 줌

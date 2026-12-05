@@ -20,6 +20,7 @@ import { medalCounts } from "../world/medals.js";
 import { SKY_EVENTS } from "../world/skywatch.js";
 import { newsDay, newsPages, NEWS_HEADLINES, NEWS_KEEP_DAYS } from "../world/news.js";
 import { josa } from "../util.js";
+import { daysToWinter, winterDaysOf } from "../world/granary.js";
 import { sumHead, moreBox, valueRows, factRow, fmtNum } from "./hudParts.js";
 import { wishBuildId, bldFinderRows, bldFinderHtml } from "./qolViews.js";
 import { VIEW, leftWord } from "./viewPrefs.js";
@@ -33,14 +34,10 @@ export const avRo = word => { const c = String(word).charCodeAt(String(word).len
 
 // ---- 🏅 마을
 /** 겨울(12월 1일, 기상청 겨울 시작)까지 남은 날. 겨울(12~2월이거나 계절이 겨울)이면 0 */
-export function daysToWinter(today, season) {
-  const d = today || new Date(), m = d.getMonth() + 1;
-  return season === "winter" || m === 12 || m <= 2 ? 0 : Math.ceil((new Date(d.getFullYear(), 11, 1) - d) / 86400000);
-}
 /** 저장고 한눈 칸: 없음 · 비었음(경고) · 4분의 1 밑(얼마 안 남음) · 넉넉 */
 export function granaryFact(w) {
   if (!w.granaryB?.()) return { icon: "🏚", text: "저장고 없음", tone: null };
-  const n = w.granary || 0, max = E.GRANARY_MAX;
+  const n = w.granary || 0, max = Math.max(E.GRANARY_MAX, w.granaryCap?.() || 0);
   return { icon: "🏚", text: `저장고 ${fmtNum(n)} / ${max}`, tone: n <= 0 ? "empty" : n < max / 4 ? "low" : null };
 }
 /** 마을 앱 HTML. today: 기기 날짜(Date) · more: 펼침을 기억하는 접기(hud.more) */
@@ -67,8 +64,8 @@ export function townAppHtml(w, { today = new Date(), more = avMore } = {}) {
   const fNote = fOn ? "열리는 중" : !fNow || w.rank < FESTIVAL_RANK ? "🔒" : w.festivals[fNow.key] ? "올해 끝" : `${Math.min(plaza.n, FESTIVAL_NEED)}/${FESTIVAL_NEED}`;
 
   const winterH = `<p>${toWinter > 0 ? `12월 1일 겨울까지 <b>${toWinter}일</b>` : `<b>지금 겨울이에요</b>`}</p>` +
-    `<ul class="av-list"><li>${SEASONS.winter.icon} 밭이 절반 속도로 자라요</li><li>🍗 배가 1.25배 빨리 고파요</li><li>🪙 음식 값이 올라요</li></ul>` +
-    (w.granaryB?.() ? `<p>🏚 저장고 음식 <b>${w.granary}</b> / ${E.GRANARY_MAX}</p><p class="dim">농부와 어부가 남는 음식을 🪙${E.GRANARY_BUY}에 팔아 쌓아요. 배고픈 갈매미는 사 먹고, 돈이 없으면 나눠 받아요.</p>`
+    `<ul class="av-list"><li>${SEASONS.winter.icon} 밭이 절반 속도로 자라요</li><li>🎣 물고기가 덜 물어요</li><li>🍗 배가 ${SEASONS.winter.hunger}배 빨리 고파요</li><li>🪙 음식 값이 올라요</li></ul>` +
+    (w.granaryB?.() ? `<p>🏚 저장고 음식 <b>${w.granary}</b> / ${Math.max(E.GRANARY_MAX, w.granaryCap?.() || 0)}, 버틸 수 있는 날 <b>${winterDaysOf(w) ?? 0}일</b></p><p class="dim">농부와 어부가 남는 음식을 🪙${E.GRANARY_BUY}에 팔아 쌓아요. 배고픈 갈매미는 사 먹고, 돈이 없으면 나눠 받아요. 음식 값이 너무 오르면 저장고가 모은 음식을 풀어요.</p>`
       : `<p class="dim">저장고가 없어요. 🪚 목수가 있으면 🏠 건설에서 <b>저장고</b>를 지을 수 있어요.</p>`);
 
   const finder = bldFinderRows(w);                                                 // 🔎 건물 찾기(편의성 점검 7번): 줄을 누르면 그 건물로 + 카드

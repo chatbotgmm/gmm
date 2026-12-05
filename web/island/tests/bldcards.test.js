@@ -43,14 +43,14 @@ test("저장고 오늘 기록: 맡김·사 먹음·나눠 받음을 세고, 저�
   assert.deepEqual(GR.granaryLogFromSave(undefined), { day: 0, stock: 0, buy: 0, free: 0 }, "예전 저장");
 });
 
-test("저장고 카드: 음식 n / 80 크게 · 역할 한 줄 · 오늘 기록 · 겨울 버팀 날수는 실제 배고픔 상수로 셈", () => {
+test("저장고 카드: 음식 n / 80 크게 · 역할 한 줄 · 오늘 기록 · 버틸 수 있는 날은 실제 배고픔 상수로 셈", () => {
   const w = fresh(), u = w.units[0], sh = placeNear(w, "storehouse", u.x, u.z);
   w.granary = 40; const c = V.storeCardOf(sh, w); clean(c); plain(c);
   assert.match(c.parts[0], /40 \/ 80/); assert.ok(text(c).includes(GR.GRANARY_ROLE));
   assert.match(c.parts[2], /오늘 맡김 <b>0개<\/b>, 사 먹음 <b>0번<\/b>, 나눠 받음 <b>0번<\/b>/);
   const per = 0.25 * 600 * 1.25 * (w.hungerScale ?? 1) / E.FOOD_FULL; assert.ok(Math.abs(GR.winterMealsPerDay(w) - per) < 1e-9);
   const days = Math.floor(40 / (w.units.length * per) * 10) / 10; assert.equal(GR.winterDaysOf(w), days);
-  assert.match(c.parts[2], new RegExp(`주민 ${w.units.length}마리가 마을 시간으로 <b>${days}일</b>`));
+  assert.match(c.parts[2], new RegExp(`버틸 수 있는 날 <b>${days}일</b>`));
   w.granary = 0; assert.match(V.storeCardOf(sh, w).parts[0], /비었어요/);
   assert.equal(GR.winterDaysOf({ units: [], granary: 5 }), null);
 });

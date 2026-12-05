@@ -485,6 +485,8 @@ export class Hud {
     const act = t.dataset.act; this.cardPress = 0;                                 // 누름은 끝났음: 이 단추가 바꾼 칸은 바로 다시 그림(0.3초 막기를 풀어 탭·당번 결과가 늦지 않게)
     if (act === "follow") { const u = w.units.find(o => String(o.unitId) === t.dataset.id); if (u) this.onUnitFollow?.(u); return; }   // 따라가기만 + 가까이(다시 눌러도 안 풀림)
     if (act === "tab") { this.shopTab = t.dataset.tab; this.syncBldCard(); return; }
+    if (act === "stab") { const v = +t.dataset.v, name = ["", "보통으로", "강하게로"][v];   // 🏚 저장고 물가 안정 세기
+      if (w.setGranaryStab?.(v)) this.status(v ? `⚖️ 물가 안정을 ${name}했어요` : "⚖️ 물가 안정을 껐어요. 저장고는 겨울 먹을 것만 모아요", { kind: "info" }); this.syncBldCard(); return; }
     if (act === "stamp") { document.getElementById("houseCard").hidden = true; this.openStampShop(); return; }
     if (act === "app") { document.getElementById("houseCard").hidden = true; this.openRoleApp(t.dataset.app); return; }   // 역할 건물 카드의 앱 단추(마을회관 → 중앙은행 등)
     if (act === "shop") { const s = [...w.buildings.values()].find(o => String(o.id) === t.dataset.id); if (s) this.onGoto?.(s); return; }   // 가구 없는 집 카드: 🛍 잡화점으로 + 잡화점 카드

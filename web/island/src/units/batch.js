@@ -90,7 +90,7 @@ export function step(u, world) {
 export function homeFor(u, kind, world) {
   if (!world?.economy || u.committed || (u.needs?.energy ?? 100) < M.TIRED) return null;
   if (kind === "chop" || kind === "mine") return E.total(E.rawOf(u)) >= E.CARRY ? "sell" : null;
-  return E.isProducer(u) && world.granaryB?.() && E.meals(u) >= E.FOOD_KEEP + 5 && (world.granary || 0) < E.GRANARY_MAX && (world.granaryCanBuy?.() ?? true) ? "stock" : null;
+  return E.isProducer(u) && world.granaryB?.() && E.meals(u) >= E.FOOD_KEEP + 5 && (world.granary || 0) < (world.granaryCap?.() ?? E.GRANARY_MAX) && (world.granaryCanBuy?.() ?? true) ? "stock" : null;
 }
 /** 등에 진 짐(그림 render/loadPack.js): 몰아 하는 중이면 이번에 모은 것, 팔러·저장고에 가는 중이면 가져가는 짐. 없으면 null */
 export function packOf(u) {
