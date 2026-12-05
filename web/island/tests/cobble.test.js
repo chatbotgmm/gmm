@@ -16,3 +16,40 @@ test("분수 둘레 둥근 돌길: 분수 가운데·안쪽/바깥 반지름, �
   assert.equal(setPlazas(near), true); assert.equal(setPlazas(near), false);       // 같은 값이면 안 바뀜
   assert.equal(setPlazas([]), true);
 });
+
+test("길 테두리 둥글게(groundLook.js edgeMask): 둘레 8칸 덮임 비트·너머 종류, 데크·물·절벽은 깎지 않음 + 셰이더 식(양선형)이 칸 사이에서 이어짐", async () => {
+  const { Grid } = await import("../src/world/Grid.js");
+  const { GroundType: G } = await import("../src/data/types.js");
+  const { edgeMask, EDGE_DIRS } = await import("../src/world/groundLook.js");
+  const { EDGE_STYLE } = await import("../src/render/groundPattern.js");
+  assert.ok([0, 1, 2].includes(EDGE_STYLE));
+  const g = new Grid(12, 12, 16);
+  for (let z = 0; z < 12; z++) for (let x = 0; x < 12; x++) { g.get(x, z).elevation = 0.15; g.get(x, z).groundType = G.Grass; }
+  for (let z = 3; z < 7; z++) for (let x = 3; x < 7; x++) g.get(x, z).groundType = G.Cobble;   // 4×4 돌길
+  const bit = (dx, dz) => 1 << EDGE_DIRS.findIndex(([a, b]) => a === dx && b === dz);
+  assert.equal(edgeMask(g, 4, 4), null);                                          // 안쪽: 할 것 없음
+  assert.equal(edgeMask(g, 8, 8), null);                                          // 먼 잔디
+  const c = edgeMask(g, 3, 3);                                                     // 바깥 모서리 돌: +x·+z·(+x,+z)만 덮임
+  assert.deepEqual([c.self, c.mask, c.other], [1, bit(1, 0) | bit(0, 1) | bit(1, 1), G.Grass]);
+  const o = edgeMask(g, 2, 2);                                                     // 모서리 대각선 잔디: (+x,+z)만
+  assert.deepEqual([o.self, o.mask, o.other], [0, bit(1, 1), G.Cobble]);
+  g.get(7, 3).groundType = G.WoodDeck;                                             // 데크: 돌 쪽에선 덮인 것(안 깎음), 잔디 쪽에선 안 덮인 것(안 채움), 데크 칸은 안 다룸
+  assert.ok(edgeMask(g, 6, 3).mask & bit(1, 0)); assert.equal(edgeMask(g, 7, 3), null);
+  assert.equal(edgeMask(g, 8, 3)?.mask ?? 0, 0);
+  g.get(2, 5).elevation = 1.15;                                                    // 높이가 다른 이웃(절벽)은 제 칸과 같게: 돌 칸 쪽으로는 덮인 것
+  assert.ok(edgeMask(g, 3, 5).mask & bit(-1, 0));
+  // 셰이더 gpEdge의 식(같은 식을 여기 옮김): 칸 가운데 넷의 덮임을 이은 값 f — 칸 경계 양쪽에서 같아야 이음매가 없음
+  const B = 0.4, f = (self, m, fx, fz) => {
+    const sx = fx >= 0.5 ? 1 : 0, sz = fz >= 0.5 ? 1 : 0, b = i => (m >> i) & 1;
+    const h = b(1 - sx), v = b(3 - sz), d = b(7 - sx - 2 * sz), w = t => Math.min(1, Math.max(0, (Math.abs(t - 0.5) - 0.5) / (2 * B) + 0.5));
+    const wx = w(fx), wz = w(fz), lerp = (a, c, t) => a + (c - a) * t; return lerp(lerp(self, h, wx), lerp(v, d, wx), wz);
+  };
+  const at = (x, z, fx, fz) => { const e = edgeMask(g, x, z); return f(e.self, e.mask, fx, fz); };
+  for (const t of [0.05, 0.3, 0.6, 0.95]) {
+    assert.ok(Math.abs(at(3, 3, 1, t) - at(4, 3, 0, t)) < 1e-9, "돌 ↔ 돌(위 테두리) " + t);
+    assert.ok(Math.abs(at(3, 3, t, 0) - at(3, 2, t, 1)) < 1e-9, "돌 칸 ↔ 위 잔디 칸 경계 " + t);
+    assert.ok(Math.abs(at(2, 2, 1, t) - at(3, 2, 0, t)) < 1e-9, "잔디 ↔ 잔디(모서리) " + t);
+  }
+  assert.ok(Math.abs(at(4, 3, 0.5, 0) - 0.5) < 1e-9);                              // 곧은 변 가운데: 테두리가 칸 선 그대로
+  assert.ok(at(3, 3, 0.02, 0.02) < 0.5 && at(3, 3, 0.5, 0.5) > 0.5);              // 바깥 모서리 끝은 깎임, 칸 가운데는 길
+});

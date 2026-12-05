@@ -4,11 +4,19 @@
 // 줌에 맞게: 무늬 한 조각이 화면에서 몇 픽셀인지(fwidth)로, 너무 작아지면(약 3픽셀 밑) 잔 무늬는 옅어지고 굵은 무늬(칸 단위)만 남음 → 멀리서도 반짝이거나 물결무늬가 생기지 않음.
 // 계절 셰이더(seasons.js)보다 먼저(같은 color_fragment 자리 바로 뒤) 들어가서 눈·가을빛은 무늬 위에 덮임. 툰·클레이 복사본은 toon.js가 onBeforeCompile을 그대로 옮김.
 import { CELL, GRID_W, GRID_H } from "../config.js";
+import { GroundType } from "../data/types.js";
+import { snowClear } from "../world/groundLook.js";
 
 const gpf = n => (Number.isInteger(n) ? n.toFixed(1) : String(n));
 export const PATTERN = { deckRows: 4, stones: 3, stonesX: 2.5, pebbles: 7 };   // 칸당 널빤지 줄·돌 줄·한 줄의 돌 수·자갈 칸 수(시험용으로 내보냄)
 export const PLAZA_MAX = 8;                                                     // 둥글게 까는 분수 수(보는 곳에서 가까운 것부터)
-export const COBBLE_FAR = [1.18, 1.1, 1.02];                                    // 돌길을 멀리서 볼 때 곱하는 색 = 가까이 무늬(gpStone)의 평균
+const PLAZA_FRAY = 3;                                                           // 둥근 줄 바깥 몇 줄을 돌마다 듬성듬성 끝낼지
+export const COBBLE_FAR = [1.095, 1.014, 0.946];                                  // 돌길을 멀리서 볼 때 곱하는 색 = 가까이 무늬(gpStone)의 평균
+// 길 테두리(돌길·흙길이 잔디 등과 맞닿는 곳) 그리는 법 — 사용자 의견 "테두리가 답답함"(칸 계단 모양 + 어두운 테두리 띠):
+//  0 = 예전(칸 선에서 딱 끊고 테두리 꼭짓점을 어둡게) · 1 = 부드럽게(모서리를 둥글게 + 테두리를 살짝 구불구불하게, 잔디가 길 가장자리를 조금 덮은 듯) ·
+//  2 = 연석(모서리를 둥글게 + 깔끔한 선 + 길 쪽 가장자리에 밝은 테두리 돌 한 줄)
+export const EDGE_STYLE = 1;
+const EDGE = [null, { blend: 0.4, wob: 0.22, wob2: 0.12, soft: 0.05, curb: 0 }, { blend: 0.3, wob: 0, wob2: 0, soft: 0.0, curb: 0.11 }][EDGE_STYLE];   // blend: 둥글게 하는 폭(칸) · wob: 구불구불(굵게·잘게) · soft: 경계 흐림 · curb: 테두리 돌 폭(칸)
 
 const GLSL = `
 float gpH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -40,28 +48,63 @@ vec3 gpStone(vec2 f, vec2 hs, vec2 id, float fw) {            // f: 돌 가운�
   float lit = dot(nd, vec2(-0.85, 0.53)) * shoulder;           // 해(처음 해 방향 -x, +z) 쪽 어깨는 밝게, 반대쪽은 그늘
   float h1 = gpH(id + 0.37), h2 = gpH(id + 7.13);
   vec3 tone = mix(vec3(1.12, 1.01, 0.90), vec3(0.98, 0.97, 0.99), h2 * h2) * (0.9 + 0.2 * h1);   // 따뜻한 쪽이 더 많게(시안)   // 돌마다: 따뜻한 베이지 ↔ 서늘한 회색, 밝기 ±10%
-  vec3 top = tone * (1.28 + 0.14 * lit - 0.06 * shoulder);  // 바탕(꼭짓점 색 L*54)보다 밝게(시안의 밝은 베이지 돌 쪽으로). 꼭짓점 색(밝기 구분 시험)은 그대로
+  vec3 top = tone * (1.18 + 0.14 * lit - 0.06 * shoulder);  // 돌 윗면은 바탕보다 밝게, 틈은 어둡게 → 평균(COBBLE_FAR)이 바탕(꼭짓점 색 L*62, 시안의 밝은 분홍빛 베이지)과 거의 같게(밝기 구분 시험이 보는 색 = 실제로 보이는 색)
   return mix(vec3(0.50, 0.45, 0.42), top, stone);               // 틈: 따뜻한 짙은 회갈색
+}
+// 둥근 줄 바깥 ${PLAZA_FRAY}줄: 돌마다 있을지(바깥일수록 듬성듬성) — ring: 줄 번호, outer: 바깥에서 몇째 줄(1 = 맨 바깥), a: 각도(0~1)
+float gpRingKeep(float ring, float outer, float a, float idx, vec4 pz, float w, float nx) {
+  if (outer > ${gpf(PLAZA_FRAY)}) return 1.0; if (outer < 0.5) return 0.0;
+  float seg = max(6.0, floor(6.2831853 * max(0.3, pz.z + (ring + 0.5) * w) * nx + 0.5));
+  float i = idx < -0.5 ? mod(floor(a * seg + 0.5 * mod(ring, 2.0)), seg) : mod(idx, seg);
+  return step(gpH(vec2(i, ring + 61.0) + 3.3), outer / ${gpf(PLAZA_FRAY + 1)});
 }
 vec3 gpCobble(vec2 p, float fw) {
   float n = ${gpf(PATTERN.stones)}, nx = ${gpf(PATTERN.stonesX)};
   vec4 pz = vec4(0.0); float pd = 1e9;
   for (int i = 0; i < ${PLAZA_MAX}; i++) { vec4 q = uPlaza[i]; float d = length(p - q.xy); if (q.w > 0.0 && d < q.w && d < pd) { pd = d; pz = q; } }
-  vec2 f, hs, id;
+  vec2 f, hs, id; float ringed = 0.0, cut = 1e9;
   if (pd < 1e8) {                                               // 분수 둘레: 둥근 줄
     vec2 dv = p - pz.xy; float w = 1.0 / n, k = (pd - pz.z) / w, ring = floor(k);
     float rm = max(0.3, pz.z + (ring + 0.5) * w), seg = max(6.0, floor(6.2831853 * rm * nx + 0.5));
-    float u = (atan(dv.y, dv.x) / 6.2831853 + 0.5) * seg + 0.5 * mod(ring, 2.0);
-    f = vec2((fract(u) - 0.5) * 6.2831853 * pd / seg, (fract(k) - 0.5) * w); hs = vec2(3.14159265 * pd / seg, 0.5 * w); id = vec2(mod(floor(u), seg), ring + 61.0);
-  } else {                                                      // 그 밖: 엇갈린 줄
+    float a = atan(dv.y, dv.x) / 6.2831853 + 0.5, u = a * seg + 0.5 * mod(ring, 2.0), arc = 6.2831853 * pd / seg;
+    f = vec2((fract(u) - 0.5) * arc, (fract(k) - 0.5) * w); hs = vec2(0.5 * arc, 0.5 * w); id = vec2(mod(floor(u), seg), ring + 61.0);
+    // 바깥 ${PLAZA_FRAY}줄은 돌마다 듬성듬성 끝남(둥근 줄이 딱 원으로 끊기지 않고 곧은 줄과 맞물리게). 빠진 자리는 곧은 줄 돌을 깔고, 남은 둥근 돌과 맞닿은 변에 틈을 그림(잘라 맞춘 돌처럼)
+    float outer = floor((pz.w - pz.z) / w + 0.5) - ring;
+    ringed = gpRingKeep(ring, outer, a, id.x, pz, w, nx);
+    if (ringed < 0.5) {
+      float c0 = fract(k) * w, c1 = (1.0 - fract(k)) * w, c2 = fract(u) * arc, c3 = (1.0 - fract(u)) * arc;
+      if (gpRingKeep(ring - 1.0, outer + 1.0, a, -1.0, pz, w, nx) > 0.5) cut = min(cut, c0);
+      if (gpRingKeep(ring + 1.0, outer - 1.0, a, -1.0, pz, w, nx) > 0.5) cut = min(cut, c1);
+      if (gpRingKeep(ring, outer, a, id.x - 1.0, pz, w, nx) > 0.5) cut = min(cut, c2);
+      if (gpRingKeep(ring, outer, a, id.x + 1.0, pz, w, nx) > 0.5) cut = min(cut, c3);
+    }
+  }
+  if (ringed < 0.5) {                                           // 그 밖: 엇갈린 줄
     vec2 q = vec2(p.x * nx, p.y * n); float row = floor(q.y); q.x += 0.5 * mod(row, 2.0);
     id = floor(q); f = (fract(q) - 0.5) / vec2(nx, n); hs = 0.5 / vec2(nx, n);
   }
   float fine = gpFade(fw * n);
   vec2 cid = floor(p * 1.5); float coarse = (gpH(cid + 5.3) - 0.5) * 0.12;   // 멀리서: 칸 크기 얼룩
   // 멀리서 색 = 가까이 돌+틈의 평균(gpStone을 8칸에 걸쳐 수치로 평균 낸 값 — 돌 색·틈을 바꾸면 다시 잴 것) — 다르면 줌아웃할 때 돌길이 한 띠로 어두워짐
-  return mix(vec3(${COBBLE_FAR.map(gpf).join(", ")}) * (1.0 + coarse), gpStone(f, hs, id, fw), fine);
+  vec3 st = mix(vec3(0.50, 0.45, 0.42), gpStone(f, hs, id, fw), smoothstep(0.008 - fw * 0.9, 0.02 + fw * 1.26, cut));   // 잘라 맞춘 변의 틈(gpStone 틈과 같은 폭·색)
+  return mix(vec3(${COBBLE_FAR.map(gpf).join(", ")}) * (1.0 + coarse), st, fine);
 }
+${EDGE ? `
+// 길 테두리 둥글게(EDGE_STYLE ${EDGE_STYLE}): 칸 (둘레 8칸 덮임 비트 m, groundLook.js edgeMask)에서 이 점에 가까운 칸 가운데 네 개(제 칸·옆·위아래·대각선)의
+//  덮임(1/0)을 이어(양선형, 이음 폭 ${EDGE.blend}칸) 0.5 선을 테두리로: 곧은 변은 칸 선 그대로, 바깥 모서리는 둥글게 깎이고 안쪽 모서리는 둥글게 채워짐.
+//  어느 칸에서 재도 같은 값(위치만의 함수)이라 칸 사이 이음매 없음. 돌려주는 값: x = 길 쪽(0~1), y = 테두리에서 길 안쪽으로 얼마나(연석 띠용)
+float gpVN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(gpH(i), gpH(i + vec2(1.0, 0.0)), f.x), mix(gpH(i + vec2(0.0, 1.0)), gpH(i + vec2(1.0, 1.0)), f.x), f.y); }
+float gpBit(float m, float b) { return mod(floor(m / exp2(b) + 0.001), 2.0); }
+vec2 gpEdge(vec2 p, vec2 fr, float self, float m, float fw) {
+  vec2 sg = step(0.5, fr);                       // 이 점이 칸의 +x·+z 쪽 절반이면 1
+  float h = gpBit(m, 1.0 - sg.x), v = gpBit(m, 3.0 - sg.y), d = gpBit(m, 7.0 - sg.x - 2.0 * sg.y);
+  vec2 w = clamp((abs(fr - 0.5) - 0.5) / ${gpf(2 * EDGE.blend)} + 0.5, 0.0, 1.0);
+  float f = mix(mix(self, h, w.x), mix(v, d, w.x), w.y);
+  ${EDGE.wob ? `f += ${gpf(EDGE.wob)} * (gpVN(p * 2.3 + 7.7) - 0.5) + ${gpf(EDGE.wob2)} * (gpVN(p * 7.1 - 3.1) - 0.5);   // 구불구불(위치만의 함수)` : ""}
+  float aa = fw * ${gpf(+(0.75 * (1 / (2 * EDGE.blend) + EDGE.wob * 2.3 + EDGE.wob2 * 7.1)).toFixed(3))} + ${gpf(EDGE.soft)};   // 화면 한 픽셀 폭(fwidth(f)는 칸 경계에서 이웃 칸 비트로 튀어 줄이 생겨서 안 씀)
+  return vec2(smoothstep(0.5 - aa, 0.5 + aa, f), (f - 0.5) * ${gpf(2 * EDGE.blend)});
+}` : ""}
 // 흙길: 잔 자갈(어두운 점)·밝은 모래알, 멀리서는 굵은 얼룩
 float gpDirt(vec2 p, float fw) {
   float n = ${gpf(PATTERN.pebbles)}; vec2 q = p * n, id = floor(q), f = fract(q) - 0.5;
@@ -99,14 +142,30 @@ export function groundPattern(mat) {
   mat.onBeforeCompile = (sh, r) => {
     prev?.call(mat, sh, r);
     sh.uniforms.uPlaza = PLAZA_U;
-    sh.vertexShader = "attribute float aPath; varying float vPath; varying vec2 vPatP;\n" + sh.vertexShader.replace("#include <begin_vertex>",
-      `#include <begin_vertex>\n vPath = aPath; vPatP = (modelMatrix * vec4(transformed, 1.0)).xz / ${gpf(CELL)} + vec2(${gpf(GRID_W / 2)}, ${gpf(GRID_H / 2)});`);
-    sh.fragmentShader = "varying float vPath; varying vec2 vPatP;\n" + GLSL + "\n" + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
-      if (vPath > 0.5) {
+    sh.vertexShader = "attribute float aPath; attribute vec4 aEdge; attribute vec2 aCellUV; varying float vPath; varying vec4 vEdge; varying vec2 vCellUV; varying vec2 vPatP;\n" + sh.vertexShader.replace("#include <begin_vertex>",
+      `#include <begin_vertex>\n vPath = aPath; vEdge = aEdge; vCellUV = aCellUV; vPatP = (modelMatrix * vec4(transformed, 1.0)).xz / ${gpf(CELL)} + vec2(${gpf(GRID_W / 2)}, ${gpf(GRID_H / 2)});`);
+    const snowK = EDGE && sh.fragmentShader.includes("(1.0 - vSnowClear)");   // 눈 덜 쌓임(seasons.js)도 둥근 테두리를 따라가게: 깎인 모서리엔 잔디처럼 눈, 채운 모서리는 길처럼 쓸림
+    if (snowK) sh.fragmentShader = sh.fragmentShader.replace("(1.0 - vSnowClear)", "(1.0 - gpSnowC)");
+    sh.fragmentShader = "varying float vPath; varying vec4 vEdge; varying vec2 vCellUV; varying vec2 vPatP;\n" + GLSL + "\n" + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+      ${snowK ? "float gpSnowC = vSnowClear;" : ""}
+      if (vPath > 0.5${EDGE ? " || vPath < -0.5" : ""}) {
         vec2 gpFw2 = fwidth(vPatP); float gpFw = max(max(gpFw2.x, gpFw2.y), 1e-5);
-        float gpK = floor(vPath) - 1.0, gpW = clamp((fract(vPath) - 0.05) / 0.9, 0.0, 1.0);                  // 종류(0 돌길·1 데크·2 흙길)와 세기(groundChunks.js packPath)
-        vec3 gpM = gpK < 0.5 ? gpCobble(vPatP, gpFw) : vec3(gpK < 1.5 ? gpDeck(vPatP, gpFw) : gpDirt(vPatP, gpFw));
-        diffuseColor.rgb *= mix(vec3(1.0), gpM, gpW);
+        float gpSelf = vPath > 0.5 ? 1.0 : 0.0, gpIn = gpSelf, gpCurb = 0.0, gpEy = 1.0;
+        float gpK = gpSelf > 0.5 ? floor(vPath) - 1.0 : floor(-vPath + 0.5) - 1.0;                             // 종류(0 돌길·1 데크·2 흙길). 길 아닌 칸(음수)은 채울 때 그릴 종류
+        float gpW = gpSelf > 0.5 ? clamp((fract(vPath) - 0.05) / 0.9, 0.0, 1.0) : 1.0;                          // 세기(groundChunks.js packPath)${EDGE ? `
+        if (dot(vEdge, vec4(1.0)) > 0.002) {                                                                    // 테두리 칸: 둥글게(너머 색 vEdge.rgb와 바꿔 칠함)
+          vec2 gpE = gpEdge(vPatP, clamp(vCellUV / 16.0, 0.0, 1.0), gpSelf, floor(vEdge.a * 255.0 + 0.5), gpFw); gpIn = gpE.x; gpEy = gpE.y;
+          diffuseColor.rgb = gpSelf > 0.5 ? mix(vEdge.rgb, diffuseColor.rgb, gpIn) : mix(diffuseColor.rgb, vEdge.rgb, gpIn);
+          ${snowK ? `gpSnowC = gpSelf > 0.5 ? vSnowClear * gpIn : mix(vSnowClear, gpK < 1.5 ? ${gpf(snowClear(GroundType.Cobble))} : ${gpf(snowClear(GroundType.Dirt))}, gpIn);` : ""}
+          ${EDGE.curb ? `gpCurb = gpIn * (1.0 - smoothstep(${gpf(EDGE.curb)} - gpFw * 0.75, ${gpf(EDGE.curb)} + gpFw * 0.75, gpE.y));   // 연석: 테두리 안쪽 한 줄` : ""}
+        }` : ""}
+        if (gpIn > 0.001) {
+          vec3 gpM = gpK < 0.5 ? gpCobble(vPatP, gpFw) : vec3(gpK < 1.5 ? gpDeck(vPatP, gpFw) : gpDirt(vPatP, gpFw));${EDGE && EDGE.curb ? `
+          vec3 gpCurbC = gpK < 0.5 ? vec3(${COBBLE_FAR.map(v => gpf(+(v * 1.1).toFixed(3))).join(", ")}) : vec3(1.1);                            // 연석 돌: 길보다 조금 밝게, 틈 없이 매끈
+          float gpJ = 1.0 - 0.22 * gpIn * (1.0 - smoothstep(0.0, gpFw * 1.5 + 0.012, abs(gpEy - ${gpf(EDGE?.curb || 0)})));   // 연석과 길 사이 가는 틈
+          gpM = mix(gpM, gpCurbC, gpCurb) * gpJ;` : ""}
+          diffuseColor.rgb *= mix(vec3(1.0), gpM, gpW * gpIn);
+        }
       }`);
   };
   mat.customProgramCacheKey = () => (prevKey ? prevKey() : "") + "-pattern";

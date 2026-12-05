@@ -1633,11 +1633,27 @@ test("바닥 그림: 길(돌길·데크·흙길) 경계는 또렷하게 끊고 �
   // 꼭짓점이 '길 가까이'인지는 위치만으로(칸 범위 검사 pathIn): 칸마다 정하면 길 옆 잔디-모래 경계 꼭짓점이 양쪽 칸에서 다르게 비틀려 이음매가 생김
   const { pathIn } = await import("../src/world/groundLook.js");
   assert.ok(pathIn(g, 2, 2, 5, 5) && pathIn(g, 0, 3, 3, 6) && !pathIn(g, 0, 11, 7, 11) && !pathIn(g, 9, 11, 0, 11));
-  // 밝기(L*): 잔디와 길 셋은 15 넘게, 길끼리는 7 넘게 차이(색맹도 밝기로 구분; 돌길·흙길은 푸른빛·노란빛으로도 갈림)
-  const L = hex => { const f = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
-    const Y = 0.2126 * f((hex >> 16) & 255) + 0.7152 * f((hex >> 8) & 255) + 0.0722 * f(hex & 255); return 116 * (Y > 0.008856 ? Math.cbrt(Y) : 7.787 * Y + 16 / 116) - 16; };
-  const ls = [G.Grass, G.Cobble, G.WoodDeck, G.Dirt].map(t => L(GROUND_STYLE[t].colors[0]));
-  for (let i = 0; i < ls.length; i++) for (let j = i + 1; j < ls.length; j++) assert.ok(Math.abs(ls[i] - ls[j]) > (i === 0 ? 15 : 7), `L* ${ls[i].toFixed(1)} vs ${ls[j].toFixed(1)}`);
+  // 길 색 구분(색맹 포함): 잔디와 길 셋은 밝기(L*)가 15 넘게. 길끼리는 밝기 7 넘게 또는 노란기(b*)가 20 넘게 다름 —
+  // 노랑↔파랑 축은 적록 색맹(제2·제1색맹, 색맹의 대부분)에게도 그대로 보여서(돌길을 시안처럼 밝게 하자 흙길과 밝기가 비슷해졌지만 돌길은 노란기가 거의 없고 흙길은 진한 황토).
+  // 그리고 모든 짝이 제2·제1색맹 흉내(Machado 2009, 선형 RGB) 색에서도 ΔE 15 넘게 다름
+  const lin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const rgbOf = hex => [lin((hex >> 16) & 255), lin((hex >> 8) & 255), lin(hex & 255)];
+  const lab = ([r, g, b]) => { const f = t => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+    const X = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505), Y = f(0.2126 * r + 0.7152 * g + 0.0722 * b), Z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089);
+    return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)]; };
+  const cvd = M => c => M.map(row => Math.max(0, row[0] * c[0] + row[1] * c[1] + row[2] * c[2]));
+  const deut = cvd([[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.011820, 0.042940, 0.968881]]);
+  const prot = cvd([[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]]);
+  const dE = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const types = [G.Grass, G.Cobble, G.WoodDeck, G.Dirt], rgbs = types.map(t => rgbOf(GROUND_STYLE[t].colors[0])), labs = rgbs.map(lab);
+  for (let i = 0; i < types.length; i++) for (let j = i + 1; j < types.length; j++) {
+    const [a, b] = [labs[i], labs[j]], dL = Math.abs(a[0] - b[0]), dB = Math.abs(a[2] - b[2]), msg = `${types[i]}·${types[j]}: L* ${a[0].toFixed(1)} vs ${b[0].toFixed(1)}, b* ${a[2].toFixed(1)} vs ${b[2].toFixed(1)}`;
+    if (i === 0) assert.ok(dL > 15, msg); else assert.ok(dL > 7 || dB > 20, msg);
+    for (const sim of [deut, prot]) assert.ok(dE(lab(sim(rgbs[i])), lab(sim(rgbs[j]))) > 15, "색맹 흉내 " + msg);
+  }
+  // 돌길 무늬(셰이더)의 평균 색이 꼭짓점 색과 거의 같아야 위 비교가 실제로 보이는 색의 비교(밝기 ±5% 안)
+  const { COBBLE_FAR } = await import("../src/render/groundPattern.js");
+  assert.ok(Math.abs(0.2126 * COBBLE_FAR[0] + 0.7152 * COBBLE_FAR[1] + 0.0722 * COBBLE_FAR[2] - 1) < 0.05, String(COBBLE_FAR));
 });
 
 test("카메라 각도 계산(quarterView.js): 짧은 쪽으로 도는 양 · 벡터 ↔ (거리·방향·기울기) 왕복 · 건설 모드 고정 쿼터뷰(QuarterCam)는 없음", async () => {

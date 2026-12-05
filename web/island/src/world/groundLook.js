@@ -54,3 +54,31 @@ export function pathEdge(grid, x, z) {
 }
 /** 이 칸을 몇 조각으로 그릴지: 거리별 상세도(sub)에, 좁은 칠하기 둘레나 길 테두리면 최소 EDGE_SUB */
 export const cellSub = (grid, x, z, sub) => (sub < EDGE_SUB && (nearThin(grid, x, z) || pathEdge(grid, x, z)) ? EDGE_SUB : sub);
+
+// ---- 길 테두리 둥글게(셰이더 render/groundPattern.js gpEdge가 씀): 칸 계단 모양 대신 바깥 모서리는 둥글게 깎고, 안쪽(오목한) 모서리는 둥글게 채움.
+//  칸마다 둘레 8칸이 '돌길·흙길로 덮였는지'(1/0)를 8비트로 넘기면 셰이더가 칸 가운데 네 개 사이를 이어(양선형) 0.5 선을 테두리로 그림 →
+//  어느 칸에서 재도 같은 값이라 칸 사이 이음매가 없음. 나무 데크는 각진 게 자연스러워 깎지 않음(데크와 맞닿은 곳도 그대로).
+export const ROUND_TYPES = new Set([GroundType.Cobble, GroundType.Dirt]);
+/** 둘레 8칸 비트 순서: +x, −x, +z, −z, (+x,+z), (−x,+z), (+x,−z), (−x,−z) — groundPattern.js gpEdge와 같아야 함 */
+export const EDGE_DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+/** 칸 (x, z)의 테두리 정보: { self(1 덮임·0 아님), mask(둘레 8비트), other(테두리 너머 바닥 종류: 덮인 칸이면 둘레의 잔디 등, 아니면 둘레 길 종류) } 또는 null(둥글게 할 것 없음).
+ *  물·밖·높이가 다른 이웃(절벽)·(덮인 칸에게) 나무 데크는 제 칸과 같은 것으로 봄 → 그쪽으로는 깎거나 채우지 않음 */
+export function edgeMask(grid, x, z) {
+  const c = grid.get(x, z); if (!c || grid.isWater(x, z)) return null;
+  const t = c.groundType; if (t === GroundType.WoodDeck) return null;
+  const self = ROUND_TYPES.has(t) ? 1 : 0, cnt = new Map();
+  let mask = 0;
+  EDGE_DIRS.forEach(([dx, dz], i) => {
+    const n = grid.get(x + dx, z + dz);
+    let o = self;
+    if (n && !grid.isWater(x + dx, z + dz) && Math.abs(n.elevation - c.elevation) < 0.05) {
+      const u = n.groundType;
+      o = ROUND_TYPES.has(u) ? 1 : u === GroundType.WoodDeck ? self : 0;
+      if (o !== self) cnt.set(u, (cnt.get(u) || 0) + (i < 4 ? 2 : 1));                 // 곧은 이웃을 더 쳐서 대표 종류 고름
+    }
+    if (o) mask |= 1 << i;
+  });
+  if (!cnt.size) return null;                                                          // 둘레가 다 같은 쪽: 둥글게 할 것 없음
+  let other = null, best = -1; for (const [u, k] of cnt) if (k > best) { best = k; other = u; }
+  return { self, mask, other };
+}
