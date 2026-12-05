@@ -335,9 +335,16 @@ export function doorPoint(b, toWorldX, toWorldZ) {
   return new THREE.Vector3(toWorldX(b.door.x + 0.5 - sx * 0.55), (b.elevation ?? 0) + 0.85, toWorldZ(b.door.z + 0.5 - sz * 0.55));
 }
 export const DOOR_HIT_PX = 22;                                                     // 반지름(지름 44px)
+/** 문이 카메라 쪽을 보나(문 바깥 방향 · 카메라 쪽 > 0). 건물 뒤에 숨은 문은 누르기·안내에서 뺌(건물 몸통을 눌렀는데 안이 열리지 않게) */
+export function doorFaces(b, camera) {
+  const cx = b.cells.reduce((a, c) => a + c[0] + 0.5, 0) / b.cells.length, cz = b.cells.reduce((a, c) => a + c[1] + 0.5, 0) / b.cells.length;
+  const dx = b.door.x + 0.5 - cx, dz = b.door.z + 0.5 - cz, ax = Math.abs(dx) > Math.abs(dz), nx = ax ? Math.sign(dx) : 0, nz = ax ? 0 : Math.sign(dz);
+  const f = new THREE.Vector3(); camera.getWorldDirection(f); return nx * -f.x + nz * -f.z > 0.05;
+}
 export function doorHit(list, camera, rect, x, y, toWorldX, toWorldZ) {
   let best = null, bd = 1e9; const p = new THREE.Vector3(), q = new THREE.Vector3(), rt = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
   for (const b of list) {
+    if (!doorFaces(b, camera)) continue;
     const d0 = doorPoint(b, toWorldX, toWorldZ); p.copy(d0).project(camera); if (p.z > 1 || p.z < -1) continue;
     q.copy(d0).addScaledVector(rt, 0.6).project(camera);
     const sx = rect.left + (p.x * 0.5 + 0.5) * rect.width, sy = rect.top + (-p.y * 0.5 + 0.5) * rect.height, half = Math.abs(q.x - p.x) * 0.5 * rect.width;
