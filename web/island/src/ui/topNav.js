@@ -20,11 +20,13 @@ const tnShort = n => { const v = Math.floor(Number(n) || 0); return Math.abs(v) 
 /** 금고가 이만큼 넘으면 「남아돎」(PDF 2쪽: 금고에 쌓인 남는 돈 2,076을 한눈에) */
 export const VAULT_PLENTY = 1000;
 /** 🏦 칸: { big, word, tone(ok|low|empty|plenty|null) } */
-export function vaultCellOf({ economy = true, vault = 0, owed = 0, state = "ok", coins = 0 } = {}) {
+export function vaultCellOf({ economy = true, vault = 0, owed = 0, state = "ok", coins = 0, keep = 0 } = {}) {
   if (!economy) return { big: `🪙 ${tnShort(coins)}`, word: "가진 동전", tone: null };
   const big = `🏦 ${tnShort(vault)}`;
   if (state === "empty") return { big, word: owed > 0 ? "💸 품삯 밀림" : "🚨 바닥", tone: "empty" };
   if (state === "low") return { big, word: "⚠️ 모자람", tone: "low" };
+  if (keep > 0 && vault < keep) return { big, word: "빠듯함", tone: "low" };   // 품삯 몫(BUY_KEEP × P)보다 적음: 품삯은 주지만 저장고 매입·물건 사 주기는 멈춤
+
   return vault >= VAULT_PLENTY ? { big, word: "남아돎", tone: "plenty" } : { big, word: "알맞음", tone: "ok" };
 }
 /** 물가가 하루에 이만큼 넘게 움직이면 「오르는 중」·「내리는 중」(monetary.js STABLE_PI와 같은 1%) */

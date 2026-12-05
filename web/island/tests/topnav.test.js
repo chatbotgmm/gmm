@@ -18,6 +18,8 @@ test("🏦 칸: 금고 값 + 모자람·알맞음·남아돎 낱말(색만으로
   assert.deepEqual(T.vaultCellOf({ vault: 1240 }), { big: "🏦 1,240", word: "남아돎", tone: "plenty" });
   assert.deepEqual(T.vaultCellOf({ vault: 261 }), { big: "🏦 261", word: "알맞음", tone: "ok" });
   assert.equal(T.vaultCellOf({ vault: 30, state: "low" }).word, "⚠️ 모자람");
+  assert.deepEqual(T.vaultCellOf({ vault: 46, keep: 44.4 }), { big: "🏦 46", word: "알맞음", tone: "ok" }, "품삯 몫보다 많으면 알맞음");
+  assert.deepEqual(T.vaultCellOf({ vault: 40, keep: 44.4 }), { big: "🏦 40", word: "빠듯함", tone: "low" }, "품삯 몫보다 적으면 빠듯함");
   assert.equal(T.vaultCellOf({ vault: 0, state: "empty" }).word, "🚨 바닥");
   assert.equal(T.vaultCellOf({ vault: 0, state: "empty", owed: 12 }).word, "💸 품삯 밀림");
   assert.equal(T.vaultCellOf({ vault: 123456 }).big, "🏦 12.3만", "큰 수는 줄여서 칸 폭을 지킴");

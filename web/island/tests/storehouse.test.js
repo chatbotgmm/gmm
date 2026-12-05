@@ -155,7 +155,7 @@ test("저장고 카드: 세 역할이 한 장에, 글은 깨끗하고 가운뎃�
   assert.match(c.parts[3], /이 저장고 재료 <b>15 \/ 60<\/b> 🪵 12 🪨 3 ⛓️ 0/);
   assert.match(c.parts[4], /⚖️ 음식 값 <b>🪙\d+<\/b>/);
   const btns = c.parts[4].match(/data-act="stab" data-v="\d"/g); assert.equal(btns.length, 3);
-  assert.match(c.parts[4], /data-v="1" aria-checked="true" class="on">보통/);
+  assert.match(c.parts[4], /data-v="1" aria-checked="true" class="on"><b>보통<\/b>/);
   w.setGranaryStab(0); assert.match(V.storeCardOf(st, w).parts[4], /물가 안정을 껐어요/);
 });
 

@@ -225,6 +225,16 @@ const bdGo = (app, label) => `<button type="button" class="bc-go" data-act="app"
 const bdRole = t => `<p class="bc-line">${bdEsc(t)}</p>`;
 const bdOne = n => Math.round(n * 10) / 10;
 
+/** 물가 안정 단추 밑 짧은 한 줄: 무엇을 하는지(granary.js stabBand·stabPrice 규칙 그대로) */
+export const STAB_SUB = ["값 안 잡음", "조금 잡음", "꽉 잡음"];
+
+/** 저장고 매입이 막힌 까닭을 숫자로: 은행은 품삯 줄 돈(BUY_KEEP × P)을 남기고 그 위로만 음식을 사 모음(World.granaryCanBuy).
+ *  금고가 위쪽 줄에서 「알맞음」이어도 이 몫 때문에 못 살 수 있어 「모자라서」만으로는 헷갈림 */
+export function storeVaultWarn(vault, keep) {
+  const k = Math.ceil(keep), free = Math.max(0, Math.floor(vault - keep));
+  return `<p class="bc-warn">🏦 금고 🪙${fmtNum(Math.floor(vault))}에서 품삯 몫 🪙${fmtNum(k)} 빼면 🪙${fmtNum(free)}, 음식 하나 🪙${GRANARY_BUY}라 못 사 모아요</p>`;
+}
+
 /** 🏚️ 저장고: 음식 n / 칸(막대) · 역할 한 줄 · ❄️ 겨울까지 N일, 버틸 수 있는 날 M일 · 🧱 이 저장고 재료 · ⚖️ 물가 안정 세기(끄기 보통 강하게) · 자세히.
  *  today: 기기 날짜(겨울까지 남은 날, 없으면 마을의 오늘 부탁 날짜 → 기기 시계) */
 export function storeCardOf(b, w, more = bdMore, today = null) {
@@ -238,7 +248,7 @@ export function storeCardOf(b, w, more = bdMore, today = null) {
     (toWinter > 0 && toWinter <= WINTER_HINT_DAYS && days != null && days < 1 ? `<p class="bc-warn">겨울엔 낚시와 밭일이 줄어요. 지금 채워 두세요</p>` : "");
   const producers = w.units.filter(u => u.job === "farmer" || u.job === "fisher").length;
   const warn = !producers ? `<p class="bc-warn">🌾 농부나 어부가 없어서 채울 갈매미가 없어요</p>`
-    : w.monOn?.() && w.bank && w.bank.vault - (w.vaultKeep?.() ?? 0) < GRANARY_BUY ? `<p class="bc-warn">🏦 금고 돈이 모자라서 지금은 음식을 못 받아요</p>` : "";
+    : w.monOn?.() && w.bank && w.bank.vault - (w.vaultKeep?.() ?? 0) < GRANARY_BUY ? storeVaultWarn(w.bank.vault, w.vaultKeep?.() ?? 0) : "";
   const today1 = `<p class="bc-line">📅 오늘 맡김 <b>${t.stock}개</b>, 사 먹음 <b>${t.buy}번</b>, 나눠 받음 <b>${t.free}번</b></p>`;
   // 🧱 공용 창고: 이 저장고에 놓인 재료
   const m = b.mat || {}, ms = MATS.reduce((a, k) => a + (m[k] || 0), 0);
@@ -255,7 +265,7 @@ export function storeCardOf(b, w, more = bdMore, today = null) {
     : `평소보다 비싸서 지금은 사 모으지 않아요`;
   const rule = mode === 0 ? "" : `<p class="bc-note">🪙${show(band.buy)} 이하면 사 모으고, 🪙${show(band.sell)}보다 비싸지면 ${mode === 2 ? `🪙${show(band.sell)}에` : "지금 값보다 한 칸 싸게"} 풀어요. 저장고가 반도 안 찼으면 값과 상관없이 모아요</p>`;
   const stab = `<p class="bc-line">⚖️ 음식 값 <b>🪙${price}</b>, ${state}</p>${rule}` +
-    `<div class="bc-tabs" role="radiogroup" aria-label="물가 안정 세기">${STAB_MODES.map(o => `<button type="button" role="radio" data-act="stab" data-v="${o.v}" aria-checked="${o.v === mode}"${o.v === mode ? ` class="on"` : ""}>${o.name}</button>`).join("")}</div>`;
+    `<div class="bc-tabs bc-tabs2" role="radiogroup" aria-label="물가 안정 세기">${STAB_MODES.map(o => `<button type="button" role="radio" data-act="stab" data-v="${o.v}" aria-checked="${o.v === mode}"${o.v === mode ? ` class="on"` : ""}><b>${o.name}</b><span class="bc-sub">${STAB_SUB[o.v]}</span></button>`).join("")}</div>`;
   const how = `<table class="tbl bc-tbl"><tr><td>한 마리가 겨울 하루에 먹는 음식</td><td>${bdOne(per)}개</td></tr><tr><td>주민 ${pop}마리가 겨울 하루에 먹는 음식</td><td>${bdOne(per * pop)}개</td></tr>` +
     `<tr><td>맡길 때 한 개 값</td><td>🪙${GRANARY_BUY}</td></tr><tr><td>사 먹을 때 한 개 값</td><td>🪙${price}</td></tr><tr><td>음식 칸</td><td>한 채에 ${GRANARY_MAX}개</td></tr><tr><td>재료 칸</td><td>한 채에 ${MAT_CAP}개</td></tr></table>` +
     `<p class="bc-note">마을 하루는 10분이에요. 배는 1초에 ${HUNGER_PER_SEC}씩 줄고 겨울엔 ${SEASONS.winter.hunger}배 빨리 고파요. 음식 한 개는 배를 ${FOOD_FULL} 채워요${(w.hungerScale ?? 1) !== 1 ? `. 넓은 섬은 배고픔이 ${w.hungerScale}배예요` : ""}</p>` +
