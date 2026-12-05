@@ -197,3 +197,7 @@ test("닫히자마자 묻는 ready도 방금 닫힌 때를 앎(tick을 기다리
   set(null); assert.equal(g.ready(5000), false, "tick 전에 물어도 바로 꺼내지 않음");
   assert.equal(g.ready(5000 + G.GATE_CALM_MS), true);
 });
+
+test("처음 안내는 닫힌 뒤 첫 보상 띠가 다 지나간 다음에(말풍선이 띠를 덮지 않게)", () => {
+  assert.ok(G.GATE_STAGGER.coach >= G.GATE_STAGGER.reward + R.RF_MEDIUM_MS);
+});

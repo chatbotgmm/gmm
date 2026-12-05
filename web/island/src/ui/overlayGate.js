@@ -11,7 +11,7 @@ export const GATE_BADGE_MS = 20000;  // 판이 이만큼 열려 있으면 🔔 n
 export const GATE_MAX = 8;           // 판이 열린 동안 알림 줄이 기다리게 하는 수(평소 3)
 export const GATE_GAP_MS = 600;      // whenFree로 맡긴 일을 하나씩 꺼내는 틈
 /** 닫힌 뒤 갈래마다 조금씩 늦게(한꺼번에 셋이 뜨지 않게): 알림 줄 → 보상 띠 → 처음 안내 */
-export const GATE_STAGGER = Object.freeze({ toast: 0, reward: 1200, coach: 2400 });
+export const GATE_STAGGER = Object.freeze({ toast: 0, reward: 1200, coach: 4000 });   // 처음 안내는 보상 띠(1.2초 + 2.6초)가 지나간 뒤
 
 /** 판 하나. probe() = 지금 열린 읽는 판 이름(없으면 null). hold(이름)/release(이름) = 화면에 없는 이유로 붙잡기 */
 export function makeOverlayGate({ probe = () => null, tapMs = GATE_TAP_MS, calmMs = GATE_CALM_MS, badgeMs = GATE_BADGE_MS, gap = GATE_GAP_MS } = {}) {
