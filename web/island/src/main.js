@@ -231,7 +231,7 @@ function mount(w) {
   view = new ViewGrid(world.grid, world.seed);                                  // 끝없는 보기 격자: 시작 섬 안은 world.grid 그대로, 밖은 씨앗으로 생성(시뮬은 world.grid만 봄)
   chunks = new GroundChunks(worldRoot, view); chunks.sync(); stream = new ChunkStream(worldRoot, chunks, view);   // 바깥 땅 조각은 보는 곳 둘레만 올리고 내림
   waterWin = new WaterWindow(water, view, waterSize()); waterWin.update(controls.target, true); world.on("ground", () => { waterDirty = true; });   // 물 깊이 창(얕은 물빛·물거품): 보는 곳을 따라감
-  buildingViews = new BuildingViews(worldRoot, world, overlay);
+  buildingViews?.dispose(); buildingViews = new BuildingViews(worldRoot, world, overlay);
   world.maxGulls = quality.cfg.maxGulls ?? 20;                                  // 갈매미 상한은 화질 설정(population.js)
   world.maxGuests = quality.cfg.maxGuests ?? MAX_GUESTS; world.boatSkip = !!quality.cfg.boatLite;   // ⛵ 손님 상한·배 연출 생략도 화질 설정(boats.js)
   boatViews?.dispose(); boatViews = new BoatViews(worldRoot, world, overlay, charPool, { playAnim, walkScale: WALK_SCALE, speedBoost: SPEED_BOOST }); boatViews.setLite(world.boatSkip);   // ⛵ 손님 배·손님 갈매미·부두 배지
@@ -656,6 +656,7 @@ function frameBody() {
   unitViews.sync(ready ? dt * steps : dt, playAnim, WALK_SCALE, RUN_SCALE, SPEED_BOOST, simT, camera);
   buildingViews.updateConstruction(dt, controls.target);
   juice.update();                                                                // 주스: 몸·건물 찌그러짐·떨어짐을 이번 프레임 자리에 더함(이름표·말풍선이 그 자리를 봄)
+  buildingViews.lanterns.update(dt, daylight.glow, controls.target, drawDist * 0.7, quality.cfg.lampLights > 0);   // 문 옆 벽 등불: 밤·전기 세기(매 프레임), 자리·켜짐은 0.25초마다 또는 건물이 움직일 때(render/wallLanterns.js), 주스가 건물을 움직인 뒤에 불러야 같은 프레임에 따라감 · 빛 번짐은 성능 우선에서 끔
   tickFountains(dt, renderer.domElement.height);                                 // 분수 물·물방울 시간(셰이더가 움직임) · 물방울 크기는 그리는 화면 높이로
   evolveFx.update(world, dt);
   gullTags.update(dt, world, unitViews, camera, innerWidth, innerHeight, { mode: hud.uiPrefs?.tags, build: tools.mode !== "view", follow: unitControl.follow, form: document.documentElement.dataset.form, night: (daylight.night ?? 0) > 0.5 });   // 말풍선보다 먼저(말풍선이 이름표 위로)

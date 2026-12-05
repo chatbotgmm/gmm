@@ -150,8 +150,10 @@ export const BUILDINGS = {
   //  visit: 누구나 들러 쉬는 곳(World.canEnter) — 안에 있는 동안 초당 오르는 욕구(fun 재미 · social 친구 · energy 기력 · warm 체온), 들어갈 때 한 번 grow 성장 키 · bread 빵 한 조각(🪙1 → 금고, 배부름 +8)
   //  inn: 손님 침대 수(world/guests.js assignBeds — 갈매미 집 자리를 쓰지 않음) · furnShop: 가구를 팖(잡화점과 같이, World.shopB) · lamp: 가로등처럼 켜지는 등(world/power.js)
   //  문은 모델 +x → modelYaw −π/2(+z), 비행선 승강장·기상 관측소만 원본이 +z라 0. 높이·폭은 칸에 비율 그대로(fit은 너무 클 때만)
+  // 랜턴: 따로 짓지 않음(2026-12-05 사용자). 건물 문 옆 벽 등불로만 씀(data/wallLanterns.js · render/wallLanterns.js · assets/props/wall_lantern.glb).
+  // 예전 저장에 놓인 랜턴은 그대로 불러와 보이고 켜지고 철거할 수 있게 정의는 남김: menu: false(건설 목록에서 뺌) · retired(새로 못 놓음, World.check)
   lantern2: {
-    id: "lantern2", builtBy: "builder", deco: true, lamp: true, note: "풍차 전기가 닿는 곳에서만 밤에 켜져요", cost: { wood: 1, stone: 1 }, tier: 1, name: "랜턴", footprint: { w: 1, d: 1 }, work: 1, height: 1.05,
+    id: "lantern2", menu: false, retired: true, builtBy: "builder", deco: true, lamp: true, note: "풍차 전기가 닿는 곳에서만 밤에 켜져요", cost: { wood: 1, stone: 1 }, tier: 1, name: "랜턴", footprint: { w: 1, d: 1 }, work: 1, height: 1.05,
     asset: "assets/props/lantern2_{T}.glb", modelYaw: -Math.PI / 2, fit: { w: 0.7, d: 0.7 },   // 남색 틀·금테 큰 랜턴(고리는 뒤쪽): 0.7 m 칸에 → 높이 약 1.05 m. 유리판이 발광 마스크(lampBody, tools/lantern_mask.py)
     placeholder: { wall: 0x3c4466, roof: 0xe8e2d0, roof_shape: "flat" }, interior: { w: 1, d: 1 },
   },
