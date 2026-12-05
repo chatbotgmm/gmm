@@ -6,6 +6,7 @@ import { GRID_W, toWorldX, toWorldZ, toGridX, toGridZ } from "./config.js";
 import { GroundChunks } from "./render/groundChunks.js";
 import { ViewGrid } from "./render/viewGrid.js";
 import { SOFT } from "./world/chunkGrid.js";
+import { defOf } from "./world/sizedDef.js";
 import { ChunkStream } from "./render/chunkStream.js";
 import { WaterWindow } from "./render/waterWindow.js";
 import { terrainHeight } from "./world/terrain.js";
@@ -530,7 +531,7 @@ hud.onOverview = () => { if (tools.mode !== "view" || roomView.isOpen) { hud.sta
   hud.houseCard(null); unitControl.overview(portrait(), viewCam.locked ? (off, p) => viewCam.overviewGoal(HOME_TARGET, p) : undefined); };   // 가까운 비스듬히: 55 m·58°(위에서 보는 쪽)
 const homeBtn = document.getElementById("homeBtn"); homeBtn.onclick = () => hud.onOverview();
 // 🏠 집 보기(따라가기 카드): 따라가기를 풀고 보던 각도 그대로 그 집으로 화면을 옮김 + 집 카드
-hud.onGoto = b => { const f = BUILDINGS[b.defId].footprint, tw = b.rot % 2 ? f.d : f.w, td = b.rot % 2 ? f.w : f.d, off = camera.position.clone().sub(controls.target);
+hud.onGoto = b => { const f = defOf(b).footprint, tw = b.rot % 2 ? f.d : f.w, td = b.rot % 2 ? f.w : f.d, off = camera.position.clone().sub(controls.target);
   unitControl.setFollow(null, true); controls.target.set(toWorldX(b.x + tw / 2), controls.target.y, toWorldZ(b.z + td / 2)); camera.position.copy(controls.target).add(off);
   hud.houseCard(tools.mode === "view" ? b : null); };
 // 🗝 칸 자리로 화면 옮기기(이야기 반짝이·등대·동굴 알림을 누름) · 수첩 [고치기]·[고치러 가기]
