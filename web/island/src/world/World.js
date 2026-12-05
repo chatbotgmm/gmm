@@ -821,11 +821,11 @@ export class World {
     return { total, n, repaid };
   }
 
-  /** 대출을 갚고도 주머니에 남길 돈: REPAY_KEEP, 추웠던 적이 있어 다음 옷을 사야 하는 갈매미는 옷값 + 밥값 두 번어치(unitBrain이 옷을 사러 가는 문턱).
+  /** 대출을 갚고도 주머니에 남길 돈: REPAY_KEEP과 밥값 두 번어치 중 큰 것, 추웠던 적이 있어 다음 옷을 사야 하는 갈매미는 옷값 + 밥값 두 번어치(unitBrain이 옷을 사러 가는 문턱).
    *  낮 동안 갚기가 REPAY_KEEP 위를 5초마다 다 가져가 빚진 갈매미가 겨우내 목도리·외투를 못 사던 것을 막음(밥과 같이 옷도 빚보다 먼저) */
   repayKeep(u) {
-    const cw = (u.feltCold || 0) >= 1 && this.shopB() ? CLO.nextClothes(u) : null;
-    return cw ? Math.max(BK.REPAY_KEEP, CLOTHES[cw].price + 2 * this.foodPrice()) : BK.REPAY_KEEP;
+    const cw = (u.feltCold || 0) >= 1 && this.shopB() ? CLO.nextClothes(u) : null, meals = 2 * this.foodPrice();   // 밥값 두 번어치: 물가 P가 2까지 오르면 음식 값이 10까지 → REPAY_KEEP 10이 한 끼뿐이라 늘 둘 중 큰 쪽
+    return Math.max(BK.REPAY_KEEP, meals, cw ? CLOTHES[cw].price + meals : 0);
   }
   /** 대출 k 갚기(repayOf가 정한 돈): 주머니(repayKeep 위) → 모자라면 예금에서 → 금고(장부 repay) */
   takeRepay(u, k) {

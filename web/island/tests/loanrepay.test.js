@@ -89,3 +89,12 @@ test("옛 저장의 불어난 빚(orig 없음): 처음 빚 ≈ per × 5로 보�
   const M = x => x.bank.vault + x.units.reduce((a, u) => a + (u.coins || 0) + (u.saved || 0), 0);
   assert.equal(M(w2), M(w), "빚을 줄여도 금고·주머니·예금은 그대로");
 });
+
+test("밥값 두 번어치는 빚보다 먼저: 물가가 올라 음식 값 × 2가 REPAY_KEEP(10)을 넘으면 갚기가 그만큼 남김(리뷰 고침)", () => {
+  const { w, mini } = town(); mini.loan = { left: 40, per: 8, orig: 40, due: 30 }; mini.coins = 40;
+  w.prices.food = 4; assert.equal(w.repayKeep(mini), BK.REPAY_KEEP, "음식 4 → 8 < 10 → 10");
+  w.prices.food = 8; assert.equal(w.repayKeep(mini), 16, "물가 2 · 겨울 음식 8 → 두 끼 16");
+  w.payDueLoans(); assert.equal(mini.coins, 16, "낮 동안 갚기가 두 끼 값은 남김"); assert.equal(mini.loan.left, 40 - 24);
+  mini.coins = 20; mini.saved = 0; const due = mini.loan.due; w.prices.food = 8;
+  const k = BK.repayOf(mini.loan, mini.coins, 0, w.repayKeep(mini)); assert.equal(k, Math.min(due, 4), "날이 바뀔 때도 같은 문턱");
+});
