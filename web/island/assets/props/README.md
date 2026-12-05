@@ -34,6 +34,7 @@
 | furniture_shop (가구가게) | 19,366 | 사용자 제작(Tripo), 466a7b30….glb (2026-12-05, 아래) |
 | guest_house (게스트하우스) | 18,736 | 사용자 제작(Tripo), 44834a05….glb (2026-12-05, 아래) |
 | lantern2 (랜턴) | 18,732 (+유리판 발광 마스크 512px) | 사용자 제작(Tripo), 2604e863….glb (2026-12-05, 아래) |
+| wall_lantern (벽 등불, 한 파일) | 1,599 (lantern2에서 줄임, 기본색 512px + 마스크 256px) | lantern2에서 만듦(tools/wall_lantern.py, 2026-12-05, 아래) |
 | library (도서관) | 19,430 | 사용자 제작(Tripo), 7d406955….glb (2026-12-05, 아래) |
 | museum (박물관) | 18,878 | 사용자 제작(Tripo), f832bbf7….glb (2026-12-05, 아래) |
 | stage (야외공연장) | 18,814 | 사용자 제작(Tripo), e344c005….glb (2026-12-05, 아래) |
@@ -204,3 +205,11 @@ Kenney building-type-d·b와 지붕 색 바꾸기(roof)는 뺌(파일은 assets/
 - 발광: 건물 15개 중 노란 등불 유리가 있는 모델은 없음(창은 남색 유리) → 건물에는 발광 마스크 없음(lit 아님). 랜턴만 유리판(밝은 회백색·채도 낮은 텍셀, 모델 높이 −0.43~0.13)을
   512px 회색 마스크로 넣고 재질 이름 lampBody(가로등과 같은 규칙: 풍차 전기가 닿을 때만 밤에 켜짐), extras.lamp = 빛 번짐 자리 [0.04, −0.15, 0](유리 가운데, render/daylight.js)
 - 갤러리 사진: `node tools/thumbs.cjs lantern2 bakery stampShop guestHouse summonPlaza furnitureShop library bathhouse stage weatherStation townHall museum embassy tradePort airshipDock`
+
+## 벽 등불 wall_lantern.glb(2026-12-05)
+사용자: 「랜턴 모델은 따로 건설이 아니고, 건축물에 조그맣게 붙이고 발광용으로 쓸거야.」 → lantern2는 건설 목록에서 빼고(catalog `menu: false` · `retired`, 예전 저장의 랜턴은 그대로 불러옴),
+같은 모델을 작게 줄인 벽 등불을 건물 문 옆에 붙임(자리 src/data/wallLanterns.js, 그리기 src/render/wallLanterns.js).
+- 만든 방법: `python3 tools/wall_lantern.py <meshoptimizer가 든 node_modules 폴더>` → lantern2_1k.glb의 면 18,732 → 1,599(meshoptimizer simplify, 오차 0.006, 남은 꼭짓점의 위치·노멀·UV 그대로),
+  기본색 1024 → 512px JPEG 90, 유리판 발광 마스크 512 → 256px PNG. 재질 이름 `wallLantern`(가로등 lampBody 규칙에 안 걸리게), extras.lamp 그대로. 130 KB, 품질 단계 없이 한 파일
+- 벽에 0.22~0.28 m 높이로 붙어서(문 높이의 3분의 1쯤) 원본 면 수·4k 텍스처가 보이지 않음. 섬의 벽 등불 전부를 InstancedMesh 하나로 그림(그림자 안 드리움)
+- 자리: 건물마다 문 양옆 [x, 유리 높이 y, 벽 앞면 z](건물 모델 좌표, 문 +z). z는 앞에서 쏜 광선으로 잰 값(랜턴이 차지하는 둘레 중 가장 앞 면) → 고리판이 벽에 닿고 떠 있지 않음

@@ -48,7 +48,7 @@ test("모델 단계 파일 4k·2k·1k와 갤러리 사진이 모두 있음 · 1k
   assert.equal(j.materials[0].name, "lampBody", "랜턴 유리 = 가로등과 같은 발광 재질 이름"); assert.ok(j.materials[0].emissiveTexture); assert.equal(j.materials[0].extras.lamp.length, 3);
 });
 
-test("별 해금: ★0엔 랜턴 하나만 새로 · ★1 넷 · ★2 다섯(가구가게 포함) · ★3 다섯", () => {
+test("별 해금: ★0엔 랜턴 하나만 새로(지금은 건설 목록에 없음) · ★1 넷 · ★2 다섯(가구가게 포함) · ★3 다섯", () => {
   const at = n => NEW.filter(id => (BUILDINGS[id].rank || 0) === n);
   assert.deepEqual(at(0), ["lantern2"]);
   assert.deepEqual(at(1), ["bakery", "stampShop", "guestHouse", "summonPlaza"]);
@@ -56,8 +56,9 @@ test("별 해금: ★0엔 랜턴 하나만 새로 · ★1 넷 · ★2 다섯(가
   assert.deepEqual(at(3), ["townHall", "museum", "embassy", "tradePort", "airshipDock"]);
   for (const n of [1, 2, 3]) for (const id of at(n)) assert.ok(unlockOf(n).includes(id), `★${n} 새로 생긴 것에 ${id}`);
   const w = fresh(); w.rank = 1; w.fame.stars = 1; const c = w.center; let spot = null;
-  for (let r = 2; r < 30 && !spot; r++) for (let dz = -r; dz <= r && !spot; dz++) for (let dx = -r; dx <= r && !spot; dx++) { const x = Math.floor(c.x) + dx, z = Math.floor(c.z) + dz; if (/별/.test(w.check("bakery", x, z, 0).reason || "") === false && w.check("lantern2", x, z, 0).ok) { w.rank = 0; w.fame.stars = 0; if (/별 1개/.test(w.check("bakery", x, z, 0).reason || "")) spot = [x, z]; w.rank = 1; w.fame.stars = 1; } }
-  assert.ok(spot, "★0이면 베이커리 자리에 「별 1개 마을이 되면」"); w.rank = 0; w.fame.stars = 0; assert.ok(w.check("lantern2", spot[0], spot[1], 0).ok, "랜턴은 ★0부터");
+  for (let r = 2; r < 30 && !spot; r++) for (let dz = -r; dz <= r && !spot; dz++) for (let dx = -r; dx <= r && !spot; dx++) { const x = Math.floor(c.x) + dx, z = Math.floor(c.z) + dz; if (/별/.test(w.check("bakery", x, z, 0).reason || "") === false && w.check("streetlamp", x, z, 0).ok) { w.rank = 0; w.fame.stars = 0; if (/별 1개/.test(w.check("bakery", x, z, 0).reason || "")) spot = [x, z]; w.rank = 1; w.fame.stars = 1; } }
+  assert.ok(spot, "★0이면 베이커리 자리에 「별 1개 마을이 되면」"); w.rank = 0; w.fame.stars = 0;
+  const lt = w.check("lantern2", spot[0], spot[1], 0); assert.ok(!lt.ok && /문 옆/.test(lt.reason), "랜턴은 이제 따로 못 지음(벽 등불로만, data/wallLanterns.js)");
 });
 
 test("게스트하우스: 손님 침대 3 · 갈매미 집 자리를 안 씀 · 새 손님은 게스트하우스부터 · 넷째는 빈 집이나 당일 · 방 꾸미기 바람은 안 나옴", () => {
@@ -98,7 +99,7 @@ test("들르는 곳: 누구나 들어감 · 안에서 재미·친구·기력·�
   u2.insideBuildingId = null; u2.coins = 0; u2.full = 50; enterBuilding(u2, bak, () => 0.5, w); assert.equal(u2.full, 50, "돈이 없으면 구경만");
 });
 
-test("랜턴: 가로등처럼 전기가 있어야 켜짐(전기 없음 배지 · 불빛 곁)", () => {
+test("예전 저장에 있던 랜턴: 가로등처럼 전기가 있어야 켜짐(전기 없음 배지 · 불빛 곁)", () => {
   const w = fresh(); const l = placeNear(w, "lantern2"); assert.ok(l);
   assert.ok(PW.usesPower(BUILDINGS.lantern2)); assert.ok(PW.powerOpen(w), "랜턴을 놓으면 전기 안내가 열림"); assert.ok(PW.lacksPower(w, l), "풍차가 없으면 전기 없음");
   const u = w.units[0]; u.insideBuildingId = null; u.x = l.door.x + 0.5; u.z = l.door.z + 0.5; assert.ok(w.nearLight(u));
@@ -117,10 +118,10 @@ test("역할 카드 · 바로 열기: 도장가게·소환의 광장은 카드 �
   st.hits = 0; assert.equal(roleTapApp(st, w), null, "짓는 중인 도장가게는 공사장 카드");
 });
 
-test("갤러리: ★0엔 새 건물 중 랜턴과 ★1 넷만 보임(잠금 카드) · 별이 오를 때마다 다음 별 것까지 · 예전 건물은 그대로", () => {
-  const shown = r => NEW.filter(id => galleryShows(BUILDINGS[id], r));
-  assert.deepEqual(shown(0), ["lantern2", "bakery", "stampShop", "guestHouse", "summonPlaza"]);
-  assert.equal(shown(1).length, 10); assert.equal(shown(2).length, 15);
+test("갤러리: ★0엔 새 건물 중 ★1 넷만 보임(잠금 카드) · 별이 오를 때마다 다음 별 것까지 · 예전 건물은 그대로", () => {
+  const shown = r => NEW.filter(id => BUILDINGS[id].menu !== false && galleryShows(BUILDINGS[id], r));   // hud.js 갤러리와 같은 거름
+  assert.deepEqual(shown(0), ["bakery", "stampShop", "guestHouse", "summonPlaza"], "랜턴은 건설 목록에서 빠짐");
+  assert.equal(shown(1).length, 9); assert.equal(shown(2).length, 14);
   assert.ok(galleryShows(BUILDINGS.manor, 0), "큰 집(★3)은 예전처럼 ★0에도 잠금 카드로");
 });
 

@@ -2402,6 +2402,7 @@ export class World {
   /** 놓을 수 있나. 경제가 있으면 마지막에 설계비(금고)를 봄 → 통과하면 { ...r, fee }. opt.free: 갈매미가 스스로 주문한 공사(설계비 없음) */
   check(defId, ax, az, rot, opt = {}) {
     const def = BUILDINGS[defId], r = checkPlacement(this.grid, def, ax, az, rot, this.units);
+    if (def.retired) return { ...r, ok: false, reason: `${def.name}은 이제 따로 짓지 않고 건물 문 옆에 달려요` };   // 예전 건물(저장에 있던 것만 남음, catalog.js lantern2)
     if (def.upgradeFrom) return { ...r, ok: false, reason: `${def.name}은 다 지은 ${BUILDINGS[def.upgradeFrom].name}을 업그레이드해서 지어요` };   // 업그레이드로만 생기는 건물(startUpgrade)
     if (!r.ok) return r;
     if (r.cells.some(([x, z]) => this.isPlot(x, z))) return { ...r, ok: false, reason: "밭에는 지을 수 없어요" };
