@@ -103,7 +103,7 @@ export class CoachMarks {
   /** 0.4초마다: 단계 넘김 살피기 + 보일 글·자리 정하기(바뀐 때만 DOM을 고침) */
   tick() {
     const h = this.hud, inRoom = document.body.classList.contains("inroom"), editMode = document.body.dataset.mode === "edit";
-    if (inRoom) this.moment("room");
+    if (inRoom && !document.body.classList.contains("inpeek")) this.moment("room");   // 🚪 카페·병원 들여다보기(inpeek)는 꾸미는 방이 아님 → 가구 안내 없음
     let want = null;                                                              // { kind, text, stepNo, target, fold }
     const blocked = this.blocked(), quiet = coachQuiet(h.gate, performance.now());   // quiet: 읽는 카드·판이 열려 있음(overlayGate.js) → 단계·첫 밤·끝 안내는 닫힌 뒤로(방·낚시·선물처럼 방금 만난 것의 안내는 그대로)
     if (!inRoom) this.moments = this.moments.filter(k => k !== "room");          // 방을 이미 나왔으면 방 안내는 안 보여 줌

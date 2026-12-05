@@ -92,7 +92,8 @@ const NEWS_MAKERS = {
   wagePaid: ({ u, n }) => ({ icon: "💸", text: `${josa(u.name, "이", "가")} 밀린 품삯 🪙${n}을 받았어요`, weight: 0 }),
   // 기온·체온(climate.js): 그날 처음 추워함 · 카페 코코아(알림 줄에만)
   chill: ({ u }) => ({ icon: "🥶", text: `${josa(u.name, "이", "가")} 추워해요`, weight: 0 }),
-  cocoa: ({ u, price }) => ({ icon: "☕", text: `${josa(u.name, "이", "가")} 카페에서 코코아로 몸을 녹였어요 🪙${price}`, weight: 0 }),
+  cocoa: ({ u, price, barista }) => ({ icon: "☕", text: barista ? `${josa(u.name, "이", "가")} 바리스타 ${barista}에게 코코아를 받았어요 🪙${price}` : `${josa(u.name, "이", "가")} 카페에서 코코아로 몸을 녹였어요 🪙${price}`, weight: 0 }),
+  barista: ({ b, u, was }) => { const n = BUILDINGS[b?.defId]?.name || "카페"; return { icon: "☕", text: u ? `${josa(u.name, "이", "가")} ${n} 바리스타가 됐어요` : `${was}의 ${n} 바리스타 일이 끝났어요`, weight: u ? 2 : 0 }; },
   // 옷(clothes.js): 갈아입기(알림 줄에만) · 잡화점에서 삼 · 선물로 받아 바로 두름
   dress: ({ u, put, gift }) => put?.length ? { icon: CLOTHES[put[0]]?.icon || "🧣", text: `${josa(u.name, "이", "가")} ${gift ? "선물 받은 " : ""}${josa(CLOTHES[put[0]]?.name || "옷", "을", "를")} ${CLOTHES[put[0]]?.slot === "neck" ? "둘렀어요" : "입었어요"}`, weight: 0 } : null,
   buyClothes: ({ u, id, price }) => CLOTHES[id] ? { icon: CLOTHES[id].icon, text: `${josa(u.name, "이", "가")} 잡화점에서 ${josa(CLOTHES[id].name, "을", "를")} 샀어요 🪙${price}`, weight: 1 } : null,

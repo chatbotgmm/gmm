@@ -10,6 +10,7 @@ import { ITEM_ICON, ITEM_NAME, RAW, GRANARY_BUY, GRANARY_MAX, MAT_CAP, RATION_FU
 import { scaleP } from "../world/monetary.js";
 import { HUNGER_PER_SEC } from "../world/jobs.js";
 import { COCOA_PRICE } from "../world/climate.js";
+import { CUPS_PER_WAGE } from "../world/cafe.js";
 import { GRANARY_ROLE, granaryToday, winterDaysOf, winterMealsPerDay, daysToWinter, dateOfKey, WINTER_HINT_DAYS, MATS, STAB_MODES, STAB_MIN, STAB_FLOOR } from "../world/granary.js";
 import { DONATE_KINDS, DONATE_GIFTS, donatedCount } from "../world/aquarium.js";
 import { WISH_REWARD } from "../world/wishes.js";
@@ -150,7 +151,7 @@ export function clinicCardOf(b, w, more = bdMore) {
     `<b class="bc-sub">아픈 갈매미</b>${sick ? `<ul class="bc-list">${sick}</ul>` : `<p class="dim">지금 아픈 갈매미가 없어요</p>`}` +
     `<p class="bc-note">감기는 밖에서보다 집에서, 집보다 병원 침대에서 훨씬 빨리 나아요.</p>`;
   return { title: `🏥 ${def.name}`, sub: `침대 ${def.beds || 0}개`, parts: [head, slots,
-    more("clinic.doc", "🩺 당번 정하기", pick, { note: doc ? doc.name : "없음" }), more("clinic.more", "자세히 보기", info)] };
+    more("clinic.doc", "🩺 당번 정하기", pick, { note: doc ? doc.name : "없음" }), more("clinic.more", "자세히 보기", info), PEEK_HINT] };
 }
 
 // ---- 잡화점
@@ -264,14 +265,23 @@ export function storeCardOf(b, w, more = bdMore, today = null) {
   return { title: "🏚️ 저장고", sub: "겨울 대비, 공용 창고, 물가 안정", parts: [head, bdRole(GRANARY_ROLE), winter + today1 + warn, mats, stab, more("store.more", "자세히", how)] };
 }
 
-/** ☕ 카페: 들르면 재미·친구, 추우면 코코아 · 지금 안에 있는 갈매미 */
+/** ☕ 카페: 들르면 재미·친구, 추우면 코코아 · 지금 안에 있는 갈매미 · ☕ 바리스타(world/cafe.js, 당번 의사처럼 플레이어가 정함) */
 export function cafeCardOf(b, w, more = bdMore) {
-  const inside = w.units.filter(u => u.insideBuildingId === b.id);
-  const head = sumHead({ icon: "☕", big: `${inside.length}마리`, label: "지금 안에 있어요", line: inside.length ? inside.slice(0, 4).map(u => u.name).join(", ") + (inside.length > 4 ? ` 외 ${inside.length - 4}마리` : "") : "아직 들른 갈매미가 없어요" });
+  const bar = w.baristaOf?.(b) || null, barIn = w.baristaIn?.(b) || null, inside = w.units.filter(u => u.insideBuildingId === b.id && u !== barIn);
+  const wait = inside.filter(u => u.cafeWait != null).length;
+  const line = bar ? `☕ 바리스타 ${bar.name}${barIn ? ", 카운터에 있어요" : ", 손님이 오면 와요"}${wait ? `, 줄 ${wait}마리` : ""}` : inside.length ? inside.slice(0, 4).map(u => u.name).join(", ") + (inside.length > 4 ? ` 외 ${inside.length - 4}마리` : "") : "아직 들른 갈매미가 없어요";
+  const head = sumHead({ icon: "☕", big: `${inside.length}마리`, label: "지금 안에 있어요", line });
   const body = `<p class="bc-note">안에 있는 동안 재미가 1초에 2씩, 친구 마음이 1.5씩 차올라요</p>` +
     `<p class="bc-note">추워진 갈매미는 돈이 🪙${COCOA_PRICE} 이상 있으면 카페에 와서 코코아를 사 마시고 몸을 녹여요. 낸 돈은 금고로 가요</p>`;
-  return { title: "☕ 카페", sub: "쉬어 가는 곳", parts: [head, bdRole(`갈매미가 들러 쉬면 재미와 친구 마음이 차올라요. 추운 날엔 🪙${COCOA_PRICE} 코코아로 몸을 녹여요`), more("cafe.more", "자세히", body)] };
+  const list = [{ id: "", name: "바리스타 없음", note: "손님이 스스로 사 마셔요" }, ...w.units.filter(u => !u.sick || u.unitId === b.barista).map(u => ({ id: u.unitId, name: u.name, note: `${(JOBS[u.job] || {}).icon || ""} ${(JOBS[u.job] || {}).name || ""}` }))];
+  const pick = `<p class="bc-note">바리스타는 손님이 오면 카페에 와서 카운터 뒤에서 코코아를 내려요. 손님은 줄을 서서 받아요. 바리스타가 있으면 쉬러 온 갈매미도 한 잔 주문해요. ${CUPS_PER_WAGE}잔 팔 때마다 금고에서 품삯을 줘요. 하던 일은 그대로 하고 당번 의사와는 함께 못 맡아요</p><div class="bc-pick">` +
+    list.map(o => { const on = (o.id === "" && !bar) || (!!bar && o.id === bar.unitId);
+      return `<button type="button" data-act="barista" data-id="${bdEsc(o.id)}" aria-pressed="${on}"${on ? ` class="on"` : ""}>${on ? "✓ " : ""}${bdEsc(o.name)} <span class="dim">${bdEsc(o.note.trim())}</span></button>`; }).join("") + `</div>`;
+  return { title: "☕ 카페", sub: "쉬어 가는 곳", parts: [head, bdRole(`갈매미가 들러 쉬면 재미와 친구 마음이 차올라요. 추운 날엔 🪙${COCOA_PRICE} 코코아로 몸을 녹여요`), PEEK_HINT,
+    more("cafe.bar", "☕ 바리스타 정하기", pick, { note: bar ? bar.name : "없음" }), more("cafe.more", "자세히", body)] };
 }
+/** 들여다보기 안내(render/peek.js): 섬에서 이 건물의 문을 누르면 안이 보임 */
+export const PEEK_HINT = `<p class="bc-note bc-peek">🚪 섬에서 문을 톡 누르면 안을 들여다볼 수 있어요</p>`;
 
 /** 📮 우체국: 소원이 더 자주 · 축하금 두 배 · 지금 소원 수 · 이룬 소원 · 기다리는 손님 엽서 */
 export function postCardOf(b, w, more = bdMore) {

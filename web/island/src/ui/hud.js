@@ -497,6 +497,13 @@ export class Hud {
     if (act === "stamp") { document.getElementById("houseCard").hidden = true; this.openStampShop(); return; }
     if (act === "app") { document.getElementById("houseCard").hidden = true; this.openRoleApp(t.dataset.app); return; }   // 역할 건물 카드의 앱 단추(마을회관 → 중앙은행 등)
     if (act === "shop") { const s = [...w.buildings.values()].find(o => String(o.id) === t.dataset.id); if (s) this.onGoto?.(s); return; }   // 가구 없는 집 카드: 🛍️ 잡화점으로 + 잡화점 카드
+    if (act === "barista") {                                                        // ☕ 카페 바리스타 정하기(world/cafe.js)
+      const id = t.dataset.id, u = id ? w.units.find(o => String(o.unitId) === id) : null, r = w.setBarista(b.id, u ? u.unitId : null);
+      if (!r.ok) { this.sfx?.no?.(); this.status(r.reason, { kind: "warn" }); return; }
+      this.moreOpen.set("cafe.bar", false);
+      this.status(u ? `${josa(u.name, "이", "가")} 바리스타가 됐어요. 손님이 오면 카운터에서 코코아를 내려요` : "바리스타를 비웠어요. 손님은 예전처럼 스스로 사 마셔요", { kind: "good" });
+      this.syncBldCard(); return;
+    }
     if (act === "doctor") {
       const id = t.dataset.id, u = id ? w.units.find(o => String(o.unitId) === id) : null, r = w.setDoctor(b.id, u ? u.unitId : null);
       if (!r.ok) { this.sfx?.no?.(); this.status(r.reason, { kind: "warn" }); return; }

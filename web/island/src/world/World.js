@@ -55,6 +55,7 @@ import * as CU from "./customize.js";
 import * as CLIM from "./climate.js";
 import * as CLO from "./clothes.js";
 import * as HL from "./health.js";
+import * as CF from "./cafe.js";
 import * as ST from "./story.js";
 import * as NL from "./nightLight.js";
 import { STORY_PIECES, STORY_CHAPTERS, STORY_CHAIR, STORY_WAVE_SECS } from "../data/story.js";
@@ -1049,10 +1050,57 @@ export class World {
     if (u.chillDay !== day) { u.chillDay = day; this.emit("chill", { u }); }
   }
   /** 카페 코코아: 2🪙(금고로) → 체온 즉시 +0.6(40까지). 돈이 모자라면 그냥 몸만 녹임. 샀으면 true */
-  buyCocoa(u) {
+  buyCocoa(u, bar = null, b = null) {
     const price = CLIM.COCOA_PRICE; if ((u.coins || 0) < price) return false;
     u.coins -= price; this.deposit(price, "returned", "shop"); u.bodyT = Math.min(CLIM.BODY_NORMAL, (u.bodyT ?? CLIM.BODY_NORMAL) + CLIM.COCOA_WARM);
-    this.emit("cocoa", { u, price }); return true;
+    this.emit("cocoa", { u, price, b: b || (u.insideBuildingId && this.buildings.get(u.insideBuildingId)) || null, barista: bar?.name || null }); return true;   // b·barista: 들여다보기(render/peek.js)가 카운터에서 받는 모습으로
+  }
+  // ---- ☕ 바리스타(cafe.js): 카페 당번. 플레이어가 카페 카드에서 정함(당번 의사와 같은 방식)
+  cafes() { return [...this.buildings.values()].filter(b => b.defId === "cafe" && this.isDone(b)); }
+  baristaOf(b) { return b?.barista ? this.units.find(o => o.unitId === b.barista) || null : null; }
+  /** 바리스타가 지금 카운터 뒤에 있나(있으면 그 갈매미) */
+  baristaIn(b) { const d = this.baristaOf(b); return d && d.insideBuildingId === b.id && d.insideAct === "barista" && !d.sick ? d : null; }
+  /** 이 갈매미가 맡은 카페(다 지은 것, 없으면 null) */
+  dutyCafe(u) { return this.cafes().find(b => b.barista === u.unitId) || null; }
+  /** 바리스타 정하기(플레이어가 카페 카드에서): unitId가 null이면 비움. 한 마리는 한 카페만, 당번 의사와 겸하지 않음(맡으면 의사 당번은 풀림). { ok, reason } */
+  setBarista(cafeId, unitId) {
+    const b = this.buildings.get(cafeId); if (!b || b.defId !== "cafe") return { ok: false, reason: "카페가 아니에요" };
+    if (unitId == null) { const was = this.baristaOf(b); b.barista = null; if (was) { this.cafeLeft(b); this.emit("barista", { b, u: null, was: was.name }); } return { ok: true, reason: "" }; }
+    const u = this.units.find(o => o.unitId === unitId); if (!u) return { ok: false, reason: "그런 갈매미가 없어요" };
+    for (const o of this.buildings.values()) { if (o !== b && o.barista === u.unitId) { o.barista = null; this.cafeLeft(o); } if (o.doctor === u.unitId) o.doctor = null; }
+    b.barista = u.unitId; emote(u, "☕ 오늘은 내가 바리스타!", 2.4); this.emit("barista", { b, u }); return { ok: true, reason: "" };
+  }
+  /** 코코아 손님이 카페에 들어옴: 바리스타가 정해져 있고 아프지 않으면 카운터 줄에 섬(바리스타가 내려 줌), 아니면 예전처럼 바로 삼 */
+  cafeArrive(u, b) {
+    const bar = this.baristaOf(b);
+    if (bar && !bar.sick && bar !== u) { u.cafeWait = this.time; u.cocoaQ = true; this.emit("cafeQueue", { u, b }); return; }
+    this.buyCocoa(u, null, b);
+  }
+  /** 바리스타가 안에 있을 때 들른 손님(밤 나들이·들르기): 밥값 두 번어치가 남으면 한 잔 주문(줄에 섬) */
+  cafeOrder(u, b) {
+    if (u.cafeWait != null || u.sick || !this.baristaIn(b) || this.baristaIn(b) === u || !CF.wantsCup(u, this.foodPrice?.() ?? 0)) return false;
+    u.cafeWait = this.time; this.emit("cafeQueue", { u, b }); return true;
+  }
+  /** 바리스타가 일하러 들어옴: 안에 쉬는 손님 중 주문할 만한 갈매미가 줄에 섬 */
+  baristaArrived(bar, b) { this.emit("baristaIn", { u: bar, b }); for (const o of CF.cafeGuestsOf(this.units, b, bar)) this.cafeOrder(o, b); }
+  /** 바리스타가 없어짐(비움·다른 카페): 줄 선 손님은 예전처럼 스스로 사 마심 */
+  cafeLeft(b) { for (const o of CF.cafeQueueOf(this.units, b)) { o.cafeWait = null; const self = o.cocoaQ; o.cocoaQ = false; if (self) this.buyCocoa(o, null, b); } }
+  /** 한 잔 내림: 맨 앞 손님 → 값(손님 돈 → 금고) · CUPS_PER_WAGE잔마다 바리스타 품삯(금고에서, payWage) */
+  serveCocoa(bar, b) {
+    const c = CF.cafeQueueOf(this.units, b)[0]; if (!c) return false;
+    c.cafeWait = null; c.cocoaQ = false; if (!this.buyCocoa(c, bar, b)) return false;
+    b.cups = (b.cups || 0) + 1; this.emit("serve", { u: bar, to: c, b });
+    if (b.cups % CF.CUPS_PER_WAGE === 0) this.payWage(bar, b);
+    return true;
+  }
+  /** 매 걸음: 바리스타가 있으면 SERVE_SECS마다 한 잔 · 바리스타를 CAFE_WAIT_MAX초 넘게 기다린 손님은 스스로 삼(예전 규칙) */
+  stepCafes(dt) {
+    for (const b of this.buildings.values()) {
+      if (b.defId !== "cafe") continue; const q = this.units.some(u => u.cafeWait != null && u.insideBuildingId === b.id); if (!q) { b.serveT = CF.SERVE_SECS; continue; }
+      const bar = this.baristaIn(b);
+      if (bar) { if ((b.serveT = (b.serveT ?? CF.SERVE_SECS) - dt) <= 0) { b.serveT = CF.SERVE_SECS; this.serveCocoa(bar, b); } continue; }
+      for (const u of CF.cafeQueueOf(this.units, b)) if (this.time - u.cafeWait >= CF.CAFE_WAIT_MAX || !this.baristaOf(b) || this.baristaOf(b).sick) { u.cafeWait = null; const self = u.cocoaQ; u.cocoaQ = false; if (self) this.buyCocoa(u, null, b); }
+    }
   }
   // ---- 옷(clothes.js): 잡화점에서 자기 돈으로 사거나(금고로) 도장 가게 선물 "손뜨개 목도리"로 받음
   /** 입은 옷의 보온(°C, 체감에 더함) */
@@ -1103,7 +1151,7 @@ export class World {
     const b = this.buildings.get(clinicId); if (!b || !BUILDINGS[b.defId].clinic) return { ok: false, reason: "병원이 아니에요" };
     if (unitId == null) { const was = this.doctorOf(b)?.name; b.doctor = null; if (was) this.emit("doctor", { b, u: null, was }); return { ok: true, reason: "" }; }   // was = 이름(b.doctor는 unitId)
     const u = this.units.find(o => o.unitId === unitId); if (!u) return { ok: false, reason: "그런 갈매미가 없어요" };
-    for (const o of this.buildings.values()) if (o !== b && o.doctor === u.unitId) o.doctor = null;
+    for (const o of this.buildings.values()) { if (o !== b && o.doctor === u.unitId) o.doctor = null; if (o.barista === u.unitId) { o.barista = null; this.cafeLeft(o); } }   // 바리스타와 겸하지 않음
     b.doctor = u.unitId; emote(u, "🩺 오늘은 내가 당번!", 2.4); this.emit("doctor", { b, u }); return { ok: true, reason: "" };
   }
   /** 병에 걸림(한 번에 하나). from: 옮긴 갈매미(전염) · why: 까닭("freeze" 꽁꽁 · "wet" 젖음 · "overwork" 과로 · "spread" 옮음) */
@@ -1152,10 +1200,10 @@ export class World {
   giveMedicine(u) {
     if (!u.sick || u.sick.med) return -1;
     const price = Math.min(HL.MEDICINE_PRICE, Math.max(0, Math.floor(u.coins || 0))); if (price) { u.coins -= price; this.deposit(price, "returned", "clinic"); }
-    HL.takeMedicine(u.sick); return price;
+    HL.takeMedicine(u.sick); this.emit("medicine", { u, price, b: (u.insideBuildingId && this.buildings.get(u.insideBuildingId)) || null }); return price;   // medicine: 들여다보기(render/peek.js)의 💊
   }
   /** 당번 의사가 의원에 들어옴: 누운 환자 중 약을 안 먹은 갈매미에게 약 */
-  doctorArrived(doc, b) { for (const o of this.units) if (o.insideBuildingId === b.id && o.sick && !o.sick.med) this.giveMedicine(o); emote(doc, "🩺", 2); }
+  doctorArrived(doc, b) { this.emit("doctorIn", { u: doc, b }); for (const o of this.units) if (o.insideBuildingId === b.id && o.sick && !o.sick.med) this.giveMedicine(o); emote(doc, "🩺", 2); }
   /** 30초마다(hrnd만 씀): 꽁꽁인 갈매미 감기 굴림 → 밖에 있는 감기 갈매미 둘레 전염 굴림. 동시 환자는 sickCap까지 */
   stepHealth(dt) {
     if ((this.healthClock += dt) < HL.HEALTH_EVERY) return; this.healthClock = 0;
@@ -2721,7 +2769,7 @@ export class World {
     for (const p of this.plots) { FM.stepMoisture(p, dt, this.season, this.weather.kind); if (p.stage === "growing" && (p.t -= dt * grow * FM.waterFactor(p.moisture)) <= 0) { p.stage = "ripe"; this.emit("plot", p); } }
     if ((this.priceClock += dt) >= 5) { this.priceClock = 0; this.matFix(); this.updatePrices(); this.tallyJobless(5); this.payDueLoans(); }
     if ((this.histClock += dt) >= 20) { this.histClock = 0; this.priceHist.push({ t: Math.round(this.time), ...this.prices }); if (this.priceHist.length > 48) this.priceHist.shift(); }
-    this.stepWishes(dt); this.stepFestival(dt); this.stepBank(); this.stepLodging();
+    this.stepWishes(dt); this.stepFestival(dt); this.stepBank(); this.stepLodging(); this.stepCafes(dt);
     this.stepBoats(dt); this.stepGuests(dt);
     if ((this.rankClock += dt) >= 2) { this.rankClock = 0; this.updateRoads(); if (this.guests.length) GU.assignBeds(this); this.stepRank(); }
     for (let i = this.timers.length - 1; i >= 0; i--) if ((this.timers[i].t -= dt) <= 0) { const f = this.timers[i].fn; this.timers.splice(i, 1); f(); }
@@ -2944,7 +2992,7 @@ export class World {
    *  이름으로 적던 것(당번 의사·설계비 받은 갈매미·옆집 소원 단짝)은 id로 · 이미 다른 모습인 갈매미는 변신한 셈 · 기본은 성향을 받아 이제부터 자람 · 새 이름(KEEP_OLD_NAMES면 그대로) */
   migrateGulls(saved = null, keepNames = KEEP_OLD_NAMES) {
     const day = newsDay(this.time), idOfForm = n => this.units.find(u => EV.formOf(u) === n)?.unitId ?? null, isForm = v => typeof v === "string" && UNITS.some(d => d.name === v);
-    for (const b of this.buildings.values()) { if (isForm(b.doctor)) b.doctor = idOfForm(b.doctor); if (isForm(b.feeTo)) b.feeTo = idOfForm(b.feeTo); }
+    for (const b of this.buildings.values()) { if (isForm(b.doctor)) b.doctor = idOfForm(b.doctor); if (isForm(b.barista)) b.barista = idOfForm(b.barista); if (isForm(b.feeTo)) b.feeTo = idOfForm(b.feeTo); }
     for (const x of this.wishes) if (x.id === "neighbor" && isForm(x.base)) x.base = idOfForm(x.base);
     const renamed = [];
     for (const u of this.units) {
@@ -2977,7 +3025,7 @@ export class World {
       festival: this.festival, festivals: this.festivals,
       daily: this.daily, stamps: this.stamps, stampBought: this.stampBought, greetDay: this.greetDay,
       sparkles: this.sparkles.filter(s => !s.story).map(({ k, x, z, t, rare }) => rare ? { k, x, z, t, r: 1 } : { k, x, z, t }), sparkClock: this.sparkClock, sparkNext: this.sparkNext, waveClock: this.waveClock, story: ST.storyToSave(this.story),
-      buildings: [...this.buildings.values()].map(b => ({ id: b.id, defId: b.defId, x: b.x, z: b.z, rot: b.rot, hits: b.hits, interior: b.interior, owner: b.owner || null, ...(b.mates?.length ? { mates: b.mates } : {}), fee: b.fee || 0, ...(b.feeHeld ? { feeHeld: 1 } : {}), ...(b.feeTo ? { feeTo: b.feeTo } : {}), order: b.order ? { by: b.order.by, left: b.order.left } : null, ...(b.doctor ? { doctor: b.doctor } : {}), ...(b.upFrom ? { up: b.upFrom } : {}), ...(b.small ? { small: 1 } : {}), ...(GR.matSum(b.mat) > 0 ? { mat: { ...b.mat } } : {}) })), fount: FSZ.FOUNT_SAVE };   // fount: 3×3 분수를 아는 저장(없으면 예전 2×2 → 불러올 때 넓혀 봄)
+      buildings: [...this.buildings.values()].map(b => ({ id: b.id, defId: b.defId, x: b.x, z: b.z, rot: b.rot, hits: b.hits, interior: b.interior, owner: b.owner || null, ...(b.mates?.length ? { mates: b.mates } : {}), fee: b.fee || 0, ...(b.feeHeld ? { feeHeld: 1 } : {}), ...(b.feeTo ? { feeTo: b.feeTo } : {}), order: b.order ? { by: b.order.by, left: b.order.left } : null, ...(b.doctor ? { doctor: b.doctor } : {}), ...(b.barista ? { barista: b.barista } : {}), ...(b.upFrom ? { up: b.upFrom } : {}), ...(b.small ? { small: 1 } : {}), ...(GR.matSum(b.mat) > 0 ? { mat: { ...b.mat } } : {}) })), fount: FSZ.FOUNT_SAVE };   // fount: 3×3 분수를 아는 저장(없으면 예전 2×2 → 불러올 때 넓혀 봄)
   }
   /** 저장의 격자: version 3 = 바뀐 칸만(ChunkGrid) · 넓은 섬 예전 저장(192칸 격자 전체) = 그 격자를 시작 섬 기준으로 옮김 · 옛 작은 섬 = Grid 그대로 */
   static gridFromSave(j) {
@@ -2993,7 +3041,7 @@ export class World {
     w.seed = j.seed; if (j.res) Object.assign(w.res, j.res);
     Object.assign(w.treasures, j.treasures || {}); Object.assign(w.collection, j.collection || {}); Object.assign(w.items, j.items || {});
     const oldFount = j.fount !== FSZ.FOUNT_SAVE, grow = [];                       // 예전 저장의 분수는 2×2(fountainSize.js) — 다 불러온 뒤 넓혀 봄
-    for (const s of j.buildings) { const small = !!BUILDINGS[s.defId]?.fountainFx && (oldFount || !!s.small), r = w.placeBuilding(s.defId, s.x, s.z, s.rot, s.id, s.hits ?? 1e9, { small }); if (r.ok) { if (small && oldFount) grow.push(r.building); r.building.interior = s.interior; r.building.hits = Math.min(r.building.hits, r.building.need); r.building.owner = s.owner || null; r.building.mates = HM.matesFromSave(s.mates); r.building.fee = Math.max(0, +s.fee || 0); r.building.feeHeld = !!s.feeHeld && r.building.fee > 0; r.building.feeTo = typeof s.feeTo === "string" ? s.feeTo : null; r.building.order = s.order && s.order.by != null ? { by: s.order.by, left: Math.max(0, Math.floor(+s.order.left || 0)) } : null; r.building.doctor = BUILDINGS[s.defId]?.clinic && typeof s.doctor === "string" ? s.doctor : null;
+    for (const s of j.buildings) { const small = !!BUILDINGS[s.defId]?.fountainFx && (oldFount || !!s.small), r = w.placeBuilding(s.defId, s.x, s.z, s.rot, s.id, s.hits ?? 1e9, { small }); if (r.ok) { if (small && oldFount) grow.push(r.building); r.building.interior = s.interior; r.building.hits = Math.min(r.building.hits, r.building.need); r.building.owner = s.owner || null; r.building.mates = HM.matesFromSave(s.mates); r.building.fee = Math.max(0, +s.fee || 0); r.building.feeHeld = !!s.feeHeld && r.building.fee > 0; r.building.feeTo = typeof s.feeTo === "string" ? s.feeTo : null; r.building.order = s.order && s.order.by != null ? { by: s.order.by, left: Math.max(0, Math.floor(+s.order.left || 0)) } : null; r.building.doctor = BUILDINGS[s.defId]?.clinic && typeof s.doctor === "string" ? s.doctor : null; r.building.barista = s.defId === "cafe" && typeof s.barista === "string" ? s.barista : null;
       r.building.upFrom = !w.isDone(r.building) && BUILDINGS[s.defId]?.upgradeFrom === s.up ? s.up : null; if (s.mat) r.building.mat = GR.matFromSave(s.mat); } }   // 업그레이드 공사 중(예전 저장엔 없음 → 보통 공사)
     w.wild = !!j.wild; if (w.wild) { w.hungerScale = 0.48; w.seedFood = 20; }
     w.decor = CU.decorFromSave(j.decor, (x, z, k) => !w.landProblem(x, z, k));      // 덤불·꽃 겹(예전 저장엔 없음 → 빈 겹). 건물을 다시 놓은 뒤에(그사이 못 쓰게 된 칸은 버림)
@@ -3013,7 +3061,7 @@ export class World {
     w.bank = BK.bankFromSave(j.bank, w.time);                                     // 갈매미를 다시 만든 뒤에(상인 창업 자금이 두 번 세지지 않게). 금고가 없는 예전 저장은 100 + 돌아온 돈
     w.bank.forgiven += loanCut;                                                   // 옛 저장의 불어난 빚을 줄인 몫(bank.js loanFromSave, 위 갈매미 읽기에서 셈)
     w.bank.owed = w.units.reduce((s, u) => s + (u.wageOwed || 0), 0);
-    for (const b of w.buildings.values()) if (b.doctor && !w.units.some(u => u.unitId === b.doctor)) b.doctor = null;   // 마을에 없는 당번 의사는 비움
+    for (const b of w.buildings.values()) { if (b.doctor && !w.units.some(u => u.unitId === b.doctor)) b.doctor = null; if (b.barista && !w.units.some(u => u.unitId === b.barista)) b.barista = null; }   // 마을에 없는 바리스타도 비움   // 마을에 없는 당번 의사는 비움
     NL.loveFromSave(w.units, j.nightLight);                                       // 🌙 불빛 배움(예전 저장엔 없음 → 0)
     { const avoid = new Set(sparklesFromSave(j.sparkles).map(s => `${s.x},${s.z}`)); for (const b of grow) FSZ.growFountain(w, b, avoid); }   // 예전 2×2 분수: 둘레가 비어 있으면 3×3으로, 아니면 2×2 그대로(b.small) — 갈매미·덤불·꽃·반짝이를 다 놓은 뒤에 판정
     w.tidyResidents();

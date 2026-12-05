@@ -27,9 +27,9 @@ const roomFurniSource = itemId => { const it = ITEMS.find(i => i.id === itemId);
 
 const ROOM_WALL_H = 2.4, ROOM_TAP_PX = 8;
 /** 이불: 침대(1×2칸, 베개 = −z) 위 누운 갈매미를 어깨 아래부터 덮는 천(머리는 베개 위로 나옴). 몸 위는 볼록(몸 크기에 맞춤), 양옆은 침대 밖으로 늘어짐, 발치는 납작. 원점 = 침대 가운데, 높이는 BLANKET_BASE 기준 */
-const BLANKET_BASE = 0.48;
+export const BLANKET_BASE = 0.48;
 /** fit(갈매미마다 잰 누운 몸 크기, 침대 기준 좌표): z0 = 어깨(이불 시작), zFeet = 발끝, peak = 몸 높이(BLANKET_BASE 위), halfW = 몸 반폭 */
-function makeBlanket(color, fit) {
+export function makeBlanket(color, fit) {
   const humpW = Math.min(0.8, Math.max(0.15, fit.halfW + 0.05 + (fit.len > 1.1 ? 0.12 : 0))), edge = Math.max(0.42, humpW), half = edge + 0.08;
   const zEnd = Math.max(0.95, fit.zFeet + 0.12), len = zEnd - fit.z0;
   const g = new THREE.PlaneGeometry(half * 2, len, 22, 20); g.rotateX(-Math.PI / 2); g.translate(0, 0, fit.z0 + len / 2);
@@ -46,10 +46,10 @@ function makeBlanket(color, fit) {
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.95, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true;
   const grp = new THREE.Group(); grp.add(m); return grp;
 }
-const SHOULDER = 0.42, PILLOW_END = -0.52;                                       // PILLOW_END: 베개 앞(발치 쪽) 끝 z(furniture.js 침대: 베개 z −0.68 ± 0.14)                                                           // 누운 몸 길이 중 머리~어깨 비율(이불은 그 뒤부터)
-const WING_BONES = ["wing_upperL", "wing_upperR", "upperarmL", "upperarmR", "wingL", "wingR"];   // 갈매미 모델마다 날개 뼈 이름이 다름(자이언트 = 팔 upperarm + 깃털 wing 따로)
+export const SHOULDER = 0.42, PILLOW_END = -0.52;                                       // PILLOW_END: 베개 앞(발치 쪽) 끝 z(furniture.js 침대: 베개 z −0.68 ± 0.14)                                                           // 누운 몸 길이 중 머리~어깨 비율(이불은 그 뒤부터)
+export const WING_BONES = ["wing_upperL", "wing_upperR", "upperarmL", "upperarmR", "wingL", "wingR"];   // 갈매미 모델마다 날개 뼈 이름이 다름(자이언트 = 팔 upperarm + 깃털 wing 따로)
 /** 누운 자세(침대 가운데, 머리 = −z)에서 몸이 차지하는 범위를 꼭짓점으로 잼(날개 접은 채). 갈매미마다 한 번 */
-function measureLying(v) {
+export function measureLying(v) {
   let m; for (const ws of [0.55, 0.4, 0.28]) { m = measureAt(v, ws); m.wingScale = ws; if (m.xM <= 0.46) break; }   // 몸 폭이 침대(반폭 0.5) 안에 들 때까지 날개를 더 접음(자이언트처럼 날개가 큰 모델)
   return m;
 }
@@ -471,3 +471,5 @@ export class RoomView {
 }
 const selCache = new Map();
 function selMat(m) { if (!selCache.has(m)) { const s = m.clone(); s.emissive = new THREE.Color(0xffd36b); s.emissiveIntensity = 0.45; selCache.set(m, s); } return selCache.get(m); }
+// 들여다보기(render/peek.js)가 같은 누운 자세·이불을 씀
+export const roomLabel = label;                                                    // 들여다보기(peek.js)도 같은 문 글씨

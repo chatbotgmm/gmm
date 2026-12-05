@@ -1,0 +1,124 @@
+// 들여다보기 안 갈매미(순수 계산, three 없이 node로 시험): 시뮬 상태(u.insideAct·u.sick·u.cafeWait·바리스타·당번 의사)로 자리를 정하고,
+// 사건 버퍼(world/peekLog.js)의 실제 사건만 짧은 동작·말풍선으로 보여 줌. 화면 연출일 뿐 u·world 값을 바꾸지 않고 world.rnd도 안 씀.
+//  · 자리(역할): 바리스타 → 카운터 뒤 · 줄 선 손님 → 줄 칸 · 아픈 갈매미 → 병원 침대(병원) 또는 의자 · 당번 의사 → 가운데 · 그 밖 → 의자·소파·선 자리
+//  · 사건 → 동작: cocoa → 카운터 앞에서 컵 받기(바리스타가 없으면 스스로) → 자리 · serve → 바리스타가 한 잔 내림 · clinicVisit → 접수대 앞 → 침대 ·
+//    medicine → 의사가 약장 → 그 환자 침대 옆 · healed → ✨ (나가는 건 시뮬이 정함) · doctorIn·baristaIn·cafeQueue·nightOut·faintCarried → 말풍선
+//  · 좌표: 방 칸 단위(칸 가운데 = x + 0.5). yaw: 모델이 (sin yaw, cos yaw) 쪽을 봄
+import { walkMap, pathOn, entrySpot } from "../world/interiors.js";
+import { WARM_DONE as CLIM_WARM_DONE } from "../world/climate.js";
+
+export const PL = {
+  SPEED: 0.95,          // 걷기(칸/초)
+  STAFF_HURRY: 2.6,     // 일꾼(바리스타·당번 의사)은 이만큼 빨리 걸음: 시뮬에선 들어오자마자 카운터 뒤라 2.5초에 첫 잔을 내림(문 → 카운터 뒤 7칸)
+  SAY_T: 2.6,           // 말풍선 시간(초)
+  LEAVE_MAX: 4,         // 나간 갈매미(시뮬에선 이미 밖)가 문까지 걸어가는 최대 시간
+  WAIT_MAX: 8,          // 의사가 침대 옆에서 환자를 기다리는 최대 시간(초)
+  CUP_T: 1.4, DESK_T: 1.5, CAB_T: 0.8, MED_T: 1.8,   // 카운터에서 컵 받기 · 접수 · 약장 · 침대 옆 약 주기(초)
+  PHONE_MAX: 8, WIDE_MAX: 12,                     // 보이는 갈매미 상한(폰 · 넓은 화면). 나머지는 머리 판에 「+n마리」
+};
+const PL_SICK_ICON = { cold: "🤒", flu: "🤒" };
+/** 한 갈매미의 자리 종류·머리 아이콘·한 줄(시뮬 상태만 봄) */
+export function peekRole(u, ctx) {
+  const { kind, bar, doc } = ctx;
+  if (kind === "cafe") {
+    if (bar && u === bar) return { role: "staff", icon: "☕", label: "바리스타" };
+    if (u.cafeWait != null) return { role: "queue", icon: "⏳", label: "코코아 기다리는 중" };
+  } else {
+    if (doc && u === doc) return { role: "staff", icon: "🩺", label: "당번 의사" };
+    if (u.sick || u.carried) return { role: "bed", icon: u.sick?.med ? "💊" : u.sick ? PL_SICK_ICON[u.sick.kind] || "🤒" : "😵", label: u.sick?.med ? "약 먹고 쉬는 중" : u.sick ? "누워 쉬는 중" : "쓰러져 쉬는 중" };
+  }
+  if (u.sick) return { role: "seat", icon: PL_SICK_ICON[u.sick.kind] || "🤒", label: "아파서 쉬는 중" };
+  if (u.insideAct === "warm") return (u.bodyT ?? 40) < CLIM_WARM_DONE ? { role: "seat", icon: "🥶", label: "몸 녹이는 중" } : { role: "seat", icon: "😌", label: "몸이 다 녹았어요" };
+  if (u.insideAct === "nightOut") return { role: "seat", icon: "🌙", label: "밤 나들이", sofa: true };
+  if (u.insideAct === "barista" || u.insideAct === "doctor") return { role: "stand", icon: "😊", label: "잠깐 들름" };
+  return { role: "seat", icon: "😊", label: kind === "cafe" ? "쉬어 가는 중" : "잠깐 쉬는 중" };
+}
+const PL_PRI = { staff: 0, queue: 1, bed: 2, seat: 3, stand: 4 };
+
+export class PeekLife {
+  constructor(L, kind) { this.L = L; this.kind = kind; this.map = walkMap(L); this.g = new Map(); this.since = 0; this.seats = new Map(); this.beds = new Map(); this.max = PL.PHONE_MAX; this.hidden = 0; this.seq = 0; }
+  get(id) { return this.g.get(id); }
+  clear() { this.g.clear(); this.seats.clear(); this.beds.clear(); this.since = 0; this.hidden = 0; }
+  /** 처음 열 때: 버퍼의 지난 사건은 동작으로 다시 하지 않음(말풍선도 없음) */
+  skipTo(events) { this.since = events.length ? events.at(-1).id : this.since; }
+  /** 시뮬에 맞춤(1초마다·사건이 오면 바로): inside = 이 건물 안 갈매미, events = 이 건물 사건 버퍼 */
+  sync(inside, ctx, events = []) {
+    const L = this.L, sp = L.spots, live = new Set(), first = this.g.size === 0 && !this.opened; this.opened = true;
+    // 보일 갈매미 고르기(상한): 일꾼 → 줄 → 침대 → 자리 순, 같은 순위는 먼저 와 있던 갈매미
+    const roles = inside.map(u => ({ u, r: peekRole(u, ctx) })).sort((a, c) => PL_PRI[a.r.role] - PL_PRI[c.r.role] || (this.g.has(c.u.unitId) - this.g.has(a.u.unitId)));
+    const shown = roles.slice(0, this.max); this.hidden = roles.length - shown.length;
+    // 자리 나누기(자리를 지키는 동안 같은 자리): 줄은 시뮬 순서대로
+    const queue = ctx.queue || [];
+    for (const id of [...this.seats.keys()]) if (!shown.some(s => s.u.unitId === id && (s.r.role === "seat" || s.r.role === "stand"))) this.seats.delete(id);
+    for (const id of [...this.beds.keys()]) if (!shown.some(s => s.u.unitId === id && s.r.role === "bed")) this.beds.delete(id);
+    const seatList = (sp.seats || []).concat((sp.stand || []).map(p => [p[0], p[1], p[2], "stand"]));
+    const takeSeat = (id, sofa) => { if (this.seats.has(id)) return this.seats.get(id); const used = new Set(this.seats.values());
+      let i = sofa ? seatList.findIndex((p, k) => p[3] === "sofa" && !used.has(k)) : -1; if (i < 0) i = seatList.findIndex((p, k) => !used.has(k)); if (i < 0) i = (this.seats.size) % Math.max(1, seatList.length); this.seats.set(id, i); return i; };
+    const takeBed = id => { if (this.beds.has(id)) return this.beds.get(id); const used = new Set(this.beds.values()); let i = (sp.beds || []).findIndex((_, k) => !used.has(k)); if (i < 0) i = -1; this.beds.set(id, i); return i; };
+    for (const { u, r } of shown) {
+      const id = u.unitId; live.add(id); let G = this.g.get(id);
+      if (!G) { const e = first ? null : entrySpot(L); G = { id, x: 0, z: 0, yaw: 0, path: null, goal: null, pose: "stand", anim: "Idle", acts: [], sayT: 0, say: "", leaving: false, onceT: 0, animSeq: 0 }; this.g.set(id, G);
+        if (e) { G.x = e[0]; G.z = e[1]; G.yaw = e[2]; G.fresh = true; } else G.place = true; }   // 처음 열 때 이미 안에 있던 갈매미는 제자리에서 시작
+      G.leaving = false; G.role = r.role; G.icon = r.icon; G.label = r.label; G.name = u.name; G.height = u.height || 0.9;
+      // 기본 자리
+      let home = null, pose = "stand";
+      if (r.role === "staff") home = (sp.staff || [])[0];
+      else if (r.role === "queue") { const i = Math.max(0, queue.indexOf(u)), q = sp.queue || []; home = q[Math.min(i, q.length - 1)]; if (i >= q.length) home = [home[0], home[1] + 0.85 * (i - q.length + 1), home[2]]; }
+      else if (r.role === "bed") { const i = takeBed(id); if (i >= 0) { const [bx, bz] = sp.beds[i]; home = [bx + 0.5, bz + 1, 0]; pose = "bed"; G.bed = i; } else home = (sp.stand || [])[0]; }
+      else { const i = takeSeat(id, r.sofa), p = seatList[i] || entrySpot(L); home = p; pose = p[3] === "chair" || p[3] === "sofa" ? p[3] : "stand"; }
+      G.home = home; G.homePose = pose;
+      if (G.place) { G.place = false; G.x = home[0]; G.z = home[1]; G.yaw = home[2]; G.pose = pose; }
+    }
+    // 새 사건 → 동작(그 사건의 갈매미가 보일 때만)
+    for (const e of events) {
+      if (e.id <= this.since) continue; this.since = e.id; if (first) continue;
+      const G = this.g.get(e.uId); if (!G) continue;
+      if (e.ev !== "serve") this.sayOn(G, e.say);                                // 내림은 카운터 뒤에 닿은 뒤 말함(아래)
+      if (e.ev === "cocoa") { const s = sp.serve; if (s) G.acts.push({ at: s, t: PL.CUP_T, icon: "☕" }); }
+      else if (e.ev === "serve") { G.acts.push({ at: G.role === "staff" ? G.home : null, t: 0.9, once: "Attack", say: e.say }); }   // 막 들어온 바리스타는 카운터 뒤까지 걸어간 뒤 「나왔어요」(시뮬은 들어온 뒤 바로 내림)
+      else if (e.ev === "clinicVisit") { if (sp.desk) G.acts.push({ at: sp.desk, t: PL.DESK_T }); }
+      else if (e.ev === "healed") { G.flash = { icon: "✨", t: 4 }; }
+      else if (e.ev === "medicine") {                                            // 약: 의사가 약장 → 이 환자 침대 옆(의사가 안에 보일 때만)
+        const doc = ctx.doc && this.g.get(ctx.doc.unitId), bi = G.bed;
+        if (doc && bi != null && bi >= 0) { doc.acts.push({ at: sp.cabinet, t: PL.CAB_T }, { at: sp.bedside[bi], t: PL.MED_T, say: "💊 이 약 먹어요", waitFor: G.id }); }
+      }
+    }
+    for (const [id, G] of this.g) if (!live.has(id) && !G.leaving) { const left = G.acts.find(a => a.say && !a.said); if (left) this.sayOn(G, left.say); G.leaving = true; G.leaveT = PL.LEAVE_MAX; G.acts = []; G.pose = "stand"; this.goTo(G, entrySpot(L)); }
+    this.seq++;
+  }
+  /** 이 갈매미가 아직 걸어가거나 할 동작이 남았나(침대에 닿기 전) */
+  busy(id) { const P = this.g.get(id); return !!P && !P.leaving && (!!P.path || P.acts.length > 0 || P.pose !== P.homePose); }
+  sayOn(G, text) { if (!text) return; G.say = text; G.sayT = PL.SAY_T; }
+  /** 이 자리로 걸어감(칸 길찾기) */
+  goTo(G, p) {
+    if (!p) return; if (Math.hypot(G.x - p[0], G.z - p[1]) < 0.05) { G.path = null; G.goal = p; return; }
+    if (G.pose !== "stand") G.pose = "stand";
+    G.path = pathOn(this.map, G.x, G.z, p[0], p[1]) || [[p[0], p[1]]]; G.goal = p;
+  }
+  /** 매 프레임: 동작 차례 → 걷기 → 자리에 닿으면 앉기·눕기. 나가는 갈매미는 문에 닿으면 사라짐 */
+  step(dt, calm = false) {
+    const sp = PL.SPEED * (calm ? 0.75 : 1);
+    for (const [id, G] of this.g) {
+      if (G.sayT > 0) G.sayT -= dt; if (G.onceT > 0) G.onceT -= dt; if (G.flash && (G.flash.t -= dt) <= 0) G.flash = null;
+      if (G.leaving) { G.leaveT -= dt; if (!G.path || G.leaveT <= 0) { this.g.delete(id); continue; } }
+      else if (!G.path) {
+        const a = G.acts[0];
+        if (a && !a.started) { a.started = true; if (a.at) this.goTo(G, a.at); }
+        else if (a && a.started && !G.path && a.waitFor && this.busy(a.waitFor) && (a.waited = (a.waited || 0) + dt) < PL.WAIT_MAX) { if (a.at) G.yaw = plTurn(G.yaw, a.at[2], dt * 8); }   // 약: 환자가 침대에 누울 때까지 침대 옆에서 기다림(바삐 걷는 의사가 빈 침대에 말하지 않게)
+        else if (a && a.started && !G.path) { if (a.say && !a.said) { a.said = true; this.sayOn(G, a.say); } if (a.once && !a.played) { a.played = true; G.onceT = a.t; G.animSeq++; G.once = a.once; } if (a.at) G.yaw = plTurn(G.yaw, a.at[2], dt * 8); if ((a.t -= dt) <= 0) G.acts.shift(); }
+        else if (G.home && (Math.hypot(G.x - G.home[0], G.z - G.home[1]) > 0.05 || G.pose !== G.homePose)) { if (Math.hypot(G.x - G.home[0], G.z - G.home[1]) > 0.05) this.goTo(G, G.home); else G.pose = G.homePose; }
+        else if (G.home) G.yaw = plTurn(G.yaw, G.home[2], dt * 8);
+      }
+      if (G.path) {
+        const t = G.path[0], dx = t[0] - G.x, dz = t[1] - G.z, d = Math.hypot(dx, dz), s = sp * dt * (G.role === "staff" && !G.leaving ? PL.STAFF_HURRY : 1);
+        if (d > 1e-4) G.yaw = plTurn(G.yaw, Math.atan2(dx, dz), dt * 10);
+        if (d <= s) { G.x = t[0]; G.z = t[1]; G.path.shift(); if (!G.path.length) { G.path = null; if (!G.leaving && G.goal === G.home) G.pose = G.homePose; } }
+        else { G.x += dx / d * s; G.z += dz / d * s; }
+      }
+      G.anim = G.path ? "Walk" : G.onceT > 0 ? G.once : G.pose === "chair" || G.pose === "sofa" ? "Sit" : "Idle";
+    }
+  }
+  /** 화면에 보이는 머리 아이콘: 잠깐 뜨는 아이콘(✨ 다 나음 · 동작 중 ☕)이 먼저, 아니면 자리 아이콘 */
+  iconOf(G) { return G.flash?.icon || G.acts[0]?.icon || G.icon || ""; }
+}
+const plTurn = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * Math.min(1, k); };

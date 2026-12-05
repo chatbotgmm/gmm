@@ -1,0 +1,363 @@
+// 들여다보기(공공 건물 안): 섬에서 카페·병원의 문을 누르면 섬 대신 그 건물 안을 3D로 보여 줌. 아래 판 없이 3D + 머리 아이콘 + 말풍선만.
+//  · 안 모양은 world/interiors.js 표(읽기 전용, 저장 안 함 — b.interior·F.room을 안 씀)
+//  · 갈매미 자리·동작은 render/peekLife.js(시뮬 상태 + 사건 버퍼 world/peekLog.js의 실제 사건만)
+//  · 폰에서 읽기 쉽게(비평 4절): 카메라를 방 전체가 아니라 갈매미가 있는 곳에 맞춤 · 앞쪽 높은 가구는 반투명 · 머리 아이콘은 늘 보임 · 글씨 13/15/16/19 · 누르는 곳 44px 이상
+//  · 나가는 길 하나: 머리 판 「나가기」(문 「밖으로」를 눌러도 같음). Esc도 나감
+//  · 그리기 호출: 붙박이·가구는 재질마다 한 덩이로 합침(BufferGeometryUtils) → 장면 하나 150번 아래
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { FLOORS, WALLPAPERS, BUILDINGS, FURNITURE } from "../data/catalog.js";
+import { interiorOf, peekDoorCell } from "../world/interiors.js";
+import { peekLine } from "../world/peekLog.js";
+import { cafeQueueOf } from "../world/cafe.js";
+import { furnitureModel } from "./furniture.js";
+import { Toon } from "./toon.js";
+import { formOf } from "../world/evolve.js";
+import { roomLight } from "./roomLight.js";
+import { roomFreeRect, roomFitStep } from "../ui/roomUi.js";
+import { measureLying, makeBlanket, WING_BONES, PILLOW_END, SHOULDER, BLANKET_BASE, roomLabel } from "./room.js";
+import { PeekLife, PL } from "./peekLife.js";
+import { josa } from "../util.js";
+import { UI_FONT_FAMILY } from "../ui/fontStack.js";
+
+const PK_WALL_H = 2.4, PK_TAP_PX = 8, PK_FRONT_FADE = 0.35;
+const PK_CSS = `
+#peekTouch { position: fixed; inset: 0; z-index: var(--z-roomtouch); touch-action: none; }
+#peek { position: fixed; left: var(--safe-l); right: var(--safe-r); top: var(--safe-t); z-index: var(--z-room); pointer-events: none; }
+#peek .pkhead { pointer-events: auto; display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-2); border-radius: calc(16*var(--u)); background: color-mix(in srgb, var(--c-surface, #fffaf2) 94%, transparent); box-shadow: var(--e-1); max-width: calc(560*var(--u)); }
+#peek .pktop { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+#peek .pkexit { flex: none; min-height: max(44px, var(--hit)); min-width: max(44px, var(--hit)); padding: 0 var(--s-3); border-radius: calc(12*var(--u)); font-weight: 700; font-size: var(--fs-body); background: var(--c-btn); box-shadow: var(--e-1); white-space: nowrap; }
+#peek .pkname { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: var(--lh-tight); }
+#peek .pktitle { font-size: var(--fs-title); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#peek .pksub { font-size: max(13px, var(--fs-cap)); color: var(--c-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#peek .pkpills { flex: none; display: flex; gap: var(--s-1); }
+#peek .pkpill { display: inline-flex; align-items: center; gap: calc(3*var(--u)); min-height: calc(32*var(--u)); padding: 0 calc(10*var(--u)); border-radius: var(--r-pill); background: var(--c-surface-2); font-size: var(--fs-sm); white-space: nowrap; }
+#peek .pkwho, #peek .pknow { font-size: var(--fs-sm); color: var(--c-ink-2); padding: 0 var(--s-1); line-height: var(--lh-tight); word-break: keep-all; }
+#peek .pknow { color: var(--c-ink); } #peek .pkwho:empty, #peek .pknow:empty { display: none; }
+#peek .pkempty { font-size: var(--fs-body); font-weight: 700; padding: 0 var(--s-1); word-break: keep-all; } #peek .pkempty:empty { display: none; }
+.peekTags { position: fixed; inset: 0; pointer-events: none; z-index: var(--z-roombubble); }
+.pkTag { position: absolute; transform: translate(-50%, -100%); display: inline-flex; align-items: center; gap: calc(3*var(--u)); padding: calc(1*var(--u)) calc(8*var(--u)) calc(1*var(--u)) calc(4*var(--u)); border-radius: var(--r-pill); background: rgba(255,253,248,.94); box-shadow: 0 1px 3px rgba(40,30,20,.25); white-space: nowrap; }
+.pkTag .ic { font-size: var(--fs-icon); line-height: 1.15; } .pkTag .nm { font-size: max(13px, var(--fs-cap)); font-weight: 700; color: #4a3a2a; }
+.peekTags .emote { z-index: 1; } .pkTag[hidden], .peekTags .emote[hidden], .pkHint[hidden], #peek[hidden], #peekTouch[hidden], .peekTags[hidden] { display: none !important; }
+.pkHint { position: absolute; transform: translate(-50%, -100%); min-height: 44px; min-width: 44px; padding: 0 calc(12*var(--u)); border-radius: var(--r-pill); border: 0; background: #2f2a26; color: #fff; font-weight: 700; font-size: var(--fs-sm); box-shadow: var(--e-1); pointer-events: auto; white-space: nowrap; }
+.pkHint::after { content: ""; position: absolute; left: 50%; bottom: -7px; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: #2f2a26; }
+`;
+const pkEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const pkMatCache = new Map();
+const pkMat = (c, opts = {}) => { const k = `${c}|${opts.opacity ?? 1}|${opts.e ?? 0}`; if (!pkMatCache.has(k)) pkMatCache.set(k, new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, transparent: (opts.opacity ?? 1) < 1, opacity: opts.opacity ?? 1, depthWrite: (opts.opacity ?? 1) >= 1, emissive: opts.e ? c : 0x000000, emissiveIntensity: opts.e || 0 })); return pkMatCache.get(k); };
+/** 글씨 판(메뉴판·십자): CanvasTexture — 닫을 때 버림 */
+function pkSignPlane(text, w, h, bg = 0x4a3a2a, fg = "#fff8ea") {
+  const c = document.createElement("canvas"), x = c.getContext("2d"), H = 96, W = Math.round(H * w / h); c.width = W; c.height = H;
+  x.fillStyle = "#" + bg.toString(16).padStart(6, "0"); x.beginPath(); x.roundRect(0, 0, W, H, 14); x.fill();
+  x.fillStyle = fg; x.font = `bold 56px ${UI_FONT_FAMILY}`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(text, W / 2, H / 2 + 3);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t })); m.userData.noToon = true; m.userData.tex = t; return m;
+}
+
+export class PeekView {
+  constructor({ renderer, onExit, log }) {
+    this.renderer = renderer; this.onExit = onExit; this.log = log; this.isOpen = false; this.gulls = new Map(); this.chars = null;
+    const s = this.scene = new THREE.Scene(); s.background = new THREE.Color(0x30343c);
+    this.camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 100);
+    s.add(this.hemi = new THREE.HemisphereLight(0xfff4e2, 0x8a7a6a, 1.1));
+    const sun = this.sun = new THREE.DirectionalLight(0xfff0d8, 1.6); sun.position.set(4, 7, 6); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+    Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 0.5, far: 30 }); sun.shadow.bias = -0.0008; s.add(sun);
+    this.root = new THREE.Group(); s.add(this.root); this.toon = new Toon(s, { snow: false });
+    if (!document.getElementById("peekCss")) { const st = pkEl("style"); st.id = "peekCss"; st.textContent = PK_CSS; document.head.appendChild(st); }
+    this.touch = pkEl("div"); this.touch.id = "peekTouch"; this.touch.hidden = true; document.body.appendChild(this.touch);
+    this.ui = pkEl("div"); this.ui.id = "peek"; this.ui.hidden = true; this.ui.setAttribute("role", "region"); this.ui.setAttribute("aria-label", "건물 안 들여다보기");
+    const head = pkEl("div", "pkhead"), top = pkEl("div", "pktop"), ex = pkEl("button", "pkexit"); ex.type = "button"; ex.setAttribute("aria-label", "밖으로 나가기"); ex.textContent = "🚪 나가기"; ex.onclick = () => this.close();
+    const nm = pkEl("div", "pkname"); this.tEl = pkEl("b", "pktitle"); this.sEl = pkEl("span", "pksub"); nm.append(this.tEl, this.sEl);
+    this.pills = pkEl("div", "pkpills"); top.append(ex, nm, this.pills);
+    this.emptyEl = pkEl("div", "pkempty"); this.whoEl = pkEl("div", "pkwho"); this.nowEl = pkEl("div", "pknow"); this.nowEl.setAttribute("role", "status");
+    head.append(top, this.emptyEl, this.whoEl, this.nowEl); this.ui.appendChild(head); document.body.appendChild(this.ui);
+    this.tags = pkEl("div", "peekTags"); this.tags.hidden = true; document.body.appendChild(this.tags);
+    const c = this.controls = new OrbitControls(this.camera, this.touch);
+    Object.assign(c, { enablePan: false, enableDamping: true, minPolarAngle: 0.45, maxPolarAngle: 1.15, minDistance: 3, maxDistance: 26 });
+    c.addEventListener("start", () => { this.userT = 6; }); c.addEventListener("end", () => { this.dir = this.camera.position.clone().sub(c.target).normalize(); });   // 손으로 돌린 각도는 다음 맞추기에도 그대로                       // 손으로 돌리거나 확대하면 6초 동안은 저절로 맞추지 않음
+    this.ray = new THREE.Raycaster(); this.ndc = new THREE.Vector2(); this.tmp = new THREE.Vector3();
+    this.touch.addEventListener("pointerdown", e => { this.press = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
+    this.touch.addEventListener("pointerup", e => { const p = this.press; this.press = null; if (p && p.id === e.pointerId && Math.hypot(e.clientX - p.x, e.clientY - p.y) < PK_TAP_PX) this.tap(e); });
+    addEventListener("keydown", e => { if (this.isOpen && e.code === "Escape") { e.stopPropagation(); this.close(); } }, true);
+  }
+  get kind() { return BUILDINGS[this.b?.defId]?.clinic ? "clinic" : "cafe"; }
+  /** 들여다보기 열기: 이 건물 종류의 안 모양(interiors.js)으로. 저장·b.interior는 건드리지 않음 */
+  open(world, b) {
+    const L = interiorOf(b.defId); if (!L) return false;
+    this.world = world; this.b = b; this.L = L; this.isOpen = true; this.userT = 0; this.fitKey = ""; this.syncT = 0;
+    this.life = new PeekLife(L, this.kind); this.life.max = matchMedia?.("(any-pointer: coarse)").matches && Math.min(innerWidth, innerHeight) < 600 ? PL.PHONE_MAX : PL.WIDE_MAX;
+    this.log?.attach(world); this.life.skipTo(this.log?.of(b.id) || []);
+    this.build(); this.sync();
+    const span = Math.max(L.w, L.d); this.controls.target.set(0, 0.5, 0); this.camera.position.set(span * 0.5, span * 0.95, span * 1.1);
+    this.touch.hidden = false; this.ui.hidden = false; this.tags.hidden = false; document.body.classList.add("inroom", "inpeek");
+    this.onSound?.("doorIn"); this.head(); this.fit(true); this.controls.update();
+    try { localStorage.setItem("galmaemiman-peekSeen", "1"); } catch { /* 무시 */ }
+    return true;
+  }
+  close() {
+    if (!this.isOpen) return; this.isOpen = false; this.camera.clearViewOffset(); this.camera.updateProjectionMatrix();
+    this.touch.hidden = true; this.ui.hidden = true; this.tags.hidden = true; document.body.classList.remove("inroom", "inpeek");
+    this.dispose(); this.onSound?.("doorOut"); this.onExit?.();
+  }
+  dispose() {
+    this.root.traverse(o => { if (o.isMesh && o.userData.own) o.geometry.dispose(); if (o.userData.tex) { o.userData.tex.dispose(); o.material.dispose(); } if (o.isSprite) { o.material.map?.dispose(); o.material.dispose(); } });
+    this.root.clear(); for (const v of this.gulls.values()) { v.tag?.remove(); v.bub?.remove(); } this.gulls.clear(); this.tags.textContent = "";
+  }
+  // ---- 방 만들기
+  cell(x, z) { return new THREE.Vector3(x - this.L.w / 2, 0, z - this.L.d / 2); }
+  build() {
+    const L = this.L, r = this.root; this.dispose(); this.walls = []; this.doorHits = []; this.fronts = [];
+    const statics = [];                                                           // 합칠 것(움직이지 않는 상자들)
+    const box = (w, h, d, x, y, z, c, opts) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), pkMat(c, opts)); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; statics.push(m); return m; };
+    box(L.w, 0.1, L.d, 0, -0.05, 0, FLOORS[L.floor]?.color ?? 0xc49a6c);
+    const wc = WALLPAPERS[L.wallpaper]?.color ?? 0xf6eedc, T = 0.15, STUB = 0.45;
+    const SIDES = { N: [L.w, 0, -L.d / 2 - T / 2, 0], S: [L.w, 0, L.d / 2 + T / 2, Math.PI], W: [L.d, -L.w / 2 - T / 2, 0, Math.PI / 2], E: [L.d, L.w / 2 + T / 2, 0, -Math.PI / 2] };
+    for (const [side, [len, x, z, ry]] of Object.entries(SIDES)) {                // 네 벽: 카메라 쪽은 무릎 높이(cutWalls) — 벽은 잘라 보이기를 바꾸므로 합치지 않음
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; r.add(g);
+      const full = new THREE.Mesh(new THREE.BoxGeometry(len + 2 * T, PK_WALL_H, T), pkMat(wc)); full.position.y = PK_WALL_H / 2; full.receiveShadow = true; full.userData.own = true;
+      const stub = new THREE.Mesh(new THREE.BoxGeometry(len + 2 * T, STUB, T), pkMat(wc)); stub.position.y = STUB / 2; stub.userData.own = true; g.add(full, stub);
+      const w = { g, full, stub, tall: [], side };
+      if (L.door.wall === side) {                                                  // 현관 문 + 「🚪 밖으로」(누르면 나감)
+        const along = (side === "N" || side === "E" ? 1 : -1) * (L.door.at + 0.5 - len / 2);
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.9, 0.05), pkMat(0x8a5a36)); panel.position.set(along, 0.95, T / 2 + 0.03); panel.userData.own = true;
+        const mt = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.02, 0.5), pkMat(0xb5523b)); mt.position.set(along, 0.012, T / 2 + 0.3); mt.userData.own = true;
+        const sign = roomLabel("🚪 밖으로"); sign.position.set(along, 2.25, T / 2 + 0.08); sign.material.sizeAttenuation = false; this.sign = sign;   // 화면에서 늘 같은 크기(fit이 정함 · 가까워도 커지지 않음)
+        if (L.door.at >= L.d - 2) { panel.material = pkMat(0x8a5a36, { opacity: PK_FRONT_FADE }); panel.castShadow = false; }                         // 앞쪽 문은 반투명(갈매미를 가리지 않게)
+        for (const o of [panel, mt, sign]) { o.userData.exit = true; this.doorHits.push(o); }
+        g.add(panel, mt, sign); w.tall.push(panel); w.sign = sign;
+      }
+      this.walls.push(w);
+    }
+    // 붙박이
+    for (const f of L.fixtures) {
+      const cx = f.x + (f.w ?? 0) / 2 - L.w / 2, cz = f.z + (f.d ?? 0) / 2 - L.d / 2, y0 = f.y || 0;
+      if (f.text) { const s = pkSignPlane(f.text, f.w, f.h, f.color ?? 0x4a3a2a); s.position.set(cx, y0 + f.h / 2, cz + 0.04); r.add(s); continue; }
+      if (f.r) { const m = new THREE.Mesh(new THREE.CylinderGeometry(f.r, f.r * 0.85, f.h, 14), pkMat(f.color)); m.position.set(f.x - L.w / 2, y0 + f.h / 2, f.z - L.d / 2); m.castShadow = true; statics.push(m); continue; }
+      const front = f.z + (f.d || 1) >= L.d - 1 && y0 + f.h > 0.7, op = front ? { opacity: PK_FRONT_FADE } : undefined;
+      box(f.w, f.h - (f.top ? 0.05 : 0), f.d, cx, y0 + (f.h - (f.top ? 0.05 : 0)) / 2, cz, f.color, op);
+      if (f.top) box(f.w + 0.06, 0.05, f.d + 0.06, cx, y0 + f.h - 0.025, cz, f.top, op);
+      if (f.k === "shelf") for (let i = 0; i < 6; i++) box(0.14, 0.16, 0.14, cx - f.w / 2 + 0.35 + i * 0.66, y0 + 0.11, cz, [0xffffff, 0xf2c6b0, 0x9fd3e6][i % 3]);   // 컵
+    }
+    // 가구(기존 모양): 앞쪽 두 줄의 높은 가구(0.7 m 넘게)는 반투명
+    for (const o of L.furniture) {
+      const g = furnitureModel(o.id), f = FURNITURE[o.id], sz = o.rot % 2 ? { w: f.footprint.d, d: f.footprint.w } : f.footprint;
+      g.position.copy(this.cell(o.x + sz.w / 2, o.z + sz.d / 2)); g.rotation.y = -o.rot * Math.PI / 2; g.updateMatrixWorld(true);
+      const fade = o.z + sz.d >= L.d - 1 && (f.height || 0) > 0.7 && f.use !== "sit";
+      g.traverse(m => { if (!m.isMesh) return; const c = m.material.color.getHex(), e = m.material.emissiveIntensity || 0; const mm = new THREE.Mesh(m.geometry, pkMat(c, { opacity: fade ? PK_FRONT_FADE : 1, e })); mm.position.copy(m.position); mm.quaternion.copy(m.quaternion); mm.scale.copy(m.scale); mm.castShadow = !fade; mm.receiveShadow = true;
+        m.updateMatrixWorld(true); mm.matrix.copy(m.matrixWorld); mm.matrixAutoUpdate = false; mm.userData.world = true; statics.push(mm); });
+      if (f.light) { const p = new THREE.PointLight(0xffd59a, 2.0, 6, 1.5); p.position.copy(this.cell(o.x + 0.5, o.z + 0.5)).y = 1.3; r.add(p); this.lamp = p; }
+    }
+    // 같은 재질끼리 합침(그리기 호출 줄이기)
+    const byMat = new Map();
+    for (const m of statics) { if (!m.userData.world) m.updateMatrix(); const mtx = m.matrix;   // 가구 조각은 matrix = 가구 묶음까지 곱한 matrixWorld(다시 계산하면 묶음 위치를 잃음)
+      const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); g.applyMatrix4(mtx);
+      for (const k of Object.keys(g.attributes)) if (!["position", "normal", "uv"].includes(k)) g.deleteAttribute(k);
+      if (!g.attributes.uv) g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+      (byMat.get(m.material) || byMat.set(m.material, []).get(m.material)).push(g); }
+    for (const [mtl, gs] of byMat) { const g = mergeGeometries(gs, false); for (const x of gs) x.dispose(); const m = new THREE.Mesh(g, mtl); m.castShadow = !mtl.transparent; m.receiveShadow = true; m.userData.own = true; r.add(m); }
+    // 바닥 칸 줄(옅게)
+    const lines = []; for (let x = 1; x < L.w; x++) lines.push(x - L.w / 2, 0.002, -L.d / 2, x - L.w / 2, 0.002, L.d / 2); for (let z = 1; z < L.d; z++) lines.push(-L.w / 2, 0.002, z - L.d / 2, L.w / 2, 0.002, z - L.d / 2);
+    const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(lines, 3)); const gl = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0, transparent: true, opacity: 0.1 })); gl.userData.noToon = true; gl.userData.own = true; r.add(gl);
+    this.cutWalls(true); this.relight(); this.toon.sweep();
+  }
+  cutWalls(force = false) {
+    const cam = this.camera.position;
+    for (const w of this.walls || []) {
+      const n = new THREE.Vector3(0, 0, -1).applyQuaternion(w.g.quaternion), cut = cam.clone().sub(w.g.position).dot(n) > 0.2;
+      if (!force && w.cut === cut) continue; w.cut = cut; w.full.visible = !cut; w.stub.visible = cut; for (const o of w.tall) o.visible = !cut;
+      if (w.sign) w.sign.position.y = cut ? 0.75 : 2.25;
+    }
+  }
+  relight(dt) {
+    const want = this.world?.powered?.(this.b) ? 1 : 0, glow = this.daylight?.glow ?? 0;
+    if (this.pw == null || dt == null) { this.pw = want; this.gl = glow; } else { const k = Math.min(1, dt * 1.5); this.pw += (want - this.pw) * k; this.gl += (glow - this.gl) * k; }
+    const o = this.lit = roomLight(this.gl, this.pw, this.lit);
+    this.hemi.color.setRGB(...o.sky); this.hemi.groundColor.setRGB(...o.ground); this.hemi.intensity = o.hemi; this.sun.color.setRGB(...o.key); this.sun.intensity = o.keyI; this.scene.background.setRGB(...o.bg);
+    if (this.lamp) this.lamp.intensity = 2.0 * o.lamp;
+  }
+  // ---- 갈매미
+  inside() { return this.world.units.filter(u => u.insideBuildingId === this.b.id); }
+  ctx() { const w = this.world, b = this.b; return this.kind === "cafe" ? { kind: "cafe", bar: w.baristaIn?.(b) || null, queue: cafeQueueOf(w.units, b) } : { kind: "clinic", doc: w.doctorIn?.(b) || null }; }
+  sync() {
+    const ev = this.log?.of(this.b.id) || []; this.life.sync(this.inside(), this.ctx(), ev); this.lastEv = ev.at(-1)?.id || 0;
+    for (const [id, v] of this.gulls) if (!this.life.get(id)) { v.root?.parent?.remove(v.root); v.blanket?.parent?.remove(v.blanket); v.tag?.remove(); v.bub?.remove(); this.gulls.delete(id); }
+    for (const [id, G] of this.life.g) {
+      let v = this.gulls.get(id); const u = this.world.units.find(o => o.unitId === id);
+      if (!v) { v = { id }; this.gulls.set(id, v); v.tag = pkEl("div", "pkTag"); v.ic = pkEl("span", "ic"); v.nm = pkEl("span", "nm"); v.tag.append(v.ic, v.nm); v.bub = pkEl("div", "emote"); v.bub.hidden = true; this.tags.append(v.tag, v.bub); }
+      if (u && (!v.root || v.form !== formOf(u))) { const ch = this.chars?.get?.(formOf(u)); if (ch) this.useModel(v, ch, u); }
+      if (v.root && !v.root.parent) { this.root.add(v.root); this.toon.sweep(v.root); }
+      if (u) { v.wear ||= v.root ? ["scarf", "coat"].map(k => [k, v.root.getObjectByName("wear_" + k)]).filter(([, m]) => m) : null; for (const [k, m] of v.wear || []) m.visible = u.wear?.neck === k || u.wear?.body === k; }
+    }
+  }
+  useModel(v, ch, u) {
+    v.root?.parent?.remove(v.root); const root = SkeletonUtils.clone(ch.root), mixer = new THREE.AnimationMixer(root), acts = {};
+    for (const [k, a] of Object.entries(ch.acts)) acts[k] = mixer.clipAction(a.getClip());
+    for (const k of ["Jump", "Attack"]) if (acts[k]) { acts[k].setLoop(THREE.LoopOnce, 1); acts[k].clampWhenFinished = true; }
+    root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    Object.assign(v, { root, mixer, acts, cur: null, form: formOf(u), wear: null, wings: null, lying: null, blanket: null });
+  }
+  play(v, key, seq = 0) { const a = v.acts?.[key] || v.acts?.Idle; if (!a) return; const k = v.acts[key] ? key : "Idle"; if (v.cur === k && (v.seq ?? 0) === seq) return; if (v.cur) v.acts[v.cur]?.fadeOut(0.25); a.reset().fadeIn(0.25).play(); v.cur = k; v.seq = seq; }
+  placeGulls(dt) {
+    const L = this.L;
+    for (const [id, G] of this.life.g) {
+      const v = this.gulls.get(id); if (!v?.root) continue; const r = v.root;
+      v.wings ||= WING_BONES.map(n => r.getObjectByName(n)).filter(Boolean);
+      if (G.pose === "bed" && !G.path && G.bed != null && G.bed >= 0) {          // 침대에 누움(집 방과 같은 자세 · 이불)
+        const [bx, bz] = L.spots.beds[G.bed], c = this.cell(bx + 0.5, bz + 1), m = v.lying ||= measureLying(v), len = m.zMax - m.zMin;
+        const top = Math.max(-0.8, PILLOW_END - SHOULDER * len), shift = top - m.zMin;
+        r.position.set(c.x, 0.52, c.z + shift); r.rotation.set(-Math.PI / 2, 0, 0, "YXZ");
+        for (const w of v.wings) w.scale.setScalar(m.wingScale ?? 0.55); this.play(v, "Idle"); v.mixer.update(dt * 0.35);
+        if (!v.blanket) { const z0 = Math.max(PILLOW_END - 0.03, Math.min(top + SHOULDER * len, m.wingZ + shift - 0.1)); v.blanket = makeBlanket(0x9fb7c9, { z0, zFeet: m.zMax + shift, peak: Math.max(0.04, m.yM - BLANKET_BASE + 0.03), halfW: m.xM, len }); }
+        v.blanket.position.set(c.x, BLANKET_BASE, c.z); if (!v.blanket.parent) { this.root.add(v.blanket); this.toon.sweep(v.blanket); }
+        v.head = new THREE.Vector3(c.x, Math.max(m.headY, m.yM) + 0.12, c.z + top + 0.18 * len); v.lie = true; continue;
+      }
+      if (v.lie) { v.lie = false; v.blanket?.parent?.remove(v.blanket); for (const w of v.wings) w.scale.setScalar(1); }
+      const y = G.pose === "chair" && !G.path ? 0.42 : G.pose === "sofa" && !G.path ? 0.36 : 0;
+      r.position.set(G.x - L.w / 2, y, G.z - L.d / 2); r.rotation.set(0, G.yaw, 0);
+      this.play(v, G.anim, G.onceT > 0 ? G.animSeq : 0); v.mixer.update(dt * (G.anim === "Walk" ? 1.6 : 1)); v.head = null;
+    }
+  }
+  /** 머리 아이콘(늘) + 말풍선(사건이 있을 때) */
+  drawTags() {
+    const W = innerWidth, H = innerHeight, p = this.tmp, list = [];
+    for (const [id, G] of this.life.g) {
+      const v = this.gulls.get(id); if (!v?.tag) continue;
+      if (!v.root?.parent) { v.tag.hidden = true; v.bub.hidden = true; continue; }
+      if (v.head) p.copy(v.head); else { v.root.getWorldPosition(p); p.y += (G.height || 0.9) + (G.anim === "Sit" ? 0.1 : 0.18); }
+      p.project(this.camera); if (p.z > 1) { v.tag.hidden = true; v.bub.hidden = true; continue; }
+      const icon = this.life.iconOf(G); if (v.ic.textContent !== icon) v.ic.textContent = icon; if (v.nm.textContent !== G.name) v.nm.textContent = G.name || "";
+      v.tag.hidden = false; list.push({ v, G, sx: (p.x * 0.5 + 0.5) * W, sy: (-p.y * 0.5 + 0.5) * H, z: p.z });
+    }
+    // 겹치면 둘레 몇 자리만 찾아봄(위 두 칸 · 옆): 끝없이 위로 쌓으면 이름표가 갈매미에서 수백 px 떨어진 탑이 됨(폰에서 여럿이 줄 설 때).
+    // 앞(가까운) 갈매미부터 자리를 잡고, 자리가 없으면 제자리(조금 겹침). 말풍선은 새것부터, 갈매미 둘레에 빈 곳이 없으면 이번 프레임엔 안 띄움(머리 판 「방금」 줄에 있음)
+    list.sort((a, c) => a.z - c.z); const placed = [], hits = (x, y, w, h) => placed.some(q => Math.abs(q.sx - x) < (q.w + w) / 2 + 2 && Math.abs(q.sy - y) < (q.h + h) / 2 + 1);
+    const spot = (x, y, w, h, cands) => { for (const [dx, dy] of cands) if (!hits(x + dx, y + dy, w, h)) return [x + dx, y + dy]; return null; };
+    for (const o of list) {
+      const w = o.v.tag.offsetWidth || 80, h = o.v.tag.offsetHeight || 24, sx = w * 0.55 + 2, sy = h + 2;
+      o.sx = Math.min(W - w / 2 - 4, Math.max(w / 2 + 4, o.sx));                       // 화면 가장자리에서 잘리지 않게
+      const at = spot(o.sx, o.sy, w, h, [[0, 0], [0, -sy], [-sx, 0], [sx, 0], [-sx, -sy], [sx, -sy], [0, -2 * sy]]) || [o.sx, o.sy];
+      o.sx = at[0]; o.sy = at[1]; placed.push({ sx: o.sx, sy: o.sy, w, h });
+      o.v.tag.style.left = `${o.sx}px`; o.v.tag.style.top = `${o.sy}px`; o.h = h;
+    }
+    const says = list.filter(o => o.G.sayT > 0 && o.G.say).sort((a, c) => c.G.sayT - a.G.sayT);
+    for (const o of list) if (!(o.G.sayT > 0 && o.G.say)) o.v.bub.hidden = true;
+    for (const o of says) {
+      const { v, G } = o, say = G.say;
+      if (v.bub.dataset.t !== say) { v.bub.dataset.t = say; v.bub.textContent = say; v.bub.className = "emote"; void v.bub.offsetWidth; v.bub.classList.add("pop"); }
+      const bh = v.bub.offsetHeight || 30, bw = v.bub.offsetWidth || 100, base = o.sy - o.h - 2, cy = base - bh / 2 - 10, bx = bw * 0.5 + 4, x0 = Math.min(W - bw / 2 - 4, Math.max(bw / 2 + 4, o.sx));
+      const at = spot(x0, cy, bw, bh, [[0, 0], [0, -(bh + 4)], [-bx, 0], [bx, 0], [-bx, -(bh + 4)], [bx, -(bh + 4)]]);
+      if (!at) { v.bub.hidden = true; continue; }
+      v.bub.hidden = false; v.bub.style.left = `${at[0]}px`; v.bub.style.top = `${at[1] + bh / 2 + 10}px`; v.bub.style.opacity = Math.min(1, G.sayT / 0.3).toFixed(2);
+      placed.push({ sx: at[0], sy: at[1], w: bw, h: bh });
+    }
+  }
+  // ---- 머리 판
+  head() {
+    const w = this.world, b = this.b, def = BUILDINGS[b.defId], inside = this.inside(), life = this.life;
+    this.tEl.textContent = `${this.kind === "cafe" ? "☕" : "🏥"} ${def.name}`; this.sEl.textContent = "안을 들여다보는 중";
+    const air = Math.round(w.air ?? w.airNow?.() ?? 15), pills = [["👥", `${inside.length}`, `안에 ${inside.length}마리`], ["🌡️", `${air}°C`, `바깥 ${air}도`]];
+    const key = pills.map(p => p[1]).join("|"); if (this.pillKey !== key) { this.pillKey = key; this.pills.textContent = ""; for (const [i, t, lab] of pills) { const e = pkEl("span", "pkpill"); e.setAttribute("aria-label", lab); e.append(pkEl("span", "", i), pkEl("b", "", t)); this.pills.appendChild(e); } }
+    const bar = this.kind === "cafe" ? w.baristaOf?.(b) : w.doctorOf?.(b), barIn = this.kind === "cafe" ? w.baristaIn?.(b) : w.doctorIn?.(b);
+    const job = this.kind === "cafe" ? "바리스타" : "당번 의사";
+    const empty = !inside.length ? (this.kind === "cafe" ? "지금은 아무도 없어요. 추운 날과 밤에 자주 들러요" : "지금은 누운 환자가 없어요. 감기에 걸린 갈매미가 쉬러 와요") : "";
+    const staff = bar ? (barIn || bar.insideBuildingId === b.id ? "" : `${job} ${josa(bar.name, "은", "는")} ${this.kind === "cafe" ? "손님이 오면 와요" : "환자가 오면 와요"}`) : `${job}가 없어요. 건물 카드에서 정할 수 있어요`;
+    const shown = [...life.g.values()].filter(G => !G.leaving).map(G => `${G.name} ${life.iconOf(G)} ${G.label}`).join(", ");
+    const who = [shown, life.hidden > 0 ? `그 밖에 ${life.hidden}마리 더 있어요` : "", staff].filter(Boolean).join(". ");
+    const last = (this.log?.of(b.id) || []).at(-1), now = last ? `방금 ${peekLine(last)}` : "";
+    if (this.emptyEl.textContent !== empty) this.emptyEl.textContent = empty; if (this.whoEl.textContent !== who) this.whoEl.textContent = who; if (this.nowEl.textContent !== now) this.nowEl.textContent = now;
+  }
+  // ---- 카메라: 갈매미가 있는 곳에 맞춤(없으면 카운터·침대 둘레)
+  fitPoints() {
+    const L = this.L, pts = [], add = (x, z) => { for (const y of [0, 1.35]) pts.push(new THREE.Vector3(x - L.w / 2, y, z - L.d / 2)); };
+    const gs = [...this.life.g.values()].filter(G => !G.leaving);
+    for (const G of gs) { for (const p of [G.home || [G.x, G.z], [G.x, G.z], ...G.acts.filter(a => a.at).map(a => a.at)]) for (const [dx, dz] of [[-0.6, -0.6], [0.6, 0.6]]) add(p[0] + dx, p[1] + dz); if (G.role === "bed" && G.home) for (const [dx, dz] of [[-0.6, -1.1], [0.6, 1.1]]) add(G.home[0] + dx, G.home[1] + dz); }   // 침대 앞뒤 끝까지   // 자리 · 지금 있는 곳 · 할 동작의 자리(약장·카운터 앞)까지(걸어가는 갈매미도 화면 안)
+    if (gs.length < 2) for (const [x, z] of L.key) add(x, z);
+    const [ex, ez] = peekDoorCell(L); if (!gs.length) for (const [dx, dz] of [[-0.9, -0.5], [0.5, 1.4]]) add(ex + 0.5 + dx, ez + 0.5 + dz);   // 빈 방: 문과 「밖으로」 글씨까지
+    return pts;
+  }
+  fit(snap = false) {
+    const W = innerWidth, H = innerHeight, a = W / H, portrait = a < 1, cam = this.camera;
+    cam.fov = portrait ? 50 : 38; cam.aspect = a; cam.clearViewOffset(); cam.updateProjectionMatrix(); this.lastAspect = a;
+    const rects = [this.ui.querySelector(".pkhead")].filter(e => e && e.offsetParent !== null).map(e => e.getBoundingClientRect());
+    const free = roomFreeRect(W, H, rects), pad = Math.max(16, Math.min(W, H) * 0.05), pts = this.fitPoints();
+    const c = new THREE.Vector3(); for (const p of pts) c.add(p); c.multiplyScalar(1 / Math.max(1, pts.length)); c.y = 0.5;
+    const t = this.controls.target, dir = cam.position.clone().sub(t).normalize(); if (!(dir.lengthSq() > 0.5)) dir.set(0.4, 0.62, 0.68).normalize();
+    let dist = 8, off = { x: 0, y: 0 }; const v = new THREE.Vector3();
+    for (let k = 0; k < 12; k++) {
+      cam.position.copy(c).addScaledVector(dir, dist); cam.lookAt(c); cam.updateMatrixWorld(true);
+      if (off.x || off.y) cam.setViewOffset(W, H, -off.x, -off.y, W, H); else cam.clearViewOffset();
+      const bx = { left: 1e9, top: 1e9, right: -1e9, bottom: -1e9 };
+      for (const p of pts) { v.copy(p).project(cam); const sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H; bx.left = Math.min(bx.left, sx); bx.right = Math.max(bx.right, sx); bx.top = Math.min(bx.top, sy); bx.bottom = Math.max(bx.bottom, sy); }
+      bx.top -= 34;                                                               // 머리 아이콘·말풍선 자리
+      const st = roomFitStep(bx, free, pad); off = { x: off.x + st.dx, y: off.y + st.dy }; dist = Math.min(24, Math.max(3.2, dist * st.scale));
+      if (Math.abs(st.scale - 1) < 0.01 && Math.abs(st.dx) < 1 && Math.abs(st.dy) < 1) break;
+    }
+    if (this.sign) { const sy = 30 / H * 2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), b = this.sign.userData.base; this.sign.scale.set(sy * b.x / b.y, sy, 1); }   // 문 글씨 높이 30px
+    this.dir = dir.clone(); this.goal = { c, dist, off }; cam.clearViewOffset();
+    if (snap || !this.cur) this.cur = { c: c.clone(), dist, off: { ...off } };
+    this.applyCam();
+  }
+  applyCam() {
+    const cam = this.camera, cur = this.cur, t = this.controls.target, dir = this.dir;   // 맞출 때 쓴 보는 쪽 그대로(과녁이 옮겨 가도 각도가 안 바뀌게)
+    t.copy(cur.c); cam.position.copy(cur.c).addScaledVector(dir, cur.dist);
+    if (Math.abs(cur.off.x) > 0.5 || Math.abs(cur.off.y) > 0.5) cam.setViewOffset(innerWidth, innerHeight, -cur.off.x, -cur.off.y, innerWidth, innerHeight); else cam.clearViewOffset();
+    cam.updateProjectionMatrix(); this.controls.minDistance = Math.min(3, cur.dist * 0.6); this.controls.maxDistance = Math.max(18, cur.dist * 1.6);
+  }
+  /** 문 「밖으로」를 누르면 나감 */
+  tap(e) {
+    const rc = this.touch.getBoundingClientRect(); this.ndc.set((e.clientX - rc.left) / rc.width * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1); this.ray.setFromCamera(this.ndc, this.camera);
+    if (this.ray.intersectObjects(this.doorHits, false).some(h => h.object.visible)) this.close();
+  }
+  /** 시험·측정용: 보이는 갈매미의 화면 키(px) · 그리기 호출 */
+  stats() {
+    const out = [], p = new THREE.Vector3(), q = new THREE.Vector3();
+    for (const [id, G] of this.life.g) { const v = this.gulls.get(id); if (!v?.root?.parent || v.lie) continue; v.root.getWorldPosition(p); q.copy(p); q.y += G.height || 0.9; p.project(this.camera); q.project(this.camera); out.push({ name: G.name, px: Math.round(Math.abs(p.y - q.y) * 0.5 * innerHeight) }); }
+    return { gulls: out, calls: this.renderer.info.render.calls, tris: this.renderer.info.render.triangles };
+  }
+  update(dt) {
+    if (!this.isOpen) return;
+    if (this.world.buildings.get(this.b.id) !== this.b || !this.world.isDone(this.b)) { this.close(); return; }   // 철거·업그레이드 공사가 시작되면 나옴
+    const ev = this.log?.of(this.b.id) || [], fresh = (ev.at(-1)?.id || 0) !== this.lastEv;
+    if ((this.syncT -= dt) <= 0 || fresh) { this.syncT = 0.5; this.sync(); this.head(); }
+    this.life.step(dt, this.calm); this.placeGulls(dt);
+    const key = [...this.life.g.values()].filter(G => !G.leaving).map(G => `${G.id}:${(G.home || []).slice(0, 2).join(",")}`).sort().join("|");
+    if (this.userT > 0) this.userT -= dt;
+    if (Math.abs(innerWidth / innerHeight - (this.lastAspect || 0)) > 0.01) { this.fitKey = key; this.fit(true); }
+    else if ((key !== this.fitKey || (this.fitT -= dt) <= 0) && this.userT <= 0) { this.fitKey = key; this.fitT = 1; this.fit(); }   // 1초마다 다시 맞춤(걸어가는 갈매미 따라)
+    if (this.goal && this.userT <= 0) {                                            // 부드럽게 따라감(손으로 만진 뒤 6초는 그대로)
+      const k = Math.min(1, dt * (this.calm ? 8 : 2.5)), c = this.cur, g = this.goal; c.c.lerp(g.c, k); c.dist += (g.dist - c.dist) * k; c.off.x += (g.off.x - c.off.x) * k; c.off.y += (g.off.y - c.off.y) * k;
+      if (c.c.distanceTo(g.c) > 0.002 || Math.abs(g.dist - c.dist) > 0.002) this.applyCam(); else this.controls.update();
+    } else this.controls.update();
+    this.cutWalls(); this.relight(dt); this.drawTags();
+  }
+  get calm() { try { return (this.calmQ ??= matchMedia("(prefers-reduced-motion: reduce)")).matches; } catch { return false; } }
+}
+
+/** 섬에서 문 누르기(main.js): 다 지은 카페·병원의 문(모델 앞면 가운데, 문 앞 칸 쪽 끝)이 화면에서 누른 곳과 가까우면 그 건물.
+ *  누르는 곳: 지름 44px 이상(문 폭 1.2 m를 화면에 비춘 크기가 더 크면 그만큼) */
+export function doorPoint(b, toWorldX, toWorldZ) {
+  const cx = b.cells.reduce((a, c) => a + c[0] + 0.5, 0) / b.cells.length, cz = b.cells.reduce((a, c) => a + c[1] + 0.5, 0) / b.cells.length;
+  const dx = b.door.x + 0.5 - cx, dz = b.door.z + 0.5 - cz, ax = Math.abs(dx) > Math.abs(dz), sx = ax ? Math.sign(dx) : 0, sz = ax ? 0 : Math.sign(dz);
+  return new THREE.Vector3(toWorldX(b.door.x + 0.5 - sx * 0.55), (b.elevation ?? 0) + 0.85, toWorldZ(b.door.z + 0.5 - sz * 0.55));
+}
+export const DOOR_HIT_PX = 22;                                                     // 반지름(지름 44px)
+/** 문이 카메라 쪽을 보나(문 바깥 방향 · 카메라 쪽 > 0). 건물 뒤에 숨은 문은 누르기·안내에서 뺌(건물 몸통을 눌렀는데 안이 열리지 않게) */
+export function doorFaces(b, camera) {
+  const cx = b.cells.reduce((a, c) => a + c[0] + 0.5, 0) / b.cells.length, cz = b.cells.reduce((a, c) => a + c[1] + 0.5, 0) / b.cells.length;
+  const dx = b.door.x + 0.5 - cx, dz = b.door.z + 0.5 - cz, ax = Math.abs(dx) > Math.abs(dz), nx = ax ? Math.sign(dx) : 0, nz = ax ? 0 : Math.sign(dz);
+  const f = new THREE.Vector3(); camera.getWorldDirection(f); return nx * -f.x + nz * -f.z > 0.05;
+}
+export function doorHit(list, camera, rect, x, y, toWorldX, toWorldZ) {
+  let best = null, bd = 1e9; const p = new THREE.Vector3(), q = new THREE.Vector3(), rt = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+  for (const b of list) {
+    if (!doorFaces(b, camera)) continue;
+    const d0 = doorPoint(b, toWorldX, toWorldZ); p.copy(d0).project(camera); if (p.z > 1 || p.z < -1) continue;
+    q.copy(d0).addScaledVector(rt, 0.6).project(camera);
+    const sx = rect.left + (p.x * 0.5 + 0.5) * rect.width, sy = rect.top + (-p.y * 0.5 + 0.5) * rect.height, half = Math.abs(q.x - p.x) * 0.5 * rect.width;
+    const R = Math.max(DOOR_HIT_PX, half * 1.1), d = Math.hypot(x - sx, y - sy);
+    if (d <= R && d < bd) { bd = d; best = { b, sx, sy, R }; }
+  }
+  return best;
+}
