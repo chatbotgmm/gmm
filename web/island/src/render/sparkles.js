@@ -33,7 +33,7 @@ function nightTex() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 /** 밤 반짝이 종류마다 빛 색(그림에 곱함) */
-/** 🗝 이야기 반짝이(world/story.js): 밤 반짝이처럼 빛 테두리 + 푸른 별빛, 조금 더 크게(보통 반짝이와 한눈에 구별) */
+/** 🗝️ 이야기 반짝이(world/story.js): 밤 반짝이처럼 빛 테두리 + 푸른 별빛, 조금 더 크게(보통 반짝이와 한눈에 구별) */
 export const STORY_TINT = 0xa8d4ff;
 /** 🌟 드문 반짝이(world/sparkles.js SPARKLE_RARE): 빛 테두리 + 분홍빛, 조금 더 크게(보통 금빛 별과 한눈에 다름) */
 export const RARE_TINT = 0xff8fd8;

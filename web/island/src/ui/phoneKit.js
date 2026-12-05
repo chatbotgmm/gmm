@@ -12,7 +12,7 @@ export function kAttrs(a = {}) {
 }
 
 /** 설정 갈래(쪽 넘김 목록) 이름 */
-export const SET_SECTIONS = { screen: { icon: "🖼", name: "화면" }, sound: { icon: "🔊", name: "소리" }, game: { icon: "🌤", name: "게임" }, keys: { icon: "⌨️", name: "조작" } };
+export const SET_SECTIONS = { screen: { icon: "🖼️", name: "화면" }, sound: { icon: "🔊", name: "소리" }, game: { icon: "🌤️", name: "게임" }, keys: { icon: "⌨️", name: "조작" } };
 /** 머리 막대 글: { back: 뒤로 단추 글(없으면 ""), title }. from = 이 앱을 연 곳(null 홈, "menu" 제어 센터), sub = 앱 안의 둘째 쪽 */
 export function appBarOf(app, { from = null, sub = null, title = null } = {}) {
   if (app == null) return { back: "", title: "" };

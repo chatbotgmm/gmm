@@ -27,11 +27,11 @@ export const DAILY_POOL = [
     ok: w => w.units.length > 0 && giftables(w).length > 0, hit: ev => ev === "gift" ? 1 : 0 },
   { id: "wish", icon: "💭", need: 1, text: () => "소원 하나 들어주기",
     ok: w => w.wishes.length > 0, hit: ev => ev === "wishDone" ? 1 : 0 },
-  { id: "road", icon: "🖌", need: 5, text: () => "돌길이나 나무 데크 5칸 깔기",
+  { id: "road", icon: "🖌️", need: 5, text: () => "돌길이나 나무 데크 5칸 깔기",
     ok: () => true, hit: (ev, e) => ev === "ground" && PAVED.has(e?.type) ? 1 : 0 },
   { id: "deco", icon: "🏮", need: 1, text: w => `장식 하나 짓기(${decoNow(w).slice(0, 3).map(d => d.name).join("·")} 등)`,
     ok: w => decoNow(w).length > 0, hit: (ev, b, w) => (ev === "buildingDone" || (ev === "buildingAdded" && w.isDone(b))) && BUILDINGS[b?.defId]?.deco ? 1 : 0 },
-  { id: "furniture", icon: "🛋", need: 1, text: () => "아무 집에나 가구 하나 놓기",
+  { id: "furniture", icon: "🛋️", need: 1, text: () => "아무 집에나 가구 하나 놓기",
     ok: furniReady, hit: (ev, e) => ev === "furniture" && e?.kind === "place" ? 1 : 0 },
   { id: "summon", icon: "🥚", need: 1, text: () => "새 갈매미 한 마리 부르기",
     ok: w => w.units.length > 0 && w.units.length < Math.min(4, UNITS.length) && (w.summonInfo?.().can ?? true), hit: ev => ev === "unitAdded" ? 1 : 0 },   // 갈매미가 없는 새 섬은 고르지 않음: 첫 갈매미는 처음 안내에서 부르니 저절로 끝나 버림

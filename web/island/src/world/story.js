@@ -1,4 +1,4 @@
-// 🗝 메인 스토리 「갈매미섬의 비밀」 계산(순수: 화면·기기 시계·난수를 모름 → tests/story.test.js).
+// 🗝️ 메인 스토리 「갈매미섬의 비밀」 계산(순수: 화면·기기 시계·난수를 모름 → tests/story.test.js).
 // 기록(world.story)을 받아 고치고, 월드가 해야 할 일(행동 목록)을 돌려줌. 월드(World.js)가 행동을 받아 반짝이를 놓고 알림을 냄.
 //  · 정해진 셈으로만 정함(STORY_EVERY번째 줍기 · 마을 날 · 하트 단계 · 하늘 일). world.rnd·sparkRnd·skyRnd를 쓰지 않음 → 낚시·날씨·하늘·반짝이 순서가 그대로
 //  · 단서: 플레이어가 줍는 반짝이(이야기 반짝이는 보통 반짝이와 따로, 줍기 전까지 안 사라짐) · 갈매미가 털어놓는 말(하트 단계·쓰다듬기)
@@ -61,13 +61,13 @@ export function lighthouseNote(s, w, day) {
   if (!s) return { text: "🗼 밤마다 등대 빛줄기가 바다를 비춰요", app: null, lit: true };
   if (storyLampLit(s)) return { text: "🗼 등대에 불이 켜져 있어요. 밤마다 빛줄기가 돌며 바다를 비춰요", app: storyStarted(s) ? "story" : null, lit: true };
   const asleep = "🗼 등대는 불이 꺼진 채 잠들어 있어요";
-  if (!storyStarted(s)) return { text: `${asleep}. ${stSparkOf(s, "c1_sign") ? "발치의 ✨ 반짝이를 주워 보세요" : day >= 2 ? "곧 발치에 ✨ 반짝이가 생겨요" : "내일쯤 발치에 ✨ 반짝이가 생겨요"}. 🗝 이야기를 따라가면 다시 켤 수 있어요`, app: null, lit: false };
+  if (!storyStarted(s)) return { text: `${asleep}. ${stSparkOf(s, "c1_sign") ? "발치의 ✨ 반짝이를 주워 보세요" : day >= 2 ? "곧 발치에 ✨ 반짝이가 생겨요" : "내일쯤 발치에 ✨ 반짝이가 생겨요"}. 🗝️ 이야기를 따라가면 다시 켤 수 있어요`, app: null, lit: false };
   const r = restoredOf(3);
-  if (!chapterOpen(s, 3)) return { text: `${asleep}. 🗝 비밀 수첩 3장 「${r.title}」을 고치면 다시 켜져요. 지금은 ${s.chapter}장이에요`, app: "story", lit: false };
+  if (!chapterOpen(s, 3)) return { text: `${asleep}. 🗝️ 비밀 수첩 3장 「${r.title}」을 고치면 다시 켜져요. 지금은 ${s.chapter}장이에요`, app: "story", lit: false };
   const chk = restoreCheck(s, w || {}, 3);
-  if (chk.ok) return { text: `🗼 등불을 고칠 준비가 됐어요. 🗝 비밀 수첩 3장에서 🔧 고치기를 누르면 다시 켜져요`, app: "story", lit: false };
+  if (chk.ok) return { text: `🗼 등불을 고칠 준비가 됐어요. 🗝️ 비밀 수첩 3장에서 🔧 고치기를 누르면 다시 켜져요`, app: "story", lit: false };
   const need = chk.rows.filter(x => !x.ok).map(x => `${x.icon} ${x.k ? x.text.split(":")[0] : x.text} ${x.have}/${x.need}`).join(", ");
-  return { text: `${asleep}. 🗝 3장 「${r.title}」을 고치면 켜져요. 남은 것: ${need}`, app: "story", lit: false };
+  return { text: `${asleep}. 🗝️ 3장 「${r.title}」을 고치면 켜져요. 남은 것: ${need}`, app: "story", lit: false };
 }
 /** 새로 얻었지만 수첩에서 아직 안 본 조각 수(📱 배지) */
 export const unreadCount = s => Object.keys(s.found).filter(id => !s.read[id]).length;
@@ -97,7 +97,7 @@ export function restoreCheck(s, w, n) {
   const r = restoredOf(n), rows = [], have = chapterCount(s, n), done = !!s.restored[r.id];
   if (r.afterEnd) { if (!s.ended) return { rows, ok: false, done, kind: "pay", at: r.at, locked: true }; }
   else rows.push({ icon: "🧩", text: "조각", have: Math.min(have, STORY_NEED), need: STORY_NEED, ok: have >= STORY_NEED });
-  const RES = { wood: ["🪵", "나무"], stone: ["🪨", "돌"], iron: ["⛓", "철"] };
+  const RES = { wood: ["🪵", "나무"], stone: ["🪨", "돌"], iron: ["⛓️", "철"] };
   if (r.seeds) rows.push({ icon: "🌟", text: "별씨", have: Math.min(s.seeds, r.seeds), need: r.seeds, ok: s.seeds >= r.seeds });
   for (const [k, need] of Object.entries(r.cost || {})) {                       // 창고가 모자라면 갈매미 가방(광부가 캔 철 등)에서 시장 값으로 사 옴(금고에서): 창고에 철이 안 들어오는 마을도 막히지 않게
     const h = Math.floor(w.res?.[k] || 0), buy = Math.min(Math.max(0, need - h), storyBagHave(w, k)), price = buy * storyRawPrice(w, k), afford = !buy || !w.economy || Math.floor(w.bank?.vault ?? Infinity) >= price;
@@ -149,8 +149,8 @@ export function storyOnEvent(s, ev, arg, w, day) {
     for (const id of s.queue.splice(0)) if (!s.found[id] && !stSparkOf(s, id)) out.push({ spark: id, at: STORY_PIECES[id].at });
     if (stSeedsWanted(s) && s.seedDay !== day) { s.seedDay = day; out.push({ spark: "seed:B", at: "ring" }); }   // 둘째 길: 마을 날마다 첫 이야기 차례(아침, 하루 첫 반짝이와 대개 같은 때)에 별씨 하나
   } else if (ev === "away") {                                                      // 다녀온 사이 편지(10분 넘게 꺼 둠)
-    if (canFind(s, "c1_card")) out.push({ grant: "c1_card", who: null, via: "away" }, { line: "📮 우체통에 낡은 엽서가 끼어 있었어요. 🗝 비밀 수첩에 끼워 뒀어요." });
-    if (canFind(s, "c4_blink") && s.restored.lamp) out.push({ blink: false }, { grant: "c4_blink", who: null }, { line: "💫 어젯밤 수평선에서 불빛이 세 번 깜빡였대요. 🗝 비밀 수첩에 적어 뒀어요." });
+    if (canFind(s, "c1_card")) out.push({ grant: "c1_card", who: null, via: "away" }, { line: "📮 우체통에 낡은 엽서가 끼어 있었어요. 🗝️ 비밀 수첩에 끼워 뒀어요." });
+    if (canFind(s, "c4_blink") && s.restored.lamp) out.push({ blink: false }, { grant: "c4_blink", who: null }, { line: "💫 어젯밤 수평선에서 불빛이 세 번 깜빡였대요. 🗝️ 비밀 수첩에 적어 뒀어요." });
     out.push(...retroActs(s, w));
   } else if (ev === "tick") {                                                      // 1초마다(월드 stepStory)
     const settled = !(w.storyLitAt >= 0) || w.time - w.storyLitAt >= STORY_BLINK_WAIT;   // 밤에 불을 켰으면 불이 차오르고 카드를 다 읽은 뒤에(바로 겹쳐 뜨지 않게)

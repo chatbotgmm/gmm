@@ -1018,7 +1018,7 @@ test("다녀온 사이: 지난 실제 시간은 밖에서 받아 10분~8시간�
 
   // 편지: 우체국이 있으면 더 길게
   const rep = { ms: 100 * H, hours: 8, ripened: 2, catches: [{ who: "물방울", fish: { name: "참치", rarity: "epic" }, item: null }, { who: "물방울", fish: { name: "멸치", rarity: "common" }, item: { name: "유리병" } }] };
-  const short = N.awayLetter(rep), long = N.awayLetter(rep, { post: true, news: [{ icon: "🏅", text: "마을 등급이 올랐어요: 🏘 어촌!" }], wishes: [{ who: "기본", text: "시장이 있으면 좋겠어요" }] });
+  const short = N.awayLetter(rep), long = N.awayLetter(rep, { post: true, news: [{ icon: "🏅", text: "마을 등급이 올랐어요: 🏘️ 어촌!" }], wishes: [{ who: "기본", text: "시장이 있으면 좋겠어요" }] });
   assert.ok(long.lines.length > short.lines.length); assert.match(short.lines[0], /^4일 4시간 만이에요/); assert.ok(short.lines.some(l => /8시간 동안 한 일까지만/.test(l)));
   assert.ok(short.lines.some(l => /밭 2칸/.test(l)) && short.lines.some(l => /물고기 2마리/.test(l)));
   assert.ok(long.lines.some(l => /참치, 영웅!/.test(l)) && long.lines.some(l => /멸치 \+ 유리병/.test(l)) && long.lines.some(l => /어촌/.test(l)) && long.lines.some(l => /시장이 있으면/.test(l)));

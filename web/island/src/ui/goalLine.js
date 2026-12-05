@@ -15,7 +15,7 @@ import { guestIcon, leaveText } from "./guestView.js";
 const glEsc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 /** 손쓸 수 없는 별 조건 → 기다림 글 */
 /** 기다림 줄의 아이콘(조건 아이콘 📖 대신 무엇을 기다리는지) */
-const GOAL_WAIT_ICON = { evolved: "🌱", forms: "🌱", wishes: "💭", festivals: "🎪", chapter: "🗝", lamp: "🗝", ended: "🗝", hosted: "⛵", guestKinds: "⛵", delighted: "⛵", settled: "🏠" };
+const GOAL_WAIT_ICON = { evolved: "🌱", forms: "🌱", wishes: "💭", festivals: "🎪", chapter: "🗝️", lamp: "🗝️", ended: "🗝️", hosted: "⛵", guestKinds: "⛵", delighted: "⛵", settled: "🏠" };
 const GOAL_WAIT_LABEL = { evolved: GOAL_TEXT.waitEvolve, forms: GOAL_TEXT.waitEvolve, wishes: GOAL_TEXT.waitWish, festivals: GOAL_TEXT.waitFestival, chapter: GOAL_TEXT.waitStory, lamp: GOAL_TEXT.waitStory, ended: GOAL_TEXT.waitStory,
   hosted: GOAL_TEXT.waitBoat, guestKinds: GOAL_TEXT.waitBoat, delighted: GOAL_TEXT.waitGuest, settled: GOAL_TEXT.waitSettle };
 
@@ -25,7 +25,7 @@ export function storyGoal(w) {
   const n = s.chapter, r = ST.restoredOf(n), c = ST.restoreCheck(s, w, n);
   if (c.done || c.locked) return null;
   return c.ok ? { id: `story:${r.id}`, kind: "story", icon: r.icon, label: `${r.title} ${GOAL_TEXT.storyFix}`, act: true, rid: r.id }
-    : { id: `story:wait:${n}`, kind: "story", icon: "🗝", label: GOAL_TEXT.waitStory, act: false, rid: r.id };
+    : { id: `story:wait:${n}`, kind: "story", icon: "🗝️", label: GOAL_TEXT.waitStory, act: false, rid: r.id };
 }
 /** 후보 묶음 { info, S, G, T } */
 export function goalCandidates(w) {

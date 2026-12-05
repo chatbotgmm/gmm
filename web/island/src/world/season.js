@@ -11,9 +11,9 @@ export const SEASON_ORDER = ["spring", "summer", "autumn", "winter"];
 export const WEATHER = {
   clear: { name: "맑음", icon: "☀️", grow: 1, fish: 1, hunger: 1, light: 1 },
   cloudy: { name: "흐림", icon: "☁️", grow: 1, fish: 1, hunger: 1, light: 0.8 },
-  rain: { name: "비", icon: "🌧", grow: 1.5, fish: 1.2, hunger: 1, light: 0.65 },
-  storm: { name: "폭풍", icon: "⛈", grow: 1, fish: 0, hunger: 1.15, light: 0.45 },
-  snow: { name: "눈", icon: "🌨", grow: 0.7, fish: 0.9, hunger: 1.1, light: 0.85 },
+  rain: { name: "비", icon: "🌧️", grow: 1.5, fish: 1.2, hunger: 1, light: 0.65 },
+  storm: { name: "폭풍", icon: "⛈️", grow: 1, fish: 0, hunger: 1.15, light: 0.45 },
+  snow: { name: "눈", icon: "🌨️", grow: 0.7, fish: 0.9, hunger: 1.1, light: 0.85 },
 };
 const NEUTRAL = { name: "", icon: "", grow: 1, hunger: 1, harvest: 0, foodPrice: 0, weights: SEASONS.autumn.weights };
 

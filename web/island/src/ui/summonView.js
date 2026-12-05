@@ -46,7 +46,7 @@ export function summonHtml(info, units, more = (k, t, h, o) => moreBox(k, t, h, 
   const homeOf = u => buildings?.find?.(b => b.id === u.home);
   const waiting = units.filter(u => SPECIAL_HOME[formOf(u)] && homeOf(u)?.defId !== SPECIAL_HOME[formOf(u)]);
   const giantBtn = waiting.length > 0;
-  if (giantBtn) lines.push(`<div class="sm-giant"><p>🗿 ${waiting.map(u => svEsc(u.name)).join(", ")}에게 맞는 '자이언트의 집'이 필요해요</p><button class="sm-go" data-act="giantHouse">🏗 자이언트의 집 지으러 가기</button></div>`);
+  if (giantBtn) lines.push(`<div class="sm-giant"><p>🗿 ${waiting.map(u => svEsc(u.name)).join(", ")}에게 맞는 '자이언트의 집'이 필요해요</p><button class="sm-go" data-act="giantHouse">🏗️ 자이언트의 집 지으러 가기</button></div>`);
   const rules = `<ul class="sm-rules">${RULES.map(r => `<li>${svEsc(r)}</li>`).join("")}</ul>`;
   const bottom = more("summon.rules", "소환 규칙", info.gated ? rules : `<p>이 섬은 공식은행이 없어 집 수와 상관없이 ${info.cap ?? 9}마리까지 와요.</p>`);
   return { head, mid: lines.join(""), bottom, giantBtn, giantOnly: false };

@@ -1,7 +1,7 @@
-// 🗝 메인 스토리 장면(그리기만, 규칙은 world/story.js): 등대 불(잠듦·다시 켜짐) · 수평선 끝 세 번 깜빡임 · 열린 등대 문 빛 · 반딧불 우체통 · 엔딩·불 켜는 연출.
+// 🗝️ 메인 스토리 장면(그리기만, 규칙은 world/story.js): 등대 불(잠듦·다시 켜짐) · 수평선 끝 세 번 깜빡임 · 열린 등대 문 빛 · 반딧불 우체통 · 엔딩·불 켜는 연출.
 //  · daylight.lampLit = 3장 등불을 고쳤나(아니면 빛줄기 없이 불씨만 숨 쉬는 잠든 등대, render/lampLook.js) · daylight.lampBoost = 연출 중 낮에도 불을 켬(0~1, 천천히 오르내림)
 //  · daylight.lampFill = 3장 등불을 고친 순간 밤 불빛이 불씨에서 0 → 1로 차오름(LAMP_FILL_SECS)
-//  · 잠든 등대 열쇠(🗝): 등불을 고치기 전엔 등대 문 앞에 작은 열쇠 표가 떠 있음 — 누르면(hit) main.js가 왜 꺼져 있고 무엇을 하면 켜지는지 알려 줌(world/story.js lighthouseNote)
+//  · 잠든 등대 열쇠(🗝️): 등불을 고치기 전엔 등대 문 앞에 작은 열쇠 표가 떠 있음 — 누르면(hit) main.js가 왜 꺼져 있고 무엇을 하면 켜지는지 알려 줌(world/story.js lighthouseNote)
 //  · 깜빡임: 섬 가운데에서 등대를 지나 바다 쪽 먼 수평선에 빛 하나가 반짝·반짝·반짝(2.4초). 화면 난수를 쓰지 않음(정해진 모양)
 //  · 연출(moment): 카메라를 등대로 → 불이 차오름 → (엔딩이면) 깜빡임 → 편지. main.js가 onGo(칸)·onLetter()를 넣어 줌
 import * as THREE from "three";
@@ -17,7 +17,7 @@ function stGlowTex() {
   return (ST_GLOW = new THREE.CanvasTexture(c));
 }
 let ST_KEY = null;
-/** 잠든 등대 열쇠 표: 따뜻한 크림색 동그라미 + 금빛 열쇠(수첩의 🗝와 같은 뜻. 글꼴에 기대지 않고 그림으로 — 그림 글자가 없는 기기에서도 보이게) */
+/** 잠든 등대 열쇠 표: 따뜻한 크림색 동그라미 + 금빛 열쇠(수첩의 🗝️와 같은 뜻. 글꼴에 기대지 않고 그림으로 — 그림 글자가 없는 기기에서도 보이게) */
 function stKeyTex() {
   if (ST_KEY) return ST_KEY; const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d");
   const r = g.createRadialGradient(64, 64, 34, 64, 64, 64); r.addColorStop(0, "rgba(255,200,120,.5)"); r.addColorStop(1, "rgba(255,190,110,0)");

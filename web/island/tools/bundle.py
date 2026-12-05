@@ -7,6 +7,7 @@
 규칙: 상대 경로 import만 합치고 "three" / "three/addons/..." import는 맨 위에 한 번씩 남긴다.
 여러 파일에 같은 최상위 이름이 있으면 멈춘다(합치면 충돌하므로).
 """
+import base64
 import os
 import re
 import sys
@@ -98,6 +99,10 @@ def main():
     html = open(os.path.join(ROOT, "index.html"), encoding="utf8").read()
     tag = '<script type="module" src="src/main.js"></script>'
     assert html.count(tag) == 1
+    font = 'url("assets/fonts/gmm-emoji.woff2")'   # 새 이모지 글꼴(tools/emoji_font.py)도 한 파일 안에 — 서버·더블클릭·아티팩트 모두 따로 올릴 것 없음
+    assert html.count(font) == 1
+    b64 = base64.b64encode(open(os.path.join(ROOT, "assets", "fonts", "gmm-emoji.woff2"), "rb").read()).decode()
+    html = html.replace(font, f'url("data:font/woff2;base64,{b64}")')
     html = html.replace(tag, '<script type="module">\n' + code.replace("</script", "<\\/script") + "</script>")
     if artifact:   # 아티팩트는 게시할 때 문서 뼈대를 씌우므로 <title>·<style>·본문만 남긴다
         title = re.search(r"<title>.*?</title>", html, re.S).group(0)

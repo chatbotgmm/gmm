@@ -53,8 +53,8 @@ export function satisfaction(world, u, net = world.roads?.net) {
     const cz = Math.min(10, comfort(home)); if (cz) parts.push(["집 아늑함", cz]);
     if (net) {
       const hn = netsAt(world, net, home), mk = world.marketB(), bk = world.bankB();
-      if (hn.size && mk && linked(hn, netsAt(world, net, mk))) parts.push(["🛣 집-시장 포장도로", 15]);
-      if (hn.size && bk && linked(hn, netsAt(world, net, bk))) parts.push(["🛣 집-은행 포장도로", 15]);
+      if (hn.size && mk && linked(hn, netsAt(world, net, mk))) parts.push(["🛣️ 집-시장 포장도로", 15]);
+      if (hn.size && bk && linked(hn, netsAt(world, net, bk))) parts.push(["🛣️ 집-은행 포장도로", 15]);
     }
     const near = (b, r) => Math.hypot(b.door.x - home.door.x, b.door.z - home.door.z) <= r;
     const deco = [...world.buildings.values()].filter(b => BUILDINGS[b.defId].deco && world.isDone(b) && near(b, 6)).length;
@@ -72,7 +72,7 @@ export function satisfaction(world, u, net = world.roads?.net) {
   if (u.sick) { const d = SICK[u.sick.kind] || SICK.cold; parts.push([`${d.icon} ${d.name}`, d.sat]); }
   const mon = world.economy && world.bank?.mon;                                    // 중앙은행(monetary.js): 오늘 장 봄 · 오늘 이자 받음 · 어제 값이 2% 넘게 오름 · 어제 일감 없음
   if (mon) { const day = newsDay(world.time);
-    if (u.shopDay === day) parts.push(["🛍 장 봤다", SAT_SHOP]);
+    if (u.shopDay === day) parts.push(["🛍️ 장 봤다", SAT_SHOP]);
     if (u.intDay === day) parts.push(["🐷 저금이 불었다", SAT_INTEREST]);
     if (mon.pi > PRICEUP_AT) parts.push(["😟 값이 자꾸 올라요", SAT_PRICEUP]);
     if (u.jlDay === day) parts.push(["😴 일감 없음", SAT_JOBLESS]); }   // 아픈 동안(health.js)                       // 체온 39.0 이하(climate.js). 집·카페에서 몸을 녹이면 사라짐

@@ -1,4 +1,4 @@
-// 🏛 중앙은행 판(ui/monView.js, DOM 없이): 핵심 숫자 넷 · 🖨 찍어내기 단추와 확인창 글 · 금리·매입 예산 손잡이 · 접기 셋 · 탭
+// 🏛️ 중앙은행 판(ui/monView.js, DOM 없이): 핵심 숫자 넷 · 🖨️ 찍어내기 단추와 확인창 글 · 금리·매입 예산 손잡이 · 접기 셋 · 탭
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { World } from "../src/world/World.js";
@@ -25,23 +25,23 @@ test("핵심 숫자 넷(금고·마을 돈·물가·금리)이 맨 위, 접기 �
   assert.ok(!/undefined|NaN/.test(h));
 });
 
-test("🖨 찍어내기: 단계 50·100·200, 하루 300을 넘는 단계는 꺼짐, 다 찍으면 큰 단추도 꺼짐", () => {
+test("🖨️ 찍어내기: 단계 50·100·200, 하루 300을 넘는 단계는 꺼짐, 다 찍으면 큰 단추도 꺼짐", () => {
   const w = town();
-  assert.match(monHtml(w, { pstep: 100 }), /data-mon="print" data-v="100">🖨 🪙100 찍어 금고에 넣기/);
+  assert.match(monHtml(w, { pstep: 100 }), /data-mon="print" data-v="100">🖨️ 🪙100 찍어 금고에 넣기/);
   assert.equal(w.print(200), 200); assert.equal(w.printLeft(), 100);
   const h = monHtml(w, { pstep: 200 });
   assert.match(h, /data-mon="pstep" data-v="200" aria-pressed="false" disabled/, "남은 100보다 큰 200은 꺼짐");
   assert.match(h, /data-mon="print" data-v="100"/, "고른 200이 안 되면 찍을 수 있는 가장 큰 단계로");
   assert.match(h, /오늘 더 찍을 수 있는 돈 <b>🪙100<\/b> \/ 300/);
-  w.print(100); assert.match(monHtml(w), /data-mon="print" data-v="0" disabled>🖨 오늘은 다 찍었어요/);
+  w.print(100); assert.match(monHtml(w), /data-mon="print" data-v="0" disabled>🖨️ 오늘은 다 찍었어요/);
   assert.equal(printPick(200, 300), 200); assert.equal(printPick(200, 150), 100); assert.equal(printPick(100, 40), null);
 });
 
 test("확인창 글: 물가가 오를 수 있다는 말 + 예상(마을 돈 → +n, 몇 %) + 찍은 뒤 남은 양", () => {
   const a = printAsk(100, { pocket: 1000, printLeft: 300 }, { easy: false });
   const e = printAsk(100, { pocket: 1000, printLeft: 300 });   // 쉬운 보기(기본): 물가 셈 없이 한 문장
-  assert.equal(e.title, "🖨 동전 🪙100을 찍을까요?"); assert.ok(!/%|물가/.test(e.body)); assert.equal(e.ok, "🖨 🪙100 찍기");
-  assert.equal(a.title, "🖨 새 동전 🪙100을 찍을까요?");
+  assert.equal(e.title, "🖨️ 동전 🪙100을 찍을까요?"); assert.ok(!/%|물가/.test(e.body)); assert.equal(e.ok, "🖨️ 🪙100 찍기");
+  assert.equal(a.title, "🖨️ 새 동전 🪙100을 찍을까요?");
   assert.match(a.body, /물가가 오를 수 있어요/); assert.match(a.body, /🪙1,000에서 🪙1,100까지 10% 늘면, 물가도/); assert.match(a.body, /오늘 더 찍을 수 있는 돈 🪙200/);
   assert.equal(printRise(50, 0), null); assert.ok(!/예상/.test(printAsk(50, { pocket: 0, printLeft: 300 }, { easy: false }).body), "마을 돈이 0이면 % 예상은 뺌");
 });

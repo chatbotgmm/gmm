@@ -1,5 +1,5 @@
 // 🌙 밤 불빛(순수 계산: three.js·화면을 모름). 할 일 #48 「밤에 갈매미가 빛 있는 곳으로 다니고, 어두우면 무서워함」과 설계 A-4 「밤 나들이」를 한 장치로.
-//  · 빛 지도: 밤에 어느 칸이 밝은가. 원천은 LIGHT_SOURCES 표(전기 들어온 다 지은 가로등 · 불 달린 건물 · 집 창) + 🗝 3장에서 고친 등대.
+//  · 빛 지도: 밤에 어느 칸이 밝은가. 원천은 LIGHT_SOURCES 표(전기 들어온 다 지은 가로등 · 불 달린 건물 · 집 창) + 🗝️ 3장에서 고친 등대.
 //    반지름은 화면에 보이는 빛과 맞춤(아래 숫자 줄마다 까닭). 건물이 놓이거나 다 지어지거나 철거되거나(world.powerRev) 등대가 켜지거나 옮겨질 때만 다시 셈(power.js와 같은 캐시)
 //  · 배움(u.lightLove 0~1): 어두운 데서 놀라거나 밤에 불빛 곁에서 편히 지내면 늘고, 늘 천천히 잊음. 클수록 산책·길이 불빛 쪽으로 기움(저장됨)
 //  · 무서움 규칙 숫자와 밤 나들이 장소 표(NIGHT_SPOTS). 갈매미를 움직이는 쪽은 units/unitBrain.js
@@ -35,7 +35,7 @@ export const LIGHT_SOURCES = [
   { id: "building", test: def => !!def.lit || !!def.house, r: BUILD_LIT_R, at: "door" },
 ];
 
-/** 켜진 등대 모듈(없으면 null): 🗝 3장 「등대 등불」을 고쳤을 때만(화면 storyFx.js가 daylight.lampLit에 넣는 것과 같은 storyLampLit) */
+/** 켜진 등대 모듈(없으면 null): 🗝️ 3장 「등대 등불」을 고쳤을 때만(화면 storyFx.js가 daylight.lampLit에 넣는 것과 같은 storyLampLit) */
 const litLighthouse = world => { if (!storyLampLit(world.story)) return null; const m = world.landmark?.("lighthouse"); return m?.cells?.length ? m : null; };
 /** 등대 원천: 차지한 칸들의 가운데에서 LH_LIT_R */
 function lighthouseSource(m) {

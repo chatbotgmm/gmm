@@ -57,7 +57,7 @@ test("어긋나 보이던 둘(「🌅 아침형」 + 「요즘: 밤에 깨어 �
   const d = G.gullDetailHtml(u, w); assert.match(d, /🌅 아침형, 밤에 더 빨리 지쳐요/); assert.match(d, /요즘: 밤에 깨어 있어요/);
   // 밤 성향이 숨은 기본 갈매미(halfNight)는 밤에 덜 지침 → 밤엔 체질 알약이 없고 낮엔 「낮이라」
   u.disp = "night"; assert.ok(!G.gullPills(u, w, Infinity).some(p => p.key === "chrono"), "밤: 기운이 더 빨리 닳지 않으니 알약 없음");
-  w.isNight = false; assert.equal(G.gullPills(u, w, Infinity).find(p => p.key === "chrono")?.text, "☀ 낮이라 더 빨리 지쳐요");
+  w.isNight = false; assert.equal(G.gullPills(u, w, Infinity).find(p => p.key === "chrono")?.text, "☀️ 낮이라 더 빨리 지쳐요");
   assert.doesNotMatch(G.gullDetailHtml(u, w), /아침형, 밤에 더 빨리/, "상세 체질 줄도 사실만(성향 맞히기를 망치지 않게 덧붙이지 않음)");
   u.state = UnitState.Sleep; assert.ok(!G.gullPills(u, w, Infinity).some(p => p.key === "chrono"), "자는 동안은 체질 알약 없음");
 });
@@ -131,7 +131,7 @@ test("화면 연결: 카드 행동 줄은 쓰다듬기 · 선물 · 관계 · �
   assert.match(hud, /r\.onclick = \(\) => this\.openGullDetail\(u\)/, "목록 줄 → 상세(따라가기는 상세의 👀 단추)");
   assert.match(hud, /const petFirst = !p\.cool && !p\.disabled;/);
   assert.ok(!/"피로도"|"포만감"|"만족도", "포만감"/.test(hud), "막대 이름 줄 없음");
-  assert.ok(!/k\.name\.onclick/.test(hud), "이름 누르면 이름 바꾸기(28×21px 칸) 없음 → 상세의 ✏ 단추");
+  assert.ok(!/k\.name\.onclick/.test(hud), "이름 누르면 이름 바꾸기(28×21px 칸) 없음 → 상세의 ✏️ 단추");
   assert.match(html, /#info \.iacts button \{ flex: 1 1 0; min-width: max-content; min-height: max\(calc\(44\*var\(--u\)\), var\(--hit-sm\)\);[^}]*white-space: nowrap;/);
   assert.match(html, /#info \.iacts \{ display: flex; flex-wrap: wrap;/, "크기 130%라 넷이 안 들면 글을 잘라 내지 않고 다음 줄로(예전 격자는 「♥ 쓰다듬기」 양 끝이 잘리고 「관…」「자세…」)");
   assert.ok(!/^  #info \.iacts button \{[^}]*overflow: hidden/m.test(html), "말줄임은 한 줄로 묶는 가로 폰에서만(전역 button min-width 44px를 글 폭으로 바꿔야 줄이 넘어감)");

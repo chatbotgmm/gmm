@@ -23,7 +23,7 @@ export const RF_GAP_MS = 180;       // 띠·카드 사이 잠깐 빈 틈
 export const RF_SUM_MS = 1200;      // small: 같은 곳으로 가는 +N은 이 안에 들어오면 합쳐서 하나로 날림
 export const RF_FLY_MS = 1500;      // small: 떠올랐다 금고 칩까지 날아가는 시간
 export const RF_MAX_Q = 6;          // 기다리는 띠·카드 상한
-export const RF_STORY_MS = 9000;    // 🗝 이야기 카드(조각 글을 읽을 시간)
+export const RF_STORY_MS = 9000;    // 🗝️ 이야기 카드(조각 글을 읽을 시간)
 export const RF_RARE_MS = 3800;     // 🌟 드문 반짝이 띠(보통 띠보다 조금 오래·크게)
 export const RF_MERGE_MS = 1400;    // 보이는 띠·카드에 같은 갈래가 더 붙으면 적어도 이만큼 더 보임
 export const RF_LIST_MAX = 3;       // 모은 띠·카드에 이름을 늘어놓는 수(나머지는 "외 n개")
@@ -54,8 +54,8 @@ export function rewardOf(ev, a, world) {
       if (it.rareOf) return { tier: "medium", rare: true, icon: itemIcon(it), title: got(nameOf(it)), line: `🌟 드문 반짝이! ${nameOf(ITEMS.find(i => i.id === it.rareOf))}의 귀한 모습`, to: "bag", snd: "glint", key: `sparkleRare:${it.id}`, ms: RF_RARE_MS };   // 🌟 드문 반짝이: 조금 더 큰 띠, 따로 보임
       return { tier: it.rarity && it.rarity !== "common" ? "big" : "medium", icon: itemIcon(it), title: got(nameOf(it)), line: "🎁 내 주머니에 쏙!", to: "bag", snd: "glint", key: `sparkle:${it.id}`, group: "sparkle", gift: { id: it.id, name: nameOf(it) } }; }
     case "greet": { const it = a.item, u = a.u; if (!it || !u) return null;   // 오늘의 첫 인사: 실제 날짜마다 한 번 갈매미가 문 앞으로 달려와 준 작은 물건
-      const n = a.meet?.length || 0;   // ☀ 아침 모임(World.morningMeet): 모인 수
-      return { tier: "medium", icon: itemIcon(it), title: got(nameOf(it)), line: n > 1 ? `💛 오늘의 첫 인사 ☀ 은행 앞에 ${n}마리가 모였어요` : `💛 ${u.name}의 오늘의 첫 인사 🎁 내 주머니로`, to: "bag", snd: "glint", key: "greet" }; }
+      const n = a.meet?.length || 0;   // ☀️ 아침 모임(World.morningMeet): 모인 수
+      return { tier: "medium", icon: itemIcon(it), title: got(nameOf(it)), line: n > 1 ? `💛 오늘의 첫 인사 ☀️ 은행 앞에 ${n}마리가 모였어요` : `💛 ${u.name}의 오늘의 첫 인사 🎁 내 주머니로`, to: "bag", snd: "glint", key: "greet" }; }
     case "stampBuy": { const it = a.item; if (!it) return null;   // 도장 가게: 도장으로 바꾼 한정 가구·귀한 선물
       return { tier: "big", icon: itemIcon(it), title: got(it.name), line: it.furniture ? `🏪 도장 가게 한정 가구 · ${FURNI_LINE}` : "🏪 도장 가게 귀한 선물 · 🎁 내 주머니로", to: "bag", snd: "fanfare", key: `stamp:${it.id}` }; }
     case "medalGift": case "donateGift": { const it = a.item; if (!it) return null;   // 수족관 금메달·기증 기념 가구
@@ -93,15 +93,15 @@ export function rewardOf(ev, a, world) {
       return { tier: "medium", icon: "🐠", title: `${f.name} 기증!`, line: "📖 수족관 도감에 새로 올랐어요", to: null, snd: "chime", key: `donate:${f.id}` }; }
     case "fishRecord": { if (!a.up || !(a.medal >= 2) || !a.fish) return null; const m = MEDALS[a.medal];   // 은·금메달로 오를 때만(흔한 첫 기록은 조용히)
       return { tier: "medium", icon: m?.icon || "🏅", title: `${a.fish.name} ${m?.name ?? "메달"}!`, line: a.size ? `📏 ${a.size}cm 새 기록` : "📏 새 기록", to: null, snd: "chime", key: `medal:${a.fish.id}` }; }
-    // 🗝 메인 스토리: 조각·고칠 곳·엔딩은 큰 카드(내 갈매폰 비밀 수첩으로 쏙), 별씨·엽서는 띠
+    // 🗝️ 메인 스토리: 조각·고칠 곳·엔딩은 큰 카드(내 갈매폰 비밀 수첩으로 쏙), 별씨·엽서는 띠
     case "storyPiece": { const p = a.piece; if (!p) return null;
-      return { tier: "big", icon: p.icon, kick: p.bonus ? "🗝 덤 조각 발견! 🗝" : "🗝 비밀 조각 발견! 🗝", title: p.title, line: a.text || p.text, to: "bag", snd: "fanfare", key: `story:${a.id}`, story: true, ms: RF_STORY_MS }; }
+      return { tier: "big", icon: p.icon, kick: p.bonus ? "🗝️ 덤 조각 발견! 🗝️" : "🗝️ 비밀 조각 발견! 🗝️", title: p.title, line: a.text || p.text, to: "bag", snd: "fanfare", key: `story:${a.id}`, story: true, ms: RF_STORY_MS }; }
     case "storyRestore": { const r = a.restore; if (!r) return null;
       return { tier: "big", icon: r.icon, kick: "🔧 고쳤어요! 🔧", title: `${r.title} 완성!`, line: r.outro, to: null, snd: "fanfare", key: `storyFix:${r.id}`, story: true, ms: RF_STORY_MS }; }
     case "storyEnd":
       return { tier: "big", icon: "💌", kick: "🌟 이야기 완결 🌟", title: "보름의 답장", line: `🏮 등불지기 도장 · 🪑 ${josa(a.item?.name ?? "보름의 흔들의자", "을", "를")} 받았어요`, to: "bag", snd: "fanfare", key: "storyEnd", story: true, ms: RF_STORY_MS };
-    case "storySeed": return { tier: "medium", icon: "🌟", title: `별씨 ${a.n ?? 1}/3`, line: "🗝 비밀 수첩에 모아 둬요", to: "bag", snd: "glint", key: "storySeed" };
-    case "storyPostcard": return { tier: "medium", icon: "📮", title: "할머니 엽서가 왔어요", line: "🗝 비밀 수첩 → 엽서함", to: "bag", snd: "chime", key: `postcard:${a.key ?? ""}` };
+    case "storySeed": return { tier: "medium", icon: "🌟", title: `별씨 ${a.n ?? 1}/3`, line: "🗝️ 비밀 수첩에 모아 둬요", to: "bag", snd: "glint", key: "storySeed" };
+    case "storyPostcard": return { tier: "medium", icon: "📮", title: "할머니 엽서가 왔어요", line: "🗝️ 비밀 수첩 → 엽서함", to: "bag", snd: "chime", key: `postcard:${a.key ?? ""}` };
     // ⛵ 손님: 숙박비는 금고로 날아가는 +N · ③ 꿈 ✨과 반했어요는 띠 · 떠나며 두고 간 선물은 띠(내 주머니로). ①② ✓는 머리 위 ✨만(보상이 겹치지 않게)
     case "guestPay": { const n = Math.floor(a.n || 0); if (!(n > 0) || !world?.economy) return null;
       return { tier: "small", icon: "🪙", n, title: `+${n}`, line: VIEW.adv ? "손님 숙박비" : "금고에 들어온 돈", to: "vault", snd: "coins", key: "vault" }; }

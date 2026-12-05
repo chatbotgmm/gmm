@@ -83,7 +83,7 @@ export class Tools {
     this.onStatus(""); if (mode === "build") this.prePlace(near, pin); this.refresh(); this.onMode?.(mode, arg);
     if (mode === "move") { if (arg == null || !this.liftUp(arg)) this.onStatus(relocStatus("", "pick")); }   // ↔ 옮기기: 건물 카드에서 왔으면 그 건물을 바로 듦
     this.askT = 0; this.tickAsks();
-    if (mode === "paint" && this.askMesh.count) this.onStatus("🛣 노란 칸은 갈매미가 부탁한 길이에요. 돌길이나 데크로 칠해 주세요");
+    if (mode === "paint" && this.askMesh.count) this.onStatus("🛣️ 노란 칸은 갈매미가 부탁한 길이에요. 돌길이나 데크로 칠해 주세요");
   }
   /** 부탁받은 길 칸 다시 그리기(바닥 칠하기 중 0.5초마다): 이어졌거나 바라지 않게 된 부탁은 지우고, 이미 포장된 칸은 뺌 */
   tickAsks() {
@@ -486,14 +486,14 @@ export class Tools {
       const { ok } = this.bridgeLine(h), put = []; let fee = 0; for (const [x, z] of ok) { const r = this.world.placeBuilding("bridge", x, z, 0); if (r.ok) { put.push(r.building); fee += r.building.fee || 0; } }
       const n = put.length, paid = fee ? ` · 설계비 🪙${fee} → 금고 🪙${Math.floor(this.world.bank.vault)}` : "", cut = n && n < ok.length ? ` · 금고가 모자라 ${ok.length - n}칸은 못 놓았어요` : "";
       const s = n ? this.pushBuild(BUILDINGS.bridge.name, put) : null, q = n && this.quiet?.("build");   // q: 쿵·먼지가 대신 보여 줌 → 되돌리기만 남긴 짧은 글(render/juice.js)
-      this.plan = null; this.refresh(); this.onStatus(q ? `🏗 다리 ${n}칸${cut}${s ? " · ↶ 되돌리기" : ""}` : n ? `다리 ${n}칸 공사를 시작했어요${paid}${cut}${s ? " · ↶ 누르면 되돌리기" : " · 🪚 목수가 땅 쪽부터 한 칸씩 놓아요"}` : "놓을 수 있는 물 칸이 없어요", s && this.undoAct(s)); return;
+      this.plan = null; this.refresh(); this.onStatus(q ? `🏗️ 다리 ${n}칸${cut}${s ? " · ↶ 되돌리기" : ""}` : n ? `다리 ${n}칸 공사를 시작했어요${paid}${cut}${s ? " · ↶ 누르면 되돌리기" : " · 🪚 목수가 땅 쪽부터 한 칸씩 놓아요"}` : "놓을 수 있는 물 칸이 없어요", s && this.undoAct(s)); return;
     }
     const def = BUILDINGS[this.buildId], a = anchorFor(def, h.x, h.z, this.rot), r = this.world.placeBuilding(this.buildId, a.x, a.z, this.rot);
     // 지었으면 자리를 비움. 마우스는 곧바로 다시 따라오기: 🔨를 눌렀으면 고스트가 방금 지은 자리(이제 막혀 🔨가 꺼짐)에 남아 카드가 그대로 → 두 번 눌러도 한 채만
     if (r.ok) this.plan = this.ptr === "mouse" ? this.followFrom(h) : null;
     const paid = r.ok && r.building.fee ? ` · 설계비 🪙${r.building.fee} → 금고 🪙${Math.floor(this.world.bank.vault)}` : "", s = r.ok ? this.pushBuild(def.name, [r.building]) : null;
     const q = r.ok && this.quiet?.("build"); this.refresh();                        // q: 쿵·완공 팝이 대신 보여 줌 → 되돌리기 글만(설계비는 금고 칩이 보여 줌)
-    if (q) { if (s) this.onStatus(`🏗 ${def.name} · ↶ 되돌리기`, this.undoAct(s)); return; }
+    if (q) { if (s) this.onStatus(`🏗️ ${def.name} · ↶ 되돌리기`, this.undoAct(s)); return; }
     this.onStatus(!r.ok ? r.reason : r.building.hits >= r.building.need ? `${josa(def.name, "을", "를")} 지었어요${paid}` : `${def.name} 공사를 시작했어요${paid}`, s && this.undoAct(s));
   }
   /** 알림을 누르면 이 짓기를 되돌림(hud.status의 act) */

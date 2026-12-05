@@ -52,7 +52,7 @@ test("옛 저장(LAYOUT_V 2, 예전 계단 자리): 처음 열 때 계단을 옮
 test("방 판 머리 줄: 집 이름 + 주인과 같이 사는 갈매미 + 알약(주민, 아늑함) · 가운뎃점과 괄호 없음", () => {
   const h = roomHeadOf("2층집", { owner: "뽀득", mates: ["김밥"], count: 2, cap: 2 }, 2);
   assert.equal(h.title, "2층집"); assert.equal(h.sub, "주인 뽀득, 같이 사는 김밥");
-  assert.deepEqual(h.pills.map(p => [p.key, p.icon, p.text]), [["res", "👥", "2/2"], ["comfort", "🛋", "2"]]);
+  assert.deepEqual(h.pills.map(p => [p.key, p.icon, p.text]), [["res", "👥", "2/2"], ["comfort", "🛋️", "2"]]);
   assert.equal(h.pills[0].label, "주민 2명 중 2명");
   const one = roomHeadOf("작은 집", { owner: null, mates: [], count: 0, cap: 1 }, 0);
   assert.equal(one.sub, "주인 없음"); assert.deepEqual(one.pills.map(p => p.key), ["comfort"], "혼자 사는 집은 주민 알약 없음");

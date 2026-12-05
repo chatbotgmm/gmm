@@ -99,7 +99,7 @@ export const BUILDINGS = {
   stoneRing: { id: "stoneRing", builtBy: "builder", deco: true, decoGroup: "stone", rank: 2, cost: { stone: 2 }, tier: 1, name: "돌 고리", footprint: { w: 1, d: 1 }, work: 1, height: 1.3, asset: "assets/deco/stoneRing.glb", placeholder: { wall: 0xb8c4cc, roof: 0xb8c4cc, roof_shape: "flat" }, interior: { w: 1, d: 1 } },   // Nature statue_ring
   stoneHead: { id: "stoneHead", builtBy: "carpenter", deco: true, decoGroup: "stone", rank: 3, cost: { stone: 3 }, tier: 1, name: "돌 얼굴상", footprint: { w: 2, d: 2 }, work: 3, height: 2.1, asset: "assets/deco/stoneHead.glb", fit: { w: 1.6, d: 1.6 }, placeholder: { wall: 0xa8b4bc, roof: 0xa8b4bc, roof_shape: "flat" }, interior: { w: 1, d: 1 } },   // Nature statue_head
   // 풍차 발전소: 둘레 18칸(world/power.js POWER_RANGE) 안에 전기 — 가로등·건물 등불(lit: 카페·잡화점·우체국·수족관·종합병원, 집)·집 창가 불빛이 밤에 켜지고 집 만족도 +8
-  // 처음(🛖 갯마을)부터 지을 수 있음(예전 🏘 어촌부터): 목수는 첫 갈매미(population.js, 예전엔 집 한 채 더 지은 뒤 둘째)라 첫날 밤 전에 불을 켤 수 있음.
+  // 처음(🛖 갯마을)부터 지을 수 있음(예전 🏘️ 어촌부터): 목수는 첫 갈매미(population.js, 예전엔 집 한 채 더 지은 뒤 둘째)라 첫날 밤 전에 불을 켤 수 있음.
   // 재료 cost는 공사 한 바퀴(망치질 3번)마다 드는 몫이라 예전 나무 3·돌 2 × 공사량 6(8바퀴) = 나무 24·돌 16을 빈 창고에서 모아야 했음(세 번 나르다 지쳐 자면 15~20분)
   //  → 나무 2·돌 1 × 공사량 4(5바퀴) = 나무 10·돌 5, 한 번에 날라 시장(나무 8·돌 8)과 비슷한 품. 시장과 함께 지어도 첫날 10분 안쪽
   // 하얀 탑·남색 줄무늬 돛 풍차(사용자 제공, 문·날개 +z 그대로). 날개 4장+허브는 glb 안의 windBlades 노드(허브 중심 피벗, 로컬 z = 날개 축 — views.js가 rotation.z를 돌림).
@@ -164,7 +164,7 @@ export const BUILDINGS = {
   },
   stampShop: {
     id: "stampShop", builtBy: "carpenter", rank: 1, cost: { wood: 2, stone: 1 }, tier: 1, name: "도장가게", footprint: { w: 3, d: 3 }, work: 5, height: 2.7, asset: "assets/props/stamp_shop_{T}.glb", modelYaw: -Math.PI / 2,   // 「도장」 간판 둥근 집: 폭 2.85 · 깊이 2.70 · 높이 2.70 m
-    role: { line: "모은 도장으로 귀한 선물과 한정 가구를 바꿔요", app: "stamp", btn: "🏵 도장 가게 열기", direct: true },
+    role: { line: "모은 도장으로 귀한 선물과 한정 가구를 바꿔요", app: "stamp", btn: "🏵️ 도장 가게 열기", direct: true },
     placeholder: { wall: 0xf6efdc, roof: 0xe0b84a, roof_shape: "pyramid" }, interior: { w: 6, d: 5 },
   },
   guestHouse: {
@@ -204,7 +204,7 @@ export const BUILDINGS = {
   },
   townHall: {
     id: "townHall", builtBy: "carpenter", rank: 3, cost: { wood: 3, stone: 3, iron: 1 }, tier: 1, name: "마을회관", footprint: { w: 5, d: 5 }, work: 10, height: 3.9, asset: "assets/props/town_hall_{T}.glb", modelYaw: -Math.PI / 2,   // 기둥 현관·돔·날개 장식: 폭 4.46 · 깊이 4.75 · 높이 3.86 m
-    role: { line: "마을 정책을 정하는 곳이에요. 금리와 사들일 돈을 정해요", app: "mon", btn: "🏛 중앙은행 열기" },
+    role: { line: "마을 정책을 정하는 곳이에요. 금리와 사들일 돈을 정해요", app: "mon", btn: "🏛️ 중앙은행 열기" },
     placeholder: { wall: 0xf6efdc, roof: 0xe0b84a, roof_shape: "pyramid" }, interior: { w: 8, d: 8 },
   },
   museum: {
@@ -261,7 +261,7 @@ export const FURNITURE = {
   // 물고기 금메달 기념 가구(금메달 종류 수가 4·8·12에 닿으면 하나씩. ITEMS의 medal, world/medals.js)
   scaleRug:   { id: "scaleRug", name: "금빛 비늘 깔개", footprint: { w: 2, d: 2 }, height: 0.02, comfort: 3, layer: "floor", shape: "rug", colors: [0xe2b33c, 0xfff4d6] },
   floatLamp:  { id: "floatLamp", name: "찌 모양 스탠드", footprint: { w: 1, d: 1 }, height: 1.5, comfort: 3, shape: "floorLamp", colors: [0x2f5d7a, 0xff7a5c], light: true },
-  // 🗝 메인 스토리 엔딩 선물(보름의 답장을 받으면 하나, world/story.js)
+  // 🗝️ 메인 스토리 엔딩 선물(보름의 답장을 받으면 하나, world/story.js)
   bormChair:  { id: "bormChair", name: "보름의 흔들의자", footprint: { w: 1, d: 1 }, height: 0.9, comfort: 5, use: "sit", useLabel: "흔들의자에서 바다 생각", shape: "chair", colors: [0x8a5a3a] },
   trophyShelf: { id: "trophyShelf", name: "메달 진열장", footprint: { w: 2, d: 1 }, height: 1.5, comfort: 5, use: "read", useLabel: "메달 진열장 구경하기", shape: "bookshelf", colors: [0xd9a441] },
 };
@@ -359,7 +359,7 @@ export const BUILD_SPEED = { common: 0.8, rare: 1.15, epic: 1.5, legend: 1.9 };
 // skill: 이 직업이 잘하는 활동(PERSONA의 활동 이름). 그 활동을 더 자주 고르고, 할 때 배율이 붙는다.
 export const JOBS = {
   builder:    { id: "builder",    name: "건축가", icon: "🔨", skill: "build", desc: "망치질 한 번이 배율만큼 진행. 희귀도 이상 등급의 건물까지 지을 수 있음" },
-  miner:      { id: "miner",      name: "광부",   icon: "⛏", skill: "mine",  desc: "돌을 더 많이 캐고, 높은 등급 건물에 드는 철을 잘 찾음" },
+  miner:      { id: "miner",      name: "광부",   icon: "⛏️", skill: "mine",  desc: "돌을 더 많이 캐고, 높은 등급 건물에 드는 철을 잘 찾음" },
   lumberjack: { id: "lumberjack", name: "나무꾼", icon: "🪓", skill: "chop",  desc: "도끼질을 덜 하고 나무를 더 많이 얻음" },
   fisher:     { id: "fisher",     name: "낚시꾼", icon: "🎣", skill: "fish",  desc: "잘 낚고, 희귀한 물고기·보물·가구를 더 자주 얻음" },
   merchant:   { id: "merchant",   name: "상인",   icon: "💼", skill: "trade", desc: "가판대에서 남는 자재·보물을 팔고, 공사에 모자란 자재를 사 옴" },
@@ -458,7 +458,7 @@ export const ITEMS = [
   { id: "medalRug",   name: "금빛 비늘 깔개", rarity: "rare", furniture: "scaleRug",    medal: 4 },
   { id: "medalLamp",  name: "찌 모양 스탠드", rarity: "epic", furniture: "floatLamp",   medal: 8 },
   { id: "medalShelf", name: "메달 진열장",    rarity: "epic", furniture: "trophyShelf", medal: 12 },
-  // 🗝 메인 스토리 엔딩 선물(story: 낚시·반짝이·가게로는 안 나옴. 맨 뒤에 붙여 기존 줄 순서가 그대로)
+  // 🗝️ 메인 스토리 엔딩 선물(story: 낚시·반짝이·가게로는 안 나옴. 맨 뒤에 붙여 기존 줄 순서가 그대로)
   { id: "bormChair",  name: "보름의 흔들의자", rarity: "legend", furniture: "bormChair", story: true },
   // 🌟 드문 반짝이(rareOf = 바탕 반짝이 id): 반짝이가 생길 때 낮은 확률로 이 모습이 됨(world/sparkles.js SPARKLE_RARE). sparkle 키가 없어 따로 생기지 않음.
   //  선물 갈래는 바탕 반짝이와 같음(bond.js giftDef). 맨 뒤에 붙여 기존 줄 순서가 그대로

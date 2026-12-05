@@ -91,7 +91,7 @@ test("설정 바꾸기: free → near는 기본 거리·35°·가까운 90°로 
   assert.equal(v.setMode("near"), true); assert.equal(controls.enableRotate, false); assert.deepEqual([controls.minDistance, controls.maxDistance], [9, 55]);
 });
 
-test("🏝 전체 보기·따라가기 그만: 가까운 비스듬히는 55 m·58°(방향 그대로) · 기본 거리로 돌아감 · 단추는 기본 거리의 70% 미만일 때", () => {
+test("🏝️ 전체 보기·따라가기 그만: 가까운 비스듬히는 55 m·58°(방향 그대로) · 기본 거리로 돌아감 · 단추는 기본 거리의 70% 미만일 때", () => {
   const { v } = rig("near"); v.init(); v.turn(1);
   const g = v.overviewGoal({ x: 0, y: 0, z: 4 }, true); assert.equal(g.len, 55); assert.ok(near(Math.hypot(g.off.x, g.off.y, g.off.z), 55, 1e-6));
   assert.ok(near(Math.atan2(g.off.y, Math.hypot(g.off.x, g.off.z)) / D, NEAR_VIEW.topElevDeg, 1e-6)); assert.ok(g.off.x > 50 * Math.cos(58 * D) * 0.9, "방향(90°) 그대로");

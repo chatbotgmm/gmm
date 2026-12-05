@@ -1,4 +1,4 @@
-// 🗝 메인 스토리 「갈매미섬의 비밀」(world/story.js · data/story.js · World 연결): 조각마다 얻는 길(두 길 포함) · 2단계 힌트 · 고칠 곳 · 엔딩 ·
+// 🗝️ 메인 스토리 「갈매미섬의 비밀」(world/story.js · data/story.js · World 연결): 조각마다 얻는 길(두 길 포함) · 2단계 힌트 · 고칠 곳 · 엔딩 ·
 // 저장/불러오기(예전 저장은 0장부터) · 난수 순서가 그대로인지 · 갈매미 소지품은 단서가 아닌지
 import { test } from "node:test";
 import assert from "node:assert/strict";

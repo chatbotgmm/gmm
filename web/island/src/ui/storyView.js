@@ -1,4 +1,4 @@
-// 🗝 비밀 수첩(📱 갈매폰 「비밀」 앱) 화면 HTML. 순수: DOM을 모름 → node 시험(tests/story.test.js). hud.js가 HTML을 받아 바뀐 때만 넣음.
+// 🗝️ 비밀 수첩(📱 갈매폰 「비밀」 앱) 화면 HTML. 순수: DOM을 모름 → node 시험(tests/story.test.js). hud.js가 HTML을 받아 바뀐 때만 넣음.
 //  · 표지: 등대 그림(장을 마칠 때마다 밝아짐) · 모은 조각 n/18 · 별씨 · 엔딩 뒤 「등불지기」 도장
 //  · 장마다: 제목 + 조각 k/3 · 조각 칸(열림 = 아이콘·제목·글·얻은 날·들려준 갈매미 / 잠김 = ??? + 힌트(2단계) / 덤 = 점선) · 고칠 곳 체크리스트 + [고치기]·[고치러 가기]
 //  · 안 열린 장: 「다음 이야기는 아직 안개 속이에요.」 · 엔딩 뒤: 보름의 답장 다시 읽기 · 엽서함 · 덤을 다 모으면 그림
@@ -51,7 +51,7 @@ export function storyAppHtml(w, { day = newsDay(w.time), fresh = null } = {}) {
     const cards = Object.keys(s.postcards).sort().map(k => { const sea = k.split("-")[1]; return `<li>${ST_SEASON_ICON[sea] || "📮"} <small>${k.split("-")[0]}</small> ${stSvEsc(STORY_POSTCARDS[sea] || "")}</li>`; }).join("");
     after = `<section class="st-ch st-end"><h4>💌 보름의 답장</h4><button class="go" data-sletter="1">💌 다시 읽기</button>` +
       `<h4>📮 엽서함</h4>${cards ? `<ul class="st-cards">${cards}</ul>` : `<p class="dim">${s.restored.mailbox ? "계절이 바뀌면 할머니 엽서가 와요." : "4장의 반딧불 우체통을 세우면 계절마다 엽서가 와요."}</p>`}` +
-      (ST.allBonus(s) ? `<p class="st-pic">🖼 ${stSvEsc(STORY_PICTURE)}</p>` : `<p class="dim">덤 조각을 다 모으면 수첩에 그림이 한 장 붙어요.</p>`) + `</section>`;
+      (ST.allBonus(s) ? `<p class="st-pic">🖼️ ${stSvEsc(STORY_PICTURE)}</p>` : `<p class="dim">덤 조각을 다 모으면 수첩에 그림이 한 장 붙어요.</p>`) + `</section>`;
   }
   return cover + chs + after;
 }

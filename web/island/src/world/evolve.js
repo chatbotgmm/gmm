@@ -18,7 +18,7 @@ export const formOf = u => u?.form ?? u?.name ?? BASE_FORM;
 export const DISPS = ["sea", "night", "craft", "green", "shiny", "big", "timid", "easy"];
 export const DISP_INFO = {
   sea:   { name: "물가",   icon: "🌊" }, night: { name: "밤",   icon: "🌙" }, craft: { name: "손재주", icon: "🔨" }, green: { name: "풀꽃", icon: "🌼" },
-  shiny: { name: "반짝",   icon: "✨" }, big:   { name: "먹보", icon: "🍙" }, timid: { name: "소심",   icon: "🫣" }, easy:  { name: "느긋", icon: "☀" },
+  shiny: { name: "반짝",   icon: "✨" }, big:   { name: "먹보", icon: "🍙" }, timid: { name: "소심",   icon: "🫣" }, easy:  { name: "느긋", icon: "☀️" },
 };
 /** 아직 기본 모습일 때 성향이 활동 비중에 더하는 것(personaOf) */
 export const DISP_PERSONA = {

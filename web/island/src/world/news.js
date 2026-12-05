@@ -44,7 +44,7 @@ const NEWS_MAKERS = {
   evolve: ({ u, to, stayed }) => ({ icon: stayed ? "🪨" : "🌟", text: stayed ? `${josa(u.name, "은", "는")} 변신하지 않고 든든한 기본 갈매미가 됐어요` : `${josa(u.name, "이", "가")} ${to} 갈매미가 됐어요!`, weight: 5 }),
   giantWait: ({ u }) => ({ icon: "🗿", text: `${u.name}에게 맞는 자이언트의 집이 필요해요`, weight: 3 }),
   giantMove: ({ u }) => ({ icon: "🗿", text: `${josa(u.name, "이", "가")} 자이언트의 집으로 이사했어요`, weight: 3 }),
-  rename: ({ from, to }) => ({ icon: "🏷", text: `${josa(from, "이", "가")} 이제 ${to}예요`, weight: 0 }),
+  rename: ({ from, to }) => ({ icon: "🏷️", text: `${josa(from, "이", "가")} 이제 ${to}예요`, weight: 0 }),
   wishDone: ({ wish, u, def }, w) => ({ icon: "♥", text: `${u.name}의 소원 "${wishText(def, w, u, wish)}"이 이루어졌어요!`, weight: 5 }),
   starUp: ({ stars, def }) => ({ icon: "⭐", text: `마을에 별이 하나 늘었어요. ★${stars} ${def.name}`, weight: 8 }),
   // ⛵ 손님(guests.js): 배 도착(알림 줄은 마을 하루 한 줄) · 바람 ✓ · 반했어요 · 떠남(소식지에만)
@@ -81,7 +81,7 @@ const NEWS_MAKERS = {
   summonBlocked: ({ reason }) => reason ? { icon: "🥚", text: reason, weight: 0 } : null,
   loanPaid: ({ u }) => ({ icon: "🏠", text: `${josa(u.name, "이", "가")} 집값을 다 갚았어요`, weight: 3 }),
   loanRefused: ({ u }) => ({ icon: "🏦", text: `${josa(u.name, "은", "는")} 금고가 비어 집 대출을 못 받았어요`, weight: 0 }),
-  lodging: ({ total, n, free }) => total > 0 ? { icon: "🛏", text: `지난밤 ${n ? `집 없는 갈매미 ${n}마리가 ` : ""}빈 집에 묵고 숙박비 🪙${total}을 냈어요`, weight: 1 } : null,
+  lodging: ({ total, n, free }) => total > 0 ? { icon: "🛏️", text: `지난밤 ${n ? `집 없는 갈매미 ${n}마리가 ` : ""}빈 집에 묵고 숙박비 🪙${total}을 냈어요`, weight: 1 } : null,
   tax: ({ total, n }) => total ? { icon: "🏦", text: `갈매미 ${n}마리가 낸 세금 🪙${total}이 금고에 들어왔어요`, weight: 1 } : null,
   fee: ({ b, fee }) => BUILDINGS[b.defId] ? { icon: "🏦", text: `${BUILDINGS[b.defId].name} 설계비 🪙${fee}을 금고에서 냈어요`, weight: 0 } : null,
   wageOwed: ({ u, n }) => ({ icon: "💸", text: `${u.name}의 품삯 🪙${n}이 밀렸어요`, weight: 0 }),
@@ -101,31 +101,31 @@ const NEWS_MAKERS = {
   faintCarried: ({ u, b, fee }) => ({ icon: "🚑", text: `${josa(u.name, "이", "가")} ${BUILDINGS[b?.defId]?.name || "병원"}에 실려 가 누웠어요. 진료비 🪙${fee}`, weight: 1 }),
   doctor: ({ b, u, was }) => { const n = BUILDINGS[b?.defId]?.name || "병원"; return { icon: "🩺", text: u ? `${josa(u.name, "이", "가")} ${n} 당번 의사가 됐어요` : `${was} 선생님의 ${n} 당번이 끝났어요`, weight: u ? 2 : 0 }; },
   // 건물 업그레이드(World.startUpgrade): 시작 · 완료
-  upgradeStart: ({ b, from, fee }) => { const d = BUILDINGS[b.defId], f = BUILDINGS[from]; return d && f ? { icon: "🏗", text: `${josa(f.name, "을", "를")} ${josa(d.name, "으로", "로")} 넓히는 공사를 시작했어요${fee ? `. 설계비 🪙${fee}` : ""}`, weight: 3 } : null; },
+  upgradeStart: ({ b, from, fee }) => { const d = BUILDINGS[b.defId], f = BUILDINGS[from]; return d && f ? { icon: "🏗️", text: `${josa(f.name, "을", "를")} ${josa(d.name, "으로", "로")} 넓히는 공사를 시작했어요${fee ? `. 설계비 🪙${fee}` : ""}`, weight: 3 } : null; },
   upgraded: ({ b, from }) => { const d = BUILDINGS[b.defId], f = BUILDINGS[from]; return d && f ? { icon: "🏥", text: `${josa(f.name, "이", "가")} ${josa(d.name, "이", "가")} 됐어요!${d.beds ? ` 침대 ${d.beds}개` : ""}`, weight: 6 } : null; },
   // 길 부탁(roadAsk.js): 집이 시장·은행과 포장도로로 안 이어진 갈매미가 말풍선으로 부탁(알림 줄은 마을 하루 한 번 — ALERTS가 거름. 바라는 갈매미가 여럿이면 "갈매미 N마리가…" 한 줄)
   roadAsk: ({ u, label }, w) => { const n = w?.units ? w.units.filter(o => roadWant(w, o)).length : 1;   // 여러 마리가 같은 길을 바라면 한 줄로(알림 줄은 마을 하루에 한 번)
-    return { icon: "🛣", text: n >= 2 ? askNoticeMany(n, label) : askNotice(u.name, label), weight: 0 }; },
+    return { icon: "🛣️", text: n >= 2 ? askNoticeMany(n, label) : askNotice(u.name, label), weight: 0 }; },
   // 중앙은행(monetary.js): 손잡이(찍어내기·매입 예산·금리·축하) · 물가 사태(사태마다 한 번) · 예산 참·자동(알림 줄에만)
-  monIssue: ({ from, to }) => ({ icon: "🖨", text: `은행이 하루에 사들이는 가공품을 '${stepName(to)}'${to > from ? "으로 늘렸어요" : to < from ? "으로 줄였어요" : "으로 정했어요"}`, weight: 3 }),
+  monIssue: ({ from, to }) => ({ icon: "🖨️", text: `은행이 하루에 사들이는 가공품을 '${stepName(to)}'${to > from ? "으로 늘렸어요" : to < from ? "으로 줄였어요" : "으로 정했어요"}`, weight: 3 }),
   monRate: ({ from, to }) => ({ icon: "🏦", text: `금리를 ${from}% → ${to}%로 ${to > from ? "올렸어요. 갈매미들이 저금을 늘려요" : "내렸어요. 갈매미들이 저금을 덜 해요"}`, weight: 4 }),
   monGift: ({ per }) => ({ icon: "🎁", text: `은행이 금고에서 모두에게 🪙${per}씩 축하금을 나눠 줬어요`, weight: 3 }),
   inflation: ({ pi, P }) => ({ icon: "📈", text: `값이 하루 새 ${Math.round(pi * 1000) / 10}% 올랐어요. 물가 ${Math.round(P * 100)}`, weight: 6 }),
   deflation: () => ({ icon: "🧊", text: "값이 계속 내려가요. 재료를 못 파는 갈매미가 생길지도 몰라요", weight: 5 }),
   priceStable: () => ({ icon: "📊", text: "사흘째 값이 그대로예요. 마을 점수가 올랐어요", weight: 5 }),
   capFull: () => ({ icon: "🏦", text: "은행이 오늘 살 만큼 다 샀어요. 상인은 조금 쉬었다 또 팔아요", weight: 0 }),
-  monAuto: ({ from, to, up }) => ({ icon: "🏛", text: `은행장이 ${up ? "값이 내려서" : "값이 올라서"} 가공품을 '${stepName(to)}' 사기로 했어요`, weight: 0 }),
-  monPrint: ({ n, left }) => ({ icon: "🖨", text: `은행이 새 동전 🪙${n}을 찍어 금고에 넣었어요. 동전이 늘면 값도 올라요`, weight: 3 }),
-  monStart: () => ({ icon: "🏛", text: "은행에 중앙은행 창구가 열렸어요. 처음엔 은행장이 알아서 맡아요", weight: 5 }),
-  // 🗝 메인 스토리(story.js): 조각 · 별씨(알림 줄에만) · 고칠 곳 · 깜빡이는 대답(머릿기사) · 엔딩 · 엽서 · 이야기 반짝이(알림 줄에만)
-  storyPiece: ({ piece, who }) => ({ icon: "🗝", text: `비밀 수첩에 새 쪽: ${piece.title}${who ? `. ${who}에게 들었어요` : ""}`, weight: 4 }),
+  monAuto: ({ from, to, up }) => ({ icon: "🏛️", text: `은행장이 ${up ? "값이 내려서" : "값이 올라서"} 가공품을 '${stepName(to)}' 사기로 했어요`, weight: 0 }),
+  monPrint: ({ n, left }) => ({ icon: "🖨️", text: `은행이 새 동전 🪙${n}을 찍어 금고에 넣었어요. 동전이 늘면 값도 올라요`, weight: 3 }),
+  monStart: () => ({ icon: "🏛️", text: "은행에 중앙은행 창구가 열렸어요. 처음엔 은행장이 알아서 맡아요", weight: 5 }),
+  // 🗝️ 메인 스토리(story.js): 조각 · 별씨(알림 줄에만) · 고칠 곳 · 깜빡이는 대답(머릿기사) · 엔딩 · 엽서 · 이야기 반짝이(알림 줄에만)
+  storyPiece: ({ piece, who }) => ({ icon: "🗝️", text: `비밀 수첩에 새 쪽: ${piece.title}${who ? `. ${who}에게 들었어요` : ""}`, weight: 4 }),
   storySeed: ({ n }) => ({ icon: "🌟", text: `별씨를 주웠어요. ${n}/3`, weight: 0 }),
   storyRestore: ({ restore }) => ({ icon: restore.icon, text: `${josa(restore.title, "을", "를")} 고쳤어요! ${restore.done}`, weight: 7 }),
   storyBlink: ({ scene, first }) => first ? { icon: "💫", text: scene ? "수평선 끝에서 작은 불빛이 세 번 깜빡였어요" : "어젯밤 수평선에서 불빛이 깜빡였대요", weight: 8 } : { icon: "💫", text: "오늘 밤도 수평선 불빛이 세 번 깜빡였어요", weight: 1 },
   storyEnd: () => ({ icon: "💌", text: "바다 건너 보름 할머니의 답장이 왔어요! 이제 이 섬의 등불지기예요", weight: 9 }),
   storyPostcard: () => ({ icon: "📮", text: "반딧불 우체통에 보름 할머니의 엽서가 왔어요", weight: 5 }),
-  storySpark: ({ key, at, moved }) => ({ icon: "🗝", text: moved ? "조개섬의 말뚝 조각이 본섬 바닷가로 떠밀려 왔어요" : key.startsWith("seed:") ? "등대 둘레에 따뜻한 별빛이 떨어졌어요" : at === "cave" ? "동굴 입구에서 무언가 반짝여요" : at === "islet" ? "조개섬에서 무언가 반짝여요" : "등대 근처에서 무언가 반짝여요", weight: 0 }),
-  furnitureBought: ({ u, id }) => FURNITURE[id] ? { icon: "🛋", text: `${josa(u.name, "이", "가")} 잡화점에서 ${josa(FURNITURE[id].name, "을", "를")} 사 왔어요`, weight: 2 } : null,
+  storySpark: ({ key, at, moved }) => ({ icon: "🗝️", text: moved ? "조개섬의 말뚝 조각이 본섬 바닷가로 떠밀려 왔어요" : key.startsWith("seed:") ? "등대 둘레에 따뜻한 별빛이 떨어졌어요" : at === "cave" ? "동굴 입구에서 무언가 반짝여요" : at === "islet" ? "조개섬에서 무언가 반짝여요" : "등대 근처에서 무언가 반짝여요", weight: 0 }),
+  furnitureBought: ({ u, id }) => FURNITURE[id] ? { icon: "🛋️", text: `${josa(u.name, "이", "가")} 잡화점에서 ${josa(FURNITURE[id].name, "을", "를")} 사 왔어요`, weight: 2 } : null,
 };
 /** 소식 문장이 있는 이벤트 이름들(알림 줄 연결 시험이 main.js·ui/newsAlerts.js와 대조) */
 export const NEWS_EVENTS = Object.keys(NEWS_MAKERS);
@@ -206,7 +206,7 @@ export function awayLetter(report, { post = false, news = [], wishes = [] } = {}
   if (missed.length) lines.push(`💭 ${josa(missed.length > 3 ? `${missed.slice(0, 3).join(", ")} 외 ${missed.length - 3}마리` : missed.join(", "), "이", "가")} 많이 보고 싶었대요. 쓰다듬어 주면 좋아해요.`);
   const story = report.story || [];
   if (!ripened && !catches.length && !built.length && !inc && !money.wages && !gifts.length && !waiter && !story.length && !missed.length) lines.push("별일 없이 조용한 시간이었어요.");
-  for (const l of story) lines.push(l);                                        // 🗝 이야기: 우체통에 낀 엽서 · 수평선 깜빡임 소식
+  for (const l of story) lines.push(l);                                        // 🗝️ 이야기: 우체통에 낀 엽서 · 수평선 깜빡임 소식
   if (post) {
     for (const c of catches) lines.push(`· ${c.who}: ${c.fish.name}${c.fish.rarity !== "common" ? `, ${RARITY[c.fish.rarity]?.name ?? ""}!` : ""}${c.item ? ` + ${c.item.name}` : ""}${c.donated ? ", 수족관에 기증" : ""}`);
     if (news.length) { lines.push("📰 떠나기 전 마을 소식"); for (const n of news) lines.push(`· ${n.icon} ${n.text}`); }

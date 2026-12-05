@@ -100,7 +100,7 @@ test("길 부탁 알림: 마을 하루에 한 줄, 여러 마리가 바라면 �
   assert.equal(pass("roadAsk", a, 10), true); assert.equal(pass("roadAsk", b, 40), false, "다른 갈매미도 같은 날은 안 띄움");
   assert.equal(askNoticeMany(3, "시장"), "갈매미 3마리가 집에서 시장까지 길을 바라요");
   const many = { units: [{}, {}], buildings: new Map(), isDone: () => true, marketB: () => null, bankB: () => null };
-  assert.equal(alertLine("roadAsk", a, many), "🛣 목수: 집에서 시장까지 길을 깔아 주세요", "바라는 갈매미를 셀 수 없으면 이름 한 줄");
+  assert.equal(alertLine("roadAsk", a, many), "🛣️ 목수: 집에서 시장까지 길을 깔아 주세요", "바라는 갈매미를 셀 수 없으면 이름 한 줄");
 });
 
 test("도장: 세 부탁을 다 들어주면 금고에 🪙20, 찍은 돈 장부에(돈의 합은 찍은 돈만큼만)", () => {

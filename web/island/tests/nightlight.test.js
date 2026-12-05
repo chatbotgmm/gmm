@@ -61,7 +61,7 @@ test("빛 지도: 전기 들어온 다 지은 것만 · 캐시는 건물·전기
   assert.ok(NL.lightMap(w).src.some(s => s.id === site.id), "다 지으면 켜짐");
   const mill = [...w.buildings.values()].find(b => b.defId === "windmill"), c = { x: mill.cells[0][0], z: mill.cells[0][1] };
   for (let dx = Math.ceil(POWER_RANGE) + 4; dx < POWER_RANGE + 30; dx++) { const r = w.placeBuilding("streetlamp", c.x + dx, c.z, 0, null, 1e9); if (r.ok) { assert.ok(!NL.lightMap(w).src.some(s => s.id === r.building.id), "풍차 범위 밖 가로등은 꺼진 채"); break; } }
-  // 등대: 🗝 3장 등불을 고쳐야 켜짐
+  // 등대: 🗝️ 3장 등불을 고쳐야 켜짐
   assert.ok(w.landmark("lighthouse"), "넓은 섬엔 등대가 있음");
   const before = NL.lightMap(w); assert.ok(!before.src.some(s => s.kind === "lighthouse"), "고치기 전 잠든 등대는 빛 원천이 아님");
   w.story.restored.lamp = 1;

@@ -189,13 +189,13 @@ export class World {
     // 오늘의 부탁: 그날의 부탁 { key 실제 날짜, reqs, stamped }(화면이 setDay로 날짜를 넣어 줄 때 고름. 그 전엔 null) · 모은 도장 · 도장 가게에서 산 것 { id: 개수 }
     this.daily = null; this.stamps = Math.max(0, extra.stamps | 0); this.stampBought = stampBoughtFromSave(extra.stampBought);
     // 오늘의 첫 인사(greetToday): 마지막으로 인사받은 실제 날짜 열쇠(예전 저장엔 없음 → 다음 접속에 인사) · 다녀온 사이 문 앞에서 기다리는 갈매미 id(저장 안 함)
-    this.greetDay = typeof extra.greetDay === "string" ? extra.greetDay : null; this.doorGull = null; this.doorSay = null; this.meet = null;   // meet: ☀ 아침 모임(저장 안 함, 90초)
+    this.greetDay = typeof extra.greetDay === "string" ? extra.greetDay : null; this.doorGull = null; this.doorSay = null; this.meet = null;   // meet: ☀️ 아침 모임(저장 안 함, 90초)
     // ✨ 반짝이(sparkles.js): 지도에 있는 것 [{ id, k 물건 id, x, z, t 남은 초 }] · 다음 회차까지 쌓는 시계(SPARKLE_EVERY) · 다음 회차가 먼저 찾을 곳(바닷가·마을 번갈아) ·
     //  이야기 차례 시계(STORY_WAVE_SECS — 반짝이 회차와 따로, 예전 200초 그대로) · 반짝이만 쓰는 난수(다른 일의 순서를 바꾸지 않음)
     this.sparkles = []; this.sparkId = 1; this.sparkClock = SPARKLE_EVERY - SPARKLE_FIRST; this.sparkNext = SPARKLE_FIRST_WHERE; this.waveClock = STORY_WAVE_SECS - SPARKLE_FIRST;
     this.showNumbers = false;                                                     // 건설 모드인지(화면이 넣어 줌): 그때만 갈매미 말풍선에 "나무+2"·"🪙+12" 같은 숫자를 보임. 저장 안 함
     this.sparkRnd = seededRandom(sparkleSeed(extra.seed ?? 7, extra.time));
-    // 🗝 메인 스토리(story.js): 기록(예전 저장엔 없음 → 0장부터) · 1초 시계 · 이야기 모임(엔딩 연출·노을 모임 { id, x, z, lx, lz, t }, 저장 안 함) · storyOff: 이야기를 끔(시험 비교용)
+    // 🗝️ 메인 스토리(story.js): 기록(예전 저장엔 없음 → 0장부터) · 1초 시계 · 이야기 모임(엔딩 연출·노을 모임 { id, x, z, lx, lz, t }, 저장 안 함) · storyOff: 이야기를 끔(시험 비교용)
     this.story = ST.storyFromSave(extra.story); this.storyClock = 0; this.storyBlinkClock = 0; this.gather = null; this.gatherSeq = 0; this.storyOff = false; this.storyLitAt = -1;
     // 섬 꾸미기(customize.js): 놓은 덤불·꽃과 치운 소품 자리(불러오기는 fromJSON이 건물을 다시 놓은 뒤 채움) · 플레이어가 판 물 칸 · 되돌리기 표(저장 안 함)
     this.decor = CU.newDecor(); this.dug = CU.dugFromSave(extra.dug); this.undo = new Map(); this.undoSeq = 0;
@@ -848,7 +848,7 @@ export class World {
     }
   }
 
-  // ---- 중앙은행(monetary.js): 물가 P · 🖨 하루 발행(가공품 매입 한도) · 🏦 금리(예금·대출) · 🎁 축하 나눠주기 · 🤖 자동
+  // ---- 중앙은행(monetary.js): 물가 P · 🖨️ 하루 발행(가공품 매입 한도) · 🏦 금리(예금·대출) · 🎁 축하 나눠주기 · 🤖 자동
   /** 중앙은행 규칙이 켜졌나(경제 마을) */
   monOn() { return !!(this.economy && this.bank?.mon); }
   /** 지금 물가(경제가 없으면 1) */
@@ -914,7 +914,7 @@ export class World {
     mon.hist.push({ d, P: Math.round(mon.P * 1000) / 1000, pi: Math.round(mon.pi * 10000) / 10000, step: mon.step, rate: mon.rate, A, saved: this.units.reduce((a, u) => a + (u.saved || 0), 0) });
     while (mon.hist.length > MON.HIST_DAYS) mon.hist.shift();
   }
-  /** 🖨 하루 발행 단계를 고름(STEPS 값). 고르면 자동은 꺼짐. 다음 마을 날부터 한도에 들어감 */
+  /** 🖨️ 하루 발행 단계를 고름(STEPS 값). 고르면 자동은 꺼짐. 다음 마을 날부터 한도에 들어감 */
   setIssue(step) {
     const mon = this.bank.mon; if (!this.monOn() || !MON.STEPS.includes(step)) return false;
     const from = mon.step; mon.step = step; mon.auto = false; if (from !== step) this.emit("monIssue", { from, to: step }); return true;
@@ -933,7 +933,7 @@ export class World {
     for (const u of this.units) this.payOut(u, per, "grant", false);
     mon.giftDay = d; this.emit("monGift", { per, n: this.units.length }); return per * this.units.length;
   }
-  /** 🖨 찍어내기(유일한 새 돈): n(PRINT_STEPS)만큼 금고에. 마을 하루 합 PRINT_DAY_MAX까지. 찍은 양(못 하면 0) */
+  /** 🖨️ 찍어내기(유일한 새 돈): n(PRINT_STEPS)만큼 금고에. 마을 하루 합 PRINT_DAY_MAX까지. 찍은 양(못 하면 0) */
   print(n) {
     const bk = this.bank, mon = bk?.mon, d = newsDay(this.time); if (!this.monOn()) return 0;
     if (mon.printDay !== d) { mon.printDay = d; mon.printed = 0; }
@@ -1744,7 +1744,7 @@ export class World {
     const fished = catches.length ? `물고기 ${catches.length}마리를 낚았어요` : "", did = ripened ? `밭 ${ripened}칸이 ${fished ? `익고 ${fished}` : "익었어요"}` : fished;
     if (did) addNews(this.newsLog, this.time, { icon: "💌", text: `다녀온 사이에 ${did}`, weight: 3 });
     for (const b of built) if (b.done) addNews(this.newsLog, this.time, { icon: "🔨", text: `다녀온 사이에 ${josa(b.who, "이", "가")} ${josa(b.name, "을", "를")} 다 지었어요`, weight: 2 });
-    this.storyLines = []; this.storyEvent("away"); const story = this.storyLines; this.storyLines = null;   // 🗝 엽서·깜빡임 소식(편지에 한 줄씩)
+    this.storyLines = []; this.storyEvent("away"); const story = this.storyLines; this.storyLines = null;   // 🗝️ 엽서·깜빡임 소식(편지에 한 줄씩)
     return { ms, hours, ripened, catches, built, buildStop, money, gifts, waiter, story, missed };
   }
   /** 다녀온 사이 공사: 짓는 갈매미마다 awayBuildCycles 바퀴. 한 바퀴 = 재료(가방 → 들고 온 짐 → 은행 창고, 모자라면 모으러 다녀온 셈으로 바퀴 둘 몫) +
@@ -1862,11 +1862,11 @@ export class World {
     const item = ITEMS.find(it => it.id === k), says = [MM.meetMorning(this.hour) ? "좋은 아침! 이거 주웠어 ♪" : "반가워! 이거 주웠어 ♪", "오늘 처음 만났네! 선물이야", "히히, 너 주려고 챙겼어", "왔다! 이거 받아 ♪"], say = says[Math.floor(rnd() * says.length)];
     this.items[k] = (this.items[k] || 0) + 1; this.doorGull = null;
     const free = MM.meetFree(u); if (!free && !this.meetAtDoor(u, say, 10)) emote(u, say, 6);   // 바쁜 갈매미는 예전처럼 잠깐(10초)만 문 앞에
-    const meet = this.isNight === true || this.festival || this.gather ? [] : this.morningMeet(u, say, rnd);   // ☀ 아침 모임(밤 · 축제 · 등대 이야기 모임 중이면 한 마리 인사만, 예전처럼: 그 자리의 갈매미를 데려오지 않음)
+    const meet = this.isNight === true || this.festival || this.gather ? [] : this.morningMeet(u, say, rnd);   // ☀️ 아침 모임(밤 · 축제 · 등대 이야기 모임 중이면 한 마리 인사만, 예전처럼: 그 자리의 갈매미를 데려오지 않음)
     if (free && !meet.includes(u) && !this.meetAtDoor(u, say, 10)) emote(u, say, 6);
     this.emit("greet", { u, item, say, meet }); return { u, item, say, meet };
   }
-  /** ☀ 아침 모임(world/morningMeet.js): 첫 인사의 따로 난수(rnd)를 이어 써서 한가한 갈매미 많아야 8마리를 은행 문 앞 반원에 세움(i번째는 meetStay(i)초 쉬며 차례로 말풍선).
+  /** ☀️ 아침 모임(world/morningMeet.js): 첫 인사의 따로 난수(rnd)를 이어 써서 한가한 갈매미 많아야 8마리를 은행 문 앞 반원에 세움(i번째는 meetStay(i)초 쉬며 차례로 말풍선).
    *  둘이 안 되면(한가한 갈매미가 없음) 모이지 않음 → 빈 배열. 사이 점수 없음 · 마을 난수 안 씀. 돌려주는 값: 모인 갈매미들 */
   morningMeet(greeter, say, rnd) {
     const pool = [...this.units].sort((a, b) => a.unitId.localeCompare(b.unitId)), who = MM.meetPick(pool, greeter, rnd);
@@ -2692,12 +2692,12 @@ export class World {
     sparkleDusk(this);   // 🌙 해 뜨면 밤 반짝이 옅어짐 · 해 지면 첫 밤 반짝이를 곧
     for (let i = this.sparkles.length - 1; i >= 0; i--) {
       const s = this.sparkles[i];
-      if (s.story) { if (!sparkleCellFree(this, s.x, s.z)) this.storyRelocate(s); continue; }   // 🗝 이야기 반짝이는 줍기 전까지 안 사라짐(칸이 막히면 옆 칸으로)
+      if (s.story) { if (!sparkleCellFree(this, s.x, s.z)) this.storyRelocate(s); continue; }   // 🗝️ 이야기 반짝이는 줍기 전까지 안 사라짐(칸이 막히면 옆 칸으로)
       if ((s.t -= dt) > 0 && sparkleCellFree(this, s.x, s.z)) continue;
       this.sparkles.splice(i, 1); this.emit("sparkleGone", s);
     }
     if ((this.sparkClock += dt) >= SPARKLE_EVERY) { this.sparkClock = 0; this.spawnSparkles(); }
-    if ((this.waveClock += dt) >= STORY_WAVE_SECS) { this.waveClock = 0; this.storyEvent("wave"); }   // 🗝 이야기 차례: 보통 반짝이 자리가 없어도
+    if ((this.waveClock += dt) >= STORY_WAVE_SECS) { this.waveClock = 0; this.storyEvent("wave"); }   // 🗝️ 이야기 차례: 보통 반짝이 자리가 없어도
   }
   /** 한 회차: 1개(sparkRnd만 씀), 바닷가·마을을 회차마다 번갈아(this.sparkNext). 생긴 반짝이들을 돌려줌(시험 손잡이로도 씀) */
   spawnSparkles() {
@@ -2724,7 +2724,7 @@ export class World {
     return best;
   }
 
-  // ---- 🗝 메인 스토리 「갈매미섬의 비밀」(story.js가 정하고, 여기서는 이야기 반짝이를 놓고·알림을 냄). 난수를 쓰지 않음
+  // ---- 🗝️ 메인 스토리 「갈매미섬의 비밀」(story.js가 정하고, 여기서는 이야기 반짝이를 놓고·알림을 냄). 난수를 쓰지 않음
   /** 월드 알림 하나를 이야기에 넘기고 행동을 함 */
   storyEvent(ev, arg) { if (this.storyOff || !this.story) return; this.storyApply(ST.storyOnEvent(this.story, ev, arg, this, newsDay(this.time))); }
   storyApply(acts) {
@@ -2821,7 +2821,7 @@ export class World {
       if (n <= 0) break; const c = Math.min(n, Math.floor(u.inv?.[k] || 0)); if (c <= 0) continue;
       u.inv[k] -= c; this.res[k] = (this.res[k] || 0) + c; n -= c;
       if (this.economy && this.bank) { const pay = Math.min(c * price, Math.max(0, Math.floor(this.bank.vault))); if (pay > 0) { this.bank.vault -= pay; this.bank.bought += pay; this.led("buy", pay); this.checkLow(); } u.coins = (u.coins || 0) + pay; }
-      emote(u, `${({ wood: "🪵", stone: "🪨", iron: "⛓" })[k] || ""} 등대에 써!`, 2.4);
+      emote(u, `${({ wood: "🪵", stone: "🪨", iron: "⛓️" })[k] || ""} 등대에 써!`, 2.4);
     }
   }
   /** 엔딩: 보름의 답장 → 등불지기 도장 · 흔들의자 · 갈매미들이 등대 앞에 모여 수평선을 봄 */
@@ -2897,7 +2897,7 @@ export class World {
     for (const r of renamed) { const u = this.units.find(o => o.unitId === r.id); if (u) u.name = r.to; }
     this.nextGullNo = Math.max(10, ...this.units.map(u => +String(u.unitId).slice(1) + 1)); this.gullsMade = this.units.length;
     for (const u of this.units) this.formsSeen.add(EV.formOf(u));
-    if (renamed.length) { this.renamed = renamed; addNews(this.newsLog, this.time, { icon: "🏷", text: `갈매미들이 이름을 갖게 됐어요. ${renamed.map(r => `${josa(r.form, "은", "는")} ${r.to}`).join(", ")}`, weight: 4 }); }
+    if (renamed.length) { this.renamed = renamed; addNews(this.newsLog, this.time, { icon: "🏷️", text: `갈매미들이 이름을 갖게 됐어요. ${renamed.map(r => `${josa(r.form, "은", "는")} ${r.to}`).join(", ")}`, weight: 4 }); }
   }
 
   // ---- 저장/불러오기
@@ -2965,7 +2965,7 @@ export class World {
     if (Number.isFinite(j.sparkClock)) w.sparkClock = Math.min(SPARKLE_EVERY, Math.max(0, j.sparkClock));
     const wave = Number.isFinite(j.waveClock) ? j.waveClock : j.sparkClock; if (Number.isFinite(wave)) w.waveClock = Math.min(STORY_WAVE_SECS, Math.max(0, wave));
     if (SPARKLE_WHERE.includes(j.sparkNext)) w.sparkNext = j.sparkNext;
-    w.storyRestoreSparks();                                                       // 🗝 줍지 않은 이야기 반짝이를 다시 놓음(그사이 막힌 칸이면 옆 칸)
+    w.storyRestoreSparks();                                                       // 🗝️ 줍지 않은 이야기 반짝이를 다시 놓음(그사이 막힌 칸이면 옆 칸)
     if (!j.ownership) { w.migrateOwnership(); if (!w.ownershipPending && w.aquariumB()) w.donateStashes(); }   // 소지품 개편 전 저장: 한 번만(다시 저장하면 ownership 표시가 붙음). 수족관이 있으면 옮겨 받은 물고기를 바로 기증
     w.nextId = j.nextId; return w;
   }

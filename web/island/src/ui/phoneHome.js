@@ -8,7 +8,7 @@ import { newsDay } from "../world/news.js";
 /** 앱 이름(가운뎃점 없는 짧은 이름). 머리 막대 제목과 홈 아이콘 이름이 같음 */
 export const APP_NAMES = { wish: "할 일", gulls: "갈매미", news: "소식", bank: "은행", town: "마을 별", market: "시장", rel: "관계도", summon: "소환", decor: "꾸미기",
   dex: "도감", story: "비밀 수첩", files: "저장", settings: "설정", help: "도움말", log: "지난 알림", menu: "제어 센터", build: "건설" };
-export const APP_ICONS = { wish: "🎯", gulls: "🐦", news: "💬", bank: "🏦", town: "⭐", market: "🛒", rel: "💞", summon: "🥚", decor: "🛋", dex: "📷", story: "🗝", files: "💾", settings: "⚙️", help: "❓", log: "🔔", build: "🏠" };
+export const APP_ICONS = { wish: "🎯", gulls: "🐦", news: "💬", bank: "🏦", town: "⭐", market: "🛒", rel: "💞", summon: "🥚", decor: "🛋️", dex: "📷", story: "🗝️", files: "💾", settings: "⚙️", help: "❓", log: "🔔", build: "🏠" };
 /** 독 네 칸(이름도 둠: 아이콘만으로 💬 = 소식을 알기 어려움) */
 export const DOCK_APPS = ["wish", "gulls", "news", "bank"];
 /** 격자 차례(4칸씩). 🏠 건설은 홈에 두지 않음(화면의 🔨 버튼) */
@@ -99,7 +99,7 @@ export function wallpaperOf(season, tod) {
 /** 시각 글에서 HH:MM만(아이콘·날짜·배수는 뺌) */
 export const phoneClock = label => (String(label ?? "").match(/\d{1,2}:\d{2}/) || [""])[0];
 /** 날씨 칩 글(🍂 가을 · ☁️ 흐림)을 아이콘만으로(🍂☁️). 밤이면 맑음 ☀️을 🌙로 */
-export const weatherShort = (label, night = false) => { const t = String(label ?? "").replace(/ [가-힣]+(?= · |$)/g, "").replace(/ · /g, "").replace(/\s+/g, ""); return night ? t.replace(/☀️|☀/g, "🌙") : t; };
+export const weatherShort = (label, night = false) => { const t = String(label ?? "").replace(/ [가-힣]+(?= · |$)/g, "").replace(/ · /g, "").replace(/\s+/g, ""); return night ? t.replace(/☀️|☀️/g, "🌙") : t; };
 /** 오늘의 마을 위젯 값(머리 글은 「마을 n일째」: 상태 막대의 기기 시각과 섞이지 않게): 마을 n일째, 갈매미 수, 다 지은 집 수, 별, 다음 목표 한 줄과 막대(have/need가 있을 때만) */
 export function widgetOf(w, goal = null, { isHouse = () => false, isDone = () => true } = {}) {
   let houses = 0; for (const b of w?.buildings?.values?.() || []) if (isHouse(b) && isDone(b)) houses++;

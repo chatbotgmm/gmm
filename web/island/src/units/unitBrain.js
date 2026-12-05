@@ -733,7 +733,7 @@ function partyAt(u, world, rnd) {
   if (!(pal && world.befriend(u, pal, FESTIVAL_PAL))) emote(u, pick(["♪", "🎉", "✨", "♪♪", "축제다!"], rnd), 2);   // 사이가 한 단계 올랐으면 그 말풍선을 그대로 둠
   doOnce(u, "Jump", null, () => { setIdle(u, rnd, world, 0.6 + rnd() * 1.8); if (rnd() < 0.3) startActivity(u, "zoomies", world, rnd); });
 }
-/** 🗝 이야기 모임(world.gather: 엔딩 연출·엔딩 뒤 노을 모임): 등대 앞 둘레 자리로 걸어감. 난수를 쓰지 않음(갈매미 차례로 자리를 나눔). 갈 수 있으면 true */
+/** 🗝️ 이야기 모임(world.gather: 엔딩 연출·엔딩 뒤 노을 모임): 등대 앞 둘레 자리로 걸어감. 난수를 쓰지 않음(갈매미 차례로 자리를 나눔). 갈 수 있으면 true */
 function startStoryGather(u, world) {
   const g = world.gather, i = Math.max(0, world.units.indexOf(u)), n = Math.max(1, world.units.length); u.gathered = g.id;
   for (let k = 0; k < 4; k++) {
@@ -764,7 +764,7 @@ function nightWander(u, world, sx, sz) {
 }
 /** 노는 중일 때만 어둠을 무서워함(일·먹기·잠자리·몸 녹이기·병·축제·모임·배·헤엄은 막지 않음) */
 const FEAR_STATES = new Set([US.Idle, US.Wander, US.Visit, US.Zoomies, US.Curious, US.Sit, US.Avoid]);
-/** 축제 광장 둘레·🗝 이야기 모임 자리·☀ 은행 앞 첫 인사 모임(world/morningMeet.js, 모임이 이어지는 동안)은 다 같이 있어 안 무서움 */
+/** 축제 광장 둘레·🗝️ 이야기 모임 자리·☀️ 은행 앞 첫 인사 모임(world/morningMeet.js, 모임이 이어지는 동안)은 다 같이 있어 안 무서움 */
 const togetherSafe = (u, world) => (!!world.festival && Math.hypot(world.festival.x - u.x, world.festival.z - u.z) < 8) || (!!world.gather && u.gathered === world.gather.id) || !!world.meet?.ids?.includes(u.unitId);
 /** 어둠 무서움 한 걸음: 밤에 노는 중인 아침형이 무서운 어둠(NL.scaryAt: 빛 0이고 집 둘레 밖)에 FEAR_AFTER초 넘게 있으면 한 번(갈매미마다 FEAR_COOL초에 한 번):
  *  배움 +, 재미 조금 −, 말풍선(마을 전체 FEAR_SAY_GAP초에 하나, 한글은 하루 3번 chatter 「fear」), 가까운 불빛 한가운데 → 내 집 문으로 조금 빨리(u.hurry).
@@ -897,7 +897,7 @@ function chooseNext(u, world, rnd) {
   if (CLIM.isCold(u.bodyT) && startWarm(u, world)) return;
   // 축제의 날: 맡은 공사가 없고 너무 지치지 않았으면 광장에 모여 놂
   if (festAwake(u, world) && !u.committed && rnd() < FESTIVAL_JOIN_CHANCE && startGather(u, world, rnd)) return;
-  // 🗝 이야기 모임(엔딩·노을): 맡은 공사가 없고 지치지 않았으면 등대 앞으로(한 모임에 한 번, 난수 안 씀)
+  // 🗝️ 이야기 모임(엔딩·노을): 맡은 공사가 없고 지치지 않았으면 등대 앞으로(한 모임에 한 번, 난수 안 씀)
   if (world.gather && u.gathered !== world.gather.id && !u.committed && (u.needs?.energy ?? 100) > CH.SLEEP_BELOW && startStoryGather(u, world)) return;
   // (예전 '밤이면 무조건 잠'은 없음: 밤에도 기력이 남아 있으면 일함. 잠은 아래 '지치면 잠'(기력 CH.SLEEP_BELOW 이하) 하나)
   if (startDoctor(u, world)) return;                                               // 당번 의사: 맡은 의원에 환자가 있으면 진료하러(난수 안 씀)
@@ -994,7 +994,7 @@ function helpOut(u, world, rnd) {
   for (const k of J.helpJobs(u, world.res)) if (startActivity(u, k, world, rnd)) { chatter(u, pick(HELP_SAY[k] || ["일손 돕기!"], rnd), world, 2); return true; }
   return false;
 }
-const HELP_SAY = { chop: ["🪓 나무 해 올게!", "일손 돕기!"], mine: ["⛏ 돌 캐 올게!", "일손 돕기!"], fish: ["🎣 낚시 도울게!", "일손 돕기!"] };
+const HELP_SAY = { chop: ["🪓 나무 해 올게!", "일손 돕기!"], mine: ["⛏️ 돌 캐 올게!", "일손 돕기!"], fish: ["🎣 낚시 도울게!", "일손 돕기!"] };
 
 /** 같은 집 안에서 다른 갈매미가 쓰는 가구(둘이 사는 2층집에서 한 침대에 둘이 눕지 않게) */
 const busyIn = (u, b, world) => (world?.units || []).filter(o => o !== u && o.insideBuildingId === b.id && o.useFurni).map(o => o.useFurni);
@@ -1188,7 +1188,7 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
       if (!world.festival) { setIdle(u, rnd, world); break; }
       if (followPath(u, dt, world, rnd)) partyAt(u, world, rnd);
       break;
-    case US.GoGather:                                                               // 🗝 등대 앞 모임으로 가는 중(그사이 모임이 끝나면 그만둠)
+    case US.GoGather:                                                               // 🗝️ 등대 앞 모임으로 가는 중(그사이 모임이 끝나면 그만둠)
       if (!world.gather) { setIdle(u, rnd, world); break; }
       if (followPath(u, dt, world, rnd)) gatherAt(u, world, rnd);
       break;
@@ -1376,13 +1376,13 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
       } else if (shop.kind === "food") {
         if (world.buyFood(u)) { emote(u, "🛒 음식"); world.eatFood(u); done(u, 0.8, rnd, world); } else { emote(u, "다 팔렸네…"); setIdle(u, rnd, world); }
       } else if (shop.kind === "furnish") {
-        if (world.buyFurniture(u, shop.id)) { emote(u, `🛋 ${FURNITURE[shop.id].name}!`, 2.6); done(u, 1.5, rnd, world); } else { emote(u, "돈이 모자라…"); setIdle(u, rnd, world); }
+        if (world.buyFurniture(u, shop.id)) { emote(u, `🛋️ ${FURNITURE[shop.id].name}!`, 2.6); done(u, 1.5, rnd, world); } else { emote(u, "돈이 모자라…"); setIdle(u, rnd, world); }
       } else if (shop.kind === "clothes") {
         if (world.buyClothes(u, shop.id)) { emote(u, `${CLOTHES[shop.id].icon} ${CLOTHES[shop.id].name}!`, 2.6); done(u, 1.2, rnd, world); } else { emote(u, "돈이 모자라…"); setIdle(u, rnd, world); }
       } else if (shop.kind === "stock") {
-        const n = world.stockFood(u); chatter(u, n ? (nums(world) ? `🏚 저장고에 ${n}개 🪙+${n * E.GRANARY_BUY}` : "저장고 채웠다!") : "저장고가 꽉 찼네", world, 2.2); done(u, n ? 0.6 : 0.1, rnd, world);
+        const n = world.stockFood(u); chatter(u, n ? (nums(world) ? `🏚️ 저장고에 ${n}개 🪙+${n * E.GRANARY_BUY}` : "저장고 채웠다!") : "저장고가 꽉 찼네", world, 2.2); done(u, n ? 0.6 : 0.1, rnd, world);
       } else if (shop.kind === "granary") {
-        const r = world.takeFood(u); if (r) { world.eatFood(u); emote(u, r === "buy" ? "🏚 저장고 음식 냠" : "🏚 나눠 받았다, 고마워", 2.2); done(u, 0.8, rnd, world); } else { emote(u, "저장고가 비었네…"); setIdle(u, rnd, world); }
+        const r = world.takeFood(u); if (r) { world.eatFood(u); emote(u, r === "buy" ? "🏚️ 저장고 음식 냠" : "🏚️ 나눠 받았다, 고마워", 2.2); done(u, 0.8, rnd, world); } else { emote(u, "저장고가 비었네…"); setIdle(u, rnd, world); }
       } else if (shop.kind === "share") {                                          // 2층집에 같이 살기(homes.js)
         const b = world.buildings.get(shop.b);
         if (b && world.moveIn(u, b)) { emote(u, "🏡 같이 살자!", 3); world.notice(u.x, u.z, "building", u); done(u, 2.5, rnd, world); } else { emote(u, "놓쳤다…"); setIdle(u, rnd, world); }
