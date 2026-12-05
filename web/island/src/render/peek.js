@@ -1,4 +1,4 @@
-// 들여다보기(공공 건물 안): 섬에서 카페·병원의 문을 누르면 섬 대신 그 건물 안을 3D로 보여 줌. 아래 판 없이 3D + 머리 아이콘 + 말풍선만.
+// 들여다보기(공공 건물 안): 섬에서 카페·병원·시장·은행의 문을 누르면 섬 대신 그 건물 안을 3D로 보여 줌. 아래 판 없이 3D + 머리 아이콘 + 말풍선만.
 //  · 안 모양은 world/interiors.js 표(읽기 전용, 저장 안 함 — b.interior·F.room을 안 씀)
 //  · 갈매미 자리·동작은 render/peekLife.js(시뮬 상태 + 사건 버퍼 world/peekLog.js의 실제 사건만)
 //  · 폰에서 읽기 쉽게(비평 4절): 카메라를 방 전체가 아니라 갈매미가 있는 곳에 맞춤 · 앞쪽 높은 가구는 반투명 · 머리 아이콘은 늘 보임 · 글씨 13/15/16/19 · 누르는 곳 44px 이상
@@ -12,6 +12,7 @@ import { FLOORS, WALLPAPERS, BUILDINGS, FURNITURE } from "../data/catalog.js";
 import { interiorOf, peekDoorCell } from "../world/interiors.js";
 import { peekLine } from "../world/peekLog.js";
 import { cafeQueueOf } from "../world/cafe.js";
+import { dealQueueOf } from "../world/counter.js";
 import { furnitureModel } from "./furniture.js";
 import { Toon } from "./toon.js";
 import { formOf } from "../world/evolve.js";
@@ -82,7 +83,7 @@ export class PeekView {
     this.touch.addEventListener("pointerup", e => { const p = this.press; this.press = null; if (p && p.id === e.pointerId && Math.hypot(e.clientX - p.x, e.clientY - p.y) < PK_TAP_PX) this.tap(e); });
     addEventListener("keydown", e => { if (this.isOpen && e.code === "Escape") { e.stopPropagation(); this.close(); } }, true);
   }
-  get kind() { return BUILDINGS[this.b?.defId]?.clinic ? "clinic" : "cafe"; }
+  get kind() { return peekKindOf(this.b?.defId); }
   /** 들여다보기 열기: 이 건물 종류의 안 모양(interiors.js)으로. 저장·b.interior는 건드리지 않음 */
   open(world, b) {
     const L = interiorOf(b.defId); if (!L) return false;
@@ -90,7 +91,7 @@ export class PeekView {
     this.life = new PeekLife(L, this.kind); this.life.max = matchMedia?.("(any-pointer: coarse)").matches && Math.min(innerWidth, innerHeight) < 600 ? PL.PHONE_MAX : PL.WIDE_MAX;
     this.log?.attach(world); this.life.skipTo(this.log?.of(b.id) || []);
     this.build(); this.sync();
-    const span = Math.max(L.w, L.d); this.controls.target.set(0, 0.5, 0); this.camera.position.set(span * 0.5, span * 0.95, span * 1.1);
+    const span = Math.max(L.w, L.d); this.controls.target.set(0, 0.5, 0); if (innerWidth < innerHeight) this.camera.position.set(span * 0.18, span * 1.05, span * 1.1); else this.camera.position.set(span * 0.5, span * 0.95, span * 1.1);   // 세로 화면: 앞에서 거의 똑바로(대각선보다 방 폭이 좁게 보여 갈매미가 커짐)
     this.touch.hidden = false; this.ui.hidden = false; this.tags.hidden = false; document.body.classList.add("inroom", "inpeek");
     this.onSound?.("doorIn"); this.head(); this.fit(true); this.controls.update();
     try { localStorage.setItem("galmaemiman-peekSeen", "1"); } catch { /* 무시 */ }
@@ -133,11 +134,12 @@ export class PeekView {
     // 붙박이
     for (const f of L.fixtures) {
       const cx = f.x + (f.w ?? 0) / 2 - L.w / 2, cz = f.z + (f.d ?? 0) / 2 - L.d / 2, y0 = f.y || 0;
-      if (f.text) { const s = pkSignPlane(f.text, f.w, f.h, f.color ?? 0x4a3a2a); s.position.set(cx, y0 + f.h / 2, cz + 0.04); r.add(s); continue; }
+      if (f.text) { const s = pkSignPlane(this.signText(f.text), f.w, f.h, f.color ?? 0x4a3a2a); s.position.set(cx, y0 + f.h / 2, cz + 0.04); r.add(s); continue; }
       if (f.r) { const m = new THREE.Mesh(new THREE.CylinderGeometry(f.r, f.r * 0.85, f.h, 14), pkMat(f.color)); m.position.set(f.x - L.w / 2, y0 + f.h / 2, f.z - L.d / 2); m.castShadow = true; statics.push(m); continue; }
-      const front = f.z + (f.d || 1) >= L.d - 1 && y0 + f.h > 0.7, op = front ? { opacity: PK_FRONT_FADE } : undefined;
+      const front = f.z + (f.d || 1) >= L.d - 1 && y0 + f.h > 0.7, op = f.opacity ? { opacity: f.opacity } : front ? { opacity: PK_FRONT_FADE } : undefined;
       box(f.w, f.h - (f.top ? 0.05 : 0), f.d, cx, y0 + (f.h - (f.top ? 0.05 : 0)) / 2, cz, f.color, op);
       if (f.top) box(f.w + 0.06, 0.05, f.d + 0.06, cx, y0 + f.h - 0.025, cz, f.top, op);
+      if (f.stock) this.stockBoxes(f, cx, cz, y0 + f.h, box);                    // 🛒 상인 창고 · 🏦 은행 창고: 지금 있는 나무·돌·철 수만큼 상자(열 때 한 번)
       if (f.k === "shelf") for (let i = 0; i < 6; i++) box(0.14, 0.16, 0.14, cx - f.w / 2 + 0.35 + i * 0.66, y0 + 0.11, cz, [0xffffff, 0xf2c6b0, 0x9fd3e6][i % 3]);   // 컵
     }
     // 가구(기존 모양): 앞쪽 두 줄의 높은 가구(0.7 m 넘게)는 반투명
@@ -162,6 +164,19 @@ export class PeekView {
     const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(lines, 3)); const gl = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0, transparent: true, opacity: 0.1 })); gl.userData.noToon = true; gl.userData.own = true; r.add(gl);
     this.cutWalls(true); this.relight(); this.toon.sweep();
   }
+  /** 판 글씨: "@prices" = 지금 시장이 사는 값(나무·돌·철) · 그 밖은 글 그대로 */
+  signText(t) {
+    if (t !== "@prices") return t;
+    const p = this.world?.prices || {}; return `🪵${p.wood ?? "?"} 🪨${p.stone ?? "?"} ⛓️${p.iron ?? "?"}`;
+  }
+  /** 창고 상자: 재료마다 수에 따라 0~3개(1~9개 = 1, 10~29 = 2, 30 넘음 = 3). 상인 = 원자재 + 가공품, 은행 = 은행 창고 몫 */
+  stockBoxes(f, cx, cz, y, box) {
+    const w = this.world, m = f.stock === "merchant" ? w.merchantU?.() : null, K = ["wood", "stone", "iron"], C = { wood: 0xa8743f, stone: 0x9a9a96, iron: 0x6f7f95 };
+    const n = k => f.stock === "merchant" ? (m ? (m.raw?.[k] || 0) + (m.goods?.[k] || 0) : 0) : Math.floor(w.bankMat ? w.bankMat(k) : w.res?.[k] || 0);
+    const long = (f.d || 1) >= (f.w || 1), L = long ? f.d : f.w;
+    K.forEach((k, i) => { const c = n(k), stack = c <= 0 ? 0 : c < 10 ? 1 : c < 30 ? 2 : 3; const along = -L / 2 + (i + 0.5) * L / K.length;
+      for (let j = 0; j < stack; j++) box(0.42, 0.3, 0.42, cx + (long ? 0 : along), y + 0.15 + j * 0.31, cz + (long ? along : 0), C[k]); });
+  }
   cutWalls(force = false) {
     const cam = this.camera.position;
     for (const w of this.walls || []) {
@@ -179,7 +194,12 @@ export class PeekView {
   }
   // ---- 갈매미
   inside() { return this.world.units.filter(u => u.insideBuildingId === this.b.id); }
-  ctx() { const w = this.world, b = this.b; return this.kind === "cafe" ? { kind: "cafe", bar: w.baristaIn?.(b) || null, queue: cafeQueueOf(w.units, b) } : { kind: "clinic", doc: w.doctorIn?.(b) || null }; }
+  ctx() {
+    const w = this.world, b = this.b, k = this.kind;
+    if (k === "cafe") return { kind: "cafe", bar: w.baristaIn?.(b) || null, queue: cafeQueueOf(w.units, b) };
+    if (k === "market" || k === "bank") return { kind: k, bar: (k === "bank" ? w.bankerIn?.(b) : w.merchantIn?.(b)) || null, queue: dealQueueOf(w.units, b) };
+    return { kind: "clinic", doc: w.doctorIn?.(b) || null };
+  }
   sync() {
     const ev = this.log?.of(this.b.id) || []; this.life.sync(this.inside(), this.ctx(), ev); this.lastEv = ev.at(-1)?.id || 0;
     for (const [id, v] of this.gulls) if (!this.life.get(id)) { v.root?.parent?.remove(v.root); v.blanket?.parent?.remove(v.blanket); v.tag?.remove(); v.bub?.remove(); this.gulls.delete(id); }
@@ -256,13 +276,14 @@ export class PeekView {
   // ---- 머리 판
   head() {
     const w = this.world, b = this.b, def = BUILDINGS[b.defId], inside = this.inside(), life = this.life;
-    this.tEl.textContent = `${this.kind === "cafe" ? "☕" : "🏥"} ${def.name}`; this.sEl.textContent = "안을 들여다보는 중";
+    const K = this.kind, P = PEEK_STAFF[K];
+    this.tEl.textContent = `${P.icon} ${def.name}`; this.sEl.textContent = "안을 들여다보는 중";
     const air = Math.round(w.air ?? w.airNow?.() ?? 15), pills = [["👥", `${inside.length}`, `안에 ${inside.length}마리`], ["🌡️", `${air}°C`, `바깥 ${air}도`]];
+    if (K === "market" || K === "bank") { const q = dealQueueOf(w.units, b).length; pills.splice(1, 1, ["⏳", `${q}`, `줄 ${q}마리`]); }   // 창구 건물: 기온 대신 줄 선 수
     const key = pills.map(p => p[1]).join("|"); if (this.pillKey !== key) { this.pillKey = key; this.pills.textContent = ""; for (const [i, t, lab] of pills) { const e = pkEl("span", "pkpill"); e.setAttribute("aria-label", lab); e.append(pkEl("span", "", i), pkEl("b", "", t)); this.pills.appendChild(e); } }
-    const bar = this.kind === "cafe" ? w.baristaOf?.(b) : w.doctorOf?.(b), barIn = this.kind === "cafe" ? w.baristaIn?.(b) : w.doctorIn?.(b);
-    const job = this.kind === "cafe" ? "바리스타" : "당번 의사";
-    const empty = !inside.length ? (this.kind === "cafe" ? "지금은 아무도 없어요. 추운 날과 밤에 자주 들러요" : "지금은 누운 환자가 없어요. 감기에 걸린 갈매미가 쉬러 와요") : "";
-    const staff = bar ? (barIn || bar.insideBuildingId === b.id ? "" : `${job} ${josa(bar.name, "은", "는")} ${this.kind === "cafe" ? "손님이 오면 와요" : "환자가 오면 와요"}`) : `${job}가 없어요. 건물 카드에서 정할 수 있어요`;
+    const bar = P.of(w, b), barIn = P.in(w, b), job = P.job;
+    const empty = !inside.length ? P.empty : "";
+    const staff = bar ? (barIn || bar.insideBuildingId === b.id ? "" : `${job} ${josa(bar.name, "은", "는")} ${P.away}`) : P.none;
     const shown = [...life.g.values()].filter(G => !G.leaving).map(G => `${G.name} ${life.iconOf(G)} ${G.label}`).join(", ");
     const who = [shown, life.hidden > 0 ? `그 밖에 ${life.hidden}마리 더 있어요` : "", staff].filter(Boolean).join(". ");
     const last = (this.log?.of(b.id) || []).at(-1), now = last ? `방금 ${peekLine(last)}` : "";
@@ -290,7 +311,7 @@ export class PeekView {
       if (off.x || off.y) cam.setViewOffset(W, H, -off.x, -off.y, W, H); else cam.clearViewOffset();
       const bx = { left: 1e9, top: 1e9, right: -1e9, bottom: -1e9 };
       for (const p of pts) { v.copy(p).project(cam); const sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H; bx.left = Math.min(bx.left, sx); bx.right = Math.max(bx.right, sx); bx.top = Math.min(bx.top, sy); bx.bottom = Math.max(bx.bottom, sy); }
-      bx.top -= 34;                                                               // 머리 아이콘·말풍선 자리
+      bx.top -= 34; bx.left -= 36; bx.right += 36;                                 // 머리 아이콘·말풍선 자리 · 이름표 반 폭(가장자리 갈매미 이름표가 잘리지 않게)
       const st = roomFitStep(bx, free, pad); off = { x: off.x + st.dx, y: off.y + st.dy }; dist = Math.min(24, Math.max(3.2, dist * st.scale));
       if (Math.abs(st.scale - 1) < 0.01 && Math.abs(st.dx) < 1 && Math.abs(st.dy) < 1) break;
     }
@@ -349,11 +370,12 @@ export function doorFaces(b, camera) {
   const dx = b.door.x + 0.5 - cx, dz = b.door.z + 0.5 - cz, ax = Math.abs(dx) > Math.abs(dz), nx = ax ? Math.sign(dx) : 0, nz = ax ? 0 : Math.sign(dz);
   const f = new THREE.Vector3(); camera.getWorldDirection(f); return nx * -f.x + nz * -f.z > 0.05;
 }
-export function doorHit(list, camera, rect, x, y, toWorldX, toWorldZ) {
+export function doorHit(list, camera, rect, x, y, toWorldX, toWorldZ, blockers = null) {
   let best = null, bd = 1e9; const p = new THREE.Vector3(), q = new THREE.Vector3(), rt = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
   for (const b of list) {
     if (!doorFaces(b, camera)) continue;
-    const d0 = doorPoint(b, toWorldX, toWorldZ); p.copy(d0).project(camera); if (p.z > 1 || p.z < -1) continue;
+    const d0 = doorPoint(b, toWorldX, toWorldZ); if (blockers && doorHidden(b, d0, camera, blockers, toWorldX, toWorldZ)) continue;
+    p.copy(d0).project(camera); if (p.z > 1 || p.z < -1) continue;
     q.copy(d0).addScaledVector(rt, 0.6).project(camera);
     const sx = rect.left + (p.x * 0.5 + 0.5) * rect.width, sy = rect.top + (-p.y * 0.5 + 0.5) * rect.height, half = Math.abs(q.x - p.x) * 0.5 * rect.width;
     const R = Math.max(DOOR_HIT_PX, half * 1.1), d = Math.hypot(x - sx, y - sy);
@@ -361,3 +383,27 @@ export function doorHit(list, camera, rect, x, y, toWorldX, toWorldZ) {
   }
   return best;
 }
+
+/** 문이 다른 건물에 가려졌나: 카메라 → 문 선분이 다른 건물의 칸 상자(바닥 ~ catalog height)를 지나면 가려짐. blockers = 다 지은 건물 목록 */
+const dhRay = new THREE.Ray(), dhBox = new THREE.Box3(), dhHit = new THREE.Vector3(), dhCam = new THREE.Vector3();
+export function doorHidden(b, d0, camera, blockers, toWorldX, toWorldZ) {
+  camera.getWorldPosition(dhCam); const len = dhCam.distanceTo(d0); dhRay.set(dhCam, dhHit.copy(d0).sub(dhCam).normalize());
+  for (const o of blockers) {
+    if (o === b || !o.cells?.length) continue;
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [cx, cz] of o.cells) { x0 = Math.min(x0, cx); x1 = Math.max(x1, cx + 1); z0 = Math.min(z0, cz); z1 = Math.max(z1, cz + 1); }
+    const wa = toWorldX(x0), wb = toWorldX(x1), za = toWorldZ(z0), zb = toWorldZ(z1), y0 = o.elevation ?? 0, h = BUILDINGS[o.defId]?.height ?? 2;
+    dhBox.min.set(Math.min(wa, wb) + 0.15, y0, Math.min(za, zb) + 0.15); dhBox.max.set(Math.max(wa, wb) - 0.15, y0 + h * 0.8, Math.max(za, zb) - 0.15);
+    if (dhRay.intersectBox(dhBox, dhHit) && dhCam.distanceTo(dhHit) < len - 0.3) return true;
+  }
+  return false;
+}
+
+/** 건물 종류 → 들여다보기 종류(카페 · 병원 둘 다 clinic · 시장 · 은행) */
+export const peekKindOf = defId => BUILDINGS[defId]?.clinic ? "clinic" : BUILDINGS[defId]?.bank ? "bank" : BUILDINGS[defId]?.market ? "market" : "cafe";
+/** 머리 판: 종류마다 아이콘 · 일꾼 이름 · 일꾼 찾기 · 빈 방 글 · 일꾼이 밖에 있을 때 · 일꾼이 없을 때(글에 가운뎃점·괄호 없음) */
+const PEEK_STAFF = {
+  cafe: { icon: "☕", job: "바리스타", of: (w, b) => w.baristaOf?.(b), in: (w, b) => w.baristaIn?.(b), empty: "지금은 아무도 없어요. 추운 날과 밤에 자주 들러요", away: "손님이 오면 와요", none: "바리스타가 없어요. 건물 카드에서 정할 수 있어요" },
+  clinic: { icon: "🏥", job: "당번 의사", of: (w, b) => w.doctorOf?.(b), in: (w, b) => w.doctorIn?.(b), empty: "지금은 누운 환자가 없어요. 감기에 걸린 갈매미가 쉬러 와요", away: "환자가 오면 와요", none: "당번 의사가 없어요. 건물 카드에서 정할 수 있어요" },
+  market: { icon: "🛒", job: "상인", of: w => w.merchantU?.(), in: (w, b) => w.merchantIn?.(b), empty: "지금은 아무도 없어요. 재료를 팔거나 집을 사러 오면 판매대에 줄을 서요", away: "지금 밖에 있어요. 손님이 스스로 팔고 가요", none: "상인 갈매미가 없어요. 손님이 재료를 팔 수 없어요" },
+  bank: { icon: "🏦", job: "은행원", of: (w, b) => w.bankerOf?.(b), in: (w, b) => w.bankerIn?.(b), empty: "지금은 아무도 없어요. 가공품과 자재, 예금, 대출 손님이 오면 창구에 줄을 서요", away: "손님이 오면 와요", none: "은행원이 없어요. 손님이 스스로 창구를 써요. 은행 앱에서 정할 수 있어요" },
+};

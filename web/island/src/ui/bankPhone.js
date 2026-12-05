@@ -45,7 +45,14 @@ export class BankPhone {
   }
   /** 은행 앱 본문 누름(hud.bankClick이 먼저 부름). 처리했으면 true */
   click(e) {
-    const h = this.hud, t = e.target.closest?.("[data-bktab],[data-mint],[data-bkfront]"); if (!t || t.disabled) return false;
+    const h = this.hud, t = e.target.closest?.("[data-bktab],[data-mint],[data-bkfront],[data-banker]"); if (!t || t.disabled) return false;
+    if (t.dataset.banker != null) {                                                   // 🏦 은행원 정하기(world/counter.js)
+      const w = h.world, bk = w?.bankB?.(), id = t.dataset.banker, u = id ? w.units.find(o => String(o.unitId) === id) : null; if (!bk) return true;
+      const r = w.setBanker(bk.id, u ? u.unitId : null);
+      if (!r.ok) { h.sfx?.no?.(); h.status(r.reason, { kind: "warn" }); return true; }
+      h.status(u ? `${u.name}${/[가-힣]$/.test(u.name) && (u.name.at(-1).charCodeAt(0) - 0xac00) % 28 ? "이" : "가"} 은행원이 됐어요. 손님이 오면 창구에서 받아요` : "은행원을 비웠어요. 손님은 스스로 창구를 써요", { kind: "good" });
+      this.render(true); return true;
+    }
     if (t.dataset.bktab) { h.bankTab = t.dataset.bktab; if (h.sbody) h.sbody.scrollTop = 0; this.render(true); return true; }
     if (t.dataset.mint === "open") { this.openSheet(); return true; }
     if (t.dataset.bkfront) { const b = h.world?.bankB?.(); h.closePhone(); if (b) h.onGoto?.(b); return true; }   // 카메라를 은행으로(보던 각도 그대로) + 은행은 카드가 없어 카드는 안 뜸

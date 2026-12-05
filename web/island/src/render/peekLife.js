@@ -3,9 +3,13 @@
 //  · 자리(역할): 바리스타 → 카운터 뒤 · 줄 선 손님 → 줄 칸 · 아픈 갈매미 → 병원 침대(병원) 또는 의자 · 당번 의사 → 가운데 · 그 밖 → 의자·소파·선 자리
 //  · 사건 → 동작: cocoa → 카운터 앞에서 컵 받기(바리스타가 없으면 스스로) → 자리 · serve → 바리스타가 한 잔 내림 · clinicVisit → 접수대 앞 → 침대 ·
 //    medicine → 의사가 약장 → 그 환자 침대 옆 · healed → ✨ (나가는 건 시뮬이 정함) · doctorIn·baristaIn·cafeQueue·nightOut·faintCarried → 말풍선
+//  · 🛒🏦 시장·은행(2단계): 상인·은행원 → 창구 뒤(상인이 다듬는 중이면 작업대) · 줄 선 손님(u.deal) → 줄 칸 · dealServe → 일꾼이 창구에서 한 명 받음 ·
+//    손님의 거래 알림(market·stashSale·bank·fetch·bankSave) → 창구 앞에서 잠깐(시뮬은 거래하자마자 밖으로 나가므로, 창구 동작을 마친 뒤 문으로 걸어 나감)
 //  · 좌표: 방 칸 단위(칸 가운데 = x + 0.5). yaw: 모델이 (sin yaw, cos yaw) 쪽을 봄
 import { walkMap, pathOn, entrySpot } from "../world/interiors.js";
 import { WARM_DONE as CLIM_WARM_DONE } from "../world/climate.js";
+import { dealLook } from "../world/counter.js";
+import { DEAL_DONE } from "../world/peekLog.js";
 
 export const PL = {
   SPEED: 0.95,          // 걷기(칸/초)
@@ -13,14 +17,17 @@ export const PL = {
   SAY_T: 2.6,           // 말풍선 시간(초)
   LEAVE_MAX: 4,         // 나간 갈매미(시뮬에선 이미 밖)가 문까지 걸어가는 최대 시간
   WAIT_MAX: 8,          // 의사가 침대 옆에서 환자를 기다리는 최대 시간(초)
-  CUP_T: 1.4, DESK_T: 1.5, CAB_T: 0.8, MED_T: 1.8,   // 카운터에서 컵 받기 · 접수 · 약장 · 침대 옆 약 주기(초)
+  CUP_T: 1.4, DESK_T: 1.5, CAB_T: 0.8, MED_T: 1.8, DEAL_T: 1.3,   // 카운터에서 컵 받기 · 접수 · 약장 · 침대 옆 약 주기(초)
   PHONE_MAX: 8, WIDE_MAX: 12,                     // 보이는 갈매미 상한(폰 · 넓은 화면). 나머지는 머리 판에 「+n마리」
 };
 const PL_SICK_ICON = { cold: "🤒", flu: "🤒" };
 /** 한 갈매미의 자리 종류·머리 아이콘·한 줄(시뮬 상태만 봄) */
 export function peekRole(u, ctx) {
   const { kind, bar, doc } = ctx;
-  if (kind === "cafe") {
+  if (kind === "market" || kind === "bank") {
+    if (bar && u === bar) return u.insideAct === "process" ? { role: "work", icon: "🔨", label: "재료 다듬는 중" } : { role: "staff", icon: kind === "bank" ? "🏦" : "🛒", label: kind === "bank" ? "은행원" : "상인" };
+    if (u.deal) { const l = dealLook(u.deal); return { role: "queue", icon: l.icon, label: l.label }; }
+  } else if (kind === "cafe") {
     if (bar && u === bar) return { role: "staff", icon: "☕", label: "바리스타" };
     if (u.cafeWait != null) return { role: "queue", icon: "⏳", label: "코코아 기다리는 중" };
   } else {
@@ -33,7 +40,7 @@ export function peekRole(u, ctx) {
   if (u.insideAct === "barista" || u.insideAct === "doctor") return { role: "stand", icon: "😊", label: "잠깐 들름" };
   return { role: "seat", icon: "😊", label: kind === "cafe" ? "쉬어 가는 중" : "잠깐 쉬는 중" };
 }
-const PL_PRI = { staff: 0, queue: 1, bed: 2, seat: 3, stand: 4 };
+const PL_PRI = { staff: 0, work: 0, queue: 1, bed: 2, seat: 3, stand: 4 };
 
 export class PeekLife {
   constructor(L, kind) { this.L = L; this.kind = kind; this.map = walkMap(L); this.g = new Map(); this.since = 0; this.seats = new Map(); this.beds = new Map(); this.max = PL.PHONE_MAX; this.hidden = 0; this.seq = 0; }
@@ -59,22 +66,25 @@ export class PeekLife {
       const id = u.unitId; live.add(id); let G = this.g.get(id);
       if (!G) { const e = first ? null : entrySpot(L); G = { id, x: 0, z: 0, yaw: 0, path: null, goal: null, pose: "stand", anim: "Idle", acts: [], sayT: 0, say: "", leaving: false, onceT: 0, animSeq: 0 }; this.g.set(id, G);
         if (e) { G.x = e[0]; G.z = e[1]; G.yaw = e[2]; G.fresh = true; } else G.place = true; }   // 처음 열 때 이미 안에 있던 갈매미는 제자리에서 시작
-      G.leaving = false; G.role = r.role; G.icon = r.icon; G.label = r.label; G.name = u.name; G.height = u.height || 0.9;
+      G.leaving = false; G.exitAfter = false; G.role = r.role; G.icon = r.icon; G.label = r.label; G.name = u.name; G.height = u.height || 0.9;
       // 기본 자리
       let home = null, pose = "stand";
       if (r.role === "staff") home = (sp.staff || [])[0];
+      else if (r.role === "work") home = sp.work || (sp.staff || [])[0];
       else if (r.role === "queue") { const i = Math.max(0, queue.indexOf(u)), q = sp.queue || []; home = q[Math.min(i, q.length - 1)]; if (i >= q.length) home = [home[0], home[1] + 0.85 * (i - q.length + 1), home[2]]; }
       else if (r.role === "bed") { const i = takeBed(id); if (i >= 0) { const [bx, bz] = sp.beds[i]; home = [bx + 0.5, bz + 1, 0]; pose = "bed"; G.bed = i; } else home = (sp.stand || [])[0]; }
       else { const i = takeSeat(id, r.sofa), p = seatList[i] || entrySpot(L); home = p; pose = p[3] === "chair" || p[3] === "sofa" ? p[3] : "stand"; }
-      G.home = home; G.homePose = pose;
+      G.home = home; G.homePose = pose; G.homeAnim = r.role === "work" ? "Build" : null;
       if (G.place) { G.place = false; G.x = home[0]; G.z = home[1]; G.yaw = home[2]; G.pose = pose; }
     }
     // 새 사건 → 동작(그 사건의 갈매미가 보일 때만)
     for (const e of events) {
       if (e.id <= this.since) continue; this.since = e.id; if (first) continue;
       const G = this.g.get(e.uId); if (!G) continue;
-      if (e.ev !== "serve") this.sayOn(G, e.say);                                // 내림은 카운터 뒤에 닿은 뒤 말함(아래)
+      if (e.ev !== "serve" && e.ev !== "dealServe") this.sayOn(G, e.say);                                // 내림은 카운터 뒤에 닿은 뒤 말함(아래)
       if (e.ev === "cocoa") { const s = sp.serve; if (s) G.acts.push({ at: s, t: PL.CUP_T, icon: "☕" }); }
+      else if (e.ev === "dealServe") { G.acts.push({ at: G.role === "staff" ? G.home : (sp.staff || [])[0], t: 0.9, once: "Attack", say: e.say }); }   // 일꾼이 창구 뒤에서 한 명 받음(다듬던 상인은 창구로 갔다가 돌아감)
+      else if (DEAL_DONE.has(e.ev)) { const s = sp.serve; if (s) G.acts.push({ at: s, t: PL.DEAL_T, icon: G.icon, deal: true }); }   // 손님: 창구 앞에서 거래 → (시뮬에선 이미 나감) 문으로
       else if (e.ev === "serve") { G.acts.push({ at: G.role === "staff" ? G.home : null, t: 0.9, once: "Attack", say: e.say }); }   // 막 들어온 바리스타는 카운터 뒤까지 걸어간 뒤 「나왔어요」(시뮬은 들어온 뒤 바로 내림)
       else if (e.ev === "clinicVisit") { if (sp.desk) G.acts.push({ at: sp.desk, t: PL.DESK_T }); }
       else if (e.ev === "healed") { G.flash = { icon: "✨", t: 4 }; }
@@ -83,7 +93,8 @@ export class PeekLife {
         if (doc && bi != null && bi >= 0) { doc.acts.push({ at: sp.cabinet, t: PL.CAB_T }, { at: sp.bedside[bi], t: PL.MED_T, say: "💊 이 약 먹어요", waitFor: G.id }); }
       }
     }
-    for (const [id, G] of this.g) if (!live.has(id) && !G.leaving) { const left = G.acts.find(a => a.say && !a.said); if (left) this.sayOn(G, left.say); G.leaving = true; G.leaveT = PL.LEAVE_MAX; G.acts = []; G.pose = "stand"; this.goTo(G, entrySpot(L)); }
+    for (const [id, G] of this.g) if (!live.has(id) && !G.leaving && !G.exitAfter && G.acts.some(a => a.deal)) { G.exitAfter = true; G.exitT = PL.LEAVE_MAX + 3; G.icon = "✅"; G.label = "볼일 마치는 중"; }   // 창구 거래를 보여 준 뒤 나감
+    for (const [id, G] of this.g) if (!live.has(id) && !G.leaving && !G.exitAfter) { const left = G.acts.find(a => a.say && !a.said); if (left) this.sayOn(G, left.say); G.leaving = true; G.leaveT = PL.LEAVE_MAX; G.acts = []; G.pose = "stand"; this.goTo(G, entrySpot(L)); }
     this.seq++;
   }
   /** 이 갈매미가 아직 걸어가거나 할 동작이 남았나(침대에 닿기 전) */
@@ -100,6 +111,7 @@ export class PeekLife {
     const sp = PL.SPEED * (calm ? 0.75 : 1);
     for (const [id, G] of this.g) {
       if (G.sayT > 0) G.sayT -= dt; if (G.onceT > 0) G.onceT -= dt; if (G.flash && (G.flash.t -= dt) <= 0) G.flash = null;
+      if (G.exitAfter && !G.leaving && (((G.exitT -= dt) <= 0) || (!G.path && !G.acts.length))) { G.exitAfter = false; G.leaving = true; G.leaveT = PL.LEAVE_MAX; G.acts = []; G.pose = "stand"; this.goTo(G, entrySpot(this.L)); }
       if (G.leaving) { G.leaveT -= dt; if (!G.path || G.leaveT <= 0) { this.g.delete(id); continue; } }
       else if (!G.path) {
         const a = G.acts[0];
@@ -115,7 +127,7 @@ export class PeekLife {
         if (d <= s) { G.x = t[0]; G.z = t[1]; G.path.shift(); if (!G.path.length) { G.path = null; if (!G.leaving && G.goal === G.home) G.pose = G.homePose; } }
         else { G.x += dx / d * s; G.z += dz / d * s; }
       }
-      G.anim = G.path ? "Walk" : G.onceT > 0 ? G.once : G.pose === "chair" || G.pose === "sofa" ? "Sit" : "Idle";
+      G.anim = G.path ? "Walk" : G.onceT > 0 ? G.once : G.pose === "chair" || G.pose === "sofa" ? "Sit" : G.homeAnim && !G.acts.length && G.home && Math.hypot(G.x - G.home[0], G.z - G.home[1]) < 0.05 ? G.homeAnim : "Idle";
     }
   }
   /** 화면에 보이는 머리 아이콘: 잠깐 뜨는 아이콘(✨ 다 나음 · 동작 중 ☕)이 먼저, 아니면 자리 아이콘 */

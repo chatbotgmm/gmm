@@ -1,9 +1,10 @@
 // 공공 건물 안(들여다보기) 배치: 건물 종류마다 정해진 읽기 전용 데이터(순수, node로 시험).
 //  · 저장에 넣지 않음: 집 방(world/furniture.js room)은 b.interior를 고쳐 쓰지만, 공공 건물은 여기 표만 읽음(b.interior·저장 그대로). F.room(b)를 공공 건물에 부르지 않음
-//  · 크기는 catalog interior와 같음(카페 8×6 · 일반병원 7×5 · 종합병원 8×6). 1칸 = 1 m. 좌표: x 오른쪽, z 앞(카메라 쪽), 칸 (x, z)의 가운데 = x + 0.5
+//  · 크기는 catalog interior와 같음(카페 8×6 · 일반병원 7×5 · 종합병원 8×6 · 시장 6×5 · 은행 8×6). 1칸 = 1 m. 좌표: x 오른쪽, z 앞(카메라 쪽), 칸 (x, z)의 가운데 = x + 0.5
 //  · 현관은 왼쪽 벽(W) 앞쪽(집 방과 같음), 카메라는 앞·오른쪽에서 봄 → 카운터·침대는 뒤 벽(N)을 따라
 //  · fixtures: 그림 전용 붙박이(카운터·약장·접수대 …) — 걷지 못하는 칸(block)과 높이(h, m). 앞쪽 높은 것은 그리지 않거나 반투명(render/peek.js)
 //  · furniture: 기존 가구 모양(FURNITURE id) 재사용. rot: 앞면 0 = +z, 1 = −x, 2 = −z, 3 = +x
+//  · text "@prices"·"@stock" 판·상자: 열 때 마을 값으로 그림(render/peek.js — 지금 사는 값 · 상인·은행 창고 수, 지어낸 값 없음)
 //  · spots: 갈매미가 서는 자리 [x, z, yaw] (yaw: 모델이 (sin yaw, cos yaw) 쪽을 봄 — 0 = 앞(+z), π = 뒤(−z))
 import { BUILDINGS, FURNITURE } from "../data/catalog.js";
 
@@ -79,8 +80,51 @@ export const INTERIORS = {
     },
     key: [[0.5, 0], [7.5, 3]],
   },
+  market: {                                                   // 🛒 시장: 뒤 벽 판매대(상인 자리) · 사는 값 판 · 오른쪽 상인 창고 상자 · 앞 오른쪽 작업대(다듬기)
+    name: "시장", w: 6, d: 5, wallpaper: "cream", floor: "wood", door: { wall: "W", at: 4 },
+    fixtures: [
+      { k: "counter", x: 1, z: 1, w: 4, d: 1, h: 0.6, color: 0x9a6a3e, top: 0xe8cf9e },             // 판매대(낮게: 뒤의 상인이 가리지 않게)
+      { k: "awning", x: 1, z: 0, w: 4, d: 0.55, h: 0.08, y: 2.05, color: 0xd9574a, solid: false },   // 차양(머리 위)
+      { k: "board", x: 1.4, z: 0, w: 3.2, d: 0.05, h: 0.5, y: 1.42, text: "@prices", solid: false },   // 사는 값 판(지금 시장 값)
+      { k: "crates", x: 5, z: 0, w: 1, d: 2, h: 0.25, color: 0xb98a55, stock: "merchant", solid: true },   // 상인 창고 상자(원자재 + 가공품 수만큼 쌓임)
+      { k: "bench", x: 5, z: 3, w: 1, d: 1, h: 0.58, color: 0x7a5232, top: 0xc49a6c },              // 작업대(상인이 다듬는 곳)
+    ],
+    furniture: [
+      { id: "chair", x: 3, z: 4, rot: 2 }, { id: "chair", x: 4, z: 4, rot: 2 }, { id: "plant", x: 5, z: 4, rot: 0 },
+    ],
+    spots: {
+      staff: [[2.5, 0.5, IN_S]],                                  // 상인(판매대 뒤, 손님 쪽을 봄)
+      work: [4.5, 3.5, IN_E],                                     // 작업대 앞(다듬기)
+      serve: [2.5, 2.35, IN_N],                                   // 판매대 앞(줄 맨 앞)
+      queue: [[2.5, 2.35, IN_N], [1.55, 2.95, IN_N], [0.7, 3.55, IN_E], [1.7, 3.75, IN_N]],
+      seats: [inSeatOf(3, 4, 2), inSeatOf(4, 4, 2)],
+      stand: [[3.7, 3.1, IN_N], [4.5, 2.3, IN_W], [0.6, 1.4, IN_E]],
+    },
+    key: [[0.5, 0], [5.5, 3.5]],
+  },
+  bank: {                                                     // 🏦 공식은행: 유리 칸막이 창구(은행원 자리) · 뒤 벽 금고 문 · 오른쪽 창고 선반(은행 창고 재료 수만큼) · 앞 오른쪽 소파(몸 녹이는 갈매미)
+    name: "공식은행", w: 8, d: 6, wallpaper: "cream", floor: "tile", door: { wall: "W", at: 5 },
+    fixtures: [
+      { k: "counter", x: 1, z: 1, w: 5, d: 1, h: 0.62, color: 0xd9cdb8, top: 0x6f8fa8 },              // 창구
+      { k: "glass", x: 1, z: 1.45, w: 5, d: 0.04, h: 0.5, y: 0.62, color: 0xbfe3f2, opacity: 0.35, solid: false },   // 유리 칸막이
+      { k: "sign", x: 2.2, z: 0, w: 2.4, d: 0.05, h: 0.5, y: 1.6, text: "🏦 창구", solid: false },
+      { k: "vault", x: 6.1, z: 0, w: 1.3, d: 0.15, h: 1.5, color: 0x8c8f99, top: 0xd8b84a },          // 둥근 금고 문 자리(뒤 벽)
+      { k: "stock", x: 7, z: 1, w: 1, d: 3, h: 0.25, color: 0xa8774a, stock: "bank", solid: true },  // 은행 창고 선반(나무·돌·철 수만큼 상자)
+    ],
+    furniture: [
+      { id: "sofa", x: 5, z: 5, rot: 2 }, { id: "plant", x: 7, z: 5, rot: 0 }, { id: "plant", x: 7, z: 0, rot: 0 }, { id: "floorLamp", x: 4, z: 5, rot: 0 },
+    ],
+    spots: {
+      staff: [[3.0, 0.5, IN_S], [4.6, 0.5, IN_S]],               // 은행원(창구 뒤)
+      serve: [3.0, 2.35, IN_N],                                   // 창구 앞(줄 맨 앞)
+      queue: [[3.0, 2.35, IN_N], [2.1, 2.95, IN_N], [1.3, 3.55, IN_N], [0.7, 4.3, IN_E]],
+      seats: [[5.5, 5.5, IN_N, "sofa"], [6.5, 5.5, IN_N, "sofa"]],
+      stand: [[5.5, 3.2, IN_N], [4.5, 3.9, IN_N], [6.4, 2.6, IN_N]],
+    },
+    key: [[0.5, 0], [7.5, 3.5]],
+  },
 };
-/** 들여다볼 수 있는 건물 종류(이번 단계: 카페·일반병원·종합병원) */
+/** 들여다볼 수 있는 건물 종류(카페·일반병원·종합병원 · 2단계 시장·은행) */
 export const PEEKABLE = new Set(Object.keys(INTERIORS));
 export const interiorOf = defId => INTERIORS[defId] || null;
 /** 들여다볼 수 있나: 표에 있고 다 지은 건물 */
