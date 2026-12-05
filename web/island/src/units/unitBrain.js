@@ -1067,7 +1067,9 @@ export function enterBuilding(u, b, rnd, world = null) {
   if (u.useFurni && FURNITURE[u.useFurni.id].use === "sleep") u.timer += 6;
   if (!b.occupants.includes(u.unitId)) b.occupants.push(u.unitId);
   const vd = BUILDINGS[b.defId]?.visit;                                           // 들르는 곳: 들어갈 때 한 번 성장 키(성격이 그쪽으로 조금) · 베이커리 빵 한 조각
-  if (vd && world && !sleepy && !u.sick) { if (vd.grow) world.noteGrowth?.(u, vd.grow, VISIT_GROW); if (vd.bread) world.buyBread?.(u); }
+  let bread = false;
+  if (vd && world && !sleepy && !u.sick) { if (vd.grow) world.noteGrowth?.(u, vd.grow, VISIT_GROW); if (vd.bread) bread = !!world.buyBread?.(u); }
+  if ((vd || b.defId === "aquarium") && world && !sleepy) world.emit?.("visitIn", { u, b, act: u.insideAct, bread });   // 🚪 들여다보기(world/peekLog.js): 들르는 곳·수족관에 들어옴(알림만, 값은 그대로)
 }
 /** 들르는 곳 안에서 초마다: 재미·친구·기력이 조금씩, warm이면 체온이 보통 쪽으로(목욕탕). 값은 catalog def.visit */
 const VISIT_GROW = 0.5;

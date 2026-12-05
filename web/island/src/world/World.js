@@ -1162,7 +1162,8 @@ export class World {
   /** 베이커리 빵 한 조각: 🪙BREAD_PRICE가 있으면 → 금고(가게 몫), 배부름 +BREAD_FULL. 끼니는 아니라 조금만(장보기·농부 수입을 건너뛰지 않게). 먹었으면 true */
   buyBread(u) {
     if (!u || (u.coins || 0) < BREAD_PRICE || (u.full ?? 80) >= 95) return false;
-    u.coins -= BREAD_PRICE; this.deposit(BREAD_PRICE, "returned", "shop"); u.full = Math.min(100, (u.full ?? 80) + BREAD_FULL); emote(u, "🥐 냠", 2); return true;
+    u.coins -= BREAD_PRICE; this.deposit(BREAD_PRICE, "returned", "shop"); u.full = Math.min(100, (u.full ?? 80) + BREAD_FULL); emote(u, "🥐 냠", 2);
+    this.emit("bread", { u, price: BREAD_PRICE, b: (u.insideBuildingId && this.buildings.get(u.insideBuildingId)) || null }); return true;   // 🚪 들여다보기(world/peekLog.js): 진열대에서 한 조각 받는 동작
   }
   /** 지금 기온에 맞게 갈아입힘(난수 안 씀). 바꿨으면 dress 알림, 새로 입은 옷이 있으면 말풍선. 바꿨으면 true */
   dressUnit(u) {

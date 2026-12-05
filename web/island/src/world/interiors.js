@@ -123,8 +123,128 @@ export const INTERIORS = {
     },
     key: [[0.5, 0], [7.5, 3.5]],
   },
+  // ---- 3단계: 들르는 곳(catalog visit) + 수족관. 일꾼 자리 없음(직업이 없음). 갈매미 자리는 시뮬 상태만 봄(render/peekLife.js)
+  bakery: {                                                   // 🥐 베이커리: 뒤 벽 오븐 · 빵 진열대(빵 한 조각 = 실제 buyBread 알림 bread) · 작은 탁자
+    name: "베이커리", w: 6, d: 5, wallpaper: "cream", floor: "wood", door: { wall: "W", at: 4 },
+    fixtures: [
+      { k: "counter", x: 1, z: 1, w: 3, d: 1, h: 0.62, color: 0xb07a4a, top: 0xf3e3c3 },             // 빵 진열대
+      { k: "glass", x: 1, z: 1.05, w: 3, d: 0.9, h: 0.3, y: 0.62, color: 0xd8f0f7, opacity: 0.3, solid: false },   // 유리 덮개
+      { k: "loaves", x: 1.2, z: 1.3, w: 2.6, d: 0.4, y: 0.62, color: 0xd99a4e, solid: false },         // 진열대 안 빵(그림)
+      { k: "menu", x: 2.6, z: 0, w: 2.2, d: 0.05, h: 0.5, y: 1.65, text: "@bread", solid: false },     // 빵 값(World BREAD_PRICE)
+    ],
+    furniture: [
+      { id: "oven", x: 1, z: 0, rot: 0 }, { id: "oven", x: 2, z: 0, rot: 0 }, { id: "plant", x: 0, z: 0, rot: 0 },
+      { id: "table", x: 3, z: 3, rot: 0 }, { id: "chair", x: 2, z: 3, rot: 3 }, { id: "chair", x: 4, z: 3, rot: 1 },
+      { id: "table", x: 5, z: 2, rot: 0 }, { id: "chair", x: 5, z: 3, rot: 2 }, { id: "plant", x: 0, z: 1, rot: 0 },
+    ],
+    spots: {
+      serve: [2.5, 2.35, IN_N],                                   // 진열대 앞(빵 한 조각 받는 자리)
+      seats: [inSeatOf(2, 3, 3), inSeatOf(4, 3, 1), inSeatOf(5, 3, 2)],
+      stand: [[1.5, 2.6, IN_N], [3.5, 4.4, IN_N], [4.5, 2.2, IN_W], [1.4, 3.6, IN_E]],
+    },
+    key: [[0.5, 0], [5.5, 3.5]],
+  },
+  library: {                                                  // 📚 도서관: 뒤 벽 책장 네 개 · 읽는 탁자 둘
+    name: "도서관", w: 8, d: 6, wallpaper: "cream", floor: "wood", door: { wall: "W", at: 5 },
+    fixtures: [
+      { k: "sign", x: 3, z: 0, w: 2, d: 0.05, h: 0.45, y: 1.85, text: "📚 쉿", solid: false },
+    ],
+    furniture: [
+      { id: "bookshelf", x: 0, z: 0, rot: 0 }, { id: "bookshelf", x: 2, z: 0, rot: 0 }, { id: "bookshelf", x: 4, z: 0, rot: 0 }, { id: "bookshelf", x: 6, z: 0, rot: 0 },
+      { id: "table", x: 2, z: 3, rot: 0 }, { id: "chair", x: 1, z: 3, rot: 3 }, { id: "chair", x: 3, z: 3, rot: 1 },
+      { id: "table", x: 5, z: 3, rot: 0 }, { id: "chair", x: 4, z: 3, rot: 3 }, { id: "chair", x: 6, z: 3, rot: 1 },
+      { id: "rug", x: 2, z: 4, rot: 0 }, { id: "floorLamp", x: 7, z: 3, rot: 0 }, { id: "plant", x: 7, z: 5, rot: 0 },
+    ],
+    spots: {
+      shelf: [[1, 1.35, IN_N], [3, 1.35, IN_N], [5, 1.35, IN_N], [7, 1.35, IN_N]],   // 책장 앞(책 고르기)
+      seats: [inSeatOf(1, 3, 3), inSeatOf(3, 3, 1), inSeatOf(4, 3, 3), inSeatOf(6, 3, 1)],
+      stand: [[2.5, 2.2, IN_N], [5.5, 2.2, IN_N], [3.5, 5.3, IN_N], [5.5, 5.3, IN_N]],
+    },
+    key: [[0.5, 0], [7.5, 3.5]],
+  },
+  bathhouse: {                                                // ♨️ 목욕탕: 가운데 둥근 탕(들어간 갈매미는 물에 잠김) · 사물함 · 쉬는 긴 의자
+    name: "목욕탕", w: 8, d: 6, wallpaper: "sky", floor: "tile", door: { wall: "W", at: 5 },
+    fixtures: [
+      { k: "tub", x: 4.5, z: 2.5, r: 1.75, h: 0.42, color: 0xb9b2a6, solid: false },              // 탕 둘레(돌)
+      { k: "water", x: 4.5, z: 2.5, r: 1.55, h: 0.03, y: 0.42, color: 0x6fc3dc, opacity: 0.85, solid: false },
+      { k: "steam", x: 4.5, z: 2.5, r: 1.2, solid: false },                                     // 김(그림)
+      { k: "sign", x: 3.4, z: 0, w: 2.2, d: 0.05, h: 0.5, y: 1.8, text: "♨️ 목욕탕", solid: false },
+    ],
+    furniture: [
+      { id: "wardrobe", x: 0, z: 0, rot: 0 }, { id: "wardrobe", x: 1, z: 0, rot: 0 }, { id: "plant", x: 7, z: 0, rot: 0 },
+      { id: "sofa", x: 6, z: 5, rot: 2 }, { id: "plant", x: 0, z: 3, rot: 0 },
+    ],
+    spots: {
+      tub: [0, 1, 2, 3, 4, 5].map(i => { const a = i / 6 * Math.PI * 2 + 0.5; return [4.5 + Math.sin(a) * 0.95, 2.5 + Math.cos(a) * 0.95, a + Math.PI]; }),   // 탕 안(가운데를 봄)
+      seats: [[6.5, 5.5, IN_N, "sofa"], [7.5, 5.5, IN_N, "sofa"]],
+      stand: [[1.5, 2.5, IN_E], [1.5, 4.4, IN_E], [4.5, 5.3, IN_N]],
+    },
+    key: [[2.5, 0.5], [6.5, 4.5]],
+  },
+  stage: {                                                    // 🎵 야외공연장(지붕·벽 없음): 뒤쪽 무대 단 · 앞쪽 객석. 안에 둘 이상 있을 때만 무대에서 노래
+    name: "야외공연장", w: 8, d: 6, wallpaper: "cream", floor: "wood", floorColor: 0x9cc77a, door: { wall: "W", at: 5 }, open: true,
+    fixtures: [
+      { k: "platform", x: 1, z: 0, w: 6, d: 2, h: 0.3, color: 0xa8743f, top: 0xcf9f68 },          // 무대 단(위에 서면 0.3 m 높이)
+      { k: "curtain", x: 1, z: 0, w: 6, d: 0.12, h: 2.0, y: 0.3, color: 0xb8443c, solid: false },  // 뒤 막
+      { k: "sign", x: 2.9, z: 0.15, w: 2.2, d: 0.05, h: 0.45, y: 2.0, text: "🎵 노래 무대", solid: false },
+    ],
+    furniture: [
+      { id: "chair", x: 2, z: 4, rot: 2 }, { id: "chair", x: 3, z: 4, rot: 2 }, { id: "chair", x: 4, z: 4, rot: 2 }, { id: "chair", x: 5, z: 4, rot: 2 }, { id: "chair", x: 6, z: 4, rot: 2 },
+      { id: "plant", x: 0, z: 0, rot: 0 }, { id: "plant", x: 7, z: 0, rot: 0 },
+    ],
+    raise: { x: 1, z: 0, w: 6, d: 2, h: 0.3 },                  // 무대 위 높이(갈매미 y)
+    spots: {
+      sing: [[3.5, 1.3, IN_S], [4.5, 1.3, IN_S], [2.5, 1.3, IN_S], [5.5, 1.3, IN_S], [1.5, 1.3, IN_S], [6.5, 1.3, IN_S]],   // 무대 위(객석을 봄)
+      seats: [inSeatOf(4, 4, 2), inSeatOf(3, 4, 2), inSeatOf(5, 4, 2), inSeatOf(2, 4, 2), inSeatOf(6, 4, 2)],
+      stand: [[3.5, 2.6, IN_N], [4.5, 5.3, IN_N], [6.5, 2.6, IN_N]],
+    },
+    key: [[0.5, 0], [7.5, 4.5]],
+  },
+  museum: {                                                   // 🖼️ 박물관: 벽을 따라 진열대 자리 16개 — 실제로 기증한 물고기(world.donated)만 올림(render/peek.js)
+    name: "박물관", w: 8, d: 8, wallpaper: "cream", floor: "tile", door: { wall: "W", at: 7 },
+    fixtures: [
+      ...[1, 2, 3, 4, 5, 6].map(x => ({ k: "pedestal", x, z: 0, w: 1, d: 1, h: 0.9, color: 0xe8e0d0, top: 0xc9b98f, face: "S" })),
+      ...[1, 2, 3, 4, 5].map(z => ({ k: "pedestal", x: 7, z, w: 1, d: 1, h: 0.9, color: 0xe8e0d0, top: 0xc9b98f, face: "W" })),
+      ...[1, 2, 3, 4, 5].map(z => ({ k: "pedestal", x: 0, z, w: 1, d: 1, h: 0.9, color: 0xe8e0d0, top: 0xc9b98f, face: "E" })),
+      { k: "sign", x: 2.6, z: 0, w: 2.8, d: 0.05, h: 0.45, y: 2.0, text: "@donated", solid: false },
+    ],
+    furniture: [
+      { id: "sofa", x: 3, z: 4, rot: 0 }, { id: "plant", x: 0, z: 0, rot: 0 }, { id: "plant", x: 7, z: 0, rot: 0 }, { id: "plant", x: 7, z: 7, rot: 0 }, { id: "rug", x: 3, z: 2, rot: 0 },
+    ],
+    spots: {
+      seats: [[3.5, 4.5, IN_S, "sofa"], [4.5, 4.5, IN_S, "sofa"]],
+      stand: [[2.5, 6.2, IN_N], [5.5, 6.2, IN_N], [4.5, 6.6, IN_N]],
+    },
+    key: [[0.5, 0], [7.5, 5.5]],
+  },
+  aquarium: {                                                 // 🐠 수족관: 뒤 벽 큰 수조 — 실제로 기증한 물고기(world.donated)만 헤엄침 · 앞쪽 긴 의자
+    name: "수족관", w: 7, d: 5, wallpaper: "sky", floor: "tile", door: { wall: "W", at: 4 },
+    fixtures: [
+      { k: "tankBase", x: 1, z: 0, w: 5, d: 1, h: 0.35, color: 0x3d5a73 },
+      { k: "tank", x: 1, z: 0.05, w: 5, d: 0.9, h: 1.45, y: 0.35, color: 0xbfe9f5, opacity: 0.22, solid: false },
+      { k: "sign", x: 2.3, z: 0, w: 2.4, d: 0.05, h: 0.4, y: 2.0, text: "@donated", solid: false },
+    ],
+    furniture: [
+      { id: "sofa", x: 3, z: 3, rot: 2 }, { id: "plant", x: 0, z: 0, rot: 0 }, { id: "plant", x: 6, z: 0, rot: 0 }, { id: "plant", x: 6, z: 4, rot: 0 },
+    ],
+    view: [[1.6, 1.5, IN_N], [2.6, 1.6, IN_N], [3.6, 1.5, IN_N], [4.6, 1.6, IN_N], [5.5, 1.5, IN_N], [3.1, 2.4, IN_N]],   // 수조 앞 구경 자리
+    spots: {
+      seats: [[3.5, 3.5, IN_N, "sofa"], [4.5, 3.5, IN_N, "sofa"]],
+      stand: [[1.5, 2.6, IN_N], [5.5, 2.6, IN_N], [2.5, 4.4, IN_N]],
+    },
+    key: [[0.5, 0], [6.5, 3.5]],
+  },
 };
-/** 들여다볼 수 있는 건물 종류(카페·일반병원·종합병원 · 2단계 시장·은행) */
+// 박물관 진열대 앞 구경 자리(진열대 하나 앞 칸): 뒤 벽 → 뒤를 봄 · 오른쪽 벽 → 오른쪽 · 왼쪽 벽 → 왼쪽
+INTERIORS.museum.view = INTERIORS.museum.fixtures.filter(f => f.k === "pedestal").map(f => f.face === "S" ? [f.x + 0.5, 1.7, IN_N] : f.face === "W" ? [6.3, f.z + 0.5, IN_E] : [1.7, f.z + 0.5, IN_W]);
+/** 전시(박물관 진열대 · 수족관 수조): 기증한 물고기만(fishList 순서) → [{ fish, slot, spot 구경 자리 }]. 박물관은 진열대 하나에 한 종, 수족관은 수조 앞 자리를 돌려 씀 */
+export function exhibitsOf(defId, donated, fishList) {
+  const L = INTERIORS[defId]; if (!L?.view) return [];
+  const got = fishList.filter(f => donated?.[f.id]);
+  if (defId === "museum") return got.slice(0, L.view.length).map((fish, i) => ({ fish, slot: i, spot: L.view[i] }));
+  return got.map((fish, i) => ({ fish, slot: i, spot: L.view[i % L.view.length] }));
+}
+/** 들여다볼 수 있는 건물 종류(카페·일반병원·종합병원 · 2단계 시장·은행 · 3단계 베이커리·도서관·목욕탕·야외공연장·박물관·수족관) */
 export const PEEKABLE = new Set(Object.keys(INTERIORS));
 export const interiorOf = defId => INTERIORS[defId] || null;
 /** 들여다볼 수 있나: 표에 있고 다 지은 건물 */
