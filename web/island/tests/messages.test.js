@@ -134,3 +134,9 @@ test("기준금리 메시지: 은행장 자동이 바꾼 것은 살림 속사정
   const a = M.MSG_KINDS.rateMove({ from: 2, to: 2.5, auto: true, why: "high" })[0], m = M.MSG_KINDS.rateMove({ from: 2, to: 3, auto: false })[0];
   assert.equal(a.eco, true); assert.ok(!m.eco); assert.equal(M.visibleMsgs([a, m]).length, 1); assert.equal(M.visibleMsgs([a, m], true).length, 2);
 });
+
+test("은행장 방 한 시간 상한: 숨은 은행장 자동 금리 메시지가 내가 바꾼 금리 메시지를 막지 않음(둘 다 한 시간에 한 번)", () => {
+  const b = M.emptyBox(), T = 1_000_000, a = M.msgsFor("rateMove", { from: 2, to: 2.5, auto: true, why: "high" }, null)[0], m = M.msgsFor("rateMove", { from: 2.5, to: 3, auto: false }, null)[0];
+  assert.ok(M.postMsg(b, "bank", a, T)); assert.ok(M.postMsg(b, "bank", m, T + 10), "내가 바꾼 것은 보임");
+  assert.equal(M.postMsg(b, "bank", a, T + 20), null); assert.equal(M.postMsg(b, "bank", m, T + 30), null, "같은 갈래는 한 시간에 한 번");
+});

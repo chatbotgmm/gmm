@@ -51,7 +51,7 @@ export const boxToSave = b => b;
 export function postMsg(box, room, m, now) {
   const list = box.rooms[room] ??= [];
   if (isGullRoom(room) && !m.call && list.filter(x => !x.call && !x.eco === !m.eco && now - x.at < HOUR_MS).length >= GULL_HOUR_CAP) { if (!list.length) delete box.rooms[room]; return null; }
-  if (!isGullRoom(room) && !m.call && m.ev && list.some(x => !x.call && x.ev === m.ev && now - x.at < HOUR_MS)) { if (!list.length) delete box.rooms[room]; return null; }   // 은행장·우체국: 같은 소식은 실제 한 시간에 한 번(금고 얼마 안 남음이 오르내릴 때마다 쌓이지 않게)
+  if (!isGullRoom(room) && !m.call && m.ev && list.some(x => !x.call && x.ev === m.ev && !x.eco === !m.eco && now - x.at < HOUR_MS)) { if (!list.length) delete box.rooms[room]; return null; }   // 은행장·우체국: 같은 소식은 실제 한 시간에 한 번(금고 얼마 안 남음이 오르내릴 때마다 쌓이지 않게)
   const last = list[list.length - 1], at = Math.max(now, last ? last.at + 1 : 0);   // 같은 때에 둘이 와도 차례가 섞이지 않게
   const it = { at, icon: m.icon || "💬", text: m.text, ...(m.who ? { who: m.who } : {}), ...(m.ev ? { ev: m.ev } : {}), ...(m.eco ? { eco: true } : {}), ...(m.call ? { call: m.call } : {}), ...(m.lines ? { lines: m.lines } : {}), ...(m.act ? { act: m.act } : {}) };
   list.push(it); if (list.length > ROOM_CAP) list.splice(0, list.length - ROOM_CAP);
