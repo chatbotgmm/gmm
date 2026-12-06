@@ -1242,6 +1242,7 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
   if (cold) u.eff *= CLIM.COLD_EFF;
   if (u.sick) u.eff *= HL.sickDef(u).eff;                                 // 감기: 능률 ×0.7
   if (u.state === US.Held) { u.batch = u.carry = null; return; }        // 들려 있는 동안은 입력이 위치를 정함(몰아 하던 일도 그만: 놓은 자리에서 새로 고름)
+  if (u.talkHold) return;                                                 // 💬 이야기 중(개편 R11, 화면이 붙잡음 · 저장 안 함): 제자리에서 플레이어를 봄. 욕구는 위에서 그대로 닳고, 끝나면 하던 일을 이어 감
   if (u.fuss?.pin) return;                                                // 깜짝 소동·어질어질(units/fuss.js)이 붙잡아 둔 동안도 그 모듈이 위치를 정함(욕구는 위에서 그대로 닳음)
   if (u.sailing) { sail(u, dt, world); return; }                          // 배 타는 중: 배가 닿을 때까지 다른 일은 안 함(닿으면 원래 하던 일의 길을 이어 감)
   if (!u.swimming && !u.insideBuildingId && world.grid.isWater(...cellOf(u)) && !world.grid.isWalkable(...cellOf(u))) {   // 헤엄 중이 아닌데 물에 있으면(헤엄을 그만둠 등) 가까운 땅으로(부두 위는 그대로)

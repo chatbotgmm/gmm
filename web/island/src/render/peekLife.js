@@ -134,6 +134,7 @@ export class PeekLife {
   step(dt, calm = false) {
     const sp = PL.SPEED * (calm ? 0.75 : 1);
     for (const [id, G] of this.g) {
+      if (G.talk) { if (G.talkYaw != null) G.yaw = G.talkYaw; G.anim = G.pose === "chair" || G.pose === "sofa" || G.pose === "tub" ? "Sit" : "Idle"; continue; }   // 💬 이야기 중(개편 R11): 제자리에서 카메라를 봄
       if (G.sayT > 0) G.sayT -= dt; if (G.onceT > 0) G.onceT -= dt; if (G.flash && (G.flash.t -= dt) <= 0) G.flash = null;
       if (G.exitAfter && !G.leaving && (((G.exitT -= dt) <= 0) || (!G.path && !G.acts.length))) { G.exitAfter = false; G.leaving = true; G.leaveT = PL.LEAVE_MAX; G.acts = []; G.pose = "stand"; G.flash = null; G.icon = "👋"; G.label = "나가는 중"; this.goTo(G, entrySpot(this.L)); }
       if (G.leaving) { G.leaveT -= dt; if (!G.path || G.leaveT <= 0) { this.g.delete(id); continue; } }

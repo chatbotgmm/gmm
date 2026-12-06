@@ -19,13 +19,14 @@ import { formOf } from "../world/evolve.js";
 import { roomLight, ROOM_DARK_WHY } from "./roomLight.js";
 import { objTurnSvg } from "../ui/rotIcons.js";
 import { RoomLife, bubbleFits } from "./roomLife.js";
+import { TalkFocus, modelH } from "./talkFocus.js";
 
 // 마을 가방 가구가 어디서 왔는지(가구 버튼 설명용): 도장 가게 · 계절 축제 · 수족관 기념 선물 · 낚시
 const roomFurniSource = itemId => { const it = ITEMS.find(i => i.id === itemId); if (!it) return "마을 가방의 가구";
   if (it.stamp) return "도장 가게에서 바꾼 가구"; if (it.fest) return "계절 축제 기념 가구"; if (it.medal) return `물고기 금메달 ${it.medal}종 기념 가구`;
   return DONATE_GIFTS.some(g => g.item === it.id) ? "낚시로 건졌거나 수족관 기념으로 받은 가구" : "낚시로 건진 가구"; };
 
-const ROOM_WALL_H = 2.4, ROOM_TAP_PX = 8;
+const ROOM_WALL_H = 2.4, ROOM_TAP_PX = 8, ROOM_GULL_PICK = 60;   // 갈매미 누르기: 몸 가운데에서 화면 60px 안
 /** 이불: 침대(1×2칸, 베개 = −z) 위 누운 갈매미를 어깨 아래부터 덮는 천(머리는 베개 위로 나옴). 몸 위는 볼록(몸 크기에 맞춤), 양옆은 침대 밖으로 늘어짐, 발치는 납작. 원점 = 침대 가운데, 높이는 BLANKET_BASE 기준 */
 export const BLANKET_BASE = 0.48;
 /** fit(갈매미마다 잰 누운 몸 크기, 침대 기준 좌표): z0 = 어깨(이불 시작), zFeet = 발끝, peak = 몸 높이(BLANKET_BASE 위), halfW = 몸 반폭 */
@@ -152,7 +153,8 @@ export class RoomView {
   refit() { if (!this.isOpen) return; const f = roomFreeRect(innerWidth, innerHeight, this.panelRects()), o = this.freeRect;
     if (!o || Math.abs(f.left - o.left) + Math.abs(f.top - o.top) + Math.abs(f.right - o.right) + Math.abs(f.bottom - o.bottom) > 12) this.fit(); }
   close() {
-    if (!this.isOpen) return; this.camera.clearViewOffset(); this.camera.updateProjectionMatrix(); this.isOpen = false; this.onSound?.("doorOut"); this.touch.hidden = true; this.ui.hidden = true; this.bubbleBox.hidden = true; document.body.classList.remove("inroom");
+    if (!this.isOpen) return; if (this.talk) { this.talk.mode = null; this.talk.save = null; this.talk.shift = 0; } this.talkId = null; this.controls.enabled = true;   // 이야기 중에 나가면 이야기 카메라도 끝
+    this.camera.clearViewOffset(); this.camera.updateProjectionMatrix(); this.isOpen = false; this.onSound?.("doorOut"); this.touch.hidden = true; this.ui.hidden = true; this.bubbleBox.hidden = true; document.body.classList.remove("inroom");
     this.root.clear(); this.waitEl.hidden = true; this.life.clear(); this.onExit?.();
   }
   status(t) { this.ui.querySelector(".rmsg").textContent = t; }
@@ -260,11 +262,35 @@ export class RoomView {
     this.rayAt(e);
     const door = this.ray.intersectObjects(this.doorHits || [], false).find(h => h.object.visible);
     if (door && this.sel == null) return this.go(door.object.userData.go);
+    const gid = this.sel == null ? this.gullAt(e) : null; if (gid != null && this.onTalk) { this.onTalk(gid); return; }   // 💬 갈매미를 누르면 그 갈매미와 이야기(개편 R11). 문·계단이 먼저, 가구를 고른 동안은 가구 조작
+
     const hit = this.ray.intersectObjects(this.items, true)[0];
     let o = hit?.object; while (o && o.userData.index === undefined) o = o.parent;
     this.sel = o ? o.userData.index : null; this.drawSel(); this.refreshUI();
     if (this.sel != null) this.status(roomSelLine(FURNITURE[this.L.furniture[this.sel].id].name, false));
   }
+  // ---- 💬 이야기(개편 R11): 누르면 이야기, 그동안 카메라가 그 갈매미 앞으로(talkFocus.js), 끝나면 보던 시점으로
+  /** 누른 곳에서 가장 가까운 이 층 갈매미 id(화면 거리, 몸 가운데·누우면 머리). 없으면 null */
+  gullAt(e) {
+    const p = this.tmpV, units = this.world.units; let best = null, bd = Infinity;
+    for (const v of this.gulls.values()) {
+      if (!v.root?.parent) continue; const u = units.find(o => o.unitId === v.id); if (!u || u.insideBuildingId !== this.b.id) continue;
+      if (v.asleep && v.head) p.copy(v.head); else { v.root.getWorldPosition(p); p.y += (u.height || 0.9) * 0.5; }
+      p.project(this.camera); if (p.z > 1) continue;
+      const d = Math.hypot((p.x * 0.5 + 0.5) * innerWidth - e.clientX, (-p.y * 0.5 + 0.5) * innerHeight - e.clientY); if (d < bd) { bd = d; best = v.id; }
+    }
+    return bd <= ROOM_GULL_PICK ? best : null;
+  }
+  /** 이야기 시작: 갈매미는 제자리(앉았거나 누웠으면 그대로, 서 있으면 카메라 쪽으로 돎) */
+  talkStart(id) {
+    const v = this.gulls.get(id), G = this.life.get(id), u = this.world.units.find(o => o.unitId === id); if (!v?.root?.parent || !u) return false;
+    this.talk ||= new TalkFocus(this.camera, this.controls.target); this.talk.onDone = () => { this.controls.enabled = true; if (this.isOpen) this.fit(); };
+    const p = new THREE.Vector3(); v.root.getWorldPosition(p); const still = !G || G.mode === "bed" || G.anim === "Sit" || !!G.seat;
+    const dir = still && G && G.mode !== "bed" ? new THREE.Vector3(Math.sin(G.yaw), 0, Math.cos(G.yaw)) : this.camera.position.clone().sub(p).setY(0);
+    if (G) { G.talk = true; G.talkYaw = still ? null : Math.atan2(dir.x, dir.z); }
+    this.talkId = id; this.controls.enabled = false; this.talk.start(p, G?.mode === "bed" ? 0.6 : modelH(v.root, u.height || 0.9), dir); return true;
+  }
+  talkEnd() { const G = this.talkId != null && this.life.get(this.talkId); if (G) { G.talk = false; G.talkYaw = null; } this.talkId = null; this.talk?.end(); }
   hover(e) { const c = this.cellAt(e); if (!c) return; Object.assign(this.ghost, this.anchor(c, this.ghost.id, this.ghost.rot)); this.drawGhost(); this.syncGo(); }
   /** ✅ 놓기 단추 색만 지금 자리에 맞춤(마우스로 움직일 때 판 전체를 다시 그리지 않게) */
   syncGo() { const b = this.ui.querySelector(".racts .commit"); if (b && b.classList.contains("go") !== !!this.ghostOk) b.classList.toggle("go", !!this.ghostOk); }
@@ -457,15 +483,16 @@ export class RoomView {
   get calm() { try { return (this.calmQ ??= matchMedia("(prefers-reduced-motion: reduce)")).matches; } catch { return false; } }
   bubbleFor(id) { let e = this.bubbles.get(id); if (!e) { e = document.createElement("div"); e.className = "emote"; e.hidden = true; this.bubbleBox.appendChild(e); this.bubbles.set(id, e); } return e; }
   update(dt) {
-    if (!this.isOpen) return; this.controls.update(); this.cutWalls();
+    if (!this.isOpen) return; const talking = !!this.talk?.active; if (!talking) this.controls.update(); this.cutWalls();
     this.breath = (this.breath || 0) + dt;
     const life = this.life; life.calm = this.calm; life.step(dt); if (life.dirty) { life.dirty = false; this.gullT = 0; }   // 침대에 닿은 갈매미는 바로 눕힘
     this.placeGulls();
+    if (talking) { const tv = this.talkId != null && this.gulls.get(this.talkId); if (tv?.root?.parent) this.talk.follow(tv.root.getWorldPosition(this.tmpV)); this.talk.step(dt, this.calm); }   // 💬 이야기 카메라(방 맞추기는 끝난 뒤에)
     for (const v of this.gulls.values()) { if (v.root?.parent) v.mixer?.update(dt); if (v.blanket?.parent) v.blanket.scale.y = 1 + 0.04 * Math.sin(this.breath * 1.6);   // 이불이 숨 쉬듯 오르내림
       for (const w of v.wings || []) w.scale.setScalar(v.asleep ? v.lying?.wingScale ?? 0.55 : 1); }          // 자는 동안 날개를 몸 쪽으로 접어 이불 밖으로 안 나오게(기본 갈매미: 날개 끝 x 0.43 → 0.34 m)
     this.drawBubbles(); this.relight(dt);
     if ((this.gullT = (this.gullT ?? 0) - dt) <= 0) { this.gullT = this.waiting ? 0.25 : 1; this.syncGulls(); }   // 모델을 기다리는 동안은 자주 확인(오면 0.25초 안에 그림)
-    if (Math.abs(innerWidth / innerHeight - (this.lastAspect || 0)) > 0.01) this.fit(); else if ((this.refitT = (this.refitT ?? 0) - dt) <= 0) { this.refitT = 0.5; this.refit(); }   // 화면을 돌리면 다시 맞춤
+    if (talking || this.talk?.active) { /* 이야기 중엔 방 맞추기를 쉼 */ } else if (Math.abs(innerWidth / innerHeight - (this.lastAspect || 0)) > 0.01) this.fit(); else if ((this.refitT = (this.refitT ?? 0) - dt) <= 0) { this.refitT = 0.5; this.refit(); }   // 화면을 돌리면 다시 맞춤
     if (this.whoT === undefined || (this.whoT -= dt) <= 0 || this.whoSeq !== life.labelSeq) { this.whoT = 1; this.whoSeq = life.labelSeq; const t = this.whoLine(), el = this.ui.querySelector(".rwho"); if (el.textContent !== t) el.textContent = t; }   // 보이는 하기가 바뀌면 바로(걷기 시작하면 이름만)
   }
 }
