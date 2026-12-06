@@ -45,6 +45,10 @@
   #cfInfo .cf-sub { margin-top: calc(2*var(--u)); font-size: var(--fs-cap); color: var(--c-ink-2); } #cfInfo .cf-mat.short { color: var(--c-danger-ink); font-weight: 700; }   /* 재료 「🪵4/56 있음」: 창고가 모자라면 빨간 글 */
   #cfInfo .cf-bad { margin-top: var(--s-1); padding: var(--s-1) var(--s-2); border-radius: var(--r-sm); background: var(--c-danger-soft); color: var(--c-danger-ink); font-size: var(--fs-sm); font-weight: 600; }
   #cfInfo .cf-hint { font-weight: 400; font-size: var(--fs-cap); }
+  /* 값 없는 건설(B+C): 「👷 품삯 ...... 🪙25」「🏦 금고 ...... 🪙120」 줄 + 금고가 모자라면 주황 경고 한 줄(놓기는 됨, buildView.js planHtml) */
+  #cfInfo .cf-rows { margin-top: calc(2*var(--u)); display: grid; gap: calc(2*var(--u)); font-size: max(13px, var(--fs-sm)); }
+  #cfInfo .cf-row { display: flex; align-items: baseline; gap: var(--s-1); white-space: nowrap; } #cfInfo .cf-row i { flex: 1 1 auto; min-width: calc(12*var(--u)); border-bottom: calc(2*var(--u)) dotted var(--c-ink-2); opacity: .5; } #cfInfo .cf-row b { font-weight: 700; }
+  #cfInfo .cf-warn { margin-top: var(--s-1); padding: var(--s-1) var(--s-2); border-radius: var(--r-sm); background: var(--c-low-bg); color: var(--c-low-ink); font-size: max(13px, var(--fs-sm)); font-weight: 600; }
   #cfInfo { cursor: pointer; border-radius: var(--r-sm); } #cfInfo:not(:empty) { min-height: var(--hit-sm); }   /* 누르면 펼치는 칸: 한 줄로 접혀도 누르는 칸은 44px(터치) */
   /* 휴대폰: 핵심 줄은 굵게 남기고, 재료·짓는 이·돈 안내는 한 줄로 줄여 둠(누르면 펼침) → 확인 막대가 섬을 덜 가림 */
   :where(html[data-form="portrait"], html[data-form="landscape"]) #cfInfo .cf-main { font-size: calc(15*var(--u)); }
@@ -610,7 +614,7 @@
   .bcard .bnm { flex: none; font-size: var(--fs-sm); font-weight: 700; line-height: calc(16*var(--u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bcard .bmeta { flex: none; font-size: var(--fs-cap); line-height: calc(15*var(--u)); color: var(--c-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .bcard.locked { opacity: 1; background: var(--c-surface-2); } .bcard.locked .bimg img { filter: grayscale(.85); opacity: .6; } .bcard.locked .bmeta { color: var(--c-danger-ink); font-weight: 600; }
-  .bcard .bmeta .fee { color: var(--c-ink); } .bcard.short .bmeta .fee-short { color: var(--c-danger-ink); }   /* 설계비가 금고보다 비싸면 빨간 숫자 */
+  .bcard .bmeta .wage { color: var(--c-ink); } .bcard.short .bmeta .wage-short { color: var(--c-low-ink); }   /* 금고가 품삯을 다 못 대면 주황 숫자(놓기는 됨) */
   .bcard.on { box-shadow: inset 0 0 0 calc(3*var(--u)) var(--c-accent-strong), var(--e-1); }
   /* 🌳 자연·지형 트레이: 묶음(심기·놓기 · 치우기 · 땅 · 옮기기)마다 작은 카드 = 아이콘 + 이름 + 값·한도. 태블릿·PC·세로 폰은 한 줄(옆으로 밀기), 가로 폰은 왼쪽 세로 열 */
   #sub[data-kind="nature"] { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; align-items: stretch; }

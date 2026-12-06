@@ -12,18 +12,19 @@ const UP_ICON = { hospital: "🏥" };
 /** 이 건물에 업그레이드 단추를 보일까(업그레이드 길이 있는 건물만) */
 export const canShowUpgrade = b => !!b && !!BUILDINGS[b.defId]?.upgradeTo;
 
-/** 단추 상태: { show, disabled, text, why, fee, to }. r = world.upgradeCheck(b) */
+/** 단추 상태: { show, disabled, text, why, wage, to }. r = world.upgradeCheck(b). 업그레이드도 값 없이: 공사가 짓는 갈매미에게 줄 품삯만 보임 */
 export function upgradeButtonInfo(w, b, r = w.upgradeCheck(b)) {
-  if (!canShowUpgrade(b)) return { show: false, disabled: true, text: "", why: "", fee: 0, to: null };
-  const to = r.to || BUILDINGS[BUILDINGS[b.defId].upgradeTo], fee = r.fee || 0;
-  const text = `${UP_ICON[to.id] || "⬆"} ${to.name}으로 업그레이드${w.economy ? ` · 설계비 🪙${fmtNum(fee)}` : ""}`;
-  return { show: true, disabled: !r.ok, text, why: r.ok ? "" : r.reason, fee, to };
+  if (!canShowUpgrade(b)) return { show: false, disabled: true, text: "", why: "", wage: 0, to: null };
+  const to = r.to || BUILDINGS[BUILDINGS[b.defId].upgradeTo], wage = w.economy ? w.siteWageFor(to.id) : 0;
+  const text = `${UP_ICON[to.id] || "⬆"} ${to.name}으로 업그레이드${w.economy ? ` 👷 품삯 🪙${fmtNum(wage)}` : ""}`;
+  return { show: true, disabled: !r.ok, text, why: r.ok ? "" : r.reason, wage, to };
 }
 
 /** 확인창 글: { title, body, ok } */
 export function upgradeAsk(w, b, r = w.upgradeCheck(b)) {
   const from = BUILDINGS[b.defId], to = r.to, fp = to.footprint;
-  const body = [w.economy ? `설계비 🪙${fmtNum(r.fee)}을 금고에서 내요. 금고는 🪙${fmtNum(Math.floor(w.bank.vault - r.fee))}이 남아요.` : "",
+  const wage = w.economy ? w.siteWageFor(to.id) : 0;
+  const body = [w.economy ? `값은 없어요. 짓는 갈매미에게 품삯 🪙${fmtNum(wage)}을 금고에서 조금씩 줘요.${w.wageShort(wage) ? " 금고가 모자라 품삯이 밀릴 수 있어요." : ""}` : "",
     `${fp.w}×${fp.d}칸으로 넓혀 다시 지어요. 재료 ${materialsOf(w, to.id).map(([ic, n]) => `${ic}${n}`).join(" ")}은 목수가 모아 와요.`,
     `공사하는 동안 ${from.name}은 문을 닫고 누워 있던 환자는 나와요. 당번 의사는 그대로예요.`,
     to.beds ? `다 지으면 침대 ${BUILDINGS[b.defId].beds || 0} → ${to.beds}개.` : ""].filter(Boolean).join(" ");

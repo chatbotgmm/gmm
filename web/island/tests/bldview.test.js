@@ -29,7 +29,7 @@ test("공사장: 맡은 이 없으면 ⏳ 기다림, 단계마다(가지러·모
   c = V.siteCardOf(b, w); clean(c.parts.join("")); assert.match(c.parts[1], /data-act="follow"/); assert.match(c.parts[1], /이번에 쓸 재료 <b>3\/10<\/b>/);
   b.supply.step = "fetch"; assert.equal(V.siteStepOf(b, w).text, "🏦 재료 가지러 가는 중");
   b.supply.step = "build"; assert.equal(V.siteStepOf(b, w).text, "🔨 짓는 중 · 망치질 2번 남음");
-  b.fee = 10; assert.match(V.siteCardOf(b, w).parts[2], /🪙10/);
+  b.bonus = 10; b.bonusPaid = 4; assert.match(V.siteCardOf(b, w).parts[2], /👷 더 줄 품삯<\/td><td>🪙6/);
   u.noWay = { [b.id]: w.time + 30 }; assert.match(V.siteCardOf(b, w).parts[1], /길이 없어/);
 });
 

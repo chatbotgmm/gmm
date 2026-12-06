@@ -8,7 +8,7 @@ import { BUILDINGS } from "../src/data/catalog.js";
 import { World } from "../src/world/World.js";
 import { seededRandom } from "../src/util.js";
 import * as FA from "../src/world/fame.js";
-import { FEE, DECO_FREE_MAX } from "../src/world/bank.js";
+import { FEE } from "../src/world/bank.js";
 import { DECO_GROUPS, decoGroupOf, galleryOrder } from "../src/ui/hudParts.js";
 import { decoNear } from "../src/world/guests.js";
 
@@ -42,7 +42,7 @@ test("Kenney 장식 20가지: 모두 장식(deco) · 1~2칸 · 값싼 재료(나
     assert.ok(d.height > 0.2 && d.height < 3, d.id); assert.ok(d.placeholder && d.interior, d.id);
     assert.ok((d.rank || 0) >= 0 && (d.rank || 0) <= 3, d.id);
     assert.ok(FEE[d.id] >= 2 && FEE[d.id] <= 8, `${d.id} 설계비 표`);
-    if (d.footprint.w * d.footprint.d === 1 && !d.rank) assert.ok(FEE[d.id] <= DECO_FREE_MAX, `${d.id}: 금고가 말라도 놓는 값싼 장식`);
+    if (d.footprint.w * d.footprint.d === 1 && !d.rank) assert.ok(FEE[d.id] <= 3, `${d.id}: 값싼 장식(웃돈 품삯이 적음)`);
     assert.ok(fs.existsSync(path.join(ROOT, "assets/thumbs", d.id + ".webp")), `${d.id} 사진`);
     assert.ok(!d.asset.includes("{T}"), `${d.id}: 단계(LOD) 파일 없음 — 한 파일`);
   }

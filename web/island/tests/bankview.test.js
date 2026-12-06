@@ -36,13 +36,13 @@ test("은행 앱: 오늘 들어온 돈 − 나간 돈 = 오늘 금고 변화, �
   w.units.find(u => u.name === "황금").state = "Idle";
   const s = spotFor(w, "house"), h = w.placeBuilding("house", s[0], s[1], 0, null, 1e9).building;
   mini.coins = 12; assert.ok(w.buyHouse(mini, h));                                  // 계약금 12 + 대출 18
-  const s2 = spotFor(w, "house"); assert.ok(w.placeBuilding("house", s2[0], s2[1], 0).ok);   // 설계비 10
+  const s2 = spotFor(w, "house"); assert.ok(w.placeBuilding("house", s2[0], s2[1], 0).ok);   // 값 없는 건설: 장부에 안 적힘
   w.deposit(5, "tax"); w.payWage(w.units[0]);                                        // 세금 5 · 품삯
   const f = dayFlow(todayOf(w));
   assert.equal(f.inSum - f.outSum, w.bank.vault - v0, "오늘 +/− = 금고 변화");
   assert.equal(f.lent, 18);
   const html = bankHtml(w);
-  assert.match(html, /🏠 집 계약금<\/td><td>12</); assert.match(html, /📐 설계비<\/td><td>10</); assert.match(html, /🧾 세금<\/td><td>5</);
+  assert.match(html, /🏠 집 계약금<\/td><td>12</); assert.doesNotMatch(html, /📐 설계비/, "설계비 줄은 예전 장부에만"); assert.match(html, /🧾 세금<\/td><td>5</);
   assert.match(html, /<tr class="zero"><td>🧣 옷<\/td><td>0</, "0인 줄은 흐리게");
   assert.match(html, /빌려준 집값 🪙18/);
   // 대출 줄 = loanInfo

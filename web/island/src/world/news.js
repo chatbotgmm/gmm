@@ -107,7 +107,7 @@ const NEWS_MAKERS = {
   faintCarried: ({ u, b, fee }) => ({ icon: "🚑", text: `${josa(u.name, "이", "가")} ${BUILDINGS[b?.defId]?.name || "병원"}에 실려 가 누웠어요. 진료비 🪙${fee}`, weight: 1 }),
   doctor: ({ b, u, was }) => { const n = BUILDINGS[b?.defId]?.name || "병원"; return { icon: "🩺", text: u ? `${josa(u.name, "이", "가")} ${n} 당번 의사가 됐어요` : `${was} 선생님의 ${n} 당번이 끝났어요`, weight: u ? 2 : 0 }; },
   // 건물 업그레이드(World.startUpgrade): 시작 · 완료
-  upgradeStart: ({ b, from, fee }) => { const d = BUILDINGS[b.defId], f = BUILDINGS[from]; return d && f ? { icon: "🏗️", text: `${josa(f.name, "을", "를")} ${josa(d.name, "으로", "로")} 넓히는 공사를 시작했어요${fee ? `. 설계비 🪙${fee}` : ""}`, weight: 3 } : null; },
+  upgradeStart: ({ b, from }) => { const d = BUILDINGS[b.defId], f = BUILDINGS[from]; return d && f ? { icon: "🏗️", text: `${josa(f.name, "을", "를")} ${josa(d.name, "으로", "로")} 넓히는 공사를 시작했어요`, weight: 3 } : null; },
   upgraded: ({ b, from }) => { const d = BUILDINGS[b.defId], f = BUILDINGS[from]; return d && f ? { icon: "🏥", text: `${josa(f.name, "이", "가")} ${josa(d.name, "이", "가")} 됐어요!${d.beds ? ` 침대 ${d.beds}개` : ""}`, weight: 6 } : null; },
   // 길 부탁(roadAsk.js): 집이 시장·은행과 포장도로로 안 이어진 갈매미가 말풍선으로 부탁(알림 줄은 마을 하루 한 번 — ALERTS가 거름. 바라는 갈매미가 여럿이면 "갈매미 N마리가…" 한 줄)
   roadAsk: ({ u, label }, w) => { const n = w?.units ? w.units.filter(o => roadWant(w, o)).length : 1;   // 여러 마리가 같은 길을 바라면 한 줄로(알림 줄은 마을 하루에 한 번)

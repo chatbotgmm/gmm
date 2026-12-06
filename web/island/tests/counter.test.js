@@ -22,7 +22,7 @@ function town(seed = 3) {
   for (const u of w.units) { u.full = 90; u.needs.energy = 90; u.coins = 30; u.saveDue = 0; }
   return w;
 }
-const M = w => w.bank.vault + w.units.reduce((a, u) => a + (u.coins || 0) + (u.saved || 0), 0) + w.feesHeld();
+const M = w => w.bank.vault + w.units.reduce((a, u) => a + (u.coins || 0) + (u.saved || 0), 0);
 const feed = w => { for (const u of w.units) { u.full = 90; u.needs.energy = Math.max(u.needs.energy, 80); } };
 
 test("은행원 정하기: 은행만 · 한 마리 한 역할(바리스타·당번 의사와 겸하지 않음) · 비우기 · 소식", () => {

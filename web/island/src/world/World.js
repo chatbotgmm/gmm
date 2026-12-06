@@ -1,7 +1,7 @@
 // 섬 전체 상태: 격자, 해안 모듈, 자원(나무·광석·씨앗·낚시 자리), 건물, 유닛.
 // 그림과 입력은 모르고, 바뀐 일을 이벤트(on/emit)로 알린다. 뷰가 이벤트와 매 프레임 상태를 읽어 그린다.
 import * as MSG from "./messages.js";
-import { BUILDINGS, MODULES, UNITS, RARITY, JOBS, FISH, ITEMS, PRICES, FURNITURE, CLOTHES } from "../data/catalog.js";
+import { BUILDINGS, MODULES, UNITS, RARITY, JOBS, FISH, ITEMS, PRICES, FURNITURE, CLOTHES, BUILD_SPEED } from "../data/catalog.js";
 import { WATER_Y, SEA_LEVEL, MAX_STEP } from "../config.js";
 import * as J from "./jobs.js";
 import * as GR from "./granary.js";
@@ -46,7 +46,7 @@ import { rollDaily, dailyNote, dailyAllDone, dailyFromSave, stampBoughtFromSave,
 import { BOND_MAX, BOND_STAGES, bondStage, bondReached, GIFT_CAT_NAME, giftDef, giftReaction, learnTaste, tasteFromSave, fadeBond, careBond, missesYou, FADE_CHECK_MS, MISS_SAY_MS, MISS_SAYS, PET_BOND, PET_FUN, PET_COOL_MS, petBondsLeft, petCoolLeft, thanksFor, keepFromSave } from "./bond.js";
 import { STASH_CUT, stashDef, stashPrice, stashFurniture, stashSellable, stashFromSave, stashAdd } from "./belongings.js";
 import * as BK from "./bank.js";
-import { undoBlock, feeUndoLedger } from "./buildUndo.js";
+import { undoBlock } from "./buildUndo.js";
 import * as RL from "./relocate.js";
 import * as MON from "./monetary.js";
 import * as P from "./population.js";
@@ -605,22 +605,26 @@ export class World {
     const bk = this.bank, n = Math.max(0, Math.min(Math.floor(coins || 0), Math.floor(bk.vault - (keep ? this.vaultKeep() : 0)))); if (!(n > 0)) return 0;
     bk.vault -= n; if (key === "buy") bk.bought += n; else bk.granted += n; this.led(key, n); u.coins = (u.coins || 0) + n; this.checkLow(); return n;
   }
-  /** 설계비 내기(b.fee): 금고에서. 중앙은행이 켜진 섬은 지을 갈매미(feeTaker)에게 가서 마을로 돎(MON-5: 없어지면 찍지 않는 섬의 돈이 줄기만 함). 꺼진 예전 규칙은 그냥 나감 */
-  payFee(b) {
-    if (!b?.fee) return; const bk = this.bank; bk.vault -= b.fee; bk.fees += b.fee; this.led("fees", b.fee);
-    if (this.monOn()) { b.feeHeld = true; if (this.isDone(b)) this.releaseFee(b); }   // 중앙은행: 공사가 시작될 때(첫 망치질·첫 재료) 건축가에게 감 — 그 전 ↶ 되돌리기·철거는 맡아 둔 설계비를 그대로 금고로(정확, 갈매미 주머니를 건드리지 않음)
-    this.emit("fee", { b, fee: b.fee }); this.checkLow();
+  /** 공사 웃돈 품삯(값 없는 건설): 놓을 때 금고에서 아무것도 안 나감. 예전 설계비만큼(b.bonus)을 공사가 나아간 만큼 실제로 망치질한 갈매미에게 품삯에 얹어 줌.
+   *  지금까지 줄 몫 = 다 지었으면 전부, 아니면 floor(bonus × hits ÷ need) → 이번 몫 = 그 값 − 이미 준 몫(b.bonusPaid). 금고가 모자라면 기본 품삯과 함께 밀림(payWage) */
+  bonusDue(b, hits = b?.hits) {
+    if (!(b?.bonus > 0)) return 0;
+    const to = hits >= b.need ? b.bonus : Math.floor(b.bonus * hits / b.need);
+    return Math.max(0, to - (b.bonusPaid || 0));
   }
-  /** 맡아 둔 설계비(b.feeHeld)를 지을 갈매미(feeTaker)에게: 공사가 실제로 시작될 때(hammer · 재료 쓰기 unitBrain.useMaterials · ⚡ 바로 완공). 받은 갈매미 이름은 b.feeTo(철거 때 그 갈매미에게서만 되돌려 받음) */
-  releaseFee(b) {
-    if (!b?.feeHeld) return; if (!b.fee) { b.feeHeld = false; return; }
-    const t = this.feeTaker(b.defId); if (!t) return;                               // 갈매미가 하나도 없으면 계속 맡아 둠(돈이 사라지지 않게)
-    t.coins = (t.coins || 0) + b.fee; b.feeTo = t.unitId; b.feeHeld = false;
+  takeBonus(b) { const n = this.bonusDue(b); if (n) b.bonusPaid = (b.bonusPaid || 0) + n; return n; }
+  /** 예전 저장(값 없는 건설 전): 금고가 맡아 둔 설계비(feeHeld, 아직 아무 갈매미에게도 안 감)는 돈의 합에 들어 있던 돈 → 사라지거나 두 번 나가지 않게.
+   *  · 짓는 중: 금고로 되돌리고 같은 값을 웃돈 품삯(b.bonus)으로 → 결국 짓는 갈매미에게 한 번만 감
+   *  · 다 지음(예전 ⚡ 완공 저장): 예전 규칙대로 그 건물을 짓는 직업 갈매미에게(없으면 금고로)
+   *  이미 건축가에게 간 설계비(feeTo)는 그대로 두고 웃돈도 없음(두 번 주지 않음) · 철거 환불도 없음 */
+  heldFeesFromSave(list) {
+    for (const [b, fee] of list) {
+      if (!(fee > 0)) continue;
+      if (!this.isDone(b)) { this.bank.vault += fee; this.bank.fees = Math.max(0, this.bank.fees - fee); b.bonus = (b.bonus || 0) + fee; continue; }
+      const job = BUILDINGS[b.defId]?.builtBy || "builder", t = this.units.find(u => u.job === job) || this.units.find(u => u.job === "builder" || u.job === "carpenter") || this.units[0];
+      if (t) t.coins = (t.coins || 0) + fee; else this.bank.vault += fee;
+    }
   }
-  /** 금고가 맡아 둔(아직 건축가에게 안 간) 설계비 합: 돈의 합 M = 금고 + 주머니 + 예금 + 밀린 품삯 + 주문 공사 맡긴 돈 + 이것 */
-  feesHeld() { let n = 0; for (const b of this.buildings.values()) if (b.feeHeld) n += b.fee || 0; return n; }
-  /** 설계비를 받는 갈매미: 그 건물을 짓는 직업(builtBy) → 건축가·목수 → 첫 갈매미 */
-  feeTaker(defId) { const job = BUILDINGS[defId]?.builtBy || "builder"; return this.units.find(u => u.job === job) || this.units.find(u => u.job === "builder" || u.job === "carpenter") || this.units[0] || null; }
   merchantU() { return this.units.find(u => u.job === "merchant") || null; }
   /** 시장: 원자재(나무·돌·철)를 상인에게 팖. 상인 돈이 허락하는 만큼. */
   sellToMarket(u) {
@@ -679,11 +683,11 @@ export class World {
     this.emit("bank", { u, items, coins }); return { items, coins };
   }
   /** 공사 한 바퀴 품삯: 금고에서(새로 찍지 않음). 금고가 모자라거나 이미 밀린 게 있으면 밀림(일은 계속) → 금고에 돈이 들어오면 나눠 갚음.
-   *  b가 갈매미 주문 공사(b.order)면 금고가 아니라 주문한 갈매미 돈에서(payOrder), 다 지었으면 남은 돈을 돌려줌 */
-  payWage(u, b = null) {
+   *  b가 갈매미 주문 공사(b.order)면 금고가 아니라 주문한 갈매미 돈에서(payOrder), 다 지었으면 남은 돈을 돌려줌. site: 공사 한 바퀴(웃돈 몫을 얹음, unitBrain) */
+  payWage(u, b = null, site = false) {
     if (!this.economy || !u) return;
-    const WG = this.wage();                                                        // 품삯 = round(2 × 물가)
-    if (b?.order || b?.orderBy != null) { const n = this.payOrder(b, WG); u.coins = (u.coins || 0) + n; if (b.order && this.isDone(b)) this.settleOrder(b); return; }   // 이미 정산된 주문 공사(orderBy)의 마지막 품삯도 금고가 아니라 주문한 갈매미 지갑에서
+    if (b?.order || b?.orderBy != null) { const n = this.payOrder(b, this.wage()); u.coins = (u.coins || 0) + n; if (b.order && this.isDone(b)) this.settleOrder(b); return; }   // 이미 정산된 주문 공사(orderBy)의 마지막 품삯도 금고가 아니라 주문한 갈매미 지갑에서(주문 공사엔 웃돈 없음)
+    const WG = this.wage() + (site ? this.takeBonus(b) : 0);                      // 품삯 = round(2 × 물가) + 공사 웃돈 몫(공사 바퀴만)
     this.settleOwed();
     if (this.bank.vault >= WG && !(u.wageOwed > 0)) { this.bank.vault -= WG; this.bank.wages += WG; this.led("wages", WG); u.coins = (u.coins || 0) + WG; this.emit("wage", { u, b, n: WG }); this.checkLow(); return; }   // wage: 금고 칩 −n·공사장 위 🪙−n(ui/vaultFx.js · 밀린 품삯 갚기는 wagePaid)
     u.wageOwed = (u.wageOwed || 0) + WG; this.bank.owed += WG;
@@ -757,32 +761,21 @@ export class World {
   checkLow() { const bk = this.bank; if (this.economy && !bk.low && bk.vault < BK.VAULT_LOW) { bk.low = 1; this.emit("vaultLow", { vault: Math.floor(bk.vault) }); } }
   /** 화면용: "ok" | "low" | "empty" */
   vaultState() { const bk = this.bank; return bk.short || bk.vault < E.WAGE ? "empty" : bk.vault < BK.VAULT_LOW ? "low" : "ok"; }
-  /** 화면용: 이 건물을 놓을 때 금고에서 낼 설계비(경제가 없으면 0) */
-  feeFor(defId) {
-    if (!this.economy) return 0;
-    if (this.firstFree(defId)) return 0;
-    const fee = BK.scaled(BK.feeOf(defId), this.priceMult());
-    return this.rescueHouse(defId, fee) || this.rescueDeco(defId, fee) ? 0 : fee;
+  /** 값 없는 건설: 이 건물 공사의 웃돈 품삯 = 예전 설계비(기본값 × 성장 배수 × 물가, 경제가 없으면 0). 놓을 때 금고에서 안 나가고 짓는 갈매미에게 바퀴마다 나눠 감(takeBonus) */
+  bonusFor(defId) { return this.economy ? BK.scaled(BK.feeOf(defId), this.priceMult()) : 0; }
+  /** 공사 남은 기본 품삯 어림: 남은 바퀴(보통 건축가 망치 힘) × 지금 품삯 */
+  baseWagesLeft(need, hits = 0) { return Math.ceil(Math.max(0, need - hits) / (3 * BUILD_SPEED.common) - 1e-9) * this.wage(); }
+  /** 화면용: 이 건물 공사가 끝까지 줄 품삯 합(기본 + 웃돈) */
+  siteWageFor(defId) { if (!this.economy) return 0; const def = BUILDINGS[defId]; return this.baseWagesLeft(3 * (def.work ?? def.footprint.w * def.footprint.d)) + this.bonusFor(defId); }
+  /** 짓는 중인 공사장들이 앞으로 금고에서 줄 품삯 합(갈매미 주문 공사는 빼고) */
+  siteWagesLeft() {
+    let n = 0; for (const b of this.buildings.values()) if (!this.isDone(b) && !b.order && b.orderBy == null && !BUILDINGS[b.defId].fixed) n += this.baseWagesLeft(b.need, b.hits) + Math.max(0, (b.bonus || 0) - (b.bonusPaid || 0));
+    return n;
   }
-  /** 설계비 없는 첫 건물: 짓는 중 포함해 아직 하나도 없으면 0(철거하면 다시 첫 건물). 돈이 오가지 않을 뿐이라 돈의 합은 그대로
-   *  · 첫 시장: 금고로 돈이 돌아오는 첫 건물이라, 금고가 바닥나도 빠져나올 길을 남김
-   *  · 첫 풍차: 첫날 밤 불을 켜는 일이 금고 걱정과 엮이지 않게(둘째부터 설계비 15). 풍차는 처음부터 지을 수 있음(data/catalog.js) */
-  firstFree(defId) {
-    const def = BUILDINGS[defId], key = def?.market ? "market" : def?.power ? "power" : null;
-    return !!key && ![...this.buildings.values()].some(b => BUILDINGS[b.defId]?.[key]);
-  }
-  /** 막힘 풀기(금고가 말라도 할 일 하나는 남게): 값싼 장식(설계비 BK.DECO_FREE_MAX 이하 — 벤치·화단·가로등·깃발 줄…)은 금고가 그 설계비도 안 되면 설계비 없이.
-   *  재료·품삯은 그대로(품삯은 밀렸다가 돈이 들어오면 갚음) */
-  rescueDeco(defId, fee = BK.scaled(BK.feeOf(defId), this.priceMult())) {
-    return !!(this.economy && BUILDINGS[defId]?.deco && BK.feeOf(defId) <= BK.DECO_FREE_MAX && this.bank.vault < fee);
-  }
-  /** 막힘 풀기(인구 = 집 수): 금고가 작은 집 설계비도 안 되고, 집이 모자라 소환이 막혀 있고, 짓는 중인 보통 집이 없으면 작은 집 한 채는 설계비 없이 놓을 수 있음.
-   *  (금고 0 · 갈매미 수 = 집 수에서 영영 못 빠져나오는 일을 막음. 품삯은 그대로 금고에서 → 밀렸다가 돈이 들어오면 갚음) */
-  rescueHouse(defId, fee = BK.scaled(BK.feeOf(defId), this.priceMult())) {
-    if (defId !== "house" || !this.economy || this.bank.vault >= fee) return false;
-    if ([...this.buildings.values()].some(b => !this.isDone(b) && BUILDINGS[b.defId].house && !BUILDINGS[b.defId].forUnit)) return false;
-    return this.summonInfo().needHouse;
-  }
+  /** 금고가 앞으로 댈 품삯 = 밀린 품삯 + 짓는 중 공사 품삯 */
+  wagePending() { return this.bank.owed + this.siteWagesLeft(); }
+  /** 화면용 경고: 금고가 앞으로 댈 품삯 + 이번 공사 품삯(extra)이 금고보다 많음 → 품삯이 밀릴 수 있음(놓기는 막지 않음) */
+  wageShort(extra = 0, pend = this.wagePending()) { return !!this.economy && pend + extra > this.bank.vault; }
   /** 물가에 세는 다 지은 집·시설 수(bank.js growthCounts) */
   growthCount() { let n = 0; for (const b of this.buildings.values()) if (this.isDone(b) && BK.growthCounts(BUILDINGS[b.defId])) n++; return n; }
   /** 지금 물가 배수(경제가 없으면 1). 설계비·집값에 곱함 */
@@ -1926,7 +1919,7 @@ export class World {
         const mine = sites().filter(b => J.canBuild(u, BUILDINGS[b.defId])); if (!mine.length) break;
         const b = mine.find(x => x.id === u.committed) || mine[0];
         const ordered = !!b.order || b.orderBy != null;                                // 갈매미 주문 공사: 품삯·자재값은 주문한 갈매미가(payWage·orderMaterials와 같음)
-        if (WG && !ordered && (this.bank.vault < WG || u.wageOwed > 0)) { stop = true; break; }
+        if (WG && !ordered && (this.bank.vault < WG + this.bonusDue(b, Math.min(b.need, b.hits + 3 * J.hammerPower(u))) || u.wageOwed > 0)) { stop = true; break; }   // 웃돈 몫까지 낼 수 있어야(새로 밀리지 않게)
         const cost = { ...(BUILDINGS[b.defId].cost || { wood: 1, stone: 1 }) }; if ((BUILDINGS[b.defId].tier || 1) >= 3) cost.iron = (cost.iron || 0) + 1;   // unitBrain costOf와 같은 재료
         const has = k => [u.inv, u.load, this.res].reduce((a, bag) => a + Math.max(0, Math.floor(bag?.[k] || 0)), 0);
         const lack = Object.entries(cost).some(([k, n]) => has(k) < n);                 // 모자란 것은 그동안 벌목·채광으로 모아 바로 쓴 셈(바퀴 둘 몫)
@@ -1937,10 +1930,10 @@ export class World {
         }
         if (b.order) this.orderMaterials(b, u, mineUsed, wareUsed);
         const rec = out.get(b.id) || { id: b.id, name: BUILDINGS[b.defId].name, who: u.name, uid: u.unitId, from: Math.floor(100 * b.hits / b.need), to: 0, done: false }; out.set(b.id, rec);
-        b.used = true; this.releaseFee(b); b.lastBuilder = u.unitId;
+        b.used = true; b.lastBuilder = u.unitId;
         b.hits = Math.min(b.need, b.hits + 3 * J.hammerPower(u)); this.emit("buildingProgress", b);
         if (WG && ordered) u.coins = (u.coins || 0) + this.payOrder(b, WG);
-        else if (WG) { this.bank.vault -= WG; this.bank.wages += WG; this.led("wages", WG); u.coins = (u.coins || 0) + WG; wages += WG; }
+        else if (WG) { const n = WG + this.takeBonus(b); this.bank.vault -= n; this.bank.wages += n; this.led("wages", n); u.coins = (u.coins || 0) + n; wages += n; }   // 품삯 + 웃돈 몫(payWage와 같음)
         rec.to = Math.floor(100 * b.hits / b.need);
         if (this.isDone(b)) { rec.done = true; rec.who = u.name; rec.uid = u.unitId; b.supply = null; if (u.committed === b.id) uncommit(u, this); this.completed(b); this.emit("buildingDone", b); this.builtNow(b); if (b.order) this.settleOrder(b); }
       }
@@ -2586,7 +2579,7 @@ export class World {
   }
 
   // ---- 건물(지시서 4-1). 놓으면 공사장이 되고, 갈매미가 나무 1·돌 1을 들고 와서 망치질 3번씩 해서 완공한다.
-  /** 놓을 수 있나. 경제가 있으면 마지막에 설계비(금고)를 봄 → 통과하면 { ...r, fee }. opt.free: 갈매미가 스스로 주문한 공사(설계비 없음) */
+  /** 놓을 수 있나 → 통과하면 { ...r, bonus }. 값 없는 건설: 금고는 놓기를 막지 않고, 예전 설계비만큼(bonus)을 짓는 갈매미 웃돈 품삯으로 줌. opt.free: 갈매미가 스스로 주문한 공사(웃돈 없음) */
   check(defId, ax, az, rot, opt = {}) {
     const def = BUILDINGS[defId], r = checkPlacement(this.grid, def, ax, az, rot, this.units);
     if (def.retired) return { ...r, ok: false, reason: `${def.name}은 이제 따로 짓지 않고 건물 문 옆에 달려요` };   // 예전 건물(저장에 있던 것만 남음, catalog.js lantern2)
@@ -2600,22 +2593,19 @@ export class World {
     if (!this.units.some(u => u.job === job)) return { ...r, ok: false, reason: `${word} 갈매미가 있어야 지을 수 있어요. 📞 전화에서 🥚 새 갈매미를 불러요` };
     if (!this.builderFor(def)) return { ...r, ok: false, reason: `${RARITY[["", "common", "rare", "epic", "legend"][def.tier]].name} 이상 건축가가 있어야 지을 수 있어요` };
     if (opt.order && (opt.order.u?.coins || 0) < opt.order.cost) return { ...r, ok: false, reason: `주문한 갈매미 돈이 모자라요 (🪙${opt.order.cost})` };
-    const fee = opt.free ? 0 : this.feeFor(defId);
-    if (fee > this.bank.vault) return { ...r, ok: false, fee, reason: BK.feeReason(fee, this.bank.vault) };
-    return { ...r, fee };
+    return { ...r, bonus: opt.free ? 0 : this.bonusFor(defId) };
   }
-  /** 건물 놓기. hits를 넘기면(불러오기·섬 만들기·시험 받침) 검사·설계비 없이. 플레이어가 놓으면 설계비를 금고에서 내고 b.fee에 적음 */
+  /** 건물 놓기. hits를 넘기면(불러오기·섬 만들기·시험 받침) 검사·웃돈 없이. 플레이어가 놓으면 웃돈 품삯을 b.bonus에 적음(금고에서는 아직 안 나감) */
   placeBuilding(defId, ax, az, rot, id = null, hits = null, opt = {}) {
     const def = opt.small && BUILDINGS[defId]?.fountainFx ? smallDef(BUILDINGS[defId]) : BUILDINGS[defId], r = hits !== null ? checkPlacement(this.grid, def, ax, az, rot, this.units) : this.check(defId, ax, az, rot, opt);   // opt.small: 불러오기만 — 2×2로 남은 예전 분수(fountainSize.js)
-    if (!r.ok) return { ok: false, reason: r.reason, fee: r.fee };
+    if (!r.ok) return { ok: false, reason: r.reason };
     const b = createBuildingData(id || `b${this.nextId++}`, def, ax, az, rot, r.cells, r.door);
     if (def.small) b.small = true;
     b.elevation = r.elevation; b.need = 3 * (def.work ?? def.footprint.w * def.footprint.d); b.hits = hits ?? (this.instantBuild ? b.need : 0); b.busy = null;
     b.ramp = r.ramp; if (b.ramp) b.hits = Math.min(b.hits, b.need);
-    b.fee = hits === null ? r.fee || 0 : 0;
+    b.bonus = hits === null ? r.bonus || 0 : 0; b.bonusPaid = 0;
     b.order = null; if (hits === null && opt.order && this.economy) this.openOrder(b, opt.order.u, opt.order.cost);   // 갈매미 주문 공사: 품삯·자재값을 맡김
     if (hits === null && !opt.order) { b.undoable = true; b.placedDay = newsDay(this.time); b.lowWas = this.bank.low || 0; }   // 플레이어가 놓은 공사장: 아직 아무것도 안 썼으면 ↶로 무를 수 있음(undoBuild · 저장 안 함)
-    this.payFee(b);
     this.grid.occupy(b.cells, b.id, { kind: "building", walkable: (!!b.ramp && this.isDone(b)) || !!def.field || (!!def.bridge && this.isDone(b)), surface: r.elevation, ramp: b.ramp });   // 밭은 처음부터 걸어 다님   // 길찾기 장애물로 반영(grid.version 증가). 계단은 다 지으면 걸을 수 있음
     if (!def.bridge) this.grid.reserveDoor(b.door.x, b.door.z, b.id);            // 다리는 문이 없음(줄로 이어 놓음)
     if (b.ramp) this.grid.reserveDoor(b.ramp.bx, b.ramp.bz, b.id);              // 계단 위쪽 칸도 비워 둠(다른 건물·높이 바꾸기 못 함)
@@ -2626,16 +2616,14 @@ export class World {
     if (this.isDone(b)) { this.completed(b); if (hits === null) this.builtNow(b); if (b.order) this.settleOrder(b); }   // ⚡ 바로 완공도 다 지은 것(불러오기·시험 받침은 hits를 넘김 → 아님)
     return { ok: true, building: b };
   }
-  /** 짓기 되돌리기(편의성 점검 8번, 규칙은 buildUndo.js): 방금 놓고 아직 망치질·재료 쓰기 전인 공사장을 없애고 설계비를 그대로 돌려줌. { ok, reason, refund } */
+  /** 짓기 되돌리기(편의성 점검 8번, 규칙은 buildUndo.js): 방금 놓고 아직 망치질·재료 쓰기 전인 공사장을 없앰. 값 없는 건설이라 금고에서 나간 돈이 없어 돌려줄 것도 없음(refund 0) */
   undoBuild(id) {
     const b = this.buildings.get(id), why = undoBlock(b, !!b && this.isDone(b)); if (why) return { ok: false, reason: why, refund: 0 };
-    const fee = b.fee || 0, bk = this.bank;
-    if (fee) { const L = feeUndoLedger(fee, b.placedDay, newsDay(this.time)); bk.vault += fee; bk.fees -= fee; this.led(L.key, L.n); b.fee = 0; b.feeHeld = false; if (bk.vault >= BK.VAULT_REARM || (!b.lowWas && bk.vault >= BK.VAULT_LOW)) bk.low = 0; }   // 놓기 전에 안 켜져 있던 '얼마 안 남음'은 다시 끔 · 같은 날이면 그날 설계비 칸에서 뺌, 날이 바뀌었으면 오늘 환불 칸에
-    this.removeBuilding(id); if (fee) this.settleOwed();                           // b.fee를 0으로 해 둬서 removeBuilding이 또 돌려주지 않음
+    this.removeBuilding(id);
     for (const [x, z, t, was] of b.matched || []) if (this.grid.get(x, z)?.groundType === t && this.grid.setGround(x, z, was)) this.emit("ground", { x, z });   // 자동 맞춤(matchGround)으로 바뀐 칸: 그 뒤 손으로 다시 칠하지 않았으면 놓기 전 바닥으로
     b.matched = null;
-    this.emit("buildUndo", { b, refund: fee });
-    return { ok: true, reason: "", refund: fee, building: b };
+    this.emit("buildUndo", { b, refund: 0 });
+    return { ok: true, reason: "", refund: 0, building: b };
   }
   // ---- 건물 옮기기(relocate.js): 돈 안 듦, id·주인·실내·공사·전기 범위가 따라감, ↶로 제자리
   moveBlock(b) { return RL.moveBlock(this, b); }
@@ -2646,14 +2634,13 @@ export class World {
   resWithLoads() { const r = { ...this.res }; for (const u of this.units) for (const [k, n] of Object.entries(u.load || {})) r[k] = (r[k] || 0) + n; return r; }
   hammer(b, u) {
     if (this.isDone(b)) return;
-    this.releaseFee(b);                                                             // 첫 망치질 = 공사 시작 → 맡아 둔 설계비가 건축가에게
     b.hits = Math.min(b.need, b.hits + (u ? J.hammerPower(u) : 1));       // 건축가는 한 번에 배율만큼
     b.lastBuilder = u ? u.unitId : null; this.noteGrowth(u, "craft", 1); if (u) (b.crew ||= new Set()).add(u.unitId);   // 망치질은 직업 일이어도 ×0.4 하지 않음(짓는 일이 곧 손재주 · 목수로 갈 길)
     if (this.isDone(b) && b.crew) { for (const id of b.crew) this.noteGrowth(this.units.find(o => o.unitId === id), "craft", 2); b.crew = null; }   // 다 지으면 거든 갈매미 모두 +2
     this.emit("buildingProgress", b);
     if (this.isDone(b)) { this.completed(b); this.emit("buildingDone", b); this.builtNow(b); if (!u && b.order) this.settleOrder(b); if (u) emote(u, b.ramp ? "계단 완성!" : "🏠!"); this.notice(b.door.x + 0.5, b.door.z + 0.5, "building", u); }
   }
-  finishAll() { for (const b of this.buildings.values()) if (!this.isDone(b)) { this.releaseFee(b); b.hits = b.need; this.completed(b); this.emit("buildingDone", b); this.builtNow(b); if (b.order) this.settleOrder(b); } }
+  finishAll() { for (const b of this.buildings.values()) if (!this.isDone(b)) { b.hits = b.need; this.completed(b); this.emit("buildingDone", b); this.builtNow(b); if (b.order) this.settleOrder(b); } }
   /** 공사가 끝나 다 지어졌을 때(망치질·finishAll·⚡ 바로 완공. 불러오기는 아님): 수족관이면 갈매미들이 아껴 둔 물고기를 기증 */
   builtNow(b) { if (b.defId === "aquarium") this.donateStashes(); if (b.upFrom) { const from = b.upFrom; b.upFrom = null; this.emit("upgraded", { b, from }); } }
 
@@ -2682,10 +2669,10 @@ export class World {
     if (this.units.some(u => !u.insideBuildingId && Math.floor(u.x) === x && Math.floor(u.z) === z)) return "옆 칸에 갈매미가 서 있어요";
     return "";
   }
-  /** 업그레이드할 수 있나: { ok, reason, to, fee, spot }. 화면 단추(ui/upgradeView.js)와 startUpgrade가 같은 판정을 씀 */
+  /** 업그레이드할 수 있나: { ok, reason, to, bonus, spot }. 업그레이드도 같은 공사(공사장을 짓는 갈매미가 품삯을 받음)라 값 없이, 웃돈 품삯으로. 화면 단추(ui/upgradeView.js)와 startUpgrade가 같은 판정을 씀 */
   upgradeCheck(b) {
     const def = b && BUILDINGS[b.defId], to = def && BUILDINGS[def.upgradeTo];
-    const fail = (reason, extra = {}) => ({ ok: false, reason, to: to || null, fee: extra.fee ?? (to ? this.upgradeFee(to.id) : 0), spot: extra.spot || null });
+    const fail = (reason, extra = {}) => ({ ok: false, reason, to: to || null, bonus: to ? this.bonusFor(to.id) : 0, spot: extra.spot || null });
     if (!to) return fail("업그레이드할 수 없는 건물이에요");
     if (!this.isDone(b)) return fail(`${def.name}을 다 지은 뒤에 업그레이드할 수 있어요`);
     if (rankNeed(to) > this.rank) return fail(`${FA.starNeedText(rankNeed(to))} 되면 업그레이드할 수 있어요`);
@@ -2693,27 +2680,22 @@ export class World {
     if (!this.units.some(u => u.job === job) || !this.builderFor(to)) return fail(`${word} 갈매미가 있어야 지을 수 있어요. 📞 전화에서 🥚 새 갈매미를 불러요`);
     const spot = this.upgradeSpot(b, to); if (!spot) return fail(`${to.name}이 들어갈 자리를 못 찾았어요`);
     for (const [x, z] of spot.extra) { const why = this.upgradeBlock(b, x, z, b.elevation ?? 0); if (why) return fail(`${why}. ${to.name}은 ${to.footprint.w}×${to.footprint.d}칸이라 옆과 뒤로 넓혀요`, { spot }); }
-    const fee = this.upgradeFee(to.id);
-    if (fee > this.bank.vault) return fail(BK.feeReason(fee, this.bank.vault), { fee, spot });
-    return { ok: true, reason: "", to, fee, spot };
+    return { ok: true, reason: "", to, bonus: this.bonusFor(to.id), spot };
   }
-  /** 업그레이드 설계비: 새 건물의 설계비 × 물가(경제가 없으면 0) */
-  upgradeFee(toId) { return this.economy ? BK.scaled(BK.feeOf(toId), this.priceMult()) : 0; }
-  /** 업그레이드 시작: 설계비를 내고, 예전 건물 자리(같은 id)에 새 건물 공사장을 놓음. { ok, reason, building } */
+  /** 업그레이드 시작: 웃돈 품삯을 적고, 예전 건물 자리(같은 id)에 새 건물 공사장을 놓음. { ok, reason, building } */
   startUpgrade(id) {
     const old = this.buildings.get(id), r = this.upgradeCheck(old); if (!r.ok) return { ok: false, reason: r.reason };
     const from = old.defId, keep = { doctor: old.doctor || null };
     for (const u of this.units) if (u.state === UnitState.GoToBuilding && u.targetBuildingId === id) setIdle(u, this.rnd, this);   // 가던 환자·의사는 그만(공사장에 들어가지 않게)
-    this.removeBuilding(id);                                                        // 안에 있던 갈매미는 문 앞으로 · 다 지은 건물이라 설계비 환불 없음
+    this.removeBuilding(id);                                                        // 안에 있던 갈매미는 문 앞으로
     const put = this.placeBuilding(r.to.id, r.spot.ax, r.spot.az, old.rot, id, this.instantBuild ? 1e9 : 0);
     if (!put.ok) {                                                                  // 거의 없음(같은 판정을 앞에서 함): 예전 건물을 그대로 되돌림
       const back = this.placeBuilding(from, old.x, old.z, old.rot, id, 1e9); if (back.ok) Object.assign(back.building, { interior: old.interior, doctor: keep.doctor });
       return { ok: false, reason: put.reason };
     }
-    const b = put.building; b.hits = Math.min(b.hits, b.need); b.doctor = keep.doctor; b.upFrom = from; b.fee = r.fee;
-    this.payFee(b);
+    const b = put.building; b.hits = Math.min(b.hits, b.need); b.doctor = keep.doctor; b.upFrom = from; b.bonus = r.bonus; b.bonusPaid = 0;
     this.notice(b.door.x + 0.5, b.door.z + 0.5, "site");
-    this.emit("upgradeStart", { b, from, fee: b.fee });
+    this.emit("upgradeStart", { b, from, bonus: b.bonus });
     if (this.isDone(b)) this.builtNow(b);                                           // ⚡ 바로 완공
     return { ok: true, reason: "", building: b };
   }
@@ -2746,12 +2728,6 @@ export class World {
   }
   removeBuilding(id) {
     const b = this.buildings.get(id); if (!b) return false;
-    if (b.feeHeld && this.isDone(b)) this.releaseFee(b);                          // 다 지었는데 맡아 둔 설계비가 남음(예전 ⚡ 완공 저장): 건축가에게 보내고 철거(돈이 사라지지 않게)
-    if (b.fee && !this.isDone(b)) {                                                // 다 짓기 전 철거(공사 취소): 설계비를 돌려줌(쓴 자재·치른 품삯은 그대로). 중앙은행: 받은 갈매미가 가진 만큼만 되돌려 받음(돈이 새로 생기지 않게)
-      const t = !b.feeHeld && this.monOn() ? (this.units.find(u => u.unitId === b.feeTo) || (b.feeTo ? null : this.feeTaker(b.defId))) : null;   // 맡아 둔 설계비는 그대로 · 이미 건축가에게 간 건 그 갈매미가 가진 만큼만(마을을 떠났으면 0)
-      const n = b.feeHeld || !this.monOn() ? b.fee : t ? Math.min(b.fee, Math.max(0, Math.floor(t.coins || 0))) : 0; if (t) t.coins -= n;
-      this.bank.vault += n; this.bank.fees -= n; this.led("refunds", n); b.refunded = n; b.fee = 0; b.feeHeld = false; this.settleOwed();
-    }
     if (b.order) this.settleOrder(b);                                              // 갈매미 주문 공사를 철거: 남은 맡긴 돈을 주문한 갈매미에게
     for (const u of this.units) if (u.insideBuildingId === id) exitBuilding(u, this, this.rnd);   // 안에 있던 갈매미는 문 앞으로
     for (const u of this.units) { if (u.focus === b) setIdle(u, this.rnd, this); if (u.committed === id) uncommit(u, this); }   // 짓던 갈매미는 그만(은행에서 꺼내 온 짐은 창고로)
@@ -3049,7 +3025,7 @@ export class World {
    *  이름으로 적던 것(당번 의사·설계비 받은 갈매미·옆집 소원 단짝)은 id로 · 이미 다른 모습인 갈매미는 변신한 셈 · 기본은 성향을 받아 이제부터 자람 · 새 이름(KEEP_OLD_NAMES면 그대로) */
   migrateGulls(saved = null, keepNames = KEEP_OLD_NAMES) {
     const day = newsDay(this.time), idOfForm = n => this.units.find(u => EV.formOf(u) === n)?.unitId ?? null, isForm = v => typeof v === "string" && UNITS.some(d => d.name === v);
-    for (const b of this.buildings.values()) { if (isForm(b.doctor)) b.doctor = idOfForm(b.doctor); if (isForm(b.barista)) b.barista = idOfForm(b.barista); if (isForm(b.banker)) b.banker = idOfForm(b.banker); if (isForm(b.feeTo)) b.feeTo = idOfForm(b.feeTo); }
+    for (const b of this.buildings.values()) { if (isForm(b.doctor)) b.doctor = idOfForm(b.doctor); if (isForm(b.barista)) b.barista = idOfForm(b.barista); if (isForm(b.banker)) b.banker = idOfForm(b.banker); }
     for (const x of this.wishes) if (x.id === "neighbor" && isForm(x.base)) x.base = idOfForm(x.base);
     const renamed = [];
     for (const u of this.units) {
@@ -3082,7 +3058,7 @@ export class World {
       festival: this.festival, festivals: this.festivals,
       daily: this.daily, stamps: this.stamps, stampBought: this.stampBought, greetDay: this.greetDay, msgs: MSG.boxToSave(this.msgs),
       sparkles: this.sparkles.filter(s => !s.story).map(({ k, x, z, t, rare }) => rare ? { k, x, z, t, r: 1 } : { k, x, z, t }), sparkClock: this.sparkClock, sparkNext: this.sparkNext, waveClock: this.waveClock, story: ST.storyToSave(this.story),
-      buildings: [...this.buildings.values()].map(b => ({ id: b.id, defId: b.defId, x: b.x, z: b.z, rot: b.rot, hits: b.hits, interior: b.interior, owner: b.owner || null, ...(b.mates?.length ? { mates: b.mates } : {}), fee: b.fee || 0, ...(b.feeHeld ? { feeHeld: 1 } : {}), ...(b.feeTo ? { feeTo: b.feeTo } : {}), order: b.order ? { by: b.order.by, left: b.order.left } : null, ...(b.doctor ? { doctor: b.doctor } : {}), ...(b.barista ? { barista: b.barista } : {}), ...(b.banker ? { banker: b.banker } : {}), ...(b.upFrom ? { up: b.upFrom } : {}), ...(b.small ? { small: 1 } : {}), ...(GR.matSum(b.mat) > 0 ? { mat: { ...b.mat } } : {}) })), fount: FSZ.FOUNT_SAVE };   // fount: 3×3 분수를 아는 저장(없으면 예전 2×2 → 불러올 때 넓혀 봄)
+      buildings: [...this.buildings.values()].map(b => ({ id: b.id, defId: b.defId, x: b.x, z: b.z, rot: b.rot, hits: b.hits, interior: b.interior, owner: b.owner || null, ...(b.mates?.length ? { mates: b.mates } : {}), ...(b.bonus > 0 && !this.isDone(b) ? { bonus: b.bonus, bonusPaid: b.bonusPaid || 0 } : {}), order: b.order ? { by: b.order.by, left: b.order.left } : null, ...(b.doctor ? { doctor: b.doctor } : {}), ...(b.barista ? { barista: b.barista } : {}), ...(b.banker ? { banker: b.banker } : {}), ...(b.upFrom ? { up: b.upFrom } : {}), ...(b.small ? { small: 1 } : {}), ...(GR.matSum(b.mat) > 0 ? { mat: { ...b.mat } } : {}) })), fount: FSZ.FOUNT_SAVE };   // fount: 3×3 분수를 아는 저장(없으면 예전 2×2 → 불러올 때 넓혀 봄)
   }
   /** 저장의 격자: version 3 = 바뀐 칸만(ChunkGrid) · 넓은 섬 예전 저장(192칸 격자 전체) = 그 격자를 시작 섬 기준으로 옮김 · 옛 작은 섬 = Grid 그대로 */
   static gridFromSave(j) {
@@ -3097,8 +3073,8 @@ export class World {
     if (j.firstSnowYear === undefined && w.snow > 0.02) w.firstSnowYear = "?";    // 예전 저장(첫눈 기록 없음)인데 눈이 쌓여 있으면 이번 겨울 첫눈은 지난 일
     w.seed = j.seed; if (j.res) Object.assign(w.res, j.res);
     Object.assign(w.treasures, j.treasures || {}); Object.assign(w.collection, j.collection || {}); Object.assign(w.items, j.items || {});
-    const oldFount = j.fount !== FSZ.FOUNT_SAVE, grow = [];                       // 예전 저장의 분수는 2×2(fountainSize.js) — 다 불러온 뒤 넓혀 봄
-    for (const s of j.buildings) { const small = !!BUILDINGS[s.defId]?.fountainFx && (oldFount || !!s.small), r = w.placeBuilding(s.defId, s.x, s.z, s.rot, s.id, s.hits ?? 1e9, { small }); if (r.ok) { if (small && oldFount) grow.push(r.building); r.building.interior = s.interior; r.building.hits = Math.min(r.building.hits, r.building.need); r.building.owner = s.owner || null; r.building.mates = HM.matesFromSave(s.mates); r.building.fee = Math.max(0, +s.fee || 0); r.building.feeHeld = !!s.feeHeld && r.building.fee > 0; r.building.feeTo = typeof s.feeTo === "string" ? s.feeTo : null; r.building.order = s.order && s.order.by != null ? { by: s.order.by, left: Math.max(0, Math.floor(+s.order.left || 0)) } : null; r.building.doctor = BUILDINGS[s.defId]?.clinic && typeof s.doctor === "string" ? s.doctor : null; r.building.barista = s.defId === "cafe" && typeof s.barista === "string" ? s.barista : null; r.building.banker = BUILDINGS[s.defId]?.bank && typeof s.banker === "string" ? s.banker : null;
+    const oldFount = j.fount !== FSZ.FOUNT_SAVE, grow = [], held = [];            // held: 예전 저장의 맡아 둔 설계비(값 없는 건설 전) — 은행을 읽은 뒤 옮김                       // 예전 저장의 분수는 2×2(fountainSize.js) — 다 불러온 뒤 넓혀 봄
+    for (const s of j.buildings) { const small = !!BUILDINGS[s.defId]?.fountainFx && (oldFount || !!s.small), r = w.placeBuilding(s.defId, s.x, s.z, s.rot, s.id, s.hits ?? 1e9, { small }); if (r.ok) { if (small && oldFount) grow.push(r.building); r.building.interior = s.interior; r.building.hits = Math.min(r.building.hits, r.building.need); r.building.owner = s.owner || null; r.building.mates = HM.matesFromSave(s.mates); r.building.bonus = Math.max(0, Math.floor(+s.bonus || 0)); r.building.bonusPaid = Math.min(r.building.bonus, Math.max(0, Math.floor(+s.bonusPaid || 0))); if (s.feeHeld && +s.fee > 0) held.push([r.building, Math.floor(+s.fee)]); r.building.order = s.order && s.order.by != null ? { by: s.order.by, left: Math.max(0, Math.floor(+s.order.left || 0)) } : null; r.building.doctor = BUILDINGS[s.defId]?.clinic && typeof s.doctor === "string" ? s.doctor : null; r.building.barista = s.defId === "cafe" && typeof s.barista === "string" ? s.barista : null; r.building.banker = BUILDINGS[s.defId]?.bank && typeof s.banker === "string" ? s.banker : null;
       r.building.upFrom = !w.isDone(r.building) && BUILDINGS[s.defId]?.upgradeFrom === s.up ? s.up : null; if (s.mat) r.building.mat = GR.matFromSave(s.mat); } }   // 업그레이드 공사 중(예전 저장엔 없음 → 보통 공사)
     w.wild = !!j.wild; if (w.wild) { w.hungerScale = 0.48; w.seedFood = 20; }
     w.decor = CU.decorFromSave(j.decor, (x, z, k) => !w.landProblem(x, z, k));      // 덤불·꽃 겹(예전 저장엔 없음 → 빈 겹). 건물을 다시 놓은 뒤에(그사이 못 쓰게 된 칸은 버림)
@@ -3123,7 +3099,7 @@ export class World {
     { const avoid = new Set(sparklesFromSave(j.sparkles).map(s => `${s.x},${s.z}`)); for (const b of grow) FSZ.growFountain(w, b, avoid); }   // 예전 2×2 분수: 둘레가 비어 있으면 3×3으로, 아니면 2×2 그대로(b.small) — 갈매미·덤불·꽃·반짝이를 다 놓은 뒤에 판정
     w.tidyResidents();
     GU.assignBeds(w);                                                             // 손님 숙소(b.guest는 저장 안 함 → 손님 목록에서 다시)
-    for (const b of w.buildings.values()) if (b.feeHeld && w.isDone(b)) w.releaseFee(b);   // 다 지은 건물에 맡아 둔 설계비(⚡ 완공 고치기 전 저장): 갈매미를 다시 만든 뒤 건축가에게
+    w.heldFeesFromSave(held);                                                    // 예전 저장의 맡아 둔 설계비: 갈매미를 다시 만든 뒤에
     w.daily = dailyFromSave(j.daily);                                             // 오늘의 부탁은 다 만든 뒤에(불러오며 다시 놓는 건물을 세지 않게. 예전 저장엔 없음 → 화면이 날짜를 넣어 줄 때 새로 고름)
     // 반짝이: 아는 것만, 그사이 못 쓰게 된 칸은 버림(id는 새로 매김 · 예전 저장의 낮 6·밤 3은 새 상한 2·1로 — sparklesFromSave). 시계가 없으면(아주 예전 저장) 첫 반짝이는 SPARKLE_FIRST초 뒤
     //  이야기 차례 시계(waveClock)가 없는 예전 저장: 그때의 sparkClock이 곧 이야기 차례 시계(200초) → 그 값 그대로(이야기가 같은 때 이어짐), 반짝이 회차도 그 시각부터 셈
