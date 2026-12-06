@@ -51,12 +51,12 @@ test("도장 가게 사기 안내: 선물(손뜨개 목도리)도 오류 없이 
 test("선물 판: 내 주머니 개수, 빈 글은 반짝이·도장 가게, 도장 선물은 ⭐ 정 ×2(오를 수 있을 때만), 단추마다 아는 반응(모르면 잘 모르겠어요), 하트 1개부터 좋아하는 것이 ♥로 앞에, '간직' 없음", () => {
   const w = fresh(), u = w.units[0];
   let h = G.giftPickHtml(u, w);
-  assert.match(h, /내 주머니 0개/); assert.match(h, /반짝이를 주우면/); assert.match(h, /도장 가게/);
+  assert.match(h, /내 주머니 0개/); assert.match(h, /반짝이 주우면 선물/); assert.match(h, /도장 가게/);
   w.items.shell = 2; w.items.postcard = 1; w.items.fishTin = 1; w.keep.shell = true;
   h = G.giftPickHtml(u, w);
   assert.match(h, /내 주머니 4개/); assert.ok(!/간직|💛|undefined/.test(h));
   assert.match(h, /⭐ 황금 생선 통조림 ×1 <small>잘 모르겠어요, 정 ×2<\/small>/);
-  assert.ok(!h.includes("♥ "), "아직 처음 만난 사이: 취향을 모름"); assert.match(h, /좋아하는 게 아니면 정이 줄어요/);
+  assert.ok(!h.includes("♥ "), "아직 처음 만난 사이: 취향을 모름"); assert.match(h, /좋아하지 않으면/);
   u.bond = 5; const likes = new Set(["shell", "postcard"].filter(id => personaOf(u).likes.includes(id === "shell" ? "sea" : "letter")));   // 변신 전 기본 = 숨은 성향의 취향(evolve.js DISP_LIKES)
   h = G.giftPickHtml(u, w); const order = [...h.matchAll(/data-gift="([^"]+)" data-x="[^"]+">(♥ )?/g)].map(m => [m[1], !!m[2]]);
   assert.deepEqual(order.filter(([, l]) => l).map(([id]) => id).sort(), [...likes].sort());
@@ -72,13 +72,13 @@ test("갈매미 살림 글: 대출은 '집값 N 남음'(loanInfo와 같음) · �
   c = withAdv(() => G.gullChips(u, w));
   assert.equal(c.home, `🏠 집값 ${w.loanInfo(u).left} 남음`); assert.equal(c.home, "🏠 집값 18 남음");
   assert.equal(c.wage, "💸 밀린 품삯 4"); assert.equal(c.wear, "🧣🧥 입음"); assert.equal(c.load, "📦 짐 🪵5");
-  assert.equal(c.sick, "🤧 감기 · 10분 남음", "밖: 300 / 0.5 = 600초");
+  assert.equal(c.sick, "🤧 감기, 10분 남음", "밖: 300 / 0.5 = 600초");
   // 쉬운 보기(기본): 숫자·초 대신 낱말
   c = G.gullChips(u, w);
-  assert.equal(c.home, "🏠 집값 갚는 중"); assert.equal(c.wage, "💸 품삯이 밀렸어요"); assert.equal(c.sick, "🤧 감기 · 한참 쉬어야 해요", "600초 → 한참");
-  u.sick.left = 20; assert.equal(G.gullChips(u, w).sick, "🤧 감기 · 곧 나아요", "40초 → 곧"); u.sick.left = 300;
+  assert.equal(c.home, "🏠 집값 갚는 중"); assert.equal(c.wage, "💸 품삯이 밀렸어요"); assert.equal(c.sick, "🤧 감기, 한참 쉬어야 해요", "600초 → 한참");
+  u.sick.left = 20; assert.equal(G.gullChips(u, w).sick, "🤧 감기, 곧 나아요", "40초 → 곧"); u.sick.left = 300;
   u.sick.med = true; assert.match(G.gullChips(u, w).sick, /💊/);
-  u.bodyT = 38.6; assert.deepEqual(G.gullPills(u, w, Infinity).slice(0, 3).map(p => p.key), ["sick", "wage", "temp"]); assert.match(G.gullMiniLine(u, w), /^🤧 감기 · /);
+  u.bodyT = 38.6; assert.deepEqual(G.gullPills(u, w, Infinity).slice(0, 3).map(p => p.key), ["sick", "wage", "temp"]); assert.match(G.gullMiniLine(u, w), /^🤧 감기, /);
   u.sick = null; u.wageOwed = 0; u.bodyT = 40; assert.ok(!G.gullPills(u, w, Infinity).some(p => p.short), "급한 알약 없음"); assert.ok(!/🤧|🥶|💸/.test(G.gullMiniLine(u, w)));
   const old = { economy: false, buildings: new Map(), loanInfo: () => null }; const o = G.gullChips({ coins: 5 }, old);
   assert.equal(o.coin, ""); assert.equal(o.home, "", "경제 없는 예전 섬은 돈·집 칸 없음");

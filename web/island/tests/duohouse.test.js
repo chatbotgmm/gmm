@@ -75,7 +75,7 @@ test("같이 살기: 첫 갈매미가 사고(주인), 둘째가 집값 절반을
   carp.coins = 500; assert.deepEqual(w.housesToShare(carp), [], "자리가 다 참"); assert.equal(w.moveIn(carp, c), false);
   assert.equal(w.moveIn(mini, c), false, "이미 집이 있음"); assert.equal(w.buyHouse(mini, ready(w, "house")), false, "같이 사는 갈매미는 집을 또 사지 않음");
   assert.equal(HM.residentsText(c, w.units), "주민 2/2 · 주인 기본 · 같이 사는 미니");
-  assert.match(gullChips(mini, w).home, /🏠 2층집 · 같이 사는 기본/); assert.match(gullChips(boss, w).home, /같이 사는 미니/);
+  assert.match(gullChips(mini, w).home, /🏠 2층집, 같이 사는 기본/); assert.match(gullChips(boss, w).home, /같이 사는 미니/);
   // 한 명 집(작은 집)은 같이 살 수 없음
   const h = ready(w, "house"); carp.coins = 500; assert.ok(w.buyHouse(carp, h)); const gold = w.units.find(u => u.name === "황금"); gold.coins = 500;
   assert.ok(!w.housesToShare(gold).includes(h)); assert.equal(w.moveIn(gold, h), false);

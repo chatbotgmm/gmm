@@ -141,12 +141,12 @@ test("선물 판: 모르면 「잘 모르겠어요」 + 경고 한 줄, 건네 �
   Object.assign(w.items, { pearl: 1, shell: 1, postcard: 1, knitScarf: 1, crownCookie: 1 });
   const tags = h => [...h.matchAll(/data-gift="([^"]+)" data-x="([^"]+)">[^<]*<small>([^<]+)<\/small>/g)].map(m => [m[1], m[2], m[3]]);
   let h = giftPickHtml(shadow, w);
-  assert.match(h, /아직 취향을 잘 몰라요\. 좋아하는 게 아니면 정이 줄어요/);
+  assert.match(h, /❔ 취향 아직 몰라요/); assert.match(h, /♡ ↓ 좋아하지 않으면/);
   assert.deepEqual(tags(h), [["crownCookie", "2", "좋아해요, 정 ×2"], ["knitScarf", "warm", GIFT_TAG.warm], ["pearl", "u", "잘 모르겠어요"], ["shell", "u", "잘 모르겠어요"], ["postcard", "u", "잘 모르겠어요"]]);
   w.giveGift(shadow, "pearl"); h = giftPickHtml(shadow, w); assert.equal(shadow.bond, 0); w.items.pearl = 1; h = giftPickHtml(shadow, w);
   assert.deepEqual(tags(h).at(-1), ["pearl", "0", "싫어해요"], "건네 본 갈래는 반응을 기억하고 맨 뒤로");
   shadow.bondGifts = 1; h = giftPickHtml(shadow, w);
-  assert.match(h, /♥ 편지와 책갈피, 차가운 것 좋아해요\. 반짝이는 것 싫어해요\. 다른 건 정이 조금 줄어요/);
+  assert.match(h, /data-tone="ok">♥ 편지와 책갈피, 차가운 것</); assert.match(h, /👎 반짝이는 것</); assert.match(h, /♡ ↓ 그 밖은 조금/);
   assert.deepEqual(tags(h).map(t => t[0] + ":" + t[2]), ["postcard:좋아해요", "crownCookie:좋아해요, 정 ×2", `knitScarf:${GIFT_TAG.warm}`, "shell:그냥 그래요", "pearl:싫어해요"], "같은 반응끼리는 주머니 순서");
   assert.ok(!/undefined|null/.test(h)); assert.ok(!/[()]/.test(h.replace(/<[^>]+>/g, "")), "판 글에 괄호 없음");
   // 꿈에서 들은 좋아하는 것도 앎(하트 전)
