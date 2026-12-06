@@ -101,21 +101,21 @@ test("자동 발행 0: 찍지 않으면 8마리 마을을 사흘 돌려도 새 �
   near(money(), m0, 0, "돈의 합(주머니 + 예금 + 밀린 품삯 + 금고 + 주문 공사 맡긴 돈)이 그대로");
 });
 
-test("설계비는 지을 갈매미에게(집 = 건축가, 시설 = 목수) → 마을로 돎(없어지지 않음) · 공사가 시작될 때(첫 망치질) 감 · 다 짓기 전 철거는 받은 갈매미가 가진 만큼만 되돌려 받음", () => {
+test("값 없는 건설(중앙은행): 웃돈 품삯은 실제로 짓는 갈매미에게(집 = 건축가, 시설 = 목수) → 마을로 돎(없어지지 않음) · 공사 바퀴마다 나눠 감 · 철거 환불 없음", () => {
   const { w } = town(), boss = w.units.find(u => u.job === "builder"), carp = w.units.find(u => u.job === "carpenter");
-  const spot = d => { const c = w.center, v = w.bank.vault; w.bank.vault = 1e9; try { for (let r = 4; r < 60; r++) for (let k = 0; k < 64; k++) { const a = k / 64 * 6.28, x = Math.floor(c.x + Math.cos(a) * r), z = Math.floor(c.z - 6 + Math.sin(a) * r); if (w.check(d, x, z, 0).ok) return [x, z]; } return null; } finally { w.bank.vault = v; } };
-  const total = () => w.units.reduce((a, u) => a + (u.coins || 0), 0) + w.bank.vault + w.feesHeld();
-  const t0 = total(), b0 = boss.coins || 0, v0 = w.bank.vault, f0 = w.bank.fees, s = spot("house"), h = w.placeBuilding("house", s[0], s[1], 0).building;
-  assert.ok(h.fee > 0); assert.equal(w.bank.vault, v0 - h.fee, "금고에서"); assert.equal(boss.coins || 0, b0, "놓기만 해서는 아직(↶ 되돌리기가 정확하게 — 금고가 맡아 둠)"); assert.ok(h.feeHeld); assert.equal(total(), t0, "돈의 합 그대로(맡아 둔 설계비 포함)");
-  w.hammer(h, boss); assert.equal(boss.coins - b0, h.fee, "첫 망치질 = 공사 시작 → 집 설계비는 건축가에게"); assert.ok(!h.feeHeld); assert.equal(h.feeTo, boss.unitId); assert.equal(total(), t0, "돈의 합 그대로");
-  assert.equal(w.bank.issued, 0); assert.equal(todayOf(w).fees, h.fee, "장부는 그대로 '설계비'");
-  w.rank = 3; const c0 = carp.coins || 0, s2 = spot("cafe"), cf = w.placeBuilding("cafe", s2[0], s2[1], 0).building; assert.ok(cf.fee > 0); w.hammer(cf, carp); assert.equal(carp.coins - c0, cf.fee, "시설은 목수에게");
-  const hf = h.fee, cff = cf.fee; boss.coins = 3; const v1 = w.bank.vault; w.removeBuilding(h.id);
-  assert.equal(w.bank.vault, v1 + 3, "건축가가 가진 3만 되돌려 받음"); assert.equal(boss.coins, 0); assert.equal(w.bank.fees - f0, hf - 3 + cff, "못 돌려받은 7은 낸 설계비로 남음");
-  carp.coins = 1000; const v2 = w.bank.vault; w.removeBuilding(cf.id); assert.equal(w.bank.vault, v2 + cff, "다 가졌으면 다 돌려받음"); assert.equal(carp.coins, 1000 - cff);
-  assert.equal(w.bank.issued, 0, "되돌려 받아도 새 돈 0");
+  const spot = d => { const c = w.center; for (let r = 4; r < 60; r++) for (let k = 0; k < 64; k++) { const a = k / 64 * 6.28, x = Math.floor(c.x + Math.cos(a) * r), z = Math.floor(c.z - 6 + Math.sin(a) * r); if (w.check(d, x, z, 0).ok) return [x, z]; } return null; };
+  const total = () => w.units.reduce((a, u) => a + (u.coins || 0), 0) + w.bank.vault;
+  w.bank.vault = 1000; const t0 = total(), b0 = boss.coins || 0, v0 = w.bank.vault, s = spot("house"), h = w.placeBuilding("house", s[0], s[1], 0).building;
+  assert.ok(h.bonus > 0); assert.equal(w.bank.vault, v0, "놓을 때 금고 그대로"); assert.equal(boss.coins || 0, b0);
+  for (let i = 0; i < 3; i++) w.hammer(h, boss); w.payWage(boss, h, true);
+  assert.equal(boss.coins - b0, w.wage() + h.bonusPaid, "한 바퀴 = 기본 품삯 + 웃돈 몫"); assert.ok(h.bonusPaid > 0 && h.bonusPaid < h.bonus, "웃돈은 나눠서"); assert.equal(total(), t0, "돈의 합 그대로");
+  assert.equal(w.bank.issued, 0); assert.equal(todayOf(w).fees, 0, "장부에 설계비 없음, 웃돈은 품삯 칸");
+  w.rank = 3; const c0 = carp.coins || 0, s2 = spot("cafe"), cf = w.placeBuilding("cafe", s2[0], s2[1], 0).building; assert.ok(cf.bonus > 0);
+  while (!w.isDone(cf)) { for (let i = 0; i < 3; i++) w.hammer(cf, carp); w.payWage(carp, cf, true); }
+  assert.equal(cf.bonusPaid, cf.bonus, "다 지으면 웃돈 전부"); assert.ok(carp.coins - c0 >= cf.bonus, "시설은 목수에게"); assert.equal(total(), t0);
+  const v1 = w.bank.vault, bc = boss.coins; w.removeBuilding(h.id); assert.equal(w.bank.vault, v1, "철거 환불 없음"); assert.equal(boss.coins, bc, "받은 품삯은 그 갈매미 몫");
+  assert.equal(w.bank.issued, 0, "새 돈 0");
 });
-
 test("저절로 나가는 돈(축하금·창업 자금·저장고·소지품·가공품·이자)은 금고에 60 × P를 남기고 그 위로만 · 🎁 나눠주기(플레이어 버튼)는 예외", () => {
   const { w, mon, mini } = town(); mon.P = 1.5; const keep = MON.BUY_KEEP * 1.5;
   assert.equal(w.vaultKeep(), keep);
@@ -179,7 +179,7 @@ test("물가가 곱해지는 곳: 가공품 값·원자재 기본값·품삯·�
   mon.P = 1.5;
   assert.equal(w.procPrice("wood"), 6); assert.equal(w.procPrice("iron"), 15); assert.equal(w.rawBase("stone"), 5); assert.equal(w.wage(), 3);
   assert.equal(w.priceMult(), 1.5, "설계비·집값 배수 = 마을 성장 × 물가"); assert.equal(w.priceInfo().mult, 1, "화면의 마을 성장은 따로");
-  assert.equal(w.feeFor("house"), 15); assert.equal(w.housePrice("house"), 45);
+  assert.equal(w.bonusFor("house"), 15); assert.equal(w.housePrice("house"), 45);
   w.updatePrices(); assert.ok(w.prices.food >= 3, "음식 값 × P"); assert.ok(w.prices.wood <= w.procPrice("wood") - 1, "시세는 가공품 값보다 1 아래까지");
   assert.equal(mon.cap === 0 || mon.cap === 60 * w.units.length, true);
   nextDay(w); assert.equal(mon.cap, mon.step * w.units.length, "한도는 조개 개수(물가 안 곱함)");

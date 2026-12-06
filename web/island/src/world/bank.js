@@ -42,13 +42,14 @@ const LEDGER_KEYS = ["tax", "returned", "fees", "wages", "lent", "refunds", "cus
 export const ledgerDay = day => Object.fromEntries([["day", day], ...LEDGER_KEYS.map(k => [k, 0])]);
 export const FEE_UNKNOWN = 5;        // 표에 없는 건물의 설계비
 
-/** 설계비(🪙, 금고에서 놓을 때 냄). 집은 집값의 약 ⅓, 장식 2, 다리는 칸마다 1, 눈사람·은행 0 */
+/** 공사 웃돈 품삯 표(🪙, 예전 설계비). 값 없는 건설: 놓을 때 금고에서 안 나가고, 이만큼(× 성장 배수 × 물가)을 짓는 갈매미에게 바퀴마다 나눠 줌(World.bonusFor).
+ *  집은 집값의 약 ⅓, 장식 2, 다리는 칸마다 1, 눈사람·은행 0 */
 export const FEE = {
   stairs: 2, bench: 2, flowerbed: 2, bunting: 2, festLantern: 2, seasonDeco: 2, streetlamp: 3, snowman: 0,
   bridge: 1, dock: 3, pier: 4, field: 5, fountain: 8, storehouse: 12, market: 15, windmill: 15,
   cafe: 20, clinic: 20, hospital: 40, shop: 25, post: 30, aquarium: 30,
   house: 10, cottage: 15, giantHouse: 15, manor: 30, bank: 0,
-  // Kenney 장식: 1칸짜리는 벤치·화단처럼 2(금고가 말라도 놓을 수 있게 DECO_FREE_MAX 안), 2칸 이상·별로 여는 것은 조금 더
+  // Kenney 장식: 1칸짜리는 벤치·화단처럼 2, 2칸 이상·별로 여는 것은 조금 더
   barrel: 2, crate: 2, crateBottles: 2, seaFlag: 2, woodFence: 2, hedge: 2, signpost: 2, woodpile: 2, mushrooms: 2, stoneColumn: 2, lanternPost: 3, handcart: 3,
   rowboat: 4, stallRed: 5, stallGreen: 5, tent: 4, treasureChest: 4, obelisk: 4, stoneRing: 4, stoneHead: 8,
   // 사용자 모델 15개(2026-12-05): 크기·별에 맞춰 카페(20)·잡화점(25)·우체국(30)·종합병원(40) 사이
@@ -56,9 +57,6 @@ export const FEE = {
   townHall: 40, museum: 35, embassy: 35, tradePort: 35, airshipDock: 40,
 };
 export const feeOf = defId => FEE[defId] ?? FEE_UNKNOWN;
-export const DECO_FREE_MAX = 3;      // 금고가 말랐을 때 설계비 없이 놓는 값싼 장식의 설계비 상한(World.rescueDeco)
-/** 금고가 모자랄 때 놓기 실패 사유(tools.js가 상태 줄에 그대로 띄움) */
-export const feeReason = (fee, vault) => `🏦 금고에 동전이 모자라요. 설계비 🪙${fee}, 금고 🪙${Math.floor(vault)}`;
 
 // ---- 물가(값 오름): 마을이 커질수록 설계비·집값이 오름(갈매미 돈과 세금이 늘어 금고가 금방 넘치지 않게)
 //  배수 = 1 + 0.15 × (마을 등급 − 1, 0 이상) + 0.06 × (다 지은 집·시설 수 − 8, 0 이상), 최대 3. 소수 둘째 자리에서 반올림.
@@ -117,7 +115,7 @@ export function houseDealFor(price, coins, vault, economy = true, downRate = LOA
 export const newBank = (time = 0) => ({
   issued: 0, returned: 0,               // 찍은 돈 · 금고로 돌아온 돈(계약금·상환·저장고·가구)
   vault: VAULT_START,                    // 금고(플레이어 돈)
-  taxed: 0, fees: 0, wages: 0,           // 누계: 세금 · 설계비(환불 뺌) · 금고에서 나간 품삯
+  taxed: 0, fees: 0, wages: 0,           // 누계: 세금 · 설계비(값 없는 건설 전 예전 저장 몫, 이제 늘지 않음) · 금고에서 나간 품삯(공사 웃돈 포함)
   custom: 0,                             // 누계: 섬 꾸미기(customize.js)에 쓴 돈(되돌리기 환불 뺌)
   owed: 0,                               // 지금 밀린 품삯 합(갈매미별 u.wageOwed의 합)
   lent: 0, repaid: 0, forgiven: 0,       // 누계: 빌려준 돈 · 갚은 돈 · 집이 철거돼 없애 준 빚

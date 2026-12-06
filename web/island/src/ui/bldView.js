@@ -74,13 +74,13 @@ export function siteCardOf(b, w, more = bdMore) {
   const blocked = siteBlocked(b, w);
   const lead = (ready && ready.need ? `<p class="bc-line">📦 이번에 쓸 재료 <b>${ready.got}/${ready.need}</b></p>` : "") +
     (blocked ? `<p class="bc-warn">🚧 문 앞까지 길이 없어서 일꾼이 못 와요. 길을 이어 주세요</p>` : "");
-  // 자세히: 이번 몫 재료 표 · 끝까지 남은 재료 · 낸 설계비
+  // 자세히: 이번 몫 재료 표 · 끝까지 남은 재료 · 남은 웃돈 품삯(값 없는 건설: 예전 설계비만큼을 짓는 갈매미에게 바퀴마다)
   const s = b.supply, total = s?.total || siteNeed(b).total, cycles = s ? s.cycles : siteNeed(b).cycles;
   const trip = s ? Object.keys(s.need).filter(k => s.need[k] > 0).map(k => `<tr><td>${bdIcon(k)} 이번에 쓸 것</td><td>${s.got[k] || 0} / ${s.need[k]}</td></tr>`).join("") : "";
   const left = Object.keys(total).filter(k => total[k] > 0).map(k => `${bdIcon(k)} ${total[k]}`).join(" · ") || "없음";
-  const fee = b.fee > 0 ? `🪙${fmtNum(b.fee)}, 다 짓기 전에 철거하면 돌려받아요` : "없음";
-  const body = `<table class="tbl bc-tbl">${trip}<tr><td>끝까지 남은 재료</td><td>${left}</td></tr><tr><td>남은 망치질</td><td>${cycles}번</td></tr><tr><td>낸 설계비</td><td>${fee}</td></tr></table>`;
-  return { title: `🔨 ${def.name}`, sub: "공사장", parts: [head, who + lead, more(`site.more`, "📦 재료·설계비", body)] };
+  const bonus = Math.max(0, (b.bonus || 0) - (b.bonusPaid || 0)), extra = bonus > 0 ? `<tr><td>👷 더 줄 품삯</td><td>🪙${fmtNum(bonus)}</td></tr>` : "";
+  const body = `<table class="tbl bc-tbl">${trip}<tr><td>끝까지 남은 재료</td><td>${left}</td></tr><tr><td>남은 망치질</td><td>${cycles}번</td></tr>${extra}</table>`;
+  return { title: `🔨 ${def.name}`, sub: "공사장", parts: [head, who + lead, more(`site.more`, "📦 재료와 품삯", body)] };
 }
 
 // ---- 밭

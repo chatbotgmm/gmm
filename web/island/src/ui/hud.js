@@ -836,7 +836,7 @@ export class Hud {
     const sb = this.trayGroup("모양");
     for (const [s, label] of [["brush", "🖌️ 붓"], ["line", "〰 길"], ["rect", "▭ 네모"]]) { const b = el("button", t.shape === s ? "on" : "", label); b.dataset.shape = s; b.onclick = () => { t.setShape(s); this.showMode(t.mode, t.mode === "paint" ? t.paintType : t.heightOp); }; sb.appendChild(b); }
   }
-  /** 건설 확인창 요약(#cfInfo): 설계비 · 금고 잔액 → 낸 뒤 · 재료 · 짓는 이 · 못 지으면 '착공 불가'와 까닭. 글이 같으면 안 씀 */
+  /** 건설 확인창 요약(#cfInfo): 품삯 · 금고 · 금고가 모자라면 경고 · 재료 · 짓는 이 · 못 지으면 '착공 불가'와 까닭. 글이 같으면 안 씀 */
   drawPlan() {
     const p = this.planNow, box = document.getElementById("cfInfo"), w = this.world;
     if (!p || !box) { if (box && box.innerHTML) { box.innerHTML = ""; this.planHtmlNow = ""; } return; }
@@ -852,11 +852,11 @@ export class Hud {
     const cfBuild = document.getElementById("cfBuild"); if (cfBuild.disabled !== !info.ok) cfBuild.disabled = !info.ok;
     box.parentElement.classList.toggle("bad", !info.ok);
   }
-  /** 갤러리 카드 아래 글(설계비 · 재료)을 금고·물가에 맞춰 고침(바뀐 카드만) */
+  /** 갤러리 카드 아래 글(품삯 · 재료)을 금고·물가에 맞춰 고침(바뀐 카드만) */
   drawCardMeta() {
-    const w = this.world; if (!this.buildCards) return;
+    const w = this.world; if (!this.buildCards) return; const pend = w.economy ? w.wagePending() : 0;
     for (const c of this.buildCards) { const def = BUILDINGS[c.dataset.build]; if (!def || c.dataset.why) continue;
-      const m = cardMeta(w, def), meta = c.querySelector(".bmeta"); if (meta && meta.dataset.html !== m.html) { meta.dataset.html = m.html; meta.innerHTML = m.html; c.classList.toggle("short", m.short); c.setAttribute("aria-label", `${def.name}, ${def.footprint.w}×${def.footprint.d}칸, ${m.text}`); } }
+      const m = cardMeta(w, def, pend), meta = c.querySelector(".bmeta"); if (meta && meta.dataset.html !== m.html) { meta.dataset.html = m.html; meta.innerHTML = m.html; c.classList.toggle("short", m.short); c.setAttribute("aria-label", `${def.name}, ${def.footprint.w}×${def.footprint.d}칸, ${m.text}`); } }
   }
   /** 건물 카드 하나: 사진(실제 모델) + 크기 딱지 + 이름 + 재료(잠겼으면 그 이유를 글자로) */
   buildCard(def) {
@@ -874,11 +874,11 @@ export class Hud {
       pic.appendChild(img); this.thumbImgs.set(def.id, pic);
       if (this.thumbs) img.src = this.thumbs.url(def.id);
     }
-    const meta = el("span", "bmeta"), m = cardMeta(w, def);                         // 아래 글: 잠긴 까닭 또는 설계비 · 재료(금고보다 비싸면 빨간 숫자 — drawCardMeta가 금고에 맞춰 고침)
+    const meta = el("span", "bmeta"), m = cardMeta(w, def);                         // 아래 글: 잠긴 까닭 또는 품삯 · 재료(금고가 모자라면 주황 숫자 — drawCardMeta가 금고에 맞춰 고침)
     if (why) { meta.textContent = why; b.dataset.why = why; } else { meta.innerHTML = m.html; meta.dataset.html = m.html; b.classList.toggle("short", m.short); }
     b.append(pic, el("span", "bsz", size), el("span", "bnm", def.name), meta); if (locked) b.append(el("span", "block", "🔒"));
     b.setAttribute("aria-label", why ? `${def.name}, ${size}칸, 재료 ${cost}, ${locked ? "잠김: " : ""}${why}` : `${def.name}, ${size}칸, ${m.text}`);
-    b.dataset.tip = `${def.name} ${size}칸 · ${w.economy ? `설계비 🪙${m.fee} · ` : ""}재료 ${cost} · ${def.tier > 1 ? tierName + " 이상 " : ""}${who}가 지어요${def.note ? ` · ${def.note}` : ""}${def.price ? ` · 다 지으면 시장에서 🪙${w.economy ? w.housePrice(def.id) : def.price}에 팔려요` : ""}${rankLock ? ` · ${starNeedText(def.rank)} 되면 열려요` : locked ? " · 지금은 못 지어요" : ""}`;
+    b.dataset.tip = `${def.name} ${size}칸 · ${w.economy ? `품삯 🪙${m.wage} · ` : ""}재료 ${cost} · ${def.tier > 1 ? tierName + " 이상 " : ""}${who}가 지어요${def.note ? ` · ${def.note}` : ""}${def.price ? ` · 다 지으면 시장에서 🪙${w.economy ? w.housePrice(def.id) : def.price}에 팔려요` : ""}${rankLock ? ` · ${starNeedText(def.rank)} 되면 열려요` : locked ? " · 지금은 못 지어요" : ""}`;
     b.onclick = upFrom ? () => this.status(`${def.name}은 바로 못 지어요 · 다 지은 ${upFrom.name}을 눌러 업그레이드해요${rankLock ? ` · ★${def.rank}부터` : ""}`, { kind: "info" }) : () => this.tools.setMode("build", def.id); return b;
   }
   /** 건물 갤러리: 잠금·계절이 바뀔 때만 카드를 다시 만들고, 고르기만 했으면 표시만 바꿈(사진이 깜빡이지 않고 밀어 둔 자리도 그대로) */

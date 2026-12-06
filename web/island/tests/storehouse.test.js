@@ -21,7 +21,7 @@ const spotFor = (w, d, dx = 6, dz = 9) => { const c = w.center, bk = w.bankB().d
   return null; };
 const put = (w, d, dx, dz, hits = 1e9) => { const s = spotFor(w, d, dx, dz); assert.ok(s, d); const r = w.placeBuilding(d, s[0], s[1], 0, null, hits); assert.ok(r.ok, r.reason); return r.building; };
 const town = () => { const w = World.create(7, seededRandom(5), { wild: true, firstGull: true }); w.isNight = false; return w; };
-const M = w => w.bank.vault + w.units.reduce((a, u) => a + (u.coins || 0) + (u.saved || 0), 0) + [...w.buildings.values()].reduce((a, b) => a + (b.order?.left || 0), 0) + w.feesHeld();
+const M = w => w.bank.vault + w.units.reduce((a, u) => a + (u.coins || 0) + (u.saved || 0), 0) + [...w.buildings.values()].reduce((a, b) => a + (b.order?.left || 0), 0);
 const words = c => [c.title, c.sub, ...c.parts].join("\n").replace(/<[^>]*>/g, " ");
 const reload = w => World.fromJSON(JSON.parse(JSON.stringify(w.serialize())), seededRandom(1));
 

@@ -237,10 +237,10 @@ export class Tools {
   }
   runUndo(s) {
     let text;
-    if (s.kind === "build") {                                                    // 짓기(편의성 점검 8번): 아직 아무것도 안 쓴 공사장만 철거 + 설계비 그대로 환불(World.undoBuild). 다시하기는 없음(다시 놓으면 됨)
-      const fails = []; let n = 0, refund = 0;
-      for (const id of s.ids) { const r = this.world.undoBuild(id); if (r.ok) { n++; refund += r.refund; } else fails.push(r.reason); }
-      text = buildUndoText({ name: s.name, n, total: s.ids.length, refund, fails });
+    if (s.kind === "build") {                                                    // 짓기(편의성 점검 8번): 아직 아무것도 안 쓴 공사장만 철거(World.undoBuild, 값 없는 건설이라 환불 없음). 다시하기는 없음(다시 놓으면 됨)
+      const fails = []; let n = 0;
+      for (const id of s.ids) { const r = this.world.undoBuild(id); if (r.ok) n++; else fails.push(r.reason); }
+      text = buildUndoText({ name: s.name, n, total: s.ids.length, fails });
     } else if (s.kind === "move") {                                                     // ↔ 옮기기: 옛 자리로(그사이 또 옮겼거나 옛 자리가 막혔으면 못 함)
       if (this.lift?.id === s.rec.id) this.drop();
       const r = this.world.undoMove(s.rec); if (r.ok) this.redoStack.push(s); text = relocStatus(s.name, "undo", r.ok ? "" : r.reason);
@@ -442,14 +442,13 @@ export class Tools {
   async askDemolish(b) {
     const w = this.world, def = BUILDINGS[b.defId], done = w.isDone(b), owner = def.house && b.owner != null ? w.units.find(u => u.unitId === b.owner) : null;
     this.buildingViews.setHighlight(b.id);
-    const ok = this.onConfirm ? await this.onConfirm(demolishAsk({ name: def.name, done, fee: done ? 0 : b.fee || 0, owner: owner?.name || "", loan: owner?.loan?.left || 0 })) : true;
+    const ok = this.onConfirm ? await this.onConfirm(demolishAsk({ name: def.name, done, owner: owner?.name || "", loan: owner?.loan?.left || 0 })) : true;
     if (!ok || w !== this.world || w.buildings.get(b.id) !== b) { this.refresh(); return; }
     this.juExpect?.("demolish", b.id);                                              // 주스: 이 철거는 🧹로 한 것(무너지는 소리 · ↶ 되돌리기와 나눔, render/juice.js)
-    const u = w.undoBuild(b.id); let fee = u.ok ? u.refund : 0;                    // 확인창을 띄운 사이 다 지어졌을 수도 있어 지금 값으로(실제로 돌려받은 만큼만 알림에)
-    if (!u.ok) { b.refunded = 0; w.removeBuilding(b.id); fee = b.refunded || 0; }  // 중앙은행: 이미 건축가에게 간 설계비는 그 갈매미가 가진 만큼만 돌아옴(World.removeBuilding → b.refunded)
+    const u = w.undoBuild(b.id); if (!u.ok) w.removeBuilding(b.id);               // 값 없는 건설: 돌려받을 돈이 없음(이미 준 품삯은 갈매미 몫)
     this.history = this.history.filter(h => !(h.kind === "build" && h.ids.includes(b.id))); this.onHistory?.();
-    this.refresh(); if (this.quiet?.("demolish")) { if (fee) this.onStatus(`🪙${fee} 돌려받음`); return; }   // 먼지 구름·무너지는 소리가 대신 보여 줌 → 돌려받은 동전만
-    this.onStatus(`🧹 ${josa(def.name, "을", "를")} 철거했어요${fee ? ` · 설계비 🪙${fee} 돌려받음` : ""}`);
+    this.refresh(); if (this.quiet?.("demolish")) return;                           // 먼지 구름·무너지는 소리가 대신 보여 줌
+    this.onStatus(`🧹 ${josa(def.name, "을", "를")} 철거했어요`);
   }
   /** 짓기를 되돌리기 목록에 넣음(놓은 것 중 ↶로 무를 수 있는 것만). 넣었으면 그 항목 */
   pushBuild(name, list) {
@@ -483,18 +482,18 @@ export class Tools {
     // 커서가 땅 위에서 누른 Enter는 보이는 커서 밑 고스트 자리에 지음. 미리 놓은 자리와 눌러 정한 자리는 예전대로
     if (h.follow && !this.ptrIn) { this.onStatus(pickFirstText(BUILDINGS[this.buildId].name)); return; }
     if (h.bridge) {
-      const { ok } = this.bridgeLine(h), put = []; let fee = 0; for (const [x, z] of ok) { const r = this.world.placeBuilding("bridge", x, z, 0); if (r.ok) { put.push(r.building); fee += r.building.fee || 0; } }
-      const n = put.length, paid = fee ? ` · 설계비 🪙${fee} → 금고 🪙${Math.floor(this.world.bank.vault)}` : "", cut = n && n < ok.length ? ` · 금고가 모자라 ${ok.length - n}칸은 못 놓았어요` : "";
+      const { ok } = this.bridgeLine(h), put = []; for (const [x, z] of ok) { const r = this.world.placeBuilding("bridge", x, z, 0); if (r.ok) put.push(r.building); }
+      const n = put.length, cut = n && n < ok.length ? ` · ${ok.length - n}칸은 못 놓았어요` : "";
       const s = n ? this.pushBuild(BUILDINGS.bridge.name, put) : null, q = n && this.quiet?.("build");   // q: 쿵·먼지가 대신 보여 줌 → 되돌리기만 남긴 짧은 글(render/juice.js)
-      this.plan = null; this.refresh(); this.onStatus(q ? `🏗️ 다리 ${n}칸${cut}${s ? " · ↶ 되돌리기" : ""}` : n ? `다리 ${n}칸 공사를 시작했어요${paid}${cut}${s ? " · ↶ 누르면 되돌리기" : " · 🪚 목수가 땅 쪽부터 한 칸씩 놓아요"}` : "놓을 수 있는 물 칸이 없어요", s && this.undoAct(s)); return;
+      this.plan = null; this.refresh(); this.onStatus(q ? `🏗️ 다리 ${n}칸${cut}${s ? " · ↶ 되돌리기" : ""}` : n ? `다리 ${n}칸 공사를 시작했어요${cut}${s ? " · ↶ 누르면 되돌리기" : " · 🪚 목수가 땅 쪽부터 한 칸씩 놓아요"}` : "놓을 수 있는 물 칸이 없어요", s && this.undoAct(s)); return;
     }
     const def = BUILDINGS[this.buildId], a = anchorFor(def, h.x, h.z, this.rot), r = this.world.placeBuilding(this.buildId, a.x, a.z, this.rot);
     // 지었으면 자리를 비움. 마우스는 곧바로 다시 따라오기: 🔨를 눌렀으면 고스트가 방금 지은 자리(이제 막혀 🔨가 꺼짐)에 남아 카드가 그대로 → 두 번 눌러도 한 채만
     if (r.ok) this.plan = this.ptr === "mouse" ? this.followFrom(h) : null;
-    const paid = r.ok && r.building.fee ? ` · 설계비 🪙${r.building.fee} → 금고 🪙${Math.floor(this.world.bank.vault)}` : "", s = r.ok ? this.pushBuild(def.name, [r.building]) : null;
-    const q = r.ok && this.quiet?.("build"); this.refresh();                        // q: 쿵·완공 팝이 대신 보여 줌 → 되돌리기 글만(설계비는 금고 칩이 보여 줌)
+    const s = r.ok ? this.pushBuild(def.name, [r.building]) : null;                 // 값 없는 건설: 놓을 때 금고에서 나가는 돈이 없음(품삯은 바퀴마다 금고 칩이 보여 줌)
+    const q = r.ok && this.quiet?.("build"); this.refresh();                        // q: 쿵·완공 팝이 대신 보여 줌 → 되돌리기 글만
     if (q) { if (s) this.onStatus(`🏗️ ${def.name} · ↶ 되돌리기`, this.undoAct(s)); return; }
-    this.onStatus(!r.ok ? r.reason : r.building.hits >= r.building.need ? `${josa(def.name, "을", "를")} 지었어요${paid}` : `${def.name} 공사를 시작했어요${paid}`, s && this.undoAct(s));
+    this.onStatus(!r.ok ? r.reason : r.building.hits >= r.building.need ? `${josa(def.name, "을", "를")} 지었어요` : `${def.name} 공사를 시작했어요`, s && this.undoAct(s));
   }
   /** 알림을 누르면 이 짓기를 되돌림(hud.status의 act) */
   undoAct(s) { return { act: { label: "↶ 되돌리기", run: () => this.undoEntry(s) } }; }

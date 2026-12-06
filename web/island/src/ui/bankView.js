@@ -20,7 +20,7 @@ export function dayFlow(e) {
   const outV = { fees: d.fees || 0, wages: d.wages || 0, custom: Math.max(0, d.custom || 0), buy: d.buy || 0, interest: d.interest || 0, grant: d.grant || 0 };   // buy·interest·grant: 중앙은행이 금고에서 낸 돈(MON-5)
   if ((d.custom || 0) < 0) inV.customBack = -d.custom;
   const inRows = Object.entries(inV).map(([k, v]) => [k === "customBack" ? "🌳 꾸미기 되돌려 받음" : IN_NAMES[k], v]);
-  const outRows = Object.entries(outV).map(([k, v]) => [OUT_NAMES[k], v]);
+  const outRows = Object.entries(outV).filter(([k, v]) => k !== "fees" || v).map(([k, v]) => [OUT_NAMES[k], v]);   // 설계비: 값 없는 건설 전 예전 장부에만(0이면 줄을 안 보임)
   const sum = rows => rows.reduce((s, r) => s + r[1], 0);
   return { inRows, outRows, inSum: sum(inRows), outSum: sum(outRows), lent: d.lent || 0, inV, outV };
 }

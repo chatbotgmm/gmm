@@ -98,7 +98,7 @@ function useMaterials(world, b, u = null) {
     const carried = Math.min(left, u?.load?.[k] || 0); if (carried) { u.load[k] -= carried; left -= carried; }   // 은행 창고에서 꺼내 온 짐(창고 몫으로 셈)
     world.res[k] -= left; fromBag[k] = mine; fromWare[k] = left + carried;
   }
-  b.used = true; world.releaseFee?.(b);                                                                // 재료를 썼음 → 짓기 되돌리기(↶)는 안 됨(world/buildUndo.js)
+  b.used = true;                                                                                       // 재료를 썼음 → 짓기 되돌리기(↶)는 안 됨(world/buildUndo.js)
   if (b.order) world.orderMaterials(b, u, fromBag, fromWare);                     // 갈매미 주문 공사: 주문한 갈매미가 자재값을 냄(창고 것은 금고로, 가방 것은 짓는 갈매미에게)
   if (u && b.supply) markSupply(world, b, u, "build");
 }
@@ -1437,9 +1437,9 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
       const c = b.cells.reduce((a, [x, z]) => [a[0] + x + 0.5, a[1] + z + 0.5], [0, 0]); face(u, c[0] / b.cells.length, c[1] / b.cells.length);
       // 망치질 3번마다 나무 1·돌 1을 더 써서 그 자리에서 계속. 재료가 없으면 구하러 갔다가 돌아옴. 100%가 되면 끝.
       workLoop(u, dt, "Build", 3, () => world.hammer(b, u), () => {
-        if (world.isDone(b)) { world.payWage(u, b); b.supply = null; uncommit(u, world); done(u, 2, rnd, world); return; }
+        if (world.isDone(b)) { world.payWage(u, b, true); b.supply = null; uncommit(u, world); done(u, 2, rnd, world); return; }
         M.learn(u, "build", 0.8);                                               // 한 바퀴 지을 때마다 보람
-        world.payWage(u, b);                                                    // 한 바퀴 품삯(금고에서, 모자라면 밀림. 갈매미 주문 공사는 주문한 갈매미 돈에서)
+        world.payWage(u, b, true);                                              // 한 바퀴 품삯 + 웃돈 몫(금고에서, 모자라면 밀림. 갈매미 주문 공사는 주문한 갈매미 돈에서)
         if (hasMaterials(world, b, u)) { useMaterials(world, b, u); return; }         // u.work가 비었으니 다음 바퀴부터 다시
         u.activity = null;                                                      // 이번 몫을 다 씀(짐 한도를 넘는 큰 공사) → 다음 몫을 모으러
         emote(u, "다음 재료 가지러!"); setIdle(u, rnd, world, 0.3);

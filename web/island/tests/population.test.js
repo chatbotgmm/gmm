@@ -17,7 +17,7 @@ const fresh = (rndSeed = 3) => World.create(7, seededRandom(rndSeed), { wild: tr
 const spotFor = (w, d) => { const c = w.center, bk = w.bankB().door;
   for (let r = 4; r < 40; r++) for (let k = 0; k < 64; k++) { const a = k / 64 * 6.28, x = Math.floor(c.x + 6 + Math.cos(a) * r), z = Math.floor(c.z + 9 + Math.sin(a) * r), ck = checkPlacement(w.grid, BUILDINGS[d], x, z, 0, w.units); if (ck.ok && findPath(w.grid, bk.x, bk.z, ck.door.x, ck.door.z)) return [x, z]; }
   return null; };
-/** 다 지은 건물(시험 받침: 설계비 없음) */
+/** 다 지은 건물(시험 받침: 웃돈 없음) */
 const ready = (w, d = "house") => { const s = spotFor(w, d); return w.placeBuilding(d, s[0], s[1], 0, null, 1e9).building; };
 const houses = w => [...w.buildings.values()].filter(b => BUILDINGS[b.defId].house);
 
@@ -25,7 +25,7 @@ test("새 섬: 공식은행 + 다 지은 작은 집 한 채(은행 옆, 문까�
   const w = fresh(), bk = w.bankB(), hs = houses(w);
   assert.equal(BK.VAULT_START, 300); assert.equal(w.bank.vault, BK.VAULT_START); assert.equal(w.units.length, 0, "첫 갈매미는 소환으로");
   assert.equal(hs.length, 1); const h = hs[0];
-  assert.equal(h.defId, "house"); assert.ok(w.isDone(h)); assert.equal(h.hits, h.need); assert.equal(h.fee, 0); assert.ok(!h.owner, "주인 없는 집");
+  assert.equal(h.defId, "house"); assert.ok(w.isDone(h)); assert.equal(h.hits, h.need); assert.equal(h.bonus, 0); assert.ok(!h.owner, "주인 없는 집");
   assert.ok(h.interior.furnished, "새 집 기본 가구");
   assert.ok(Math.hypot(h.door.x - bk.door.x, h.door.z - bk.door.z) <= 8, "은행 가까이");
   assert.ok(findPath(w.grid, bk.door.x, bk.door.z, h.door.x, h.door.z), "은행 문에서 집 문까지 걸어감");
@@ -60,7 +60,7 @@ test("소환: 갈매미 수 < 다 지은 집 수일 때만(건축가가 없으�
   assert.deepEqual(newsFor("summonBlocked", blocked[0], w), { icon: "🥚", text: info.reason, weight: 0 }, "알림 줄용 문장(소식지에는 안 실음)");
   assert.equal(w.newsLog.some(e => /집이 모자라요/.test(e.text)), false);
   // 짓는 중인 집은 세지 않음 → 다 지으면 한 마리
-  const s = spotFor(w, "house"), site = w.placeBuilding("house", s[0], s[1], 0); assert.ok(site.ok); assert.equal(w.bank.vault, BK.VAULT_START - 10, "설계비 10");
+  const s = spotFor(w, "house"), site = w.placeBuilding("house", s[0], s[1], 0); assert.ok(site.ok); assert.equal(w.bank.vault, BK.VAULT_START, "값 없는 건설: 놓을 때 금고 그대로"); assert.equal(site.building.bonus, 10);
   assert.equal(w.summonInfo().can, false, "짓는 중"); assert.equal(w.summon(), null);
   w.finishAll(); assert.equal(w.summonInfo().houses, 2); assert.equal(w.summonInfo().can, false, "집 2 = 갈매미 2");
   const s3 = spotFor(w, "house"); assert.ok(w.placeBuilding("house", s3[0], s3[1], 0).ok); w.finishAll(); assert.equal(w.summonInfo().can, true);
@@ -141,30 +141,17 @@ test("철거·예전 저장: 집이 갈매미보다 적어져도 갈매미는 �
   ready(back); assert.ok(back.summon(), "집 5 > 갈매미 4");
 });
 
-test("막힘 방지: 건축가가 없으면 기본은 집 수와 상관없이 옴 · 금고가 바닥나고 집이 모자라면 작은 집 한 채는 설계비 없이", () => {
+test("막힘 방지: 건축가가 없으면 기본은 집 수와 상관없이 옴 · 금고가 바닥나도 집을 놓을 수 있음(값 없는 건설)", () => {
   // 갈매미 0 · 집 0(첫 집을 철거한 섬, 또는 예전 저장)
   const w = fresh(); for (const b of houses(w)) w.removeBuilding(b.id);
   let info = w.summonInfo(); assert.deepEqual([info.houses, info.can, info.next], [0, true, "기본"]); assert.deepEqual(info.candidates, ["기본"]);
   assert.equal(w.summon().job, "builder", "집이 없으면 구제로 건축가(목수가 먼저인 차례라도)"); assert.equal(w.summon(), null);
   // 건축가가 아닌 갈매미만 있는 섬
   const w2 = fresh(); w2.addUnitByName("미니"); assert.equal(w2.summonInfo().nextJob, "builder"); assert.equal(w2.summon().job, "builder"); assert.equal(w2.summon(), null);
-  // 금고 0 · 갈매미 2(목수 + 구제로 온 건축가) · 집 1: 작은 집 한 채는 설계비 0(그 밖의 건물은 그대로 못 놓음)
+  // 금고 0 · 갈매미 2(목수 + 구제로 온 건축가) · 집 1: 값 없는 건설이라 무엇이든 놓을 수 있음(예전 작은 집·값싼 장식 구제 규칙이 필요 없음)
   const w3 = fresh(); w3.summon(); w3.summon(); w3.bank.vault = 0; assert.deepEqual(w3.units.map(u => u.job), ["carpenter", "builder"]);
-  assert.equal(w3.rescueHouse("house"), true); assert.equal(w3.feeFor("house"), 0); assert.equal(w3.feeFor("cottage"), 15); assert.equal(w3.feeFor("fountain"), 8, "비싼 장식은 그대로");
-  assert.equal(w3.feeFor("bench"), 0, "금고가 말라도 값싼 장식은 설계비 없이(할 일 하나는 늘 남게)");
-  const sb = spotFor(w3, "bench"), rb = w3.placeBuilding("bench", sb[0], sb[1], 0); assert.ok(rb.ok); assert.equal(rb.building.fee, 0); assert.equal(w3.bank.vault, 0);
-  w3.removeBuilding(rb.building.id); w3.bank.vault = 5; assert.equal(w3.feeFor("bench"), 2, "금고가 되면 그대로 냄"); w3.bank.vault = 0;
-  const s = spotFor(w3, "house"), r = w3.placeBuilding("house", s[0], s[1], 0); assert.ok(r.ok); assert.equal(r.building.fee, 0); assert.equal(w3.bank.vault, 0); assert.equal(w3.bank.fees, 0);
-  assert.equal(w3.rescueHouse("house"), false, "짓는 중인 집이 있으면 한 채만"); assert.equal(w3.feeFor("house"), 10);
-  const s2 = spotFor(w3, "house"); assert.equal(w3.placeBuilding("house", s2[0], s2[1], 0).ok, false);
-  w3.finishAll(); assert.equal(w3.feeFor("house"), 0, "집 2 = 갈매미 2: 또 막혀서 또 한 채");
-  ready(w3); assert.equal(w3.feeFor("house"), 10, "집 자리가 남으면(소환할 수 있으면) 다시 설계비"); assert.equal(w3.summon().job, "farmer");
-  assert.equal(w3.feeFor("house"), 0, "또 막히면 또 한 채"); assert.equal(w3.feeFor("market"), 0, "첫 시장은 원래 설계비 없음");
-  // 금고가 설계비 이상이면 그대로 냄
-  w3.bank.vault = 10; assert.equal(w3.feeFor("house"), 10); assert.equal(w3.rescueHouse("house"), false);
-  // 마을이 꽉 찼으면(maxGulls) 없음
-  const w4 = fresh(); for (const d of UNITS) w4.addUnitByName(d.name); w4.maxGulls = 9; w4.bank.vault = 0;
-  assert.equal(w4.summonInfo().needHouse, false); assert.equal(w4.feeFor("house"), 10);
+  for (const d of ["bench", "house", "house", "cottage"]) { const s = spotFor(w3, d), r = w3.placeBuilding(d, s[0], s[1], 0); assert.ok(r.ok, d); assert.equal(r.building.bonus, w3.bonusFor(d)); }
+  assert.equal(w3.bank.vault, 0); assert.equal(w3.bank.fees, 0);
 });
 
 test("공식은행이 없는 예전 섬은 집 수와 상관없이 UNGATED_CAP(9)마리까지(모두 기본) · 오늘의 부탁 '소환'은 부를 수 있을 때만", () => {

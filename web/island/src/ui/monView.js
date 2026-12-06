@@ -57,7 +57,7 @@ export function flowWeek(w) {
     neu: [["🖨️ 새로 찍은 동전", g("printed")], ["⛵ 손님 돈", g("guest")]],   // 손님 돈: 섬 밖에서 들어온 돈(찍은 돈과 같이 「새로 들어온 돈」)
     back: [["🧾 세금", g("tax")], ["🧺 은행 가게 저녁 장보기", g("evening")], ["🏠 집 계약금", g("house")], ["💳 대출 상환", g("repay")], ["🛏️ 숙박", g("lodging")],
       ["🏥 진료·약", g("clinic")], ["🧣 옷", g("clothes")], ["☕ 코코아와 가게", g("shop")], ["📦 그 밖", g("other") + g("refunds") + g("customBack") + g("seig")]],
-    out: [["📐 설계비", g("fees")], ["🔨 품삯", g("wages")], ["🧺 가공품·저장고·소지품 매입", g("buy")], ["🐷 예금 이자", g("interest")], ["🎁 축하금·창업 자금", g("grant")]],
+    out: [...(g("fees") ? [["📐 설계비", g("fees")]] : []), ["🔨 품삯", g("wages")], ["🧺 가공품·저장고·소지품 매입", g("buy")], ["🐷 예금 이자", g("interest")], ["🎁 축하금·창업 자금", g("grant")]],
     gone: [["🌳 섬 꾸미기", g("custom")]],
   };
 }
