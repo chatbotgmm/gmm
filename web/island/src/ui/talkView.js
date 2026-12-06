@@ -13,9 +13,9 @@ const TALK_CSS = `
 #talk[hidden], #talk [hidden] { display: none !important; }
 body.talking #info, body.talking .pkHint, body.talking #houseCard, body.talking #room, body.talking #peek, body.talking .peekTags, body.talking .roomBubbles, body.talking #gateBadge, body.talking #homeBtn, body.talking #sparkEdge, body.talking #editBtn, body.talking #phoneBtn, body.talking .camPill, body.talking #gridChip, body.talking #minimap { visibility: hidden; }   /* 이야기하는 동안 따라가기 카드·건물 카드·방 꾸미기 판·들여다보기 머리·이름표·기다리는 소식 표시는 숨김(대사 상자·정 알약과 겹치지 않게) */
 body.talking #goalLine { display: none !important; }   /* 위 카드를 마을 칩 두 줄로 줄여 그 밑에 정 알약(시안 m15) */
-#talk .tk-dim { position: absolute; inset: 0; background: radial-gradient(ellipse 62% 48% at 50% 36%, rgba(20,24,32,0) 0%, rgba(20,24,32,.18) 58%, rgba(20,24,32,.55) 100%); transition: opacity .3s; }
-#talk.call .tk-dim { background: radial-gradient(ellipse 58% 44% at 50% 34%, rgba(16,30,46,.05) 0%, rgba(16,30,46,.32) 60%, rgba(16,30,46,.66) 100%); }
-#talk.frame .tk-dim { background: rgba(22,28,38,.62); }
+#talk .tk-dim { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(255,246,230,0) 62%, rgba(255,246,230,.22) 100%); transition: opacity .3s; }   /* 가장자리를 어둡게 덮지 않음(사용자: 공포게임 같다). 아래 대화창 뒤만 살짝 밝게 */
+#talk.call .tk-dim { background: linear-gradient(to bottom, rgba(232,244,255,0) 55%, rgba(232,244,255,.28) 100%); }
+#talk.frame .tk-dim { background: rgba(255,246,230,.55); }
 #talk .tk-top { position: absolute; left: var(--safe-l); right: var(--safe-r); top: var(--tk-top, var(--safe-t)); display: flex; align-items: center; gap: var(--s-2); }
 #talk .tk-bond { display: inline-flex; align-items: center; gap: calc(4*var(--u)); min-height: 44px; padding: 0 calc(14*var(--u)); border-radius: var(--r-pill); background: rgba(255,250,242,.94); box-shadow: var(--e-1); font-size: max(13px, var(--fs-body)); font-weight: 700; color: #8a3b2a; }
 #talk .tk-callb { display: inline-flex; align-items: center; gap: calc(6*var(--u)); min-height: 44px; padding: 0 calc(14*var(--u)); border-radius: var(--r-pill); background: #2e7d4f; color: #fff; font-size: max(13px, var(--fs-body)); font-weight: 700; box-shadow: var(--e-1); }
