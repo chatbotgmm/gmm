@@ -287,8 +287,8 @@ export function giftPickHtml(u, world) {
   const list = giftables(world).map((g, i) => ({ ...g, i, x: giftKnown(u, g.id) }))
     .sort((a, b) => (order[key(b)] - order[key(a)]) || (a.i - b.i));
   const n = pocketCount(world) + list.filter(g => g.kind === "fish").reduce((s, g) => s + g.n, 0);
-  const hint = factRow(!know ? [{ icon: "❔", text: "취향 아직 몰라요" }, { icon: "♡", text: "↓ 좋아하지 않으면", tone: "low" }]
-    : p.likes?.length ? [{ icon: "♥", text: names(p.likes), tone: "ok" }, p.dislikes?.length ? { icon: "👎", text: names(p.dislikes), tone: "low" } : null, { icon: "♡", text: "↓ 그 밖은 조금" }]
+  const hint = factRow(!know ? [{ icon: "❔", text: "취향 아직 몰라요" }, { icon: "💔", text: "안 좋아하는 건 정 ↓" }]
+    : p.likes?.length ? [{ icon: "♥", text: names(p.likes), tone: "ok" }, p.dislikes?.length ? { icon: "👎", text: names(p.dislikes), tone: "low" } : null, { icon: "💔", text: "그 밖은 정 조금 ↓" }]
     : [{ icon: "🤲", text: "선물보다 쓰다듬기 ♥" }]);
   const icon = g => g.clothes ? "🧣" : g.stampGift ? "⭐" : g.kind === "fish" ? "🐟" : "🎁";
   const btn = g => { const k = key(g), up = g.stampGift && (k === 2 || k === "u");
