@@ -117,7 +117,7 @@ test("화면 단추(ui/upgradeView.js): 글·꺼짐·사유 · 확인창 글", (
   const { w } = town(26); const cl = clinicWithRoom(w); w.bank.vault = 300;
   const house = [...w.buildings.values()].find(b => b.defId === "house"); assert.equal(upgradeButtonInfo(w, house).show, false);
   const fee = w.upgradeCheck(cl).fee, on = upgradeButtonInfo(w, cl);
-  assert.deepEqual([on.show, on.disabled, on.text, on.why], [true, false, `🏥 종합병원으로 업그레이드 · 설계비 🪙${fee}`, ""]);
+  assert.deepEqual([on.show, on.disabled, on.text, on.why], [true, false, `🏥 종합병원으로 업그레이드, 설계비 🪙${fee}`, ""]);
   w.rank = 1; const off = upgradeButtonInfo(w, cl); assert.equal(off.disabled, true); assert.match(off.why, /별 2개 마을이 되면/); w.rank = 2;
   const ask = upgradeAsk(w, cl); assert.equal(ask.title, "🏥 종합병원으로 업그레이드할까요?");
   assert.match(ask.body, /5×4칸으로 넓혀/); assert.match(ask.body, /침대 3 → 6개/); assert.match(ask.body, new RegExp(`설계비 🪙${fee}을 금고에서`));

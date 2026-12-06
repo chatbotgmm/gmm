@@ -16,7 +16,7 @@ export const canShowUpgrade = b => !!b && !!BUILDINGS[b.defId]?.upgradeTo;
 export function upgradeButtonInfo(w, b, r = w.upgradeCheck(b)) {
   if (!canShowUpgrade(b)) return { show: false, disabled: true, text: "", why: "", fee: 0, to: null };
   const to = r.to || BUILDINGS[BUILDINGS[b.defId].upgradeTo], fee = r.fee || 0;
-  const text = `${UP_ICON[to.id] || "⬆"} ${to.name}으로 업그레이드${w.economy ? ` · 설계비 🪙${fmtNum(fee)}` : ""}`;
+  const text = `${UP_ICON[to.id] || "⬆"} ${to.name}으로 업그레이드${w.economy ? `, 설계비 🪙${fmtNum(fee)}` : ""}`;
   return { show: true, disabled: !r.ok, text, why: r.ok ? "" : r.reason, fee, to };
 }
 

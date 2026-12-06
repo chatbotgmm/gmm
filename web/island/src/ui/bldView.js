@@ -6,24 +6,25 @@
 //    parts는 따로따로 다시 그리는 칸들의 HTML(값이 같은 칸은 hud가 손대지 않음 → 당번 목록 단추를 누르는 중에 환자 시간이 바뀌어도 누름이 사라지지 않음)
 //  · 접기(자세히)는 more(key, title, html, opts)를 받아 씀(hud.more = 이번 실행 동안 펼침 기억)
 import { BUILDINGS, JOBS, CLOTHES, CLOTHES_ORDER, FURNITURE, SHOP_FURNITURE, ITEMS } from "../data/catalog.js";
-import { ITEM_ICON, ITEM_NAME, RAW, GRANARY_BUY, GRANARY_MAX, MAT_CAP, RATION_FULL, FOOD_FULL } from "../world/economy.js";
+import { ITEM_ICON, ITEM_NAME, RAW, GRANARY_BUY, GRANARY_MAX, MAT_CAP, RATION_FULL, FOOD_FULL, FOOD_PRICE } from "../world/economy.js";
 import { scaleP } from "../world/monetary.js";
 import { HUNGER_PER_SEC } from "../world/jobs.js";
 import { COCOA_PRICE } from "../world/climate.js";
 import { CUPS_PER_WAGE } from "../world/cafe.js";
-import { GRANARY_ROLE, granaryToday, winterDaysOf, winterMealsPerDay, daysToWinter, dateOfKey, WINTER_HINT_DAYS, MATS, STAB_MODES, STAB_MIN, STAB_FLOOR } from "../world/granary.js";
+import { granaryToday, winterDaysOf, winterMealsPerDay, daysToWinter, dateOfKey, WINTER_HINT_DAYS, MATS, STAB_MODES, STAB_MIN, STAB_FLOOR } from "../world/granary.js";
 import { DONATE_KINDS, DONATE_GIFTS, donatedCount } from "../world/aquarium.js";
 import { WISH_REWARD } from "../world/wishes.js";
 import { granaryFact } from "./appViews.js";
 import { siteNeed } from "../units/unitBrain.js";
 import { waterFactor, waterEdges, DRY_BELOW, MOIST_OK } from "../world/farming.js";
-import { DOCTOR_WAGE, SICK } from "../world/health.js";
+import { DOCTOR_WAGE, SICK, RECOVER, MED_BOOST } from "../world/health.js";
+import { canPeek } from "../world/interiors.js";
 import { owns } from "../world/furniture.js";
 import { newsDay } from "../world/news.js";
 import { fmtLeft, sickLeftOf, stateLabelOf, sickLeftText } from "./gullView.js";
 import { VIEW, leftWord } from "./viewPrefs.js";
 import { WEATHER, SEASONS } from "../world/season.js";
-import { sumHead, moreBox, fmtNum } from "./hudParts.js";
+import { sumHead, moreBox, fmtNum, factRow, rowList, priceBand, flowLine, speedBars, waveSvg } from "./hudParts.js";
 import { josa } from "../util.js";
 /** 밭이 다 자라기까지: 쉬운 보기는 낱말, 🔧 자세히 보기는 분·초 */
 const growLeft = s => VIEW.adv ? `${fmtLeft(s)} 남음` : { "곧": "곧 다 자라요", "조금 더": "조금 더 자라야 해요", "한참": "한참 자라야 해요" }[leftWord(s)];
@@ -53,10 +54,10 @@ export function siteStepOf(b, w) {
   if (s.step === "fetch") return { step: "fetch", text: "🏦 재료 가지러 가는 중" };
   if (s.step === "gather") {
     const parts = Object.keys(s.need).filter(k => s.need[k] > 0).map(k => `${bdIcon(k)} ${s.got[k] || 0}/${s.need[k]}`);
-    return { step: "gather", text: `${parts.join(" · ")} 모으는 중` };
+    return { step: "gather", text: `${parts.join(" ")} 모으는 중` };
   }
   const n = s.cycles || 0;
-  return { step: "build", text: `🔨 짓는 중${n > 0 ? ` · 망치질 ${n}번 남음` : ""}` };
+  return { step: "build", text: `🔨 짓는 중${n > 0 ? `, 망치질 ${n}번 남음` : ""}` };
 }
 /** 문 앞까지 길이 없어 일꾼이 못 오는 공사장인가(갈매미가 길찾기에 실패해 잠깐 적어 둔 noWay) */
 export const siteBlocked = (b, w) => w.units.some(u => u.noWay?.[b.id] > w.time);
@@ -70,18 +71,18 @@ export function siteCardOf(b, w, more = bdMore) {
   const def = BUILDINGS[b.defId], pct = Math.floor(Math.max(0, Math.min(1, b.hits / (b.need || 1))) * 100);
   const st = siteStepOf(b, w), by = b.supply && bdUnit(w, b.supply.by), ready = siteReadyOf(b), job = JOBS[def.builtBy] || JOBS.builder;
   const head = sumHead({ icon: "🔨", big: `${pct}%`, label: "지어짐", lineHtml: `<b>${bdEsc(st.text)}</b>`, bar: pct / 100, tone: st.step === "wait" || st.step === "blocked" ? "warn" : null });
-  const who = by ? `<button type="button" class="bc-who" data-act="follow" data-id="${bdEsc(by.unitId)}">👷 ${bdEsc(by.name)} 맡음 · 따라가기</button>`
-    : `<p class="bc-note">맡은 갈매미가 없어요. ${job.icon} ${bdEsc(job.name)}가 틈나면 와서 지어요</p>`;
+  const who = by ? `<button type="button" class="bc-who" data-act="follow" data-id="${bdEsc(by.unitId)}">👷 ${bdEsc(by.name)} 맡음, 따라가기 ›</button>`
+    : st.step === "blocked" ? "" : `<p class="bc-line">👷 아직 없음 → ${job.icon} ${bdEsc(job.name)}가 와요</p>`;
   const blocked = siteBlocked(b, w);
-  const lead = (ready && ready.need ? `<p class="bc-line">📦 이번에 쓸 재료 <b>${ready.got}/${ready.need}</b></p>` : "") +
-    (blocked ? `<p class="bc-warn">🚧 문 앞까지 길이 없어서 일꾼이 못 와요. 길을 이어 주세요</p>` : "");
-  // 자세히: 이번 몫 재료 표 · 끝까지 남은 재료 · 낸 설계비
+  const lead = rowList([ready && ready.need ? { icon: "📦", label: "이번에 쓸 재료", value: `${ready.got} / ${ready.need}` } : null]) +
+    (blocked ? `<p class="bc-warn">🚧 문 앞 길이 끊겼어요 → 길을 이어 주세요</p>` : "");
+  // 자세히: 이번 몫 재료 · 끝까지 남은 재료 · 남은 망치질 · 낸 설계비(다 짓기 전 철거하면 돌려받음)
   const s = b.supply, total = s?.total || siteNeed(b).total, cycles = s ? s.cycles : siteNeed(b).cycles;
-  const trip = s ? Object.keys(s.need).filter(k => s.need[k] > 0).map(k => `<tr><td>${bdIcon(k)} 이번에 쓸 것</td><td>${s.got[k] || 0} / ${s.need[k]}</td></tr>`).join("") : "";
-  const left = Object.keys(total).filter(k => total[k] > 0).map(k => `${bdIcon(k)} ${total[k]}`).join(" · ") || "없음";
-  const fee = b.fee > 0 ? `🪙${fmtNum(b.fee)}, 다 짓기 전에 철거하면 돌려받아요` : "없음";
-  const body = `<table class="tbl bc-tbl">${trip}<tr><td>끝까지 남은 재료</td><td>${left}</td></tr><tr><td>남은 망치질</td><td>${cycles}번</td></tr><tr><td>낸 설계비</td><td>${fee}</td></tr></table>`;
-  return { title: `🔨 ${def.name}`, sub: "공사장", parts: [head, who + lead, more(`site.more`, "📦 재료·설계비", body)] };
+  const trip = s ? Object.keys(s.need).filter(k => s.need[k] > 0).map(k => ({ icon: bdIcon(k), label: "이번에 쓸 것", value: `${s.got[k] || 0} / ${s.need[k]}` })) : [];
+  const left = Object.keys(total).filter(k => total[k] > 0).map(k => `${bdIcon(k)} ${total[k]}`).join(" ") || "없음";
+  const body = rowList([...trip, { icon: "🧱", label: "끝까지 남은 재료", value: left }, { icon: "🔨", label: "남은 망치질", value: `${cycles}번` },
+    { icon: "🪙", label: "낸 설계비", value: b.fee > 0 ? `🪙${fmtNum(b.fee)}` : "없음" }, b.fee > 0 ? { icon: "↩️", label: "다 짓기 전에 철거하면", value: "돌려받아요" } : null]);
+  return { title: `🔨 ${def.name}`, sub: "공사장", parts: [head, who + lead, more(`site.more`, "📦 재료와 설계비", body)] };
 }
 
 // ---- 밭
@@ -110,20 +111,20 @@ export function fieldNearWater(b, w) {
 }
 export function fieldCardOf(b, w, more = bdMore) {
   const plots = fieldPlotsOf(b, w), n = fieldSummaryOf(plots);
-  const line = [n.ripe ? `🌾 다 자람 ${n.ripe}` : "", n.growing ? `🌱 자라는 중 ${n.growing}` : "", n.empty ? `🟫 빈 칸 ${n.empty}` : ""].filter(Boolean).join(" · ") || "칸이 없어요";
+  const line = [n.ripe ? `🌾 다 자람 ${n.ripe}` : "", n.growing ? `🌱 자라는 중 ${n.growing}` : "", n.empty ? `🟫 빈 칸 ${n.empty}` : ""].filter(Boolean).join(", ") || "칸이 없어요";
   const head = sumHead({ icon: "🌱", big: `${plots.length}칸`, label: "밭", line, tone: n.thirsty ? "warn" : null, toneText: n.thirsty ? `💧 목마름 ${n.thirsty}` : "" });
   const farmers = [...new Set(plots.map(p => p.claimed).filter(id => id != null))].map(id => bdUnit(w, id)).filter(Boolean);
   const hasFarmer = w.units.some(u => u.job === "farmer");
-  const who = farmers.length ? `<p class="bc-line">🌾 지금 일하는 농부: <b>${farmers.map(u => bdEsc(u.name)).join(", ")}</b></p>`
-    : hasFarmer ? `<p class="bc-note">🌾 농부가 틈나면 와서 심고 거두고 물을 줘요</p>` : `<p class="bc-warn">🌾 농부 갈매미가 있어야 심고 거둬요</p>`;
-  const dry = fieldNearWater(b, w) ? "" : `<p class="bc-warn">🌧️ 물가가 멀어서 물을 못 길어요. 비가 와야 젖어요</p>`;
+  const who = farmers.length ? `<p class="bc-line">🌾 농부 <b>${farmers.map(u => bdEsc(u.name)).join(", ")}</b></p>`
+    : hasFarmer ? `<p class="bc-note">🌾 농부가 와서 심고 거두고 물을 줘요</p>` : `<p class="bc-warn">🌾 농부가 있어야 심고 거둬요</p>`;
+  const dry = fieldNearWater(b, w) ? "" : `<p class="bc-warn">🌧️ 물가가 멀어요 → 비 올 때만 젖어요</p>`;
   const rows = plots.map((p, i) => {
     const m = Math.round(Math.max(0, Math.min(1, p.moisture ?? 1)) * 20) * 5, ph = plotPhaseOf(p), left = plotLeftOf(p, w);
     const tone = (p.moisture ?? 1) < DRY_BELOW ? "dry" : (p.moisture ?? 1) < MOIST_OK ? "low" : "ok";
-    return `<tr><td>${i + 1}. ${PLOT_PHASE[ph]}</td><td><span class="bc-moist" data-tone="${tone}"><i style="width:${m}%"></i></span> 💧${VIEW.adv ? `${m}%` : { dry: "말랐어요", low: "목말라요", ok: "촉촉해요" }[tone]}</td><td>${ph === "empty" || ph === "ripe" ? "" : growLeft(left)}</td></tr>`;
+    return `<tr><td>${i + 1}. ${PLOT_PHASE[ph]}</td><td><span class="bc-moist" data-tone="${tone}" style="--tick:${Math.round(MOIST_OK * 100)}%"><i style="width:${m}%"></i></span> 💧${VIEW.adv ? `${m}%` : { dry: "말랐어요", low: "목말라요", ok: "촉촉해요" }[tone]}</td><td>${ph === "empty" || ph === "ripe" ? "" : growLeft(left)}</td></tr>`;
   }).join("");
-  const body = `<table class="tbl bc-tbl bc-plots">${rows}</table><p class="bc-note">💧 ${Math.round(MOIST_OK * 100)}% 아래로 마르면 천천히 자라요. 시들지는 않아요</p>`;
-  return { title: "🌱 밭", sub: `${plots.length}칸`, parts: [head, who + dry, more("field.plots", "칸별 촉촉함·남은 시간", body, { note: n.thirsty ? `목마름 ${n.thirsty}` : "" })] };
+  const body = `<table class="tbl bc-tbl bc-plots">${rows}</table><p class="bc-note">💧 ${Math.round(MOIST_OK * 100)}%↓ 눈금 아래 → 🐢 천천히 자라요, 시들진 않아요</p>`;
+  return { title: "🌱 밭", sub: `${plots.length}칸`, parts: [head, who + dry, more("field.plots", "💧 칸마다 보기", body, { note: n.thirsty ? `목마름 ${n.thirsty}` : "" })] };
 }
 
 // ---- 의원
@@ -135,23 +136,32 @@ export function clinicBedsOf(b, w) {
   while (out.length < beds) out.push(null);
   return out;
 }
+/** 당번 고르기 단추 판(의원 당번 · 카페 바리스타): 이름 밑에 한 줄(무슨 일을 하던 갈매미인지 · 뽑으면 무엇이 바뀌는지) */
+export function pickerHtml(list, act, onId) {
+  return `<div class="bc-pick">${list.map(o => { const on = o.id === (onId ?? "");
+    return `<button type="button" data-act="${act}" data-id="${bdEsc(o.id)}" aria-pressed="${on}"${on ? ` class="on"` : ""}><b>${on ? "✓ " : ""}${bdEsc(o.name)}</b><small>${bdEsc(o.note)}</small></button>`; }).join("")}</div>`;
+}
+const bdJobOf = u => JOBS[u.job] || { icon: "🐦", name: "갈매미" };
+/** 낫는 빠르기(health.js RECOVER): 밖 · 집 · 집 침대 · 병원 · 당번 있는 병원. now: 지금 이 병원의 칸(clinic|doctor) */
+export const RECOVER_ROWS = [["out", "🌳", "밖"], ["inside", "🏠", "집 안"], ["bed", "🛏️", "집 침대"], ["clinic", "🏥", "병원"], ["doctor", "🩺", "당번 있음"]];
 export function clinicCardOf(b, w, more = bdMore) {
   const def = BUILDINGS[b.defId], beds = clinicBedsOf(b, w), used = beds.filter(Boolean).length, doc = w.doctorOf(b), docIn = w.doctorIn?.(b);
-  const head = sumHead({ icon: "🛏️", big: `${used}/${def.beds || 0}`, label: "침대", line: doc ? `🩺 당번 의사: ${doc.name}${docIn ? ", 병원에 있어요" : ""}` : "🩺 당번이 없어도 침대에서 쉬며 나아요" });
-  const slots = `<ul class="bc-beds">${beds.map(s => !s ? `<li class="dim">🛏️ 빈 침대</li>`
-    : `<li>${(SICK[s.u.sick.kind] || SICK.cold).icon} <b>${bdEsc(s.u.name)}</b> · ${s.coming ? "오는 중" : sickLeftText(sickLeftOf(s.u, w))}</li>`).join("")}</ul>`;
-  const list = [{ id: "", name: "당번 없음", note: "침대만 써요" }, ...w.units.filter(u => !u.sick || u.unitId === b.doctor).map(u => ({ id: u.unitId, name: u.name, note: `${(JOBS[u.job] || {}).icon || ""} ${(JOBS[u.job] || {}).name || ""}` }))];
-  const pick = `<p class="bc-note">당번은 환자가 오면 병원에 와서 약을 줘요. 약을 먹으면 더 빨리 나아요. 한 마리 고칠 때마다 금고에서 품삯 🪙${DOCTOR_WAGE}을 줘요</p><div class="bc-pick">` +
-    list.map(o => { const on = (o.id === "" && !doc) || (doc && o.id === doc.unitId);
-      return `<button type="button" data-act="doctor" data-id="${bdEsc(o.id)}" aria-pressed="${on}"${on ? ` class="on"` : ""}>${on ? "✓ " : ""}${bdEsc(o.name)} <span class="dim">${bdEsc(o.note.trim())}</span></button>`; }).join("") + `</div>`;
+  const sickN = w.units.filter(u => u.sick).length;
+  const head = sumHead({ icon: "🛏️", big: `${used}/${def.beds || 0}`, label: "침대", tone: used ? "warn" : "ok",
+    toneText: used ? `아픈 갈매미 ${used}마리` : sickN ? "" : "아픈 갈매미 없어요", line: doc ? `🩺 ${doc.name}${docIn ? " 진료 중" : ""}` : "🩺 당번 없음" });
+  const slots = used ? `<ul class="bc-beds">${beds.filter(Boolean).map(s => `<li>${(SICK[s.u.sick.kind] || SICK.cold).icon} <b>${bdEsc(s.u.name)}</b> ${s.coming ? "오는 중" : sickLeftText(sickLeftOf(s.u, w))}</li>`).join("")}</ul>` : "";
   const L = w.bank?.ledger, last = L && L[L.length - 1], today = last && last.day === newsDay(w.time) ? last.clinic || 0 : 0;
+  const rows = rowList([{ icon: "🏦", label: "오늘 진료 수입", value: `🪙${fmtNum(today)}`, zero: !today }, { icon: "🤧", label: "섬에 아픈 갈매미", value: `${sickN}마리`, zero: !sickN }]);
+  const bars = speedBars(RECOVER_ROWS.map(([k, i, l]) => ({ icon: i, label: l, x: RECOVER[k], on: k === (docIn ? "doctor" : "clinic") })), { title: "🤧 낫는 빠르기" });
+  const list = [{ id: "", name: "당번 없음", note: "🛏️ 침대만 써요" }, ...w.units.filter(u => !u.sick || u.unitId === b.doctor).map(u => ({ id: u.unitId, name: u.name, note: `${bdJobOf(u).icon} ${bdJobOf(u).name} 쉼` }))];
+  const pick = flowLine([{ icon: "🏦", label: "금고" }, { icon: "🪙", big: `${DOCTOR_WAGE}`, label: "한 마리에" }, { icon: "🩺", label: "당번" }, { icon: "💊", label: "약" }, { icon: "😊", label: "더 빨리" }], { label: `당번이 약을 주면 더 빨리 나아요. 한 마리에 금고에서 품삯 ${DOCTOR_WAGE}` }) +
+    rowList([{ icon: "🩺", label: "환자가 오면", value: "하던 일 쉬고 병원으로" }, { icon: "☕", label: "바리스타와", value: "같이 못 맡아요" }]) + pickerHtml(list, "doctor", doc ? doc.unitId : "");
   const sick = w.units.filter(u => u.sick).map(u => { const ib = u.insideBuildingId && w.buildings.get(u.insideBuildingId);
-    return `<li>${(SICK[u.sick.kind] || SICK.cold).icon} ${bdEsc(u.name)} · ${ib ? `${bdEsc(BUILDINGS[ib.defId].name)} 안` : bdEsc(stateLabelOf(u))} · ${sickLeftText(sickLeftOf(u, w))}</li>`; }).join("");
-  const info = `<p class="bc-line">🏦 오늘 진료 수입 <b>🪙${fmtNum(today)}</b> <span class="dim">금고로 들어가요</span></p>` +
-    `<b class="bc-sub">아픈 갈매미</b>${sick ? `<ul class="bc-list">${sick}</ul>` : `<p class="dim">지금 아픈 갈매미가 없어요</p>`}` +
-    `<p class="bc-note">감기는 밖에서보다 집에서, 집보다 병원 침대에서 훨씬 빨리 나아요.</p>`;
-  return { title: `🏥 ${def.name}`, sub: `침대 ${def.beds || 0}개`, parts: [head, slots,
-    more("clinic.doc", "🩺 당번 정하기", pick, { note: doc ? doc.name : "없음" }), more("clinic.more", "자세히 보기", info), PEEK_HINT] };
+    return `<li>${(SICK[u.sick.kind] || SICK.cold).icon} ${bdEsc(u.name)}, ${ib ? `${bdEsc(BUILDINGS[ib.defId].name)} 안` : bdEsc(stateLabelOf(u))}, ${sickLeftText(sickLeftOf(u, w))}</li>`; }).join("");
+  const info = rowList([{ icon: "🏦", label: "진료 수입", value: "금고로" }, { icon: "💊", label: "약 먹으면", value: `×${MED_BOOST} 더 빨리` }]) +
+    (sick ? `<b class="bc-sub">아픈 갈매미</b><ul class="bc-list">${sick}</ul>` : "");
+  return { title: `🏥 ${def.name}`, sub: "", parts: [head, slots + rows, bars,
+    more("clinic.doc", "🩺 당번 정하기", pick, { note: doc ? doc.name : "없음" }), more("clinic.more", "자세히", info), peekBtn(b, w)] };
 }
 
 // ---- 잡화점
@@ -165,16 +175,16 @@ export function shopCardOf(b, w, tab = shopTabDefault(w)) {
   let body;
   if (tab === "clothes") {
     body = `<ul class="bc-shop">${CLOTHES_ORDER.map(id => { const c = CLOTHES[id];
-      return `<li><span class="bc-ico" aria-hidden="true">${c.icon}</span><div><b>${bdEsc(c.name)}</b> <span class="bc-price">🪙${c.price}</span><br><span class="dim">가진 갈매미 ${clothesOwners(w, id)}/${n} · ${c.below}° 아래에서 입어요 · 보온 +${c.warmth}°</span></div></li>`; }).join("")}</ul>` +
-      `<p class="bc-note">추위를 겪어 본 갈매미가 돈이 모이면 자기 돈으로 사요</p>` +
-      `<button type="button" class="bc-go" data-act="stamp">📋 도장 가게에서 손뜨개 목도리를 선물할 수 있어요</button>`;
+      return `<li><span class="bc-ico" aria-hidden="true">${c.icon}</span><div><b>${bdEsc(c.name)}</b> <span class="bc-price">🪙${c.price}</span><br><span class="dim">👥 ${clothesOwners(w, id)}/${n}  🌡️ ${c.below}°↓  🔥 +${c.warmth}°</span></div></li>`; }).join("")}</ul>` +
+      `<p class="bc-note">🥶 추워 본 갈매미가 🪙 모이면 스스로 사요</p>` +
+      `<button type="button" class="bc-go" data-act="stamp">📋 도장 가게: 손뜨개 목도리 선물</button>`;
   } else {
     const houses = [...w.buildings.values()].filter(h => BUILDINGS[h.defId].house && w.isDone(h));
     body = `<ul class="bc-shop">${SHOP_FURNITURE.map(id => { const f = FURNITURE[id], have = houses.filter(h => owns(h, id)).length;
-      return `<li><div><b>${bdEsc(f.name)}</b> <span class="bc-price">🪙${f.price}</span> <span class="dim">· 아늑함 +${f.comfort} · 가진 집 ${have}/${houses.length}</span></div></li>`; }).join("")}</ul>` +
-      `<p class="bc-note">집주인이 돈이 모이면 자기 돈으로 사 가요</p>`;
+      return `<li><div><b>${bdEsc(f.name)}</b> <span class="bc-price">🪙${f.price}</span> <span class="dim">🛋️ +${f.comfort}  🏠 ${have}/${houses.length}</span></div></li>`; }).join("")}</ul>` +
+      `<p class="bc-note">🏠 집주인이 🪙 모이면 스스로 사 가요</p>`;
   }
-  return { title: "🏪 잡화점", sub: "가구·옷을 팔아요", parts: [tabs, body] };
+  return { title: "🏪 잡화점", sub: "가구와 옷", parts: [tabs, body] };
 }
 
 // ---- 사용자 모델 15개의 역할 카드(catalog def.role): 한 줄 + 앱 단추(def.role.app) + 건물마다 덧붙이는 칸
@@ -190,23 +200,23 @@ export function forecastOf(w) {
 }
 export function roleCardOf(b, w) {
   const def = BUILDINGS[b.defId], r = def.role || {}, parts = [`<p class="bc-line">${bdEsc(r.line || "")}</p>`];
-  if (def.visit) { const n = visitorsIn(b, w); parts.push(`<p class="bc-note">${n ? `지금 <b>${n}마리</b>가 안에 있어요` : "아직 들른 갈매미가 없어요"}</p>`, PEEK_HINT); }   // 🚪 들르는 곳은 문을 눌러 들여다볼 수 있음(render/peek.js 3단계)
+  if (def.visit) { const n = visitorsIn(b, w); parts.push(rowList([{ icon: "🐦", label: "지금 안에", value: `${n}마리` }]), peekBtn(b, w)); }   // 🚪 들르는 곳은 문을 눌러 들여다볼 수 있음(render/peek.js 3단계)
   if (def.inn) {
     const gs = (w.guests || []).filter(g => g.bed === b.id);
-    parts.push(`<p class="bc-note">🛏️ 손님 침대 <b>${gs.length}/${def.inn}</b></p>` + (gs.length ? `<p class="bc-note">묵는 손님 ${gs.map(g => bdEsc(g.name)).join(", ")}</p>` : ""));
+    parts.push(rowList([{ icon: "🛏️", label: "손님 침대", value: `${gs.length} / ${def.inn}` }, { icon: "🧳", label: "묵는 손님", value: gs.map(g => g.name).join(", "), zero: !gs.length }]));
   }
   if (def.forecast) {
     const f = forecastOf(w), W = k => WEATHER[k] || WEATHER.clear;
     parts.push(`<p class="bc-line">${W(f.now).icon} 지금 <b>${W(f.now).name}</b>, ${f.soon}</p>` +
-      `<p class="bc-note">다음 날씨 ${f.next.slice(0, 3).map(x => `${W(x.k).icon} ${W(x.k).name} ${x.p}%`).join(", ")}</p>`);
+      rowList(f.next.slice(0, 3).map(x => ({ icon: W(x.k).icon, label: `다음 ${W(x.k).name}`, value: `${x.p}%` }))));
   }
   if (def.furnShop) {
     const houses = [...w.buildings.values()].filter(h => BUILDINGS[h.defId].house && w.isDone(h));
     parts.push(`<ul class="bc-shop">${SHOP_FURNITURE.map(id => { const f = FURNITURE[id], have = houses.filter(h => owns(h, id)).length;
-      return `<li><div><b>${bdEsc(f.name)}</b> <span class="bc-price">🪙${f.price}</span> <span class="dim">아늑함 +${f.comfort}, 가진 집 ${have}/${houses.length}</span></div></li>`; }).join("")}</ul>`);
+      return `<li><div><b>${bdEsc(f.name)}</b> <span class="bc-price">🪙${f.price}</span> <span class="dim">🛋️ +${f.comfort}  🏠 ${have}/${houses.length}</span></div></li>`; }).join("")}</ul>`);
   }
   const easyMon = r.app === "mon" && !VIEW.adv;                                    // 쉬운 보기엔 중앙은행 탭이 없어 은행 금고가 열림(hud.openRoleApp): 단추 글과 안내를 그에 맞춤
-  if (easyMon) parts.push(`<p class="bc-note">금리는 🔧 자세히 보기를 켜면 정할 수 있어요</p>`);
+  if (easyMon) parts.push(`<button type="button" class="bc-go" data-act="settings">🔧 금리도 정하려면 자세히 보기 켜기</button>`);
   if (r.app) parts.push(`<button type="button" class="bc-go" data-act="app" data-app="${bdEsc(r.app)}">${bdEsc(easyMon ? "🏦 은행 금고 열기" : r.btn || "열기")}</button>`);
   return { title: `${ROLE_ICON[def.id] || "🏛️"} ${def.name}`, sub: r.sub || "", parts };
 }
@@ -225,125 +235,156 @@ const bdGo = (app, label) => `<button type="button" class="bc-go" data-act="app"
 const bdRole = t => `<p class="bc-line">${bdEsc(t)}</p>`;
 const bdOne = n => Math.round(n * 10) / 10;
 
-/** 물가 안정 단추 밑 짧은 한 줄: 무엇을 하는지(granary.js stabBand·stabPrice 규칙 그대로) */
-export const STAB_SUB = ["값 안 잡음", "조금 잡음", "꽉 잡음"];
+/** 물가 안정 단추 밑 짧은 한 줄: 누르면 무엇이 바뀌는지(granary.js stabBand·stabPrice 규칙 그대로).
+ *  끄기 = 값과 상관없이 늘 사 모으고 풀지 않음 · 보통 = 비싸지면 지금 값보다 한 칸 싸게 풂 · 강하게 = 한 해 평소 값(base)에 묶어 풂. 알림(hud.js)도 같은 글을 씀 */
+export const stabSubOf = (v, base = "🪙3") => ["📥 늘 모음", "📤 한 칸 싸게", `📤 ${base}에 묶음`][v] ?? "";
+/** 세기를 바꿨을 때 알림 한 줄(카드 단추 밑 글과 같은 말) */
+export const stabToastOf = (v, base) => `⚖️ 물가 안정 ${(STAB_MODES.find(o => o.v === v) || STAB_MODES[1]).name} → ${stabSubOf(v, base)}`;
 
-/** 저장고 매입이 막힌 까닭을 숫자로: 은행은 품삯 줄 돈(BUY_KEEP × P)을 남기고 그 위로만 음식을 사 모음(World.granaryCanBuy).
+/** 저장고 매입이 막힌 까닭을 셈 한 줄로: 은행은 품삯 줄 돈(BUY_KEEP × P)을 남기고 그 위로만 음식을 사 모음(World.granaryCanBuy).
  *  금고가 위쪽 줄에서 「알맞음」이어도 이 몫 때문에 못 살 수 있어 「모자라서」만으로는 헷갈림 */
 export function storeVaultWarn(vault, keep) {
   const k = Math.ceil(keep), free = Math.max(0, Math.floor(vault - keep));
-  return `<p class="bc-warn">🏦 금고 🪙${fmtNum(Math.floor(vault))}에서 품삯 몫 🪙${fmtNum(k)} 빼면 🪙${fmtNum(free)}, 음식 하나 🪙${GRANARY_BUY}라 못 사 모아요</p>`;
+  return `<p class="bc-warn">🏦 ${fmtNum(Math.floor(vault))} − 품삯 몫 ${fmtNum(k)} = 🪙${fmtNum(free)} → ⚠️ 음식 🪙${GRANARY_BUY}짜리 못 사요</p>`;
+}
+/** 물가 안정 지금 상태 칩(3가지 + 기다림): 📤 푸는 중 · 📥 모으는 중 · ⏸ 쉬는 중 · ⏸ 풀기 대기 · 📥 겨울 몫 먼저 */
+export function stabStateOf(w, mode, band, idx0, show) {
+  if (mode === 0) return { icon: "📥", text: "늘 모으는 중" };
+  if (w.stabSelling?.()) return w.stabBuyOk?.() ? { icon: "📥📤", text: `모으며 🪙${show(w.stabPrice())}에 풂`, tone: "ok" } : { icon: "📤", text: `🪙${show(w.stabPrice())}에 푸는 중`, tone: "ok" };
+  if (idx0 > band.sell && (w.granary || 0) < STAB_MIN) return { icon: "⏸️", text: `풀기 대기 🍗 ${w.granary || 0}/${STAB_MIN}`, tone: "low" };
+  if (idx0 <= band.buy) return { icon: "📥", text: "싸서 모으는 중", tone: "ok" };
+  if ((w.granary || 0) < (w.granaryCap?.() ?? GRANARY_MAX) * STAB_FLOOR) return { icon: "📥", text: "겨울 몫 먼저 모음" };
+  return { icon: "⏸️", text: "비싸서 쉬는 중" };
 }
 
-/** 🏚️ 저장고: 음식 n / 칸(막대) · 역할 한 줄 · ❄️ 겨울까지 N일, 버틸 수 있는 날 M일 · 🧱 이 저장고 재료 · ⚖️ 물가 안정 세기(끄기 보통 강하게) · 자세히.
- *  today: 기기 날짜(겨울까지 남은 날, 없으면 마을의 오늘 부탁 날짜 → 기기 시계) */
+/** 🏚️ 저장고(B + C): 머리 한 줄(음식 n / 칸, 막대, 상태) → 「이름 …… 숫자」 줄(겨울 버팀 · 오늘 0이 아닌 것) → 🧱 흐름 줄 → ⚖️ 값 띠와 물결 단추 → 자세히(셈과 규칙 표).
+ *  부제는 두지 않음(머리 문장과 겹침). today: 기기 날짜(겨울까지 남은 날, 없으면 마을의 오늘 부탁 날짜 → 기기 시계) */
 export function storeCardOf(b, w, more = bdMore, today = null) {
   const n = w.granary || 0, cap = w.granaryCap ? Math.max(GRANARY_MAX, w.granaryCap()) : GRANARY_MAX, gf = granaryFact(w), t = granaryToday(w.granaryLog, newsDay(w.time)), stores = w.storeBs ? w.storeBs().length : 1;
-  const head = sumHead({ icon: "🏚️", big: `${fmtNum(n)} / ${cap}`, label: stores > 1 ? `음식 저장고 ${stores}채 합` : "음식", bar: n / cap,
-    tone: gf.tone, toneText: gf.tone === "empty" ? "비었어요" : gf.tone === "low" ? "얼마 안 남았어요" : "" });
   const pop = w.units.length, days = winterDaysOf(w), per = winterMealsPerDay(w);
   const d = today || dateOfKey(w.daily?.key) || new Date(), toWinter = daysToWinter(d, w.season);
-  const hold = days == null ? "주민이 없어요" : `버틸 수 있는 날 마을 시간 <b>${days}일</b>`;
-  const winter = `<p class="bc-line">❄️ ${toWinter > 0 ? `겨울까지 <b>${toWinter}일</b>, ` : "지금 겨울, "}${hold}</p>` +
-    (toWinter > 0 && toWinter <= WINTER_HINT_DAYS && days != null && days < 1 ? `<p class="bc-warn">겨울엔 낚시와 밭일이 줄어요. 지금 채워 두세요</p>` : "");
+  const short = days != null && days < 1;
+  const head = sumHead({ icon: "🏚️", big: `${fmtNum(n)} / ${cap}`, label: stores > 1 ? `음식, ${stores}채 합` : "음식", bar: n / cap,
+    tone: gf.tone, toneText: gf.tone === "empty" ? "음식이 비었어요" : gf.tone === "low" ? "겨울 음식이 모자라요" : "",
+    line: gf.tone ? "" : toWinter > 0 ? `❄️ 겨울까지 ${toWinter}일` : "❄️ 지금 겨울" });
   const producers = w.units.filter(u => u.job === "farmer" || u.job === "fisher").length;
-  const warn = !producers ? `<p class="bc-warn">🌾 농부나 어부가 없어서 채울 갈매미가 없어요</p>`
+  const warn = !producers ? `<p class="bc-warn">🌾 농부나 어부가 없어요 → 채울 갈매미가 없어요</p>`
     : w.monOn?.() && w.bank && w.bank.vault - (w.vaultKeep?.() ?? 0) < GRANARY_BUY ? storeVaultWarn(w.bank.vault, w.vaultKeep?.() ?? 0) : "";
-  const today1 = `<p class="bc-line">📅 오늘 맡김 <b>${t.stock}개</b>, 사 먹음 <b>${t.buy}번</b>, 나눠 받음 <b>${t.free}번</b></p>`;
-  // 🧱 공용 창고: 이 저장고에 놓인 재료
-  const m = b.mat || {}, ms = MATS.reduce((a, k) => a + (m[k] || 0), 0);
-  const mats = `<p class="bc-line">🧱 이 저장고 재료 <b>${ms} / ${MAT_CAP}</b> ${MATS.map(k => `${ITEM_ICON[k]} ${m[k] || 0}`).join(" ")}</p>` +
-    `<p class="bc-note">상인이 가공품을 여기 내려놓고, 건축가가 가까운 창고에서 꺼내 가요. 공사장 가까이 지으면 길이 짧아져요</p>`;
-  // ⚖️ 물가 안정
+  const rows = rowList([
+    { icon: "❄️", label: gf.tone && toWinter <= 0 ? "지금 겨울, 버티는 날" : "겨울에 버티는 날", value: days == null ? "주민 없음" : `${days}일`, tone: days != null && short ? "low" : null },
+    gf.tone && toWinter > 0 ? { icon: "📅", label: "겨울까지", value: `${toWinter}일` } : null,
+    { icon: "📥", label: "오늘 맡긴 음식", value: `${t.stock}개`, zero: !t.stock },
+    { icon: "🍽️", label: "오늘 사 먹음", value: `${t.buy}번`, zero: !t.buy },
+    { icon: "🤲", label: "오늘 나눠 받음", value: `${t.free}번`, zero: !t.free },
+  ]) + (toWinter > 0 && toWinter <= WINTER_HINT_DAYS && short ? `<p class="bc-warn">❄️ 겨울엔 낚시와 밭일이 줄어요 → 지금 채워 두세요</p>` : "");
+  // 🧱 공용 창고: 상인 → 저장고 → 건축가 흐름 한 줄(재료 수는 가운데 칸)
+  const m = b.mat || {}, ms = MATS.reduce((a, k) => a + (m[k] || 0), 0), mk = MATS.filter(k => m[k] > 0).map(k => `${ITEM_ICON[k]}${m[k]}`).join(" ");
+  const mats = flowLine([{ icon: "💼", label: "상인" }, { icon: "🏚️", big: `🧱 ${ms} / ${MAT_CAP}`, label: mk || "" }, { icon: "👷", label: "건축가" }],
+    { label: `공사 재료: 상인이 가공품을 내려놓고 건축가가 꺼내 가요. 지금 ${ms} / ${MAT_CAP}` });
+  // ⚖️ 물가 안정: 값 띠(▼ 지금) + 물결 단추. 띠 칸은 음식 값 지수 2~5(economy.js foodPriceFor), 화면 값은 물가 P를 곱해 보임
   const band = w.stabBand ? w.stabBand() : { n: 3, buy: 3, sell: 3 }, mode = w.granaryStab ?? 1, show = v => (w.monOn?.() ? scaleP(v, w.bank.mon.P) : v);
-  const price = w.foodPrice?.() ?? w.prices?.food ?? 0, idx0 = w.foodIdx0 ?? band.n;
-  const state = mode === 0 ? "물가 안정을 껐어요. 남는 음식은 값과 상관없이 사 모아요"
-    : w.stabSelling?.() ? `비싸서 모은 음식을 🪙${show(w.stabPrice())}에 풀고 있어요`
-    : idx0 > band.sell ? `비싸지만 모은 음식이 ${STAB_MIN}개보다 적어서 아직 못 풀어요`
-    : idx0 <= band.buy ? `싸서 남는 음식을 사 모아요`
-    : (w.granary || 0) < (w.granaryCap?.() ?? GRANARY_MAX) * STAB_FLOOR ? `비싸지만 저장고가 반도 안 차서 겨울 몫을 먼저 모아요`
-    : `평소보다 비싸서 지금은 사 모으지 않아요`;
-  const rule = mode === 0 ? "" : `<p class="bc-note">🪙${show(band.buy)} 이하면 사 모으고, 🪙${show(band.sell)}보다 비싸지면 ${mode === 2 ? `🪙${show(band.sell)}에` : "지금 값보다 한 칸 싸게"} 풀어요. 저장고가 반도 안 찼으면 값과 상관없이 모아요</p>`;
-  const stab = `<p class="bc-line">⚖️ 음식 값 <b>🪙${price}</b>, ${state}</p>${rule}` +
-    `<div class="bc-tabs bc-tabs2" role="radiogroup" aria-label="물가 안정 세기">${STAB_MODES.map(o => `<button type="button" role="radio" data-act="stab" data-v="${o.v}" aria-checked="${o.v === mode}"${o.v === mode ? ` class="on"` : ""}><b>${o.name}</b><span class="bc-sub">${STAB_SUB[o.v]}</span></button>`).join("")}</div>`;
-  const how = `<table class="tbl bc-tbl"><tr><td>한 마리가 겨울 하루에 먹는 음식</td><td>${bdOne(per)}개</td></tr><tr><td>주민 ${pop}마리가 겨울 하루에 먹는 음식</td><td>${bdOne(per * pop)}개</td></tr>` +
-    `<tr><td>맡길 때 한 개 값</td><td>🪙${GRANARY_BUY}</td></tr><tr><td>사 먹을 때 한 개 값</td><td>🪙${price}</td></tr><tr><td>음식 칸</td><td>한 채에 ${GRANARY_MAX}개</td></tr><tr><td>재료 칸</td><td>한 채에 ${MAT_CAP}개</td></tr></table>` +
-    `<p class="bc-note">마을 하루는 10분이에요. 배는 1초에 ${HUNGER_PER_SEC}씩 줄고 겨울엔 ${SEASONS.winter.hunger}배 빨리 고파요. 음식 한 개는 배를 ${FOOD_FULL} 채워요${(w.hungerScale ?? 1) !== 1 ? `. 넓은 섬은 배고픔이 ${w.hungerScale}배예요` : ""}</p>` +
-    `<p class="bc-note">겨울엔 밭이 ${SEASONS.winter.grow}배 빠르기로 자라고 물고기가 ${SEASONS.winter.fish ?? 1}배만 물어요</p>` +
-    `<p class="bc-note">깨어 있을 때로 셌어요. 자는 동안은 덜 고프고, 몸이 춥거나 눈이나 폭풍이 오면 조금 더 고파요</p>` +
-    `<p class="bc-note">배가 ${RATION_FULL} 아래로 고프면 돈이 없어도 하나 나눠 받아요. 사 모을 때 낸 돈은 금고에서 나가고, 팔린 돈은 금고로 돌아와요</p>`;
-  return { title: "🏚️ 저장고", sub: "겨울 대비, 공용 창고, 물가 안정", parts: [head, bdRole(GRANARY_ROLE), winter + today1 + warn, mats, stab, more("store.more", "자세히", how)] };
+  const price = w.foodPrice?.() ?? w.prices?.food ?? 0, idx0 = w.foodIdx0 ?? band.n, base = `🪙${show(FOOD_PRICE)}`;
+  const st = stabStateOf(w, mode, band, idx0, show), orig = show(idx0);
+  const top = `<div class="bc-line bc-h">⚖️ 음식 값 <b>🪙${price}</b>${w.stabSelling?.() && orig !== price ? ` <span class="dim">원래 🪙${orig}</span>` : ""} ${factRow([{ icon: st.icon, text: st.text, tone: st.tone }])}</div>`;
+  const cells = [2, 3, 4, 5].map(v => ({ v, text: `🪙${show(v)}` }));
+  const bandH = mode === 0 ? "" : priceBand({ cells, buy: band.buy, sell: band.sell, now: Math.max(2, Math.min(5, idx0)), nowText: w.stabSelling?.() && orig !== price ? "원래" : "지금", label: `음식 값 띠: 🪙${show(band.buy)} 이하면 모으고 🪙${show(band.sell + 1)}부터 풀어요`,
+    legend: [`📥 🪙${show(band.buy)} 이하 모음`, `📤 🪙${show(band.sell + 1)}부터 ${mode === 2 ? `${base}에 풂` : "한 칸 싸게 풂"}`] }) +
+    rowList([{ icon: "📦", label: "반 안 차면 늘 모음", value: `${Math.ceil(cap * STAB_FLOOR)}개 아래` }]);
+  const btns = `<div class="bc-tabs bc-tabs2" role="radiogroup" aria-label="물가 안정 세기">${STAB_MODES.map(o => `<button type="button" role="radio" data-act="stab" data-v="${o.v}" aria-checked="${o.v === mode}"${o.v === mode ? ` class="on"` : ""}>${waveSvg(o.v)}<b>${o.name}</b><span class="bc-sub">${stabSubOf(o.v, base)}</span></button>`).join("")}</div>`;
+  const stab = top + bandH + btns;
+  const how = rowList([
+    { icon: "🍗", label: "한 마리 겨울 하루", value: `${bdOne(per)}개` },
+    { icon: "🐦", label: `주민 ${pop}마리 겨울 하루`, value: `${bdOne(per * pop)}개` },
+    { icon: "⏱️", label: "마을 하루", value: "10분" },
+    { icon: "📥", label: "맡길 때 한 개", value: `🪙${GRANARY_BUY}` },
+    { icon: "🛒", label: "사 먹을 때 한 개", value: `🪙${price}` },
+    { icon: "🍗", label: "음식 칸", value: `한 채 ${GRANARY_MAX}개` },
+    { icon: "🧱", label: "재료 칸", value: `한 채 ${MAT_CAP}개` },
+    { icon: "📍", label: "공사장 가까이", value: "재료 빨리 감" },
+    { icon: "😋", label: "배 줄어듦", value: `1초에 ${HUNGER_PER_SEC}` },
+    { icon: "❄️", label: "겨울 배고픔", value: `×${SEASONS.winter.hunger}` },
+    (w.hungerScale ?? 1) !== 1 ? { icon: "🗺️", label: "넓은 섬 배고픔", value: `×${w.hungerScale}` } : null,
+    { icon: "🍗", label: "음식 한 개", value: `배 +${FOOD_FULL}` },
+    { icon: "🌱", label: "겨울 밭", value: `×${SEASONS.winter.grow}` },
+    { icon: "🐟", label: "겨울 물고기", value: `×${SEASONS.winter.fish ?? 1}` },
+    { icon: "🤲", label: "돈 없어도 나눠 받음", value: `배 ${RATION_FULL} 아래` },
+    { icon: "🏦", label: "사고 판 돈", value: "금고 ↔" },
+  ]) + `<p class="bc-note">깬 동안 셈. 잘 땐 덜, 추위와 눈, 폭풍엔 더 고파요</p>`;
+  return { title: "🏚️ 저장고", sub: "", parts: [head, rows + warn, mats, stab, more("store.more", "자세히", how)] };
 }
 
 /** ☕ 카페: 들르면 재미·친구, 추우면 코코아 · 지금 안에 있는 갈매미 · ☕ 바리스타(world/cafe.js, 당번 의사처럼 플레이어가 정함) */
 export function cafeCardOf(b, w, more = bdMore) {
   const bar = w.baristaOf?.(b) || null, barIn = w.baristaIn?.(b) || null, inside = w.units.filter(u => u.insideBuildingId === b.id && u !== barIn);
   const wait = inside.filter(u => u.cafeWait != null).length;
-  const line = bar ? `☕ 바리스타 ${bar.name}${barIn ? ", 카운터에 있어요" : ", 손님이 오면 와요"}${wait ? `, 줄 ${wait}마리` : ""}` : inside.length ? inside.slice(0, 4).map(u => u.name).join(", ") + (inside.length > 4 ? ` 외 ${inside.length - 4}마리` : "") : "아직 들른 갈매미가 없어요";
-  const head = sumHead({ icon: "☕", big: `${inside.length}마리`, label: "지금 안에 있어요", line });
-  const body = `<p class="bc-note">안에 있는 동안 재미가 1초에 2씩, 친구 마음이 1.5씩 차올라요</p>` +
-    `<p class="bc-note">추워진 갈매미는 돈이 🪙${COCOA_PRICE} 이상 있으면 카페에 와서 코코아를 사 마시고 몸을 녹여요. 낸 돈은 금고로 가요</p>`;
-  const list = [{ id: "", name: "바리스타 없음", note: "손님이 스스로 사 마셔요" }, ...w.units.filter(u => !u.sick || u.unitId === b.barista).map(u => ({ id: u.unitId, name: u.name, note: `${(JOBS[u.job] || {}).icon || ""} ${(JOBS[u.job] || {}).name || ""}` }))];
-  const pick = `<p class="bc-note">바리스타는 손님이 오면 카페에 와서 카운터 뒤에서 코코아를 내려요. 손님은 줄을 서서 받아요. 바리스타가 있으면 쉬러 온 갈매미도 한 잔 주문해요. ${CUPS_PER_WAGE}잔 팔 때마다 금고에서 품삯을 줘요. 하던 일은 그대로 하고 당번 의사와는 함께 못 맡아요</p><div class="bc-pick">` +
-    list.map(o => { const on = (o.id === "" && !bar) || (!!bar && o.id === bar.unitId);
-      return `<button type="button" data-act="barista" data-id="${bdEsc(o.id)}" aria-pressed="${on}"${on ? ` class="on"` : ""}>${on ? "✓ " : ""}${bdEsc(o.name)} <span class="dim">${bdEsc(o.note.trim())}</span></button>`; }).join("") + `</div>`;
-  return { title: "☕ 카페", sub: "쉬어 가는 곳", parts: [head, bdRole(`갈매미가 들러 쉬면 재미와 친구 마음이 차올라요. 추운 날엔 🪙${COCOA_PRICE} 코코아로 몸을 녹여요`), PEEK_HINT,
+  const line = bar ? `☕ ${bar.name}${barIn ? " 카운터에 있어요" : " 손님 오면 와요"}${wait ? `, 줄 ${wait}마리` : ""}` : inside.length ? inside.slice(0, 4).map(u => u.name).join(", ") + (inside.length > 4 ? ` 외 ${inside.length - 4}마리` : "") : "아직 손님이 없어요";
+  const head = sumHead({ icon: "☕", big: `${inside.length}마리`, label: "안에", line });
+  const chips = factRow([{ icon: "🎈", text: "재미 ↑" }, { icon: "🧡", text: "친구 ↑" }, { icon: "☕", text: `코코아 🪙${COCOA_PRICE}` }]);
+  const body = rowList([{ icon: "🎈", label: "안에 있으면 재미", value: "1초에 +2" }, { icon: "🧡", label: "친구 마음", value: "1초에 +1.5" },
+    { icon: "🥶", label: "추우면 코코아", value: `🪙${COCOA_PRICE} 있으면 사 마심` }, { icon: "🏦", label: "코코아 돈", value: "금고로" }]);
+  const list = [{ id: "", name: "바리스타 없음", note: "🙋 손님이 스스로" }, ...w.units.filter(u => !u.sick || u.unitId === b.barista).map(u => ({ id: u.unitId, name: u.name, note: `${bdJobOf(u).icon} ${bdJobOf(u).name}` }))];
+  const pick = rowList([{ icon: "☕", label: "손님이 오면", value: "카운터에서 내려요" }, { icon: "🙋", label: "쉬러 온 갈매미도", value: "한 잔 주문" },
+    { icon: "🪙", label: "품삯", value: `${CUPS_PER_WAGE}잔마다 금고에서` }, { icon: "🔨", label: "하던 일", value: "그대로 해요" }, { icon: "🩺", label: "당번 의사와", value: "같이 못 맡아요" }]) +
+    pickerHtml(list, "barista", bar ? bar.unitId : "");
+  return { title: "☕ 카페", sub: "", parts: [head, chips, peekBtn(b, w),
     more("cafe.bar", "☕ 바리스타 정하기", pick, { note: bar ? bar.name : "없음" }), more("cafe.more", "자세히", body)] };
 }
-/** 들여다보기 안내(render/peek.js): 섬에서 이 건물의 문을 누르면 안이 보임 */
-export const PEEK_HINT = `<p class="bc-note bc-peek">🚪 섬에서 문을 톡 누르면 안을 들여다볼 수 있어요</p>`;
+/** 🚪 안 들여다보기 단추(render/peek.js): 들여다볼 수 있는 다 지은 건물만. 예전엔 「문을 톡 누르면 …」 안내 글이 카드마다 늘 보였음 */
+export const peekBtn = (b, w) => canPeek(w, b) ? `<button type="button" class="bc-go bc-peek" data-act="peek">🚪 안 들여다보기</button>` : "";
 
 /** 📮 우체국: 소원이 더 자주 · 축하금 두 배 · 지금 소원 수 · 이룬 소원 · 기다리는 손님 엽서 */
 export function postCardOf(b, w, more = bdMore) {
   const wishes = w.wishes?.length || 0;
   const head = sumHead({ icon: "💭", big: `${wishes}개`, label: "지금 소원", line: `이룬 소원 ${fmtNum(w.wishDone || 0)}개` });
-  const role = w.economy ? `우체국이 있으면 갈매미가 소원을 더 자주 말하고, 들어주면 축하금을 두 배로 🪙${WISH_REWARD * 2}씩 받아요` : "우체국이 있으면 갈매미가 소원을 더 자주 말해요";
-  const body = `<p class="bc-note">소원을 말하는 틈이 우체국이 없을 때의 10분의 6으로 짧아져요</p>`;
-  return { title: "📮 우체국", sub: "소원과 편지", parts: [head, bdRole(role), bdGo("wish", "💭 소원 보러 가기"), more("post.more", "자세히", body)] };
+  const chips = factRow([{ icon: "💭", text: "소원 더 자주" }, w.economy ? { icon: "🎁", text: `축하금 ×2 = 🪙${WISH_REWARD * 2}` } : null]);
+  const body = rowList([{ icon: "⏱️", label: "소원 사이 시간", value: "우체국 없을 때의 60%" }]);
+  return { title: "📮 우체국", sub: "소원과 편지", parts: [head, chips, bdGo("wish", "💭 소원 보러 가기"), more("post.more", "자세히", body)] };
 }
 
-/** 🛒 시장: 음식 값(크게) · 팔리는 집 · 상인 돈 → 자세히: 상인이 사는 값 */
+/** 🛒 시장: 음식 값(크게) · 팔리는 집 · 상인 돈 → 자세히: 상인이 사는 값. 역할 글은 부제와 겹쳐 뺌 */
 export function marketCardOf(b, w, more = bdMore) {
   const m = w.merchantU?.(), sale = w.housesForSale?.() || [];
-  const head = sumHead({ icon: "🍗", big: `🪙${fmtNum(w.prices?.food ?? 0)}`, label: "음식 한 개 값",
-    lineHtml: `🏠 팔리는 집 <b>${sale.length}채</b>, ${m ? `상인 돈 🪙<b>${fmtNum(m.coins || 0)}</b>` : "상인 없음"}` });
-  const rows = m ? `<table class="tbl bc-tbl">${RAW.map(k => `<tr><td>${ITEM_ICON[k]} ${ITEM_NAME[k]}</td><td>🪙${w.prices[k]}, 창고 ${(m.raw[k] || 0) + (m.goods[k] || 0)}개</td></tr>`).join("")}</table>` +
-    `<p class="bc-note">상인 창고에 많이 쌓이면 싸지고, 모자라면 비싸져요</p>` : `<p class="bc-note">아직 상인 갈매미가 없어요. 📞 전화에서 🥚 새 갈매미를 불러요</p>`;
-  return { title: "🛒 시장", sub: "재료를 팔고 집을 사요", parts: [head, bdRole("갈매미가 안으로 들어와 창구에 줄을 서요. 상인이 창구에 있으면 한 명씩 받아 줘요. 나무와 돌과 철을 팔고 집도 여기서 사요"),
-    bdGo("market", "🛒 갈매마켓 열기"), PEEK_HINT, more("market.card", "상인이 사는 값", rows, { note: m ? RAW.map(k => `${ITEM_ICON[k]}${w.prices[k]}`).join(" ") : "" })] };
+  const head = sumHead({ icon: "🍗", big: `🪙${fmtNum(w.prices?.food ?? 0)}`, label: "음식 한 개",
+    lineHtml: `${sale.length ? `🏠 팔리는 집 <b>${sale.length}채</b>, ` : ""}${m ? `💼 상인 돈 🪙<b>${fmtNum(m.coins || 0)}</b>` : "💼 상인 없음"}` });
+  const rows = m ? rowList(RAW.map(k => ({ icon: ITEM_ICON[k], label: `${ITEM_NAME[k]}, 창고 ${(m.raw[k] || 0) + (m.goods[k] || 0)}개`, value: `🪙${w.prices[k]}` }))) +
+    factRow([{ icon: "📦", text: "많음 → 🪙↓" }, { icon: "📦", text: "적음 → 🪙↑" }]) : `<p class="bc-note">💼 상인이 없어요 → 📞 전화에서 🥚 부르기</p>`;
+  return { title: "🛒 시장", sub: "재료를 팔고 집을 사요", parts: [head,
+    bdGo("market", "🛒 갈매마켓 열기"), peekBtn(b, w), more("market.card", "상인이 사는 값", rows, { note: m ? RAW.map(k => `${ITEM_ICON[k]}${w.prices[k]}`).join(" ") : "" })] };
 }
 
 /** 🎣 낚시터: 이 자리에서 낚는 어부 · 마을 어부 수 · 폭풍이면 못 낚음 */
 export function dockCardOf(b, w, more = bdMore) {
   const s = (w.spots || []).find(p => p.dock === b.id), by = s && bdUnit(w, s.claimed), fishers = w.units.filter(u => u.job === "fisher");
-  const doing = by ? (by.fishing ? "낚싯대를 드리웠어요" : "오는 중이에요") : "";
-  const head = sumHead({ icon: "🎣", big: by ? by.name : "비었어요", label: by ? doing : "지금 낚는 갈매미", line: `마을 어부 ${fishers.length}마리` });
-  const who = by ? `<button type="button" class="bc-who" data-act="follow" data-id="${bdEsc(by.unitId)}">🎣 ${bdEsc(by.name)} 따라가기</button>` : "";
-  const warn = (w.fx?.fish ?? 1) <= 0 ? `<p class="bc-warn">⛈️ 폭풍이라 지금은 못 낚아요</p>` : !fishers.length ? `<p class="bc-warn">🐟 어부 갈매미가 있어야 낚시해요</p>` : "";
-  const body = `<p class="bc-note">낚은 물고기는 먹거나 팔아요. 수족관이 있으면 희귀한 물고기를 처음 낚을 때 기증해요</p><p class="bc-note">마을 낚시 자리 ${(w.spots || []).length}곳</p>`;
-  return { title: "🎣 낚시터", sub: "어부의 낚시 자리", parts: [head, bdRole("어부 갈매미가 여기 앉아 물고기를 낚아요"), who + warn, more("dock.more", "자세히", body)] };
+  const doing = by ? (by.fishing ? "낚는 중" : "오는 중") : "";
+  const head = sumHead({ icon: "🎣", big: by ? by.name : "비었어요", label: by ? doing : "", line: `🎣 마을 어부 ${fishers.length}마리` });
+  const who = by ? `<button type="button" class="bc-who" data-act="follow" data-id="${bdEsc(by.unitId)}">🎣 ${bdEsc(by.name)} 따라가기 ›</button>` : "";
+  const warn = (w.fx?.fish ?? 1) <= 0 ? `<p class="bc-warn">⛈️ 폭풍이라 못 낚아요</p>` : !fishers.length ? `<p class="bc-warn">🐟 어부가 있어야 낚아요</p>` : "";
+  const body = rowList([{ icon: "🐟", label: "낚은 물고기", value: "먹거나 팔아요" }, { icon: "🐠", label: "희귀종 첫 낚시", value: "수족관에 기증" },
+    { icon: "🎣", label: "마을 낚시 자리", value: `${(w.spots || []).length}곳` }]);
+  return { title: "🎣 낚시터", sub: "어부의 낚시 자리", parts: [head, who + warn, more("dock.more", "자세히", body)] };
 }
 
 /** 🐠 수족관: 기증한 종류 n / N(막대) · 안에서 구경하는 갈매미 · 다음 기증 선물 */
 export function aquariumCardOf(b, w, more = bdMore) {
   const n = donatedCount(w.donated), N = DONATE_KINDS.length, inside = visitorsIn(b, w), next = DONATE_GIFTS[w.donateGifts || 0];
-  const head = sumHead({ icon: "🐠", big: `${n} / ${N}`, label: "기증한 물고기", bar: N ? n / N : 0, line: inside ? `지금 ${inside}마리가 구경해요` : "지금 구경하는 갈매미가 없어요" });
-  const nextH = next ? (() => { const it = ITEMS.find(i => i.id === next.item); return `<p class="bc-note">🎁 ${bdEsc(next.label)} 기증하면 ${bdEsc(josa(it ? it.name : next.item, "을", "를"))} 받아요</p>`; })() : `<p class="bc-note">🎁 기증 선물을 모두 받았어요</p>`;
+  const head = sumHead({ icon: "🐠", big: `${n} / ${N}`, label: "기증한 물고기", bar: N ? n / N : 0, line: inside ? `🐦 ${inside}마리 구경 중` : "" });
+  const chips = factRow([{ icon: "🐟", text: "희귀종 첫 낚시 → 기증" }, { icon: "🎈", text: "구경하면 재미 ↑" }]);
+  const nextH = next ? (() => { const it = ITEMS.find(i => i.id === next.item); return rowList([{ icon: "🎁", label: `${next.label} 기증하면`, value: it ? it.name : next.item }]); })() : rowList([{ icon: "🎁", label: "기증 선물", value: "다 받았어요", tone: "ok" }]);
   const list = DONATE_KINDS.map(f => `<li>${w.donated?.[f.id] ? "✅" : "⬜"} ${bdEsc(f.name)}</li>`).join("");
-  return { title: "🐠 수족관", sub: "희귀한 물고기 전시", parts: [head, bdRole("희귀한 물고기를 처음 낚으면 한 마리를 기증받아 보여 줘요. 누구나 들어와 구경하며 재미를 채워요"),
-    nextH + bdGo("dex", "📖 도감 열기"), PEEK_HINT, more("aqua.list", "기증한 물고기", `<ul class="bc-list">${list}</ul>`, { note: `${n}종` })] };
+  return { title: "🐠 수족관", sub: "희귀한 물고기 전시", parts: [head, chips,
+    nextH + bdGo("dex", "📖 도감 열기"), peekBtn(b, w), more("aqua.list", "기증한 물고기", `<ul class="bc-list">${list}</ul>`, { note: `${n}종` })] };
 }
 
 /** 다리 · 선착장 · 계단: 이름 + 한 줄(옮기기·철거는 건설 모드 그대로) */
 export const PATH_LINE = {
-  bridge: ["🌉", "물 위에 놓는 길이에요. 다 지으면 갈매미가 걸어서 건너요"],
-  pier: ["⛵", "물가에 놓아요. 땅이 이어지지 않은 섬끼리 선착장이 있으면 갈매미가 배를 타고 오가요"],
-  stairs: ["🪜", "높이가 다른 두 칸을 이어요. 앞뒤로만 오르내려요"],
+  bridge: ["🌉", "물 위 길이에요. 다 지으면 걸어서 건너요"],
+  pier: ["⛵", "땅이 끊긴 섬끼리 배로 오가요"],
+  stairs: ["🪜", "높이가 다른 두 칸을 앞뒤로 이어요"],
 };
 export function pathCardOf(b, w) {
   const def = BUILDINGS[b.defId], [icon, line] = PATH_LINE[b.defId] || ["🧱", ""], parts = [bdRole(line)];
   if (def.pier) { const n = w.piers?.().length || 0, sail = w.units.filter(u => u.sailing).length;
-    parts.push(`<p class="bc-note">지은 선착장 <b>${n}곳</b>${sail ? `, 지금 배 타는 갈매미 <b>${sail}마리</b>` : ""}</p>`); }
+    parts.push(rowList([{ icon: "⛵", label: "지은 선착장", value: `${n}곳` }, { icon: "🐦", label: "지금 배 타는 갈매미", value: `${sail}마리`, zero: !sail }])); }
   return { title: `${icon} ${def.name}`, sub: "길", parts };
 }
 /** 종류 → 카드(hud.bldCardOf가 부름) */

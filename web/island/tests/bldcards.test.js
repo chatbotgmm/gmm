@@ -46,11 +46,13 @@ test("저장고 오늘 기록: 맡김·사 먹음·나눠 받음을 세고, 저�
 test("저장고 카드: 음식 n / 80 크게 · 역할 한 줄 · 오늘 기록 · 버틸 수 있는 날은 실제 배고픔 상수로 셈", () => {
   const w = fresh(), u = w.units[0], sh = placeNear(w, "storehouse", u.x, u.z);
   w.granary = 40; const c = V.storeCardOf(sh, w); clean(c); plain(c);
-  assert.match(c.parts[0], /40 \/ 80/); assert.ok(text(c).includes(GR.GRANARY_ROLE));
-  assert.match(c.parts[2], /오늘 맡김 <b>0개<\/b>, 사 먹음 <b>0번<\/b>, 나눠 받음 <b>0번<\/b>/);
+  assert.match(c.parts[0], /40 \/ 80/); assert.ok(!text(c).includes(GR.GRANARY_ROLE), "역할 문단은 부제와 겹쳐 뺌(가독성 B)"); assert.equal(c.sub, "", "부제와 머리 문장 가운데 하나만");
+  assert.doesNotMatch(c.parts[1], /오늘 맡긴 음식|오늘 사 먹음|오늘 나눠 받음/, "0인 줄은 숨김");
   const per = 0.25 * 600 * 1.25 * (w.hungerScale ?? 1) / E.FOOD_FULL; assert.ok(Math.abs(GR.winterMealsPerDay(w) - per) < 1e-9);
   const days = Math.floor(40 / (w.units.length * per) * 10) / 10; assert.equal(GR.winterDaysOf(w), days);
-  assert.match(c.parts[2], new RegExp(`버틸 수 있는 날 마을 시간 <b>${days}일</b>`));
+  assert.match(c.parts[1], new RegExp(`겨울에 버티는 날</span><b class="row-v">${days}일</b>`));
+  w.granaryLog = { day: newsDay(w.time), stock: 2, buy: 1, free: 0 };
+  const c2 = V.storeCardOf(sh, w); assert.match(c2.parts[1], /오늘 맡긴 음식<\/span><b class="row-v">2개/); assert.match(c2.parts[1], /오늘 사 먹음<\/span><b class="row-v">1번/); assert.doesNotMatch(c2.parts[1], /나눠 받음/);
   w.granary = 0; assert.match(V.storeCardOf(sh, w).parts[0], /비었어요/);
   assert.equal(GR.winterDaysOf({ units: [], granary: 5 }), null);
 });
@@ -73,6 +75,6 @@ test("낚시터 카드: 자리를 맡은 어부 이름과 따라가기 · 폭풍
   const s = { x: 0, z: 0, dir: [1, 0], claimed: null, dock: "d1" }; w.spots.push(s); const dock = { id: "d1", defId: "dock" };
   let c = V.dockCardOf(dock, w); clean(c); plain(c); assert.match(c.parts[0], /비었어요/);
   s.claimed = u.unitId; u.fishing = { x: 0, z: 0 }; c = V.dockCardOf(dock, w); clean(c);
-  assert.match(c.parts[0], new RegExp(u.name)); assert.match(c.parts[0], /낚싯대를 드리웠어요/); assert.match(c.parts[2], /data-act="follow"/);
-  w.weather.kind = "storm"; assert.match(V.dockCardOf(dock, w).parts[2], /폭풍/);
+  assert.match(c.parts[0], new RegExp(u.name)); assert.match(c.parts[0], /낚는 중/); assert.match(c.parts[1], /data-act="follow"/);
+  w.weather.kind = "storm"; assert.match(V.dockCardOf(dock, w).parts[1], /폭풍/);
 });

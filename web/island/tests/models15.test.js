@@ -112,7 +112,7 @@ test("역할 카드 · 바로 열기: 도장가게·소환의 광장은 카드 �
   assert.equal(roleTapApp(st, w, "build"), null, "건설 모드에선 안 엶"); assert.equal(roleTapApp(th, w), null, "마을회관은 카드");
   const c = roleCardOf(th, w); assert.match(c.title, /마을회관/); assert.match(c.parts.join(""), /data-app="mon"/);
   const f = forecastOf(w); assert.ok(f.next.length >= 2 && f.next.reduce((a, x) => a + x.p, 0) >= 97, JSON.stringify(f));
-  assert.match(roleCardOf(ws, w).parts.join(""), /다음 날씨/);
+  assert.match(roleCardOf(ws, w).parts.join(""), /다음 맑음|다음 흐림|다음 비/);
   assert.match(roleCardOf(ad, w).parts.join(""), /곧 쓸모가 생겨요/); assert.ok(!/data-act="app"/.test(roleCardOf(ad, w).parts.join("")), "비행선 승강장은 단추 없음");
   const s2 = placeNear(w, "library"); s2.hits = 0; assert.ok(!w.isDone(s2)); assert.equal(bldKindOf(s2, w), "site"); assert.equal(roleTapApp(st, w), "stamp");
   st.hits = 0; assert.equal(roleTapApp(st, w), null, "짓는 중인 도장가게는 공사장 카드");
