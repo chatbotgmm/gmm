@@ -884,7 +884,7 @@ function healthTick(u, dt, world) {
   if (u.immune > 0) u.immune = Math.max(0, u.immune - dt);
   const s = u.sick; if (!s) return;
   const b = u.insideBuildingId && world.buildings.get(u.insideBuildingId);
-  const where = !b ? "out" : BUILDINGS[b.defId].clinic ? (world.doctorIn?.(b) ? "doctor" : "clinic")
+  const where = !b ? "out" : BUILDINGS[b.defId].clinic ? ((world.careIn?.(b) ?? world.doctorIn?.(b)) ? "doctor" : "clinic")
     : u.insideAct === "sleep" || (u.useFurni && FURNITURE[u.useFurni.id]?.use === "sleep") ? "bed" : "inside";
   if ((s.left -= HL.recoverRate(where, s.med) * dt) <= 0) world.heal?.(u, where);
 }
@@ -893,6 +893,7 @@ const DUTY_ACTS = new Set(["barista", "banker", "doctor", "keeper"]);
 function keepInside(u, world) {
   if ((u.full ?? 80) < J.HUNGRY) return false;
   if (u.insideAct === "sick") return !!u.sick;
+  if (world.shiftHolds?.(u)) return true;                                          // 🙋 플레이어가 거드는 판 동안 손님이 조금 더 머묾(SHIFT_HOLD_MAX초까지, 배고프면 위에서 놓아줌 — world/shift.js)
   if (DUTY_ACTS.has(u.insideAct)) { const d = world.onShiftNow?.(u); return !!d && d.b.id === u.insideBuildingId && DU.DUTY_ROLES[d.role].act === u.insideAct; }   // 🧑‍🍳 당번: 근무 중인 동안 자리에(world/duty.js). 배고프면 위에서, 지치거나 근무 시간이 끝나면 여기서 나옴
   if (u.cafeWait != null) return true;                                             // ☕ 카운터 줄에서 코코아를 기다리는 중(바리스타가 안 오면 CAFE_WAIT_MAX초 뒤 World.stepCafes가 풀어 줌)
   if (u.insideAct === "warm") return (u.bodyT ?? CLIM.BODY_NORMAL) < CLIM.WARM_DONE || (CH.offHours(u, world) && (u.needs?.energy ?? 100) < CH.WAKE_AT && outdoorCold(u, world));
@@ -1047,12 +1048,12 @@ export function enterBuilding(u, b, rnd, world = null) {
 }
 /** 들르는 곳 안에서 초마다: 재미·친구·기력이 조금씩, warm이면 체온이 보통 쪽으로(목욕탕). 값은 catalog def.visit */
 const VISIT_GROW = 0.5;
-function visitTick(u, dt, vd) {
+function visitTick(u, dt, vd, warmMul = 1) {
   if (!vd) return; const n = u.needs;
   if (vd.fun) n.fun = Math.min(100, n.fun + vd.fun * dt);
   if (vd.social) n.social = Math.min(100, n.social + vd.social * dt);
   if (vd.energy) n.energy = Math.min(100, n.energy + vd.energy * dt);
-  if (vd.warm && (u.bodyT ?? CLIM.BODY_NORMAL) < CLIM.BODY_NORMAL) u.bodyT = Math.min(CLIM.BODY_NORMAL, u.bodyT + vd.warm * dt);
+  if (vd.warm && (u.bodyT ?? CLIM.BODY_NORMAL) < CLIM.BODY_NORMAL) u.bodyT = Math.min(CLIM.BODY_NORMAL, u.bodyT + vd.warm * dt * warmMul);   // warmMul: ♨️ 탕 온도 맞추기 판 동안 구간 안 손님만 1.6(world/shift.js), 그 밖엔 1
 }
 /** 건물 문 앞으로 나섬(자리·안 칸만 정리, 일·보람은 부르는 쪽이). 줄 서던 거래는 그만둠(가지러 가던 자재 예약도 풂) */
 function stepOut(u, world) {
@@ -1190,7 +1191,7 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
   if (u.carried && u.insideBuildingId && u.needs) u.needs.energy = Math.min(100, u.needs.energy + (M.SLEEP_GAIN.bed - M.SLEEP_GAIN.inside) * dt);   // 쓰러져 실려 온 병원 침대 = 침대 잠 빠르기
   if (u.insideBuildingId && u.needs && world.buildings.get(u.insideBuildingId)?.defId === "cafe") { u.needs.fun = Math.min(100, u.needs.fun + 2 * dt); u.needs.social = Math.min(100, u.needs.social + 1.5 * dt); }   // 카페: 재미·친구
   if (u.insideBuildingId && u.needs && world.buildings.get(u.insideBuildingId)?.defId === "aquarium") u.needs.fun = Math.min(100, u.needs.fun + 2.5 * dt);   // 수족관 구경: 재미
-  if (u.insideBuildingId && u.needs) visitTick(u, dt, BUILDINGS[world.buildings.get(u.insideBuildingId)?.defId]?.visit);   // 들르는 곳(베이커리·도서관·목욕탕·야외공연장·박물관)
+  if (u.insideBuildingId && u.needs) visitTick(u, dt, BUILDINGS[world.buildings.get(u.insideBuildingId)?.defId]?.visit, world.shift ? world.shiftWarmMul(u) : 1);   // 들르는 곳(베이커리·도서관·목욕탕·야외공연장·박물관)
   if (u.needs && u.needs.energy < 15) u.eff *= 0.8;                       // 너무 지치면 일도 느림
   u.eff *= 0.85 + 0.3 * (u.sat ?? 50) / 100;                             // 만족도가 높으면 조금 더 빨리(0.85~1.15)
   if (cold) u.eff *= CLIM.COLD_EFF;

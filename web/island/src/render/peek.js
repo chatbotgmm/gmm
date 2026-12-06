@@ -43,6 +43,7 @@ const PK_CSS = `
 #peek .pkwho, #peek .pknow { font-size: var(--fs-sm); color: var(--c-ink-2); padding: 0 var(--s-1); line-height: var(--lh-tight); word-break: keep-all; }
 #peek .pknow { color: var(--c-ink); } #peek .pkwho:empty, #peek .pknow:empty { display: none; }
 #peek .pkempty { font-size: var(--fs-body); font-weight: 700; padding: 0 var(--s-1); word-break: keep-all; } #peek .pkempty:empty { display: none; }
+#peek .pkhelp { align-self: flex-start; min-height: max(44px, var(--hit)); padding: 0 var(--s-3); border-radius: calc(12*var(--u)); font-weight: 700; font-size: var(--fs-body); background: #ffd89a; box-shadow: var(--e-1); white-space: nowrap; } #peek .pkhelp[hidden] { display: none !important; }
 .peekTags { position: fixed; inset: 0; pointer-events: none; z-index: var(--z-roombubble); }
 .pkTag { position: absolute; transform: translate(-50%, -100%); display: inline-flex; align-items: center; gap: calc(3*var(--u)); padding: calc(1*var(--u)) calc(8*var(--u)) calc(1*var(--u)) calc(4*var(--u)); border-radius: var(--r-pill); background: rgba(255,253,248,.94); box-shadow: 0 1px 3px rgba(40,30,20,.25); white-space: nowrap; }
 .pkTag .ic { font-size: var(--fs-icon); line-height: 1.15; } .pkTag .nm { font-size: max(13px, var(--fs-cap)); font-weight: 700; color: #4a3a2a; }
@@ -97,7 +98,8 @@ export class PeekView {
     const nm = pkEl("div", "pkname"); this.tEl = pkEl("b", "pktitle"); this.sEl = pkEl("span", "pksub"); nm.append(this.tEl, this.sEl);
     this.pills = pkEl("div", "pkpills"); top.append(ex, nm, this.pills);
     this.emptyEl = pkEl("div", "pkempty"); this.whoEl = pkEl("div", "pkwho"); this.nowEl = pkEl("div", "pknow"); this.nowEl.setAttribute("role", "status");
-    head.append(top, this.emptyEl, this.whoEl, this.nowEl); this.ui.appendChild(head); document.body.appendChild(this.ui);
+    this.helpBtn = pkEl("button", "pkhelp", "🙋 내가 맡아 볼래요"); this.helpBtn.type = "button"; this.helpBtn.hidden = true; this.helpBtn.onclick = () => this.onHelp?.(this.b);   // 🙋 옆에서 거들기 한 판(world/shift.js, 판은 ui/shiftPanel.js) — 거들 수 있는 건물만(canHelp, main.js가 넣어 줌)
+    head.append(top, this.emptyEl, this.whoEl, this.nowEl, this.helpBtn); this.ui.appendChild(head); document.body.appendChild(this.ui);
     this.tags = pkEl("div", "peekTags"); this.tags.hidden = true; document.body.appendChild(this.tags);
     this.doorBtn = pkEl("button", "pkDoor", "🚪 밖으로"); this.doorBtn.type = "button"; this.doorBtn.setAttribute("aria-label", "밖으로 나가기"); this.doorBtn.onclick = () => this.close();   // 문 글씨: 화면 가장자리에서 잘리지 않게 HTML로(문이 화면 밖이면 가장자리에 붙음)
     const c = this.controls = new OrbitControls(this.camera, this.touch);
@@ -345,7 +347,8 @@ export class PeekView {
   head() {
     const w = this.world, b = this.b, def = BUILDINGS[b.defId], inside = this.inside(), life = this.life;
     const K = this.kind, P = PEEK_STAFF[K];
-    this.tEl.textContent = `${P.icon} ${def.name}`; this.sEl.textContent = "안을 들여다보는 중";
+    this.tEl.textContent = `${P.icon} ${def.name}`; const helping = w.shift?.bId === b.id; this.sEl.textContent = helping ? "옆에서 거드는 중" : "안을 들여다보는 중";
+    const canHelp = !helping && !!this.canHelp?.(b); if (this.helpBtn.hidden === canHelp) this.helpBtn.hidden = !canHelp;
     const air = Math.round(w.air ?? w.airNow?.() ?? 15), pills = [["👥", `${inside.length}`, `안에 ${inside.length}마리`], ["🌡️", `${air}°C`, `바깥 ${air}도`]];
     if (K === "bakery" || K === "library" || K === "stage") pills.pop();          // 추위와 상관없는 곳: 기온 대신 이름이 잘리지 않게(폰 머리 판)
     if (K === "market" || K === "bank") { const q = dealQueueOf(w.units, b).length; pills.splice(1, 1, ["⏳", `${q}`, `줄 ${q}마리`]); }   // 창구 건물: 기온 대신 줄 선 수
@@ -373,7 +376,7 @@ export class PeekView {
   fit(snap = false) {
     const W = innerWidth, H = innerHeight, a = W / H, portrait = a < 1, cam = this.camera; this.portrait = portrait;
     cam.fov = portrait ? PK_FOV_PORTRAIT : 38; cam.aspect = a; cam.clearViewOffset(); cam.updateProjectionMatrix(); this.lastAspect = a;
-    const rects = [this.ui.querySelector(".pkhead")].filter(e => e && e.offsetParent !== null).map(e => e.getBoundingClientRect());
+    const rects = [this.ui.querySelector(".pkhead")].filter(e => e && e.offsetParent !== null).map(e => e.getBoundingClientRect()).concat(this.extraRects?.() || []);   // 🙋 거들기 판(화면 아래)도 비켜 맞춤
     const free = roomFreeRect(W, H, rects), pad = Math.max(16, Math.min(W, H) * 0.05), pts = this.fitPoints();
     const c = new THREE.Vector3(); for (const p of pts) c.add(p); c.multiplyScalar(1 / Math.max(1, pts.length)); c.y = 0.5;
     const t = this.controls.target, dir = cam.position.clone().sub(t).normalize(); if (!(dir.lengthSq() > 0.5)) dir.set(0.4, 0.62, 0.68).normalize();

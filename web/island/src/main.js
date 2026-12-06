@@ -70,6 +70,8 @@ import { HOME_OFF, HOME_TARGET, showOverviewBtn } from "./systems/camAssist.js";
 import { ViewCam, readViewPref, saveViewPref, viewFov, viewHomeLen } from "./systems/viewCam.js";
 import { installKeys } from "./ui/keys.js";
 import { createEdition, simSteps } from "./systems/edition.js";
+import { shiftSteps } from "./world/shift.js";
+import { ShiftPanel } from "./ui/shiftPanel.js";
 import { Sfx } from "./audio/sfx.js";
 import { stepSurface } from "./audio/steps.js";
 import { SparkleView } from "./render/sparkles.js";
@@ -585,7 +587,19 @@ roomView.onTalk = id => { const u = world.units.find(o => o.unitId === id); if (
 peekView.onTalk = id => { const u = world.units.find(o => o.unitId === id); if (u) startTalk(u, "face"); };
 const roomExit = roomView.onExit, peekExit = peekView.onExit;
 roomView.onExit = () => { talkWait = null; if (talkView.isOpen && talkView.cur?.u?.insideBuildingId != null) talkView.close(true); roomExit?.(); };
-peekView.onExit = () => { talkWait = null; if (talkView.isOpen && talkView.cur?.u?.insideBuildingId != null) talkView.close(true); peekExit?.(); };
+peekView.onExit = () => { talkWait = null; if (talkView.isOpen && talkView.cur?.u?.insideBuildingId != null) talkView.close(true); if (world.shift) world.shiftEnd("leave"); peekExit?.(); };   // 🙋 나가기·Esc·문 = 거들기 판도 끝(결과 카드는 섬에서 보임)
+// 🙋 옆에서 거들기 한 판(world/shift.js · ui/shiftPanel.js): 입구 둘 = 들여다보기 머리 판 「🙋 내가 맡아 볼래요」 · 건물 카드 data-act="help". 판 동안 배속 ×1(frameBody shiftSteps)
+const shiftPanel = new ShiftPanel({ sfx });
+function startShift(b) {
+  if (!b || !world.canShift(b)) return false;
+  if (!(peekView.isOpen && peekView.b === b)) { if (inRoom() || tools.mode !== "view" || !openPeek(b)) return false; }
+  const run = world.shiftStart(b); if (run) { peekView.head(); peekView.fitT = 0; } return !!run;
+}
+peekView.canHelp = b => world.canShift(b) && !world.shift;
+peekView.onHelp = b => startShift(b);
+peekView.extraRects = () => shiftPanel.rects();
+shiftPanel.onAgain = () => { if (peekView.isOpen) startShift(peekView.b); };
+hud.onHelp = b => startShift(b);
 installKeys({ hud, tools, roomView: { get isOpen() { return inRoom(); } } });   // 💬 이야기 판(#talk)이 생긴 뒤에 — Esc·뒤로·단축키 막기가 이야기도 「열린 창」으로 봄(R11 검토). 집 방·들여다보기 둘 다 「방」(Esc는 각자 닫음)
 
 const powerRange = new PowerRange({ scene, camera, controls, getWorld: () => world, card: document.getElementById("houseCard") });   // 풍차 전기 범위 고리(풍차를 누르거나 풍차·가로등 자리를 고를 때)
@@ -774,9 +788,10 @@ function tickClock() {
 function frameBody() {
   if (quality.skip(performance.now())) { requestAnimationFrame(frame); return; }   // 성능 우선: 30fps 상한
   const dt = Math.min(clock.getDelta(), 0.05); simT += dt;
-  const steps = simSteps(simSpeed, edition.speed);                                // ⏩ 배속(유료판 ×1·×2·×3) × 시간 배수(시험) — 프레임당 최대 12번, 한 번의 dt는 그대로(0.05초 이하)
+  const steps = shiftSteps(simSteps(simSpeed, edition.speed), world.shift);                                // ⏩ 배속(유료판 ×1·×2·×3) × 시간 배수(시험) — 프레임당 최대 12번, 한 번의 dt는 그대로(0.05초 이하)
   world.showNumbers = !!tools && tools.mode !== "view";                           // 건설 모드에서만 갈매미 말풍선에 자원·돈 숫자(나무+2 · 🪙+12)
   if (ready) for (let k = 0; k < steps; k++) world.update(dt);                    // 불러오는 동안은 멈춤(탭이 숨으면 프레임 자체가 멈춤 + dt 상한 0.05초)
+  shiftPanel.update(world, dt, peekView.isOpen);                                   // 🙋 거들기 판·결과 카드(판 동안 위 steps는 1 — 배속 ×1로 묶음, 일시정지 없음)
   stepGridLines(dt, gridShown({ mode: tools?.mode, on: hud?.gridOn, room: inRoom() }));   // 건설 모드 격자선(▦, 땅 셰이더 세기만)
   peekLog.attach(world); if (peekView.isOpen && peekView.world !== world) peekView.close();                                                          // 들여다보기 사건 버퍼(안 볼 때도 카페·병원 사건만 쌓음 · 저장 안 함)
   if (talkView.isOpen && !world.units.includes(talkView.cur.u)) talkView.close(true);   // 💬 이야기하던 갈매미가 섬을 떠났거나 다른 섬을 불러옴: 이야기를 닫고 카메라를 되돌림(R11 검토)
