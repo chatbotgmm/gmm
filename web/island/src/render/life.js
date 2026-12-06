@@ -23,6 +23,9 @@ export function soilColor(m, out) { const k = Math.max(0, Math.min(1, ((m ?? 1) 
 /** 자란 정도(0~1) → 단계 크기 */
 export const cropStageScale = f => CROP_STAGE.find(([lim]) => f < lim)[1];
 
+// 🌲 플레이어가 나무를 흔들 때(treeShake): 출렁 시간(초) · 기울기(라디안, 도끼질은 0.16) · 방금 흔든 나무의 살짝 흔들림
+export const TREE_SHAKE_SECS = 0.6, TREE_SHAKE_AMP = 0.13, TREE_SHAKE_LIGHT = 0.05;
+
 export class LifeViews {
   constructor(scene, world, overlay) {
     this.scene = scene; this.world = world; this.overlay = overlay;
@@ -33,6 +36,7 @@ export class LifeViews {
     world.on("seedAdded", s => this.addSeed(s)); world.on("seedRemoved", s => this.removeSeed(s));
     for (const s of world.seeds) this.addSeed(s);
     world.on("treeHit", t => { this.sway(t); this.leaves(t); });                  // 도끼질: 나무가 밑동을 축으로 흔들리고 잎이 떨어짐
+    world.on("treeShake", r => { const light = !!r.light; this.sway(r.t, light ? TREE_SHAKE_LIGHT : TREE_SHAKE_AMP, TREE_SHAKE_SECS); this.leaves(r.t, light ? 1 : 4); if (!light && this.world.season === "winter") this.snowPuff(r.t); });   // 🌲 플레이어가 흔듦(world/treeShake.js): 짧게 출렁 · 잎 몇 장 · 겨울엔 눈가루 · 쉬는 중이면 살짝만
     world.on("treeFell", e => this.fell(e.tree, e.dir));
     world.on("treeGrow", t => this.grow(t.id));
     world.on("oreHit", o => { this.shake(o.id, 0.3, "x"); this.spark(o); });
@@ -111,13 +115,19 @@ export class LifeViews {
     o.visible = true; o.rotation.x = 0; o.rotation.z = 0; this.anims.push({ kind: "grow", o, t: 0, from: Math.max(0.15, from) });
   }
   /** 나무 흔들기: 밑동을 축으로 0.75초 동안 줄어들며 출렁(최대 약 9°), 흔들리는 방향은 매번 조금 다르게 */
-  sway(t) { const o = this.objs.get(t.id); if (!o) return; this.anims = this.anims.filter(a => !(a.kind === "sway" && a.o === o)); const a = Math.random() * 6.283;
-    this.anims.push({ kind: "sway", o, t: 0, dx: Math.cos(a), dz: Math.sin(a) }); }
+  sway(t, amp = 0.16, dur = 0.75) { const o = this.objs.get(t.id); if (!o) return; this.anims = this.anims.filter(a => !(a.kind === "sway" && a.o === o)); const a = Math.random() * 6.283;
+    this.anims.push({ kind: "sway", o, t: 0, dx: Math.cos(a), dz: Math.sin(a), amp, dur }); }
+  /** 겨울에 흔들면 가지의 눈이 가루로 흩날림(흰 알갱이 10개, 1초 안에 사라짐) */
+  snowPuff(t) {
+    const top = terrainHeight(this.world.grid, t.x + 0.5, t.z + 0.5) + 1.2; this.snowMat ||= new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 }); this.snowGeo ||= new THREE.SphereGeometry(0.03, 5, 4);
+    for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(this.snowGeo, this.snowMat); m.position.set(toWorldX(t.x + 0.5 + (Math.random() - 0.5) * 0.7), top + Math.random() * 0.5, toWorldZ(t.z + 0.5 + (Math.random() - 0.5) * 0.7)); this.scene.add(m);
+      this.sparks.push({ m, v: new THREE.Vector3((Math.random() - 0.5) * 1.2, 0.4 + Math.random() * 0.4, (Math.random() - 0.5) * 1.2), t: 0.9 + Math.random() * 0.3, leaf: true }); }
+  }
   /** 잎 몇 장이 떨어짐(계절에 따라 연두·단풍·흰색) */
-  leaves(t) {
+  leaves(t, n = 5) {
     const top = terrainHeight(this.world.grid, t.x + 0.5, t.z + 0.5) + 1.1, col = { autumn: 0xf2683a, winter: 0xeef3f6, spring: 0xa6e27e }[this.world.season] ?? 0x5aa845;
     this.leafMat ||= new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide }); this.leafMat.color.setHex(col); this.leafGeo ||= new THREE.PlaneGeometry(0.07, 0.05);
-    for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(this.leafGeo, this.leafMat); m.position.set(toWorldX(t.x + 0.5 + (Math.random() - 0.5) * 0.8), top + Math.random() * 0.5, toWorldZ(t.z + 0.5 + (Math.random() - 0.5) * 0.8)); m.rotation.set(Math.random() * 3, Math.random() * 3, 0); this.scene.add(m);
+    for (let i = 0; i < n; i++) { const m = new THREE.Mesh(this.leafGeo, this.leafMat); m.position.set(toWorldX(t.x + 0.5 + (Math.random() - 0.5) * 0.8), top + Math.random() * 0.5, toWorldZ(t.z + 0.5 + (Math.random() - 0.5) * 0.8)); m.rotation.set(Math.random() * 3, Math.random() * 3, 0); this.scene.add(m);
       this.sparks.push({ m, v: new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.3, (Math.random() - 0.5) * 0.6), t: 1.4, leaf: true }); }
   }
   /** 물 주기 물방울: 물뿌리개 끝(없으면 칸 0.5m 위)에서 칸 쪽으로 6방울, DROP_SECS 뒤 다 사라짐(남는 물체 0) */
@@ -161,7 +171,7 @@ export class LifeViews {
     for (let i = this.anims.length - 1; i >= 0; i--) {
       const a = this.anims[i], o = a.o, base = o.userData.base || { scale: 1 };
       if (a.kind === "sway") {
-        a.t += dt; const k = Math.max(0, 1 - a.t / 0.75), ang = Math.sin(a.t * 20) * 0.16 * k;
+        a.t += dt; const k = Math.max(0, 1 - a.t / (a.dur ?? 0.75)), ang = Math.sin(a.t * 20) * (a.amp ?? 0.16) * k;
         o.rotation.set(a.dz * ang, o.rotation.y, -a.dx * ang, "YXZ");
         if (k <= 0) { o.rotation.set(0, o.rotation.y, 0, "YXZ"); this.anims.splice(i, 1); }
         continue;

@@ -282,6 +282,7 @@ export function storeCardOf(b, w, more = bdMore, today = null) {
     { icon: "📥", label: "오늘 맡긴 음식", value: `${t.stock}개`, zero: !t.stock },
     { icon: "🍽️", label: "오늘 사 먹음", value: `${t.buy}번`, zero: !t.buy },
     { icon: "🤲", label: "오늘 나눠 받음", value: `${t.free}번`, zero: !t.free },
+    w.shakeInfo?.().gave ? { icon: "🪵", label: "오늘 받은 장작(내가 넣음)", value: `${w.shakeInfo().gave}개` } : null,
   ]) + (toWinter > 0 && toWinter <= WINTER_HINT_DAYS && short ? `<p class="bc-warn">❄️ 겨울엔 낚시와 밭일이 줄어요 → 지금 채워 두세요</p>` : "");
   // 🧱 공용 창고: 은행 창구 → 저장고 → 건축가 흐름 한 줄(재료 수는 가운데 칸, 상인 B안: 창구에서 산 재료를 가까운 저장고로)
   const m = b.mat || {}, ms = MATS.reduce((a, k) => a + (m[k] || 0), 0), mk = MATS.filter(k => m[k] > 0).map(k => `${ITEM_ICON[k]}${m[k]}`).join(" ");

@@ -47,16 +47,16 @@ test("카탈로그: 반짝이 9 + 밤 반짝이 4 + 도장 선물 8은 플레이
     const d = B.giftDef(i.id); assert.equal(d.kind, "item"); assert.ok(B.GIFT_CAT_NAME[d.cat], `${i.name} 갈래`);
     assert.equal(Be.stashDef(i.id), null, "플레이어 몫은 소지품이 될 수 없음");
   }
-  assert.equal(gifts.filter(i => i.sparkle).length, 13); assert.equal(gifts.filter(i => i.sparkle && i.sparkleTime === "night").length, 4); assert.ok(gifts.filter(i => i.sparkle).every(i => ["beach", "village"].includes(i.sparkle)));
+  assert.equal(gifts.filter(i => i.sparkle).length, 12); assert.ok(ITEMS.find(i => i.id === "pinecone").gift && !ITEMS.find(i => i.id === "pinecone").sparkle, "🌲 솔방울은 나무 흔들기로(world/treeShake.js)"); assert.equal(gifts.filter(i => i.sparkle && i.sparkleTime === "night").length, 4); assert.ok(gifts.filter(i => i.sparkle).every(i => ["beach", "village"].includes(i.sparkle)));
   assert.equal(D.STAMP_SHOP.length, 4); assert.ok(D.STAMP_SHOP.every(s => FURNITURE[s.furniture]), "도장 가게 가구는 예전 그대로(화면이 FURNITURE로 읽음)");
   assert.equal(D.STAMP_GIFTS.length, 8); assert.deepEqual([...new Set(D.STAMP_GIFTS.map(i => B.giftDef(i.id).cat))].sort(), ["best", "fish", "ice", "letter", "plant", "sea", "shiny", "warm"]);   // warm: 손뜨개 목도리(옷 선물)
   assert.ok(D.STAMP_GIFTS.every(i => D.stampCost(i) > 0)); assert.equal(D.stampCost(ITEMS.find(i => i.id === "crownCookie")), 2); assert.equal(D.stampCost(null), 0);
   for (const name of Object.keys(PERSONA)) for (const season of ["spring", "summer", "autumn", "winter", null]) {
-    const kinds = [...S.sparkleKinds("beach", season), ...S.sparkleKinds("village", season)];
+    const kinds = [...S.sparkleKinds("beach", season), ...S.sparkleKinds("village", season), ...ITEMS.filter(i => i.tree)];   // 🌲 솔방울은 반짝이 대신 나무 흔들기로(목수의 겨울 선물)
     assert.ok(kinds.some(i => B.giftTier(name, i.id) === 2), `${name} ${season}: 좋아하는 반짝이`);
   }
   for (const name of Object.keys(PERSONA)) assert.equal(B.giftTier(name, "crownCookie"), 2, "왕관 쿠키는 누구나");
-  assert.deepEqual(S.sparkleKinds("village", "winter").map(i => i.id), ["postcard", "pinecone", "icicle"]);
+  assert.deepEqual(S.sparkleKinds("village", "winter").map(i => i.id), ["postcard", "icicle"]);   // 🌲 솔방울은 반짝이가 아니라 나무 흔들기로(world/treeShake.js)
   assert.deepEqual(S.sparkleKinds("village", null).map(i => i.id), ["postcard", "clover"]);
   // 낚시·바닷가로는 플레이어 몫이 안 나옴
   const r = seededRandom(5), u = { skill: {} }, got = new Set();

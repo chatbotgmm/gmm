@@ -98,6 +98,8 @@ import { noteTarget } from "./ui/qolViews.js";
 import { SparkleEdge } from "./render/sparkleEdge.js";
 import { StoryFx } from "./render/storyFx.js";
 import { Juice } from "./render/juice.js";
+import { pickTree, buildingInFront } from "./render/treeTap.js";
+import { SHAKE_CAP_LINE } from "./world/treeShake.js";
 
 const SAVE_KEY = "galmaemiman-island-v1";
 const TOUCH = matchMedia("(pointer: coarse)").matches;
@@ -599,12 +601,22 @@ unitControl.onTapGround = (c, e) => {
     hud.houseCard(null); powerRange.tap(null); noPower.tap(null);
     const n = lighthouseNote(world.storyOff ? null : world.story, world, newsDay(world.time)); hud.status(n.text, { kind: "info", at: n.app ? { app: n.app } : null }); return;
   }
+  if (!b && !inRoom() && shakeTreeAt(c, e)) { hud.houseCard(null); powerRange.tap(null); noPower.tap(null); return; }   // 🌲 다 자란 나무를 누르면 흔들기(world/treeShake.js) — 갈매미·반짝이·건물이 먼저
   if (hb && (world.modules.some(m => m.id === id && m.defId === "pier") || Math.hypot(c.x - hb.x, c.z - hb.z) <= 1.5)) { hud.guestCard(null); powerRange.tap(null); noPower.tap(null); return; }   // ⛵ 부두(지형지물 부두나 손님이 내리는 바닷가)를 누르면 부두 카드
   if (bankTapOpens(b, world, tools.mode)) { hud.houseCard(null); powerRange.tap(null); noPower.tap(null); hud.bankUI.openFromBuilding(); return; }   // 🏦 다 지은 은행 → 갈매폰 은행 앱(bldKindOf는 그대로: 카드 갱신 길은 안 바뀜)
   const roleApp = roleTapApp(b, world, tools.mode); if (roleApp) { hud.houseCard(null); powerRange.tap(null); noPower.tap(null); hud.openRoleApp(roleApp); return; }   // 🏵️ 도장가게 · 🥚 소환의 광장 → 그 화면 바로
   // 광선으로 먼저 고름: 키 큰 풍차 몸통을 누르면 뒤쪽 땅 칸(시장·저장고 등)이 잡혀도 풍차. 고른 건물 하나로만 카드를 열어 풍차 제목 + 다른 건물 내용이 섞이지 않게
   const pick = powerRange.pickOnRay(tools.ray.ray, c, b || null) || null;
   hud.houseCard(pick); powerRange.tap(pick); if (powerRange.sel) hud.moveBtnFor(powerRange.sel); noPower.tap(powerRange.sel ? null : pick); };   // 풍차 카드에도 ↔ 옮기기
+/** 🌲 나무 흔들기: 누른 곳의 나무를 흔들고(실제 시각으로 쉬는 시간) 소리 · 오늘 장작 몫을 다 채웠으면 한 줄. 흔든 나무가 있으면 true */
+function shakeTreeAt(c, e) {
+  const t = pickTree(world, moduleObjs, c, e, camera, renderer.domElement); if (!t) return false;
+  if (buildingInFront(tools.ray?.ray, c, [...buildingViews.views.values()].map(v => v.holder), moduleObjs?.get(t.id))) return false;   // 나무 앞을 가린 건물 모델을 누른 것
+  const r = world.shakeTree(t.id, performance.now() / 1000); if (!r) return false;
+  sfx.play("chop", { pos: at(t), vol: r.light ? 0.12 : 0.22, rate: 1.5 });                   // 톡(도끼질보다 작고 높게)
+  if (r.capped) hud.status(SHAKE_CAP_LINE, { kind: "info" });
+  return true;
+}
 const noPower = new NoPowerBadges({ camera, overlay, getWorld: () => world, getViews: () => buildingViews, card: document.getElementById("houseCard") });   // 전기 범위 밖 가로등·등불 건물 위 「전기 없음」 말풍선
 // 첫 탭 규칙(갈매미·땅보다 먼저): 💤 꿈방울을 누르면 터뜨려 잠꼬대 → ✨ 반짝이를 누르면 줍기. 아니면 unitControl이 하던 대로(갈매미 따라가기·땅 누르기)
 unitControl.onTapFirst = e => {

@@ -63,6 +63,7 @@ import * as DU from "./duty.js";
 import * as ST from "./story.js";
 import * as NL from "./nightLight.js";
 import * as TK from "./talk.js";
+import * as TS from "./treeShake.js";
 import { STORY_PIECES, STORY_CHAPTERS, STORY_CHAIR, STORY_WAVE_SECS } from "../data/story.js";
 import { SPARKLE_EVERY, SPARKLE_FIRST, SPARKLE_PICK_R, SPARKLE_WHERE, SPARKLE_FIRST_WHERE, sparkleNextWhere, sparkleSeed, sparkleCells, sparkleCellFree, rollSparkles, sparklesFromSave, sparkleRoom, sparkleLife, sparkleDusk, sparkleKinds, rareSparkleOf } from "./sparkles.js";
 
@@ -206,6 +207,8 @@ export class World {
     this.sparkles = []; this.sparkId = 1; this.sparkClock = SPARKLE_EVERY - SPARKLE_FIRST; this.sparkNext = SPARKLE_FIRST_WHERE; this.waveClock = STORY_WAVE_SECS - SPARKLE_FIRST;
     this.showNumbers = false;                                                     // 건설 모드인지(화면이 넣어 줌): 그때만 갈매미 말풍선에 "나무+2"·"🪙+12" 같은 숫자를 보임. 저장 안 함
     this.sparkRnd = seededRandom(sparkleSeed(extra.seed ?? 7, extra.time));
+    // 🌲 나무 흔들기(treeShake.js): 기록 { day, wood 그날 주운 장작, gave 그날 저장고에 넣은 장작 }(예전 저장엔 없음 → 0) · 나무마다 마지막으로 떨군 실제 시각(초, 저장 안 함) · 흔들기만 쓰는 난수(처음 흔들 때 만듦)
+    this.shake = TS.shakeFromSave(extra.shake); this.shakeAt = new Map(); this.shakeRnd = null;
     // 🗝️ 메인 스토리(story.js): 기록(예전 저장엔 없음 → 0장부터) · 1초 시계 · 이야기 모임(엔딩 연출·노을 모임 { id, x, z, lx, lz, t }, 저장 안 함) · storyOff: 이야기를 끔(시험 비교용)
     this.story = ST.storyFromSave(extra.story); this.storyClock = 0; this.storyBlinkClock = 0; this.gather = null; this.gatherSeq = 0; this.storyOff = false; this.storyLitAt = -1;
     // 섬 꾸미기(customize.js): 놓은 덤불·꽃과 치운 소품 자리(불러오기는 fromJSON이 건물을 다시 놓은 뒤 채움) · 플레이어가 판 물 칸 · 되돌리기 표(저장 안 함)
@@ -3010,6 +3013,40 @@ export class World {
     this.items[item.id] = (this.items[item.id] || 0) + 1;
     this.emit("sparkleGone", { ...s, picked: true }); this.emit("sparkle", { item, s }); return item;
   }
+  // ---- 🌲 나무 흔들기(treeShake.js): 플레이어가 다 자란 나무를 누르면 흔들리고 가끔 장작·드물게 솔방울·가끔 선물이 내 주머니로
+  /** 나무 id를 흔듦. now = 실제 시각(초, 방금 흔든 나무 쉬는 시간 셈). 흔들 수 없는 나무면 null.
+   *  돌려주는 값 { t, light: 쉬는 중이라 살짝만, kind, item, capped: 오늘 장작 몫을 다 채움 } · 알림: treeShake(같은 것) → 떨어졌으면 treeDrop({ item, kind, t, today }) */
+  shakeTree(id, now = 0) {
+    const t = this.trees.find(o => o.id === id); if (!TS.canShake(t)) return null;
+    const last = this.shakeAt.get(id);
+    if (last != null && now - last < TS.SHAKE_COOLDOWN && now >= last) { const r = { t, light: true, kind: null, item: null, capped: false }; this.emit("treeShake", r); return r; }
+    this.shakeAt.set(id, now);
+    this.shakeRnd ||= seededRandom(TS.shakeSeed(this.seed ?? 7, this.time));     // 마을 난수와 따로(시뮬 결과가 그대로)
+    const day = newsDay(this.time), roll = TS.rollShake(this.shakeRnd, { season: this.season, woodLeft: TS.woodLeft(this.shake, day) }), r = { t, light: false, ...roll };
+    if (roll.item) { this.items[roll.item.id] = (this.items[roll.item.id] || 0) + 1; if (roll.kind === "wood") TS.shakeTally(this.shake, day, "wood"); }
+    this.emit("treeShake", r);
+    if (roll.item) this.emit("treeDrop", { item: roll.item, kind: roll.kind, t, today: TS.shakeToday(this.shake, day).wood, cap: TS.SHAKE_WOOD_DAY });
+    return r;
+  }
+  /** 오늘 흔들기 기록 { wood 주운 장작, gave 저장고에 넣은 장작, left 더 주울 수 있는 장작 } */
+  shakeInfo() { const d = newsDay(this.time); return { ...TS.shakeToday(this.shake, d), left: TS.woodLeft(this.shake, d) }; }
+  /** 배낭의 장작을 저장고 공사 재료 칸에 넣을 수 있나: { ok, have, room, reason } (저장고가 없거나 칸이 꽉 차면 까닭) */
+  firewoodInfo() {
+    const have = Math.max(0, Math.floor(+this.items[TS.FIREWOOD] || 0)), sb = this.storeBs(), room = Math.floor(sb.reduce((a, b) => a + this.matRoom(b), 0) / TS.FIREWOOD_WOOD);
+    const reason = !sb.length ? "🏚️ 저장고를 지으면 넣을 수 있어요" : !room ? "🏚️ 저장고 재료 칸이 꽉 찼어요" : !have ? "🪵 장작이 없어요" : "";
+    return { ok: !reason, have, room, reason };
+  }
+  /** 장작 n개(기본 모두)를 저장고 공사 재료(나무)로 맡김 — 돈은 받지 않음(기부). 자리 있는 저장고부터(id 차례). { ok, n, reason }
+   *  알림: firewoodGive({ n, wood, bs }) */
+  depositFirewood(n = Infinity) {
+    const f = this.firewoodInfo(); if (!f.ok) return { ok: false, n: 0, reason: f.reason };
+    const give = Math.max(0, Math.min(f.have, f.room, Math.floor(n))); if (!give) return { ok: false, n: 0, reason: "🪵 넣을 장작이 없어요" };
+    const wood = give * TS.FIREWOOD_WOOD, bs = []; this.res.wood = (this.res.wood || 0) + wood;
+    let left = wood; for (const b of this.storeBs().sort((a, c) => String(a.id).localeCompare(String(c.id)))) { if (left <= 0) break; const put = this.matPut(b, { wood: left }).wood || 0; if (put) { left -= put; bs.push(b); } }
+    this.items[TS.FIREWOOD] = f.have - give; if (!this.items[TS.FIREWOOD]) delete this.items[TS.FIREWOOD];
+    TS.shakeTally(this.shake, newsDay(this.time), "gave", give);
+    this.emit("firewoodGive", { n: give, wood, bs }); return { ok: true, n: give };
+  }
   /** 이 자리(격자 좌표, 연속값도 됨)에서 r칸 안의 가장 가까운 반짝이(칸 가운데와의 거리). 없으면 null */
   sparkleNear(x, z, r = SPARKLE_PICK_R) {
     let best = null, bd = r;
@@ -3205,7 +3242,7 @@ export class World {
       plots: this.plots.map(({ x, z, stage, t, grow, moisture }) => ({ x, z, stage, t, grow, moisture: Math.round((moisture ?? 1) * 1000) / 1000 })),
       gulls: 1, minClient: "gulls1", nextGullNo: this.nextGullNo, gullsMade: this.gullsMade, formsSeen: [...this.formsSeen], evoDay: this.evoDay,
       evoPending: [...new Set(this.evoPending.concat(this.units.filter(u => u.evoFx && !u.evo).map(u => u.unitId)))],   // 연출 첫 절반(모습이 바뀌기 전)에 저장해도 차례를 잃지 않게
-      units: this.units.map(u => ({ id: u.unitId, name: u.name, form: EV.formOf(u), disp: u.disp || null, growth: Object.fromEntries(Object.entries(u.growth || {}).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])), ...(u.growthP && Object.values(u.growthP).some(v => v > 0) ? { gp: Object.fromEntries(Object.entries(u.growthP).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])) } : {}), born: u.bornDay ?? 0, evo: u.evo || null, job: u.job, rarity: u.rarity, tribe: u.tribe, ...(u.title ? { title: u.title } : {}), ...(u.guess ? { guess: u.guess } : {}), ...(u.guessHit ? { guessHit: 1 } : {}), ...(u.came ? { came: u.came } : {}), x: Math.round(u.x * 100) / 100, z: Math.round(u.z * 100) / 100, coins: u.coins || 0, saved: u.saved || 0, inv: u.inv, home: u.home || null, raw: u.raw, goods: u.goods, friends: friendsToIds(u, this.units), bond: u.bond || 0, bondGifts: u.bondGifts || 0, petDay: u.petDay || 0, petN: u.petN || 0, ...(u.petAt ? { petAt: u.petAt } : {}), ...(u.careAt > 0 ? { careAt: u.careAt } : {}), ...(u.fadeN > 0 ? { fadeN: u.fadeN } : {}), ...(u.taste && Object.keys(u.taste).length ? { taste: u.taste } : {}), ...(u.talk?.d ? { talk: u.talk } : {}), lodgeNight: u.lodgeNight || null, cheer: Math.round(u.cheer || 0), stash: u.stash || {}, loan: u.loan || null, wageOwed: u.wageOwed || 0, loanRefused: !!u.loanRefused, bodyT: Math.round((u.bodyT ?? CLIM.BODY_NORMAL) * 10) / 10, feltCold: u.feltCold || 0, clothes: u.clothes || [], wear: u.wear || CLO.emptyWear(), sick: u.sick ? { kind: u.sick.kind, left: Math.round(u.sick.left), med: !!u.sick.med } : null, immune: Math.round(u.immune || 0), wet: Math.round((u.wet || 0) * 100) / 100 })), healthStats: this.healthStats, keep: this.keep, bank: this.bank, wild: !!this.wild, weather: this.weather, wishDone: this.wishDone, rank: this.rank, fame: FA.fameToSave(this.fame), guests: this.guests.map(GU.guestToSave), granary: this.granary, granaryLog: { ...this.granaryLog }, granaryStab: this.granaryStab, wishes: this.wishes, priceHist: this.priceHist, time: this.time, snow: this.snow, newsLog: this.newsLog, newsSeason: this.newsSeason, savedAt, donated: this.donated, fishRecord: this.fishRecord, donateGifts: this.donateGifts, medalGifts: this.medalGifts,
+      units: this.units.map(u => ({ id: u.unitId, name: u.name, form: EV.formOf(u), disp: u.disp || null, growth: Object.fromEntries(Object.entries(u.growth || {}).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])), ...(u.growthP && Object.values(u.growthP).some(v => v > 0) ? { gp: Object.fromEntries(Object.entries(u.growthP).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])) } : {}), born: u.bornDay ?? 0, evo: u.evo || null, job: u.job, rarity: u.rarity, tribe: u.tribe, ...(u.title ? { title: u.title } : {}), ...(u.guess ? { guess: u.guess } : {}), ...(u.guessHit ? { guessHit: 1 } : {}), ...(u.came ? { came: u.came } : {}), x: Math.round(u.x * 100) / 100, z: Math.round(u.z * 100) / 100, coins: u.coins || 0, saved: u.saved || 0, inv: u.inv, home: u.home || null, raw: u.raw, goods: u.goods, friends: friendsToIds(u, this.units), bond: u.bond || 0, bondGifts: u.bondGifts || 0, petDay: u.petDay || 0, petN: u.petN || 0, ...(u.petAt ? { petAt: u.petAt } : {}), ...(u.careAt > 0 ? { careAt: u.careAt } : {}), ...(u.fadeN > 0 ? { fadeN: u.fadeN } : {}), ...(u.taste && Object.keys(u.taste).length ? { taste: u.taste } : {}), ...(u.talk?.d ? { talk: u.talk } : {}), lodgeNight: u.lodgeNight || null, cheer: Math.round(u.cheer || 0), stash: u.stash || {}, loan: u.loan || null, wageOwed: u.wageOwed || 0, loanRefused: !!u.loanRefused, bodyT: Math.round((u.bodyT ?? CLIM.BODY_NORMAL) * 10) / 10, feltCold: u.feltCold || 0, clothes: u.clothes || [], wear: u.wear || CLO.emptyWear(), sick: u.sick ? { kind: u.sick.kind, left: Math.round(u.sick.left), med: !!u.sick.med } : null, immune: Math.round(u.immune || 0), wet: Math.round((u.wet || 0) * 100) / 100 })), healthStats: this.healthStats, keep: this.keep, bank: this.bank, wild: !!this.wild, weather: this.weather, wishDone: this.wishDone, rank: this.rank, fame: FA.fameToSave(this.fame), guests: this.guests.map(GU.guestToSave), granary: this.granary, granaryLog: { ...this.granaryLog }, shake: { ...this.shake }, granaryStab: this.granaryStab, wishes: this.wishes, priceHist: this.priceHist, time: this.time, snow: this.snow, newsLog: this.newsLog, newsSeason: this.newsSeason, savedAt, donated: this.donated, fishRecord: this.fishRecord, donateGifts: this.donateGifts, medalGifts: this.medalGifts,
       nightLight: NL.loveToSave(this.units),                                       // 🌙 갈매미마다 불빛 배움(nightLight.js, 0은 안 적음)
       skySeen: this.skySeen, firstSnowYear: this.firstSnowYear, beachSeen: this.beachSeen,
       festival: this.festival, festivals: this.festivals,
