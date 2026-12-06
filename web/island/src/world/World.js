@@ -1933,13 +1933,13 @@ export class World {
       if (b.busy === id) b.busy = null; if (b.guest === id) b.guest = null;
     }
     for (const list of [this.trees, this.ores, this.spots, this.plots, this.seeds]) for (const o of list || []) if (o.claimed === id) o.claimed = null;
-    const debt = Math.max(0, Math.round(u.loan?.left || 0)), owed = Math.max(0, u.wageOwed || 0), took = Math.max(0, Math.round((u.coins || 0) + (u.saved || 0)));
+    const debt = Math.max(0, u.loan?.left || 0), owed = Math.max(0, u.wageOwed || 0), took = (u.coins || 0) + (u.saved || 0);   // 반올림하지 않음(돈의 합 보존: 금고 + 주머니 + 예금 − 들고 간 돈이 정확히 맞게)
     if (debt) this.bank.forgiven = (this.bank.forgiven || 0) + debt;               // 남은 집 대출은 금고가 떠안음(없애 준 빚)
     if (owed) this.bank.owed = Math.max(0, (this.bank.owed || 0) - owed);          // 밀린 품삯은 받지 못한 채
     if (took) this.bank.leftOut = (this.bank.leftOut || 0) + took;                 // 들고 간 돈 = 섬 밖으로 나간 돈(돈의 합 보존의 예외)
     u.loan = null; u.wageOwed = 0; u.home = null;
     this.wishes = this.wishes.filter(x => x.unitId !== id); this.evoPending = this.evoPending.filter(x => x !== id);
-    if (this.meet?.ids) this.meet.ids = this.meet.ids.filter(x => x !== id);
+    if (this.meet?.ids) this.meet.ids = this.meet.ids.map(x => (x === id ? null : x));   // 모임 말 차례(plan.i)는 ids 번호를 가리키므로 빼지 않고 비움
     if (this.doorGull === id) { this.doorGull = null; this.doorSay = null; } if (this.watchId === id) this.watchId = null;
     let friend = null, best = 0;                                                    // 친구들: 조금 쓸쓸해짐(친구 단계 이상)
     for (const o of this.units) {
@@ -1949,7 +1949,7 @@ export class World {
       if (a > best || (a === best && friend && byUnitId(o, friend) < 0)) { best = a; friend = o; }
     }
     this.units.splice(i, 1);
-    const entry = { id, name, form, day, why, ...(detail ? { detail } : {}), ...(debt ? { debt } : {}), ...(took ? { took } : {}) };
+    const entry = { id, name, form, day, why, ...(detail ? { detail } : {}), ...(debt >= 0.5 ? { debt: Math.round(debt) } : {}), ...(took >= 0.5 ? { took: Math.round(took) } : {}) };   // 기록엔 반올림한 값
     this.leftLog.push(entry); if (this.leftLog.length > LV.LOG_MAX) this.leftLog.splice(0, this.leftLog.length - LV.LOG_MAX);
     this.leaveCtx(); this.leftToday++;
     if (GU.assignBeds) GU.assignBeds(this);

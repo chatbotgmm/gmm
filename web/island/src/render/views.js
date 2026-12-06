@@ -424,7 +424,8 @@ export class UnitViews {
   /** i번째 갈매미 모습을 뺌(떠남): 장면에서 떼고 애니메이션을 멈춤. 뒤 갈매미들은 한 칸씩 당겨짐 */
   removeAt(i) {
     const v = this.views[i]; if (!v) return; this.views.splice(i, 1);
-    v.ch?.mixer?.stopAllAction?.(); this.scene.remove(v.g); if (v.line) this.scene.remove(v.line, v.bob);   // 낚싯줄·찌도 v.pick.geometry?.dispose?.(); v.pick.material?.dispose?.();
+    v.ch?.mixer?.stopAllAction?.(); this.scene.remove(v.g); if (v.line) this.scene.remove(v.line, v.bob);   // 낚싯줄·찌도
+    v.pick?.geometry?.dispose?.(); v.pick?.material?.dispose?.();                // 누르기 원기둥(갈매미마다 따로 만든 것)
   }
   add(u) {
     const scene = this.scene;

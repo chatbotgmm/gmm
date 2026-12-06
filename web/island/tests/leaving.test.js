@@ -131,3 +131,13 @@ test("저장: 떠남 상태·떠난 기록이 그대로 · 예전 저장(leftLog
   for (let t = 0; t < DAY - 20; t += LV.LEAVE_STEP) w3.stepLeaving(LV.LEAVE_STEP);
   assert.ok(w3.units.every(g => !g.lv.warn), "하루 동안은 새 떠날 마음 없음"); assert.equal(LV.lvToSave({ lv: LV.newLeave() }), null, "아무 일 없으면 저장에 안 적음");
 });
+
+test("떠남 검토: 들고 간 돈은 반올림 없이 돈의 합에서 정확히 빠짐 · 모임 말 차례(meet.ids 번호)는 남은 갈매미를 그대로 가리킴", () => {
+  const { w } = village(), u = named(w, "황금"), M = () => w.bank.vault + w.units.reduce((a, o) => a + (o.coins || 0) + (o.saved || 0), 0);
+  u.coins = 7.5; u.saved = 3; u.loan = { left: 12.4, rate: 0.02 }; const m0 = M(), l0 = w.bank.leftOut || 0, f0 = w.bank.forgiven || 0;
+  const a = named(w, "꽃"), b = named(w, "불씨"); w.meet = { t: 30, age: 0, ids: [u.unitId, a.unitId, b.unitId], plan: [] };
+  w.gullLeave(u, "bond");
+  assert.equal(M() - m0, -((w.bank.leftOut || 0) - l0), "돈의 합 = 이전 − 들고 간 돈(정확히)"); assert.equal(w.bank.leftOut - l0, 10.5);
+  assert.ok(Math.abs(w.bank.forgiven - f0 - 12.4) < 1e-9, "빚도 그대로"); assert.equal(w.leftLog.at(-1).took, 11, "기록엔 반올림");
+  assert.deepEqual(w.meet.ids, [null, a.unitId, b.unitId], "번호가 당겨지지 않음");
+});
