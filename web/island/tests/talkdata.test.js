@@ -47,12 +47,12 @@ test("언제 조건: 날씨 · 밤낮 · 안팎 · 전화 · 직업", () => {
 const extra = (tp, k) => [`바다 얘기 ${tp} ${k}번이야.`, `좋아 ${k}`, `에이 ${k}`, `응 ${k}.`, `히히 ${k}.`, `또 와 ${k}.`];
 const grow = (tp, voice, n) => { const list = TK.TOPIC_LINES[tp][voice], before = list.length; for (let k = 0; k < n; k++) list.push(extra(tp, k)); return () => list.splice(before); };
 
-test("대본 고르기: 같은 갈매미는 최근 6번 대본을 다시 안 씀 · 날짜 · 갈매미 · 차례가 같으면 같은 대본", () => {
+test("대본 고르기: 같은 갈매미는 최근 대본(쓸 수 있는 것을 다 쓰기 전엔)을 다시 안 씀 · 날짜 · 갈매미 · 차례가 같으면 같은 대본", () => {
   const undo = [grow("self", "sea", 9), grow("bond", "sea", 0)];
   try {
     const c0 = { ...FULL }, mem = { s: [], t: [] }, seq = [];
     for (let n = 1; n <= 30; n++) { const c = { ...c0, day: `d${Math.floor(n / 4)}` }, v = TK.pickScript(c, "self", n, mem); assert.ok(v >= 0);
-      const k = TK.scriptKey(c, "self", v); assert.ok(!mem.s.includes(k), `되풀이 ${n}: ${k} in ${mem.s}`); mem.s = [...mem.s, k].slice(-TK.TALK_RECENT); seq.push(v); }
+      const k = TK.scriptKey(c, "self", v), win = Math.min(TK.TALK_RECENT, TK.scriptsFor(c, "self").length - 1); assert.ok(!mem.s.slice(-win).includes(k), `되풀이 ${n}: ${k} in ${mem.s.slice(-win)}`); mem.s = [...mem.s.filter(x => x !== k), k].slice(-TK.TALK_RECENT); seq.push(v); }
     assert.ok(new Set(seq).size >= 8, `여러 대본 ${seq}`);
     assert.equal(TK.pickScript(c0, "self", 3, { s: [], t: [] }), TK.pickScript({ ...c0 }, "self", 3, { s: [], t: [] }), "같은 입력이면 같은 대본");
     // 대본이 기억보다 적으면 가장 오래전에 쓴 것
@@ -103,5 +103,6 @@ test("한마디(전화 첫마디 · 또 봐 · 돌아오는 말)도 여러 개 �
     const nights = new Set(); for (let n = 0; n < 30; n++) nights.add(TK.sayLine({ ...FULL, night: true, n }, "bye")); assert.ok(nights.has("잘 자, 별 보면서!"));
     assert.ok(TK.backLine({ ...FULL }, "self", 0).t);
   } finally { S.bye.splice(b0); }
-  assert.equal(TK.byeLine({ ...FULL }), TK.BYE.sea, "한 개뿐이면 그것");
+  const one = S.bye.splice(1); try { assert.equal(TK.byeLine({ ...FULL }), TK.BYE.sea, "한 개뿐이면 그것"); } finally { S.bye.push(...one); }
+  const byes = S.bye.map(e => (Array.isArray(e) ? e[0] : e)); assert.ok(byes.includes(TK.byeLine({ ...FULL })), "여러 개면 그중 하나");
 });

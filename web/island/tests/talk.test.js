@@ -31,7 +31,7 @@ test("이야깃거리 13가지 × 성향 8가지가 다 있음(대본 여러 개
 });
 
 test("글 규칙: 가운뎃점·괄호 없음 · 아는 자리표시만", () => {
-  const known = new Set(["job", "friend", "home", "doing", "weather", "fest", "sick", "cat", "wish", "fav"]);
+  const known = new Set(["job", "friend", "home", "doing", "weather", "fest", "sick", "cat", "wish", "fav", "inside"]);
   const extra = [...sayAll("hello"), ...sayAll("bye"), ...Object.values(TK.CHOICE).map(c => c.label).filter(Boolean), ...Object.values(TK.CLUE_SAY), TK.CLUE_KNOWN, TK.RUMOR_NONE];
   for (const s of [...allLines(), ...extra]) { assert.ok(!/[()·]/.test(s), `금지 글자: ${s}`); for (const k of TK.tokensOf(s)) assert.ok(known.has(k), `${k} in ${s}`); }
 });

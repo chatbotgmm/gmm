@@ -6,7 +6,7 @@
 //  · 고르기: 맞장구 · 장난(성향마다 더 좋아하는 쪽이 있음) → 정 +0.5 또는 +0.25, 갈매미마다 하루(실제 날짜, World.petKey) 한 번. 그 뒤로는 말만.
 //    🎁 좋아하는 거 = 진짜 취향 하나(giftTier, 알게 된 취향 u.taste에 적음) · 👂 마을 소식 = 다른 갈매미나 마을의 진짜 일 하나. 둘 다 하루 한 번, 이어 주는 말로 시작
 //  · 고르기 차례는 월드 난수를 쓰지 않음(날짜 + 갈매미 + 오늘 몇 번째 이야기 해시) → 마을 살림·famesim과 무관
-//  · 대본이 여러 개(data/talkLines): 같은 갈매미의 최근 6번 대본은 다시 안 씀, 오늘 다른 갈매미가 쓴 대본은 뒤로, 이야깃거리는 최근 2번을 피함(planTalk)
+//  · 대본이 여러 개(data/talkLines): 같은 갈매미의 최근 40번 대본은 다시 안 씀(다 썼으면 가장 오래전 것), 오늘 다른 갈매미가 쓴 대본은 뒤로, 이야깃거리는 최근 2번을 피함(planTalk)
 //  · 플레이어 글: 가운뎃점과 괄호를 쓰지 않음. 짧고 쉬운 말
 import { JOBS, ITEMS } from "../data/catalog.js";
 import { josa } from "../util.js";
@@ -150,7 +150,7 @@ const realTopic = (c, topic) => [topic, "self", "bond"].find(t => scriptsFor(c, 
 const tkFallback = (c, topic) => topicLines(c, realTopic(c, topic));
 /** 대본 열쇠(최근 쓴 대본 기억용): 성향.이야깃거리[정 단계].번호 */
 export const scriptKey = (c, topic, i) => `${c.voice}.${topic}${topic === "bond" ? Math.max(0, Math.min(3, c.stage | 0)) : ""}.${i}`;
-export const TALK_RECENT = 6, TALK_RECENT_TOPICS = 2, TALK_TODAY_MAX = 400;
+export const TALK_RECENT = 40, TALK_RECENT_TOPICS = 2, TALK_TODAY_MAX = 400;
 
 /** 오늘 n번째 이야기의 이야깃거리(월드 난수 없음): 첫 이야기는 지금 일어나는 일이 먼저, 그 밖엔 날짜·갈매미·차례 해시.
  *  mem(이 갈매미의 기억 { s: 최근 대본 열쇠, t: 최근 이야깃거리 })이 있으면 최근 이야깃거리 둘을 피하고, 안 쓴 대본이 남은 이야깃거리를 먼저 */
