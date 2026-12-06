@@ -123,7 +123,7 @@ export class PeekView {
     return true;
   }
   close() {
-    if (!this.isOpen) return; this.isOpen = false; if (this.talk) { this.talk.mode = null; this.talk.save = null; this.talk.shift = 0; } this.talkId = null; this.controls.enabled = true;
+    if (!this.isOpen) return; this.isOpen = false; this.talk?.cancel(); this.talkId = null; this.controls.enabled = true;
     this.camera.clearViewOffset(); this.camera.updateProjectionMatrix();
     this.touch.hidden = true; this.ui.hidden = true; this.tags.hidden = true; document.body.classList.remove("inroom", "inpeek");
     this.dispose(); this.onSound?.("doorOut"); this.onExit?.();
@@ -407,12 +407,17 @@ export class PeekView {
   /** 이야기 시작: 앉았거나 누웠으면 그대로, 서 있으면 카메라 쪽으로 돎 */
   talkStart(id) {
     const v = this.gulls.get(id), G = this.life.get(id), u = this.world.units.find(o => o.unitId === id); if (!v?.root?.parent || !G || !u) return false;
-    this.talk ||= new TalkFocus(this.camera, this.controls.target); this.talk.onDone = () => { this.controls.enabled = true; this.userT = 0; if (this.isOpen) this.fit(true); };
+    this.talk ||= new TalkFocus(this.camera, this.controls.target, this.talkOcc()); this.talk.onDone = () => { this.controls.enabled = true; this.userT = 0; if (this.isOpen) this.fit(true); };
     const p = new THREE.Vector3(); v.root.getWorldPosition(p); const lie = !!v.lie, still = lie || G.pose === "chair" || G.pose === "sofa" || G.pose === "tub";
     const dir = still && !lie ? new THREE.Vector3(Math.sin(G.yaw), 0, Math.cos(G.yaw)) : this.camera.position.clone().sub(p).setY(0);
-    G.talk = true; G.talkYaw = still ? null : Math.atan2(dir.x, dir.z);
-    this.talkId = id; this.controls.enabled = false; this.camera.clearViewOffset(); this.talk.start(p, lie ? 0.6 : modelH(v.root, G.height || u.height || 0.9), dir); return true;
+    this.talkId = id; this.controls.enabled = false; this.camera.clearViewOffset();
+    const d = this.talk.start(p, lie ? 0.6 : modelH(v.root, G.height || u.height || 0.9), dir, { still: still && !lie, self: v.root });   // 판매대·벽·가구에 안 가리는 자리(시장 판매대 뒤 상인 — 사용자 화면 3)
+    G.talk = true; G.talkYaw = still ? null : Math.atan2(d.x, d.z); return true;
   }
+  /** 💬 이야기 카메라 가림 살피기: 이 방의 벽·붙박이·가구(갈매미는 뺌) */
+  talkOcc() { const under = o => { for (let q = o; q; q = q.parent) for (const v of this.gulls.values()) if (q === v.root) return true; return false; };
+    const camOk = c => (this.walls || []).every(w => { const n = new THREE.Vector3(0, 0, -1).applyQuaternion(w.g.quaternion), d = n.x * (c.x - w.g.position.x) + n.z * (c.z - w.g.position.z); return d < -0.25 || d > 0.35; });   // 카메라가 벽 속이나 벽에 바짝 붙지 않게(벽 자르기 0.2 m 둘레)
+    return { roots: () => [this.root], skip: under, camOk }; }
   talkEnd() { const G = this.talkId != null && this.life.get(this.talkId); if (G) { G.talk = false; G.talkYaw = null; } this.talkId = null; this.talk?.end(); }
   /** 시험·측정용: 보이는 갈매미의 화면 키(px) · 그리기 호출 */
   stats() {

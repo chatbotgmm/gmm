@@ -68,7 +68,8 @@ export class TalkView {
     const w = this.getWorld(); if (!u || !w?.units?.includes(u)) return false;
     if (this.cur) this.close(true);
     const day = w.petKey?.() ?? "", n = w.talkBegin?.(u) ?? 0, c = TK.talkCtx(w, u, { mode, day });
-    this.cur = { u, c, n, mode, cam, picked: new Set(), q: TK.openLines(c, n), t0: performance.now(), log: [] };
+    const topic = TK.pickTopic(c, n);                                              // 이번 이야기의 이야깃거리 하나: 여는 말 · 대꾸 둘 · 답하는 말 · 마무리가 모두 같은 얘기
+    this.cur = { u, c, n, mode, cam, topic, picked: new Set(), q: TK.openLines(c, n, topic), t0: performance.now(), log: [] };
     const L = this.el; L.classList.toggle("call", mode === "call"); L.classList.toggle("frame", !cam); L.hidden = false; document.body.classList.add("talking");
     { const nav = document.getElementById("topNav") || document.getElementById("chips"), r = nav && !nav.closest("[hidden]") && getComputedStyle(nav).display !== "none" ? nav.getBoundingClientRect() : null;   // 위 마을 칩 바로 밑에 정 알약과 닫기(칩과 겹치지 않게, 시안 m15 — R11 검토)
       if (r && r.height > 0 && r.bottom < innerHeight * 0.4) L.style.setProperty("--tk-top", `${Math.round(r.bottom + 8)}px`); else L.style.removeProperty("--tk-top"); }
@@ -112,7 +113,7 @@ export class TalkView {
   }
   showChoices() {
     const k = this.cur; if (!k) return; const w = this.getWorld();
-    const list = TK.choicesFor(k.c, w.talkFlags?.(k.u) || TK.talkDay(k.u, k.c.day), k.picked);
+    const list = TK.choicesFor(k.c, w.talkFlags?.(k.u) || TK.talkDay(k.u, k.c.day), k.picked, { topic: k.topic });
     if (!list.length) { if (k.c.asleep) { k.after = "end"; this.next.hidden = false; this.next.textContent = "▼ 눌러서 닫기"; return; } k.q.push({ t: TK.BYE[k.c.voice], end: true }); this.nextLine(); return; }
     this.next.hidden = true; this.ch.hidden = false;
     this.ch.replaceChildren(...list.map((o, i) => { const b = tkEl("button", i === 0 && !k.picked.size ? "pri" : "", `${o.icon} ${o.label}`); b.type = "button"; b.dataset.ch = o.id; return b; }));
@@ -121,14 +122,16 @@ export class TalkView {
   choose(id) {
     const k = this.cur; if (!k) return; const w = this.getWorld(), u = k.u, c = k.c, out = [];
     if (id === "warm" || id === "play") {
-      k.picked.add("bond"); const r = w.talkReply?.(u, id), rl = TK.replyLine(c, id); out.push({ t: rl.t });
+      k.picked.add("bond"); const r = w.talkReply?.(u, id), rl = TK.replyLines(c, id, k.topic); out.push(...rl.lines);   // 고른 대꾸에 같은 얘기로 답하고 마무리
       if (r?.bond) out.push({ t: `♥ ${josa(u.name, "과", "와")} 정이 조금 깊어졌어요${rl.liked ? ". 이 대답을 좋아했어요" : ""}`, nar: true });
       else if (r) out.push({ t: "오늘은 이야기로 이미 정이 올랐어요. 내일 또 와요", nar: true });
     } else if (id === "clue") {
-      k.picked.add("clue"); const r = w.talkClue?.(u); out.push({ t: TK.clueLine(c, r?.clue) });
+      k.picked.add("clue"); const r = w.talkClue?.(u); out.push(...TK.clueLines(c, r?.clue));   // 「아, 좋아하는 거? 음…」으로 이어서
       if (r?.clue) out.push({ t: `🎁 알게 된 취향: ${r.clue.name}, ${r.clue.tier === 2 ? "좋아해요" : r.clue.tier === 0 ? "별로래요" : "보통이에요"}. 선물 판에 보여요`, nar: true });
+      if (!k.picked.has("bond")) out.push(TK.backLine(c, k.topic));                // 아직 대꾸 전이면 하던 얘기로 돌아옴
     } else if (id === "rumor") {
-      k.picked.add("rumor"); const r = w.talkRumor?.(u); out.push({ t: r?.fact?.t || TK.RUMOR_NONE });
+      k.picked.add("rumor"); const r = w.talkRumor?.(u); out.push(...TK.rumorLines(c, r?.fact));
+      if (!k.picked.has("bond")) out.push(TK.backLine(c, k.topic));
     } else if (id === "bye") { out.push({ t: TK.BYE[c.voice], end: true }); }
     this.sfx?.chime?.([523, 659], 0.06, 0.04);
     k.q.push(...out); this.nextLine(); this.drawTop();

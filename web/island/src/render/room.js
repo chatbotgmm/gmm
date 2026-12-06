@@ -155,7 +155,7 @@ export class RoomView {
   refit() { if (!this.isOpen) return; const f = roomFreeRect(innerWidth, innerHeight, this.panelRects()), o = this.freeRect;
     if (!o || Math.abs(f.left - o.left) + Math.abs(f.top - o.top) + Math.abs(f.right - o.right) + Math.abs(f.bottom - o.bottom) > 12) this.fit(); }
   close() {
-    if (!this.isOpen) return; if (this.talk) { this.talk.mode = null; this.talk.save = null; this.talk.shift = 0; } this.talkId = null; this.controls.enabled = true;   // 이야기 중에 나가면 이야기 카메라도 끝
+    if (!this.isOpen) return; this.talk?.cancel(); this.talkId = null; this.controls.enabled = true;   // 이야기 중에 나가면 이야기 카메라도 끝
     this.camera.clearViewOffset(); this.camera.updateProjectionMatrix(); this.isOpen = false; this.onSound?.("doorOut"); this.touch.hidden = true; this.ui.hidden = true; this.bubbleBox.hidden = true; document.body.classList.remove("inroom");
     this.root.clear(); this.waitEl.hidden = true; this.life.clear(); this.onExit?.();
   }
@@ -286,12 +286,17 @@ export class RoomView {
   /** 이야기 시작: 갈매미는 제자리(앉았거나 누웠으면 그대로, 서 있으면 카메라 쪽으로 돎) */
   talkStart(id) {
     const v = this.gulls.get(id), G = this.life.get(id), u = this.world.units.find(o => o.unitId === id); if (!v?.root?.parent || !u) return false;
-    this.talk ||= new TalkFocus(this.camera, this.controls.target); this.talk.onDone = () => { this.controls.enabled = true; if (this.isOpen) this.fit(); };
+    this.talk ||= new TalkFocus(this.camera, this.controls.target, this.talkOcc()); this.talk.onDone = () => { this.controls.enabled = true; if (this.isOpen) this.fit(); };
     const p = new THREE.Vector3(); v.root.getWorldPosition(p); const still = !G || G.mode === "bed" || G.anim === "Sit" || !!G.seat;
     const dir = still && G && G.mode !== "bed" ? new THREE.Vector3(Math.sin(G.yaw), 0, Math.cos(G.yaw)) : this.camera.position.clone().sub(p).setY(0);
-    if (G) { G.talk = true; G.talkYaw = still ? null : Math.atan2(dir.x, dir.z); }
-    this.talkId = id; this.controls.enabled = false; this.talk.start(p, G?.mode === "bed" ? 0.6 : modelH(v.root, u.height || 0.9), dir); return true;
+    this.talkId = id; this.controls.enabled = false;
+    const d = this.talk.start(p, G?.mode === "bed" ? 0.6 : modelH(v.root, u.height || 0.9), dir, { still: still && G?.mode !== "bed", self: v.root });   // 벽·가구에 안 가리는 자리
+    if (G) { G.talk = true; G.talkYaw = still ? null : Math.atan2(d.x, d.z); } return true;
   }
+  /** 💬 이야기 카메라 가림 살피기: 이 방의 벽·붙박이·가구(갈매미는 뺌) */
+  talkOcc() { const under = o => { for (let q = o; q; q = q.parent) for (const v of this.gulls.values()) if (q === v.root) return true; return false; };
+    const camOk = c => (this.walls || []).every(w => { const n = new THREE.Vector3(0, 0, -1).applyQuaternion(w.g.quaternion), d = n.x * (c.x - w.g.position.x) + n.z * (c.z - w.g.position.z); return d < -0.25 || d > 0.35; });   // 카메라가 벽 속이나 벽에 바짝 붙지 않게(벽 자르기 0.2 m 둘레)
+    return { roots: () => [this.root], skip: under, camOk }; }
   talkEnd() { const G = this.talkId != null && this.life.get(this.talkId); if (G) { G.talk = false; G.talkYaw = null; } this.talkId = null; this.talk?.end(); }
   hover(e) { const c = this.cellAt(e); if (!c) return; Object.assign(this.ghost, this.anchor(c, this.ghost.id, this.ghost.rot)); this.drawGhost(); this.syncGo(); }
   /** ✅ 놓기 단추 색만 지금 자리에 맞춤(마우스로 움직일 때 판 전체를 다시 그리지 않게) */
