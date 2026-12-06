@@ -1,4 +1,4 @@
-// 💬 대사 데이터(data/talkLines) 검사 + 대본 여러 개 고르기(같은 갈매미 최근 6번 안 되풀이 · 오늘 다른 갈매미가 쓴 대본은 뒤로 · 최근 이야깃거리 둘 피하기)
+// 💬 대사 데이터(data/talkLines) 검사 + 대본 여러 개 고르기(같은 갈매미 최근 40번 안 되풀이 · 오늘 다른 갈매미가 쓴 대본은 뒤로 · 최근 이야깃거리 둘 피하기)
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as TK from "../src/world/talk.js";
@@ -105,4 +105,14 @@ test("한마디(전화 첫마디 · 또 봐 · 돌아오는 말)도 여러 개 �
   } finally { S.bye.splice(b0); }
   const one = S.bye.splice(1); try { assert.equal(TK.byeLine({ ...FULL }), TK.BYE.sea, "한 개뿐이면 그것"); } finally { S.bye.push(...one); }
   const byes = S.bye.map(e => (Array.isArray(e) ? e[0] : e)); assert.ok(byes.includes(TK.byeLine({ ...FULL })), "여러 개면 그중 하나");
+});
+
+test("좋아하게 된 일 조건: fav:<활동>과 favwork(일이 좋아하는 일이면 일과 견주는 대본은 빠짐)", () => {
+  assert.ok(TK.whenTagKnown("fav:swim") && TK.whenTagKnown("!favwork") && !TK.whenTagKnown("fav:nope"));
+  const swim = { ...FULL, fav: "헤엄", favId: "swim" }, walk = { ...FULL, fav: "산책", favId: "wander" };
+  assert.ok(TK.whenOk(walk, "!fav:swim") && !TK.whenOk(swim, "!fav:swim"));
+  const chop = { ...FULL, voice: "craft", fav: "벌목", favId: "chop" }, open = c => TK.scriptsFor(c, "fav").map(x => x.L.open[0]);
+  assert.ok(!open(chop).some(s => s.includes("푹 빠졌어")), "벌목이 좋아하는 일이면 '일은 안 하고?' 대본 안 씀");
+  assert.ok(open({ ...chop, fav: "산책", favId: "wander" }).some(s => s.includes("푹 빠졌어")));
+  assert.equal(TK.talkCtx({ units: [] }, { unitId: "a", value: { swim: 3 }, tries: { swim: 2 } }).favId, "swim");
 });

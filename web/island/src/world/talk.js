@@ -15,7 +15,7 @@ import { bondStage, bondReached, giftDef, giftTier, GIFT_CAT_NAME } from "./bond
 import { formOf, FORM_DISP, DISPS } from "./evolve.js";
 import { WISH_BY_ID, wishText } from "./wishes.js";
 import { festivalOf } from "./festival.js";
-import { SICK } from "./health.js";
+import { SICK, WORK_KINDS } from "./health.js";
 import { WEATHER } from "./season.js";
 import { bestieOf, favorite, ACTIVITY_NAME } from "../units/mind.js";
 import { isAsleep } from "./dreams.js";
@@ -44,20 +44,20 @@ export const TOPIC_NAME = { sick: "아픔", fest: "축제", weather: "날씨", w
 /** 대본에 쓸 수 있는 값 이름들 */
 export const TALK_TOKENS = ["job", "doing", "weather", "fest", "sick", "friend", "home", "wish", "fav", "inside"];
 const WET_KIND = { 비: "rain", 폭풍: "storm", 눈: "snow" };
-/** 대본 7번째 칸(언제)에 쓰는 조건. job:<직업 id>도 됨(job:fisher) */
+/** 대본 7번째 칸(언제)에 쓰는 조건. job:<직업 id>(job:fisher) · fav:<활동 id>(fav:swim)도 됨. favwork = 좋아하게 된 일이 일(벌목·낚시…)임 */
 export const WHEN_TAGS = {
   day: c => !c.night, night: c => !!c.night, morning: c => !!c.morning,
   clear: c => !c.weather, wet: c => !!c.weather,
   rain: c => (c.wk || WET_KIND[c.weather]) === "rain", storm: c => (c.wk || WET_KIND[c.weather]) === "storm", snow: c => (c.wk || WET_KIND[c.weather]) === "snow",
   out: c => !c.inside, in: c => !!c.inside, athome: c => !!c.atHome,
   face: c => !c.call, call: c => !!c.call,
-  fest: c => !!c.fest, sick: c => !!c.sick, work: c => !!c.doing,
+  fest: c => !!c.fest, sick: c => !!c.sick, work: c => !!c.doing, favwork: c => WORK_KINDS.has(c.favId),
 };
 const whenOne = (c, tag) => { const neg = tag[0] === "!", t = neg ? tag.slice(1) : tag;
-  const ok = t.startsWith("job:") ? c.jobId === t.slice(4) : WHEN_TAGS[t] ? WHEN_TAGS[t](c) : false; return neg ? !ok : ok; };
+  const ok = t.startsWith("job:") ? c.jobId === t.slice(4) : t.startsWith("fav:") ? c.favId === t.slice(4) : WHEN_TAGS[t] ? WHEN_TAGS[t](c) : false; return neg ? !ok : ok; };
 /** 「언제」 조건이 지금 다 맞나(없으면 늘 맞음) */
 export const whenOk = (c, when) => !when || String(when).split(/\s+/).filter(Boolean).every(t => whenOne(c, t));
-export const whenTagKnown = tag => { const t = tag[0] === "!" ? tag.slice(1) : tag; return !!WHEN_TAGS[t] || (t.startsWith("job:") && !!JOBS[t.slice(4)]); };
+export const whenTagKnown = tag => { const t = tag[0] === "!" ? tag.slice(1) : tag; return !!WHEN_TAGS[t] || (t.startsWith("job:") && !!JOBS[t.slice(4)]) || (t.startsWith("fav:") && !!ACTIVITY_NAME[t.slice(4)]); };
 
 /** TOPIC_LINES[이야깃거리][성향] = 대본 여러 개(bond는 [하트 0, 1, 2, 3] 단계마다 대본 여러 개) */
 export const TOPIC_LINES = Object.fromEntries(TOPICS.map(tp => [tp, Object.fromEntries(Object.entries(VOICE_LINES).map(([v, d]) => [v, d.TOPIC?.[tp] || []]))]));
@@ -112,7 +112,7 @@ export function talkCtx(w, u, { mode = "face", day = "" } = {}) {
   const hour = Number.isFinite(w?.hour) ? w.hour : null, night = w?.isNight === true, morning = !night && hour != null && hour >= 5 && hour < 10;
   return {
     id: u?.unitId ?? u?.name ?? "", name: u?.name || "", voice, stage, day, mode, call: mode === "call", wk: wet ? wk : null, atHome: !!inB && u?.insideBuildingId === u?.home,
-    jobId: JOBS[u?.job] ? u.job : null, job: JOBS[u?.job]?.name || null, jobIcon: JOBS[u?.job]?.icon || "🐦", friend: bf?.name || null, fav: fav ? ACTIVITY_NAME[fav] || null : null,
+    jobId: JOBS[u?.job] ? u.job : null, job: JOBS[u?.job]?.name || null, jobIcon: JOBS[u?.job]?.icon || "🐦", friend: bf?.name || null, fav: fav ? ACTIVITY_NAME[fav] || null : null, favId: fav && ACTIVITY_NAME[fav] ? fav : null,
     home: home ? BUILDINGS[home.defId]?.name || null : null, inside: inB ? BUILDINGS[inB.defId]?.name || null : null,
     wish: wd ? tkEndPunct(wishText(wd, w, u, wish)) || null : null, weather: wet ? WEATHER[wk]?.name || null : null, fest,
     sick: u?.sick ? SICK[u.sick.kind]?.name || "감기" : null, doing: talkDoing(u), night, morning, asleep: isAsleep(u),
