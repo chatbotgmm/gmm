@@ -425,7 +425,7 @@ export class Hud {
     c.dataset.kind = kind; c.setAttribute("aria-label", BUILDINGS[b.defId].name);
     const go = c.querySelector(".go"); go.hidden = kind !== "house"; c.querySelector(".hx").onclick = () => { c.hidden = true; };
     if (kind === "house") {
-      c.querySelector("b").textContent = `🏠 ${BUILDINGS[b.defId].name}`; c.querySelector("span").textContent = `${residentsText(b, w.units)} · 🛋️ 아늑함 ${Fu.comfort(b)}`;   // 2층집은 「주민 2/2 · 주인 A · 같이 사는 B」(homes.js)
+      c.querySelector("b").textContent = `🏠 ${BUILDINGS[b.defId].name}`; c.querySelector("span").textContent = `${residentsText(b, w.units)}, 🛋️ 아늑함 ${Fu.comfort(b)}`;   // 2층집은 「주민 2/2, 주인 A, 같이 사는 B」(homes.js)
       go.onclick = () => { c.hidden = true; this.onDecorate?.(b); this.coach?.moment("room"); };
       const fg = furniGuideHtml(w, b); if (fg) { x.innerHTML = fg; x.hidden = false; }   // 놓을 가구가 없으면: 안내 + 🛍️ 잡화점 · 🏵️ 도장 가게 바로가기(편의성 점검 10번)
       c.hidden = false; return;

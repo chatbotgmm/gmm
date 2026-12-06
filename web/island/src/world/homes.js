@@ -20,10 +20,10 @@ export const roomLeft = b => Math.max(0, homeCap(b) - residentsOf(b).length);
 export const shareOf = price => Math.max(1, Math.floor((price || 0) * SHARE_PART));
 /** 저장에서 읽은 같이 사는 갈매미 목록(예전 저장엔 없음 → 빈 목록) */
 export const matesFromSave = m => Array.isArray(m) ? m.filter(x => x != null && x !== "") : [];
-/** 카드에 쓰는 글: 한 명 집 "주인 A" · 두 명 집 "주민 2/2 · 주인 A · 같이 사는 B". units = 마을 갈매미 */
+/** 카드에 쓰는 글: 한 명 집 "주인 A" · 두 명 집 "주민 2/2, 주인 A, 같이 사는 B". units = 마을 갈매미 */
 export function residentsText(b, units) {
   const name = id => units.find(u => u.unitId === id)?.name, owner = name(b.owner), mates = (b.mates || []).map(name).filter(Boolean), cap = homeCap(b);
   const who = owner ? `주인 ${owner}` : "주인 없음";
   if (cap <= 1) return who;
-  return `주민 ${residentsOf(b).length}/${cap} · ${who}${mates.length ? ` · 같이 사는 ${mates.join(", ")}` : ""}`;
+  return `주민 ${residentsOf(b).length}/${cap}, ${who}${mates.length ? `, 같이 사는 ${mates.join(", ")}` : ""}`;
 }
