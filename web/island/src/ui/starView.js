@@ -14,7 +14,7 @@ export function starHeadHtml(w) {
   const label = f.islandName ? `${f.islandName}, ${cur.name}` : cur.name;           // ★1부터 섬 이름(부두 간판)
   if (!info) return sumHead({ icon: "⭐", big: starsText(f.stars), label, lineHtml: "가장 유명한 마을이에요 🎉" });
   const left = info.rows.filter(r => !r.done).length;
-  const line = info.ready ? "곧 별이 하나 늘어요 🎉" : `평판 <b>${fmtNum(info.repHave)} / ${fmtNum(info.repNeed)}</b> · 남은 일 <b>${left}</b>`;
+  const line = info.ready ? "곧 별이 하나 늘어요 🎉" : `평판 <b>${fmtNum(info.repHave)} / ${fmtNum(info.repNeed)}</b>, 남은 일 <b>${left}</b>`;
   return sumHead({ icon: "⭐", big: starsText(f.stars), label, lineHtml: line, bar: Math.min(1, info.repHave / Math.max(1, info.repNeed)) });
 }
 /** 다음 별 조건 줄(막대와 ✓). 목표 목록과 같은 데이터 */

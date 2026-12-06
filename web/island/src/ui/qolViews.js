@@ -64,7 +64,7 @@ export function wishBuildId(w, wish) {
 }
 
 // ---- 7. 건물 찾기
-export const FIND_GROUPS = [["home", "🏠 집"], ["shop", "🏪 가게·시설"], ["land", "🌾 밭·바다·창고"], ["deco", "🏮 장식"]];
+export const FIND_GROUPS = [["home", "🏠 집"], ["shop", "🏪 가게와 시설"], ["land", "🌾 밭, 바다, 창고"], ["deco", "🏮 장식"]];
 /** 건물 → 찾기 묶음(다리·계단은 목록에서 뺌: 칸마다 하나라 너무 많고, 찾아갈 일이 드묾) */
 export function findGroupOf(def) {
   if (!def || def.bridge || def.id === "bridge" || def.id === "stairs") return null;
