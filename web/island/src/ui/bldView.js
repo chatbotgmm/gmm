@@ -19,6 +19,7 @@ import { siteNeed } from "../units/unitBrain.js";
 import { waterFactor, waterEdges, DRY_BELOW, MOIST_OK } from "../world/farming.js";
 import { SICK, RECOVER, MED_BOOST } from "../world/health.js";
 import { canPeek } from "../world/interiors.js";
+import { shiftKindOf } from "../world/shift.js";
 import { owns } from "../world/furniture.js";
 import { newsDay } from "../world/news.js";
 import { fmtLeft, sickLeftOf, stateLabelOf, sickLeftText } from "./gullView.js";
@@ -168,7 +169,7 @@ export function clinicCardOf(b, w, more = bdMore) {
   const info = rowList([{ icon: "🏦", label: "진료 수입", value: "금고로" }, { icon: "💊", label: "약 먹으면", value: `×${MED_BOOST} 더 빨리` }]) +
     (sick ? `<b class="bc-sub">아픈 갈매미</b><ul class="bc-list">${sick}</ul>` : "");
   return { title: `🏥 ${def.name}`, sub: "", parts: [head, slots + rows, bars,
-    more("clinic.doc", "🩺 당번 정하기", pick, { note: doc ? doc.name : "없음" }), more("clinic.more", "자세히", info), peekBtn(b, w)] };
+    more("clinic.doc", "🩺 당번 정하기", pick, { note: doc ? doc.name : "없음" }), more("clinic.more", "자세히", info), peekBtn(b, w), helpBtn(b, w)] };
 }
 
 // ---- 잡화점
@@ -207,7 +208,7 @@ export function forecastOf(w) {
 }
 export function roleCardOf(b, w) {
   const def = BUILDINGS[b.defId], r = def.role || {}, parts = [`<p class="bc-line">${bdEsc(r.line || "")}</p>`];
-  if (def.visit) { const n = visitorsIn(b, w); parts.push(rowList([{ icon: "🐦", label: "지금 안에", value: `${n}마리` }]), peekBtn(b, w)); }   // 🚪 들르는 곳은 문을 눌러 들여다볼 수 있음(render/peek.js 3단계)
+  if (def.visit) { const n = visitorsIn(b, w); parts.push(rowList([{ icon: "🐦", label: "지금 안에", value: `${n}마리` }]), peekBtn(b, w) + helpBtn(b, w)); }   // 🚪 들르는 곳은 문을 눌러 들여다볼 수 있음(render/peek.js 3단계)
   if (def.inn) {
     const gs = (w.guests || []).filter(g => g.bed === b.id);
     parts.push(rowList([{ icon: "🛏️", label: "손님 침대", value: `${gs.length} / ${def.inn}` }, { icon: "🧳", label: "묵는 손님", value: gs.map(g => g.name).join(", "), zero: !gs.length }]));
@@ -339,6 +340,8 @@ export function cafeCardOf(b, w, more = bdMore) {
 }
 /** 🚪 안 들여다보기 단추(render/peek.js): 들여다볼 수 있는 다 지은 건물만. 예전엔 「문을 톡 누르면 …」 안내 글이 카드마다 늘 보였음 */
 export const peekBtn = (b, w) => canPeek(w, b) ? `<button type="button" class="bc-go bc-peek" data-act="peek">🚪 안 들여다보기</button>` : "";
+/** 🙋 옆에서 거들기 단추(world/shift.js): 들여다볼 수 있고 판이 있는 건물만(병원 · 목욕탕). 누르면 들여다보기를 열고 바로 한 판 */
+export const helpBtn = (b, w) => canPeek(w, b) && shiftKindOf(b.defId) ? `<button type="button" class="bc-go bc-help" data-act="help">🙋 내가 맡아 볼래요</button>` : "";
 
 /** 📮 우체국: 소원이 더 자주 · 축하금 두 배 · 지금 소원 수 · 이룬 소원 · 기다리는 손님 엽서 */
 export function postCardOf(b, w, more = bdMore) {

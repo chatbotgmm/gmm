@@ -515,7 +515,8 @@ export class Hud {
     if (act === "tab") { this.shopTab = t.dataset.tab; this.syncBldCard(); return; }
     if (act === "stab") { const v = +t.dataset.v;                                 // 🏚️ 저장고 물가 안정 세기: 알림은 카드 단추 밑 글과 같은 말(bldView.js stabSubOf)
       if (w.setGranaryStab?.(v)) this.status(stabToastOf(v, `🪙${w.monOn?.() ? scaleP(E.FOOD_PRICE, w.bank.mon.P) : E.FOOD_PRICE}`), { kind: "info" }); this.syncBldCard(); return; }
-    if (act === "peek") { document.getElementById("houseCard").hidden = true; this.onPeek?.(b); return; }   // 🚪 안 들여다보기(main.js openPeek)
+    if (act === "peek") { document.getElementById("houseCard").hidden = true; this.onPeek?.(b); return; }
+    if (act === "help") { document.getElementById("houseCard").hidden = true; this.onHelp?.(b); return; }   // 🙋 내가 맡아 볼래요: 들여다보기 + 거들기 한 판(main.js startShift)   // 🚪 안 들여다보기(main.js openPeek)
     if (act === "settings") { document.getElementById("houseCard").hidden = true; this.openPhone(); this.openApp("settings"); return; }   // 🔧 자세히 보기 켜기(설정)
     if (act === "stamp") { document.getElementById("houseCard").hidden = true; this.openStampShop(); return; }
     if (act === "app") { document.getElementById("houseCard").hidden = true; this.openRoleApp(t.dataset.app); return; }   // 역할 건물 카드의 앱 단추(마을회관 → 중앙은행 등)

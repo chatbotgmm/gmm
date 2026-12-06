@@ -62,6 +62,7 @@ import * as HL from "./health.js";
 import * as CF from "./cafe.js";
 import * as CT from "./counter.js";
 import * as DU from "./duty.js";
+import * as SH from "./shift.js";
 import * as ST from "./story.js";
 import * as NL from "./nightLight.js";
 import * as TK from "./talk.js";
@@ -207,6 +208,11 @@ export class World {
     this.daily = null; this.stamps = Math.max(0, extra.stamps | 0); this.stampBought = stampBoughtFromSave(extra.stampBought);
     // 🫧 꿈방울 지갑(dreamShop.js, #47): 가진 꿈방울(예전 저장엔 없음 → 0, 이상한 값도 0) · 꿈 가게에서 산 것 { id: 개수 } · 꿈으로 손님 배를 부른 실제 날짜 열쇠
     this.dreamPurse = DS.purseFromSave(extra.dreamPurse); this.dreamBought = DS.dreamBoughtFromSave(extra.dreamBought); this.dreamBoat = DS.boatDayFromSave(extra.dreamBoat);
+    // 🙋 옆에서 거들기(world/shift.js): 지금 판(저장 안 함 — 닫히면 그냥 끝) · 마지막 판 결과(저장 안 함, 결과 카드용) · 하루 상한 장부(저장, 예전 저장엔 없음 → 빈 장부)
+    //  helper: 플레이어 표시 객체(careIn이 돌려줌). 이름·unitId가 갈매미와 겹치지 않게 — 기존 doctorIn·baristaIn은 그대로 두고 careIn만 이것을 씀
+    this.shift = null; this.shiftResult = null; this.shiftBook = SH.bookFromSave(extra.shiftBook); this.helper = { unitId: "@me", name: "나", isPlayer: true };
+    //  shiftHeld: 손님마다 붙잡아 둔 초(저장 안 함). 판 바깥에 두어 「한 판 더」를 이어 해도 손님마다 SHIFT_HOLD_MAX초까지만 — 그 건물을 나가면 지움
+    this.shiftHeld = {};
     // 오늘의 첫 인사(greetToday): 마지막으로 인사받은 실제 날짜 열쇠(예전 저장엔 없음 → 다음 접속에 인사) · 다녀온 사이 문 앞에서 기다리는 갈매미 id(저장 안 함)
     this.greetDay = typeof extra.greetDay === "string" ? extra.greetDay : null; this.doorGull = null; this.doorSay = null; this.meet = null;   // meet: ☀️ 아침 모임(저장 안 함, 90초)
     // ✨ 반짝이(sparkles.js): 지도에 있는 것 [{ id, k 물건 id, x, z, t 남은 초 }] · 다음 회차까지 쌓는 시계(SPARKLE_EVERY) · 다음 회차가 먼저 찾을 곳(바닷가·마을 번갈아) ·
@@ -1408,6 +1414,12 @@ export class World {
   doctorOf(b) { return b?.doctor ? this.units.find(o => o.unitId === b.doctor) || null : null; }
   /** 당번 의사가 지금 의원 안에 있나(있으면 그 갈매미) */
   doctorIn(b) { const d = this.doctorOf(b); return d && d.insideBuildingId === b.id && !d.sick ? d : null; }
+  /** 돌봄이 있나: 당번 의사가 안에 있거나(그 갈매미) 플레이어가 이 병원에서 거드는 중(this.helper). 회복 빠르기(unitBrain healthTick)에만 씀(약 주기는 아래 medIn).
+   *  당번 의사가 있을 때 거들어도 돌려주는 것은 의사 → 회복은 의사가 있을 때의 4.5를 넘지 않음(사용자 결정: 플레이어 몫이 당번 몫과 겹치지 않게 —
+   *  의사가 있으면 마을 값은 그대로이고 판 결과와 보상만 받음. 의사가 없으면 의사가 있을 때와 같은 값을 채움. 새 수치를 만들지 않음) */
+  careIn(b) { return this.doctorIn(b) || (b && this.shift?.kind === "clinic" && this.shift.bId === b.id ? this.helper : null); }
+  /** 약을 줄 사람이 있나: 당번 의사, 또는 SHIFT_PAY_MIN초 넘게 거든 플레이어. 열었다 닫기만으로 약(판 뒤까지 남는 효과)을 돌리지 않게 — 회복 값(careIn)은 판 동안만 */
+  medIn(b) { return !!this.doctorIn(b) || (!!this.careIn(b) && this.shift.t >= SH.SHIFT_PAY_MIN); }
   /** 이 갈매미가 당번인 의원(다 지은 것, 없으면 null) */
   dutyClinic(u) { return this.clinics().find(b => b.doctor === u.unitId) || null; }
   /** 당번 의사 정하기(플레이어가 의원 카드에서): unitId가 null이면 당번을 비움. 한 갈매미는 한 의원만(다른 의원 당번은 풀림).
@@ -1451,13 +1463,13 @@ export class World {
   clinicCheckIn(u, b) {
     if (!u.sick || !b) return;
     const fee = Math.min(HL.CLINIC_FEE, Math.max(0, Math.floor(u.coins || 0))); if (fee) { u.coins -= fee; this.deposit(fee, "returned", "clinic"); }
-    const med = this.doctorIn(b) ? this.giveMedicine(u) : 0;
+    const med = this.medIn(b) ? this.giveMedicine(u) : 0;
     this.emit("clinicVisit", { u, fee, medicine: med });
   }
   /** 쓰러져 병원에 실려 옴(unitBrain afterFaint): 진료비는 접수와 같은 규칙(가진 만큼, 없으면 무료) → 금고 · 감기도 앓고 당번 의사가 있으면 약. 낸 진료비 */
   faintCarried(u, b) {
     const fee = Math.min(HL.CLINIC_FEE, Math.max(0, Math.floor(u.coins || 0))); if (fee) { u.coins -= fee; this.deposit(fee, "returned", "clinic"); }
-    const med = u.sick && this.doctorIn(b) ? this.giveMedicine(u) : -1;
+    const med = u.sick && this.medIn(b) ? this.giveMedicine(u) : -1;
     this.emit("faintCarried", { u, b, fee, medicine: med }); return fee;
   }
   /** 약(당번 의사가 있을 때, 한 번 앓을 때 한 번): 값은 가진 만큼(없으면 무료) → 금고. 낸 값을 돌려줌(못 먹였으면 −1) */
@@ -1875,6 +1887,82 @@ export class World {
     if (stage <= was) return 0;                                                 // 겁먹어 잠깐 멀어졌다 다시 친해진 사이는 또 알리지 않음
     const d = FRIEND_STAGES[stage]; emote(a, `${d.icon} ${d.name}!`, 3); emote(b, `${d.icon} ${d.name}!`, 3);
     this.emit("friendship", { a, b, stage }); return stage;
+  }
+
+  // ---- 🙋 옆에서 거들기 한 판(world/shift.js 머리 글): 시작 · 손 하나 · 한 걸음 · 끝(보상). 판 상태는 저장 안 함
+  /** 이 건물에서 거들 수 있나(다 지은 병원·목욕탕) */
+  canShift(b) { return !!b && !!SH.shiftKindOf(b.defId) && this.buildings.get(b.id) === b && this.isDone(b); }
+  /** 판 시작(약은 여기서 주지 않음 — stepShift가 SHIFT_PAY_MIN초를 넘긴 뒤에 줌). 판(없으면 null) */
+  shiftStart(b) {
+    if (!this.canShift(b)) return null; if (this.shift) this.shiftEnd("leave");
+    const kind = SH.shiftKindOf(b.defId), run = this.shift = SH.newRun(kind, b.id); this.shiftResult = null;
+    this.pruneShiftHeld(b.id);
+    this.emit("shiftStart", { b, kind }); return run;
+  }
+  /** 판 손님: 그 건물 안의 실제 갈매미(병원은 누운 환자, 목욕탕은 들른 갈매미). 당번은 손님이 아님 */
+  shiftGuests(run = this.shift) {
+    if (!run) return []; const duty = new Set(Object.values(DU.DUTY_ROLES).map(r => r.act));
+    return this.units.filter(u => u.insideBuildingId === run.bId && !duty.has(u.insideAct) && (run.kind !== "clinic" || !!u.sick));
+  }
+  /** 판에서 손 하나. clinic: "beat"(arg = 환자 unitId) · "prep"(환자가 없을 때 침대 정리). bath: "heat"(arg = 누르는 중 true/false) · "cold"(찬물 한 번).
+   *  돌려주는 값: beat → { judge: "good"|"ok"|"miss"|"wait", size } · 그 밖 → true · 못 함 → null */
+  shiftAct(type, arg) {
+    const run = this.shift; if (!run || run.done) return null;
+    if (run.kind === "clinic") {
+      if (type === "beat") {
+        const u = this.shiftGuests(run).find(o => o.unitId === arg); if (!u) return null;
+        const g = run.guests[u.unitId] ||= { good: 0, last: -9 }; if (run.t - g.last < SH.BEAT_GAP) return { judge: "wait", size: 0 };
+        const max = (HL.SICK[u.sick.kind] || HL.SICK.cold).left, size = SH.breathSize(run.t, SH.breathPeriod(u.sick.left, max), SH.breathOffset(u.unitId)), judge = SH.judgeBeat(size);
+        g.last = run.t; run.taps++; if (judge === "good") { run.good++; g.good++; } else if (judge === "ok") run.ok++;
+        return { judge, size };
+      }
+      if (type === "prep") { if (this.shiftGuests(run).length) return null; run.prep++; return true; }
+      return null;
+    }
+    if (run.kind === "bath") {
+      if (type === "heat") { run.heat = !!arg; return true; }
+      if (type === "cold") { run.water = Math.max(SH.BATH_MIN, run.water - SH.BATH_COLD_TAP); return true; }
+    }
+    return null;
+  }
+  /** 숨결 방울 크기(화면용): 이 환자의 지금 방울 0~1 */
+  shiftBreath(u) { const run = this.shift; if (!run || !u?.sick) return 0; const max = (HL.SICK[u.sick.kind] || HL.SICK.cold).left; return SH.breathSize(run.t, SH.breathPeriod(u.sick.left, max), SH.breathOffset(u.unitId)); }
+  /** 판 한 걸음(World.update, 판 동안 배속 ×1이라 마을 초 = 실제 초): 시계 · 손님이 머문 초 · 물 온도와 점수 · 시간이 다 되면 끝 */
+  stepShift(dt) {
+    const run = this.shift; if (!run) return; const b = this.buildings.get(run.bId);
+    if (!b || !this.isDone(b)) { this.shiftEnd("gone"); return; }
+    const t0 = run.t; run.t += dt; const gs = this.shiftGuests(run);
+    // 병원: 의사가 없으면 SHIFT_PAY_MIN초를 넘긴 순간 한 번, 의사가 들어올 때(doctorArrived)처럼 누운 환자에게 약(값은 가진 만큼 → 금고). 그 뒤 접수한 환자는 clinicCheckIn이 medIn으로 줌
+    if (run.kind === "clinic" && t0 < SH.SHIFT_PAY_MIN && run.t >= SH.SHIFT_PAY_MIN && !this.doctorIn(b)) for (const u of gs) if (!u.sick.med) this.giveMedicine(u);
+    this.pruneShiftHeld(run.bId); for (const u of gs) this.shiftHeld[u.unitId] = (this.shiftHeld[u.unitId] || 0) + dt;
+    if (run.kind === "bath") {
+      run.water = SH.stepWater(run.water, run.heat, dt, this.air);
+      if (gs.length) for (const u of gs) { const g = run.guests[u.unitId] ||= { inT: 0 }; run.guestT += dt; if (SH.inBand(run.water, SH.bathBand(EV.formOf(u)))) { g.inT += dt; run.bandT += dt; } }
+      else if (SH.inBand(run.water, SH.BATH_PREP_BAND)) run.prepT += dt;
+    }
+    if (run.t >= run.secs) this.shiftEnd("time");
+  }
+  /** 손님을 붙잡아 두나(unitBrain keepInside): 판 건물 안 손님이 SHIFT_HOLD_MAX초 안이고 배고프지 않을 때 */
+  //  판 손님(shiftGuests와 같은 기준)만: 병원의 아프지 않은 갈매미는 붙잡지 않음
+  shiftHolds(u) { const run = this.shift; if (!run || u.insideBuildingId !== run.bId || u.insideAct === "sleep" || (run.kind === "clinic" && !u.sick)) return false; if (Object.values(DU.DUTY_ROLES).some(r => r.act === u.insideAct)) return false; return SH.holdOk(this.shiftHeld[u.unitId], u.full); }
+  /** 붙잡은 초 장부에서 그 건물을 나간 갈매미를 지움(다시 들어오면 0부터) */
+  pruneShiftHeld(bId) { for (const id of Object.keys(this.shiftHeld)) { const u = this.units.find(o => o.unitId === id); if (!u || u.insideBuildingId !== bId) delete this.shiftHeld[id]; } }
+  /** 몸 녹는 배수(unitBrain visitTick): 목욕탕 판 동안 좋아하는 구간 안 손님만 BATH_WARM_MUL, 그 밖엔 1 */
+  shiftWarmMul(u) { const run = this.shift; return run?.kind === "bath" && u.insideBuildingId === run.bId ? SH.warmMul(run.water, SH.bathBand(EV.formOf(u)), u.bodyT) : 1; }
+  /** 판 끝: 별 → 금고 수고비(vaultBonus — 곧바로 밀린 품삯부터 갚음, 의도된 효과) · 도와준 손님 정. 하루 상한 장부(shiftBook, petKey 날짜)에 적음.
+   *  reason: "time" 시간 끝 | "stop" 그만하기 | "leave" 나가기·Esc·문 | "gone" 건물이 없어짐. 결과(없으면 null) */
+  shiftEnd(reason = "stop") {
+    const run = this.shift; if (!run) return null; this.shift = null; run.done = true;
+    const sc = SH.scoreRun(run), book = this.shiftBook = SH.bookFor(this.shiftBook, this.petKey()), P = this.monOn() ? this.bank.mon.P || 1 : 1;
+    const want = this.economy ? SH.shiftPay(sc.stars, run.t, book, P) : 0, coins = want ? this.vaultBonus(want) : 0; book.coins += coins;
+    const bonds = [], played = run.t >= SH.SHIFT_PAY_MIN;
+    if (played) for (const [id, g] of Object.entries(run.guests)) {
+      if (run.kind === "clinic" ? !(g.good > 0) : !(g.inT >= SH.BATH_HELPED)) continue;
+      const u = this.units.find(o => o.unitId === id), amt = u ? Math.min(SH.SHIFT_BOND, SH.bondLeft(book, id)) : 0; if (!(amt > 0)) { if (u) bonds.push({ name: u.name, amt: 0 }); continue; }
+      book.bond[id] = (book.bond[id] || 0) + amt; careBond(u, this.nowMs()); const thanks = this.addBond(u, amt); bonds.push({ name: u.name, amt, thanks });
+    }
+    const res = this.shiftResult = { kind: run.kind, bId: run.bId, reason, stars: sc.stars, score: sc.score, guests: sc.guests, played: run.t, short: !played, coins, full: this.economy && played && coins < SH.payFor(sc.stars, P), economy: !!this.economy, bonds, say: SH.RESULT_SAY[sc.stars] };
+    this.emit("shiftEnd", res); return res;
   }
 
   // ---- 나와의 정: 간직하기 · 선물 · 쓰다듬기 · 답례(bond.js)
@@ -3166,7 +3254,7 @@ export class World {
     for (const p of this.plots) { FM.stepMoisture(p, dt, this.season, this.weather.kind); if (p.stage === "growing" && (p.t -= dt * grow * FM.waterFactor(p.moisture)) <= 0) { p.stage = "ripe"; this.emit("plot", p); } }
     if ((this.priceClock += dt) >= 5) { this.priceClock = 0; this.matFix(); this.updatePrices(); this.payDueLoans(); }
     if ((this.histClock += dt) >= 20) { this.histClock = 0; this.priceHist.push({ t: Math.round(this.time), ...this.prices }); if (this.priceHist.length > 48) this.priceHist.shift(); }
-    this.stepWishes(dt); this.stepFestival(dt); this.stepBank(); this.stepLodging(); this.stepCafes(dt); this.stepCounters(dt); this.stepDuty(dt);
+    this.stepWishes(dt); this.stepFestival(dt); this.stepBank(); this.stepLodging(); this.stepCafes(dt); this.stepCounters(dt); this.stepDuty(dt); if (this.shift) this.stepShift(dt);
     (this.crowd ||= new Crowd()).rebuild(this);                                   // 🐦 비켜 가기(units/crowd.js): 보이는 몸을 칸마다 담음 — 손님·갈매미 걸음이 둘레만 봄
     this.stepBoats(dt); this.stepGuests(dt); this.stepLeavers(dt);
     if ((this.rankClock += dt) >= 2) { this.rankClock = 0; this.updateRoads(); if (this.guests.length) GU.assignBeds(this); this.stepRank(); }
@@ -3464,7 +3552,7 @@ export class World {
       nightLight: NL.loveToSave(this.units),                                       // 🌙 갈매미마다 불빛 배움(nightLight.js, 0은 안 적음)
       skySeen: this.skySeen, firstSnowYear: this.firstSnowYear, beachSeen: this.beachSeen,
       festival: this.festival, festivals: this.festivals,
-      daily: this.daily, stamps: this.stamps, stampBought: this.stampBought, dreamPurse: this.dreamPurse, dreamBought: this.dreamBought, dreamBoat: this.dreamBoat, greetDay: this.greetDay, msgs: MSG.boxToSave(this.msgs),
+      daily: this.daily, stamps: this.stamps, stampBought: this.stampBought, dreamPurse: this.dreamPurse, dreamBought: this.dreamBought, dreamBoat: this.dreamBoat, shiftBook: this.shiftBook, greetDay: this.greetDay, msgs: MSG.boxToSave(this.msgs),
       sparkles: this.sparkles.filter(s => !s.story).map(({ k, x, z, t, rare }) => rare ? { k, x, z, t, r: 1 } : { k, x, z, t }), sparkClock: this.sparkClock, sparkNext: this.sparkNext, waveClock: this.waveClock, story: ST.storyToSave(this.story),
       buildings: [...this.buildings.values()].map(b => ({ id: b.id, defId: b.defId, x: b.x, z: b.z, rot: b.rot, hits: b.hits, interior: b.interior, owner: b.owner || null, ...(b.mates?.length ? { mates: b.mates } : {}), ...(b.bonus > 0 && !this.isDone(b) ? { bonus: b.bonus, bonusPaid: b.bonusPaid || 0 } : {}), order: b.order ? { by: b.order.by, left: b.order.left } : null, ...(b.doctor ? { doctor: b.doctor } : {}), ...(b.barista ? { barista: b.barista } : {}), ...(b.banker ? { banker: b.banker } : {}), ...(b.keeper ? { keeper: b.keeper } : {}), ...(b.dutyT > 0 ? { dutyT: Math.round(b.dutyT * 10) / 10 } : {}), ...(b.upFrom ? { up: b.upFrom } : {}), ...(b.small ? { small: 1 } : {}), ...(GR.matSum(b.mat) > 0 ? { mat: { ...b.mat } } : {}) })), fount: FSZ.FOUNT_SAVE };   // fount: 3×3 분수를 아는 저장(없으면 예전 2×2 → 불러올 때 넓혀 봄)
   }
