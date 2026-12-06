@@ -10,7 +10,7 @@ import { fmtNum } from "./hudParts.js";
 
 const rtSign = n => (n > 0 ? `+${fmtNum(n)}` : n < 0 ? `−${fmtNum(-n)}` : "0");
 /** 물가 지수 → 띠 글 「띠 안」 「띠 위」 「띠 아래」 */
-export const bandText = P => ({ low: "띠 아래", ok: "띠 안", high: "띠 위" })[RT.priceBand(P)];
+export const bandText = P => ({ low: "띠 아래", ok: "띠 안", high: "띠 위" })[RT.priceBandOf(P)];
 /** 물가 변화 → 방향 글 */
 export const trendText = pi => (pi > 0.004 ? "오르는 중" : pi < -0.004 ? "내리는 중" : "그대로");
 /** 은행장 자동이 금리를 바꾼 까닭 → 쉬운 말(메시지·판 공용) */
@@ -58,7 +58,7 @@ export function emergCardHtml(ei) {
 export function rateBoardHtml(w) {
   const mi = w?.monInfo?.(); if (!mi) return `<p class="k-foot">이 섬에는 기준금리가 없어요.</p>`;
   const nx = mi.next ?? mi.rate, fc = w.rateForecast(nx), rows = forecastRows(fc, mi.P), pend = nx !== mi.rateOn;   // 다음 날 금리: 은행장 자동이면 은행장이 고를 값(World.rateNext)
-  const idx = mi.index, band = RT.priceBand(mi.P);
+  const idx = mi.index, band = RT.priceBandOf(mi.P);
   const knob = `<section class="rt-knob k-card" aria-label="기준금리">` +
     `<div class="rt-kh"><b>🏛️ 기준금리</b><span class="rt-dim">다음 마을 날부터 들어요</span></div>` +
     `<div class="rt-row"><button type="button" class="rt-step" data-rate="down" aria-label="기준금리 내리기"${nx <= RT.RATE_MIN ? " disabled" : ""}>▼</button>` +

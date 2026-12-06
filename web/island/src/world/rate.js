@@ -40,7 +40,7 @@ export const saveShareOf = pct => Math.min(SAVE_MAX, SAVE_BASE + SAVE_SLOPE * (p
 export const downShareOf = pct => Math.min(DOWN_MAX, DOWN_BASE + DOWN_SLOPE * (pct || 0) / 100);
 
 /** 물가 P → 띠 낱말 "low" | "ok" | "high" */
-export const priceBand = P => (P < BAND_LO - 1e-9 ? "low" : P > BAND_HI + 1e-9 ? "high" : "ok");
+export const priceBandOf = P => (P < BAND_LO - 1e-9 ? "low" : P > BAND_HI + 1e-9 ? "high" : "ok");
 /** 은행장 자동: 지금 금리 rate(%) · 물가 P · 오늘 물가 변화 pi · held 금리를 마지막으로 바꾼 뒤 지난 마을 날 → { to, why } (why: "high" 물가가 띠 위 · "rising" 오르는 중 · "low" 띠 아래 · "falling" · "calm" 2%로 돌아감 · null 그대로) */
 export function autoRate(rate, P, pi = 0, held = Infinity) {
   rate = rateFix(rate); let to = rate, why = null;
