@@ -27,6 +27,7 @@ import * as E from "./economy.js";
 import * as S from "./season.js";
 import { WISHES, WISH_BY_ID, WISH_REWARD, WISH_RESCUE } from "./wishes.js";
 import { dreamWishId } from "./dreams.js";
+import * as DS from "./dreamShop.js";
 import { RANK_REWARD, rankNeed } from "./rank.js";
 import * as FA from "./fame.js";
 import * as GU from "./guests.js";
@@ -201,6 +202,8 @@ export class World {
     this.festKey = null; this.festival = festivalFromSave(extra.festival); this.festivals = festivalsFromSave(extra.festivals); this.festClock = 0;
     // 오늘의 부탁: 그날의 부탁 { key 실제 날짜, reqs, stamped }(화면이 setDay로 날짜를 넣어 줄 때 고름. 그 전엔 null) · 모은 도장 · 도장 가게에서 산 것 { id: 개수 }
     this.daily = null; this.stamps = Math.max(0, extra.stamps | 0); this.stampBought = stampBoughtFromSave(extra.stampBought);
+    // 🫧 꿈방울 지갑(dreamShop.js, #47): 가진 꿈방울(예전 저장엔 없음 → 0, 이상한 값도 0) · 꿈 가게에서 산 것 { id: 개수 } · 꿈으로 손님 배를 부른 실제 날짜 열쇠
+    this.dreamPurse = DS.purseFromSave(extra.dreamPurse); this.dreamBought = DS.dreamBoughtFromSave(extra.dreamBought); this.dreamBoat = DS.boatDayFromSave(extra.dreamBoat);
     // 오늘의 첫 인사(greetToday): 마지막으로 인사받은 실제 날짜 열쇠(예전 저장엔 없음 → 다음 접속에 인사) · 다녀온 사이 문 앞에서 기다리는 갈매미 id(저장 안 함)
     this.greetDay = typeof extra.greetDay === "string" ? extra.greetDay : null; this.doorGull = null; this.doorSay = null; this.meet = null;   // meet: ☀️ 아침 모임(저장 안 함, 90초)
     // ✨ 반짝이(sparkles.js): 지도에 있는 것 [{ id, k 물건 id, x, z, t 남은 초 }] · 다음 회차까지 쌓는 시계(SPARKLE_EVERY) · 다음 회차가 먼저 찾을 곳(바닷가·마을 번갈아) ·
@@ -394,7 +397,7 @@ export class World {
   evolve(u, to) {
     if (!u || u.evo) return false;
     const from = EV.formOf(u), day = newsDay(this.time), stayed = to === EV.BASE_FORM;
-    u.evo = { day, from, to, ...(stayed ? { stayed: true } : {}) }; u.form = to; u.evoSoon = null;
+    u.evo = { day, from, to, ...(stayed ? { stayed: true } : {}) }; u.form = to; u.evoSoon = null; u.dreamPeek = false; u.dreamTilt = null;
     u.evoFirst = !this.formsSeen.has(to); this.formsSeen.add(to);
     u.taste = {};
     if (stayed) { u.title = "든든한"; this.addBond(u, 3); }
@@ -469,6 +472,90 @@ export class World {
     this.stamps -= cost; this.items[id] = (this.items[id] || 0) + 1; this.stampBought[id] = (this.stampBought[id] || 0) + 1;
     this.emit("stampBuy", { item }); return true;
   }
+  // ---- 🫧 꿈방울 재화(dreamShop.js, #47). 얻기는 밤 꿈방울 터뜨리기뿐(dreams.js Dreams.pop → addDream). 쓰는 곳은 모두 플레이어가 누를 때만 → 마을 진행·난수 순서는 그대로
+  /** 긴급 발행 비용 훅(monetary.js mintCost): 가진 꿈방울 */
+  mintPurse() { return { dream: this.dreamPurse }; }
+  /** 긴급 발행 비용을 냄(World.print이 낼 수 있나 본 뒤에 부름) */
+  mintSpend(cost) { const n = Math.max(0, cost?.dream | 0); this.dreamPurse = Math.max(0, this.dreamPurse - n); return n; }
+  /** 꿈방울 얻기(+n, 상한 DREAM_PURSE_MAX). 지금 가진 수 */
+  addDream(n = DS.DREAM_GAIN) { n = Math.max(0, Math.floor(n || 0)); this.dreamPurse = Math.min(DS.DREAM_PURSE_MAX, this.dreamPurse + n); return this.dreamPurse; }
+  /** 꿈방울 내기: 모자라면 false(그대로) */
+  spendDream(cost) { if (!DS.canPay(this.dreamPurse, cost)) return false; this.dreamPurse -= cost; return true; }
+  /** 🫧 꿈 가게: 꿈 가구를 사서 내 가방에(🎒 배낭에서 아무 집에나). 샀으면 true */
+  buyDream(id) {
+    const item = DS.DREAM_SHOP.find(s => s.id === id), cost = DS.dreamCost(item); if (!item || !this.spendDream(cost)) return false;
+    this.items[id] = (this.items[id] || 0) + 1; this.dreamBought[id] = (this.dreamBought[id] || 0) + 1;
+    this.emit("dreamBuy", { item, cost }); return true;
+  }
+  /** 이 갈매미가 지금 빌 만한 소원들(makeWish와 같은 거르기, 축제·자이언트 소원 빼고). except = 뺄 소원 id */
+  wishCands(u, except = null) {
+    return WISHES.filter(d => d.id !== except && d.id !== "festival" && d.id !== "giant" && !this.wishes.some(x => x.id === d.id) && d.ok(this, u) && !((this.fame?.stars || 0) >= 1 && GUEST_TAKES.has(d.id)));
+  }
+  /** 바꿀 수 있는 소원인가(축제·자이언트 소원은 못 바꿈) */
+  wishSwappable(wish) { return !!wish && wish.id !== "festival" && wish.id !== "giant"; }
+  /** 💭 지금 소원 하나를 꿈방울로 다른 소원으로(난수 없이 갈매미·마을 날·이룬 수로 고름). { ok, why: "none" 소원 없음 | "fixed" 못 바꿈 | "other" 다른 소원 없음 | "dream" 꿈방울 모자람, wish, from, u } */
+  dreamSwapWish(unitId) {
+    const u = this.units.find(o => o.unitId === unitId), wish = u && this.wishOf(u);
+    if (!wish) return { ok: false, why: "none" }; if (!this.wishSwappable(wish)) return { ok: false, why: "fixed" };
+    const d = DS.dreamPickKey(this.wishCands(u, wish.id), `${u.unitId}|${newsDay(this.time)}|${this.wishDone}|${wish.id}`); if (!d) return { ok: false, why: "other" };
+    if (!this.spendDream(DS.WISH_SWAP_COST)) return { ok: false, why: "dream" };
+    const from = wish.id; wish.id = d.id; wish.base = d.base ? d.base(this, u) : this.units.length; wish.age = 0; delete wish.had;
+    emote(u, `💭 ${d.icon}`, 3); this.emit("wishSwap", { wish, u, from }); return { ok: true, wish, from, u };
+  }
+  /** 다음에 빌 소원(꿈에서 본 소원 u.dreamWish가 있는, 아직 소원이 없는 첫 갈매미 — makeWish가 먼저 고르는 차례). 없으면 null */
+  nextDreamWish() {
+    for (const u of this.units) { if (this.wishOf(u)) continue; const id = dreamWishId(u, this.time), d = id && WISH_BY_ID[id]; if (d) return { u, def: d }; }
+    return null;
+  }
+  /** 💭 다음 소원 미리보기: 꿈방울로 소원 없는 갈매미 하나의 꿈속 소원을 봄(u.dreamWish → 다음 소원이 그것). 이미 본 게 있으면 그대로(공짜).
+   *  { ok, why: "full" 모두 소원이 있음 | "none" 빌 만한 소원 없음 | "dream", u, def, seen: 이미 본 것 } */
+  dreamPeekWish() {
+    const had = this.nextDreamWish(); if (had) return { ok: true, ...had, seen: true };
+    const free = this.units.filter(u => !this.wishOf(u)); if (!free.length) return { ok: false, why: "full" };
+    const day = newsDay(this.time), order = free.slice().sort((a, b) => DS.dreamKeyHash(`${a.unitId}|${day}`) - DS.dreamKeyHash(`${b.unitId}|${day}`));
+    for (const u of order) {
+      const d = DS.dreamPickKey(this.wishCands(u), `${u.unitId}|${day}|peek`); if (!d) continue;
+      if (!this.spendDream(DS.WISH_PEEK_COST)) return { ok: false, why: "dream" };
+      u.dreamWish = { id: d.id, t: this.time }; return { ok: true, u, def: d, seen: false };
+    }
+    return { ok: false, why: "none" };
+  }
+  /** 🌱 변신 쪽 힌트(꿈으로 본 뒤에만): 앞선 두 모습 · 기울인 모습. 볼 수 없으면 null */
+  evoHintOf(u) {
+    if (!u || u.evo || !u.disp) return null;
+    const { scores } = EV.evoScores({ ...u, dreamTilt: null }, EV.villageRef(this.units, u, newsDay(this.time)));
+    return { leads: DS.evoLeads(scores, EV.BASE_FORM), tilt: u.dreamTilt || null, seen: !!u.dreamPeek };
+  }
+  /** 🌱 꿈방울로 변신 힌트 보기(갈매미마다 변신 전에 한 번). { ok, why: "gone" 변신했거나 없음 | "seen" 이미 봄 | "dream", leads } */
+  dreamEvoPeek(unitId) {
+    const u = this.units.find(o => o.unitId === unitId); if (!u || u.evo || !u.disp || u.evoFx) return { ok: false, why: "gone" };
+    if (u.dreamPeek) return { ok: false, why: "seen" }; if (!this.spendDream(DS.EVO_PEEK_COST)) return { ok: false, why: "dream" };
+    u.dreamPeek = true; return { ok: true, u, leads: this.evoHintOf(u).leads };
+  }
+  /** 🌱 꿈방울로 변신 쪽 살짝 기울이기: 힌트로 본 앞선 두 모습 가운데 하나에 DREAM_TILT(변신 한 번에 한 번). { ok, why: "gone" | "peek" 힌트 먼저 | "done" 이미 기울임 | "form" 고를 수 없는 모습 | "dream", form } */
+  dreamEvoTilt(unitId, form) {
+    const u = this.units.find(o => o.unitId === unitId); if (!u || u.evo || !u.disp || u.evoFx) return { ok: false, why: "gone" };
+    if (!u.dreamPeek) return { ok: false, why: "peek" }; if (u.dreamTilt) return { ok: false, why: "done" };
+    if (!this.evoHintOf(u).leads.includes(form)) return { ok: false, why: "form" };
+    if (!this.spendDream(DS.EVO_TILT_COST)) return { ok: false, why: "dream" };
+    u.dreamTilt = form; return { ok: true, u, form };
+  }
+  /** ⛵ 꿈방울로 오늘 손님 배를 한 척 더 부를 수 있나: { ok, why: "clock" 시계 모름 | "first" 첫 배 전 | "today" 오늘 이미 부름 | "full" 손님 꽉 참 | "dream", cost } */
+  dreamBoatInfo() {
+    const clock = this.boatClock, cost = DS.BOAT_CALL_COST, no = why => ({ ok: false, why, cost });
+    if (!clock || !BT.validKey(clock.key)) return no("clock"); if (!this.fame?.firstBoat) return no("first");
+    if (!DS.boatCallFree(this.dreamBoat, clock)) return no("today");
+    if ((this.maxGuests ?? BT.MAX_GUESTS) - this.guests.length <= 0) return no("full");
+    if (!DS.canPay(this.dreamPurse, cost)) return no("dream");
+    return { ok: true, why: null, cost };
+  }
+  /** ⛵ 꿈방울로 손님 배 한 척 더(실제 하루에 한 번, 시간표 배 fame.lastSlot과 따로). 손님이 내리면 그때 냄. { ok, why, guests } */
+  dreamCallBoat() {
+    const info = this.dreamBoatInfo(); if (!info.ok) return info;
+    const key = this.boatClock.key, list = this.boatArrive(DS.dreamSlot(key), BT.boatSize(this.fame.stars), { live: true });
+    if (!list.length) return { ok: false, why: "full", cost: info.cost };
+    this.spendDream(info.cost); this.dreamBoat = key; return { ok: true, why: null, cost: info.cost, guests: list };
+  }
   /** 소식지에 적기(news.js가 고른 일만). 계절은 바뀔 때만: 처음 정해질 때·불러온 뒤 같은 계절은 소식이 아님. */
   noteNews(ev, arg) {
     const n = newsFor(ev, arg, this); if (!n) return;
@@ -506,6 +593,7 @@ export class World {
       for (const k2 of EV.GROWTH_KEYS) if (Number.isFinite(+s.growth?.[k2]) && +s.growth[k2] > 0) u.growth[k2] = +s.growth[k2];
       for (const k2 of EV.GROWTH_KEYS) if (Number.isFinite(+s.gp?.[k2]) && +s.gp[k2] > 0) (u.growthP ||= {})[k2] = Math.min(+s.gp[k2], u.growth[k2] || 0);   // 그중 플레이어 몫
       u.title = typeof s.title === "string" ? s.title : null; u.guess = EV.DISPS.includes(s.guess) ? s.guess : null; u.guessHit = !!s.guessHit;
+      if (!u.evo) { u.dreamPeek = !!s.dPeek; u.dreamTilt = s.dTilt && EV.FORM_WEIGHTS[s.dTilt] && u.dreamPeek ? s.dTilt : null; }   // 🫧 꿈으로 본 변신 힌트 · 기울인 모습(변신하면 지움)
       if (s.came && typeof s.came === "object" && typeof s.came.home === "string") u.came = { home: s.came.home.slice(0, 12), kind: typeof s.came.kind === "string" ? s.came.kind.slice(0, 16) : "traveler" };   // 손님에서 주민이 된 갈매미
       const no = +String(u.unitId).slice(1); if (no >= this.nextGullNo) this.nextGullNo = no + 1;
       this.formsSeen.add(def.name);
@@ -986,7 +1074,8 @@ export class World {
   /** 🖨️ 긴급 발행 상태 { ready, wait 남은 마을 날, short 금고가 모자람, cost, max } */
   emergInfo() {
     if (!this.monOn()) return null; const mon = this.bank.mon, d = newsDay(this.time), st = this.vaultState(), short = st !== "ok" || this.vaultBand().word === "short", wait = RT.emergWait(mon.emDay, d);
-    return { ready: wait === 0 && short, wait, short, cost: MON.mintCost(RT.EMERG_MAX, this), max: RT.EMERG_MAX };
+    const cost = MON.mintCost(RT.EMERG_MAX, this);
+    return { ready: wait === 0 && short, wait, short, cost, pay: MON.mintPayable(cost, this.mintPurse()), max: RT.EMERG_MAX };   // pay: 꿈방울 비용을 낼 수 있나(#47)
   }
   /** 🏛️ 내일 예상(rate.js forecastDay): 기준금리 pct(%)로 다음 마을 날 하루치. 지금 금리 그대로일 때(base)와 함께 */
   rateForecast(pct = this.rateNext()) {
@@ -3253,11 +3342,11 @@ export class World {
       plots: this.plots.map(({ x, z, stage, t, grow, moisture }) => ({ x, z, stage, t, grow, moisture: Math.round((moisture ?? 1) * 1000) / 1000 })),
       gulls: 1, minClient: "gulls1", nextGullNo: this.nextGullNo, gullsMade: this.gullsMade, formsSeen: [...this.formsSeen], evoDay: this.evoDay,
       evoPending: [...new Set(this.evoPending.concat(this.units.filter(u => u.evoFx && !u.evo).map(u => u.unitId)))],   // 연출 첫 절반(모습이 바뀌기 전)에 저장해도 차례를 잃지 않게
-      units: this.units.map(u => ({ id: u.unitId, name: u.name, form: EV.formOf(u), disp: u.disp || null, growth: Object.fromEntries(Object.entries(u.growth || {}).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])), ...(u.growthP && Object.values(u.growthP).some(v => v > 0) ? { gp: Object.fromEntries(Object.entries(u.growthP).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])) } : {}), born: u.bornDay ?? 0, evo: u.evo || null, job: u.job, rarity: u.rarity, tribe: u.tribe, ...(u.title ? { title: u.title } : {}), ...(u.guess ? { guess: u.guess } : {}), ...(u.guessHit ? { guessHit: 1 } : {}), ...(u.came ? { came: u.came } : {}), x: Math.round(u.x * 100) / 100, z: Math.round(u.z * 100) / 100, coins: u.coins || 0, saved: u.saved || 0, inv: u.inv, home: u.home || null, raw: u.raw, goods: u.goods, friends: friendsToIds(u, this.units), bond: u.bond || 0, bondGifts: u.bondGifts || 0, petDay: u.petDay || 0, petN: u.petN || 0, ...(u.petAt ? { petAt: u.petAt } : {}), ...(u.careAt > 0 ? { careAt: u.careAt } : {}), ...(u.fadeN > 0 ? { fadeN: u.fadeN } : {}), ...(u.taste && Object.keys(u.taste).length ? { taste: u.taste } : {}), ...(u.talk?.d ? { talk: u.talk } : {}), ...(u.talkMem?.s?.length ? { tm: u.talkMem } : {}), lodgeNight: u.lodgeNight || null, cheer: Math.round(u.cheer || 0), stash: u.stash || {}, loan: u.loan || null, wageOwed: u.wageOwed || 0, loanRefused: !!u.loanRefused, bodyT: Math.round((u.bodyT ?? CLIM.BODY_NORMAL) * 10) / 10, feltCold: u.feltCold || 0, clothes: u.clothes || [], wear: u.wear || CLO.emptyWear(), sick: u.sick ? { kind: u.sick.kind, left: Math.round(u.sick.left), med: !!u.sick.med } : null, immune: Math.round(u.immune || 0), wet: Math.round((u.wet || 0) * 100) / 100 })), healthStats: this.healthStats, keep: this.keep, bank: this.bank, wild: !!this.wild, weather: this.weather, wishDone: this.wishDone, rank: this.rank, fame: FA.fameToSave(this.fame), guests: this.guests.map(GU.guestToSave), granary: this.granary, granaryLog: { ...this.granaryLog }, shake: { ...this.shake }, ...(this.talkToday?.k?.length ? { talkToday: this.talkToday } : {}), granaryStab: this.granaryStab, wishes: this.wishes, priceHist: this.priceHist, time: this.time, snow: this.snow, newsLog: this.newsLog, newsSeason: this.newsSeason, savedAt, donated: this.donated, fishRecord: this.fishRecord, donateGifts: this.donateGifts, medalGifts: this.medalGifts,
+      units: this.units.map(u => ({ id: u.unitId, name: u.name, form: EV.formOf(u), disp: u.disp || null, growth: Object.fromEntries(Object.entries(u.growth || {}).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])), ...(u.growthP && Object.values(u.growthP).some(v => v > 0) ? { gp: Object.fromEntries(Object.entries(u.growthP).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])) } : {}), born: u.bornDay ?? 0, evo: u.evo || null, job: u.job, rarity: u.rarity, tribe: u.tribe, ...(u.title ? { title: u.title } : {}), ...(u.guess ? { guess: u.guess } : {}), ...(u.guessHit ? { guessHit: 1 } : {}), ...(u.dreamPeek && !u.evo ? { dPeek: 1 } : {}), ...(u.dreamTilt && !u.evo ? { dTilt: u.dreamTilt } : {}), ...(u.came ? { came: u.came } : {}), x: Math.round(u.x * 100) / 100, z: Math.round(u.z * 100) / 100, coins: u.coins || 0, saved: u.saved || 0, inv: u.inv, home: u.home || null, raw: u.raw, goods: u.goods, friends: friendsToIds(u, this.units), bond: u.bond || 0, bondGifts: u.bondGifts || 0, petDay: u.petDay || 0, petN: u.petN || 0, ...(u.petAt ? { petAt: u.petAt } : {}), ...(u.careAt > 0 ? { careAt: u.careAt } : {}), ...(u.fadeN > 0 ? { fadeN: u.fadeN } : {}), ...(u.taste && Object.keys(u.taste).length ? { taste: u.taste } : {}), ...(u.talk?.d ? { talk: u.talk } : {}), ...(u.talkMem?.s?.length ? { tm: u.talkMem } : {}), lodgeNight: u.lodgeNight || null, cheer: Math.round(u.cheer || 0), stash: u.stash || {}, loan: u.loan || null, wageOwed: u.wageOwed || 0, loanRefused: !!u.loanRefused, bodyT: Math.round((u.bodyT ?? CLIM.BODY_NORMAL) * 10) / 10, feltCold: u.feltCold || 0, clothes: u.clothes || [], wear: u.wear || CLO.emptyWear(), sick: u.sick ? { kind: u.sick.kind, left: Math.round(u.sick.left), med: !!u.sick.med } : null, immune: Math.round(u.immune || 0), wet: Math.round((u.wet || 0) * 100) / 100 })), healthStats: this.healthStats, keep: this.keep, bank: this.bank, wild: !!this.wild, weather: this.weather, wishDone: this.wishDone, rank: this.rank, fame: FA.fameToSave(this.fame), guests: this.guests.map(GU.guestToSave), granary: this.granary, granaryLog: { ...this.granaryLog }, shake: { ...this.shake }, ...(this.talkToday?.k?.length ? { talkToday: this.talkToday } : {}), granaryStab: this.granaryStab, wishes: this.wishes, priceHist: this.priceHist, time: this.time, snow: this.snow, newsLog: this.newsLog, newsSeason: this.newsSeason, savedAt, donated: this.donated, fishRecord: this.fishRecord, donateGifts: this.donateGifts, medalGifts: this.medalGifts,
       nightLight: NL.loveToSave(this.units),                                       // 🌙 갈매미마다 불빛 배움(nightLight.js, 0은 안 적음)
       skySeen: this.skySeen, firstSnowYear: this.firstSnowYear, beachSeen: this.beachSeen,
       festival: this.festival, festivals: this.festivals,
-      daily: this.daily, stamps: this.stamps, stampBought: this.stampBought, greetDay: this.greetDay, msgs: MSG.boxToSave(this.msgs),
+      daily: this.daily, stamps: this.stamps, stampBought: this.stampBought, dreamPurse: this.dreamPurse, dreamBought: this.dreamBought, dreamBoat: this.dreamBoat, greetDay: this.greetDay, msgs: MSG.boxToSave(this.msgs),
       sparkles: this.sparkles.filter(s => !s.story).map(({ k, x, z, t, rare }) => rare ? { k, x, z, t, r: 1 } : { k, x, z, t }), sparkClock: this.sparkClock, sparkNext: this.sparkNext, waveClock: this.waveClock, story: ST.storyToSave(this.story),
       buildings: [...this.buildings.values()].map(b => ({ id: b.id, defId: b.defId, x: b.x, z: b.z, rot: b.rot, hits: b.hits, interior: b.interior, owner: b.owner || null, ...(b.mates?.length ? { mates: b.mates } : {}), ...(b.bonus > 0 && !this.isDone(b) ? { bonus: b.bonus, bonusPaid: b.bonusPaid || 0 } : {}), order: b.order ? { by: b.order.by, left: b.order.left } : null, ...(b.doctor ? { doctor: b.doctor } : {}), ...(b.barista ? { barista: b.barista } : {}), ...(b.banker ? { banker: b.banker } : {}), ...(b.keeper ? { keeper: b.keeper } : {}), ...(b.dutyT > 0 ? { dutyT: Math.round(b.dutyT * 10) / 10 } : {}), ...(b.upFrom ? { up: b.upFrom } : {}), ...(b.small ? { small: 1 } : {}), ...(GR.matSum(b.mat) > 0 ? { mat: { ...b.mat } } : {}) })), fount: FSZ.FOUNT_SAVE };   // fount: 3×3 분수를 아는 저장(없으면 예전 2×2 → 불러올 때 넓혀 봄)
   }

@@ -5,6 +5,7 @@
 //  · 직업은 변신해도 그대로(마을 살림이 흔들리지 않게). 변신하면 희귀도가 오름(rarityAfter).
 import { seededRandom } from "../util.js";
 import { PERSONA, UNIT_JOBS, RARITY } from "../data/catalog.js";
+import { DREAM_TILT } from "./dreamShop.js";
 
 export const BASE_FORM = "기본";
 /** 모습 9종(도감 순서) */
@@ -106,6 +107,7 @@ export function evoScores(u, ref = null) {
   const [first, second] = DISP_FORMS[u.disp] || [[], []];
   for (const f of first) out[f] += DISP_BONUS; for (const f of second) out[f] += DISP_BONUS2;
   out[BASE_FORM] = BASE_SCORE + (u.disp === "easy" ? EASY_BASE : 0);
+  if (u.dreamTilt && FORM_WEIGHTS[u.dreamTilt]) out[u.dreamTilt] += DREAM_TILT;   // 🫧 꿈방울로 살짝 기울인 모습(dreamShop.js, 플레이어가 고를 때만 — 없으면 예전 그대로)
   return { scores: out, share: s, total: raw, rel: tot };
 }
 /** 무엇이 될지(순수, 같은 씨앗·갈매미·카운터·마을 평균이면 늘 같음). seed = 섬 씨앗. 돌려줌 { form, stayed, scores } */

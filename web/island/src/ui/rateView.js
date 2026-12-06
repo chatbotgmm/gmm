@@ -7,6 +7,7 @@
 import * as RT from "../world/rate.js";
 import { kEsc } from "./phoneKit.js";
 import { fmtNum } from "./hudParts.js";
+import { mintLackText } from "./dreamShopView.js";
 
 const rtSign = n => (n > 0 ? `+${fmtNum(n)}` : n < 0 ? `−${fmtNum(-n)}` : "0");
 /** 물가 지수 → 띠 글 「띠 안」 「띠 위」 「띠 아래」 */
@@ -47,7 +48,7 @@ export function priceSpark(hist = [], next = null, now = null) {
 /** 🖨️ 긴급 발행 카드(기준금리 칸 아래) */
 export function emergCardHtml(ei) {
   if (!ei) return "";
-  const why = ei.ready ? "금고가 모자라서 쓸 수 있어요" : ei.wait > 0 ? `${ei.wait}일 뒤에 다시 쓸 수 있어요` : "지금은 금고가 넉넉해서 꺼져 있어요";
+  const why = ei.ready && ei.pay === false ? mintLackText(ei.cost.dream) : ei.ready ? "금고가 모자라서 쓸 수 있어요" : ei.wait > 0 ? `${ei.wait}일 뒤에 다시 쓸 수 있어요` : "지금은 금고가 넉넉해서 꺼져 있어요";
   const cost = ei.cost?.dream > 0 ? ` 🫧 꿈방울 ${ei.cost.dream}개` : "";
   return `<section class="rt-emerg k-card"><div class="rt-eh"><b>🖨️ 긴급 발행</b><span class="rt-dim">마을 ${RT.EMERG_GAP}일에 한 번 🪙${ei.max}까지${cost}</span></div>` +
     `<p class="rt-dim">${kEsc(why)}. 찍으면 다음 날 물가가 조금 올라요.</p>` +

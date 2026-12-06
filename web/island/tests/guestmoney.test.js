@@ -19,6 +19,7 @@ const spotFor = (w, d) => { const c = w.center, bk = w.bankB().door;
 const M = w => w.bank.vault + w.units.reduce((a, u) => a + (u.coins || 0) + (u.saved || 0), 0)
   + [...w.buildings.values()].reduce((a, b) => a + (b.order?.left || 0), 0);
 
+// 🫧 긴급 발행 꿈방울 비용(#47)은 tests/dreamshop.test.js에서 따로 봄: 여기 받침은 꿈방울을 넉넉히(dreamPurse 999)
 function town() {
   const w = World.create(7, seededRandom(11), { wild: true, firstGull: true }); for (const f of ["목수", "꽃"]) w.addUnitByName(f);
   w.instantBuild = true; w.bank.vault = 1e6; w.rank = 1;
@@ -27,7 +28,7 @@ function town() {
   for (const b of w.buildings.values()) if (BUILDINGS[b.defId].house) b.owner = null;
   for (const u of w.units) u.home = null;
   w.boatClock = { key: "2026-11-28", hour: 14 }; w.stepBoats(0); w.fame.firstBoat = true;
-  return w;
+  w.dreamPurse = 999; return w;
 }
 
 test("돈의 합: 찍은 돈 + 손님 돈 − 꾸미기 값만큼만 바뀜 · 손님이 묵는 밤마다 금고 +GUEST_FEE · 찍은 돈과 따로 셈(마을 4일)", () => {

@@ -17,13 +17,14 @@ const spotFor = (w, d) => { const c = w.center, bk = w.bankB().door;
 const M = w => w.bank.vault + w.units.reduce((a, u) => a + (u.coins || 0) + (u.saved || 0), 0)
   + [...w.buildings.values()].reduce((a, b) => a + (b.order?.left || 0), 0);
 
+// 🫧 긴급 발행 꿈방울 비용(#47)은 tests/dreamshop.test.js에서 따로 봄: 여기 받침은 꿈방울을 넉넉히(dreamPurse 999)
 function town() {
   const w = World.create(7, seededRandom(11), { wild: true, firstGull: true }); for (const d of UNITS) w.addUnitByName(d.name);
   w.instantBuild = true; w.bank.vault = 1e6; w.rank = 3;
   for (const d of ["market", "storehouse", "clinic", "cottage", "cottage", "house"]) { const s = spotFor(w, d); assert.ok(s, d); assert.ok(w.placeBuilding(d, s[0], s[1], 0).ok, d); }
   w.instantBuild = false; w.bank.vault = 3000;
   for (const b of w.buildings.values()) if (BUILDINGS[b.defId].house) b.owner = null;
-  return w;
+  w.dreamPurse = 999; return w;
 }
 
 test("돈의 합: 찍기·짓기·↶ 되돌리기·철거·2층집 같이 살기·쓰러져 병원·숙박비·보상·꾸미기를 섞어 마을 6일 → M은 찍은 돈 − 꾸미기 값만큼만 바뀜", () => {

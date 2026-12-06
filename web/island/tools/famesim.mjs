@@ -43,6 +43,7 @@ import { BUILDINGS } from "../src/data/catalog.js";
 import { PET_COOL_MS, bondStage, giftables, giftTier, pocketCount } from "../src/world/bond.js";
 import { sunPosition } from "../src/world/sun.js";
 import { winterDaysOf } from "../src/world/granary.js";
+import * as MON from "../src/world/monetary.js";
 
 const NIGHT = !!process.env.FAME_NIGHT;
 import { createRequire } from "node:module";
@@ -53,6 +54,7 @@ const clockNight = (w, ms) => { const t = new Date(ms); w.isNight = (2 - sunPosi
 if (process.env.WORKX) for (const d of Object.values(BUILDINGS)) if (d.work) d.work = Math.round(d.work * +process.env.WORKX);
 const ECON = !!process.env.FAMESIM_ECON;
 const DUTY = !!process.env.FAMESIM_DUTY;
+const DREAMFREE = !!process.env.FAMESIM_DREAMFREE;                                // 🫧 긴급 발행 꿈방울 비용(#47)을 시뮬에서 늘 낼 수 있게(꿈방울 비용이 생기기 전 판과 견주기)
 /** FAMESIM_DUTY: 비어 있는 당번 자리를 채움(플레이어가 카드·은행 앱에서 고르는 것과 같은 world.setBarista·setBanker·setDoctor) */
 function fillDuty(w) {
   const busy = new Set([...w.buildings.values()].flatMap(b => [b.barista, b.banker, b.doctor, b.keeper]).filter(Boolean));
@@ -126,7 +128,7 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
   let w = World.create(seed * 131, seededRandom(seed), { wild: true }); fill(w);
   const at = {}, rows = [], stat = { arrive: 0, leave: 0, guestRep: 0, settle: 0, mail: 0, greet: 0, meet: 0, printed: 0 }, bond = { h2: null, h3: null, s1: null, s2: null, lamp: null, gift: [0, 0, 0] };
   const petAt = new Map(), tried = new Map();                                    // 시뮬이 기억하는 것(규칙과 상관없음): 마지막으로 쓰다듬은 시뮬 시각 · 건네 본 갈래의 반응
-  const mint = () => { if (w.vaultState?.() === "empty") stat.printed += w.print?.(100) || 0; };   // 금고가 바닥이면 100 찍기
+  const mint = () => { if (w.vaultState?.() !== "empty") return; if (DREAMFREE && w.mintPurse) w.dreamPurse = Math.max(w.dreamPurse, MON.mintCost(100, w).dream); stat.printed += w.print?.(100) || 0; };   // 금고가 바닥이면 100 찍기(🫧 꿈방울 3개가 있어야 찍힘 #47 — 시뮬 플레이어는 꿈방울을 안 터뜨려 0개, FAMESIM_DREAMFREE=1이면 찍을 때만 채워 줌)
   let day = 0, sessT = 0, totalOpen = 0, plazaN = 0, decoN = 0, festDone = {}, clockMs = dateOf(START).getTime() - 12 * 3600e3; const kindFail = new Set();
   const hook = ww => {
     ww.realNow = () => clockMs;                                                   // 쓰다듬기 쉬는 시간(실제 90초)은 시뮬 시계로: 기기 시계면 하루 접속이 몇 초에 끝나 첫 번째 말고는 늘 「쉬는 중」

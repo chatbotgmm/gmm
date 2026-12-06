@@ -2,6 +2,8 @@
 //  · 칸 고르기(data-bktab) · 「은행 앞」 보러 가기(data-bkfront) · 찍기 아래 판(data-mint: open|step|go|close, 판은 기기 안 #phoneSheet)
 //  · 찍은 뒤: 잔액 숫자를 세며 올림(그동안 5Hz 다시 그리기를 쉼) · 첫 찍기면 동전 셋이 카드로 떨어짐. 섬 쪽 연출은 main.js(monPrint) → render/mintFx.js
 import { bankApp2Html, mintSheetHtml } from "./bankApp.js";
+import * as MON from "../world/monetary.js";
+import { mintLackText } from "./dreamShopView.js";
 import { mintPlan, mintFirstToday, mintCountAt } from "./mintMoment.js";
 import { fmtNum } from "./hudParts.js";
 import { VIEW } from "./viewPrefs.js";
@@ -65,7 +67,7 @@ export class BankPhone {
   mint(n) {
     const h = this.hud, w = h.world; if (!w || !n) return;
     const from = Math.floor(w.bank?.vault ?? 0), got = w.print(n);
-    if (!got) { h.status("🖨️ 지금은 긴급 발행을 쓸 수 없어요", { kind: "warn" }); this.drawSheet(); return; }
+    if (!got) { const c = MON.mintCost(n, w); h.status(MON.mintPayable(c, w.mintPurse?.()) ? "🖨️ 지금은 긴급 발행을 쓸 수 없어요" : `🫧 ${mintLackText(c.dream)}`, { kind: "warn" }); this.drawSheet(); return; }   // 꿈방울이 모자라면 그 까닭(#47)
     this.closeSheet();
     h.status(VIEW.adv ? `🖨️ 긴급 발행 🪙${got}. 다음 날 물가가 조금 올라요` : `🖨️ 동전 🪙${got}을 찍어 금고에 넣었어요`, { kind: "good" });
     h.sfx?.play?.("coins", { vol: 0.6 });

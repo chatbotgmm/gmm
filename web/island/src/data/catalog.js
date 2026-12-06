@@ -265,6 +265,13 @@ export const FURNITURE = {
   // 🗝️ 메인 스토리 엔딩 선물(보름의 답장을 받으면 하나, world/story.js)
   bormChair:  { id: "bormChair", name: "보름의 흔들의자", footprint: { w: 1, d: 1 }, height: 0.9, comfort: 5, use: "sit", useLabel: "흔들의자에서 바다 생각", shape: "chair", colors: [0x8a5a3a] },
   trophyShelf: { id: "trophyShelf", name: "메달 진열장", footprint: { w: 2, d: 1 }, height: 1.5, comfort: 5, use: "read", useLabel: "메달 진열장 구경하기", shape: "bookshelf", colors: [0xd9a441] },
+  // 🫧 꿈 가게 가구(꿈방울로 바꿈. ITEMS의 dream, world/dreamShop.js). 새 모델 없이 기존 모양(shape)에 연보라·밤하늘 색. 옷은 켜지면 꿈 가게에 추가
+  dreamRug:   { id: "dreamRug", name: "꿈결 깔개", footprint: { w: 2, d: 2 }, height: 0.02, comfort: 2, layer: "floor", shape: "rug", colors: [0xb8a6f0, 0xf4efff] },
+  moonLamp:   { id: "moonLamp", name: "초승달 스탠드", footprint: { w: 1, d: 1 }, height: 1.5, comfort: 3, shape: "floorLamp", colors: [0x4a3f7a, 0xffd866], light: true },
+  starPot:    { id: "starPot", name: "별꽃 화분", footprint: { w: 1, d: 1 }, height: 0.9, comfort: 3, shape: "plant", colors: [0x6f78c9, 0xfff6c4] },
+  cloudSofa:  { id: "cloudSofa", name: "구름 소파", footprint: { w: 2, d: 1 }, height: 0.8, comfort: 4, use: "sit", useLabel: "구름 소파에서 꾸벅", shape: "sofa", colors: [0xe8e6ff, 0xffffff] },
+  starShelf:  { id: "starShelf", name: "별자리 책장", footprint: { w: 2, d: 1 }, height: 1.5, comfort: 4, use: "read", useLabel: "별자리 책장에서 별 이야기 읽기", shape: "bookshelf", colors: [0x2f3366] },
+  dreamBed:   { id: "dreamBed", name: "꿈방울 침대", footprint: { w: 1, d: 2 }, height: 0.5, comfort: 6, use: "sleep", useLabel: "꿈방울 침대에서 낮잠", shape: "bed", colors: [0x8f7fd6, 0xf4f1ea, 0xdcd2ff] },
 };
 // 옷(clothes.js): 갈매미가 잡화점에서 자기 돈으로 사거나(낸 돈은 금고로) 도장 가게 선물 "손뜨개 목도리"로 받음. slot: 입는 자리 · warmth: 체감 보온(°C) ·
 // price: 잡화점 값(🪙) · below: 공기가 이 온도(°C) 이하일 때 입음. 우비·밀짚모자는 2단계(젖음·더위)
@@ -476,6 +483,13 @@ export const ITEMS = [
   { id: "wishNote",      name: "소원 별빛 쪽지",     rarity: "rare", gift: true, rareOf: "starNote",   sparkleTime: "night" },
   { id: "crescentShell", name: "초승달 조개",        rarity: "rare", gift: true, rareOf: "moonShell",  sparkleTime: "night" },
   { id: "rainbowWeed",   name: "무지개 야광 해초",   rarity: "rare", gift: true, rareOf: "glowWeed",   sparkleTime: "night" },
+  // 🫧 꿈 가게 가구(dream = 꿈방울 값: 낚시·반짝이로는 안 나옴. 📱 소원 → 꿈 가게, world/dreamShop.js). 맨 뒤에 붙여 기존 줄 순서가 그대로
+  { id: "dreamRug",  name: "꿈결 깔개",     rarity: "rare",   furniture: "dreamRug",  dream: 3 },
+  { id: "moonLamp",  name: "초승달 스탠드", rarity: "rare",   furniture: "moonLamp",  dream: 4 },
+  { id: "starPot",   name: "별꽃 화분",     rarity: "rare",   furniture: "starPot",   dream: 5 },
+  { id: "cloudSofa", name: "구름 소파",     rarity: "epic",   furniture: "cloudSofa", dream: 7 },
+  { id: "starShelf", name: "별자리 책장",   rarity: "epic",   furniture: "starShelf", dream: 9 },
+  { id: "dreamBed",  name: "꿈방울 침대",   rarity: "legend", furniture: "dreamBed",  dream: 12 },
 ];
 // 🪵 공사 재료로 쓰는 내 물건(ITEMS와 따로: 낚시·선물·상인 팔기·도감에 섞이지 않게). 내 주머니(world.items)에 같이 담김.
 //  mat = 저장고에 넣으면 되는 공사 재료(world/treeShake.js FIREWOOD_WOOD개씩)

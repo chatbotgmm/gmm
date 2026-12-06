@@ -40,6 +40,7 @@ export const REWARD_ITEM_ICON = {
   goldLetter: "💌", starBrooch: "⭐", bouquet: "💐", rainbowShell: "🌈", snowGlobe: "❄️", fishTin: "🥫", crownCookie: "👑", knitScarf: "🧣",
   firewood: "🪵",
   medalRug: "🏅", medalLamp: "🎣", medalShelf: "🏆", plant: "🪴", bormChair: "🪑",
+  dreamRug: "🧶", moonLamp: "🌙", starPot: "🪴", cloudSofa: "☁️", starShelf: "📚", dreamBed: "🛏️",
 };
 export const itemIcon = it => REWARD_ITEM_ICON[typeof it === "string" ? it : it?.id] || "🎁";
 const isFurni = it => !!(it && (it.furniture || it.kind === "furniture"));
@@ -62,6 +63,8 @@ export function rewardOf(ev, a, world) {
       return { tier: "medium", icon: itemIcon(it), title: got(nameOf(it)), line: n > 1 ? `💛 오늘의 첫 인사 ☀️ 은행 앞에 ${n}마리가 모였어요` : `💛 ${u.name}의 오늘의 첫 인사 🎁 내 주머니로`, to: "bag", snd: "glint", key: "greet" }; }
     case "stampBuy": { const it = a.item; if (!it) return null;   // 도장 가게: 도장으로 바꾼 한정 가구·귀한 선물
       return { tier: "big", icon: itemIcon(it), title: got(it.name), line: it.furniture ? `🏪 도장 가게 한정 가구 · ${FURNI_LINE}` : "🏪 도장 가게 귀한 선물 · 🎁 내 주머니로", to: "bag", snd: "fanfare", key: `stamp:${it.id}` }; }
+    case "dreamBuy": { const it = a.item; if (!it) return null;   // 🫧 꿈 가게: 꿈방울로 바꾼 꿈 가구
+      return { tier: "big", icon: itemIcon(it), title: got(it.name), line: `🫧 꿈 가게 가구 · ${FURNI_LINE}`, to: "bag", snd: "fanfare", key: `dream:${it.id}` }; }
     case "medalGift": case "donateGift": { const it = a.item; if (!it) return null;   // 수족관 금메달·기증 기념 가구
       const why = ev === "medalGift" ? `🥇 물고기 ${a.gift?.label ?? "금메달"} 기념` : `🐠 수족관 기증 ${a.gift?.label ?? ""} 기념`.replace(/\s+기념$/, " 기념");
       return { tier: "big", icon: itemIcon(it), title: got(it.name), line: `${why} · ${FURNI_LINE}`, to: "bag", snd: "fanfare", key: `${ev}:${it.id}` }; }
