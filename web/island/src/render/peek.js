@@ -295,7 +295,7 @@ export class PeekView {
       const R = L.raise, onRaise = R && G.x > R.x && G.x < R.x + R.w && G.z > R.z && G.z < R.z + R.d;   // 🎵 무대 위
       const atPost = G.role === "staff" && !G.leaving && G.home && Math.hypot(G.x - G.home[0], G.z - G.home[1]) < 0.3, stepH = atPost ? staffStepH(L, G.home, G.height) : 0;   // 🧑‍🍳 작은 당번은 카운터 뒤 발판 위
       if (stepH > 0 || v.stepY > 0) { v.stepY = dt == null ? stepH : (v.stepY || 0) + (stepH - (v.stepY || 0)) * Math.min(1, dt * 8); if (Math.abs(v.stepY - stepH) < 0.005) v.stepY = stepH; }
-      if (stepH > 0) this.staffStep(G.home, stepH);
+      if (stepH > 0) { v.stepAt = [G.home, stepH]; this.staffStep(G.home, stepH); } else if (v.stepY > 0 && v.stepAt) this.staffStep(...v.stepAt);   // 내려오는 동안에도 발판은 남김(허공에 뜨지 않게)
       const y = G.pose === "chair" && !G.path ? 0.42 : G.pose === "sofa" && !G.path ? 0.36 : G.pose === "tub" && !G.path ? 0.02 : onRaise ? R.h : v.stepY > 0 ? v.stepY : 0;
       r.position.set(G.x - L.w / 2, y, G.z - L.d / 2); r.rotation.set(0, G.yaw, 0);
       this.play(v, G.anim, G.onceT > 0 ? G.animSeq : 0); setSip(v, G.sip); v.mixer.update(dt * (G.anim === "Walk" ? 1.6 : 1)); v.head = null;   // ☕ 컵을 받았으면 한 모금 클립을 겹침
