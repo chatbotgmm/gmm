@@ -11,7 +11,7 @@ import { josa } from "../util.js";
 const TALK_CSS = `
 #talk { position: fixed; inset: 0; z-index: 35; display: flex; flex-direction: column; justify-content: flex-end; pointer-events: auto; touch-action: manipulation; }
 #talk[hidden], #talk [hidden] { display: none !important; }
-body.talking #info, body.talking .pkHint, body.talking #houseCard { visibility: hidden; }   /* 이야기하는 동안 따라가기 카드·건물 카드는 숨김(대사 상자와 겹치지 않게) */
+body.talking #info, body.talking .pkHint, body.talking #houseCard, body.talking #room, body.talking #peek, body.talking .peekTags, body.talking .roomBubbles, body.talking #gateBadge { visibility: hidden; }   /* 이야기하는 동안 따라가기 카드·건물 카드·방 꾸미기 판·들여다보기 머리·이름표·기다리는 소식 표시는 숨김(대사 상자·정 알약과 겹치지 않게) */
 #talk .tk-dim { position: absolute; inset: 0; background: radial-gradient(ellipse 62% 48% at 50% 36%, rgba(20,24,32,0) 0%, rgba(20,24,32,.18) 58%, rgba(20,24,32,.55) 100%); transition: opacity .3s; }
 #talk.call .tk-dim { background: radial-gradient(ellipse 58% 44% at 50% 34%, rgba(16,30,46,.05) 0%, rgba(16,30,46,.32) 60%, rgba(16,30,46,.66) 100%); }
 #talk.frame .tk-dim { background: rgba(22,28,38,.62); }
@@ -56,9 +56,9 @@ export class TalkView {
     wrap.append(this.box, this.ch); L.append(this.dim, top, this.face, wrap); document.body.appendChild(L);
     this.x.onclick = () => this.close();
     this.box.onclick = () => this.advance(); this.dim.onclick = () => this.advance();
-    this.box.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this.advance(); } };
     this.ch.onclick = e => { const b = e.target.closest?.("button[data-ch]"); if (b) this.choose(b.dataset.ch); };
-    addEventListener("keydown", e => { if (!this.cur) return; if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); this.close(); return; }
+    addEventListener("keydown", e => { if (!this.cur) return;   // Esc·기기 뒤로는 keys.js가 「열린 창」 #talk로 받아 close()(같은 창에서 먼저 닫으면 Esc가 따라가기 그만·메뉴로 새므로 여기선 안 받음)
+      if ((e.key === "Enter" || e.key === " ") && e.target === this.box) { e.preventDefault(); this.advance(); return; }   // 대사 상자에 초점: 다음 말(keys.js가 창 뒤로 키를 막기 전에 여기서)
       const n = +e.key; if (n >= 1 && n <= 4 && this.ch.children[n - 1] && !this.ch.hidden) { e.preventDefault(); this.ch.children[n - 1].click(); } }, true);
   }
   get isOpen() { return !!this.cur; }

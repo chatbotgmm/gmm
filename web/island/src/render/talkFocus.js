@@ -8,6 +8,8 @@ export const TALK_SHIFT = 0.17;     // 화면 높이 비율만큼 그림을 위�
 /** 갈매미 키(h) → 카메라 거리(m): 얼굴과 목도리가 화면 높이의 40% 안팎 */
 export const talkDist = h => 0.6 + Math.max(0.4, h) * 1.3;
 
+/** 좁은 화각(들여다보기 세로 폰 36° 등)은 같은 거리에서 크게 보이므로 그만큼 물러섬(50° 이상은 그대로) */
+export const talkFovK = fov => (Number.isFinite(fov) && fov > 1 && fov < 50 ? Math.tan(25 * Math.PI / 180) / Math.tan(fov * Math.PI / 360) : 1);
 const talkBox = new THREE.Box3();
 /** 모델의 실제 키(m, 보이는 모습 그대로 — 자이언트처럼 큰 모습도 머리까지 화면에). 못 재면 fallback */
 export function modelH(root, fallback = 0.9) { if (!root) return fallback; talkBox.setFromObject(root, true); const h = talkBox.max.y - talkBox.min.y; return Number.isFinite(h) && h > 0.2 && h < 6 ? h : fallback; }
@@ -26,7 +28,7 @@ export class TalkFocus {
   /** 갈매미 자리가 바뀌면(방 안 생활이 조금 움직임) 따라감 */
   follow(pos) { if (this.mode === "on" && pos) this.pos.copy(pos); }
   /** 세로 화면은 가로가 좁아 조금 더 물러섬(날개까지 보이게) */
-  goal() { this.gt.copy(this.pos); this.gt.y += this.h * 0.6; const a = this.cam.aspect || 1; this.gp.copy(this.gt).addScaledVector(this.dir, talkDist(this.h) * (a < 1 ? Math.min(1.5, 1 / Math.sqrt(a)) : 1)); this.gp.y += this.h * 0.18 + 0.06; }
+  goal() { this.gt.copy(this.pos); this.gt.y += this.h * 0.6; const a = this.cam.aspect || 1; this.gp.copy(this.gt).addScaledVector(this.dir, talkDist(this.h) * (a < 1 ? Math.min(1.5, 1 / Math.sqrt(a)) : 1) * talkFovK(this.cam.fov)); this.gp.y += this.h * 0.18 + 0.06; }
   end() { if (this.mode === "on") this.mode = "back"; }
   /** 매 프레임. 카메라를 맡았으면 true(부르는 쪽은 자기 카메라 조작을 건너뜀) */
   step(dt, calm = false) {

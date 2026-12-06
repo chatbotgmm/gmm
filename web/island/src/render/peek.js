@@ -104,7 +104,7 @@ export class PeekView {
     this.ray = new THREE.Raycaster(); this.ndc = new THREE.Vector2(); this.tmp = new THREE.Vector3();
     this.touch.addEventListener("pointerdown", e => { this.press = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
     this.touch.addEventListener("pointerup", e => { const p = this.press; this.press = null; if (p && p.id === e.pointerId && Math.hypot(e.clientX - p.x, e.clientY - p.y) < PK_TAP_PX) this.tap(e); });
-    addEventListener("keydown", e => { if (this.isOpen && e.code === "Escape") { e.stopPropagation(); this.close(); } }, true);
+    addEventListener("keydown", e => { if (this.isOpen && e.code === "Escape" && !document.body.classList.contains("talking")) { e.stopPropagation(); this.close(); } }, true);   // 💬 이야기 중 Esc는 이야기만 끝냄(keys.js)
   }
   get kind() { return peekKindOf(this.b?.defId); }
   /** 들여다보기 열기: 이 건물 종류의 안 모양(interiors.js)으로. 저장·b.interior는 건드리지 않음 */
