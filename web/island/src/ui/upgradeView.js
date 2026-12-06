@@ -24,10 +24,14 @@ export function upgradeButtonInfo(w, b, r = w.upgradeCheck(b)) {
 export function upgradeAsk(w, b, r = w.upgradeCheck(b)) {
   const from = BUILDINGS[b.defId], to = r.to, fp = to.footprint;
   const wage = w.economy ? w.siteWageFor(to.id) : 0;
-  const body = [w.economy ? `값은 없어요. 짓는 갈매미에게 품삯 🪙${fmtNum(wage)}을 금고에서 조금씩 줘요.${w.wageShort(wage) ? " 금고가 모자라 품삯이 밀릴 수 있어요." : ""}` : "",
-    `${fp.w}×${fp.d}칸으로 넓혀 다시 지어요. 재료 ${materialsOf(w, to.id).map(([ic, n]) => `${ic}${n}`).join(" ")}은 목수가 모아 와요.`,
-    `공사하는 동안 ${from.name}은 문을 닫고 누워 있던 환자는 나와요. 당번 의사는 그대로예요.`,
-    to.beds ? `다 지으면 침대 ${BUILDINGS[b.defId].beds || 0} → ${to.beds}개.` : ""].filter(Boolean).join(" ");
+  // 한 줄에 한 가지(B+C): 확인창 #askBody는 white-space: pre-line이라 줄바꿈이 그대로 보임
+  const body = [w.economy ? `🏗️ 값은 없어요. 짓는 갈매미에게 품삯 🪙${fmtNum(wage)}을 금고에서 조금씩 줘요` : "",
+    w.economy && w.wageShort(wage) ? "⚠️ 금고가 모자라 품삯이 밀릴 수 있어요" : "",
+    `📐 ${fp.w}×${fp.d}칸으로 넓혀 다시 지어요`,
+    `🧱 재료 ${materialsOf(w, to.id).map(([ic, n]) => `${ic}${n}`).join(" ")} → 목수가 모아 와요`,
+    `🚪 공사 중엔 문을 닫고 누워 있던 환자는 나와요`,
+    `🩺 당번 의사는 그대로예요`,
+    to.beds ? `🛏️ 다 지으면 침대 ${BUILDINGS[b.defId].beds || 0} → ${to.beds}개` : ""].filter(Boolean).join("\n");
   return { title: `${UP_ICON[to.id] || "⬆"} ${to.name}으로 업그레이드할까요?`, body, ok: "업그레이드" };
 }
 
