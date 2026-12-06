@@ -10,14 +10,13 @@ import { ITEM_ICON, ITEM_NAME, RAW, GRANARY_BUY, GRANARY_MAX, MAT_CAP, RATION_FU
 import { scaleP } from "../world/monetary.js";
 import { HUNGER_PER_SEC } from "../world/jobs.js";
 import { COCOA_PRICE } from "../world/climate.js";
-import { CUPS_PER_WAGE } from "../world/cafe.js";
 import { GRANARY_ROLE, granaryToday, winterDaysOf, winterMealsPerDay, daysToWinter, dateOfKey, WINTER_HINT_DAYS, MATS, STAB_MODES, STAB_MIN, STAB_FLOOR } from "../world/granary.js";
 import { DONATE_KINDS, DONATE_GIFTS, donatedCount } from "../world/aquarium.js";
 import { WISH_REWARD } from "../world/wishes.js";
 import { granaryFact } from "./appViews.js";
 import { siteNeed } from "../units/unitBrain.js";
 import { waterFactor, waterEdges, DRY_BELOW, MOIST_OK } from "../world/farming.js";
-import { DOCTOR_WAGE, SICK } from "../world/health.js";
+import { SICK } from "../world/health.js";
 import { owns } from "../world/furniture.js";
 import { newsDay } from "../world/news.js";
 import { fmtLeft, sickLeftOf, stateLabelOf, sickLeftText } from "./gullView.js";
@@ -141,7 +140,7 @@ export function clinicCardOf(b, w, more = bdMore) {
   const slots = `<ul class="bc-beds">${beds.map(s => !s ? `<li class="dim">🛏️ 빈 침대</li>`
     : `<li>${(SICK[s.u.sick.kind] || SICK.cold).icon} <b>${bdEsc(s.u.name)}</b> · ${s.coming ? "오는 중" : sickLeftText(sickLeftOf(s.u, w))}</li>`).join("")}</ul>`;
   const list = [{ id: "", name: "당번 없음", note: "침대만 써요" }, ...w.units.filter(u => !u.sick || u.unitId === b.doctor).map(u => ({ id: u.unitId, name: u.name, note: `${(JOBS[u.job] || {}).icon || ""} ${(JOBS[u.job] || {}).name || ""}` }))];
-  const pick = `<p class="bc-note">당번은 환자가 오면 병원에 와서 약을 줘요. 약을 먹으면 더 빨리 나아요. 한 마리 고칠 때마다 금고에서 품삯 🪙${DOCTOR_WAGE}을 줘요</p><div class="bc-pick">` +
+  const pick = `<p class="bc-note">당번은 일하는 시간 내내 병원에 있으며 환자에게 약을 줘요. 약을 먹으면 더 빨리 나아요. 병원에 있는 동안 금고에서 품삯을 꼬박꼬박 줘요. 그동안 하던 일은 쉬어요</p><div class="bc-pick">` +
     list.map(o => { const on = (o.id === "" && !doc) || (doc && o.id === doc.unitId);
       return `<button type="button" data-act="doctor" data-id="${bdEsc(o.id)}" aria-pressed="${on}"${on ? ` class="on"` : ""}>${on ? "✓ " : ""}${bdEsc(o.name)} <span class="dim">${bdEsc(o.note.trim())}</span></button>`; }).join("") + `</div>`;
   const L = w.bank?.ledger, last = L && L[L.length - 1], today = last && last.day === newsDay(w.time) ? last.clinic || 0 : 0;
@@ -279,12 +278,12 @@ export function storeCardOf(b, w, more = bdMore, today = null) {
 export function cafeCardOf(b, w, more = bdMore) {
   const bar = w.baristaOf?.(b) || null, barIn = w.baristaIn?.(b) || null, inside = w.units.filter(u => u.insideBuildingId === b.id && u !== barIn);
   const wait = inside.filter(u => u.cafeWait != null).length;
-  const line = bar ? `☕ 바리스타 ${bar.name}${barIn ? ", 카운터에 있어요" : ", 손님이 오면 와요"}${wait ? `, 줄 ${wait}마리` : ""}` : inside.length ? inside.slice(0, 4).map(u => u.name).join(", ") + (inside.length > 4 ? ` 외 ${inside.length - 4}마리` : "") : "아직 들른 갈매미가 없어요";
+  const line = bar ? `☕ 바리스타 ${bar.name}${barIn ? ", 카운터에 있어요" : ", 일하는 시간에 와요"}${wait ? `, 줄 ${wait}마리` : ""}` : inside.length ? inside.slice(0, 4).map(u => u.name).join(", ") + (inside.length > 4 ? ` 외 ${inside.length - 4}마리` : "") : "아직 들른 갈매미가 없어요";
   const head = sumHead({ icon: "☕", big: `${inside.length}마리`, label: "지금 안에 있어요", line });
   const body = `<p class="bc-note">안에 있는 동안 재미가 1초에 2씩, 친구 마음이 1.5씩 차올라요</p>` +
     `<p class="bc-note">추워진 갈매미는 돈이 🪙${COCOA_PRICE} 이상 있으면 카페에 와서 코코아를 사 마시고 몸을 녹여요. 낸 돈은 금고로 가요</p>`;
   const list = [{ id: "", name: "바리스타 없음", note: "손님이 스스로 사 마셔요" }, ...w.units.filter(u => !u.sick || u.unitId === b.barista).map(u => ({ id: u.unitId, name: u.name, note: `${(JOBS[u.job] || {}).icon || ""} ${(JOBS[u.job] || {}).name || ""}` }))];
-  const pick = `<p class="bc-note">바리스타는 손님이 오면 카페에 와서 카운터 뒤에서 코코아를 내려요. 손님은 줄을 서서 받아요. 바리스타가 있으면 쉬러 온 갈매미도 한 잔 주문해요. ${CUPS_PER_WAGE}잔 팔 때마다 금고에서 품삯을 줘요. 하던 일은 그대로 하고 당번 의사와는 함께 못 맡아요</p><div class="bc-pick">` +
+  const pick = `<p class="bc-note">바리스타는 일하는 시간 내내 카페 카운터 뒤에서 코코아를 내려요. 손님은 줄을 서서 받아요. 바리스타가 있으면 쉬러 온 갈매미도 한 잔 주문해요. 카페에 있는 동안 금고에서 품삯을 꼬박꼬박 줘요. 그동안 하던 일은 쉬고 당번 의사와는 함께 못 맡아요</p><div class="bc-pick">` +
     list.map(o => { const on = (o.id === "" && !bar) || (!!bar && o.id === bar.unitId);
       return `<button type="button" data-act="barista" data-id="${bdEsc(o.id)}" aria-pressed="${on}"${on ? ` class="on"` : ""}>${on ? "✓ " : ""}${bdEsc(o.name)} <span class="dim">${bdEsc(o.note.trim())}</span></button>`; }).join("") + `</div>`;
   return { title: "☕ 카페", sub: "쉬어 가는 곳", parts: [head, bdRole(`갈매미가 들러 쉬면 재미와 친구 마음이 차올라요. 추운 날엔 🪙${COCOA_PRICE} 코코아로 몸을 녹여요`), PEEK_HINT,

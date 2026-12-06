@@ -27,6 +27,7 @@ import { VIEW, leftWord, moodFace } from "./viewPrefs.js";
 import { HUNGRY, OVERFULL, isLazy } from "../world/jobs.js";
 import { fatigueMult, chronoLabel, isNocturnal } from "../units/chrono.js";
 import { lightLineOf } from "../world/nightLight.js";
+import { dutyJobLine } from "../world/duty.js";
 import { BOND_STAGES, bondHearts } from "../world/bond.js";
 import { RARITY, TRIBES } from "../data/catalog.js";
 
@@ -117,7 +118,7 @@ function formLineBase(u) {
 // ---- 따라가기 카드(가독성 개편 #31): 이름 → 지금 하는 일 → 경고 알약(최대 2개) → 기분·배·기운 세 칸 → 행동.
 //      나머지(종족·등급·체질 · 모습 줄 · 성장 칸 · 체온 막대 · 친구·재미 · 칩 줄 · 자세히)는 갈매폰 갈매미 상세(gullDetailHtml)로
 /** 지금 하는 일(건물 안이면 "작은 집 안") */
-export const doingOf = (u, world) => { const b = u.insideBuildingId && world.buildings?.get(u.insideBuildingId); return b ? `${BUILDINGS[b.defId]?.name ?? "건물"} 안` : stateLabelOf(u); };
+export const doingOf = (u, world) => { const b = u.insideBuildingId && world.buildings?.get(u.insideBuildingId); return b ? `${BUILDINGS[b.defId]?.name ?? "건물"} 안${world.atPost?.(u) ? ", 당번 중" : ""}` : stateLabelOf(u); };   // 🧑‍🍳 당번 자리(world/duty.js)
 /** 변신 예고: "today"(오늘 변신 차례 · 반짝이는 중) · "soon"(내일 차례, 전날 예고) · null. 변신했거나 성향이 없으면 null */
 export function evoSoonOf(u, world) {
   if (!u || u.evo || !u.disp) return null;
@@ -170,7 +171,8 @@ export function formShortOf(u) {
 /** 카드에 남는 것만(순수): 이름 · 직업 · 하트와 사이 · (변신했으면 모습 한 줄) · 지금 · 알약 · 세 칸 · 성장 노트 링크 글 */
 export function gullCardOf(u, world) {
   const job = JOBS[u.job] || { icon: "🐦", name: "갈매미" }, notes = u.evo ? 0 : (u.notes?.length || 0);
-  return { name: `${u.title ? u.title + " " : ""}${u.name}`, job: `${job.icon} ${job.name}`, hearts: bondHearts(u.bond), stage: BOND_STAGES[bondStage(u.bond)].name,
+  const duty = world?.dutyOf?.(u);                                               // 🧑‍🍳 당번(world/duty.js): 근무 중이면 "🌾 농부 쉼, ☕ 당번 중", 근무 시간 밖이면 "🌾 농부, ☕ 바리스타"
+  return { name: `${u.title ? u.title + " " : ""}${u.name}`, job: dutyJobLine(`${job.icon} ${job.name}`, duty?.role, !!world?.onShiftNow?.(u)), hearts: bondHearts(u.bond), stage: BOND_STAGES[bondStage(u.bond)].name,
     form: formShortOf(u), now: doingOf(u, world), pills: gullPills(u, world), cells: gullCellsOf(u),
     growth: notes ? `🌱 성장 노트 · 단서 ${notes} ›` : "🌱 성장 노트 ›" };
 }

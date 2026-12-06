@@ -27,7 +27,7 @@ test("바리스타 정하기: 카페만 · 한 마리 한 카페 · 당번 의�
   assert.equal(newsFor("barista", { b: cafe, u: null, was: "목수" }, w).text, "목수의 카페 바리스타 일이 끝났어요");
 });
 
-test("바리스타가 있으면 코코아 손님은 카운터 줄 → 바리스타가 와서 한 잔(손님 돈 → 금고) · 두 잔마다 품삯 · 돈의 합 그대로", () => {
+test("바리스타가 있으면 코코아 손님은 카운터 줄 → 바리스타가 와서 한 잔(손님 돈 → 금고) · 품삯은 잔 수가 아니라 자리 시간으로 · 돈의 합 그대로", () => {
   const { w, u } = winterTown(5); const bar = w.addUnitByName("목수"); for (const o of w.units) { o.full = 90; o.needs.energy = 90; }
   const cafe = placeNear(w, "cafe", u.x, u.z); assert.ok(cafe); w.setBarista(cafe.id, bar.unitId);
   const c2 = w.addUnitByName("꽃"); c2.x = u.x; c2.z = u.z; c2.home = null;
@@ -39,7 +39,7 @@ test("바리스타가 있으면 코코아 손님은 카운터 줄 → 바리스�
   for (let t = 0; t < 240 && ev.serve.length < 2; t += 0.1) { for (const o of w.units) o.full = 90; w.update(0.1); if (u.cafeWait != null || c2.cafeWait != null) sawWait = true; }
   assert.ok(sawWait, "손님이 줄에 섬"); assert.ok(ev.queue.length >= 2); assert.ok(ev.barIn.length >= 1, "바리스타가 카페에 들어옴(baristaIn)");
   assert.equal(ev.serve.length, 2, "두 잔 내림"); assert.ok(ev.cocoa.every(e => e.barista === "목수" && e.b === cafe), "코코아 알림에 바리스타·카페");
-  assert.equal(u.coins, 8); assert.equal(c2.coins, 8); assert.equal(ev.wage.length, 1, "두 잔에 품삯 한 번"); assert.equal(bar.coins, w.wage());
+  assert.equal(u.coins, 8); assert.equal(c2.coins, 8); assert.equal(bar.coins, w.wage() * ev.wage.length, "품삯은 자리 시간(duty.js)으로만");
   assert.equal(M(w), m0, "돈은 옮겨 갈 뿐(코코아 → 금고 → 품삯)");
   assert.equal(newsFor("cocoa", ev.cocoa[0], w).text, `${ev.cocoa[0].u.name === "기본" ? "기본이" : "꽃이"} 바리스타 목수에게 코코아를 받았어요 🪙2`);
 });
