@@ -96,10 +96,10 @@ const msgPct = pi => Math.round((pi || 0) * 1000) / 10;
 /** 이벤트 → [{ room, icon, text, act?, eco?, who? }]. 글감이 없으면 빈 배열. eco = 살림 속사정(쉬운 보기에선 숨김) */
 export const MSG_KINDS = {
   // 🏦 은행장: 금고와 물가
-  vaultShort: ({ kind }) => [{ room: "bank", icon: "🏦", text: kind === "loan" ? "금고가 바닥나 가서 집 대출을 잠깐 멈췄어요. 은행에서 동전을 찍으면 다시 빌려줄 수 있어요" : "금고가 바닥났어요. 품삯이 밀리고 집 대출도 멈췄어요. 은행에서 동전을 찍을 수 있어요", act: msgGoBank }],
+  vaultShort: ({ kind }) => [{ room: "bank", icon: "🏦", text: kind === "loan" ? "금고가 바닥나 가서 집 대출을 잠깐 멈췄어요. 은행에서 동전을 찍으면 다시 빌려줄 수 있어요" : "🚨 금고 바닥: 품삯 밀림, 대출 멈춤. 은행에서 동전을 찍어요", act: { label: "🖨️ 찍으러 가기", at: { app: "bank" } } }],
   vaultLow: ({ vault }) => [{ room: "bank", icon: "🏦", text: `금고에 동전이 🪙${Math.floor(vault || 0)}밖에 없어요. 큰 공사는 조금 쉬어 가도 좋아요`, act: msgGoBank }],
   vaultOk: () => [{ room: "bank", icon: "🏦", text: "금고가 다시 찼어요. 밀린 품삯도 모두 치렀어요. 고마워요" }],
-  inflation: ({ pi, P }) => [{ room: "bank", icon: "📈", text: `값이 하루 새 ${msgPct(pi)}% 올랐어요. 지금 물가 ${Math.round((P || 1) * 100)}, 동전을 덜 찍으면 가라앉아요`, eco: true }],
+  inflation: ({ pi, P }) => [{ room: "bank", icon: "📈", text: `하루 +${msgPct(pi)}%, 물가 ${Math.round((P || 1) * 100)}. 덜 찍으면 내려가요`, eco: true }],
   deflation: () => [{ room: "bank", icon: "🧊", text: "값이 자꾸 내려가요. 재료를 못 파는 갈매미가 생길지도 몰라요", eco: true }],
   priceStable: () => [{ room: "bank", icon: "📊", text: "사흘째 값이 그대로예요. 덕분에 마을 점수가 올랐어요", eco: true }],
   monStart: () => [{ room: "bank", icon: "🏛️", text: "은행에 중앙은행 창구를 열었어요. 처음엔 제가 알아서 맡을게요", eco: true }],

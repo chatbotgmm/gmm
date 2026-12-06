@@ -12,7 +12,7 @@ const COACH_APP_HINTS = {
   phone: "갈매미 연락처예요. 이름을 누르면 자세히 보고, 🥚 새 갈매미 부르기로 친구를 불러요.",
   msg: "갈매미와 은행장이 부탁이나 소식을 메시지로 보내요. 말풍선 단추를 누르면 바로 그곳으로 가요.",
   dex: "낚은 물고기와 바닷가에서 건진 물건이 여기에 모여요. 그 계절에만 나오는 것도 있어요.",
-  wish: "맨 위 카드가 지금 할 일 하나예요. 단추를 누르면 바로 그곳으로 가요. 오늘의 부탁을 모두 들어주면 도장을 하나 받아요.",
+  wish: "🎯 위 카드 단추를 누르면 바로 가요. 📋 부탁 3개를 다 들어주면 🏵️ 도장 1개.",
   bag: "가진 물건이 모여요. 집을 고르면 들어가 가구를 놓고 바닥과 벽지를 바꿔요.",
 };
 /** 옛 앱 안내를 본 기록 → 새 앱(같은 내용이 옮겨 간 것만: 소식 → 메시지, 꾸미기 → 배낭). 불러올 때 옮겨 적어 옛 기록이 깨지지 않게 */
@@ -127,7 +127,7 @@ export class CoachMarks {
       }
     }
     if (!want && this.done && !blocked && !inRoom) { const now = performance.now(); this.doneAt ??= now;   // 「처음 안내 끝」도 몇 초 뒤 한 줄로 접음(화면 위를 오래 가리지 않게)
-      want = { kind: "done", text: "🔨 첫 공사장이 섰어요. 갈매미들이 나무를 날라 오면 망치질이 시작돼요. 더 궁금하면 📱 ⚙️ 설정의 ❓ 도움말을 봐요.", fold: momentFolded(this.doneAt, now, !!this.doneKeep) }; }
+      want = { kind: "done", text: "🔨 첫 공사 시작! 🪵 나무가 오면 망치질해요. ❓ 도움말은 📱 ⚙️ 설정에", fold: momentFolded(this.doneAt, now, !!this.doneKeep) }; }
     this.show(want);
     if (!want && !this.step && !this.done && !this.moments.length && this.timer) { clearInterval(this.timer); this.timer = 0; }
   }

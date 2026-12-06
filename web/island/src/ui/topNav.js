@@ -80,11 +80,11 @@ export function nowTaskOf(w, g) {
     const name = u?.name || "", bid = x ? wishBuildId(w, x) : null;
     const go = bid ? { label: "🔨 지으러 가기", build: bid } : d.id === "friend" ? { label: "🥚 갈매미 부르러 가기", at: { app: "phone" } }
       : d.id === "bed" && u?.home != null ? { label: "🏠 집 보러 가기", at: { b: u.home } } : u ? { label: "📍 보러 가기", at: { u: u.unitId } } : { label: "💬 메시지 보기", at: { app: "msg" } };
-    return { icon: d.icon, title: WISH_TODO[d.id] || wishText(d, w, u, x), sub: name ? `${josa(name, "이", "가")} 부탁했어요. 「${wishText(d, w, u, x)}」` : "",
+    return { icon: d.icon, title: WISH_TODO[d.id] || wishText(d, w, u, x), sub: name ? `🐦 ${name}의 부탁` : "",
       go, talk: u ? { label: `💬 ${josa(name, "과", "와")} 대화`, thread: `u:${u.unitId}` } : null };
   }
   if (g.kind === "guest") { const [name, what] = String(g.label).split(": ");
-    return { icon: g.icon, title: what || g.label, sub: what ? `손님 ${josa(name, "이", "가")} 바라는 것이에요` : "", ...(g.need ? { have: g.have, need: g.need } : {}), go: { label: "⛵ 손님 보기", at: { app: "town" } }, talk: null }; }
+    return { icon: g.icon, title: what || g.label, sub: what ? `🧳 손님 ${name}의 바람` : "", ...(g.need ? { have: g.have, need: g.need } : {}), go: { label: "⛵ 손님 보기", at: { app: "town" } }, talk: null }; }
   if (g.kind === "story") return { icon: g.icon, title: g.label, sub: g.act ? "고칠 조각을 다 모았어요" : "", go: { label: "🗝️ 비밀 수첩 열기", at: { app: "story" } }, talk: null };
   return { icon: g.icon, title: g.label, sub: g.left ? `★${g.star}까지 ${g.left}개 남음` : g.star ? `★${g.star}까지` : "", go: STAR_GO_ELSE, talk: null, wait: true };   // 기다림 · 준비됨 · 다 오름
 }

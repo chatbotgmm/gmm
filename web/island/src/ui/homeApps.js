@@ -22,12 +22,12 @@ export function phoneTopHtml(tab, info = {}, gulls = 0) {
 /** 갈매미가 하나도 없을 때(연락처 쪽) */
 export const contactsEmptyHtml = () => kEmpty({ icon: "🥚", title: "아직 갈매미가 없어요", text: "집 한 채마다 갈매미 한 마리를 부를 수 있어요.", action: { label: "🥚 첫 갈매미 부르기", attrs: { "data-call": "summon" } } });
 /** 「최근 통화」 빈 상태 */
-export const callsEmptyHtml = () => kEmpty({ icon: "📞", title: "아직 걸려 온 전화가 없어요", text: "정말 급한 일이나 큰 소식이 있을 때만 전화가 와요. 하루에 두 통까지예요." });
+export const callsEmptyHtml = () => kEmpty({ icon: "📞", title: "아직 걸려 온 전화가 없어요", text: "📞 급할 때만 와요, 하루 2통까지" });
 /** 「최근 통화」: 실제로 울린 전화만(world.msgs.calls.log, 새 것부터). 줄을 누르면 그 대화방 */
 export function callsHtml(box, now = Date.now()) {
   const log = [...(box?.calls?.log || [])].reverse(); if (!log.length) return callsEmptyHtml();
   return kList(log.map(c => ({ icon: c.ok ? "📞" : "📵", title: c.name, sub: `${c.ok ? "받은 전화" : "못 받은 전화"}, ${c.topic}`, value: `${realDayName(c.at, now)} ${clockText(c.at)}`, attrs: { "data-thread": c.room } })),
-    { head: "최근 통화", foot: "전화는 하루에 두 통까지 와요. 못 받은 전화는 메시지로 남아요." });
+    { head: "최근 통화", foot: "📞 하루 2통까지  📵 못 받으면 → 💬 메시지" });
 }
 
 // ---- 💬 메시지(개편 R2): 대화방 = 갈매미 한 마리씩 + 🏦 은행장 + ✉️ 우체국 + 📰 마을 소식지. 말은 world.msgs(world/messages.js)에 쌓인 것만
@@ -80,7 +80,7 @@ export function msgListHtml(w, { adv = false, jobIcon = () => "🐦", now = Date
   const row = r => `<button type="button" class="k-row m-room${r.unread ? " new" : ""}" data-thread="${kEsc(r.id)}">${faceHtml(r.icon, "k-ic m-rface")}<span class="k-tx"><b>${kEsc(r.name)}</b><span class="k-sub">${kEsc(r.last)}</span></span>` +
     `<span class="m-rside"><span class="k-val">${kEsc(msgAgoText(r.at, now))}</span>${r.unread ? `<b class="k-pill" aria-label="안 읽은 메시지 ${r.unread}개">${r.unread > 9 ? "9+" : r.unread}</b>` : ""}</span></button>`;
   const talk = rooms.length ? `<h4 class="k-h">대화</h4><div class="k-list">${rooms.map(row).join("")}</div>`
-    : kCard(`<p class="m-none">아직 온 메시지가 없어요. 갈매미가 부탁하거나 고마울 때, 은행장이 금고 소식을 전할 때 여기로 와요.</p>`);
+    : kCard(`<p class="m-none">아직 메시지가 없어요</p><p class="m-none">🐦 부탁과 고마움, 🏦 금고 소식이 와요</p>`);
   return top + talk + kList([{ icon: news.icon, title: news.name, sub: news.last, value: news.day != null ? dayName(news.day, today) : "", attrs: { "data-thread": "news" } }], { head: "마을" });
 }
 /** 말풍선 하나(받은 말). 전화 기록과 아침 모임 3줄은 모양이 조금 다름 */
@@ -134,16 +134,16 @@ export function bagHtml(items, houses, cat = {}) {
   const have = Object.entries(items || {}).filter(([, n]) => n > 0).map(([id, n]) => ({ id, n, ...bagKindOf(id, cat) }));
   const order = { 가구: 0, 선물: 1, 보물: 2 }; have.sort((a, b) => order[a.kind] - order[b.kind] || nameOf(a.id).localeCompare(nameOf(b.id), "ko"));
   const mine = have.length ? kList(have.map(h => ({ icon: h.icon, title: nameOf(h.id), sub: `${h.kind}, ${h.sub}`, value: `${h.n}개` })), { head: `가진 것 ${have.length}가지` })
-    : `<h4 class="k-h">가진 것</h4>` + kCard(`<p class="m-none">아직 가방이 비었어요. 바닷가 반짝이를 줍거나 도장 가게에서 바꾸면 여기에 모여요.</p>`);
+    : `<h4 class="k-h">가진 것</h4>` + kCard(`<p class="m-none">가방이 비었어요</p><p class="m-none">✨ 반짝이 줍기, 🏵️ 도장 가게에서 바꾸기</p>`);
   const hs = (houses || []).map(h => ({ icon: "🏠", title: h.name, sub: `${h.who}, 아늑함 ${h.comfort}`, attrs: { "data-bag-house": h.id } }));
-  const place = hs.length ? kList(hs, { head: "집에 놓기", foot: "집을 고르면 들어가서 가구를 놓고 바닥과 벽지를 바꿔요. 섬에서 집을 눌러도 들어갈 수 있어요." })
-    : `<h4 class="k-h">집에 놓기</h4>` + kCard(`<p class="m-none">아직 다 지은 집이 없어요. 집을 지으면 들어가 꾸밀 수 있어요.</p>`);
+  const place = hs.length ? kList(hs, { head: "집에 놓기", foot: "🏠 집을 고르면 🛋️ 가구, 바닥, 벽지 꾸미기" })
+    : `<h4 class="k-h">집에 놓기</h4>` + kCard(`<p class="m-none">🏠 다 지은 집이 없어요 → 지으면 꾸며요</p>`);
   return mine + place;
 }
 
 // ---- 곧 열리는 앱
 export const SOON_TEXT = {
-  kiruk: { icon: "📸", title: "끼룩은 곧 열려요", text: "갈매미들이 사진과 함께 하루를 올리는 곳이에요. 다음 업데이트에서 열려요. 그동안 마을 소식은 💬 메시지의 마을 소식지에서 봐요.", action: { label: "💬 마을 소식지 보기", attrs: { "data-soon": "msg" } } },
-  camera: { icon: "📷", title: "카메라는 곧 열려요", text: "섬을 찍어 앨범에 모으고 집에 액자로 걸 수 있게 돼요. 다음 업데이트에서 열려요." },
+  kiruk: { icon: "📸", title: "끼룩은 곧 열려요", text: "📸 갈매미들의 사진 일기. ⏳ 다음 업데이트에 열려요", action: { label: "💬 마을 소식지 보기", attrs: { "data-soon": "msg" } } },
+  camera: { icon: "📷", title: "카메라는 곧 열려요", text: "📷 섬 사진 앨범과 액자. ⏳ 다음 업데이트에 열려요" },
 };
 export const soonHtml = app => kEmpty(SOON_TEXT[app] || { icon: "⏳", title: "곧 열려요" });

@@ -102,8 +102,8 @@ export const hasFurniture = (w, b) => Object.keys(Fu.available(w, b)).length > 0
 export function furniGuideHtml(w, b) {
   if (hasFurniture(w, b)) return null;
   const shop = w.shopB?.();
-  return `<p class="fg-line">🛋️ 놓을 가구가 없어요 · <b>가구는 잡화점·도장 가게에서</b></p>` +
-    `<p class="dim fg-sub">${shop ? "집주인이 돈이 모이면 잡화점에서 사 와요." : "잡화점은 별 2개 마을부터 지어요."} 들어가면 바닥·벽지는 바꿀 수 있어요.</p>` +
+  return `<p class="fg-line">🛋️ <b>가구 없음</b></p>` +
+    `<p class="dim fg-sub">${shop ? "🪙 집주인이 모이면 사 와요" : "🔒 잡화점은 ★2부터"}, 🎨 바닥과 벽지는 지금도 돼요</p>` +
     `<div class="fg-btns">${shop ? `<button data-act="shop" data-id="${qvEsc(shop.id)}">🛍️ 잡화점 보기</button>` : ""}<button data-act="stamp">🏵️ 도장 가게</button></div>`;
 }
 

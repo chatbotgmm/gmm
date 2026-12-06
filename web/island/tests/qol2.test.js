@@ -85,7 +85,7 @@ test("10: 가구 없는 집 — 안내 + 바로가기, 가구가 생기면 안�
   for (const b of w.buildings.values()) if (BUILDINGS[b.defId].house) { const st = Fu.room(b).stash; for (const k of Object.keys(st)) st[k] = 0; }
   for (const k of Object.keys(w.items)) w.items[k] = 0;
   assert.equal(hasFurniture(w, home), false);
-  const g = furniGuideHtml(w, home); assert.match(g, /가구는 잡화점·도장 가게에서/); assert.match(g, /data-act="stamp"/); assert.ok(!/data-act="shop"/.test(g) || w.shopB(), "잡화점이 없으면 잡화점 단추 없음");
+  const g = furniGuideHtml(w, home); assert.match(g, /가구 없음/); assert.match(g, /잡화점은 ★2부터/); assert.match(g, /data-act="stamp"/); assert.ok(!/data-act="shop"/.test(g) || w.shopB(), "잡화점이 없으면 잡화점 단추 없음");
   const ids = new Set(); for (let d = 1; d <= 28; d++) for (const r of D.rollDaily(`2027-06-${d}`, w).reqs) ids.add(r.id);
   assert.ok(!ids.has("furniture"), "놓을 가구가 없으면 「가구 놓기」 부탁은 안 나옴");
   Fu.room(home).stash.plant = 1;
