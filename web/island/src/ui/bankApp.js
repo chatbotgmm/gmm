@@ -4,7 +4,7 @@
 //    대출·마을 돈·물가는 화면에 없음(가독성 개편 #31 결정 그대로). 🔧 자세히 보기면 [대출]·[중앙은행] 칸이 더 생김
 //  · 장부 줄은 하루 합계로(bank.ledger). 줄마다의 거래(누가 무엇을)는 아직 없음(설계의 bank.feed는 다음 단계)
 //  · 찍기 아래 판: 50·100·200 큰 칸 + 「이번 날 더 찍을 수 있어요」 + 「찍고 나면 금고」 + 비용 줄(꿈방울 훅, 값이 0이면 안 그림)
-//  · 은행 건물 누르기 → 폰이 은행 앱으로(main.js가 bankTapOpens로 고름. bldKindOf는 그대로라 카드 갱신 길은 안 바뀜)
+//  · 은행 건물 누르기 → 은행원 정하기 카드(bldView.js bankCardOf). 은행원 정하기는 은행 앱에서 뺐음(사용자 결정)
 //  글: 짧고 쉬운 말, 괄호와 가운뎃점 없음. 이름은 모두 이스케이프
 import * as MON from "../world/monetary.js";
 import { dayFlow, todayOf, weekRows, bankHtml } from "./bankView.js";
@@ -12,10 +12,10 @@ import { monHtml, printAsk, printPick } from "./monView.js";
 import { kSeg, kList, kRow, kEsc } from "./phoneKit.js";
 import { fmtNum, moreBox } from "./hudParts.js";
 import { newsDay } from "../world/news.js";
-import { BUILDINGS, JOBS } from "../data/catalog.js";
+import { JOBS } from "../data/catalog.js";
 import { UnitState } from "../data/types.js";
 import { josa } from "../util.js";
-import { dealQueueOf, dealLook } from "../world/counter.js";
+import { dealLook } from "../world/counter.js";
 import { rateBoardHtml, vaultBandHtml, rateMiniHtml } from "./rateView.js";
 import { EMERG_GAP } from "../world/rate.js";
 
@@ -82,19 +82,6 @@ export function bankFrontHtml(list) {
     `<button type="button" class="bk2-go" data-bkfront="go" aria-label="은행 보러 가기">보러 가기</button></div>`;
 }
 
-/** 🏦 은행원 정하기(world/counter.js): 은행 앱 내 금고 칸의 접기. 바리스타·당번 의사와 같은 방식(마을 갈매미 하나, 한 역할만) */
-export function bankerPickHtml(w, more = (k, t, h, o) => moreBox(k, t, h, o)) {
-  const bk = w?.bankB?.(); if (!bk) return "";
-  const bar = w.bankerOf?.(bk) || null, inB = w.bankerIn?.(bk) || null, q = dealQueueOf(w.units || [], bk).length;
-  const now = bar ? `${josa(bar.name, "이", "가")} ${inB ? "지금 창구에 있어요" : "일하는 시간에 와요"}` : "지금은 손님이 스스로 창구를 써요";
-  const list = [{ id: "", name: "은행원 없음", note: "손님이 스스로" }, ...(w.units || []).filter(u => !u.sick || u.unitId === bk.banker).map(u => ({ id: u.unitId, name: u.name || "갈매미", note: `${JOBS[u.job]?.icon || ""} ${JOBS[u.job]?.name || ""}`.trim() }))];
-  const btns = list.map(o => { const on = (o.id === "" && !bar) || (!!bar && o.id === bar.unitId);
-    return `<button type="button" data-banker="${kEsc(o.id)}" aria-pressed="${on}"${on ? ` class="on"` : ""}>${on ? "✓ " : ""}${kEsc(o.name)} <span class="dim">${kEsc(o.note)}</span></button>`; }).join("");
-  const body = `<p class="k-foot">${kEsc(now)}${q ? `. 지금 창구 줄 ${q}마리` : ""}</p>` +
-    `<p class="k-foot">은행원은 일하는 시간 내내 창구 뒤에서 손님을 한 명씩 받아요. 은행에 있는 동안 금고에서 품삯을 꼬박꼬박 줘요. 그동안 하던 일은 쉬고 바리스타나 당번 의사와는 함께 못 맡아요</p>` +
-    `<div class="bk2-pick" role="group" aria-label="은행원 고르기">${btns}</div>`;
-  return more("bank.banker", "🏦 은행원 정하기", body, { note: bar ? bar.name : "없음" });
-}
 /** 잔액 카드 상태 글 */
 export const vaultToneText = st => st === "empty" ? "바닥났어요" : st === "low" ? "얼마 안 남았어요" : "넉넉해요";
 /** 내 금고 칸 */
@@ -120,7 +107,7 @@ function bankVaultHtml(w, { hint = false, more } = {}) {
   const band = hint ? `<p class="bk2-band" role="note">🏦 은행 건물을 누르면 여기로 와요</p>` : "";
   const peek = `<p class="k-foot bk2-peek">🚪 섬에서 은행 문을 톡 누르면 안을 들여다볼 수 있어요</p>`;
   const vb = mi ? vaultBandHtml(w.vaultBand(), vault) + `<div class="k-list rt-minil">${rateMiniHtml(mi)}</div>` : "";   // 🏛️ 금고 알맞음 띠 + 기준금리 한 줄(개편 R4)
-  return band + card + vb + bankFrontHtml(bankFrontOf(w)) + bankerPickHtml(w, more) + peek + empty + ledger;
+  return band + card + vb + bankFrontHtml(bankFrontOf(w)) + peek + empty + ledger;
 }
 /** 내역 칸: 날짜별(오늘·어제·n일 전, 많아야 7일) 쉬운 말 줄 */
 export function bankLogDays(w) {
@@ -167,8 +154,3 @@ export function mintSheetHtml(w, { step = 100, easy = true, have = null } = {}) 
     `<p class="k-stext">${kEsc(text)}</p><div class="bk2-steps" role="group" aria-label="찍을 양">${steps}</div>${kList(rows)}${go}</div>`;
 }
 
-/** 섬에서 누른 건물이 은행 앱을 여나: 둘러보기에서 다 지은 은행만(공사 중 은행은 공사장 카드 그대로, 건설 모드는 아무것도 안 함) */
-export function bankTapOpens(b, w, mode = "view") {
-  if (!b || mode !== "view" || !BUILDINGS[b.defId]?.bank) return false;
-  return w?.isDone ? !!w.isDone(b) : true;
-}

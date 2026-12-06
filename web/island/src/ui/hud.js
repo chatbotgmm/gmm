@@ -467,6 +467,7 @@ export class Hud {
     if (app === "stamp") { this.openStampShop(); return; }
     if (app === "pier") { this.guestCard(null); return; }
     if (app === "mon") { this.bankTab = VIEW.adv && this.world.monInfo?.() ? "mon" : "vault"; app = "bank"; }
+    else if (app === "bank") this.bankTab = "vault";                                // 🏦 은행 건물 카드의 「은행 앱 열기」 → 금고 탭
     this.openPhone(); this.openApp(app);
   }
   openStampShop() { this.openPhone(); this.openApp("wish"); const d = document.querySelector("#dailyBody details.sshop"); if (d) { d.open = true; d.scrollIntoView?.({ block: "nearest" }); } }
@@ -530,6 +531,12 @@ export class Hud {
       if (!r.ok) { this.sfx?.no?.(); this.status(r.reason, { kind: "warn" }); return; }
       this.moreOpen.set("market.keeper", false);
       this.status(u ? `${josa(u.name, "이", "가")} 시장 당번이 됐어요. 일하는 시간에 창구에서 재료를 사고 집을 팔아요` : "시장 당번을 비웠어요. 재료는 은행 창구에서 사요", { kind: "good" });
+      this.syncBldCard(); return;
+    }
+    if (act === "banker") {                                                         // 🏦 은행원 정하기(은행 건물 카드, world/counter.js)
+      const id = t.dataset.id, u = id ? w.units.find(o => String(o.unitId) === id) : null, r = w.setBanker(b.id, u ? u.unitId : null);
+      if (!r.ok) { this.sfx?.no?.(); this.status(r.reason, { kind: "warn" }); return; }
+      this.status(u ? `${josa(u.name, "이", "가")} 은행원이 됐어요. 일하는 시간에 창구에서 손님을 받아요` : "은행원을 비웠어요. 손님은 스스로 창구를 써요", { kind: "good" });
       this.syncBldCard(); return;
     }
     if (act === "doctor") {

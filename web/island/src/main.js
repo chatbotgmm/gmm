@@ -20,7 +20,6 @@ import { NoPowerBadges } from "./render/noPower.js";
 import { SiteSpendFx } from "./render/spendFx.js";
 import { MintFx } from "./render/mintFx.js";
 import { mintPlan, mintFirstToday } from "./ui/mintMoment.js";
-import { bankTapOpens } from "./ui/bankApp.js";
 import { roleTapApp } from "./ui/bldView.js";
 import { bankCalm } from "./ui/bankPhone.js";
 import { Toon } from "./render/toon.js";
@@ -603,7 +602,6 @@ unitControl.onTapGround = (c, e) => {
   }
   if (!b && !inRoom() && shakeTreeAt(c, e)) { hud.houseCard(null); powerRange.tap(null); noPower.tap(null); return; }   // 🌲 다 자란 나무를 누르면 흔들기(world/treeShake.js) — 갈매미·반짝이·건물이 먼저
   if (hb && (world.modules.some(m => m.id === id && m.defId === "pier") || Math.hypot(c.x - hb.x, c.z - hb.z) <= 1.5)) { hud.guestCard(null); powerRange.tap(null); noPower.tap(null); return; }   // ⛵ 부두(지형지물 부두나 손님이 내리는 바닷가)를 누르면 부두 카드
-  if (bankTapOpens(b, world, tools.mode)) { hud.houseCard(null); powerRange.tap(null); noPower.tap(null); hud.bankUI.openFromBuilding(); return; }   // 🏦 다 지은 은행 → 갈매폰 은행 앱(bldKindOf는 그대로: 카드 갱신 길은 안 바뀜)
   const roleApp = roleTapApp(b, world, tools.mode); if (roleApp) { hud.houseCard(null); powerRange.tap(null); noPower.tap(null); hud.openRoleApp(roleApp); return; }   // 🏵️ 도장가게 · 🥚 소환의 광장 → 그 화면 바로
   // 광선으로 먼저 고름: 키 큰 풍차 몸통을 누르면 뒤쪽 땅 칸(시장·저장고 등)이 잡혀도 풍차. 고른 건물 하나로만 카드를 열어 풍차 제목 + 다른 건물 내용이 섞이지 않게
   const pick = powerRange.pickOnRay(tools.ray.ray, c, b || null) || null;
