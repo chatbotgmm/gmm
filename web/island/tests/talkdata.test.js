@@ -116,3 +116,15 @@ test("좋아하게 된 일 조건: fav:<활동>과 favwork(일이 좋아하는 �
   assert.ok(open({ ...chop, fav: "산책", favId: "wander" }).some(s => s.includes("푹 빠졌어")));
   assert.equal(TK.talkCtx({ units: [] }, { unitId: "a", value: { swim: 3 }, tries: { swim: 2 } }).favId, "swim");
 });
+
+test("대화 기억 저장: 갈매미 최근 대본(tm)과 마을 오늘 대본(talkToday)이 저장·불러오기 뒤에도 남음 · 예전 저장·망가진 값은 빈 기억", async () => {
+  const { World } = await import("../src/world/World.js"), { seededRandom } = await import("../src/util.js");
+  const w = World.create(7, seededRandom(3), { wild: true }); w.summon(); const u = w.units[0];
+  u.talkMem = { s: ["a|1", "b|2"], t: ["self"] }; w.talkToday = { d: "2026-12-06", k: ["a|1"] };
+  const j = JSON.parse(JSON.stringify(w.serialize(Date.now()))), w2 = World.fromJSON(j, seededRandom(4)), u2 = w2.units.find(x => x.unitId === u.unitId);
+  assert.deepEqual(u2.talkMem, { s: ["a|1", "b|2"], t: ["self"] }); assert.deepEqual(w2.talkToday, { d: "2026-12-06", k: ["a|1"] });
+  delete j.talkToday; for (const s of j.units) delete s.tm; const w3 = World.fromJSON(j, seededRandom(4));
+  assert.equal(w3.units[0].talkMem, undefined); assert.equal(w3.talkToday, undefined);
+  assert.deepEqual(TK.talkMemFromSave({ s: [1, "x", null], t: "bad" }), { s: ["x"], t: [] }); assert.equal(TK.talkTodayFromSave({ k: [] }), undefined);
+  assert.equal(TK.talkMemFromSave({ s: Array.from({ length: 99 }, (_, i) => "k" + i), t: [] }).s.length, TK.TALK_RECENT);
+});

@@ -173,10 +173,14 @@ export function pickScript(c, topic, n = 0, mem = null, today = null) {
   if (today?.length) { const fresh = pool.filter(i => !today.includes(key(i))); if (fresh.length) pool = fresh; }
   return pool[pickIdx(pool.length, c.day, c.id ?? c.name, topic, n, "v")];
 }
-/** 이 갈매미의 대화 기억(저장 안 함, 켜 둔 동안만): { s: 최근 대본 열쇠(오래된 것부터), t: 최근 이야깃거리 } */
+/** 이 갈매미의 대화 기억(저장함: World 저장 tm): { s: 최근 대본 열쇠(오래된 것부터), t: 최근 이야깃거리 } */
 export const talkMemOf = u => { if (!u) return { s: [], t: [] }; const m = u.talkMem; if (m && Array.isArray(m.s) && Array.isArray(m.t)) return m; return (u.talkMem = { s: [], t: [] }); };
-/** 마을에서 오늘 쓴 대본 열쇠들(저장 안 함). 날이 바뀌면 비움 */
+/** 마을에서 오늘 쓴 대본 열쇠들(저장함: World 저장 talkToday). 날이 바뀌면 비움 */
 export const talkTodayOf = (w, day = "") => { if (!w) return []; if (!w.talkToday || w.talkToday.d !== day) w.talkToday = { d: day, k: [] }; return w.talkToday.k; };
+/** 저장용: 대본 열쇠 목록을 문자열만·최대 n개로(예전 저장엔 없음 → 빈 기억) */
+const keyList = (a, n) => Array.isArray(a) ? a.filter(k => typeof k === "string" && k.length < 80).slice(-n) : [];
+export const talkMemFromSave = j => j && typeof j === "object" ? { s: keyList(j.s, TALK_RECENT), t: keyList(j.t, TALK_RECENT_TOPICS) } : undefined;
+export const talkTodayFromSave = j => j && typeof j === "object" && typeof j.d === "string" ? { d: j.d, k: keyList(j.k, TALK_TODAY_MAX) } : undefined;
 /** 이야기 하나 시작: 이야깃거리와 대본을 고르고(c.vi에 적음) 기억에 남김. 돌려주는 값 = 실제 이야깃거리(화면이 대꾸·답하는 말에 그대로 넘김) */
 export function planTalk(w, u, c, n = 0) {
   c.n = n; if (c.asleep) return pickTopic(c, n);
