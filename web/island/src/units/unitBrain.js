@@ -678,7 +678,7 @@ function endImprove(u, world) { const im = u.improve; if (im) for (const [x, z] 
 /** 한 칸 고치기: 마당을 문 높이로 높이거나 낮춤(높이만 — 땅 종류는 바꾸지 않음. 길은 플레이어가 칠하고 갈매미는 부탁만: roadAsk.js) */
 function improveCell(u, world) {
   const im = u.improve, [x, z] = im.cells[im.i]; if (im.kind !== "yard") return false;
-  if (world.canReshape(x, z)) world.reshape(x, z, "flatten", im.target, 1);
+  if (world.canReshape(x, z) && world.heightKeepsLinks(x, z, im.target)) world.reshape(x, z, "flatten", im.target, 1);   // 그새 둘레가 바뀌어 길이 끊길 칸이면 건너뜀(#60)
   world.emit("improve", { u, kind: im.kind, x, z }); return true;
 }
 /** 쉴 때 가까운(16칸 안) 빈 벤치에 가서 앉음. 몸이 너무 큰 갈매미(자이언트)는 안 앉음 */

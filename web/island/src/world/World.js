@@ -2260,6 +2260,26 @@ export class World {
     for (const [x, z] of near) { const b = before.at(x, z), a = after.at(x, z); if (!pair.has(b)) pair.set(b, a); else if (pair.get(b) !== a) return false; }
     return true;
   }
+  /** (x, z) 높이를 e로 바꿔도 걸어서 갈 수 있던 땅이 끊기지 않나(마당 고르기, #60). 둘레 3×3에서 큰 땅(cap칸 넘게 이어짐)에 붙어 있던 칸이
+   *  바꾼 뒤 작은 조각으로 떨어지면 끊김. 처음부터 작은 조각(울퉁불퉁한 마당 둔덕)이 나뉘는 것은 괜찮음. 큰 조각 둘로 나뉘는 듯하면 섬 전체로 다시 셈 */
+  heightKeepsLinks(x, z, e, cap = 48) {
+    const g = this.grid, c = g.get(x, z); if (!c) return false;
+    const flood = (sx, sz) => { const seen = new Set([g.index(sx, sz)]), q = [[sx, sz]];
+      while (q.length && seen.size <= cap) { const [px, pz] = q.pop(); for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = px + dx, nz = pz + dz;
+        if (!g.inBounds(nx, nz) || seen.has(g.index(nx, nz)) || !g.canStep(px, pz, nx, nz)) continue; seen.add(g.index(nx, nz)); q.push([nx, nz]); } }
+      return { seen, big: seen.size > cap }; };
+    const before = this.comps(), groups = new Map();
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const px = x + dx, pz = z + dz, k = before.at(px, pz); if (k < 0) continue; if (!groups.has(k)) groups.set(k, []); groups.get(k).push([px, pz]); }
+    const todo = [...groups.values()].filter(G => G.length > 1 && flood(G[0][0], G[0][1]).big); if (!todo.length) return true;
+    const e0 = c.elevation, wide = []; c.elevation = e;
+    try {
+      for (const G of todo) { let left = G, pieces = 0;
+        while (left.length) { const [px, pz] = left[0]; if (g.walkHeight(px, pz) === null) return false; const f = flood(px, pz); if (!f.big) return false; pieces++; left = left.filter(([qx, qz]) => !f.seen.has(g.index(qx, qz))); }
+        if (pieces > 1) wide.push(G); }
+    } finally { c.elevation = e0; }
+    for (const G of wide) { const after = this.probeComps([[x, z]], [], e, G), a = after.at(G[0][0], G[0][1]); if (!G.every(([px, pz]) => after.at(px, pz) === a)) return false; }
+    return true;
+  }
   /** 파기: 다 지은 건물 문 → 공식은행 문 이어짐이 끊기지 않나(은행이 없으면 검사 안 함) */
   keepsBankLink(x, z, e) { return !this.digLinkProblem(x, z, e); }
   /** 파기(땅 → 물) 길 검사: 다 지은 건물 문 → 공식은행 문 이어짐, 그리고 밖에 있는 갈매미(헤엄 중이면 올라올 칸)가 물에 둘러싸여 갇히지 않는가.
