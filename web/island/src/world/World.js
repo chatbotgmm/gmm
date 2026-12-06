@@ -1286,7 +1286,7 @@ export class World {
       const id = b.barista || b.banker || b.doctor || b.keeper; if (!id) continue;
       for (const role of ["barista", "banker", "doctor", "keeper"]) {
         const uid = b[role]; if (!uid) continue; const u = this.units.find(o => o.unitId === uid);
-        if (!u || !this.isDone(b) || !this.atPost(u, { role, b })) continue;
+        if (!u || !this.isDone(b) || !this.atPost(u, { role, b }) || !DU.onShift(u, this, role)) continue;   // 근무 시간 밖(체질에 안 맞는 때 · 배고픔 · 지침)은 자리에 남아 있어도 세지 않음(머리가 곧 데리고 나가지만 늦어져도 날·품삯이 새지 않게)
         this.notePost(u, role, dt);
         if (!this.economy) continue;
         const c = DU.dutyClock(b.dutyT, dt, DU.paySecsFor(u, role)); b.dutyT = c.t;
@@ -1294,12 +1294,13 @@ export class World {
       }
     }
   }
-  /** 🎓 근무일 세기(duty.js notePost): 그날 자리 POST_DAY_SECS초를 넘으면 그 역할 근무일 +1(dutyDay) → JOB_DAYS일이면 전직 */
+  /** 🎓 근무일 세기(duty.js notePost): 그날 자리 POST_DAY_SECS초를 넘으면 그 역할 근무일 +1(dutyDay) → JOB_DAYS일이면 전직.
+   *  섬에 하나뿐인 건축가·목수는 미룸(duty.js holdJob): 날만 쌓이고, 같은 직업이 또 생기면 다음 근무일에 바뀜 */
   notePost(u, role, dt) {
     const log = (u.dutyLog ||= DU.newDutyLog());
     if (!DU.notePost(log, newsDay(this.time), role, dt)) return;
     this.emit("dutyDay", { u, role, n: DU.dutyDays(u, role) });
-    if (DU.readyToChange(u, role)) this.changeJob(u, role);
+    if (DU.readyToChange(u, role) && !DU.holdJob(u, this.units)) this.changeJob(u, role);
   }
   /** 🎓 전직: 직업이 그 역할의 당번 직업으로(원래 직업은 사라짐). 맡은 공사·몰아 하던 일은 내려놓음(다른 건축가가 이어 지음). 당번 자리는 그대로.
    *  굶음·밀린 품삯은 건드리지 않음. 바꿨으면 true */
@@ -1308,7 +1309,8 @@ export class World {
     const from = u.job; u.job = job;
     if (u.committed) uncommit(u, this);
     u.batch = null;
-    emote(u, DU.jobUpSay(job), 3);
+    emote(u, DU.jobUpSay(job), 3);                                              // 방 보기에서는 바로 보임
+    if (u.insideBuildingId) u.sayLater = DU.jobUpSay(job);                       // 섬 화면은 건물 안 말풍선을 안 그림(render/life.js) → 나올 때 한 번 더(unitBrain stepOut)
     this.emit("jobUp", { u, role, from, job }); return true;
   }
   // ---- 병과 갈매미 의원(health.js)

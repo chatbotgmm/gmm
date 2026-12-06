@@ -22,6 +22,9 @@
 //    근무 시간 밖에는 쉬거나 돌아다님(jobs.js activityWeights · helpJobs가 일을 고르지 않음). 맡은 공사·몰아 하던 일은 내려놓음.
 //  · 전직한 갈매미가 자기 역할 당번이면 품삯 시계 간격이 PRO_PAY_SECS: 금액은 그대로 round(2 × 물가)이고 간격만 줄여 정확히 1.25배.
 //    75 / 1.25 = 60초 → 같은 시간에 75 / 60 = 1.25번 받음(금액 × 1.25는 정수로 안 떨어지는 때가 많아 간격으로 맞춤). 다른 역할 당번이면 그 역할은 아직 전직 전이라 75초 그대로.
+//  · 하나뿐인 건축가·목수는 전직을 미룸(KEEP_JOBS · holdJob): 집·계단은 건축가, 시설은 목수만 지을 수 있는데 마을이 꽉 차면 새로 부를 수 없어 영영 못 짓게 됨.
+//    날은 계속 쌓이고(3/3에서 멈춤) 카드에 "하나뿐인 건축가라 기다려요". 같은 직업이 또 생기면 다음 근무일에 바뀜.
+//  · 예전 역할로 돌아가면 쌓인 날(3/3)이 그대로라 다음 근무일에 다시 바뀜. 카드는 그때 "다음 근무에 ☕ 바리스타가 돼요"(2/3으로 속이지 않음).
 //  · 당번에서 풀려도 직업은 그대로. 같은 역할 건물 당번으로 다시 정할 수도, 다른 역할로 정할 수도 있음(그 역할 날수를 새로 셈).
 //  · 저장: 갈매미의 dutyLog { d: 오늘 마을 날, s: { 역할: 오늘 자리 초 }, n: { 역할: 근무일 } }. 옛 저장엔 없음 → 빈 기록. 잘못된 값은 버림(dutyLogFromSave)
 import { offHours, SLEEP_BELOW } from "../units/chrono.js";
@@ -81,10 +84,20 @@ export function notePost(log, day, role, dt) {
 }
 /** 전직할 때가 됐나(그 역할로 JOB_DAYS일 · 아직 그 직업이 아님) */
 export const readyToChange = (u, role) => !!DUTY_ROLES[role] && !isProFor(u, role) && dutyDays(u, role) >= JOB_DAYS;
-/** 카드 진행도: "☕ 바리스타까지 2/3일"(이미 그 직업이거나 역할이 없으면 "") */
-export function careerLine(u, role) {
+/** 전직을 미루는 직업: 섬에 하나뿐이면 바꾸지 않음(건축가 = 집·계단, 목수 = 시설. 없으면 꽉 찬 마을은 다시 못 지음) */
+export const KEEP_JOBS = ["builder", "carpenter"];
+/** 이 갈매미가 섬에 하나뿐인 KEEP_JOBS 직업이면 그 직업 이름(아니면 "") */
+export function holdJob(u, units = []) {
+  if (!u || !KEEP_JOBS.includes(u.job)) return "";
+  return units.some(o => o !== u && o.job === u.job) ? "" : JOBS[u.job]?.name || "";
+}
+/** 카드 진행도: "☕ 바리스타까지 2/3일"(이미 그 직업이거나 역할이 없으면 "").
+ *  날이 다 찼으면(예전 역할로 돌아옴 · 하나뿐이라 미룸) "다음 근무에 ☕ 바리스타가 돼요" · "☕ 바리스타까지 3/3일, 하나뿐인 건축가라 기다려요". hold: holdJob 값 */
+export function careerLine(u, role, hold = "") {
   const j = JOBS[DUTY_JOB[role]]; if (!j || isProFor(u, role)) return "";
-  return `${j.icon} ${j.name}까지 ${Math.min(dutyDays(u, role), JOB_DAYS - 1)}/${JOB_DAYS}일`;
+  const n = dutyDays(u, role);
+  if (n >= JOB_DAYS) return hold ? `${j.icon} ${j.name}까지 ${JOB_DAYS}/${JOB_DAYS}일, 하나뿐인 ${josa(hold, "이라", "라")} 기다려요` : `다음 근무에 ${j.icon} ${josa(j.name, "이", "가")} 돼요`;
+  return `${j.icon} ${j.name}까지 ${n}/${JOB_DAYS}일`;
 }
 /** 전직 축하 말풍선 · 알림 글 */
 export const jobUpSay = job => `${JOBS[job]?.icon ?? "🎓"} 이제 나는 ${JOBS[job]?.name ?? "당번"}!`;
@@ -106,16 +119,18 @@ export function dutyLogToSave(log) {
   for (const r of Object.keys(DUTY_ROLES)) { if (log.s?.[r] > 0) s[r] = Math.round(log.s[r] * 10) / 10; if (log.n?.[r] > 0) n[r] = log.n[r]; }
   return Object.keys(s).length || Object.keys(n).length ? { d: log.d || 0, s, n } : null;
 }
-/** 카드 직업 줄: 근무 중이면 "🌾 농부 쉼, ☕ 당번 중", 역할만 있으면 "🌾 농부, ☕ 바리스타", 없으면 직업 그대로.
+/** 카드 직업 줄: 근무 중이면 "🌾 농부 쉼, ☕ 당번 중", 역할만 있으면 "🌾 농부, ☕ 당번"(직업이 바뀐 것처럼 안 읽히게), 없으면 직업 그대로.
  *  pro(그 역할로 전직함): 근무 중이면 "☕ 바리스타 근무 중", 아니면 직업 그대로 */
 export function dutyJobLine(jobLine, role, working, pro = false) {
   const r = DUTY_ROLES[role]; if (!r) return jobLine;
   if (pro) return working ? `${jobLine} 근무 중` : jobLine;
-  return working ? `${jobLine} 쉼, ${r.icon} 당번 중` : `${jobLine}, ${r.icon} ${r.name}`;
+  return working ? `${jobLine} 쉼, ${r.icon} 당번 중` : `${jobLine}, ${r.icon} 당번`;
 }
-/** 당번 고르기 단추 밑 한 줄: 이미 그 직업이면 "☕ 바리스타, 품삯 더 받아요", 아니면 "🌾 농부 쉼"(쌓인 날이 있으면 ", ☕ 1/3일"). rest: 하던 일 뒤에 붙는 말 */
-export function pickNote(u, role, jobLine, rest = " 쉼") {
+/** 당번 고르기 단추 밑 한 줄: 이미 그 직업이면 "☕ 바리스타, 품삯 더 받아요", 아니면 "🌾 농부 쉼"(쌓인 날이 있으면 ", ☕ 1/3일").
+ *  다른 당번 직업이면 "☕ 바리스타, 여기선 품삯 그대로" · 섬에 하나뿐인 건축가·목수면 끝에 ", 하나뿐인 건축가예요". rest: 하던 일 뒤에 붙는 말 · units: 마을 갈매미 */
+export function pickNote(u, role, jobLine, rest = " 쉼", units = []) {
   if (isProFor(u, role)) return `${jobLine}, 품삯 더 받아요`;
-  const n = dutyDays(u, role), r = DUTY_ROLES[role];
-  return n > 0 && r ? `${jobLine}${rest}, ${r.icon} ${n}/${JOB_DAYS}일` : `${jobLine}${rest}`;
+  const n = dutyDays(u, role), r = DUTY_ROLES[role], only = holdJob(u, units);
+  const base = isDutyJob(u?.job) ? `${jobLine}, 여기선 품삯 그대로` : `${jobLine}${rest}`;
+  return `${base}${n > 0 && r ? `, ${r.icon} ${Math.min(n, JOB_DAYS)}/${JOB_DAYS}일` : ""}${only ? `, 하나뿐인 ${josa(only, "이에요", "예요")}` : ""}`;
 }

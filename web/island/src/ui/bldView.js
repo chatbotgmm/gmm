@@ -10,7 +10,7 @@ import { ITEM_ICON, ITEM_NAME, RAW, GRANARY_BUY, GRANARY_MAX, MAT_CAP, RATION_FU
 import { scaleP } from "../world/monetary.js";
 import { HUNGER_PER_SEC } from "../world/jobs.js";
 import { COCOA_PRICE } from "../world/climate.js";
-import { DUTY_PAY_SECS, PRO_PAY, pickNote, jobUpRow } from "../world/duty.js";
+import { DUTY_PAY_SECS, PRO_PAY, pickNote, jobUpRow, isProFor } from "../world/duty.js";
 import { granaryToday, winterDaysOf, winterMealsPerDay, daysToWinter, dateOfKey, WINTER_HINT_DAYS, MATS, STAB_MODES, STAB_MIN, STAB_FLOOR } from "../world/granary.js";
 import { DONATE_KINDS, DONATE_GIFTS, donatedCount } from "../world/aquarium.js";
 import { WISH_REWARD } from "../world/wishes.js";
@@ -152,7 +152,9 @@ const dutyPayText = w => `${dutyMinText()} 🪙${fmtNum(dutyWage(w))}`;
 /** 🎓 전직 두 줄(world/duty.js): 3일 일하면 그 직업 · 된 뒤 품삯 1.25배 */
 const proRows = role => [jobUpRow(role), { icon: "🪙", label: "직업이 바뀐 뒤 품삯", value: `${PRO_PAY}배` }];
 /** 당번 고르기 단추 밑 한 줄(하던 일 · 쌓인 근무일 · 이미 그 직업이면 품삯 더) */
-const dutyNote = (u, role, rest) => pickNote(u, role, `${bdJobOf(u).icon} ${bdJobOf(u).name}`, rest);
+const dutyNote = (u, role, rest, w) => pickNote(u, role, `${bdJobOf(u).icon} ${bdJobOf(u).name}`, rest, w?.units || []);
+/** "🔨 하던 일 그동안 쉬어요" 줄: 맡은 갈매미가 이미 그 직업이면(하던 일이 없음) 뺌 */
+const restRow = (seat, role) => (seat && isProFor(seat, role) ? null : { icon: "🔨", label: "하던 일", value: "그동안 쉬어요" });
 /** 낫는 빠르기(health.js RECOVER): 밖 · 집 · 집 침대 · 병원 · 당번 있는 병원. now: 지금 이 병원의 칸(clinic|doctor) */
 export const RECOVER_ROWS = [["out", "🌳", "밖"], ["inside", "🏠", "집 안"], ["bed", "🛏️", "집 침대"], ["clinic", "🏥", "병원"], ["doctor", "🩺", "당번 있음"]];
 export function clinicCardOf(b, w, more = bdMore) {
@@ -164,9 +166,9 @@ export function clinicCardOf(b, w, more = bdMore) {
   const L = w.bank?.ledger, last = L && L[L.length - 1], today = last && last.day === newsDay(w.time) ? last.clinic || 0 : 0;
   const rows = rowList([{ icon: "🏦", label: "오늘 진료 수입", value: `🪙${fmtNum(today)}`, zero: !today }, { icon: "🤧", label: "섬에 아픈 갈매미", value: `${sickN}마리`, zero: !sickN }]);
   const bars = speedBars(RECOVER_ROWS.map(([k, i, l]) => ({ icon: i, label: l, x: RECOVER[k], on: k === (docIn ? "doctor" : "clinic") })), { title: "🤧 낫는 빠르기" });
-  const list = [{ id: "", name: "당번 없음", note: "🛏️ 침대만 써요" }, ...w.units.filter(u => !u.sick || u.unitId === b.doctor).map(u => ({ id: u.unitId, name: u.name, note: dutyNote(u, "doctor") }))];
+  const list = [{ id: "", name: "당번 없음", note: "🛏️ 침대만 써요" }, ...w.units.filter(u => !u.sick || u.unitId === b.doctor).map(u => ({ id: u.unitId, name: u.name, note: dutyNote(u, "doctor", undefined, w) }))];
   const pick = flowLine([{ icon: "🏦", label: "금고" }, { icon: "🪙", big: `${fmtNum(dutyWage(w))}`, label: dutyMinText() }, { icon: "🩺", label: "당번" }, { icon: "💊", label: "약" }, { icon: "😊", label: "더 빨리" }], { label: `당번이 약을 주면 더 빨리 나아요. 병원에 있는 동안 ${dutyPayText(w)} 금고에서 품삯을 줘요` }) +
-    rowList([{ icon: "🩺", label: "일하는 시간 내내", value: "병원에 있어요" }, { icon: "🔨", label: "하던 일", value: "그동안 쉬어요" }, { icon: "☕", label: "바리스타와", value: "같이 못 맡아요" }, ...proRows("doctor")]) + pickerHtml(list, "doctor", doc ? doc.unitId : "");
+    rowList([{ icon: "🩺", label: "일하는 시간 내내", value: "병원에 있어요" }, restRow(doc, "doctor"), { icon: "☕", label: "바리스타와", value: "같이 못 맡아요" }, ...proRows("doctor")]) + pickerHtml(list, "doctor", doc ? doc.unitId : "");
   const sick = w.units.filter(u => u.sick).map(u => { const ib = u.insideBuildingId && w.buildings.get(u.insideBuildingId);
     return `<li>${(SICK[u.sick.kind] || SICK.cold).icon} ${bdEsc(u.name)}, ${ib ? `${bdEsc(BUILDINGS[ib.defId].name)} 안` : bdEsc(stateLabelOf(u))}, ${sickLeftText(sickLeftOf(u, w))}</li>`; }).join("");
   const info = rowList([{ icon: "🏦", label: "진료 수입", value: "금고로" }, { icon: "💊", label: "약 먹으면", value: `×${MED_BOOST} 더 빨리` }]) +
@@ -334,9 +336,9 @@ export function cafeCardOf(b, w, more = bdMore) {
   const chips = factRow([{ icon: "🎈", text: "재미 ↑" }, { icon: "🧡", text: "친구 ↑" }, { icon: "☕", text: `코코아 🪙${COCOA_PRICE}` }]);
   const body = rowList([{ icon: "🎈", label: "안에 있으면 재미", value: "1초에 +2" }, { icon: "🧡", label: "친구 마음", value: "1초에 +1.5" },
     { icon: "🥶", label: "추우면 코코아", value: `🪙${COCOA_PRICE} 있으면 사 마심` }, { icon: "🏦", label: "코코아 돈", value: "금고로" }]);
-  const list = [{ id: "", name: "바리스타 없음", note: "🙋 손님이 스스로" }, ...w.units.filter(u => !u.sick || u.unitId === b.barista).map(u => ({ id: u.unitId, name: u.name, note: dutyNote(u, "barista") }))];
+  const list = [{ id: "", name: "바리스타 없음", note: "🙋 손님이 스스로" }, ...w.units.filter(u => !u.sick || u.unitId === b.barista).map(u => ({ id: u.unitId, name: u.name, note: dutyNote(u, "barista", undefined, w) }))];
   const pick = rowList([{ icon: "☕", label: "일하는 시간 내내", value: "카운터에서 내려요" }, { icon: "🙋", label: "쉬러 온 갈매미도", value: "한 잔 주문" },
-    { icon: "🪙", label: "있는 동안 품삯", value: dutyPayText(w) }, { icon: "🔨", label: "하던 일", value: "그동안 쉬어요" }, { icon: "🩺", label: "당번 의사와", value: "같이 못 맡아요" }, ...proRows("barista")]) +
+    { icon: "🪙", label: "있는 동안 품삯", value: dutyPayText(w) }, restRow(bar, "barista"), { icon: "🩺", label: "당번 의사와", value: "같이 못 맡아요" }, ...proRows("barista")]) +
     pickerHtml(list, "barista", bar ? bar.unitId : "");
   return { title: "☕ 카페", sub: "", parts: [head, chips, peekBtn(b, w),
     more("cafe.bar", "☕ 바리스타 정하기", pick, { note: bar ? bar.name : "없음" }), more("cafe.more", "자세히", body)] };
@@ -363,9 +365,9 @@ export function marketCardOf(b, w, more = bdMore) {
   ]) + rawBuyWarn(w);
   const flow = flowLine([{ icon: "🪵", label: "갈매미" }, { icon: "🏦", label: "창구" }, { icon: "🏚️", label: "창고" }, { icon: "🔨", label: "공사장" }],
     { label: "재료 흐름: 갈매미가 창구에 팔면 창고를 거쳐 공사장으로 가요" });
-  const list = [{ id: "", name: "당번 없음", note: "🙋 손님이 스스로" }, ...w.units.filter(u => !u.sick || u.unitId === b.keeper).map(u => ({ id: u.unitId, name: u.name, note: dutyNote(u, "keeper") }))];
+  const list = [{ id: "", name: "당번 없음", note: "🙋 손님이 스스로" }, ...w.units.filter(u => !u.sick || u.unitId === b.keeper).map(u => ({ id: u.unitId, name: u.name, note: dutyNote(u, "keeper", undefined, w) }))];
   const pick = rowList([{ icon: "🛒", label: "일하는 시간 내내", value: "시장 창구에" }, { icon: "🪵", label: "재료와 소지품", value: "사 줘요" }, { icon: "🏠", label: "집", value: "팔아요" },
-    { icon: "🪙", label: "있는 동안 품삯", value: dutyPayText(w) }, { icon: "🔨", label: "하던 일", value: "그동안 쉬어요" }, { icon: "🩺", label: "다른 당번과", value: "같이 못 맡아요" }, ...proRows("keeper")]) +
+    { icon: "🪙", label: "있는 동안 품삯", value: dutyPayText(w) }, restRow(kp, "keeper"), { icon: "🩺", label: "다른 당번과", value: "같이 못 맡아요" }, ...proRows("keeper")]) +
     pickerHtml(list, "keeper", kp ? kp.unitId : "");
   const t = rawBuyTables(w), info = `<p class="bc-line">${rawBuyLine(w)}</p>${t.whoH}<p class="bc-line">지금 사는 값</p>${t.priceH}${RAW_BUY_NOTE}`;
   return { title: "🛒 시장", sub: "", parts: [head, rows, flow,
@@ -413,8 +415,8 @@ export function bankCardOf(b, w) {
   const bar = w.bankerOf?.(b) || null, inB = w.bankerIn?.(b) || null;
   const head = sumHead({ icon: "🏦", big: bar ? bar.name : "없음", label: "은행원", line: bar ? (inB ? "창구 뒤에서 손님을 받아요" : "일하는 시간에 와요") : "손님이 스스로 창구를 써요" });
   const rows = rowList([{ icon: "🏦", label: "일하는 시간 내내", value: "은행 창구에" }, { icon: "🪵", label: "재료", value: "사 줘요" },
-    { icon: "🪙", label: "있는 동안 품삯", value: dutyPayText(w) }, { icon: "🔨", label: "하던 일", value: "그동안 쉬어요" }, { icon: "🩺", label: "다른 당번과", value: "같이 못 맡아요" }, ...proRows("banker")]);
-  const list = [{ id: "", name: "은행원 없음", note: "🙋 손님이 스스로" }, ...w.units.filter(u => !u.sick || u.unitId === b.banker).map(u => ({ id: u.unitId, name: u.name, note: dutyNote(u, "banker", "") }))];
+    { icon: "🪙", label: "있는 동안 품삯", value: dutyPayText(w) }, restRow(bar, "banker"), { icon: "🩺", label: "다른 당번과", value: "같이 못 맡아요" }, ...proRows("banker")]);
+  const list = [{ id: "", name: "은행원 없음", note: "🙋 손님이 스스로" }, ...w.units.filter(u => !u.sick || u.unitId === b.banker).map(u => ({ id: u.unitId, name: u.name, note: dutyNote(u, "banker", "", w) }))];
   return { title: `🏦 ${BUILDINGS[b.defId].name}`, sub: "은행원 정하기", parts: [head, pickerHtml(list, "banker", bar ? bar.unitId : ""), rows, bdGo("bank", "🏦 은행 앱 열기"), peekBtn(b, w)] };
 }
 /** 종류 → 카드(hud.bldCardOf가 부름) */

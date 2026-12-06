@@ -32,12 +32,12 @@ test("은행원 정하기: 은행만 · 한 마리 한 역할(바리스타·당�
   assert.equal(w.setBanker(cafe.id, u.unitId).ok, false, "은행이 아니면 안 됨"); assert.equal(w.setBanker(bk.id, "nobody").ok, false);
   assert.ok(w.setBarista(cafe.id, u.unitId).ok); assert.ok(w.setBanker(bk.id, u.unitId).ok);
   assert.equal(bk.banker, u.unitId); assert.equal(cafe.barista, null, "바리스타는 풀림"); assert.equal(w.dutyBank(u), bk);
-  assert.match(w.newsLog.at(-1).text, /^목수가 .+ 은행원이 됐어요$/);
+  assert.match(w.newsLog.at(-1).text, /^목수가 .+ 은행원 당번을 맡았어요$/);
   assert.ok(w.setDoctor(cl.id, u.unitId).ok); assert.equal(bk.banker, null, "의사가 되면 은행원은 풀림");
   assert.ok(w.setBanker(bk.id, u.unitId).ok); assert.equal(cl.doctor, null, "은행원이 되면 의사는 풀림");
   assert.ok(w.setBarista(cafe.id, u.unitId).ok); assert.equal(bk.banker, null, "바리스타가 되면 은행원은 풀림");
   assert.ok(w.setBanker(bk.id, u.unitId).ok); assert.ok(w.setBanker(bk.id, null).ok); assert.equal(bk.banker, null);
-  assert.match(newsFor("banker", { b: bk, u: null, was: "목수" }, w).text, /^목수의 .+ 은행원 일이 끝났어요$/);
+  assert.match(newsFor("banker", { b: bk, u: null, was: "목수" }, w).text, /^목수의 .+ 당번이 끝났어요$/);
   // 은행 건물 카드 고르기 칸(은행 앱에서 옮김): 가운뎃점·괄호 없는 글
   const html = bankCardOf(bk, w).parts[1]; assert.match(html, /data-act="banker" data-id=""/); assert.ok(w.units.every(o => html.includes(`data-id="${o.unitId}"`)));
   assert.doesNotMatch(html.replace(/<[^>]+>/g, ""), /[·()]/);
