@@ -9,6 +9,7 @@
 import { BUILDINGS, FURNITURE } from "../data/catalog.js";
 
 const IN_N = Math.PI, IN_E = Math.PI / 2, IN_W = -Math.PI / 2, IN_S = 0;   // 바라보는 쪽: 뒤 · 오른쪽 · 왼쪽 · 앞
+const IN_DOOR = -0.7;   // 앞과 왼쪽 사이(왼쪽 벽 앞쪽 현관을 비스듬히 봄 — 카메라에서 얼굴이 보이고 손님 오는 쪽을 봄)
 const inFsize = (id, rot = 0) => { const f = FURNITURE[id].footprint; return rot % 2 ? { w: f.d, d: f.w } : { w: f.w, d: f.d }; };
 /** 의자에 앉을 자리(의자 가운데, 의자 앞면 쪽을 봄) */
 const inSeatOf = (x, z, rot) => [x + 0.5, z + 0.5, -rot * Math.PI / 2, "chair"];
@@ -50,7 +51,7 @@ export const INTERIORS = {
     spots: {
       beds: [[2, 0], [4, 0], [6, 0]],                          // 침대 칸(왼쪽 위). 환자 i → 침대 i
       bedside: [[3.25, 1.2, IN_W], [5.25, 1.2, IN_W], [5.75, 2.3, IN_N]],   // 의사가 약을 주러 서는 곳(침대 i 옆)
-      staff: [[3.5, 2.5, IN_S]],                                  // 당번 의사 기본 자리(방 가운데, 침대 쪽 보다 앞)
+      staff: [[3.5, 2.5, IN_DOOR]],                               // 당번 의사 기본 자리(방 가운데, 침대 쪽 보다 앞) · 문(왼쪽 앞) 쪽을 보고 섬(들어오는 환자를 맞음)
       cabinet: [0.5, 1.3, IN_N],                                  // 약장 앞(약을 꺼냄)
       desk: [1.5, 2.3, IN_S],                                     // 접수대 앞(진료비)
       seats: [inSeatOf(5, 4, 2), inSeatOf(6, 4, 2)],
@@ -72,7 +73,7 @@ export const INTERIORS = {
     spots: {
       beds: [[1, 0], [2, 0], [3, 0], [5, 0], [6, 0], [7, 0]],
       bedside: [[1.5, 2.35, IN_N], [2.5, 2.35, IN_N], [3.5, 2.35, IN_N], [5.5, 2.35, IN_N], [6.5, 2.35, IN_N], [7.5, 2.35, IN_N]],
-      staff: [[4.5, 2.8, IN_S]],
+      staff: [[4.5, 2.8, IN_DOOR]],                               // 당번 의사(문 쪽을 보고 섬)
       cabinet: [0.5, 1.3, IN_N],
       desk: [2, 3.35, IN_S],
       seats: [inSeatOf(6, 5, 2), inSeatOf(7, 5, 2)],

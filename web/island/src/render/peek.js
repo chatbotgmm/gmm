@@ -21,7 +21,7 @@ import { formOf } from "../world/evolve.js";
 import { roomLight } from "./roomLight.js";
 import { roomFreeRect, roomFitStep } from "../ui/roomUi.js";
 import { measureLying, makeBlanket, WING_BONES, PILLOW_END, SHOULDER, BLANKET_BASE } from "./room.js";
-import { PeekLife, PL, VISIT_KINDS, ateOf } from "./peekLife.js";
+import { PeekLife, PL, VISIT_KINDS, ateOf, staffStepH } from "./peekLife.js";
 import { TalkFocus, modelH } from "./talkFocus.js";
 import { SipSteam, setSip, steamOf } from "./sip.js";
 import { josa } from "../util.js";
@@ -278,7 +278,7 @@ export class PeekView {
   }
   play(v, key, seq = 0) { const a = v.acts?.[key] || v.acts?.Idle; if (!a) return; const k = v.acts[key] ? key : "Idle"; if (v.cur === k && (v.seq ?? 0) === seq) return; if (v.cur) v.acts[v.cur]?.fadeOut(0.25); a.reset().fadeIn(0.25).play(); v.cur = k; v.seq = seq; }
   placeGulls(dt) {
-    const L = this.L;
+    const L = this.L; if (this.step) this.step.userData.seen = false;
     for (const [id, G] of this.life.g) {
       const v = this.gulls.get(id); if (!v?.root) continue; const r = v.root;
       v.wings ||= WING_BONES.map(n => r.getObjectByName(n)).filter(Boolean);
@@ -293,10 +293,19 @@ export class PeekView {
       }
       if (v.lie) { v.lie = false; v.blanket?.parent?.remove(v.blanket); for (const w of v.wings) w.scale.setScalar(1); }
       const R = L.raise, onRaise = R && G.x > R.x && G.x < R.x + R.w && G.z > R.z && G.z < R.z + R.d;   // 🎵 무대 위
-      const y = G.pose === "chair" && !G.path ? 0.42 : G.pose === "sofa" && !G.path ? 0.36 : G.pose === "tub" && !G.path ? 0.02 : onRaise ? R.h : 0;
+      const atPost = G.role === "staff" && !G.leaving && G.home && Math.hypot(G.x - G.home[0], G.z - G.home[1]) < 0.3, stepH = atPost ? staffStepH(L, G.home, G.height) : 0;   // 🧑‍🍳 작은 당번은 카운터 뒤 발판 위
+      if (stepH > 0 || v.stepY > 0) { v.stepY = dt == null ? stepH : (v.stepY || 0) + (stepH - (v.stepY || 0)) * Math.min(1, dt * 8); if (Math.abs(v.stepY - stepH) < 0.005) v.stepY = stepH; }
+      if (stepH > 0) { v.stepAt = [G.home, stepH]; this.staffStep(G.home, stepH); } else if (v.stepY > 0 && v.stepAt) this.staffStep(...v.stepAt);   // 내려오는 동안에도 발판은 남김(허공에 뜨지 않게)
+      const y = G.pose === "chair" && !G.path ? 0.42 : G.pose === "sofa" && !G.path ? 0.36 : G.pose === "tub" && !G.path ? 0.02 : onRaise ? R.h : v.stepY > 0 ? v.stepY : 0;
       r.position.set(G.x - L.w / 2, y, G.z - L.d / 2); r.rotation.set(0, G.yaw, 0);
       this.play(v, G.anim, G.onceT > 0 ? G.animSeq : 0); setSip(v, G.sip); v.mixer.update(dt * (G.anim === "Walk" ? 1.6 : 1)); v.head = null;   // ☕ 컵을 받았으면 한 모금 클립을 겹침
     }
+    if (this.step && !this.step.userData.seen) this.step.visible = false;
+  }
+  /** 🧑‍🍳 당번 발판(나무 상자 하나, 방마다 하나): 작은 당번이 제자리에 있을 때만 보임 */
+  staffStep(home, h) {
+    let s = this.step; if (!s || s.parent !== this.root) { s = this.step = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), pkMat(0xa8774a)); s.castShadow = true; s.receiveShadow = true; s.userData.noTalkOcc = true; this.root.add(s); this.toon?.sweep?.(s); }
+    s.scale.set(0.62, h, 0.5); s.position.set(home[0] - this.L.w / 2, h / 2, home[1] - this.L.d / 2); s.visible = true; s.userData.seen = true;
   }
   /** 머리 아이콘(늘) + 말풍선(사건이 있을 때) */
   drawTags() {
