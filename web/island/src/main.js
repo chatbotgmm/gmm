@@ -644,8 +644,8 @@ function stepPeekHint() {
   peekHint.hidden = !best; if (best) { peekHint.style.left = `${best.x}px`; peekHint.style.top = `${best.y - 26}px`; peekHint.onclick = () => openPeek(best.b); }
 }
 // 👉 톡: 성격별 반응(units/poke.js). 정·돈은 안 바뀜 · 소리만 반응 종류마다
-const POKE_SFX = { poke: [784, 988], sleep: [392, 330], sulk: [440, 370], sulkStart: [523, 440, 370], zoom: [659, 880, 1175] };
-unitControl.onPoke = (u, first) => { if (fuss?.nudge(u)) { hud.status(`🆘 ${josa(u.name, "을", "를")} 꾹 눌러 옮겨 주세요`, { kind: "info" }); return; } const r = poke?.poke(u, { x: toGridX(camera.position.x), z: toGridZ(camera.position.z) }); if (r && !juice.poke(u, r, first)) sfx.chime(POKE_SFX[r.kind] || POKE_SFX.poke, 0.07, 0.07); };
+const POKE_SFX = { poke: [784, 988], sleep: [392, 330], banned: [330], sulkStart: [440, 349, 294], zoom: [659, 880, 1175] };   // banned = 1분 찌르기 금지 중 톡(소리는 1초에 한 번)
+unitControl.onPoke = (u, first) => { if (fuss?.nudge(u)) { hud.status(`🆘 ${josa(u.name, "을", "를")} 꾹 눌러 옮겨 주세요`, { kind: "info" }); return; } const r = poke?.poke(u, { x: toGridX(camera.position.x), z: toGridZ(camera.position.z) }); if (r && !juice.poke(u, r, first) && !r.quiet) sfx.chime(POKE_SFX[r.kind] || POKE_SFX.poke, 0.07, 0.07); };
 // 🆘 깜짝 소동(units/fuss.js): 시작하면 알림 줄 · 풀면 소리 · 내려놓은 곳이 눈·모래면 쿵 자국(footprints.thud)
 function makeFuss(w) {
   const f = new Fuss(w, 91), at = u => ({ pos: { x: toWorldX(u.x), z: toWorldZ(u.z) } });

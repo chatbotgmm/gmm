@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { World } from "../src/world/World.js";
 import { seededRandom } from "../src/util.js";
 import { PERSONA } from "../src/data/catalog.js";
-import { Poke, POKE_TABLE, POKE_SLEEP, POKE_COMBO, POKE_COMBO_GAP, POKE_SULK, POKE_ZOOM_REST, comboKind } from "../src/units/poke.js";
+import { Poke, POKE_TABLE, POKE_SLEEP, POKE_COMBO, POKE_COMBO_GAP, POKE_SULK, POKE_BAN, POKE_ZOOM_REST, POKE_SULK_START, POKE_SLEEP_SULK, comboKind } from "../src/units/poke.js";
+import { BASE_FORM } from "../src/world/evolve.js";
 
 const fresh = (seed = 3) => { const w = World.create(7, seededRandom(seed), { wild: true, firstGull: true }); w.instantBuild = true; return w; };
 const idle = (u, w) => { u.state = "Idle"; u.once = null; u.path = null; u.insideBuildingId = null; u.timer = 5; };
@@ -67,7 +68,7 @@ test("연타 5번: 활발한 갈매미는 뛰어놀기, 바로 또 연타하면 
   idle(u, w); p.step(1);
   for (let i = 0; i < POKE_COMBO - 1; i++) { p.poke(u); p.step(0.3); idle(u, w); }
   assert.equal(p.poke(u).kind, "sulkStart", `뛰어논 뒤 ${POKE_ZOOM_REST}초 안 연타 = 삐침`);
-  assert.equal(p.poke(u).kind, "sulk"); p.step(POKE_SULK + 0.1); idle(u, w); assert.equal(p.poke(u).kind, "poke", "삐침은 10초 뒤 풀림");
+  assert.equal(p.poke(u).kind, "banned"); p.step(POKE_SULK + 0.1); idle(u, w); assert.equal(p.poke(u).kind, "poke", "삐침(찌르기 금지)은 60초 뒤 풀림");
   const q = new Poke(w, 5); for (let i = 0; i < POKE_COMBO + 2; i++) { assert.equal(q.poke(u).kind, "poke"); q.step(POKE_COMBO_GAP + 0.05); idle(u, w); }
 });
 
@@ -88,4 +89,48 @@ test("폴짝(톡 반응) 중에 다섯 번째 톡이 와도 뛰어놀기 · step
   assert.equal(u.once?.key, "Jump", "기본 갈매미 반응 = 폴짝");
   assert.equal(p.poke(u).kind, "zoom"); assert.equal(u.state, "Zoomies"); assert.equal(u.once, null);
   const q = new Poke(w, 5); q.stepReal(1000); q.stepReal(1700); assert.ok(Math.abs(q.now - 0.7) < 1e-9); q.stepReal(9000); assert.ok(Math.abs(q.now - 1.7) < 1e-9, "멈췄다 돌아오면 1초까지만");
+});
+
+test("그만 찔러! = 1분 찌르기 금지: 싫은 티 · 금지 동안 톡은 안 셈(연타·대사 차례·단서) · 남은 시간 말풍선 · 소리 1초에 한 번 · 60초 뒤 다시 톡", () => {
+  assert.equal(POKE_BAN, 60); assert.equal(POKE_SULK, POKE_BAN);
+  assert.ok(POKE_SULK_START.every(l => l.includes("그만 찔러")), "시작 대사는 모두 '그만 찔러'");
+  const w = fresh(), u = w.units[0], p = new Poke(w, 5); u.form = "자이언트"; idle(u, w);   // 자이언트 = 연타 끝은 늘 삐침
+  const from = { x: u.x + 3, z: u.z };
+  for (let i = 0; i < POKE_COMBO - 1; i++) { assert.equal(p.poke(u, from).kind, "poke"); p.step(0.2); idle(u, w); }
+  const r = p.poke(u, from); assert.equal(r.kind, "sulkStart"); assert.equal(r.ban, 60); assert.ok(r.line.includes("그만 찔러"));
+  assert.equal(u.emoteText, r.line); assert.ok(Math.abs(Math.atan2(3, 0) + Math.PI - u.heading) < 1e-9, "등 돌림");
+  assert.equal(p.banLeft(u), 60); assert.ok(p.sulking(u));
+  const s = p.of(u), snap = () => JSON.stringify({ n: s.n, t: s.t, k: s.k, hinted: s.hinted, sulk: s.sulk, later: p.later.length, state: u.state, once: u.once, path: u.path, bond: u.bond, money: w.money });
+  const before = snap(); p.step(15); idle(u, w); const before2 = snap();
+  const t1 = p.poke(u, from); assert.equal(t1.kind, "banned"); assert.equal(t1.left, 45); assert.equal(t1.line, "😤 흥… (45초)"); assert.equal(u.emoteText, t1.line);
+  assert.equal(t1.quiet, false, "첫 톡은 소리");
+  const t2 = p.poke(u, from); assert.equal(t2.quiet, true, "1초 안 연타는 조용히"); p.step(0.5); assert.equal(p.poke(u, from).quiet, true); p.step(0.6); assert.equal(p.poke(u, from).quiet, false, "1초 지나면 다시 작은 소리");
+  for (let i = 0; i < 12; i++) { assert.equal(p.poke(u, from).kind, "banned"); p.step(0.1); }
+  assert.ok(Math.abs(Math.atan2(3, 0) + Math.PI - u.heading) < 1e-9, "금지 동안 등 돌린 그대로");
+  assert.equal(snap().replace(/"sulk":[^,]+,/, ""), before2.replace(/"sulk":[^,]+,/, ""), "연타 수·대사 차례·단서·몸짓·정·돈 그대로");
+  assert.equal(JSON.parse(snap()).sulk, JSON.parse(before).sulk, "톡이 금지를 늘리지 않음");
+  p.step(JSON.parse(before).sulk - p.now - 0.01); assert.ok(p.sulking(u), "60초 전엔 아직 금지"); assert.equal(p.banLeft(u), 1);
+  p.step(0.02); assert.equal(p.banLeft(u), 0); idle(u, w);
+  const back = p.poke(u, from); assert.equal(back.kind, "poke", "60초 뒤 다시 톡"); assert.equal(s.n, 1, "연타는 처음부터");
+});
+
+test("금지 중 톡은 성향 단서·연타 끝(뛰어놀기)으로 이어지지 않음 · 쓰다듬기는 금지를 끝내거나 늘리지 않음", () => {
+  const w = fresh(), u = w.units[0], p = new Poke(w, 5); idle(u, w);
+  u.form = BASE_FORM; u.disp = u.disp || "brave"; u.evo = null; u.needs.energy = 10;   // 지침 = 삐침
+  for (let i = 0; i < POKE_COMBO; i++) p.poke(u); assert.ok(p.sulking(u)); const end = p.of(u).sulk, k = p.of(u).k, notes = JSON.stringify(u.notes ?? null);
+  u.needs.energy = 90;
+  for (let i = 0; i < POKE_COMBO * 3; i++) { assert.equal(p.poke(u).kind, "banned"); p.step(0.2); idle(u, w); }
+  assert.equal(p.of(u).k, k); assert.equal(JSON.stringify(u.notes ?? null), notes, "단서 메모 안 늘어남"); assert.notEqual(u.state, "Zoomies");
+  const pr = w.pet(u); assert.ok(pr && "ok" in pr); assert.equal(p.of(u).sulk, end, "쓰다듬기는 금지와 무관"); assert.ok(p.sulking(u));
+});
+
+test("자는 갈매미: 연타 = 1분 찌르기 금지(안 깸, 졸린 말) · 금지 중 톡은 졸린 남은 시간 말풍선 · 뒤척임 없음", () => {
+  const w = fresh(), u = w.units[0], p = new Poke(w, 5); u.state = "Sleep"; u.insideBuildingId = null; u.heading = 0.5;
+  for (let i = 0; i < POKE_COMBO - 1; i++) assert.equal(p.poke(u).kind, "sleep");
+  p.step(1); const later = p.later.length;
+  const r = p.poke(u); assert.equal(r.kind, "sulkStart"); assert.equal(r.asleep, true); assert.equal(r.line, POKE_SLEEP_SULK); assert.ok(r.line.includes("그만 찔러"));
+  assert.equal(p.banLeft(u), 60); p.step(30);
+  const h = u.heading, t = p.poke(u, { x: u.x + 3, z: u.z }); assert.equal(t.kind, "banned"); assert.equal(t.line, "💤 …찌르지 마… (30초)");
+  assert.equal(u.heading, h, "자는 갈매미는 안 돌림"); assert.equal(p.later.length, later, "뒤척임 예약 없음"); assert.equal(u.state, "Sleep");
+  p.step(30.01); assert.equal(p.poke(u).kind, "sleep", "1분 뒤 다시 뒤척임");
 });
