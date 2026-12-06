@@ -528,7 +528,8 @@ const islandTalk = new TalkFocus(camera, controls.target);
 islandTalk.onDone = () => { controls.enabled = true; fitView(); };
 const talkView = new TalkView({ getWorld: () => world, gate: hud.gate, sfx,
   onClose: k => { const u = k.u; if (u) { u.talkHold = false; if (k.anim !== undefined) { u.anim = k.anim; } }
-    if (k.mode === "call" && world.msgs && u) { const meta = { room: gullRoom(u), name: u.name, icon: "📞", topic: "내가 건 전화" }, now = Date.now();
+    if (k.prevFollow !== undefined && unitControl.follow === u && k.prevFollow !== u) unitControl.setFollow(k.prevFollow && world.units.includes(k.prevFollow) ? k.prevFollow : null, true);
+    if (k.mode === "call" && world.msgs && u && world.units.includes(u)) { const meta = { room: gullRoom(u), name: u.name, icon: "📞", topic: "내가 건 전화" }, now = Date.now();
       if (k.c.asleep) logOutCall(world.msgs, meta, false, now, "쿨쿨… 자느라 전화를 못 받았어. 일어나면 이야기하자");
       else { logOutCall(world.msgs, meta, true, now, `통화했어요. ${k.log.find(t => t && !t.startsWith("여"))?.replace(/[.!?~]+$/, "") || "반가웠어"}`); markSeen(world.msgs, gullRoom(u)); }
       hud.badgeKey = null; hud.drawBadges?.(); } } });
@@ -565,8 +566,10 @@ function startTalk(u, mode = "face") {
   if (mode === "call" && asleep) return open(null, "💤 자는 중");
   if (inRoom()) { if (mode === "call") return open(null, "📞 밖에서 받았어요"); hud.leaveRoom(); }
   if (tools.mode !== "view") tools.setMode("view");
-  if (unitControl.follow !== u) unitControl.setFollow(u, true);
-  return open(islandCam);
+  const prevFollow = unitControl.follow;                                          // 끝나면 따라가기도 전처럼(전화·만나러 가기 뒤 카메라가 그 갈매미 쪽으로 다시 끌려가지 않게 — R11 검토)
+  if (prevFollow !== u) unitControl.setFollow(u, true);
+  const ok = open(islandCam); if (ok && talkView.cur) talkView.cur.prevFollow = prevFollow; else if (prevFollow !== u) unitControl.setFollow(prevFollow, true);
+  return ok;
 }
 /** 방을 연 뒤 매 프레임: 갈매미가 그 층에 보이면 이야기 시작(2초 안에 안 보이면 얼굴 판으로) */
 function stepTalkWait(dt) {
@@ -765,6 +768,7 @@ function frameBody() {
   if (ready) for (let k = 0; k < steps; k++) world.update(dt);                    // 불러오는 동안은 멈춤(탭이 숨으면 프레임 자체가 멈춤 + dt 상한 0.05초)
   stepGridLines(dt, gridShown({ mode: tools?.mode, on: hud?.gridOn, room: inRoom() }));   // 건설 모드 격자선(▦, 땅 셰이더 세기만)
   peekLog.attach(world); if (peekView.isOpen && peekView.world !== world) peekView.close();                                                          // 들여다보기 사건 버퍼(안 볼 때도 카페·병원 사건만 쌓음 · 저장 안 함)
+  if (talkView.isOpen && !world.units.includes(talkView.cur.u)) talkView.close(true);   // 💬 이야기하던 갈매미가 섬을 떠났거나 다른 섬을 불러옴: 이야기를 닫고 카메라를 되돌림(R11 검토)
   if (inRoom()) {                                                          // 방 화면: 섬은 그리지 않음
     daylight.world = world; storyFx.update(dt); daylight.update(dt, performance.now()); tickClock();  // 방 안에서도 바깥 시간이 흐름(방 조명·갈매미 잠자기가 따라감)
     const rv = peekView.isOpen ? peekView : roomView; rv.update(dt); stepTalkWait(dt); quality.frame(dt, performance.now());   // 🚪 카페·병원 들여다보기(peek.js)도 같은 길

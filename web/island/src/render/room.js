@@ -27,6 +27,7 @@ const roomFurniSource = itemId => { const it = ITEMS.find(i => i.id === itemId);
   return DONATE_GIFTS.some(g => g.item === it.id) ? "낚시로 건졌거나 수족관 기념으로 받은 가구" : "낚시로 건진 가구"; };
 
 const ROOM_WALL_H = 2.4, ROOM_TAP_PX = 8, ROOM_GULL_PICK = 60;   // 갈매미 누르기: 몸 가운데에서 화면 60px 안
+const ROOM_GULL_NEAR = 30;   // 누른 곳에 가구가 있으면 갈매미 몸 가운데 30px 안일 때만 이야기(침대·의자 옆을 눌러 가구를 고를 수 있게 — R11 검토)
 /** 이불: 침대(1×2칸, 베개 = −z) 위 누운 갈매미를 어깨 아래부터 덮는 천(머리는 베개 위로 나옴). 몸 위는 볼록(몸 크기에 맞춤), 양옆은 침대 밖으로 늘어짐, 발치는 납작. 원점 = 침대 가운데, 높이는 BLANKET_BASE 기준 */
 export const BLANKET_BASE = 0.48;
 /** fit(갈매미마다 잰 누운 몸 크기, 침대 기준 좌표): z0 = 어깨(이불 시작), zFeet = 발끝, peak = 몸 높이(BLANKET_BASE 위), halfW = 몸 반폭 */
@@ -262,7 +263,7 @@ export class RoomView {
     this.rayAt(e);
     const door = this.ray.intersectObjects(this.doorHits || [], false).find(h => h.object.visible);
     if (door && this.sel == null) return this.go(door.object.userData.go);
-    const gid = this.sel == null ? this.gullAt(e) : null; if (gid != null && this.onTalk) { this.onTalk(gid); return; }   // 💬 갈매미를 누르면 그 갈매미와 이야기(개편 R11). 문·계단이 먼저, 가구를 고른 동안은 가구 조작
+    const gid = this.sel == null ? this.gullAt(e, this.ray.intersectObjects(this.items, true).length ? ROOM_GULL_NEAR : ROOM_GULL_PICK) : null; if (gid != null && this.onTalk) { this.onTalk(gid); return; }   // 💬 갈매미를 누르면 그 갈매미와 이야기(개편 R11). 문·계단이 먼저, 가구를 고른 동안은 가구 조작
 
     const hit = this.ray.intersectObjects(this.items, true)[0];
     let o = hit?.object; while (o && o.userData.index === undefined) o = o.parent;
@@ -271,7 +272,7 @@ export class RoomView {
   }
   // ---- 💬 이야기(개편 R11): 누르면 이야기, 그동안 카메라가 그 갈매미 앞으로(talkFocus.js), 끝나면 보던 시점으로
   /** 누른 곳에서 가장 가까운 이 층 갈매미 id(화면 거리, 몸 가운데·누우면 머리). 없으면 null */
-  gullAt(e) {
+  gullAt(e, pick = ROOM_GULL_PICK) {
     const p = this.tmpV, units = this.world.units; let best = null, bd = Infinity;
     for (const v of this.gulls.values()) {
       if (!v.root?.parent) continue; const u = units.find(o => o.unitId === v.id); if (!u || u.insideBuildingId !== this.b.id) continue;
@@ -279,7 +280,7 @@ export class RoomView {
       p.project(this.camera); if (p.z > 1) continue;
       const d = Math.hypot((p.x * 0.5 + 0.5) * innerWidth - e.clientX, (-p.y * 0.5 + 0.5) * innerHeight - e.clientY); if (d < bd) { bd = d; best = v.id; }
     }
-    return bd <= ROOM_GULL_PICK ? best : null;
+    return bd <= pick ? best : null;
   }
   /** 이야기 시작: 갈매미는 제자리(앉았거나 누웠으면 그대로, 서 있으면 카메라 쪽으로 돎) */
   talkStart(id) {
