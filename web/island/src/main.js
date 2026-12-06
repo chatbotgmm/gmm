@@ -623,6 +623,7 @@ function peekDoor(e) {
   const hit = doorHit(list, camera, renderer.domElement.getBoundingClientRect(), e.clientX, e.clientY, toWorldX, toWorldZ, others); if (!hit) return false;
   return openPeek(hit.b);
 }
+hud.onPeek = b => { if (b && canPeek(world, b) && tools.mode === "view" && !inRoom()) openPeek(b); };   // 건물 카드의 🚪 안 들여다보기 단추
 function openPeek(b) {
   hud.houseCard(null); powerRange.tap(null); noPower.tap(null); unitControl.setFollow(null, true);
   peekHint.hidden = true; markPeekSeen(); return peekView.open(world, b);

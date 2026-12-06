@@ -67,7 +67,7 @@ test("소원 띠 없앰: 소원이 고른 목표면 인용 대신 할 일 말(�
   const g = pickGoal(w); assert.equal(g.kind, "wish");
   const line = T.nowLineText(w, g); assert.equal(line, "🛒 시장 짓기 ›"); assert.ok(!line.includes(u.name), "위 줄엔 소원 인용 띠가 없음"); assert.doesNotMatch(line, /장 볼 데가/);
   const t = T.nowTaskOf(w, g);
-  assert.match(t.sub, new RegExp(`^${u.name}[이가] 부탁했어요\\. 「장 볼 데가 없네`));
+  assert.equal(t.sub, `🐦 ${u.name}의 부탁`, "부탁 글은 제목과 겹쳐 이름만");
   assert.equal(t.talk.thread, `u:${u.unitId}`); assert.match(t.talk.label, new RegExp(`^💬 ${u.name}[와과] 대화$`));
   assert.ok(t.go.build === "market" || t.go.at, "지을 수 있으면 건설, 아니면 보러 가기");
   for (const id of Object.keys(T.WISH_TODO)) tidy(T.WISH_TODO[id]);

@@ -507,8 +507,8 @@ const PEEK_VISIT_KIND = { bakery: "bakery", library: "library", bathhouse: "bath
 const exNote = (w, b, inside, v) => (v.exhibits || []).length ? "" : "아직 기증한 물고기가 없어요. 희귀한 물고기를 처음 낚으면 여기 전시돼요";
 /** 머리 판: 종류마다 아이콘 · 일꾼 이름 · 일꾼 찾기 · 빈 방 글 · 일꾼이 밖에 있을 때 · 일꾼이 없을 때(글에 가운뎃점·괄호 없음) */
 const PEEK_STAFF = {
-  cafe: { icon: "☕", job: "바리스타", of: (w, b) => w.baristaOf?.(b), in: (w, b) => w.baristaIn?.(b), empty: "지금은 아무도 없어요. 추운 날과 밤에 자주 들러요", away: "손님이 오면 와요", none: "바리스타가 없어요. 건물 카드에서 정할 수 있어요" },
-  clinic: { icon: "🏥", job: "당번 의사", of: (w, b) => w.doctorOf?.(b), in: (w, b) => w.doctorIn?.(b), empty: "지금은 누운 환자가 없어요. 감기에 걸린 갈매미가 쉬러 와요", away: "환자가 오면 와요", none: "당번 의사가 없어요. 건물 카드에서 정할 수 있어요" },
+  cafe: { icon: "☕", job: "바리스타", of: (w, b) => w.baristaOf?.(b), in: (w, b) => w.baristaIn?.(b), empty: "지금은 아무도 없어요. 추운 날과 밤에 자주 들러요", away: "일하는 시간에 와요", none: "바리스타가 없어요. 건물 카드에서 정할 수 있어요" },
+  clinic: { icon: "🏥", job: "당번 의사", of: (w, b) => w.doctorOf?.(b), in: (w, b) => w.doctorIn?.(b), empty: "지금은 누운 환자가 없어요. 감기에 걸린 갈매미가 쉬러 와요", away: "일하는 시간에 와요", none: "당번 의사가 없어요. 건물 카드에서 정할 수 있어요" },
   market: { icon: "🛒", job: "상인", of: w => w.merchantU?.(), in: (w, b) => w.merchantIn?.(b), empty: "지금은 아무도 없어요. 재료를 팔거나 집을 사러 오면 판매대에 줄을 서요", away: "지금 밖에 있어요. 손님이 스스로 팔고 가요", none: "상인 갈매미가 없어요. 손님이 재료를 팔 수 없어요" },
   // 3단계 들르는 곳·수족관: 일꾼 없음(job 없음) → note 한 줄만
   bakery: { icon: "🥐", empty: "지금은 아무도 없어요. 갈매미가 들르면 빵을 한 조각 사 먹어요", note: () => `빵 한 조각 🪙${BREAD_PRICE}, 돈이 있고 배가 덜 찬 갈매미만 사요` },
@@ -517,5 +517,5 @@ const PEEK_STAFF = {
   stage: { icon: "🎵", empty: "지금은 아무도 없어요. 둘 이상 모이면 무대에서 노래해요", note: (w, b, inside) => inside.length === 1 ? "한 마리 더 오면 같이 노래해요" : "" },
   museum: { icon: "🖼️", empty: "지금은 아무도 없어요. 갈매미가 기증한 물고기를 구경하러 와요", note: exNote },
   aquarium: { icon: "🐠", empty: "지금은 아무도 없어요. 갈매미가 물고기를 보러 와요", note: exNote },
-  bank: { icon: "🏦", job: "은행원", of: (w, b) => w.bankerOf?.(b), in: (w, b) => w.bankerIn?.(b), empty: "지금은 아무도 없어요. 가공품과 자재, 예금, 대출 손님이 오면 창구에 줄을 서요", away: "손님이 오면 와요", none: "은행원이 없어요. 손님이 스스로 창구를 써요. 은행 앱에서 정할 수 있어요" },
+  bank: { icon: "🏦", job: "은행원", of: (w, b) => w.bankerOf?.(b), in: (w, b) => w.bankerIn?.(b), empty: "지금은 아무도 없어요. 가공품과 자재, 예금, 대출 손님이 오면 창구에 줄을 서요", away: "일하는 시간에 와요", none: "은행원이 없어요. 손님이 스스로 창구를 써요. 은행 앱에서 정할 수 있어요" },
 };

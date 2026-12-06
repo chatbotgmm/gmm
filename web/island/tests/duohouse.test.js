@@ -40,8 +40,8 @@ test("집마다 자리: 2층집 2, 작은 집·큰 집·자이언트의 집 1, �
   assert.equal(HM.livesIn(b, { unitId: 2 }), true); assert.equal(HM.livesIn(b, { unitId: 3 }), false);
   assert.equal(HM.shareOf(50), 25); assert.equal(HM.shareOf(69), 34); assert.equal(HM.shareOf(1), 1);
   const units = [{ unitId: 1, name: "기본" }, { unitId: 2, name: "미니" }];
-  assert.equal(HM.residentsText(b, units), "주민 2/2 · 주인 기본 · 같이 사는 미니");
-  assert.equal(HM.residentsText({ defId: "cottage" }, units), "주민 0/2 · 주인 없음");
+  assert.equal(HM.residentsText(b, units), "주민 2/2, 주인 기본, 같이 사는 미니");
+  assert.equal(HM.residentsText({ defId: "cottage" }, units), "주민 0/2, 주인 없음");
   assert.equal(HM.residentsText({ defId: "house", owner: 1 }, units), "주인 기본", "한 명 집은 예전 글 그대로");
 });
 
@@ -74,8 +74,8 @@ test("같이 살기: 첫 갈매미가 사고(주인), 둘째가 집값 절반을
   assert.ok(w.canEnter(mini, c) && w.canEnter(boss, c)); assert.equal(w.canEnter(carp, c), false);
   carp.coins = 500; assert.deepEqual(w.housesToShare(carp), [], "자리가 다 참"); assert.equal(w.moveIn(carp, c), false);
   assert.equal(w.moveIn(mini, c), false, "이미 집이 있음"); assert.equal(w.buyHouse(mini, ready(w, "house")), false, "같이 사는 갈매미는 집을 또 사지 않음");
-  assert.equal(HM.residentsText(c, w.units), "주민 2/2 · 주인 기본 · 같이 사는 미니");
-  assert.match(gullChips(mini, w).home, /🏠 2층집 · 같이 사는 기본/); assert.match(gullChips(boss, w).home, /같이 사는 미니/);
+  assert.equal(HM.residentsText(c, w.units), "주민 2/2, 주인 기본, 같이 사는 미니");
+  assert.match(gullChips(mini, w).home, /🏠 2층집, 같이 사는 기본/); assert.match(gullChips(boss, w).home, /같이 사는 미니/);
   // 한 명 집(작은 집)은 같이 살 수 없음
   const h = ready(w, "house"); carp.coins = 500; assert.ok(w.buyHouse(carp, h)); const gold = w.units.find(u => u.name === "황금"); gold.coins = 500;
   assert.ok(!w.housesToShare(gold).includes(h)); assert.equal(w.moveIn(gold, h), false);

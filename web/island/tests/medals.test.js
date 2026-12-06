@@ -76,7 +76,7 @@ test("알림·소식지: 금메달이 처음 되면 소식지에, 은·같은 �
   n = newsFor("fishRecord", { u, fish: ff, size: 31, first: true }); assert.match(n.text, /첫 기록이에요$/); assert.equal(n.weight, 0, "예전 알림 모양 그대로");
   n = newsFor("medalGift", { item: ITEMS.find(i => i.id === "medalRug"), gift: M.MEDAL_GIFTS[0] }); assert.match(n.text, /물고기 금메달 4종 기념으로 금빛 비늘 깔개를 받았어요!$/); assert.ok(n.weight > 0);
   const w = World.create(7, seededRandom(3), { empty: true }); w.fishRecord = { flatfish: 78.4, octopus: 31 };
-  const c = dexCounts(w); assert.equal(c.gold, 1); assert.equal(c.bronze, 1); assert.match(dexHeadHtml(c), /🥇 금메달 1\/16/);
+  const c = dexCounts(w); assert.equal(c.gold, 1); assert.equal(c.bronze, 1); assert.match(dexHeadHtml(c), /🥇 1\/16/);
 });
 
 test("다녀온 사이에 받은 금메달 기념 가구도 소식지에 실림(가방에만 조용히 들어가지 않게)", () => {

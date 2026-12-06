@@ -19,7 +19,7 @@ import { SKY_EVENTS } from "../world/skywatch.js";
 
 import { josa } from "../util.js";
 import { daysToWinter, winterDaysOf } from "../world/granary.js";
-import { sumHead, moreBox, valueRows, factRow, fmtNum } from "./hudParts.js";
+import { sumHead, moreBox, valueRows, factRow, rowList, fmtNum } from "./hudParts.js";
 import { wishBuildId, bldFinderRows, bldFinderHtml } from "./qolViews.js";
 import { VIEW, leftWord } from "./viewPrefs.js";
 /** 축제 남은 때 → 낱말(🔧 자세히 보기는 초) */
@@ -53,17 +53,20 @@ export function townAppHtml(w, { today = new Date(), more = avMore } = {}) {
   ]);
 
   const stamps = festivalStamps(w.festivals);
-  const fLine = fOn ? `<b>${fOn.def.icon} ${fOn.def.name}</b>가 열리고 있어요! ${VIEW.adv ? `남은 시간 <b>${Math.max(0, Math.ceil(w.festival.t))}초</b>` : `<b>${festLeft(w.festival.t)}</b>`} · 함께한 갈매미 ${w.festival.who.length}마리`
+  const fLine = fOn ? `<b>${fOn.def.icon} ${fOn.def.name}</b>가 열리고 있어요! ${VIEW.adv ? `남은 시간 <b>${Math.max(0, Math.ceil(w.festival.t))}초</b>` : `<b>${festLeft(w.festival.t)}</b>`}, 함께한 갈매미 ${w.festival.who.length}마리`
     : !fNow ? `<span class="dim">축제 달력을 읽는 중이에요.</span>`
     : w.festivals[fNow.key] ? `올해 <b>${fNow.def.icon} ${fNow.def.name}</b>는 잘 치렀어요. 다음 계절에 또 만나요!`
     : w.rank < FESTIVAL_RANK ? `<span class="dim">🔒 첫 별을 받으면 계절마다 축제를 열 수 있어요.</span>`
-    : `<b>${fNow.def.icon} ${fNow.def.name}</b> 준비 중 · 광장 장식 <b>${Math.min(plaza.n, FESTIVAL_NEED)} / ${FESTIVAL_NEED}</b><br><span class="dim">🏠 건설에서 ${Object.values(BUILDINGS).filter(d => d.festive).map(d => d.name).join(", ")} 같은 축제 장식을 ${FESTIVAL_RADIUS}칸 안에 ${FESTIVAL_NEED}개 모으면 "축제 하자!" 소원이 이루어져요${plaza.ok ? " · 광장은 다 모였어요! 새 장식을 하나만 더 놓으면 열려요" : ""}${fGift ? ` · 끝나면 🎁 ${fGift.name}` : ""}</span>`;
+    : `<b>${fNow.def.icon} ${fNow.def.name}</b> 준비 중</p>` + factRow([{ icon: "🎪", text: `장식 ${Math.min(plaza.n, FESTIVAL_NEED)} / ${FESTIVAL_NEED}`, tone: plaza.ok ? "ok" : null }, { icon: "📍", text: `광장 ${FESTIVAL_RADIUS}칸 안` }, fGift ? { icon: "🎁", text: `끝나면 ${fGift.name}` } : null]) +
+      `<p class="dim">${plaza.ok ? "✅ 다 모였어요 → 새 장식 하나만 더" : `🏠 건설: ${Object.values(BUILDINGS).filter(d => d.festive).map(d => d.name).join(", ")}`}`;
   const festH = `<p id="festNow">${fLine}</p><div class="stamps" id="festStamps">${stamps.map(x => `<span class="stamp" data-fest="${x.key}">${x.def.icon}<small>${x.year} ${SEASONS[x.season].name}</small></span>`).join("") || `<span class="dim">아직 찍은 축제 도장이 없어요.</span>`}</div>`;
   const fNote = fOn ? "열리는 중" : !fNow || w.rank < FESTIVAL_RANK ? "🔒" : w.festivals[fNow.key] ? "올해 끝" : `${Math.min(plaza.n, FESTIVAL_NEED)}/${FESTIVAL_NEED}`;
 
   const winterH = `<p>${toWinter > 0 ? `12월 1일 겨울까지 <b>${toWinter}일</b>` : `<b>지금 겨울이에요</b>`}</p>` +
     `<ul class="av-list"><li>${SEASONS.winter.icon} 밭이 절반 속도로 자라요</li><li>🎣 물고기가 덜 물어요</li><li>🍗 배가 ${SEASONS.winter.hunger}배 빨리 고파요</li><li>🪙 음식 값이 올라요</li></ul>` +
-    (w.granaryB?.() ? `<p>🏚️ 저장고 음식 <b>${w.granary}</b> / ${Math.max(E.GRANARY_MAX, w.granaryCap?.() || 0)}, 버틸 수 있는 날 마을 시간 <b>${winterDaysOf(w) ?? 0}일</b></p><p class="dim">농부와 어부가 남는 음식을 🪙${E.GRANARY_BUY}에 팔아 쌓아요. 배고픈 갈매미는 사 먹고, 돈이 없으면 나눠 받아요. 음식 값이 너무 오르면 저장고가 모은 음식을 풀어요.</p>`
+    (w.granaryB?.() ? `${valueRows([["🏚️ 저장고 음식", w.granary, `${w.granary} / ${Math.max(E.GRANARY_MAX, w.granaryCap?.() || 0)}`], ["❄️ 겨울에 버티는 날", 1, `${winterDaysOf(w) ?? 0}일`]])}` +
+      rowList([{ icon: "🌾", label: "농부와 어부가 맡기면", value: `🪙${E.GRANARY_BUY}` }, { icon: "🛒", label: "배고프면", value: "사 먹어요" },
+        { icon: "🤲", label: "돈이 없으면", value: "나눠 받아요" }, { icon: "📤", label: "음식 값이 오르면", value: "모은 음식을 풀어요" }])
       : `<p class="dim">저장고가 없어요. 🪚 목수가 있으면 🏠 건설에서 <b>저장고</b>를 지을 수 있어요.</p>`);
 
   const finder = bldFinderRows(w);                                                 // 🔎 건물 찾기(편의성 점검 7번): 줄을 누르면 그 건물로 + 카드
@@ -92,14 +95,14 @@ export function marketAppHtml(w, { more = avMore, price = k => priceCellHtml(w, 
   const mk = w.marketB(); if (!mk) return `<p>아직 시장이 없어요. <b>🪚 목수</b>가 있으면 🏠 건설에서 <b>시장</b>을 지을 수 있어요.</p>`;
   const sale = w.housesForSale(), m = w.merchantU(), food = w.units.filter(u => E.isProducer(u)), owners = w.units.filter(u => u.home);
   const head = sumHead({ icon: "🛒", big: `🪙${fmtNum(w.prices.food)}`, label: "음식 한 개 값",
-    lineHtml: `🏠 팔리는 집 <b>${sale.length}</b>채 · ${m ? `상인 돈 🪙<b>${fmtNum(m.coins || 0)}</b>` : "상인 없음"}` });
-  const priceH = (m ? `<table class="tbl">${E.RAW.map(k => `<tr><td>${E.ITEM_ICON[k]} ${E.ITEM_NAME[k]}</td><td>${price(k)} · 창고 ${(m.raw[k] || 0) + (m.goods[k] || 0)}</td></tr>`).join("")}<tr><td>상인 ${avEsc(m.name)}의 돈</td><td>🪙${fmtNum(m.coins || 0)}</td></tr></table>`
-    : `<p class="dim">아직 상인 갈매미가 없어요. 📞 전화에서 🥚 새 갈매미를 불러요.</p>`) + `<p class="dim">상인 창고에 많이 쌓이면 싸지고, 모자라면 비싸져요.</p>`;
-  const saleH = sale.length ? `<table class="tbl">${sale.map(b => `<tr><td>🏠 ${BUILDINGS[b.defId].name}${BUILDINGS[b.defId].forUnit ? ` · ${BUILDINGS[b.defId].forUnit} 전용` : ""}</td><td>🪙${fmtNum(w.housePrice(b))}</td></tr>`).join("")}</table>`
+    lineHtml: `${sale.length ? `🏠 팔리는 집 <b>${sale.length}</b>채, ` : ""}${m ? `💼 상인 돈 🪙<b>${fmtNum(m.coins || 0)}</b>` : "💼 상인 없음"}` });
+  const priceH = (m ? `<table class="tbl">${E.RAW.map(k => `<tr><td>${E.ITEM_ICON[k]} ${E.ITEM_NAME[k]}</td><td>${price(k)}, 창고 ${(m.raw[k] || 0) + (m.goods[k] || 0)}</td></tr>`).join("")}<tr><td>상인 ${avEsc(m.name)}의 돈</td><td>🪙${fmtNum(m.coins || 0)}</td></tr></table>`
+    : `<p class="dim">💼 상인이 없어요 → 📞 전화에서 🥚 부르기</p>`) + factRow([{ icon: "📦", text: "많음 → 🪙↓" }, { icon: "📦", text: "적음 → 🪙↑" }]);
+  const saleH = sale.length ? `<table class="tbl">${sale.map(b => `<tr><td>🏠 ${BUILDINGS[b.defId].name}${BUILDINGS[b.defId].forUnit ? `, ${BUILDINGS[b.defId].forUnit} 전용` : ""}</td><td>🪙${fmtNum(w.housePrice(b))}</td></tr>`).join("")}</table>`
     : `<p class="dim">다 팔렸어요. 건축가가 집을 더 지으면 여기에 나와요.</p>`;
-  const foodH = `<p>음식 값 ${price("food")}</p><table class="tbl">${food.map(u => `<tr><td>${JOBS[u.job].icon} ${avEsc(u.name)}</td><td>🍗${u.inv?.food || 0} 🐟${u.inv?.fish || 0}</td></tr>`).join("") || `<tr><td class="dim">농부·어부가 없어요</td><td></td></tr>`}</table>` +
-    `<p class="dim">농부·어부가 내놓을 음식이 모자라거나 배고픈 갈매미가 많으면 비싸지고, 겨울엔 더 비싸요.</p>`;
-  const ownH = `<table class="tbl">${owners.map(u => `<tr><td>${avEsc(u.name)}</td><td>${BUILDINGS[w.buildings.get(u.home)?.defId]?.name ?? ""}${w.buildings.get(u.home)?.owner === u.unitId || !w.buildings.get(u.home) ? "" : " · 같이 살아요"}</td></tr>`).join("") || `<tr><td class="dim">아직 없어요</td><td></td></tr>`}</table>`;
+  const foodH = `<p>음식 값 ${price("food")}</p><table class="tbl">${food.map(u => `<tr><td>${JOBS[u.job].icon} ${avEsc(u.name)}</td><td>🍗${u.inv?.food || 0} 🐟${u.inv?.fish || 0}</td></tr>`).join("") || `<tr><td class="dim">농부와 어부가 없어요</td><td></td></tr>`}</table>` +
+    factRow([{ icon: "🍗", text: "적음 → 🪙↑" }, { icon: "😣", text: "배고픔 → 🪙↑" }, { icon: "❄️", text: "겨울 → 🪙↑" }]);
+  const ownH = `<table class="tbl">${owners.map(u => `<tr><td>${avEsc(u.name)}</td><td>${BUILDINGS[w.buildings.get(u.home)?.defId]?.name ?? ""}${w.buildings.get(u.home)?.owner === u.unitId || !w.buildings.get(u.home) ? "" : ", 같이 살아요"}</td></tr>`).join("") || `<tr><td class="dim">아직 없어요</td><td></td></tr>`}</table>`;
   return head +
     more("market.price", "📈 상인이 사는 값", priceH, { note: E.RAW.map(k => `${E.ITEM_ICON[k]}${w.prices[k]}`).join(" ") }) +
     more("market.sale", "🏠 팔리는 집", saleH, { note: `${sale.length}채` }) +
@@ -112,9 +115,9 @@ export function marketAppHtml(w, { more = avMore, price = k => priceCellHtml(w, 
 export function dailyHead(w) {
   const d = w.daily, reqs = d?.reqs || [], done = reqs.filter(r => r.have >= r.need).length;
   const stamp = `<span id="stampCount" title="모은 도장">🏵️ 도장 ${w.stamps}개</span>`;
-  if (!reqs.length) return sumHead({ icon: "📋", big: "—", label: "오늘의 부탁", lineHtml: `${stamp} · 💭 소원 ${w.wishes.length}개` });
+  if (!reqs.length) return sumHead({ icon: "📋", big: "—", label: "오늘의 부탁", lineHtml: `${stamp}  💭 소원 ${w.wishes.length}개` });
   return sumHead({ icon: d.stamped ? "✅" : "📋", big: `${done} / ${reqs.length}`, label: "오늘의 부탁", tone: d.stamped ? "ok" : null, toneText: d.stamped ? "다 들어줬어요" : "",
-    lineHtml: `${stamp} · 💭 소원 ${w.wishes.length}개`, bar: done / reqs.length });
+    lineHtml: `${stamp}  💭 소원 ${w.wishes.length}개`, bar: done / reqs.length });
 }
 /** 갈매미의 소원 목록(짧게) + 들어주는 법(힌트·축하금)은 접기 */
 export function wishListHtml(w, { more = avMore } = {}) {
@@ -124,7 +127,7 @@ export function wishListHtml(w, { more = avMore } = {}) {
     return `<li${u ? ` class="wgo" data-wu="${u.unitId}" role="button" tabindex="0" aria-label="${avEsc(u.name)} 따라가기"` : ""}><span class="ico">${d.icon}</span><span><b>${avEsc(u?.name ?? "")}</b>: ${avEsc(wishText(d, w, u, x))}</span>` +
       `${bid ? `<button class="wbuild" data-wbuild="${bid}">🔨 지으러 가기</button>` : ""}</li>`; }).join("");
   const hint = (list.length ? `<table class="tbl">${list.map(({ d, u }) => `<tr><td>${d.icon} ${avEsc(u?.name ?? "")}</td><td>${avEsc(d.hint)}</td></tr>`).join("")}</table>` : "") +
-    `<p class="dim">갈매미가 가끔 마을에 바라는 것을 메시지로 보내요. 들어주면 기뻐하고 ${w.economy ? `공식은행이 축하금 🪙${WISH_REWARD}을 줘요` : "배가 조금 불러요"}. 이룬 소원 ${w.wishDone}개</p>`;
+    factRow([w.economy ? { icon: "🎁", text: `들어주면 🪙${WISH_REWARD}` } : { icon: "🍗", text: "들어주면 배 조금 ↑" }, { icon: "✅", text: `이룬 소원 ${w.wishDone}` }]);
   // 개편 R3: 소원은 💬 메시지로 오고 맨 위 「지금 할 일 하나」가 그중 할 것을 골라 줌 → 여기는 접어 둔 모두 보기 한 줄(소원 띠 없앰)
   return more("wish.list", "💭 갈매미 소원 모두 보기", (rows ? `<ul class="av-wish">${rows}</ul>` : `<p class="dim">지금은 바라는 게 없어요.</p>`) + hint, { note: list.length ? `${list.length}개` : "" });
 }
@@ -138,7 +141,7 @@ export function dexCounts(w) {
 }
 export function dexHeadHtml(c) {
   return sumHead({ icon: "📖", big: `${c.fish} / ${c.fishAll}`, label: "물고기", bar: c.fishAll ? c.fish / c.fishAll : 0,
-    line: `🥇 금메달 ${c.gold ?? 0}/${c.fishAll} · 🐠 기증 ${c.donated}/${c.donateAll} · 🌈 하늘 ${c.sky}/${c.skyAll} · 🎁 가방 ${c.bag}/${c.bagAll}` });
+    line: `🥇 ${c.gold ?? 0}/${c.fishAll}  🐠 ${c.donated}/${c.donateAll}  🌈 ${c.sky}/${c.skyAll}  🎁 ${c.bag}/${c.bagAll}` });
 }
 
 // ---- 알림(토스트)

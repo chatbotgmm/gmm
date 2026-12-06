@@ -20,7 +20,7 @@ export function sumHead({ icon = "", big = "", label = "", line = "", lineHtml =
   const t = tone && TONE_ICON[tone] ? tone : null;
   const lead = t && toneText ? `<b class="sum-tone">${TONE_ICON[t]} ${partEsc(toneText)}</b>` : "";
   const body = lineHtml || partEsc(line);
-  const ln = lead || body ? `<div class="sum-line">${lead}${lead && body ? " · " : ""}${body}</div>` : "";
+  const ln = lead || body ? `<div class="sum-line">${lead}${lead && body ? " " : ""}${body}</div>` : "";
   const pct = Number.isFinite(bar) ? Math.round(Math.max(0, Math.min(1, bar)) * 100) : null;
   const br = pct === null ? "" : `<div class="rbar sum-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>`;
   return `<div class="sum"${t ? ` data-tone="${t}"` : ""}>${icon ? `<span class="sum-ico" aria-hidden="true">${partEsc(icon)}</span>` : ""}<div class="sum-main">` +
@@ -78,6 +78,43 @@ export function factRow(items) {
   if (!list.length) return "";
   return `<div class="facts">${list.map(f => { const t = f.tone && TONE_ICON[f.tone] ? f.tone : null, mark = t && t !== "ok" ? `${TONE_ICON[t]} ` : "";
     return `<span class="fact"${t ? ` data-tone="${t}"` : ""}>${mark}${f.icon ? `${partEsc(f.icon)} ` : ""}${partEsc(f.text)}</span>`; }).join("")}</div>`;
+}
+
+// ---- 가독성 개편 B + C(그림 섞기): 「이름 …… 숫자」 줄 · 값 띠 · 흐름 줄 · 빠르기 막대 · 물결 그림. 글은 짧게, 숫자와 그림은 크게
+/** 「아이콘 이름 …… 값」 줄들. rows = [{ icon, label, value | valueHtml, tone, zero }](null은 건너뜀).
+ *  zero: true인 줄(0인 숫자)은 숨김 — 0인 칸은 보여 주지 않음(표현 규칙 8). tone low|empty|warn이면 값 앞에 ⚠️/🚨, ok는 초록 */
+export function rowList(rows, { cls = "" } = {}) {
+  const list = rows.filter(r => r && !r.zero);
+  if (!list.length) return "";
+  return `<div class="rows${cls ? " " + cls : ""}">${list.map(r => { const t = r.tone && TONE_ICON[r.tone] ? r.tone : null, mark = t && t !== "ok" ? `${TONE_ICON[t]} ` : "";
+    return `<div class="row"${t ? ` data-tone="${t}"` : ""}><span class="row-l">${r.icon ? `<i aria-hidden="true">${partEsc(r.icon)}</i> ` : ""}${partEsc(r.label)}</span>` +
+      `<b class="row-v">${mark}${r.valueHtml ?? partEsc(r.value)}</b></div>`; }).join("")}</div>`;
+}
+/** 값 띠(저장고 물가 안정): cells = [{ v, text }] 왼쪽부터 싼 값. buy: 이 값 이하는 📥 모으는 칸, sell: 이 값보다 비싸면 📤 푸는 칸(둘 다면 both).
+ *  now: ▼ 지금 표시를 붙일 칸의 v · legend: 띠 밑 짧은 줄들(HTML) */
+export function priceBand({ cells = [], buy = -Infinity, sell = Infinity, now = null, nowText = "지금", legend = [], label = "음식 값 띠" } = {}) {
+  const zone = v => v <= buy && v > sell ? "both" : v <= buy ? "buy" : v > sell ? "sell" : "mid";
+  const head = cells.map(c => `<span class="pb-m">${c.v === now ? `▼ ${partEsc(nowText)}` : ""}</span>`).join("");
+  const body = cells.map(c => `<span class="pb-c" data-z="${zone(c.v)}"${c.v === now ? ` data-now="1"` : ""}>${partEsc(c.text)}</span>`).join("");
+  return `<div class="pband" role="img" aria-label="${partEsc(label)}"><div class="pb-r pb-top" aria-hidden="true">${head}</div><div class="pb-r">${body}</div></div>` +
+    (legend.length ? `<div class="pb-leg">${legend.map(l => `<span>${l}</span>`).join("")}</div>` : "");
+}
+/** 흐름 줄: steps = [{ icon, label, big }] 사이에 →. 예: 💼 상인 → 🏚️ 0/60 → 👷 건축가 */
+export function flowLine(steps, { label = "" } = {}) {
+  const list = steps.filter(Boolean);
+  return `<div class="flow"${label ? ` role="img" aria-label="${partEsc(label)}"` : ""}>${list.map(s => `<span class="fl-s"><i aria-hidden="true">${partEsc(s.icon || "")}</i>` +
+    `${s.big != null ? `<b>${partEsc(s.big)}</b>` : ""}${s.label ? `<small>${partEsc(s.label)}</small>` : ""}</span>`).join(`<span class="fl-a" aria-hidden="true">→</span>`)}</div>`;
+}
+/** 빠르기 막대: rows = [{ icon, label, x, on }] — 막대 길이는 x / 가장 큰 x, 오른쪽에 ×x. on: 지금 고른 칸(굵게) */
+export function speedBars(rows, { title = "" } = {}) {
+  const max = Math.max(...rows.map(r => r.x), 0.0001);
+  return `<div class="sbars">${title ? `<b class="sb-t">${partEsc(title)}</b>` : ""}${rows.map(r => `<div class="sb-r"${r.on ? ` data-on="1"` : ""}><span class="sb-l"><i aria-hidden="true">${partEsc(r.icon)}</i> ${partEsc(r.label)}</span>` +
+    `<span class="sb-b" aria-hidden="true"><i style="width:${Math.round(r.x / max * 100)}%"></i></span><b class="sb-x">×${r.x}</b></div>`).join("")}</div>`;
+}
+/** 물결 그림(세기 고르는 단추): 0 큰 물결(그대로 출렁임) · 1 잔물결 · 2 곧은 줄 */
+export function waveSvg(level) {
+  const d = level === 0 ? "M2 12 C8 0, 14 0, 20 12 S32 24, 38 12 S50 0, 56 12" : level === 1 ? "M2 12 C8 7, 14 7, 20 12 S32 17, 38 12 S50 7, 56 12" : "M2 12 L56 12";
+  return `<svg class="wave" viewBox="0 0 58 24" width="44" height="18" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>`;
 }
 
 /** 배고파요 칩 글: 손쓸 일 하나만(시장을 지으면 갈매미가 거기서 먹음) */
