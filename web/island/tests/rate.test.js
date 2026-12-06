@@ -6,11 +6,12 @@ import * as MON from "../src/world/monetary.js";
 import { World } from "../src/world/World.js";
 import { seededRandom } from "../src/util.js";
 
+// 🫧 긴급 발행 꿈방울 비용(#47)은 tests/dreamshop.test.js에서 따로 봄: 여기 받침은 꿈방울을 넉넉히(dreamPurse 999)
 function town() {
   const w = World.create(7, seededRandom(3), { wild: true, firstGull: true });
   for (const n of ["목수", "미니"]) w.addUnitByName(n);
   w.units.forEach((u, i) => { u.coins = 400 + i * 100; });
-  w.bank.vault = 300; return w;
+  w.bank.vault = 300; w.dreamPurse = 999; return w;
 }
 
 test("눈금: 0~6%, 0.5%p, 숫자가 아니면 기본 2%", () => {

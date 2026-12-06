@@ -11,11 +11,12 @@ import { plainLedger, bkSum, bankApp2Html, bankTabsOf, bankTabFix, bankFrontOf, 
 import { mintPlan, mintCoins, mintFirstToday, mintCountAt, MINT_GAP_MS, MINT_COUNT_MS, MINT_COUNT_SHORT_MS } from "../src/ui/mintMoment.js";
 import { UnitState } from "../src/data/types.js";
 
+// 🫧 긴급 발행 꿈방울 비용(#47)은 tests/dreamshop.test.js에서 따로 봄: 여기 받침은 꿈방울을 넉넉히(dreamPurse 999)
 function town() {
   const w = World.create(7, seededRandom(3), { wild: true, firstGull: true });
   for (const n of ["목수", "미니"]) w.addUnitByName(n);
   w.units.forEach((u, i) => { u.coins = 400 + i * 100; });
-  w.bank.vault = 300; return w;
+  w.bank.vault = 300; w.dreamPurse = 999; return w;
 }
 /** 🖨️ 긴급 발행(개편 R4: 금고가 모자랄 때 마을 3일에 한 번)을 시험 받침으로: 금고를 잠깐 비우고 찍은 뒤 되돌림(장부엔 찍은 돈만 남음) · 쿨을 지움 */
 const emerg = (w, n) => { const keep = w.bank.vault; w.bank.vault = 0; const got = w.print(n); w.bank.vault += keep; w.bank.mon.emDay = 0; return got; };
@@ -98,24 +99,25 @@ test("은행 앞: 은행 안이나 볼일로 문 앞에 온 갈매미만, 아무
   assert.match(bankFrontHtml(bankFrontOf(w)), /&lt;모래&gt;가 은행에 왔어요/);
 });
 
-test("긴급 발행 아래 판: 50·100 큰 칸, 「한 번에 찍을 수 있어요」, 「찍고 나면 금고」, 비용 줄은 0이면 없음, 쿨이면 꺼짐", () => {
+test("긴급 발행 아래 판: 50·100 큰 칸, 「한 번에 찍을 수 있어요」, 「찍고 나면 금고」, 🫧 꿈방울 비용 줄과 가진 수, 쿨이면 꺼짐", () => {
   const w = town(); w.bank.vault = 10;
   const h = mintSheetHtml(w, { step: 200, easy: true });
   assert.match(h, /data-mint="step" data-v="100" aria-pressed="true"/, "없는 200은 100으로"); assert.match(h, /한 번에 찍을 수 있어요[\s\S]*🪙100/); assert.match(h, /찍고 나면 금고[\s\S]*🪙110/);
   assert.match(h, /다음 긴급 발행[\s\S]*마을 3일 뒤/);
-  assert.match(h, /data-mint="go" data-v="100">🖨️ 🪙100 찍기/); assert.ok(!/꿈방울|🫧/.test(h), "비용이 0이면 비용 줄 없음");
+  assert.match(h, /data-mint="go" data-v="100">🖨️ 🪙100 찍기/); assert.match(h, /꿈방울 3개 들어요[\s\S]*가진 것 999/, "#47 꿈방울 지갑이 생겨 비용 줄이 나옴");
   assert.ok(!/[()·]/.test(textOf(h)), "괄호·가운뎃점 없음");
   w.print(50); const h2 = mintSheetHtml(w, { step: 100 });
   assert.match(h2, /class="go bk2-do" disabled>🖨️ 지금은 못 찍어요/); assert.match(h2, /3일 뒤에 다시 쓸 수 있어요/);
   const old = World.create(7, seededRandom(3)); if (!old.monInfo?.()) assert.equal(mintSheetHtml(old), "");
 });
 
-test("꿈방울 훅: 지갑(mintPurse)이 없으면 { dream: 0 }, 생기면 3개 · 비용 0이면 print가 그대로, 낼 수 있나는 가진 수로", () => {
+test("꿈방울 훅: 지갑(mintPurse)이 없으면 { dream: 0 }, 있으면 3개(World에 지갑이 생김 #47) · 낼 수 있나는 가진 수로", () => {
   for (const n of MON.PRINT_STEPS) assert.deepEqual(MON.mintCost(n), { dream: 0 });
   assert.deepEqual(MON.mintCost(100, { mintPurse: () => ({ dream: 5 }) }), { dream: 3 }, "#47 꿈방울 지갑이 생기면 3개");
   assert.equal(MON.mintPayable({ dream: 0 }), true); assert.equal(MON.mintPayable(null), true);
   assert.equal(MON.mintPayable({ dream: 2 }, { dream: 1 }), false); assert.equal(MON.mintPayable({ dream: 2 }, { dream: 2 }), true); assert.equal(MON.mintPayable({ dream: 2 }), false);
-  const w = town(); w.bank.vault = 10; const v0 = w.bank.vault; assert.equal(w.print(100), 100); assert.equal(w.bank.vault, v0 + 100); assert.equal(w.printLeft(), 0, "3일 쿨");
+  const w = town(); w.bank.vault = 10; const v0 = w.bank.vault; assert.equal(typeof w.mintPurse, "function", "World에 꿈방울 지갑"); assert.deepEqual(MON.mintCost(100, w), { dream: 3 });
+  assert.equal(w.print(100), 100); assert.equal(w.bank.vault, v0 + 100); assert.equal(w.printLeft(), 0, "3일 쿨"); assert.equal(w.dreamPurse, 996, "찍으면 3개 냄");
   const p = town(); p.bank.vault = 10; let spent = null; p.mintPurse = () => ({ dream: 2 }); p.mintSpend = c => { spent = c; };
   assert.equal(p.print(100), 0, "꿈방울 2개로는 못 찍음"); p.mintPurse = () => ({ dream: 3 }); assert.equal(p.print(100), 100); assert.deepEqual(spent, { dream: 3 }, "찍으면 꿈방울을 냄");
   const src = readFileSync(new URL("../src/world/World.js", import.meta.url), "utf8");

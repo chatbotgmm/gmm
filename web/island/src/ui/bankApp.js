@@ -18,6 +18,7 @@ import { josa } from "../util.js";
 import { dealLook } from "../world/counter.js";
 import { rateBoardHtml, vaultBandHtml, rateMiniHtml } from "./rateView.js";
 import { EMERG_GAP } from "../world/rate.js";
+import { mintLackText } from "./dreamShopView.js";
 
 /** 은행 앱 칸: 쉬운 보기는 내 금고 · 기준금리(중앙은행이 있으면, 개편 R4 사용자 결정 4 「은행 앞면에 기준금리 판」) · 내역, 자세히 보기는 대출(+ 중앙은행) */
 export function bankTabsOf({ adv = false, mon = false } = {}) {
@@ -89,7 +90,8 @@ function bankVaultHtml(w, { hint = false, more } = {}) {
   const bk = w.bank, st = w.vaultState(), t = dayFlow(todayOf(w)), mi = w.monInfo?.(), vault = Math.floor(bk.vault || 0);
   const owedGulls = (w.units || []).filter(u => (u.wageOwed || 0) > 0), owed = Math.floor(bk.owed || 0);
   const tone = st === "empty" || st === "low" ? st : "ok", ei = mi ? w.emergInfo() : null;   // 🖨️ 긴급 발행(개편 R4): 마을 3일에 한 번, 금고가 모자랄 때만
-  const mintBtn = !ei ? "" : ei.ready
+  const mintBtn = !ei ? "" : ei.ready && ei.pay === false ? `<button type="button" class="bk2-mint" disabled>🫧 꿈방울 ${ei.cost.dream}개가 있어야 찍어요</button>`   // 🫧 꿈방울 비용(#47): 열어도 못 찍으니 막음
+    : ei.ready
     ? `<button type="button" class="bk2-mint" data-mint="open">${tone === "empty" && owed > 0 ? "🖨️ 긴급 발행으로 품삯 주기" : "🖨️ 긴급 발행"}</button>`
     : ei.short ? `<button type="button" class="bk2-mint" disabled>🖨️ 긴급 발행은 ${ei.wait}일 뒤에</button>` : "";
   const card = `<section class="bk2-card" data-tone="${tone}" aria-label="내 금고 ${fmtNum(vault)}, ${vaultToneText(st)}">` +
@@ -135,11 +137,11 @@ export function bankApp2Html(w, { tab = "vault", adv = false, more = (k, t, h, o
 }
 
 /** 🖨️ 긴급 발행 아래 판 HTML. step = 고른 양 · have = 가진 꿈방울 등(비용 훅) · easy = 쉬운 보기 글 */
-export function mintSheetHtml(w, { step = 100, easy = true, have = null } = {}) {
+export function mintSheetHtml(w, { step = 100, easy = true, have = w?.mintPurse?.() ?? null } = {}) {
   const mi = w?.monInfo?.(); if (!mi) return "";
   const ei = w.emergInfo(), left = mi.printLeft, pick = printPick(step, left), vault = Math.floor(w.bank?.vault || 0);
   const cost = pick ? MON.mintCost(pick, w) : { dream: 0 }, pay = MON.mintPayable(cost, have);
-  const text = pick ? printAsk(pick, mi, { easy }).body : ei?.wait > 0 ? `긴급 발행은 ${ei.wait}일 뒤에 다시 쓸 수 있어요.` : "지금은 금고가 넉넉해서 긴급 발행이 꺼져 있어요.";
+  const text = pick && !pay ? mintLackText(cost.dream) : pick ? printAsk(pick, mi, { easy }).body : ei?.wait > 0 ? `긴급 발행은 ${ei.wait}일 뒤에 다시 쓸 수 있어요.` : "지금은 금고가 넉넉해서 긴급 발행이 꺼져 있어요.";
   const steps = MON.PRINT_STEPS.map(s => `<button type="button" class="bk2-step${s === pick ? " on" : ""}" data-mint="step" data-v="${s}" aria-pressed="${s === pick}"${s > left ? " disabled" : ""}><span aria-hidden="true">🪙</span>${s}</button>`).join("");
   const rows = [
     { title: "한 번에 찍을 수 있어요", value: `🪙${fmtNum(left)}`, tag: "div" },

@@ -22,6 +22,7 @@ import { GIFT_CAT_NAME, giftables, pocketCount, bondStage, bondReached, giftKnow
 import { stashList } from "../world/belongings.js";
 import { ITEMS_ORDER, ITEM_ICON } from "../world/economy.js";
 import { STAMP_SHOP, STAMP_GIFTS, stampCost } from "../world/daily.js";
+import { dreamEvoHtml } from "./dreamShopView.js";
 import { valueRows, factRow } from "./hudParts.js";
 import { VIEW, leftWord, moodFace } from "./viewPrefs.js";
 import { HUNGRY, OVERFULL, isLazy } from "../world/jobs.js";
@@ -222,6 +223,7 @@ export function gullDetailParts(u, world, extra = {}) {
     g.push(`<div class="gd-notes"><b>🔍 관찰 노트</b>${notes.length ? `<ul>${notes.map(x => `<li>${gvEsc(x.text)}${x.n > 1 ? ` ×${x.n}` : ""}</li>`).join("")}</ul>` : `<p class="dim">하는 짓을 잘 보면 타고난 성향이 보여요</p>`}</div>`);
     g.push(`<p class="gd-rule">성향 맞히기: 변신하는 날 맞히면 도장 +1${u.guess ? `. 고른 성향 ${DISP_INFO[u.guess]?.icon ?? ""} ${DISP_INFO[u.guess]?.name ?? ""}` : ""}</p>`);
     g.push(`<div class="gd-guess" role="group" aria-label="성향 맞히기">${DISPS.map(d => `<button type="button" data-guess="${d}" aria-pressed="${u.guess === d}"${u.guess === d ? ` class="on"` : ""}>${DISP_INFO[d].icon} ${DISP_INFO[d].name}</button>`).join("")}</div>`);
+    g.push(dreamEvoHtml(u, world, FORM_ICONS));   // 🫧 꿈으로 변신 쪽 엿보기·살짝 기울이기(꿈방울, world/dreamShop.js)
   }
   out.push(`<section class="gd-sec" id="gdGrowth"><h4>🌱 성장 노트</h4>${g.join("")}</section>`);
   // 💗 몸 상태: 세 칸의 낱말(🔧 숫자) · 체온 · 친구 · 재미 · 병 · 면역 · 기분 까닭

@@ -3,7 +3,8 @@
 //  · 방울: 밤에 DREAM_AFTER초 넘게 자는 갈매미 위에 꿈방울이 하나 뜸(집 안에서 자면 그 집 지붕 위 — 자리는 render/dreamView.js).
 //    갈매미마다 마을 하루(news.js newsDay = 마을 시간 600초)에 DREAM_DAILY개까지, 다음 방울은 DREAM_GAP초 뒤. 깨거나 밤이 끝나면 방울은 사라짐(센 수는 그대로).
 //  · 톡 터뜨리면: 기억 하나로 잠꼬대 한 줄 + 좋아하는 것(PERSONA.likes) 또는 꿈에서 본 내일 소원(u.dreamWish → World.makeWish가 먼저 고름).
-//  · 보상은 말풍선·알림 글뿐(돈·정·재미를 바꾸지 않음). 월드 난수(rnd·wrnd)를 쓰지 않음 → 마을 진행 순서가 그대로.
+//  · 보상: 말풍선·알림 글 + 꿈방울 지갑 +DREAM_GAIN(world/dreamShop.js, World.addDream — 꿈 가게·변신·소원·손님 부르기·긴급 발행에 씀).
+//    돈·정·재미는 바꾸지 않음. 월드 난수(rnd·wrnd)를 쓰지 않음 → 마을 진행 순서가 그대로.
 import { PERSONA, CLOTHES } from "../data/catalog.js";
 import { personaOf } from "./evolve.js";
 import { newsDay, NEWS_DAY_SECS } from "./news.js";
@@ -11,6 +12,7 @@ import { WISHES, wishText } from "./wishes.js";
 import { GIFT_CAT_NAME, BOND_STAGES, learnTaste } from "./bond.js";
 import { FRIEND_STAGES } from "../units/mind.js";
 import { UnitState } from "../data/types.js";
+import { DREAM_GAIN } from "./dreamShop.js";
 
 export const DREAM_MEM = 4;                 // 갈매미마다 기억하는 일(오래된 것부터 밀려남)
 export const DREAM_DAILY = 2;               // 마을 하루에 갈매미마다 꿈방울 수
@@ -114,10 +116,12 @@ export class Dreams {
   /** 떠 있는 방울의 갈매미들 */
   get sleepers() { return this.world.units.filter(u => this.state.get(u.unitId)?.on); }
   has(u) { return !!this.state.get(u?.unitId)?.on; }
-  /** 방울을 톡: 잠꼬대 결과(dreamTalk) · 방울이 없으면 null */
+  /** 방울을 톡: 잠꼬대 결과(dreamTalk) + gain: 지갑에 들어간 꿈방울 · purse: 지금 가진 수 · 방울이 없으면 null */
   pop(u) {
     const s = this.state.get(u?.unitId); if (!s?.on) return null;
-    s.on = false; const r = dreamTalk(this.world, u, s.popped); s.popped++; return r;
+    s.on = false; const r = dreamTalk(this.world, u, s.popped); s.popped++;
+    const before = this.world.dreamPurse ?? 0, purse = this.world.addDream?.(DREAM_GAIN) ?? before;   // 🫧 꿈방울 +1(지갑이 없는 시험 받침이면 0)
+    r.gain = purse - before; r.purse = purse; return r;
   }
   dispose() { for (const [ev, fn] of this.offs) this.world.off?.(ev, fn); this.offs = []; }
 }

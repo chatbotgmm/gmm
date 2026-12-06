@@ -33,6 +33,7 @@ import { summonHtml, summonButton } from "./summonView.js";
 import { bldKindOf, siteCardOf, fieldCardOf, clinicCardOf, shopCardOf, shopTabDefault, roleCardOf, PLAIN_CARD, stabToastOf } from "./bldView.js";
 import { scaleP } from "../world/monetary.js";
 import { TAG_MODE_DEFAULT, tagMode } from "./nameTagRules.js";
+import { dreamShopHtml, dreamShopKey, dreamShopCan } from "./dreamShopView.js";
 import { stateLabelOf, giftPickHtml, giftSwaps, GIFT_IN_MIN, stampShopHtml, stampShopKey, stampBadge, FORM_ICONS, petButtonOf, gullCardOf, gullMiniLine, gullDetailParts } from "./gullView.js";
 import { mountUpgrade, hideUpgrade } from "./upgradeView.js";
 import { townAppHtml, marketAppHtml, priceCellHtml, dailyHead, wishListHtml, dexCounts, dexHeadHtml, toastHtml } from "./appViews.js";
@@ -770,16 +771,18 @@ export class Hud {
   /** 📱 소원 앱 맨 위 「오늘」: 오늘의 부탁(나아간 만큼 막대) · 모은 도장 · 도장 가게. 바뀐 게 없으면 다시 안 그림(가게 단추가 눌리게) */
   drawDaily() {
     const w = this.world, d = w.daily, body = document.getElementById("dailyBody");
-    const key = `${d?.key}|${d?.reqs.map(r => r.id + r.have).join(",")}|${d?.stamped}|${w.stamps}|${w.wishes.length}|${stampShopKey(w)}`;
+    const key = `${d?.key}|${d?.reqs.map(r => r.id + r.have).join(",")}|${d?.stamped}|${w.stamps}|${w.wishes.length}|${stampShopKey(w)}|${dreamShopKey(w)}`;
     if (key === this.dailyDrawn && body.firstChild) return;
-    this.dailyDrawn = key; const open = !!body.querySelector("details.sshop")?.open, can = stampBadge(w);   // 가게를 펼쳐 뒀으면 다시 그려도 그대로 · 처음엔 접고(10단계: 첫 화면엔 머리+접기 요약만), 바꿀 수 있으면 요약 줄에 굵게
-    body.onclick = e => { const b = e.target.closest?.("[data-stamp]"); if (!b || b.disabled) return; this.onStampBuy?.(b.dataset.stamp); this.drawDaily(); };
+    this.dailyDrawn = key; const open = !!body.querySelector("details.sshop:not(.dshop)")?.open, dopen = !!body.querySelector("details.dshop")?.open, can = stampBadge(w), dcan = dreamShopCan(w);   // 가게를 펼쳐 뒀으면 다시 그려도 그대로 · 처음엔 접고(10단계: 첫 화면엔 머리+접기 요약만), 바꿀 수 있으면 요약 줄에 굵게
+    body.onclick = e => { const dr = e.target.closest?.("[data-dream]"); if (dr) { if (!dr.disabled) { this.onDream?.(dr.dataset.dream, dr.dataset.id || dr.dataset.u || null); this.drawDaily(); } return; }   // 🫧 꿈 가게(ui/dreamShopView.js)
+      const b = e.target.closest?.("[data-stamp]"); if (!b || b.disabled) return; this.onStampBuy?.(b.dataset.stamp); this.drawDaily(); };
     const reqs = !d ? `<p class="dim">오늘의 부탁을 읽는 중이에요.</p>` : !d.reqs.length ? `<p class="dim">오늘은 부탁이 없어요. 갈매미를 불러 마을을 시작해 보세요.</p>`
       : d.reqs.map(r => { const ok = r.have >= r.need; return `<div class="dreq${ok ? " done" : ""}" data-daily="${r.id}"><span class="ico">${ok ? "✅" : r.icon}</span><div><div class="dtx"><span>${escHtml(r.text)}</span><em>${r.have} / ${r.need}</em></div><div class="rbar"><i style="width:${Math.round(r.have / r.need * 100)}%"></i></div></div></div>`; }).join("");
     const note = !d?.reqs.length ? "" : d.stamped ? `<p class="dnote"><b>✅ 다 들어줬어요!</b> 🏵️ +1, 내일 새 부탁</p>`
       : `<p class="dim dsub"><span class="av-nw">${d.reqs.length >= DAILY_COUNT ? "3개" : "모두"} 다 → 🏵️ 도장 1개,</span> <span class="av-nw">날마다 새 부탁</span></p>`;
     body.innerHTML = `${dailyHead(w)}${reqs}${note}` +
-      `<details class="sshop"${open ? " open" : ""}><summary>🏪 도장 가게 ${can ? `<b class="sshop-can">🔔 지금 바꿀 수 있어요</b>` : `<span class="dim">귀한 선물, 한정 가구</span>`}</summary>${stampShopHtml(w)}</details>`;
+      `<details class="sshop"${open ? " open" : ""}><summary>🏪 도장 가게 ${can ? `<b class="sshop-can">🔔 지금 바꿀 수 있어요</b>` : `<span class="dim">귀한 선물, 한정 가구</span>`}</summary>${stampShopHtml(w)}</details>` +
+      `<details class="sshop dshop"${dopen ? " open" : ""}><summary>🫧 꿈 가게 ${dcan ? `<b class="sshop-can">🫧 ${dcan}개 있어요</b>` : `<span class="dim">꿈 가구, 소원, 손님 부르기</span>`}</summary>${dreamShopHtml(w)}</details>`;
   }
   /** 💬 메시지(ui/homeApps.js, 개편 R2): 대화방 목록 ↔ 대화방(갈매미 · 🏦 은행장 · ✉️ 우체국 · 📰 마을 소식지). 바뀐 때만 다시 그림(읽는 중에 화면이 튀지 않게).
    *  보고 있는 대화방은 읽은 것으로(안 읽은 수가 빠짐) */
@@ -1464,6 +1467,7 @@ export class Hud {
     ren.onsubmit = e => { e.preventDefault(); const u = sel(); if (!u) return; const r = this.world.renameGull(u.unitId, inp.value);
       if (!r.ok) { cardPut(this.gdRenWhy, r.reason); return; } ren.hidden = true; this.status(`🏷️ 이제 ${r.name}예요`, { kind: "good" }); this.drawGullRows(); this.drawGullDetail(true); if (this.ic) this.syncInfo(); };
     this.gdBox.addEventListener("click", e => { const u = sel(); if (!u) return;
+      const dv = e.target.closest?.("[data-devo]"); if (dv) { if (!dv.disabled) { this.onDreamEvo?.(u, dv.dataset.devo, dv.dataset.f || null); this.drawGullDetail(true); } return; }   // 🫧 꿈으로 변신 쪽 엿보기·기울이기(ui/dreamShopView.js)
       const g = e.target.closest?.("[data-guess]"); if (g) { if (this.world.guessDisp(u.unitId, g.dataset.guess)) { this.drawGullDetail(true); this.status("🎯 변신하는 날 맞았는지 알려 줄게요", { kind: "info" }); } return; }
       if (e.target.closest?.('[data-gd="home"]')) { const b = u.home && this.world.buildings.get(u.home); if (b) { this.closePhone(); this.onGoto?.(b); } } });
   }

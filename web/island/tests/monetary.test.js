@@ -13,12 +13,13 @@ import { dayFlow, todayOf, IN_NAMES, OUT_NAMES } from "../src/ui/bankView.js";
 const nextDay = w => { w.time = newsDay(w.time) * NEWS_DAY_SECS + 1; w.stepBank(); };
 const near = (a, b, eps, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} ≈ ${b}`);
 /** 넓은 섬 + 목수·미니(농부)·황금(광부, 상인 B안) + 다 지은 시장(중앙은행 켬, 새 섬 기본) */
+// 🫧 긴급 발행 꿈방울 비용(#47)은 tests/dreamshop.test.js에서 따로 봄: 여기 받침은 꿈방울을 넉넉히(dreamPurse 999)
 function town() {
   const w = World.create(7, seededRandom(3), { wild: true, firstGull: true }); w.instantBuild = true;
   for (const n of ["목수", "미니", "황금"]) w.addUnitByName(n);
   w.bank.vault = 1e6; const c = w.center;
   let ok = false; for (let r = 3; r < 30 && !ok; r++) for (let k = 0; k < 48 && !ok; k++) { const a = k / 48 * 6.28, x = Math.floor(c.x + Math.cos(a) * r), z = Math.floor(c.z + 6 + Math.sin(a) * r); if (w.check("market", x, z, 0).ok) ok = w.placeBuilding("market", x, z, 0).ok; }
-  assert.ok(ok, "시장"); w.instantBuild = false; w.bank.vault = 300;
+  assert.ok(ok, "시장"); w.instantBuild = false; w.bank.vault = 300; w.dreamPurse = 999;
   return { w, mon: w.bank.mon, m: w.units.find(u => u.name === "황금"), mini: w.units.find(u => u.name === "미니") };
 }
 

@@ -46,6 +46,7 @@ import { newsFor, awayLetter, newsPages, newsDay } from "./world/news.js";
 import { lighthouseNote } from "./world/story.js";
 import { dailyKey } from "./world/daily.js";
 import { stampBuyText } from "./ui/gullView.js";
+import { dreamActText } from "./ui/dreamShopView.js";
 import { SEARCH_TIP } from "./ui/summonView.js";
 import { PROPS, JOBS, BUILDINGS, MODULES, ITEMS } from "./data/catalog.js";
 import { Tools } from "./systems/tools.js";
@@ -483,6 +484,15 @@ hud.onGift = (u, id) => { const r = world.giveGift(u, id); if (r && !(r.delta > 
 // 도장 가게(오늘의 부탁을 모두 들어주고 받은 도장으로 한정 가구나 귀한 선물 사기)
 hud.onStampBuy = id => { const ok = world.buyStamp(id);   // 산 물건은 보상 카드(stampBuy → rewards)가 크게 보여 줌 · 알림은 지난 알림에만
   if (ok) hud.logNote(stampBuyText(id, ok, josa), "good"); else hud.status(stampBuyText(id, ok, josa)); return ok; };   // 가구·귀한 선물 둘 다(예전엔 가구 표만 찾아 선물을 사면 TypeError)
+// 🫧 꿈 가게(ui/dreamShopView.js · world/dreamShop.js): 꿈 가구 · 소원 바꾸기·미리보기 · 손님 배 부르기 / 갈매미 상세의 변신 엿보기·기울이기
+hud.onDream = (act, arg) => {
+  const r = act === "buy" ? world.buyDream(arg) : act === "swap" ? world.dreamSwapWish(arg) : act === "peek" ? world.dreamPeekWish() : act === "boat" ? world.dreamCallBoat() : null;
+  const ok = act === "buy" ? !!r : !!r?.ok, t = dreamActText(act, r, { id: arg, josa, w: world }); if (!t) return ok;
+  if (ok && act === "buy") hud.logNote(t, "good"); else hud.status(t, { kind: ok ? "good" : "info" });   // 산 가구는 보상 카드(dreamBuy → rewards)가 크게 보여 줌
+  if (ok) sfx.chime([659, 784, 988], 0.1, 0.08); return ok;
+};
+hud.onDreamEvo = (u, act, form) => { const r = act === "peek" ? world.dreamEvoPeek(u.unitId) : act === "tilt" ? world.dreamEvoTilt(u.unitId, form) : null;
+  const t = dreamActText(act === "peek" ? "evoPeek" : "evoTilt", r, { josa, w: world }); if (t) hud.status(t, { kind: r?.ok ? "good" : "info" }); if (r?.ok) sfx.chime([659, 784, 988], 0.1, 0.08); return !!r?.ok; };
 // 쓰다듬기는 횟수 제한 없이 짧은 쉬는 시간(bond.js PET_COOL_MS, 실제 시간): 안내 글에도 남은 횟수·초 같은 숫자는 없음(♥ 둘레 동그라미로 보여 줌)
 hud.onPet = u => { const r = world.pet(u), j = juice.pet(u, r, !!poke?.sulking(u)); if (r.ok && !j) sfx.chime([880, 1047], 0.06, 0.1);   // 주스: 몸 출렁·하트·pat 진동·나무 종이 「쓰다듬었어요」를 대신함
   if (r.ok && !r.thanks.length) { if (r.bond && r.bondLeft === 0) hud.status(j ? "♥ 오늘 정은 가득 들었어요. 그래도 쓰다듬으면 좋아해요" : `♥ ${josa(u.name, "을", "를")} 쓰다듬었어요. 오늘 정은 가득 들었어요. 그래도 쓰다듬으면 좋아해요`); else if (!j) hud.status(`♥ ${josa(u.name, "을", "를")} 쓰다듬었어요`); }
@@ -624,7 +634,7 @@ const noPower = new NoPowerBadges({ camera, overlay, getWorld: () => world, getV
 // 첫 탭 규칙(갈매미·땅보다 먼저): 💤 꿈방울을 누르면 터뜨려 잠꼬대 → ✨ 반짝이를 누르면 줍기. 아니면 unitControl이 하던 대로(갈매미 따라가기·땅 누르기)
 unitControl.onTapFirst = e => {
   const dom = renderer.domElement, id = dreamView?.hit(e.clientX, e.clientY, camera, dom), u = id != null && world.units.find(o => o.unitId === id), r = u && dreams.pop(u);
-  if (r) { dreamView.pop(id, r.talk); hud.status(r.line, { kind: "info" }); sfx.chime([523, 659, 784], 0.12, 0.08); return true; }
+  if (r) { dreamView.pop(id, r.talk, r.gain); hud.status(r.gain > 0 ? `${r.line}, 🫧 +${r.gain} 꿈방울 ${r.purse}개` : r.line, { kind: "info" }); sfx.chime([523, 659, 784], 0.12, 0.08); return true; }   // 🫧 꿈방울 +1(world/dreamShop.js): 방울 자리에 +1 🫧 말풍선 + 알림 줄 꼬리
   const s = sparkleView?.hit(e.clientX, e.clientY, camera, dom);
   if (s && world.pickSparkle(s.id)) { hud.houseCard(null); powerRange.tap(null); noPower.tap(null); return true; }
   if (peekDoor(e)) return true;                                                   // 🚪 카페·병원 문을 누르면 안을 들여다봄(문 밖 다른 곳은 하던 대로 건물 카드)
