@@ -27,7 +27,7 @@ import { VIEW, leftWord, moodFace } from "./viewPrefs.js";
 import { HUNGRY, OVERFULL, isLazy } from "../world/jobs.js";
 import { fatigueMult, chronoLabel, isNocturnal } from "../units/chrono.js";
 import { lightLineOf } from "../world/nightLight.js";
-import { dutyJobLine } from "../world/duty.js";
+import { dutyJobLine, careerLine, isProFor } from "../world/duty.js";
 import { BOND_STAGES, bondHearts } from "../world/bond.js";
 import { RARITY, TRIBES } from "../data/catalog.js";
 
@@ -172,8 +172,9 @@ export function formShortOf(u) {
 export function gullCardOf(u, world) {
   const job = JOBS[u.job] || { icon: "🐦", name: "갈매미" }, notes = u.evo ? 0 : (u.notes?.length || 0);
   const duty = world?.dutyOf?.(u);                                               // 🧑‍🍳 당번(world/duty.js): 근무 중이면 "🌾 농부 쉼, ☕ 당번 중", 근무 시간 밖이면 "🌾 농부, ☕ 바리스타"
-  return { name: `${u.title ? u.title + " " : ""}${u.name}`, job: dutyJobLine(`${job.icon} ${job.name}`, duty?.role, !!world?.onShiftNow?.(u)), hearts: bondHearts(u.bond), stage: BOND_STAGES[bondStage(u.bond)].name,
-    form: formShortOf(u), now: doingOf(u, world), pills: gullPills(u, world), cells: gullCellsOf(u),
+  const career = duty ? careerLine(u, duty.role) : "";                           // 🎓 전직 진행도 "☕ 바리스타까지 2/3일"(이미 그 직업이면 없음)
+  return { name: `${u.title ? u.title + " " : ""}${u.name}`, job: dutyJobLine(`${job.icon} ${job.name}`, duty?.role, !!world?.onShiftNow?.(u), isProFor(u, duty?.role)), hearts: bondHearts(u.bond), stage: BOND_STAGES[bondStage(u.bond)].name,
+    career, form: [formShortOf(u), career].filter(Boolean).join(". "), now: doingOf(u, world), pills: gullPills(u, world), cells: gullCellsOf(u),
     growth: notes ? `🌱 성장 노트, 단서 ${notes} ›` : "🌱 성장 노트 ›" };
 }
 /** 접힌 카드 둘째 줄: 급한 알약(병·품삯·체온·배고픔·게으름)이 있으면 그 짧은 글을 앞에, 없으면 지금 하는 일 뒤에 기분 얼굴(🔧 자세히 보기는 숫자) */
@@ -207,7 +208,7 @@ export function gullDetailParts(u, world, extra = {}) {
   const out = [];
   // 머리: 카드와 같은 핵심(이름 · 직업 · 사이 · 지금 · 알약 모두 · 세 칸)
   out.push(`<div class="gd-head"><div class="gd-top"><b class="gd-name">${gvEsc(card.name)}</b><span class="gd-sub">${gvEsc(card.job)}  <span class="hearts" aria-hidden="true">${card.hearts}</span> ${card.stage}</span></div>` +
-    `<p class="gd-now"><span class="gd-lab">지금</span> ${gvEsc(card.now)}</p>` +
+    `<p class="gd-now"><span class="gd-lab">지금</span> ${gvEsc(card.now)}</p>` + (card.career ? `<p class="gd-now"><span class="gd-lab">🎓</span> ${gvEsc(card.career)}</p>` : "") +
     `${(() => { const ps = gullPills(u, world, Infinity); return ps.length ? `<div class="gd-pills">${ps.map(pillHtml).join("")}</div>` : ""; })()}` +
     `<div class="gd-cells">${card.cells.map(cellHtml).join("")}</div></div>`);
   // 🌱 성장 노트: 모습 줄 · (변신 전) 예고 · 요즘 · 관찰 노트 · 성향 맞히기 규칙 한 줄 + 칩 8개(4×2, 44px)
