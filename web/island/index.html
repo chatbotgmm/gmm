@@ -320,7 +320,7 @@
   #houseCard .bc-shop li { display: flex; gap: var(--s-2); align-items: center; padding: 2px 0; border-bottom: 1px solid var(--c-line); line-height: 1.35; } #houseCard .bc-ico { font-size: var(--fs-icon); }
   #houseCard .bc-price { font-weight: 700; white-space: nowrap; }
   #houseCard .upg { background: var(--c-accent-strong); color: var(--c-on-accent); font-weight: 700; }   /* 업그레이드 단추(ui/upgradeView.js): .go와 같은 색, .go 클래스는 꾸미기 단추 전용 */
-  #houseCard[data-kind] .upg { flex: 1 0 100%; } #houseCard .upgWhy { font-size: var(--fs-sm); }
+  #houseCard[data-kind] .upg { flex: 1 0 100%; white-space: normal; word-break: keep-all; }   /* 320px 폰에서 「…업그레이드, 설계비 🪙40」이 단추 밖으로 나가 카드가 옆으로 밀리던 것 */ #houseCard .upgWhy { font-size: var(--fs-sm); }
   #houseCard[data-kind]:not([data-kind="house"]) > span.upgWhy.dim { order: 1; flex: 1 0 100%; align-self: auto; }   /* 업그레이드 못 하는 까닭은 단추 밑에(.dim이라 위 span.dim 규칙에 끌려 제목 줄로 가지 않게) */
   .badge { position: absolute; transform: translate(-50%, -100%); background: #fff; border-radius: var(--r-md); padding: calc(2*var(--u)) calc(7*var(--u)); font-size: var(--fs-sm);
     box-shadow: var(--e-1); white-space: nowrap; text-align: center; z-index: 1; }   /* 건물 표시는 🤧·💧 위(글이 가려지지 않게) */
@@ -932,8 +932,8 @@
   .pb-c[data-z="buy"] { background: var(--c-ok-bg); color: var(--c-ok-ink); } .pb-c[data-z="sell"] { background: var(--c-low-bg); color: var(--c-low-ink); }
   .pb-c[data-z="both"] { background: linear-gradient(90deg, var(--c-ok-bg) 50%, var(--c-low-bg) 50%); } .pb-c[data-now] { outline: 2px solid var(--c-low-ink); outline-offset: -2px; }
   .pb-leg { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--s-2); margin: calc(3*var(--u)) 0 var(--s-1); font-size: max(13px, var(--fs-sm)); font-weight: 700; }
-  .flow { display: flex; align-items: center; justify-content: space-around; gap: var(--s-1); padding: var(--s-1) var(--s-2); border-radius: var(--r-md); background: var(--c-surface-2); }
-  .fl-s { display: flex; flex-direction: column; align-items: center; line-height: 1.2; text-align: center; } .fl-s i { font-style: normal; font-size: var(--fs-title); }
+  .flow { display: flex; align-items: center; justify-content: space-around; gap: 2px; padding: var(--s-1) var(--s-1); border-radius: var(--r-md); background: var(--c-surface-2); }
+  .fl-s { display: flex; flex-direction: column; align-items: center; line-height: 1.2; text-align: center; word-break: keep-all; min-width: 0; }   /* 낱말 가운데서 끊지 않음(320px에서 「금/고」 「당/번」으로 갈라지던 것) */ .fl-s i { font-style: normal; font-size: var(--fs-title); }
   .fl-s b { font-size: var(--fs-body); font-variant-numeric: tabular-nums; } .fl-s small { font-size: max(13px, var(--fs-sm)); color: var(--c-ink-2); } .fl-a { color: var(--c-ink-2); font-weight: 700; }
   .sbars { display: flex; flex-direction: column; gap: 2px; margin: var(--s-1) 0; font-size: max(13px, var(--fs-sm)); } .sb-t { margin-bottom: 2px; }
   .sb-r { display: grid; grid-template-columns: minmax(6.5em, auto) 1fr 3em; align-items: center; gap: var(--s-2); } .sb-l i { font-style: normal; }
