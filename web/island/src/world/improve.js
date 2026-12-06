@@ -26,7 +26,7 @@ export function planImprovement(world, u) {
   const home = u.home && world.buildings.get(u.home); if (!home || !world.isDone(home)) return null;
   const plans = [];
   // 1) 마당 고르기
-  if (!yardFlat(world, home)) { const { cells, target: t } = yardCells(world, home); const todo = cells.filter(([x, z]) => Math.abs(world.grid.get(x, z).elevation - t) >= 0.01 && !claimed(world, x, z));
+  if (!yardFlat(world, home)) { const { cells, target: t } = yardCells(world, home); const todo = cells.filter(([x, z]) => Math.abs(world.grid.get(x, z).elevation - t) >= 0.01 && !claimed(world, x, z) && world.heightKeepsLinks(x, z, t));   // 고르면 이웃이 갇히는 칸은 건너뜀(#60)
     if (todo.length) plans.push({ kind: "yard", cells: todo, target: t, w: 2 }); }
   // 2) 장식 주문(건축가가 있으면)
   const decoN = [...world.buildings.values()].filter(b => BUILDINGS[b.defId].deco && near(b, home, 6)).length;
