@@ -1077,7 +1077,7 @@ export class World {
   /** 코코아 손님이 카페에 들어옴: 바리스타가 정해져 있고 아프지 않으면 카운터 줄에 섬(바리스타가 내려 줌), 아니면 예전처럼 바로 삼 */
   cafeArrive(u, b) {
     const bar = this.baristaOf(b);
-    if (bar && bar !== u && (this.baristaIn(b) || this.onShiftNow(bar))) { u.cafeWait = this.time; u.cocoaQ = true; this.emit("cafeQueue", { u, b }); return; }
+    if (bar && bar !== u && (this.baristaIn(b) || this.onShiftNow(bar)?.b === b)) { u.cafeWait = this.time; u.cocoaQ = true; this.emit("cafeQueue", { u, b }); return; }
     this.buyCocoa(u, null, b);
   }
   /** 바리스타가 안에 있을 때 들른 손님(밤 나들이·들르기): 밥값 두 번어치가 남으면 한 잔 주문(줄에 섬) */
@@ -1102,7 +1102,7 @@ export class World {
       if (b.defId !== "cafe") continue; const q = this.units.some(u => u.cafeWait != null && u.insideBuildingId === b.id); if (!q) { b.serveT = CF.SERVE_SECS; continue; }
       const bar = this.baristaIn(b);
       if (bar) { if ((b.serveT = (b.serveT ?? CF.SERVE_SECS) - dt) <= 0) { b.serveT = CF.SERVE_SECS; this.serveCocoa(bar, b); } continue; }
-      for (const u of CF.cafeQueueOf(this.units, b)) if (this.time - u.cafeWait >= CF.CAFE_WAIT_MAX || !this.baristaOf(b) || !this.onShiftNow(this.baristaOf(b))) { u.cafeWait = null; const self = u.cocoaQ; u.cocoaQ = false; if (self) this.buyCocoa(u, null, b); }
+      for (const u of CF.cafeQueueOf(this.units, b)) if (this.time - u.cafeWait >= CF.CAFE_WAIT_MAX || !this.baristaOf(b) || this.onShiftNow(this.baristaOf(b))?.b !== b) { u.cafeWait = null; const self = u.cocoaQ; u.cocoaQ = false; if (self) this.buyCocoa(u, null, b); }
     }
   }
   // ---- 🛒🏦 시장·은행 창구(counter.js): 거래는 건물 안 카운터에서. 손님은 줄을 서고, 안에 있는 상인·은행원이 받거나(없으면 스스로) 거래하고 나감
@@ -1142,7 +1142,7 @@ export class World {
       if (b.frontId !== front.unitId) { b.frontId = front.unitId; b.frontAt = this.time; }
       const srv = this.counterServer(b), want = kind === "bank" ? this.bankerOf(b) : null;
       if (srv) b.serveT = (b.serveT ?? CT.DEAL_SERVE_SECS) - dt;
-      const turn = CT.frontTurn({ srv, waitFor: CT.bankerMayCome(want) && !!this.onShiftNow(want), front, t: this.time, at: b.frontAt, T: b.serveT ?? 0 });
+      const turn = CT.frontTurn({ srv, waitFor: CT.bankerMayCome(want) && this.onShiftNow(want)?.b === b, front, t: this.time, at: b.frontAt, T: b.serveT ?? 0 });
       if (!turn.go) continue;
       front.dealGo = { by: turn.by ? turn.by.unitId : null }; b.serveT = CT.DEAL_SERVE_SECS; b.frontId = null;
       if (turn.by) {
