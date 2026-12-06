@@ -6,6 +6,7 @@
 //  · 고르기: 맞장구 · 장난(성향마다 더 좋아하는 쪽이 있음) → 정 +0.5 또는 +0.25, 갈매미마다 하루(실제 날짜, World.petKey) 한 번. 그 뒤로는 말만.
 //    🎁 좋아하는 거 = 진짜 취향 하나(giftTier, 알게 된 취향 u.taste에 적음) · 👂 마을 소식 = 다른 갈매미나 마을의 진짜 일 하나. 둘 다 하루 한 번, 이어 주는 말로 시작
 //  · 고르기 차례는 월드 난수를 쓰지 않음(날짜 + 갈매미 + 오늘 몇 번째 이야기 해시) → 마을 살림·famesim과 무관
+//  · 대본이 여러 개(data/talkLines): 같은 갈매미의 최근 40번 대본은 다시 안 씀(다 썼으면 가장 오래전 것), 오늘 다른 갈매미가 쓴 대본은 뒤로, 이야깃거리는 최근 2번을 피함(planTalk)
 //  · 플레이어 글: 가운뎃점과 괄호를 쓰지 않음. 짧고 쉬운 말
 import { JOBS, ITEMS } from "../data/catalog.js";
 import { josa } from "../util.js";
@@ -14,11 +15,12 @@ import { bondStage, bondReached, giftDef, giftTier, GIFT_CAT_NAME } from "./bond
 import { formOf, FORM_DISP, DISPS } from "./evolve.js";
 import { WISH_BY_ID, wishText } from "./wishes.js";
 import { festivalOf } from "./festival.js";
-import { SICK } from "./health.js";
+import { SICK, WORK_KINDS } from "./health.js";
 import { WEATHER } from "./season.js";
 import { bestieOf, favorite, ACTIVITY_NAME } from "../units/mind.js";
 import { isAsleep } from "./dreams.js";
 import { BUILDINGS } from "../data/catalog.js";
+import { VOICE_LINES } from "../data/talkLines/index.js";
 
 export const TALK_BOND_LIKED = 0.5, TALK_BOND = 0.25;    // 하루 한 번: 그 갈매미가 좋아하는 대꾸 +0.5, 다른 대꾸 +0.25(쓰다듬기 한 번 = 0.5)
 export const TALK_FUN = 3;                                // 이야기하면 재미가 조금
@@ -27,201 +29,48 @@ export const TYPE_MS = 32;                                // 한 글자씩 나�
 /** 이 갈매미의 목소리(성향 8가지 중 하나): 숨은 성향 → 변신한 모습의 성향 → 느긋 */
 export const voiceOf = u => (DISPS.includes(u?.disp) ? u.disp : FORM_DISP[formOf(u)] || "easy");
 
-// ---- 이야깃거리. 한 줄 = [여는 말, 😊 대꾸, 😄 대꾸, 😊에 답하는 말, 😄에 답하는 말, 마무리]. 답하는 말의 | 는 한 박자 쉬고 이어지는 다음 말
-//  {job} 직업 · {doing} 지금 하는 일 · {weather} 비 폭풍 눈 · {fest} 축제 이름 · {sick} 병 이름 · {friend} 단짝 · {home} 집 이름 · {wish} 소원 글 · {fav} 좋아하게 된 일
-//  {key:조사}는 받침에 맞춰(이 · 은 · 을 · 이랑 · 에 · 에서도 · 한테 · 과 · 이야)
+// ---- 이야깃거리. 대사는 성향마다 파일 하나(data/talkLines/<성향>.js, 쓰는 법은 그 머리말과 validateTalkData).
+//  한 대본 = [여는 말, 😊 대꾸, 😄 대꾸, 😊에 답하는 말, 😄에 답하는 말, 마무리, 언제?]. 이야깃거리 × 성향마다 대본 여러 개(bond는 정 단계마다 여러 개)
+//  · 여는 말과 답하는 말의 | 는 한 박자 쉬고 이어지는 다음 말(두 줄까지)
+//  · 7번째 칸(언제, 빼도 됨): 빈칸으로 나눈 조건이 모두 맞을 때만 나옴(WHEN_TAGS, 앞에 ! 를 붙이면 반대)
+//  {job} 직업 · {doing} 지금 하는 일 · {weather} 비 폭풍 눈 · {fest} 축제 이름 · {sick} 병 이름 · {friend} 단짝 · {home} 집 이름 · {wish} 소원 글 · {fav} 좋아하게 된 일 · {inside} 지금 있는 건물
+//  {key:조사}는 받침에 맞춰(이 · 은 · 을 · 이랑 · 과 · 에 · 에서도 · 한테 · 이야). 값이 없으면 그 대본은 안 나옴
 export const TOPICS = ["sick", "fest", "weather", "work", "night", "morning", "wish", "friend", "home", "job", "fav", "bond", "self"];
 /** 이야깃거리에 꼭 있어야 하는 지금 상태(talkCtx 값) */
 export const TOPIC_NEED = { sick: "sick", fest: "fest", weather: "weather", work: "doing", night: "night", morning: "morning", wish: "wish", friend: "friend", home: "home", job: "job", fav: "fav" };
 /** 지금 일어나는 일이라 먼저 꺼내는 이야깃거리(앞이 먼저) */
 export const TOPIC_NOW = ["sick", "fest", "weather", "work", "night", "morning"];
 export const TOPIC_NAME = { sick: "아픔", fest: "축제", weather: "날씨", work: "일하는 중", night: "밤", morning: "아침", wish: "소원", friend: "단짝", home: "집", job: "직업", fav: "좋아하는 일", bond: "정", self: "성향" };
-
-export const TOPIC_LINES = {
-  self: {
-    sea: ["파도 소리 들려? 방금 큰 게 왔어.", "응, 시원하다", "에이, 안 들리는데?", "그치? 이 소리 들으면 마음이 탁 트여.|너도 자주 와서 들어.", "뭐야, 귀 기울여 봐! 쏴아 하잖아. 히히.", "파도 보러 언제든 와. 내가 자리 맡아 둘게."],
-    night: ["…하암. 낮엔 좀 졸려.", "푹 쉬어", "에이, 잠꾸러기", "…고마워. 그 말 들으니까 진짜 눈이 감기네.|해 지면 다시 쌩쌩해질 거야.", "…잠꾸러기 아니야. 밤에 일하는 거라고. 흥.", "별 뜨면 그때 또 얘기하자."],
-    craft: ["망치 소리 좋지 않아? 뚝딱뚝딱.", "응, 듣기 좋아", "에이, 시끄러워", "그치? 소리만 들어도 얼마나 잘 박혔는지 알아.|너 듣는 귀 있다.", "시끄럽다니! 이게 마을이 자라는 소리야.", "다음엔 너도 한 번 쳐 봐. 내가 잡아 줄게."],
-    green: ["오늘 새싹이 하나 났어. 아주 작아.", "와, 보고 싶다", "에이, 풀이잖아", "응… 저기 돌 옆이야. 살살 봐 줘.|조금씩 크는 거 보면 기분이 좋아.", "풀 아니야, 새싹이야… 히, 장난이지?", "다 자라면 제일 먼저 보여 줄게."],
-    shiny: ["오늘 햇빛에 비친 조개껍데기 봤어? 반짝반짝!", "응, 예뻤어", "에이, 그냥 조개지", "그치그치! 하나 주워서 숨겨 놨어.", "그냥 조개라니! 빛에 대 봐, 무지개가 나와!|너도 보면 반할걸.", "다음에 반짝이 보이면 너 부를게!"],
-    big: ["배고프다… 아까 먹었는데 또 고파.", "같이 뭐 먹을까?", "에이, 또 먹어?", "진짜? 좋아! 생선구이 어때?|너랑 먹으면 두 배로 맛있을 거야.", "히히, 힘쓰려면 먹어야지! 이건 일하는 배야.", "다음엔 내가 맛있는 거 챙겨 올게."],
-    timid: ["아, 안녕… 깜짝 놀랐잖아.", "미안, 천천히 얘기해", "에이, 겁쟁이", "응… 고마워. 기다려 주니까 말이 잘 나와.|사실 너 와서 좀 좋았어.", "겨, 겁쟁이 아니야… 조금만 놀란 거야.", "다음엔… 내가 먼저 인사해 볼게."],
-    easy: ["오늘 햇살 좋다~ 급할 거 없잖아.", "응, 같이 쉬자", "에이, 맨날 쉬잖아", "그치~ 여기 앉아 봐. 바람이 딱 좋아.", "하하, 들켰다~ 쉬는 것도 일이야, 진짜로.", "다음에도 이렇게 천천히 놀자~"],
-  },
-  morning: {
-    sea: ["좋은 아침! 아침 바다가 제일 맑아.", "아침 바다 좋지", "에이, 아직 졸려", "응! 해 뜰 때 물이 금빛이 돼.|내일은 같이 보자.", "졸리면 바다에 발 담가 봐! 번쩍 깨.", "오늘 하루도 신나게 보내!"],
-    night: ["…아침이네. 아직 눈이 안 떠져.", "좀 더 자도 돼", "에이, 일어나야지", "…진짜? 너 착하다. 조금만 더 잘게.", "…알았어, 알았어. 일어났어. 반쯤.", "…오늘은 햇빛 조금만 쬐고 잘래."],
-    craft: ["좋은 아침. 오늘도 뚝딱 시작이야.", "오늘은 뭐 만들어?", "에이, 아침부터?", "울타리 하나 고치려고. 아침엔 손이 잘 풀려.|다 하면 보여 줄게.", "아침에 해야 일이 잘 돼! 해 뜨면 바로 망치야.", "점심 전에 끝내 볼게. 응원해 줘."],
-    green: ["좋은 아침. 잎마다 이슬이 맺혔어.", "와, 예쁘겠다", "에이, 그냥 물방울", "응… 해 뜨면 다 사라지니까 지금 봐야 해.|같이 봐서 좋다.", "그냥 물방울 아니야… 꽃이 세수한 거야. 히.", "이슬 마르기 전에 꽃들한테 인사하고 올게."],
-    shiny: ["좋은 아침! 아침 햇빛이 반짝반짝해!", "응, 눈부셔", "에이, 매일 뜨는 해인데", "그치! 물 위에 반짝이가 한가득이야!", "매일 떠도 매일 반짝이잖아! 그게 좋은 거야.", "오늘도 반짝이 많이 찾을 거야!"],
-    big: ["좋은 아침… 아침밥 먹었어?", "아직, 같이 먹자", "에이, 눈 뜨자마자 밥?", "좋아! 아침은 든든하게 먹어야 해.|빵 두 개 먹을 거야.", "히히, 아침밥이 하루의 시작이라고!", "밥 먹고 힘내서 일할게."],
-    timid: ["조, 좋은 아침…", "좋은 아침, 잘 잤어?", "에이, 왜 떨어?", "응… 꿈도 안 꾸고 잘 잤어.|너도 잘 잤어?", "떠, 떨긴… 아침이라 목소리가 작은 거야.", "오늘은… 좋은 하루일 것 같아."],
-    easy: ["좋은 아침~ 나 늦잠 잤어.", "괜찮아, 천천히 해", "에이, 또 늦잠?", "그치~ 아침은 천천히 오는 거야.", "하하, 또 늦잠~ 근데 꿈이 너무 좋았거든.", "오늘도 느긋하게 가 보자~"],
-  },
-  night: {
-    sea: ["밤바다에 달빛 길이 생겼어.", "와, 보고 싶다", "에이, 깜깜한데?", "저기 봐, 물 위에 길처럼 반짝이지?|저 길 따라 헤엄치고 싶어.", "깜깜하니까 달빛이 더 잘 보이는 거야! 히히.", "오늘 밤은 파도 소리 들으며 잘래."],
-    night: ["이제야 정신이 나. 밤이 좋아.", "밤엔 뭐 해?", "에이, 올빼미네", "별 세. 어제는 백 개까지 셌어.|오늘은 너랑 같이 세면 좋겠다.", "올빼미 아니야. 밤 갈매미야. …조금 비슷하긴 해.", "별똥별 보이면 네 소원도 빌어 줄게."],
-    craft: ["밤엔 연장 정리하는 시간이야.", "오늘 수고했어", "에이, 밤에도 일해?", "고마워. 그 말 들으니까 어깨가 가벼워.|내일 쓸 연장 다 닦아 놨어.", "정리는 일 아니야, 쉬는 거야! 진짜라니까.", "푹 자고 내일 또 뚝딱할게."],
-    green: ["쉿, 밤엔 꽃도 잠들어.", "조용히 할게", "에이, 꽃이 자?", "응… 고마워. 꽃잎 오므린 거 보여?|아침이면 다시 활짝 펴.", "진짜 자는 거야… 봐, 꽃잎 오므렸잖아. 히.", "풀벌레 소리 들으면서 나도 잘래."],
-    shiny: ["밤엔 별이 반짝여서 좋아!", "응, 별 많다", "에이, 너도 반짝여?", "그치! 저기 제일 밝은 거, 내 별이라고 정했어.", "히히, 당연하지! 내 눈이 반짝이잖아!", "오늘 밤은 별 세다 잘 거야!"],
-    big: ["밤참 먹고 싶다…", "조금만 먹자", "에이, 아까 먹었잖아", "응, 딱 조금만! 감자 하나만.|너도 반 줄게.", "히히, 밤에는 배가 또 비거든! 신기하지?", "배 든든하면 잠도 잘 와."],
-    timid: ["바, 밤엔 좀 무서워…", "내가 옆에 있을게", "에이, 별거 없어", "고마워… 네가 있으니까 하나도 안 무서워.|저 가로등 불빛도 따뜻해 보여.", "벼, 별거 없는 거 알아… 그래도 무섭단 말이야.", "오늘은… 불 켜 놓고 잘래."],
-    easy: ["밤이네~ 하암, 졸리다.", "잘 자, 푹 자", "에이, 하루 종일 쉬었잖아", "응~ 고마워. 오늘 하루도 좋았어.", "하하, 쉬는 것도 피곤해~ 진짜야.", "내일도 천천히 만나자~"],
-  },
-  work: {
-    sea: ["지금 {doing} 중이야. 끝나면 바다 갈래.", "힘내, 거의 다 했어", "에이, 놀 생각만 하지?", "응! 그 말 들으니까 손이 빨라졌어.|끝나면 같이 바다 가자.", "히히, 들켰다! 그래도 일은 제대로 해.", "얼른 끝내고 파도 타러 갈게!"],
-    night: ["…{doing} 중이야. 조용하면 더 잘 돼.", "조용히 볼게", "에이, 졸면서 하지?", "…응. 고마워. 옆에 있어 주는 건 좋아.", "…안 졸아. 눈 감고도 할 수 있는 거야. 흥.", "…다 하면 좀 쉴래."],
-    craft: ["{doing} 중! 지금 손이 착착 붙어.", "와, 솜씨 좋다", "에이, 대충 하지?", "그치? 요령만 알면 쉬워.|너도 배우면 금방이야.", "대충이라니! 하나하나 꼼꼼히 하는 거야.", "다 하면 제일 먼저 보여 줄게."],
-    green: ["{doing} 하는 중이야. 천천히 하는 게 좋아.", "천천히 해도 돼", "에이, 너무 느린데?", "응… 서두르면 다 망가지거든.|네가 그렇게 말해 주니 좋아.", "느려도 꼼꼼해… 히, 그래도 조금 빨리 해 볼게.", "끝나면 꽃 보러 가자."],
-    shiny: ["{doing} 중인데 반짝이는 거 없나 보는 중!", "찾으면 보여 줘", "에이, 일은 안 하고?", "당연하지! 제일 반짝이는 건 너한테 먼저!", "히히, 둘 다 하는 거야! 나 손 빠르거든!", "반짝이 찾으면 바로 달려갈게!"],
-    big: ["{doing} 하니까 배가 꼬르륵해.", "끝나면 맛있는 거 먹자", "에이, 방금 시작했잖아", "좋아! 그 생각 하니까 힘이 불끈 나.|두 배로 빨리 끝낼게.", "히히, 내 배는 시작하자마자 고파져. 신기하지?", "다 하면 큰 접시로 먹을 거야."],
-    timid: ["{doing} 하는 중이야… 보고 있었어?", "응, 잘하던데", "에이, 손 떨던데?", "진, 진짜? 고마워… 조금 자신 생겼어.", "떠, 떨긴… 네가 봐서 그런 거야.", "다음엔… 더 잘해 볼게."],
-    easy: ["{doing} 중이야~ 쉬엄쉬엄.", "쉬면서 해", "에이, 노는 거 같은데?", "그치~ 쉬면서 해야 오래 해.|너도 잠깐 앉았다 가.", "하하, 노는 듯 일하는 거야~ 비결이지.", "조금만 더 하고 쉴래~"],
-  },
-  job: {
-    sea: ["{job} 일 끝나면 바다에 뛰어들 거야.", "그거 신나겠다", "에이, 일보다 바다지?", "응! 일하고 바다에 들어가면 몸이 사르르 풀려.", "히히, 둘 다 좋아! 그래도 바다가 조금 더.", "다음엔 너도 같이 뛰어들자!"],
-    night: ["{job} 일은 해 지고 하면 더 잘 돼.", "밤이 잘 맞나 봐", "에이, 핑계 아냐?", "…응. 조용하면 손이 차분해져.|알아줘서 고마워.", "…핑계 아니야. 진짜 잘 된다고. 흥.", "…오늘 밤도 조금 해 볼래."],
-    craft: ["오늘은 {job} 일이 손에 착 붙어.", "역시 솜씨꾼", "에이, 어제도 그랬잖아", "히, 그런 말 들으면 더 잘하고 싶어져.|요즘 새 방법을 알아냈거든.", "어제는 착, 오늘은 착착이야! 다르다고.", "내일은 더 잘 붙을 거야."],
-    green: ["{job} 일 하다 쉴 때 꽃 보는 게 좋아.", "꽃 보면 힘 나지", "에이, 일보다 꽃이지?", "응… 꽃 보고 나면 다시 힘이 나.|너도 힘들면 꽃밭에 들러.", "둘 다 좋아… 히, 꽃이 조금 더.", "내일도 꽃 보면서 힘낼래."],
-    shiny: ["{job} 일 하면서도 반짝이는 걸 찾아!", "부지런하다", "에이, 한눈팔지?", "그치! 일도 하고 보물도 찾고!", "한눈 아니야! 두 눈으로 다 보는 거야!", "오늘 찾은 거 나중에 보여 줄게!"],
-    big: ["{job} 일 하면 배가 금방 꺼져.", "많이 먹어야겠다", "에이, 핑계 대고 먹지?", "그치? 너는 내 맘 안다!|힘쓰는 일엔 밥이 최고야.", "히히, 들켰다! 그래도 진짜 배고파.", "밥 먹고 다시 힘낼게."],
-    timid: ["{job} 일 하는 거, 조금 익숙해졌어.", "대단하다", "에이, 아직 서툴던데?", "고, 고마워… 처음엔 무서웠는데 이젠 괜찮아.", "서, 서툴러도 열심히 하는 거야… 히.", "조금씩 더 잘해 볼게."],
-    easy: ["{job} 일도 쉬엄쉬엄 해야지~", "맞아, 무리하지 마", "에이, 쉬엄쉬엄만 하지?", "그치~ 오래 하려면 천천히가 최고야.", "하하, 쉬엄쉬엄도 꾸준하면 많이 해~", "오늘도 적당히 하고 쉴게~"],
-  },
-  weather: {
-    sea: ["{weather:이} 오네! 난 젖어도 괜찮아.", "감기 조심해", "에이, 물 좋아하잖아", "고마워! 털고 나면 금방 말라.|그래도 너는 꼭 처마 밑에 있어.", "히히, 맞아! 바다나 하늘이나 다 물이야!", "{weather} 그치면 바닷가 가자!"],
-    night: ["{weather:이} 오니까 조용해서 좋아.", "응, 조용하다", "에이, 우울하지 않아?", "…응. 너랑 같이 있으니까 더 좋아.", "…안 우울해. 조용한 거랑 우울한 건 다른 거야.", "…창가에서 {weather} 구경하며 쉬다 갈래."],
-    craft: ["{weather:이} 오면 바깥 일이 힘들어.", "오늘은 쉬어", "에이, 핑계 같은데", "그럴까? 안에서 연장이나 손질해야겠다.|지붕 새는 데 없는지도 볼게.", "핑계 아니야! 젖은 나무는 망치가 미끄러워.", "{weather} 그치면 지붕 같이 봐 줄래?"],
-    green: ["{weather:이} 오니까 땅이 촉촉해져서 좋아.", "풀들이 좋아하겠다", "에이, 넌 다 젖었잖아", "응… 잎사귀가 반짝반짝해. 같이 보자.", "젖어도 괜찮아… 나도 풀처럼 쑥쑥 클 거야. 히.", "{weather} 그치면 새싹이 더 날 거야."],
-    shiny: ["{weather:이} 오니까 반짝이가 안 보여…", "그치면 금방 보일 거야", "에이, 물방울도 반짝이잖아", "그치? 그칠 때까지 기다릴래.", "어, 맞아! 물방울도 반짝이네! 너 천재야!", "그치면 반짝이 찾으러 같이 가자!"],
-    big: ["{weather} 오는 날엔 따뜻한 국이 최고야.", "국 끓여 먹자", "에이, 맑은 날도 먹잖아", "좋아! 생선 넣고 푹 끓이자.", "히히, 맑은 날엔 맑은 국이지!", "따뜻하게 먹으면 몸이 사르르 녹아."],
-    timid: ["{weather:이} 오니까 괜히 마음이 콩닥거려…", "괜찮아, 같이 있자", "에이, 그냥 {weather:이야}", "고마워… 네 목소리 들으니까 덜 무서워.", "아, 알아… 그래도 하늘이 어두우면 괜히 떨린단 말이야.", "그칠 때까지 처마 밑에 있을래."],
-    easy: ["{weather:이} 오네~ 쉬기 딱 좋다.", "같이 쉬어 가자", "에이, 맑아도 쉬잖아", "그치~ 창밖으로 {weather} 구경하면서 쉬는 게 최고야.", "하하, 맞아~ 근데 {weather} 오는 날 쉬는 건 더 좋아.", "그칠 때까지 느긋하게 있자~"],
-  },
-  fest: {
-    sea: ["{fest}다! 바닷가도 북적해.", "같이 구경 가자", "에이, 바다만 보지?", "좋아! 바닷가 쪽이 제일 신나.|파도 소리 들으면서 구경하자.", "히히, 오늘은 축제도 바다도 다 볼 거야!", "축제 끝나기 전에 꼭 같이 놀자!"],
-    night: ["{fest} 밤엔 불빛이 예뻐.", "밤에 같이 보자", "에이, 시끄럽지 않아?", "…응. 너랑 보면 더 예쁠 것 같아.", "…조금 시끄러워. 그래도 불빛은 좋아.", "…해 지면 광장에서 만나."],
-    craft: ["{fest} 장식 봤어? 깃발 줄이 반듯해.", "응, 멋지더라", "에이, 삐뚤던데?", "그치? 바람이 불어도 안 풀리게 단단히 묶었더라.|어떻게 묶었는지 한참 봤어.", "삐뚤다니! 바람 때문일 거야. 내가 가서 바로잡을게.", "다음 축제엔 나도 장식 하나 만들 거야."],
-    green: ["{fest}엔 꽃 장식이 최고야.", "꽃 정말 예쁘다", "에이, 꽃만 보이네", "응… 아침에 하나하나 골라서 달았어.", "꽃만 보여도 괜찮아… 그게 제일 예쁘니까. 히.", "한 송이 남겨서 너 줄게."],
-    shiny: ["{fest}라 온 마을이 반짝반짝해!", "응, 진짜 예쁘다", "에이, 너무 들떴다", "그치그치! 등불 하나하나가 다 보석 같아!", "들뜬 거 맞아! 축제잖아! 같이 들뜨자!", "제일 반짝이는 데 같이 가 보자!"],
-    big: ["{fest} 음식 냄새 맡았어?", "같이 먹으러 가자", "에이, 먹으러 왔구나", "좋아! 꼬치부터 먹고 떡도 먹자.", "히히, 축제는 먹는 게 반이야!", "배 터지게 먹고 놀자!"],
-    timid: ["{fest}라 갈매미가 많아서 좀 떨려…", "내 옆에 있어", "에이, 다들 친절해", "응… 네 옆이면 괜찮을 것 같아.", "아, 알아… 그래도 많으면 떨린단 말이야.", "조금씩 구경해 볼게."],
-    easy: ["{fest}다~ 천천히 즐기자.", "응, 느긋하게 돌자", "에이, 축제엔 뛰어야지", "그치~ 천천히 걸어야 다 보여.", "하하, 뛰면 금방 끝나잖아~", "축제 끝날 때까지 쉬엄쉬엄 놀자~"],
-  },
-  sick: {
-    sea: ["콜록, {sick} 때문에 바다에 못 가.", "푹 쉬면 금방 나아", "에이, 물에 오래 있어서 그래", "응… 빨리 나아서 또 헤엄칠 거야.", "히, 들켰다. 너무 오래 헤엄쳤나 봐. 콜록.", "다 나으면 바다에서 만나!"],
-    night: ["…{sick} 때문에 머리가 멍해.", "따뜻하게 자", "에이, 밤새서 그래", "…응. 네가 걱정해 주니까 좀 낫다.", "…밤샌 거 아니야. 별 본 거야. 콜록.", "…오늘은 일찍 잘게."],
-    craft: ["콜록, {sick} 때문에 망치가 무거워.", "오늘은 푹 쉬어", "에이, 망치 탓이야?", "그래야겠다. 연장은 내일 들게.|고마워.", "망치는 죄 없지… 히, 내가 약해진 거야.", "다 나으면 다시 뚝딱할게."],
-    green: ["콜록… {sick} 때문에 꽃향기도 안 나.", "따뜻한 차 마셔", "에이, 코가 빨개", "응… 꽃잎 차 마시면 좀 나을 거야.", "빨, 빨갛다니… 꽃처럼 예쁘다는 거지? 히.", "나으면 꽃밭에서 만나."],
-    shiny: ["{sick} 걸려서 반짝이 줍기도 못 해…", "빨리 나을 거야", "에이, 반짝이는 도망 안 가", "그치? 너 말 들으니까 힘난다!", "히히, 맞아! 기다려 주겠지! 콜록.", "나으면 제일 먼저 반짝이 찾으러 갈래!"],
-    big: ["{sick} 때문에 입맛이 없어… 큰일이야.", "죽이라도 먹자", "에이, 네가 입맛이 없다고?", "응… 죽이면 조금 먹을 수 있을 것 같아.", "히, 나도 놀랐어! 진짜 아픈가 봐. 콜록.", "따뜻하게 먹고 푹 자면 나을 거야."],
-    timid: ["코, 콜록… {sick} 걸려서 무서워.", "금방 나아, 걱정 마", "에이, {sick:은} 별거 아냐", "고마워… 네가 그렇게 말하니까 안심돼.", "벼, 별거 아니어도 아프단 말이야… 콜록.", "약 먹고 푹 잘게."],
-    easy: ["콜록~ {sick}엔 푹 쉬는 게 최고야.", "응, 푹 쉬어", "에이, 안 아파도 쉬잖아", "그치~ 너도 무리하지 마.", "하하, 들켰다~ 그래도 지금은 진짜 쉬어야 해.", "다 나으면 또 느긋하게 놀자~"],
-  },
-  friend: {
-    sea: ["{friend:이랑} 어제 물장구쳤어. 엄청 웃겼어.", "재밌었겠다", "에이, 또 물싸움?", "응! {friend:이} 물 먹고 콜록콜록했어. 히히.", "히히, 물싸움은 매일 해도 재밌어!", "다음엔 너도 같이 하자!"],
-    night: ["{friend:은} 내 얘기를 잘 들어 줘.", "좋은 친구네", "에이, 너 말 많아?", "…응. 밤새 얘기해도 안 졸아. 신기하지.", "…많지 않아. {friend} 앞에서만 조금 많아.", "…너도 내 얘기 잘 들어 줘서 좋아."],
-    craft: ["{friend:이} 내 연장을 같이 닦아 줬어.", "고마운 친구다", "에이, 일 시킨 거지?", "그치? 덕분에 망치가 반짝반짝해.", "시킨 거 아니야! 먼저 해 준다고 했어.", "다음엔 {friend} 줄 걸 하나 만들 거야."],
-    green: ["{friend:이랑} 꽃밭에서 낮잠 잤어.", "포근했겠다", "에이, 꽃 깔고 잤어?", "응… 꽃향기 맡으며 자니까 꿈도 예뻤어.", "아니야, 꽃 옆에서 잤어… 히, 조심했다고.", "다음엔 너도 같이 눕자."],
-    shiny: ["{friend:한테} 예쁜 돌 하나 보여 줬어!", "좋아했겠다", "에이, 자랑했구나", "응! 눈이 동그래졌어!", "히히, 자랑 맞아! 근데 하나 줬어!", "다음엔 너한테도 보여 줄게!"],
-    big: ["{friend:이} 간식 나눠 줬어. 착하지?", "정말 착하다", "에이, 다 뺏어 먹었지?", "응! 그래서 나도 생선 반 줬어.", "히히, 반만 먹었어! 진짜 반!", "다음엔 내가 먼저 나눠 줄 거야."],
-    timid: ["{friend:이} 있어서 덜 쓸쓸해.", "좋은 친구 생겼네", "에이, 너 인기 많네", "응… 처음엔 말도 못 걸었는데 이젠 매일 봐.", "이, 인기는 무슨… 한 명이야. 히.", "너도… 내 친구 해 줄 거지?"],
-    easy: ["{friend:이랑} 낮잠 자는 게 최고야~", "부럽다", "에이, 또 잤어?", "그치~ 너도 다음에 끼워 줄게.", "하하, 낮잠은 몇 번 자도 좋아~", "다음 낮잠엔 너도 불러야지~"],
-  },
-  home: {
-    sea: ["우리 {home:에서도} 파도 소리가 들려.", "좋겠다, 부러워", "에이, 바람 소리 아냐?", "응! 밤에 누우면 자장가 같아.", "아니야! 파도야! 와서 들어 봐.", "나중에 우리 집 놀러 와."],
-    night: ["{home} 창문으로 달이 보여.", "예쁘겠다", "에이, 창문 작잖아", "…응. 달 뜨는 밤엔 불 끄고 봐.", "…작아도 달은 다 들어와. 흥.", "…달 밝은 날 놀러 와."],
-    craft: ["{home} 문틀, 내가 손봤어. 튼튼하지?", "응, 아주 튼튼해", "에이, 삐걱대던데?", "그치? 못을 두 개씩 박았거든.", "삐걱댄다고? 진짜? 당장 가서 볼게!", "다음엔 창틀도 고칠 거야."],
-    green: ["{home} 앞에 꽃을 심고 싶어.", "꽃 심으면 예쁘겠다", "에이, 벌써 꽃밭이잖아", "응… 노란 꽃이랑 하얀 꽃 섞어서.", "아직 모자라… 히, 더 많으면 더 좋아.", "꽃 피면 구경 와."],
-    shiny: ["{home:에} 반짝이 모아 둔 데가 있어. 비밀이야.", "비밀 지켜 줄게", "에이, 다 말했잖아", "고마워! 너한테만 말한 거야!", "앗, 그렇네! 그래도 어딘지는 말 안 했어!", "언젠가 보여 줄게. 약속!"],
-    big: ["{home:에} 간식 숨겨 놨어.", "든든하겠다", "에이, 벌써 다 먹었지?", "응! 배고플 때 하나씩 꺼내 먹어.", "히히, 반은 남았어. 반은!", "다음에 같이 먹자."],
-    timid: ["{home:에} 있으면 마음이 편해.", "집이 제일이지", "에이, 나와서 놀자", "응… 문 닫으면 하나도 안 무서워.", "노, 놀 거야… 너랑이면 괜찮아.", "가끔은… 이렇게 나와 볼게."],
-    easy: ["{home} 마당에 앉아 있으면 시간 가는 줄 몰라~", "좋은 자리네", "에이, 거기서만 살겠다", "그치~ 너도 언제 와서 앉아 봐.", "하하, 그럴까~ 밥만 누가 갖다주면.", "다음엔 마당에서 같이 쉬자~"],
-  },
-  wish: {
-    sea: ["나 요즘 바라는 게 있어. {wish}", "꼭 이뤄지면 좋겠다", "에이, 바라는 거 많네", "응! 네가 도와주면 금방일 거야.", "히히, 꿈은 크게 꾸는 거래!", "이뤄지면 제일 먼저 너한테 말할게!"],
-    night: ["…별한테 빌었어. {wish}", "꼭 이뤄질 거야", "에이, 별이 들어줄까?", "…응. 너도 같이 빌어 주면 더 빨리 될 거야.", "…들어줘. 별은 다 듣고 있어.", "…이뤄지면 같이 별 보자."],
-    craft: ["요즘 자꾸 생각나. {wish}", "같이 해 보자", "에이, 생각만 하지?", "진짜? 너랑 하면 금방이겠다.", "히, 들켰다. 그래도 자꾸 생각하면 방법이 떠오를 거야.", "준비되면 꼭 같이 하자."],
-    green: ["작은 소원이 하나 있어… {wish}", "이뤄졌으면 좋겠다", "에이, 작은 게 아닌데?", "응… 말하고 나니까 꼭 될 것 같아.", "그런가… 히, 그래도 꼭 바라는 거야.", "씨앗처럼 천천히 기다릴게."],
-    shiny: ["소원 있어! {wish}", "응원할게", "에이, 또 소원이야?", "고마워! 이뤄지면 반짝반짝 축하하자!", "히히, 소원은 많을수록 좋아!", "이뤄지는 날 꼭 같이 있자!"],
-    big: ["있잖아, {wish}", "꼭 될 거야", "에이, 또 배고픈 거 아니고?", "히히, 고마워! 그러면 힘이 날 것 같아.", "아니야! 배는 좀 고프지만 이건 진짜 소원이야!", "이뤄지면 크게 한턱낼게!"],
-    timid: ["저, 말해도 돼…? {wish}", "말해 줘서 고마워", "에이, 그게 다야?", "응… 말하고 나니까 좀 후련해.", "다, 다야… 작은 소원도 소원이야.", "언젠가… 이뤄지겠지?"],
-    easy: ["그냥 그런 생각이 들어~ {wish}", "언젠가 되겠지", "에이, 바라기만 하지?", "그치~ 천천히 기다리면 와.", "하하, 들켰네~ 그래도 바라다 보면 언젠가 와.", "이뤄지면 같이 누워서 축하하자~"],
-  },
-  fav: {
-    sea: ["요즘 {fav:이} 제일 재밌어!", "나도 해 보고 싶다", "에이, 바다보다?", "그치! 같이 하면 더 재밌을 거야.", "음… 바다 다음으로! 히히.", "다음에 같이 하자!"],
-    night: ["…요즘 {fav:이} 좋아. 하고 나면 마음이 편해.", "너랑 잘 맞네", "에이, 밤에만 하지?", "…응. 알아봐 줘서 고마워.", "…낮에도 해. 졸면서. 조금.", "…다음엔 너도 같이 해 볼래?"],
-    craft: ["요즘 {fav:에} 푹 빠졌어.", "멋지다", "에이, 일은 안 하고?", "그치? 하다 보면 시간 가는 줄 몰라.", "일도 해! 이건 쉬는 시간에만이야.", "더 잘하게 되면 보여 줄게."],
-    green: ["요즘 {fav:이} 마음에 들어.", "편해 보여서 좋다", "에이, 꽃은 어쩌고?", "응… 하고 나면 마음이 차분해져.", "꽃도 돌봐… 히, 둘 다 좋아.", "다음엔 같이 해 보자."],
-    shiny: ["나 요즘 {fav:에} 빠졌어! 엄청 신나!", "신나 보여", "에이, 금방 질리지?", "그치그치! 하루 종일 해도 안 질려!", "안 질려! 이번엔 진짜야! 히히.", "같이 하면 더 신날 거야!"],
-    big: ["요즘 {fav:이} 좋아. 하고 나면 밥이 꿀맛이야.", "그거 좋다", "에이, 결국 밥이네", "응! 너도 해 봐. 밥이 두 배로 맛있어.", "히히, 다 밥 맛있게 먹으려고 하는 거야.", "같이 하고 같이 먹자!"],
-    timid: ["요즘 {fav:이} 조금 좋아졌어.", "잘됐다", "에이, 조금만?", "응… 하다 보면 무서운 것도 잊어.", "마, 많이… 좋아졌어. 히.", "다음엔… 같이 할래?"],
-    easy: ["요즘 {fav:이} 딱 좋아~", "너랑 잘 어울려", "에이, 그것도 쉬엄쉬엄?", "그치~ 하고 있으면 기분이 느긋해져.", "하하, 당연하지~ 뭐든 쉬엄쉬엄이야.", "다음엔 같이 하자~"],
-  },
-  // 정 단계 마음: [하트 0, 1, 2, 3]
-  bond: {
-    sea: [
-      ["어, 안녕. 바닷바람 좋지?", "응, 상쾌해", "에이, 좀 춥다", "그치? 이 바람 맞으면 기분이 좋아져.|너도 자주 와.", "춥다고? 히히, 금방 익숙해져!", "또 바람 쐬러 와."],
-      ["또 왔네! 오늘 물이 맑아.", "또 보니까 반갑다", "에이, 매일 맑다며", "나도 반가워! 너 오는 날은 물도 더 맑은 것 같아.", "히히, 매일 맑아도 오늘이 제일 맑아!", "내일도 와서 같이 봐."],
-      ["너 오니까 파도도 신나 보여.", "나도 신난다", "에이, 바람 때문이지", "히히, 그치? 우리 둘 다 신났다!", "아니야, 네가 와서 그래! 진짜로.", "너랑 있으면 하루가 짧아."],
-      ["너랑 바닷가 걷는 게 제일 좋아.", "나도 그래", "에이, 바다가 더 좋지?", "그치? 우리 수평선 끝까지 같이 걸어 보자.", "음… 똑같이 좋아! 이건 엄청난 거야!", "앞으로도 계속 같이 걷자."],
-    ],
-    night: [
-      ["…누구? 아, 안녕.", "놀라게 해서 미안", "에이, 나야 나", "…괜찮아. 조용히 말해 줘서 고마워.", "…알아. 그냥 한 번 물어본 거야.", "…다음엔 밤에 와."],
-      ["밤하늘 봤어? 어제 별이 많았어.", "다음엔 같이 보자", "에이, 나 자고 있었어", "…응. 좋은 자리 알려 줄게.", "…아깝다. 오늘은 깨어 있어.", "…오늘 밤도 별 많을 거야."],
-      ["너랑 얘기하면 낮에도 잠이 깨.", "나도 너랑 얘기하는 게 좋아", "에이, 낮잠 안 자고?", "…그 말 좀 쑥스럽다. 그래도 좋아.", "…지금은 안 졸려. 너 때문에.", "…또 와. 낮이어도 돼."],
-      ["밤마다 네 생각 해. 진짜야.", "나도 네 생각 해", "에이, 별 생각이지?", "…진짜? 그럼 같은 하늘 보는 거네.", "…별도 생각하는데, 너를 더 해.", "…제일 예쁜 별자리, 너한테만 알려 줄게."],
-    ],
-    craft: [
-      ["안녕. 뭐 고칠 거 있어?", "아니, 인사하러 왔어", "에이, 너 고쳐 줄까?", "그래? 히, 그럼 잠깐 쉬어도 되겠다.", "날 고친다고? 하하, 난 튼튼해!", "고칠 거 생기면 불러."],
-      ["저 집 지붕, 내가 좀 봐 줬어.", "좋은 일 했네", "에이, 비 새던데?", "그치? 누가 알아주니까 좋다.", "새다니! 어디? 당장 가 볼게.", "다음엔 더 꼼꼼히 볼게."],
-      ["너 오면 일이 더 잘 돼.", "그럼 자주 올게", "에이, 일 도와 달라고?", "진짜? 좋아! 망치 하나 더 준비해 둘게.", "아니야! 그냥 옆에만 있어도 돼.", "다음엔 너 주려고 뭐 하나 만들 거야."],
-      ["너한테 줄 의자를 몰래 깎는 중이야.", "와, 정말 고마워", "에이, 다 말했잖아", "히, 다 되면 제일 좋은 자리에 놓아 줄게.", "앗! 몰래였는데… 그래도 모양은 비밀이야.", "이 마을 집들, 너랑 같이 지은 거나 마찬가지야."],
-    ],
-    green: [
-      ["안녕… 꽃 밟지 않게 조심해.", "응, 조심할게", "에이, 풀밖에 없는데", "고마워… 작은 꽃이 숨어 있거든.", "자세히 봐… 여기 작은 꽃 있잖아. 히.", "다음엔 꽃 이름 알려 줄게."],
-      ["저기 꽃이 피었어. 봤어?", "응, 예쁘더라", "에이, 못 봤는데?", "응… 내가 매일 물 줬거든.", "저기 울타리 옆이야… 가서 봐 봐.", "내일은 더 많이 필 거야."],
-      ["너 오니까 꽃도 웃는 것 같아.", "너도 웃는 것 같아", "에이, 꽃이 웃어?", "히… 들켰다. 나도 좋아서 그래.", "응, 웃어… 바람에 흔들리는 게 웃는 거야.", "네 몫으로 꽃 한 송이 남겨 뒀어."],
-      ["너랑 꽃밭을 만들고 싶어.", "좋아, 같이 만들자", "에이, 너 혼자도 잘하잖아", "정말? 네 이름 붙인 꽃도 심을래.", "혼자는 쓸쓸해… 너랑 해야 예뻐.", "네가 오는 날엔 꽃이 더 예뻐."],
-    ],
-    shiny: [
-      ["오, 반짝이는 거 있어?", "아니, 너 보러 왔어", "에이, 인사부터 해야지", "어, 나? 히히, 그것도 좋다!", "아, 맞다! 안녕! 반짝!", "다음엔 반짝이 하나 가져와 봐!"],
-      ["오늘 바닷가에서 반짝이 봤어!", "뭐였어?", "에이, 또 유리 조각이지?", "파란 돌이었어! 하늘 조각 같았어.", "유리 아니야! 이번엔 진짜 보석 같았어!", "다음에 같이 찾으러 가자!"],
-      ["너 오니까 마을이 더 반짝여.", "너도 반짝여", "에이, 해 때문이지", "히히, 우리 둘 다 반짝이네!", "아니야! 너 때문이라니까!", "제일 반짝이는 건 너한테 보여 줄게."],
-      ["넌 내 보물 같아. 진짜로.", "너도 내 보물이야", "에이, 반짝이보다?", "히히, 그럼 우리 서로 보물이다!", "응! 반짝이 다 줘도 안 바꿔!", "모은 반짝이 중에 제일 예쁜 거, 네 거야."],
-    ],
-    big: [
-      ["안녕. 배고프다…", "뭐 좀 먹었어?", "에이, 인사보다 밥?", "아직… 곧 먹을 거야. 걱정해 줘서 고마워.", "히히, 밥이 먼저 생각났어! 안녕!", "힘쓰는 일 있으면 맡겨 줘."],
-      ["나무 한 아름 번쩍 들었어!", "와, 힘세다", "에이, 작은 나무였지?", "그치? 밥 많이 먹은 덕분이야.", "아니야! 이만했어! 진짜야!", "무거운 거 있으면 불러."],
-      ["너랑 먹으면 더 맛있을 것 같아.", "그럼 같이 먹자", "에이, 다 네가 먹잖아", "좋아! 제일 큰 생선 구울게.", "히히, 이번엔 반 줄게! 진짜 반!", "다음 밥은 꼭 같이 먹자."],
-      ["제일 맛있는 거 생기면 너 줄게. 반은.", "반이면 충분해", "에이, 다 주는 거 아니고?", "히히, 너라서 반이나 주는 거야.", "음… 그럼 반의 반 더! 이게 최선이야!", "너 오면 배고픈 것도 잊어."],
-    ],
-    timid: [
-      ["나, 나한테 할 말 있어…?", "그냥 인사하고 싶었어", "에이, 왜 숨어?", "아… 고마워. 인사해 줘서.", "수, 숨은 거 아니야… 쉬고 있었어.", "다음에도… 인사해 줘."],
-      ["오늘은 덜 무서워.", "잘됐다, 다행이야", "에이, 어제는 무서웠어?", "응… 네가 자주 와 줘서 그런가 봐.", "어, 어제는 조금… 오늘은 아주 조금.", "내일은 더 덜 무서울 거야."],
-      ["나 요즘 용기가 조금 생겼어.", "멋지다, 응원해", "에이, 아직 떨던데?", "고, 고마워… 네 덕분이야.", "떠, 떨어도 용기 낸 거야… 히.", "다음엔 내가 먼저 말 걸어 볼게."],
-      ["너랑 있으면 하나도 안 무서워.", "나도 네가 좋아", "에이, 진짜 하나도?", "히… 그 말 들으니까 얼굴이 뜨거워.", "지, 진짜야… 거미만 빼고.", "고마워. 늘 와 줘서."],
-    ],
-    easy: [
-      ["안녕~ 급할 거 없지? 천천히 있다 가.", "응, 천천히 있을게", "에이, 나 바쁜데", "그치~ 서두르면 놓치는 게 많아.", "하하, 바빠도 잠깐 숨은 쉬어야지~", "또 들러~"],
-      ["또 왔구나~ 반가워.", "나도 반가워", "에이, 졸린 목소리네", "그치~ 너 오니까 기분이 좋다.", "하하, 원래 이 목소리야~", "자주 와~"],
-      ["너랑 있으면 시간이 천천히 가.", "나도 편해", "에이, 원래 느리잖아", "그치~ 우리 잘 맞나 봐.", "하하, 너랑 있으면 더 느려~ 좋은 거야.", "오늘도 와 줘서 좋다~"],
-      ["너는 내 제일 편한 친구야.", "너도 그래", "에이, 쉬는 거 다음으로?", "히~ 아무 말 안 해도 좋아. 그냥 있어.", "하하, 쉬는 것보다 위야~ 진짜로.", "다음엔 마당에서 같이 쉬자~"],
-    ],
-  },
+/** 대본에 쓸 수 있는 값 이름들 */
+export const TALK_TOKENS = ["job", "doing", "weather", "fest", "sick", "friend", "home", "wish", "fav", "inside"];
+const WET_KIND = { 비: "rain", 폭풍: "storm", 눈: "snow" };
+/** 대본 7번째 칸(언제)에 쓰는 조건. job:<직업 id>(job:fisher) · fav:<활동 id>(fav:swim)도 됨. favwork = 좋아하게 된 일이 일(벌목·낚시…)임 */
+export const WHEN_TAGS = {
+  day: c => !c.night, night: c => !!c.night, morning: c => !!c.morning,
+  clear: c => !c.weather, wet: c => !!c.weather,
+  rain: c => (c.wk || WET_KIND[c.weather]) === "rain", storm: c => (c.wk || WET_KIND[c.weather]) === "storm", snow: c => (c.wk || WET_KIND[c.weather]) === "snow",
+  out: c => !c.inside, in: c => !!c.inside, athome: c => !!c.atHome,
+  face: c => !c.call, call: c => !!c.call,
+  fest: c => !!c.fest, sick: c => !!c.sick, work: c => !!c.doing, favwork: c => WORK_KINDS.has(c.favId),
 };
-/** 성향마다 피하는 이야깃거리(지금 상태와 안 맞는 말): 밤 성향의 「낮엔 졸려」는 밤엔 안 함 */
-const TOPIC_SKIP = { self: { night: c => c.night, easy: c => c.night || !!c.weather, shiny: c => !!c.weather },   // 「햇살 좋다」「햇빛에 비친 조개」는 밤이나 비 오는 날엔 안 함
-  morning: { sea: c => !!c.weather, shiny: c => !!c.weather, green: c => !!c.weather } };   // 맑은 아침 바다 · 아침 햇빛 · 이슬은 비 눈 폭풍 오는 아침엔 안 함
+const whenOne = (c, tag) => { const neg = tag[0] === "!", t = neg ? tag.slice(1) : tag;
+  const ok = t.startsWith("job:") ? c.jobId === t.slice(4) : t.startsWith("fav:") ? c.favId === t.slice(4) : WHEN_TAGS[t] ? WHEN_TAGS[t](c) : false; return neg ? !ok : ok; };
+/** 「언제」 조건이 지금 다 맞나(없으면 늘 맞음) */
+export const whenOk = (c, when) => !when || String(when).split(/\s+/).filter(Boolean).every(t => whenOne(c, t));
+export const whenTagKnown = tag => { const t = tag[0] === "!" ? tag.slice(1) : tag; return !!WHEN_TAGS[t] || (t.startsWith("job:") && !!JOBS[t.slice(4)]) || (t.startsWith("fav:") && !!ACTIVITY_NAME[t.slice(4)]); };
 
-// 전화 받을 때 첫마디 · 헤어질 때
-export const CALL_HELLO = { sea: "여보세요? 응, 나야! 파도 소리 들려?", night: "…여보세요. 응, 나야.", craft: "여보세요? 망치 잠깐 내려놓을게.", green: "여보세요? 아, 너구나.",
-  shiny: "여보세요! 전화 왔다, 반짝!", big: "여보세요? 우물우물… 아, 미안!", timid: "여, 여보세요…? 아, 너구나…", easy: "여보세요~ 응, 나야~" };
-export const BYE = { sea: "또 와! 파도랑 기다릴게.", night: "…또 봐. 밤에 와도 돼.", craft: "또 와. 뭐 만들어 놓을게.", green: "또 봐. 꽃에 물 주고 올게.",
-  shiny: "또 봐! 반짝!", big: "또 와! 간식 남겨 둘게.", timid: "또… 와 줄 거지?", easy: "또 봐~ 천천히 가." };
+/** TOPIC_LINES[이야깃거리][성향] = 대본 여러 개(bond는 [하트 0, 1, 2, 3] 단계마다 대본 여러 개) */
+export const TOPIC_LINES = Object.fromEntries(TOPICS.map(tp => [tp, Object.fromEntries(Object.entries(VOICE_LINES).map(([v, d]) => [v, d.TOPIC?.[tp] || []]))]));
+/** 한마디들(성향마다 여러 개): hello 전화 받는 첫마디 · bye 헤어질 때 · back 하던 얘기로 돌아오는 말 · clue 🎁 이어 주는 말 · rumor 👂 이어 주는 말. 글 또는 [글, 언제] */
+export const SAY_KINDS = ["hello", "bye", "back", "clue", "rumor"];
+export const SAY_LINES = Object.fromEntries(Object.entries(VOICE_LINES).map(([v, d]) => [v, d.SAY || {}]));
+const sayText = e => (Array.isArray(e) ? e[0] : e);
+const sayFirst = kind => Object.fromEntries(Object.entries(SAY_LINES).map(([v, s]) => [v, sayText(s[kind]?.[0])]));
+// 성향마다 첫 번째 한마디(예전 이름 그대로 — 화면은 sayLine으로 여러 개 중 고름)
+export const CALL_HELLO = sayFirst("hello"), BYE = sayFirst("bye"), BACK = sayFirst("back"), CLUE_BRIDGE = sayFirst("clue"), RUMOR_BRIDGE = sayFirst("rumor");
 /** 성향마다 더 반가워하는 대꾸: warm 맞장구 · play 장난 */
 export const LIKES_REPLY = { sea: "play", night: "warm", craft: "warm", green: "warm", shiny: "play", big: "play", timid: "warm", easy: "play" };
-/** 고르기 단추. warm·play 글은 이야깃거리마다(TOPIC_LINES), 나머지는 늘 같음 */
+/** 고르기 단추. warm·play 글은 대본마다(TOPIC_LINES), 나머지는 늘 같음 */
 export const CHOICE = {
   warm: { icon: "😊" },
   play: { icon: "😄" },
@@ -229,16 +78,9 @@ export const CHOICE = {
   rumor: { icon: "👂", label: "요즘 마을 소식 있어?" },
   bye: { icon: "👋", label: "또 봐" },
 };
-// 🎁·👂를 고르면 먼저 이어 주는 말(갑자기 다른 얘기로 튀지 않게), 끝나고 아직 대꾸 전이면 하던 얘기로 돌아오는 말
-export const CLUE_BRIDGE = { sea: "좋아하는 거? 음, 잠깐만!", night: "…좋아하는 거? 음…", craft: "좋아하는 거라… 음, 생각 좀 해 볼게.", green: "아, 좋아하는 거? 음…",
-  shiny: "좋아하는 거? 음, 뭐가 있더라!", big: "좋아하는 거? 우물우물… 잠깐만.", timid: "조, 좋아하는 거…? 음…", easy: "좋아하는 거~? 음, 어디 보자~" };
 export const CLUE_SAY = { 2: "나 {cat:을} 정말 좋아해.", 1: "딱 떠오르는 건 없네. {cat:은} 좋지도 싫지도 않아.", 0: "좋아하는 건 잘 모르겠고… {cat:은} 좀 별로야. 이건 알아 둬." };
 export const CLUE_KNOWN = "좋아하는 거? 이제 너도 다 알잖아. 히히.";
-export const RUMOR_BRIDGE = { sea: "마을 소식? 아, 들은 거 있어!", night: "…소식? 음, 하나 들었어.", craft: "소식이라… 일하다 들은 게 있어.", green: "마을 소식? 음… 바람결에 들었는데.",
-  shiny: "소식? 있지있지! 들어 봐!", big: "소식? 밥 먹다 들었는데…", timid: "소, 소식…? 하나 들었어…", easy: "소식~? 음, 들은 게 있긴 해~" };
 export const RUMOR_NONE = "마을 소식? 음… 오늘은 조용하네. 별일 없대.";
-export const BACK = { sea: "아 참, 아까 하던 얘기 말이야!", night: "…아, 아까 하던 얘기.", craft: "아, 그건 그렇고 아까 얘기 말이야.", green: "아, 아까 하던 얘기…",
-  shiny: "아 맞다, 아까 얘기!", big: "아, 그래서 아까 얘기 말인데.", timid: "아, 아까 하던 얘기… 이어서 해도 돼?", easy: "아~ 그래서 아까 얘기 말이야~" };
 
 // ---- 글 채우기: {key} 또는 {key:조사}(받침에 맞춰: 이 · 은 · 을 · 이랑 · 에 · 에서도 · 한테 · 과 · 이야)
 const TK_JOSA = { 이: ["이", "가"], 은: ["은", "는"], 을: ["을", "를"], 이랑: ["이랑", "랑"], 과: ["과", "와"], 에: ["에", "에"], 에서도: ["에서도", "에서도"], 한테: ["한테", "한테"], 이야: ["이야", "야"] };
@@ -269,8 +111,8 @@ export function talkCtx(w, u, { mode = "face", day = "" } = {}) {
   const wk = w?.weather?.kind, wet = wk === "rain" || wk === "storm" || wk === "snow", fest = w?.festival ? festivalOf(w.festival.id)?.def?.name || null : null;
   const hour = Number.isFinite(w?.hour) ? w.hour : null, night = w?.isNight === true, morning = !night && hour != null && hour >= 5 && hour < 10;
   return {
-    name: u?.name || "", voice, stage, day, mode, call: mode === "call",
-    job: JOBS[u?.job]?.name || null, jobIcon: JOBS[u?.job]?.icon || "🐦", friend: bf?.name || null, fav: fav ? ACTIVITY_NAME[fav] || null : null,
+    id: u?.unitId ?? u?.name ?? "", name: u?.name || "", voice, stage, day, mode, call: mode === "call", wk: wet ? wk : null, atHome: !!inB && u?.insideBuildingId === u?.home,
+    jobId: JOBS[u?.job] ? u.job : null, job: JOBS[u?.job]?.name || null, jobIcon: JOBS[u?.job]?.icon || "🐦", friend: bf?.name || null, fav: fav ? ACTIVITY_NAME[fav] || null : null, favId: fav && ACTIVITY_NAME[fav] ? fav : null,
     home: home ? BUILDINGS[home.defId]?.name || null : null, inside: inB ? BUILDINGS[inB.defId]?.name || null : null,
     wish: wd ? tkEndPunct(wishText(wd, w, u, wish)) || null : null, weather: wet ? WEATHER[wk]?.name || null : null, fest,
     sick: u?.sick ? SICK[u.sick.kind]?.name || "감기" : null, doing: talkDoing(u), night, morning, asleep: isAsleep(u),
@@ -279,33 +121,86 @@ export function talkCtx(w, u, { mode = "face", day = "" } = {}) {
 /** 지금 일어나는 일 하나(앞선 것이 먼저): 아픔 → 축제 → 비와 눈 → 일하는 중 → 밤 → 아침 → 없음 */
 export function situationOf(c) { return TOPIC_NOW.find(t => c[TOPIC_NEED[t]]) || null; }
 
-/** 이 이야깃거리의 날 글(이 성향, 정 단계) */
-export const rawTopic = (topic, voice, stage = 0) => { const v = TOPIC_LINES[topic]?.[voice] || TOPIC_LINES[topic]?.easy; return topic === "bond" ? v?.[Math.max(0, Math.min(3, stage | 0))] : v; };
-/** 이 이야깃거리를 지금 값으로 채운 것: { topic, open: [글], warm, play, W: [글], P: [글], end } 또는 null(값이 없거나 지금 안 맞음) */
-export function topicLines(c, topic) {
-  const need = TOPIC_NEED[topic]; if (need && !c[need]) return null;
-  if (TOPIC_SKIP[topic]?.[c.voice]?.(c)) return null;
-  const raw = rawTopic(topic, c.voice, c.stage); if (!raw) return null;
-  const f = raw.map(s => fill(s, c)); if (f.some(s => s == null)) return null;
-  const sp = s => s.split("|").map(x => x.trim()).filter(Boolean);
-  return { topic, open: sp(f[0]), warm: f[1], play: f[2], W: sp(f[3]), P: sp(f[4]), end: f[5] };
+/** 이 이야깃거리의 날 대본들(이 성향, 정 단계). 없는 성향은 느긋으로 */
+export const rawScripts = (topic, voice, stage = 0) => { const t = TOPIC_LINES[topic], v = t?.[voice]?.length ? t[voice] : t?.easy; return (topic === "bond" ? v?.[Math.max(0, Math.min(3, stage | 0))] : v) || []; };
+/** 첫 번째 대본(예전 rawTopic) */
+export const rawTopic = (topic, voice, stage = 0) => rawScripts(topic, voice, stage)[0];
+const tkSplit = s => s.split("|").map(x => x.trim()).filter(Boolean);
+/** 대본 하나를 지금 값으로 채움(값이 없거나 「언제」가 안 맞으면 null) */
+function fillScript(c, raw) {
+  if (!raw || !whenOk(c, raw[6])) return null;
+  const f = raw.slice(0, 6).map(s => fill(s, c)); if (f.some(s => s == null)) return null;
+  return { open: tkSplit(f[0]), warm: f[1], play: f[2], W: tkSplit(f[3]), P: tkSplit(f[4]), end: f[5] };
+}
+/** 지금 쓸 수 있는 대본들: [{ i: 몇 번째 대본, L }] */
+export function scriptsFor(c, topic) {
+  const need = TOPIC_NEED[topic]; if (need && !c[need]) return [];
+  const out = []; rawScripts(topic, c.voice, c.stage).forEach((raw, i) => { const L = fillScript(c, raw); if (L) out.push({ i, L }); }); return out;
+}
+/** 이 이야깃거리를 지금 값으로 채운 것: { topic, v: 대본 번호, open: [글], warm, play, W: [글], P: [글], end } 또는 null(쓸 대본이 없음).
+ *  v = 고른 대본 번호(없으면 c.vi[topic], 그것도 없으면 쓸 수 있는 첫 대본) */
+export function topicLines(c, topic, v = c?.vi?.[topic]) {
+  const all = scriptsFor(c, topic); if (!all.length) return null;
+  const s = all.find(x => x.i === v) || all[0]; return { topic, v: s.i, ...s.L };
 }
 /** 지금 꺼낼 수 있는 이야깃거리들 */
-export const topicsFor = c => TOPICS.filter(t => topicLines(c, t));
-/** 오늘 n번째 이야기의 이야깃거리(월드 난수 없음): 첫 이야기는 지금 일어나는 일이 먼저, 그 밖엔 날짜·갈매미·차례 해시 */
-export function pickTopic(c, n = 0) {
-  const av = topicsFor(c); if (!av.length) return "self";
-  const now = TOPIC_NOW.find(t => av.includes(t));
-  if (now && (n <= 1 || pickIdx(2, c.day, c.name, "now", n) === 0)) return now;
-  return av[pickIdx(av.length, c.day, c.name, "tp", n)];
+export const topicsFor = c => TOPICS.filter(t => scriptsFor(c, t).length);
+/** 고른 이야깃거리를 실제로 쓸 것으로(쓸 대본이 없으면 성향 → 정 단계 이야기) */
+const realTopic = (c, topic) => [topic, "self", "bond"].find(t => scriptsFor(c, t).length) || "bond";
+const tkFallback = (c, topic) => topicLines(c, realTopic(c, topic));
+/** 대본 열쇠(최근 쓴 대본 기억용): 성향.이야깃거리[정 단계].번호 */
+export const scriptKey = (c, topic, i) => `${c.voice}.${topic}${topic === "bond" ? Math.max(0, Math.min(3, c.stage | 0)) : ""}.${i}`;
+export const TALK_RECENT = 40, TALK_RECENT_TOPICS = 2, TALK_TODAY_MAX = 400;
+
+/** 오늘 n번째 이야기의 이야깃거리(월드 난수 없음): 첫 이야기는 지금 일어나는 일이 먼저, 그 밖엔 날짜·갈매미·차례 해시.
+ *  mem(이 갈매미의 기억 { s: 최근 대본 열쇠, t: 최근 이야깃거리 })이 있으면 최근 이야깃거리 둘을 피하고, 안 쓴 대본이 남은 이야깃거리를 먼저 */
+export function pickTopic(c, n = 0, mem = null) {
+  let av = topicsFor(c); if (!av.length) return "self";
+  const lastT = mem?.t || [], recent = mem?.s || [];
+  const notLast = av.filter(t => !lastT.includes(t)); if (notLast.length) av = notLast;
+  if (recent.length) { const fresh = av.filter(t => scriptsFor(c, t).some(x => !recent.includes(scriptKey(c, t, x.i)))); if (fresh.length) av = fresh; }
+  const now = TOPIC_NOW.find(t => av.includes(t)), who = c.id ?? c.name;
+  if (now && (n <= 1 || pickIdx(2, c.day, who, "now", n) === 0)) return now;
+  return av[pickIdx(av.length, c.day, who, "tp", n)];
 }
+/** 이 이야깃거리에서 쓸 대본 번호(없으면 -1): 이 갈매미가 최근 TALK_RECENT번 안에 쓴 대본은 빼고(다 썼으면 가장 오래전 것),
+ *  오늘 아무 갈매미도 안 쓴 대본을 먼저(today = 오늘 쓴 열쇠들). 나머지는 날짜·갈매미·차례 해시 */
+export function pickScript(c, topic, n = 0, mem = null, today = null) {
+  const E = scriptsFor(c, topic).map(x => x.i); if (!E.length) return -1;
+  const key = i => scriptKey(c, topic, i), recent = mem?.s || [];
+  let pool = E.filter(i => !recent.includes(key(i)));
+  if (!pool.length) { const age = i => recent.indexOf(key(i)), old = Math.min(...E.map(age)); pool = E.filter(i => age(i) === old); }
+  if (today?.length) { const fresh = pool.filter(i => !today.includes(key(i))); if (fresh.length) pool = fresh; }
+  return pool[pickIdx(pool.length, c.day, c.id ?? c.name, topic, n, "v")];
+}
+/** 이 갈매미의 대화 기억(저장 안 함, 켜 둔 동안만): { s: 최근 대본 열쇠(오래된 것부터), t: 최근 이야깃거리 } */
+export const talkMemOf = u => { if (!u) return { s: [], t: [] }; const m = u.talkMem; if (m && Array.isArray(m.s) && Array.isArray(m.t)) return m; return (u.talkMem = { s: [], t: [] }); };
+/** 마을에서 오늘 쓴 대본 열쇠들(저장 안 함). 날이 바뀌면 비움 */
+export const talkTodayOf = (w, day = "") => { if (!w) return []; if (!w.talkToday || w.talkToday.d !== day) w.talkToday = { d: day, k: [] }; return w.talkToday.k; };
+/** 이야기 하나 시작: 이야깃거리와 대본을 고르고(c.vi에 적음) 기억에 남김. 돌려주는 값 = 실제 이야깃거리(화면이 대꾸·답하는 말에 그대로 넘김) */
+export function planTalk(w, u, c, n = 0) {
+  c.n = n; if (c.asleep) return pickTopic(c, n);
+  const mem = talkMemOf(u), today = talkTodayOf(w, c.day), topic = realTopic(c, pickTopic(c, n, mem)), v = pickScript(c, topic, n, mem, today);
+  c.vi = { [topic]: v };
+  if (v >= 0) { const k = scriptKey(c, topic, v); mem.s = [...mem.s.filter(x => x !== k), k].slice(-TALK_RECENT); if (!today.includes(k)) { today.push(k); if (today.length > TALK_TODAY_MAX) today.shift(); } }
+  mem.t = [...mem.t.filter(x => x !== topic), topic].slice(-TALK_RECENT_TOPICS);
+  return topic;
+}
+/** 한마디(hello · bye · back · clue · rumor) 하나: 이 성향의 것 중 지금 맞는 것을 날짜·갈매미·차례로 고름(salt = 같은 이야기에서 두 번째면 다른 것) */
+export function sayLine(c, kind, salt = 0) {
+  const pool = (SAY_LINES[c.voice]?.[kind]?.length ? SAY_LINES[c.voice][kind] : SAY_LINES.easy[kind]) || [];
+  const ok = pool.map(e => (Array.isArray(e) ? (whenOk(c, e[1]) ? fill(e[0], c) : null) : fill(e, c))).filter(Boolean);
+  if (!ok.length) return sayText(pool[0]) || "";
+  return ok[(pickIdx(ok.length, c.day, c.id ?? c.name, kind, c.n ?? 0) + salt) % ok.length];
+}
+export const byeLine = c => sayLine(c, "bye");
 /** 여는 말 줄들: [{ t, nar?, tag }]. 자는 중이면 잠꼬대와 설명만(고르기 없음) */
 export function openLines(c, n = 0, topic = pickTopic(c, n)) {
   if (c.asleep) return c.call ? [{ t: "뚜르르… 뚜르르…", nar: true }, { t: `${josa(c.name, "이", "가")} 자고 있어서 받지 않아요. 깨면 볼 수 있게 메시지를 남겼어요`, nar: true }]
     : [{ t: "쿨쿨… zZ" }, { t: `${josa(c.name, "은", "는")} 자고 있어요. 깨면 다시 말 걸어 봐요`, nar: true }];
   const out = [];
-  if (c.call) { out.push({ t: CALL_HELLO[c.voice], tag: "call" }); if (c.inside) out.push({ t: `나 지금 ${josa(c.inside, "에", "에")} 있어.`, tag: "call" }); }
-  const L = topicLines(c, topic) || topicLines(c, "self") || topicLines(c, "bond");
+  if (c.call) { out.push({ t: sayLine(c, "hello"), tag: "call" }); if (c.inside) out.push({ t: `나 지금 ${josa(c.inside, "에", "에")} 있어.`, tag: "call" }); }
+  const L = tkFallback(c, topic);
   for (const t of L.open) out.push({ t, tag: L.topic });
   return out;
 }
@@ -321,7 +216,7 @@ export function talkFromSave(s) {
 /** 지금 보여 줄 고르기(2~4개). picked = 이번 이야기에서 이미 고른 것들(Set). topic = 이번 이야깃거리(대꾸 글이 여는 말에 맞게) */
 export function choicesFor(c, f, picked = new Set(), { clue = true, rumor = true, topic = "self" } = {}) {
   if (c.asleep) return [];
-  const out = [], L = topicLines(c, topic) || topicLines(c, "self") || topicLines(c, "bond");
+  const out = [], L = tkFallback(c, topic);
   if (!picked.has("bond")) out.push({ id: "warm", icon: CHOICE.warm.icon, label: L.warm }, { id: "play", icon: CHOICE.play.icon, label: L.play });
   if (clue && !f.c && !picked.has("clue")) out.push({ id: "clue", ...CHOICE.clue });
   if (rumor && !f.r && !picked.has("rumor")) out.push({ id: "rumor", ...CHOICE.rumor });
@@ -330,14 +225,68 @@ export function choicesFor(c, f, picked = new Set(), { clue = true, rumor = true
 }
 /** 대꾸에 답하는 말: kind = "warm" | "play". { liked: 이 성향이 더 좋아하는 쪽, lines: [{ t, tag }] } — 답하는 말(한두 박자) + 마무리, 모두 같은 이야깃거리 */
 export function replyLines(c, kind, topic = "self") {
-  const L = topicLines(c, topic) || topicLines(c, "self") || topicLines(c, "bond"), liked = LIKES_REPLY[c.voice] === kind;
+  const L = tkFallback(c, topic), liked = LIKES_REPLY[c.voice] === kind;
   const body = kind === "play" ? L.P : L.W;
   return { liked, topic: L.topic, lines: [...body, L.end].map(t => ({ t, tag: L.topic })) };
 }
 /** 🎁·👂 뒤 아직 대꾸 전이면 하던 얘기로 돌아오는 말 */
-export const backLine = (c, topic = "self") => ({ t: BACK[c.voice] || BACK.easy, tag: (topicLines(c, topic) || topicLines(c, "self") || topicLines(c, "bond")).topic });
+export const backLine = (c, topic = "self", salt = 0) => ({ t: sayLine(c, "back", salt), tag: tkFallback(c, topic).topic });
 /** 하던 얘기로 돌아오는 말 + 여는 말 끝줄을 한 번 더(고르기 단추가 바로 그 말에 답하게) */
-export function backLines(c, topic = "self") { const L = topicLines(c, topic) || topicLines(c, "self") || topicLines(c, "bond"); return [backLine(c, topic), { t: L.open[L.open.length - 1], tag: L.topic }]; }
+export function backLines(c, topic = "self") { const L = tkFallback(c, topic); return [backLine(c, topic), { t: L.open[L.open.length - 1], tag: L.topic }]; }
+
+// ---- 대사 검사(tests/talkdata.test.js): 새 대본을 넣으면 이 검사가 모두 통과해야 함. 돌려주는 값 = 문제 글 목록(없으면 [])
+/** 길이 잴 때 채우는 보기 값 */
+export const TALK_SAMPLE = { job: "낚시꾼", doing: "물주기", weather: "폭풍", fest: "봄꽃 축제", sick: "감기", friend: "구름빵", home: "작은 집", wish: "축제 하자!", fav: "산책", inside: "카페" };
+/** 글자 수 한도(채운 뒤, 한 줄마다). 대꾸 단추는 12자 안쪽을 권하고 16자를 넘으면 안 됨 */
+export const TALK_MAX = { open: 34, label: 16, labelSoft: 12, reply: 40, end: 34, say: 34 };
+const TK_ANSWERY = /^(응|그치|맞아|고마워|아니|그래|좋아|진짜\?)/;   // 여는 말이 대답처럼 시작하면 안 됨
+export function validateTalkData(data = VOICE_LINES) {
+  const bad = [], len = s => [...s].length;
+  const checkText = (where, s, max, { bar = false, lines = 1 } = {}) => {
+    if (typeof s !== "string" || !s.trim()) { bad.push(`${where}: 빈 글`); return; }
+    if (/[()·]/.test(s)) bad.push(`${where}: 가운뎃점이나 괄호 「${s}」`);
+    const rest = s.replace(TOKEN, ""); if (/[{}]/.test(rest)) bad.push(`${where}: 자리표시 모양이 틀림 「${s}」`);
+    for (const m of s.matchAll(TOKEN)) { if (!TALK_TOKENS.includes(m[1])) bad.push(`${where}: 모르는 값 {${m[1]}}`); if (m[2] && !TK_JOSA[m[2]]) bad.push(`${where}: 모르는 조사 {${m[1]}:${m[2]}}`); }
+    if (!bar && s.includes("|")) bad.push(`${where}: 여기엔 | 를 못 씀 「${s}」`);
+    const parts = s.split("|"); if (parts.length > lines) bad.push(`${where}: ${lines}줄까지 「${s}」`);
+    if (parts.some(x => !x.trim())) bad.push(`${where}: | 앞뒤가 빔 「${s}」`);
+    const f = fill(s, TALK_SAMPLE); if (f) for (const x of f.split("|")) if (len(x.trim()) > max) bad.push(`${where}: ${len(x.trim())}자 > ${max} 「${x.trim()}」`);
+  };
+  const checkWhen = (where, when) => { if (when == null) return; if (typeof when !== "string" || !when.trim()) { bad.push(`${where}: 언제 칸은 글이어야 함`); return; } for (const t of when.split(/\s+/).filter(Boolean)) if (!whenTagKnown(t)) bad.push(`${where}: 모르는 조건 ${t}`); };
+  const checkScript = (where, r, opens) => {
+    if (!Array.isArray(r) || (r.length !== 6 && r.length !== 7)) { bad.push(`${where}: 칸이 6개(또는 언제까지 7개)여야 함`); return; }
+    checkText(`${where} 여는 말`, r[0], TALK_MAX.open, { bar: true, lines: 2 }); checkText(`${where} 😊 대꾸`, r[1], TALK_MAX.label); checkText(`${where} 😄 대꾸`, r[2], TALK_MAX.label);
+    checkText(`${where} 😊 답`, r[3], TALK_MAX.reply, { bar: true, lines: 2 }); checkText(`${where} 😄 답`, r[4], TALK_MAX.reply, { bar: true, lines: 2 }); checkText(`${where} 마무리`, r[5], TALK_MAX.end);
+    checkWhen(where, r[6]);
+    if (typeof r[0] === "string" && TK_ANSWERY.test(r[0].trim())) bad.push(`${where}: 여는 말이 대답처럼 시작함 「${r[0]}」`);
+    if (r[1] === r[2]) bad.push(`${where}: 대꾸 둘이 같음`); if (r[3] === r[4]) bad.push(`${where}: 답하는 말 둘이 같음`);
+    if (typeof r[0] === "string") { if (opens.has(r[0])) bad.push(`${where}: 여는 말이 ${opens.get(r[0])}과 같음`); else opens.set(r[0], where); }
+  };
+  const plain = r => Array.isArray(r) && r[6] == null && r.slice(0, 6).every(s => typeof s === "string" && !tokensOf(s).length);
+  for (const v of DISPS) {
+    const d = data?.[v]; if (!d?.TOPIC || !d?.SAY) { bad.push(`${v}: TOPIC과 SAY가 있어야 함`); continue; }
+    const opens = new Map();
+    for (const k of Object.keys(d.TOPIC)) if (!TOPICS.includes(k)) bad.push(`${v}: 모르는 이야깃거리 ${k}`);
+    for (const tp of TOPICS) {
+      const list = d.TOPIC[tp];
+      if (tp === "bond") {
+        if (!Array.isArray(list) || list.length !== 4) { bad.push(`${v} bond: 정 단계 넷(하트 0~3)이어야 함`); continue; }
+        list.forEach((st, k) => { if (!Array.isArray(st) || !st.length) { bad.push(`${v} bond ${k}: 대본이 없음`); return; } st.forEach((r, i) => checkScript(`${v} bond${k} #${i + 1}`, r, opens));
+          if (!st.some(plain)) bad.push(`${v} bond ${k}: 값과 언제 없이 늘 쓸 수 있는 대본이 하나는 있어야 함(마지막 기댈 곳)`); });
+      } else {
+        if (!Array.isArray(list) || !list.length) { bad.push(`${v} ${tp}: 대본이 없음`); continue; }
+        list.forEach((r, i) => checkScript(`${v} ${tp} #${i + 1}`, r, opens));
+      }
+    }
+    for (const k of SAY_KINDS) {
+      const list = d.SAY[k]; if (!Array.isArray(list) || !list.length) { bad.push(`${v} ${k}: 한마디가 없음`); continue; }
+      list.forEach((e, i) => { const where = `${v} ${k} #${i + 1}`; if (Array.isArray(e)) { if (e.length !== 2) bad.push(`${where}: [글, 언제] 꼴이어야 함`); checkText(where, e[0], TALK_MAX.say); checkWhen(where, e[1]); } else checkText(where, e, TALK_MAX.say); });
+      if (!list.some(e => typeof e === "string" && !tokensOf(e).length)) bad.push(`${v} ${k}: 값과 언제 없이 늘 쓸 수 있는 한마디가 하나는 있어야 함`);
+      const texts = list.map(sayText); if (new Set(texts).size !== texts.length) bad.push(`${v} ${k}: 같은 한마디가 두 번`);
+    }
+  }
+  return bad;
+}
 
 // ---- 🎁 취향 단서: 아직 모르는 갈래 중 좋아하는 것 → 꺼리는 것 → 보통 차례로 하나. 진짜 반응(giftTier)
 const CAT_ITEM = {}; for (const i of ITEMS) { const d = giftDef(i.id); if (d?.cat && d.cat !== "best" && d.cat !== "warm" && !CAT_ITEM[d.cat]) CAT_ITEM[d.cat] = i.id; }
@@ -351,7 +300,7 @@ export function pickClue(u) {
 }
 export const clueLine = (c, clue) => (clue ? fill(CLUE_SAY[clue.tier], { cat: clue.name }) : CLUE_KNOWN);
 /** 🎁 대답 줄들: 이어 주는 말 → 진짜 취향(다 알면 한 줄로) */
-export const clueLines = (c, clue) => (clue ? [{ t: CLUE_BRIDGE[c.voice] || CLUE_BRIDGE.easy, tag: "clue" }, { t: clueLine(c, clue), tag: "clue" }] : [{ t: CLUE_KNOWN, tag: "clue" }]);
+export const clueLines = (c, clue) => (clue ? [{ t: sayLine(c, "clue"), tag: "clue" }, { t: clueLine(c, clue), tag: "clue" }] : [{ t: CLUE_KNOWN, tag: "clue" }]);
 
 // ---- 👂 마을 소식: 다른 갈매미나 마을의 진짜 일 하나. [{ t, key }]
 export function rumorFacts(w, u) {
@@ -370,4 +319,4 @@ export function rumorFacts(w, u) {
 /** 소문 하나(없으면 null) */
 export function pickRumor(w, u, day = "") { const f = rumorFacts(w, u); return f.length ? f[pickIdx(f.length, day, u?.unitId, "rumor")] : null; }
 /** 👂 대답 줄들: 이어 주는 말 → 진짜 소식(없으면 조용하다는 한 줄) */
-export const rumorLines = (c, fact) => (fact?.t ? [{ t: RUMOR_BRIDGE[c.voice] || RUMOR_BRIDGE.easy, tag: "rumor" }, { t: fact.t, tag: "rumor" }] : [{ t: RUMOR_NONE, tag: "rumor" }]);
+export const rumorLines = (c, fact) => (fact?.t ? [{ t: sayLine(c, "rumor"), tag: "rumor" }, { t: fact.t, tag: "rumor" }] : [{ t: RUMOR_NONE, tag: "rumor" }]);
