@@ -724,7 +724,7 @@ export class Hud {
     const si = w.summonInfo();
     return { act: stampBadge(w), summon: si.can ? si.count : 0, msg: w.msgs ? unreadRooms(w.msgs, VIEW.adv) : 0,   // 💬 안 읽은 대화방 수(개편 R2)
       news: `${log.length}|${last?.t}|${last?.text}`,
-      dex: Object.keys(w.collection || {}).length + Object.keys(w.items || {}).filter(k => w.items[k]).length + Object.keys(w.skySeen || {}).length };
+      dex: Object.keys(w.collection || {}).length + Object.keys(w.items || {}).filter(k => w.items[k] && !MATERIAL_ITEMS.some(m => m.id === k)).length + Object.keys(w.skySeen || {}).length };
   }
   /** 📱 버튼과 앱 아이콘의 배지(바뀔 때만 손댐). 빨간 숫자가 있으면 📱엔 점을 따로 안 붙임 */
   drawBadges() {
@@ -1103,7 +1103,7 @@ export class Hud {
     }
     box = fold("dex.bag", "🎁 가방", `${cnt.bag}/${cnt.bagAll}`);
     sec("", ITEMS, i => w.items[i.id] || 0,
-      i => i.furniture ? "가구 · 🎒 배낭의 집에 놓기에서 아무 집에나" : i.rareOf ? `🌟 드문 반짝이 · ${GIFT_CAT_NAME[giftDef(i.id)?.cat] || "선물거리"}` : i.gift ? `선물 · ${GIFT_CAT_NAME[giftDef(i.id)?.cat] || "선물거리"}` : `🪙${i.price}${held[i.id] ? ` · 갈매미들이 ${held[i.id]} 가짐` : ""}`);
+      i => i.furniture ? "가구 · 🎒 배낭의 집에 놓기에서 아무 집에나" : (i.tree || ITEMS.find(o => o.id === i.rareOf)?.tree) ? `🌲 나무를 흔들면 아주 드물게 · ${GIFT_CAT_NAME[giftDef(i.id)?.cat] || "선물거리"}` : i.rareOf ? `🌟 드문 반짝이 · ${GIFT_CAT_NAME[giftDef(i.id)?.cat] || "선물거리"}` : i.gift ? `선물 · ${GIFT_CAT_NAME[giftDef(i.id)?.cat] || "선물거리"}` : `🪙${i.price}${held[i.id] ? ` · 갈매미들이 ${held[i.id]} 가짐` : ""}`);
     {                                                                              // 하늘 기록: 드문 하늘을 본 횟수
       box = fold("dex.sky", "🌈 하늘 기록", `${cnt.sky}/${cnt.skyAll}`); const g = el("div", "dexgrid skydex");
       for (const [k, d] of Object.entries(SKY_EVENTS)) { const n = w.skySeen[k] || 0, c = el("div", "dexcell" + (n ? "" : " unknown")); c.dataset.sky = k;

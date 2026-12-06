@@ -98,7 +98,7 @@ import { noteTarget } from "./ui/qolViews.js";
 import { SparkleEdge } from "./render/sparkleEdge.js";
 import { StoryFx } from "./render/storyFx.js";
 import { Juice } from "./render/juice.js";
-import { pickTree } from "./render/treeTap.js";
+import { pickTree, buildingInFront } from "./render/treeTap.js";
 import { SHAKE_CAP_LINE } from "./world/treeShake.js";
 
 const SAVE_KEY = "galmaemiman-island-v1";
@@ -611,6 +611,7 @@ unitControl.onTapGround = (c, e) => {
 /** 🌲 나무 흔들기: 누른 곳의 나무를 흔들고(실제 시각으로 쉬는 시간) 소리 · 오늘 장작 몫을 다 채웠으면 한 줄. 흔든 나무가 있으면 true */
 function shakeTreeAt(c, e) {
   const t = pickTree(world, moduleObjs, c, e, camera, renderer.domElement); if (!t) return false;
+  if (buildingInFront(tools.ray?.ray, c, [...buildingViews.views.values()].map(v => v.holder), moduleObjs?.get(t.id))) return false;   // 나무 앞을 가린 건물 모델을 누른 것
   const r = world.shakeTree(t.id, performance.now() / 1000); if (!r) return false;
   sfx.play("chop", { pos: at(t), vol: r.light ? 0.12 : 0.22, rate: 1.5 });                   // 톡(도끼질보다 작고 높게)
   if (r.capped) hud.status(SHAKE_CAP_LINE, { kind: "info" });

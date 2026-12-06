@@ -8,7 +8,7 @@ import { canShake } from "../world/treeShake.js";
 
 export const TREE_TAP_CELLS = 0.8;   // 땅 칸 판정 반지름(칸)
 export const TREE_TAP_PX = 26;       // 화면 판정 최소 반지름(px, 손가락 지름 52px)
-const _ttA = new THREE.Vector3(), _ttB = new THREE.Vector3(), _ttBox = new THREE.Box3();
+const _ttA = new THREE.Vector3(), _ttB = new THREE.Vector3(), _ttBox = new THREE.Box3(), _ttRc = new THREE.Raycaster();
 
 /** 화면 점 p와 선분 a-b의 거리(px) */
 function ttSegDist(px, py, ax, ay, bx, by) {
@@ -34,4 +34,17 @@ export function pickTree(world, objs, c, e, camera, dom) {
     if (d <= w && d / w < bd) { bd = d / w; best = t; }
   }
   return best;
+}
+/** 누른 광선이 나무보다 먼저(또는 나무를 안 맞히고 누른 땅보다 앞에서) 건물 모델에 맞으면 true → 건물을 누른 것이니 흔들지 않음.
+ *  ray = tools.ray.ray · c = 누른 땅({ gx, gz }) · holders = 건물 모델 뿌리들 · treeObj = 고른 나무 물체 */
+export function buildingInFront(ray, c, holders, treeObj) {
+  if (!ray) return false;
+  const o = ray.origin, d = ray.direction, flat = d.x * d.x + d.z * d.z;
+  _ttRc.set(o, d); _ttRc.far = (c && flat > 1e-6 ? ((toWorldX(c.gx) - o.x) * d.x + (toWorldZ(c.gz) - o.z) * d.z) / flat : Infinity) + 0.05;   // 누른 땅까지만
+  const meshes = [], walk = n => { if (!n.visible) return; if (n.isMesh && !n.userData.noToon && n.material?.blending !== THREE.AdditiveBlending) meshes.push(n); for (const k of n.children) walk(k); };
+  for (const h of holders) if (h) walk(h);
+  const bh = meshes.length ? _ttRc.intersectObjects(meshes, false)[0] : null; if (!bh) return false;
+  const tm = []; if (treeObj) { const w2 = n => { if (!n.visible) return; if (n.isMesh) tm.push(n); for (const k of n.children) w2(k); }; w2(treeObj); }
+  _ttRc.far = Infinity; const th = tm.length ? _ttRc.intersectObjects(tm, false)[0] : null;
+  return !th || bh.distance < th.distance;
 }
