@@ -80,6 +80,7 @@ export class BoatViews {
     this.views = new Map(); this.incoming = null; this.leaving = []; this.lite = false;
     this.badge = document.createElement("div"); this.badge.className = "harborBadge"; this.badge.hidden = true; overlay.appendChild(this.badge);
     world.on("guestLeave", e => { if (!e.away && !this.lite) this.depart(e.g); });
+    world.on("leaverSail", e => { if (!this.lite) this.depart(e.g); });            // 🧳 섬을 떠나는 주민(world.leavers)도 같은 쪽배로
   }
   setLite(on) { this.lite = !!on; }
   route() { const h = this.world.harbor?.(); if (!h) return null; const k = `${h.bx},${h.bz},${this.world.grid.version ?? 0}`; if (this.routeKey !== k) { this.routeKey = k; this.routePts = seaRoute(this.world, h); } return this.routePts; }
@@ -110,7 +111,7 @@ export class BoatViews {
   update(dt, camera, w, h) {
     const world = this.world, seen = new Set(), now = performance.now();
     // 손님
-    for (const g of world.guests) {
+    for (const g of world.leavers?.length ? [...world.guests, ...world.leavers] : world.guests) {   // 🧳 부두로 걸어가는 작별 갈매미도 손님처럼 그림(누르기는 손님만)
       seen.add(g.gid); const v = this.viewOf(g), show = g.state !== "boat" && g.state !== "inside" && g.x != null && !!v.ch;
       v.g.visible = show; if (!show) { showEl(v.bubble, false); continue; }
       v.g.position.set(toWorldX(g.x), g.y ?? 0, toWorldZ(g.z));

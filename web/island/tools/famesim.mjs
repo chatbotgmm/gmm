@@ -124,7 +124,7 @@ const dateOf = key => { const [y, m, d] = key.split("-").map(Number); return new
 export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null) {
   const P = PROFILES[profileName], prng = seededRandom(seed * 977 + 13);
   let w = World.create(seed * 131, seededRandom(seed), { wild: true }); fill(w);
-  const at = {}, rows = [], stat = { arrive: 0, leave: 0, guestRep: 0, settle: 0, mail: 0, greet: 0, meet: 0, printed: 0 }, bond = { h2: null, h3: null, s1: null, s2: null, lamp: null, gift: [0, 0, 0] };
+  const at = {}, rows = [], stat = { arrive: 0, leave: 0, guestRep: 0, settle: 0, mail: 0, greet: 0, meet: 0, printed: 0, left: [], worry: 0, worryWhy: {}, stay: 0 }, bond = { h2: null, h3: null, s1: null, s2: null, lamp: null, gift: [0, 0, 0] };
   const petAt = new Map(), tried = new Map();                                    // 시뮬이 기억하는 것(규칙과 상관없음): 마지막으로 쓰다듬은 시뮬 시각 · 건네 본 갈래의 반응
   const mint = () => { if (w.vaultState?.() === "empty") stat.printed += w.print?.(100) || 0; };   // 금고가 바닥이면 100 찍기
   let day = 0, sessT = 0, totalOpen = 0, plazaN = 0, decoN = 0, festDone = {}, clockMs = dateOf(START).getTime() - 12 * 3600e3; const kindFail = new Set();
@@ -137,6 +137,8 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
       ww.on("bank", e => { if (e.u?.job === "merchant") stat.whIn = (stat.whIn || 0) + n(e.items); }); }
     if (ECON) { ww.on("loanPaid", () => { stat.loansPaid = (stat.loansPaid || 0) + 1; }); ww.on("market", e => { if (e.kind === "house" && e.loan > 0) stat.loansNew = (stat.loansNew || 0) + 1; }); }
     ww.on("granary", e => { sto.gr[e.kind] = (sto.gr[e.kind] || 0) + (e.n || 1); });   // 저장고 맡김·사 먹음·나눔 수(검토: 풀기가 진짜 일어나나)
+    ww.on("gullLeft", e => { stat.left.push({ day: day + 1, why: e.why, detail: e.detail || null, name: e.u.name, away: !!e.away }); });   // 🧳 떠난 갈매미(world/leaving.js)
+    ww.on("leaveWorry", e => { stat.worry++; stat.worryWhy[e.why] = (stat.worryWhy[e.why] || 0) + 1; }); ww.on("leaveStay", () => { stat.stay++; });
     ww.on("guestArrive", e => { stat.arrive += e.n; }); ww.on("guestLeave", e => { stat.leave++; stat.guestRep += e.rep; }); ww.on("guestSettle", () => { stat.settle++; });
     ww.on("starUp", e => { if (!at[e.stars]) at[e.stars] = day === 0 ? `d1 ${(sessT / 60).toFixed(1)}분` : `d${day + 1}`; });
     ww.on("bondStage", e => { if (e.stage >= 2) bond.h2 ??= day + 1; if (e.stage >= 3) bond.h3 ??= day + 1; });   // 처음 닿은 날만(답례가 나가는 때)
@@ -330,6 +332,13 @@ export function incTable(out) {
     lines.push(`| ${r.profile} | ${r.seed} | ${avg.toFixed(2)} (${rest.length}마리) | ${duty.map(x => `${x.role} ${x.job} ${(x.dAwake ? x.dEarn / x.dAwake * 60 : 0).toFixed(2)} 품삯${x.wage} 자리${Math.round(100 * x.post / Math.max(1, x.dAwake))}%`).join("; ") || "-"} | ${r.store.starved} | ${r.rows.at(-1).houses} |`); }
   return lines.join("\n");
 }
+/** 🧳 떠남 표(world/leaving.js): 씨앗마다 떠난 수(까닭·날) · 떠날 마음을 먹은 수(까닭별) · 마음을 고쳐 먹은 수 · 갈매미 수 흐름(1·5·10·15·20일) · 집 · 굶은 갈매미 · 밀린 품삯(마지막 날) · 별 */
+export function leaveTable(out) {
+  const lines = ["| 플레이어 | 씨앗 | 떠남 | 떠난 까닭(날) | 떠날 마음(까닭별) | 고쳐 먹음 | 갈매미 수(1·5·10·15·20일) | 집 | 굶은 갈매미 | 밀린 품삯 | 별 |", "|---|---|---|---|---|---|---|---|---|---|---|"];
+  for (const r of out) { const L = r.stat.left || [], at = d => r.rows[d - 1]?.gulls ?? "-";
+    lines.push(`| ${r.profile} | ${r.seed} | ${L.length} | ${L.map(x => `${x.why}${x.detail ? "/" + x.detail : ""}(d${x.day}${x.away ? " 편지" : ""})`).join(", ") || "-"} | ${r.stat.worry || 0} ${JSON.stringify(r.stat.worryWhy || {})} | ${r.stat.stay || 0} | ${[1, 5, 10, 15, 20].map(at).join("·")} | ${r.rows.at(-1).houses} | ${r.store.starved} | ${r.rows.at(-1).owed ?? "-"} | ${r.rows.at(-1).stars} |`); }
+  return lines.join("\n");
+}
 if (import.meta.url === `file://${process.argv[1]}`) {
   const which = process.argv[2] || "all", days = +process.argv[3] || 45, seeds = +process.argv[4] || 3, dt = +process.argv[5] || 0.5;
   if (process.env.FAME_NEED) process.env.FAME_NEED.split(",").map(Number).forEach((v, i) => { if (STARS[i + 1] && Number.isFinite(v)) STARS[i + 1].need = v; });   // 문턱 바꿔 보기: FAME_NEED=2,20,100,200,320
@@ -351,6 +360,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log("\n" + bondTable(out, days));
     if (ECON) console.log("\n경제" + econTable(out, days));
     if (ECON) console.log("\n번 돈" + incTable(out));
+    console.log("\n떠남\n" + leaveTable(out));
     if (process.env.FAMESIM_JSON) (await import("node:fs")).writeFileSync(process.env.FAMESIM_JSON, JSON.stringify(out));
     console.log(`문턱: ${STARS.slice(1).map(s => `★${s.n} ${s.need}`).join(" · ")} · ${days}일 · 씨앗 ${seeds}개`);
   }

@@ -419,6 +419,12 @@ export class UnitViews {
     this.sipSteam = new SipSteam(SIP_MAX); scene.add(this.sipSteam.points); this.sipList = []; this.benchCafe = new Map();   // ☕ 벤치 코코아 김(장면 하나, 마시는 갈매미가 있을 때만 그리기 호출 1)
     for (const u of world.units) this.add(u);
     world.on("unitAdded", u => this.add(u));                                     // 🥚 소환
+    world.on("unitRemoved", e => this.removeAt(e.index));                         // 🧳 섬을 떠남(views는 world.units와 같은 차례)
+  }
+  /** i번째 갈매미 모습을 뺌(떠남): 장면에서 떼고 애니메이션을 멈춤. 뒤 갈매미들은 한 칸씩 당겨짐 */
+  removeAt(i) {
+    const v = this.views[i]; if (!v) return; this.views.splice(i, 1);
+    v.ch?.mixer?.stopAllAction?.(); this.scene.remove(v.g); if (v.line) this.scene.remove(v.line, v.bob);   // 낚싯줄·찌도 v.pick.geometry?.dispose?.(); v.pick.material?.dispose?.();
   }
   add(u) {
     const scene = this.scene;

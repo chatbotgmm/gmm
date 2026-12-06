@@ -72,6 +72,7 @@ export class LifeViews {
     this.emoteFor = i => this.emotes[i] ||= (() => { const e = document.createElement("div"); e.className = "emote"; e.hidden = true; overlay.appendChild(e); return e; })();
     this.sickEls = [];                                                             // 아픈 갈매미 머리 위 🤧(갈매미마다 하나, 처음 아플 때 만듦)
     this.sickFor = i => this.sickEls[i] ||= (() => { const e = document.createElement("div"); e.className = "sickb"; e.textContent = "🤧"; e.hidden = true; overlay.appendChild(e); return e; })();
+    world.on("unitRemoved", e => { for (const list of [this.emotes, this.sickEls]) { const el = list[e.index]; if (el) el.remove(); if (e.index < list.length) list.splice(e.index, 1); } });   // 🧳 떠난 갈매미: 번호(units 차례)가 당겨지므로 말풍선도 같이 뺌
     this.zoneEls = world.zones.filter(z => ZONE_LABELED.has(z.id)).map(z => { const e = document.createElement("div"); e.className = "zone"; e.textContent = z.label; overlay.appendChild(e); return { z, e }; });
     this.showZones = true;
   }

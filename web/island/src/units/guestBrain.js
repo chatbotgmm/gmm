@@ -1,4 +1,5 @@
 // 🧳 손님 머리(가벼움): 내리기 → 바라는 것 자리 들르기 → 둘러보기 → 묵는 집에서 쉬기 → 부두로 가서 떠나기.
+//  · 섬을 떠나는 주민의 작별 걸음(World.leavers, g.leaver)도 이 머리로 부두까지 걸음(떠날 준비 ready = true, 바람 없음)
 //  · 욕구·직업·돈·병·옷이 없음. 생각은 GUEST_THINK초마다, 길 찾기는 pathfinding(findPath)과 같은 것 · 포장도로를 고르는 것도 주민과 같음(world.roads.net).
 //  · 난수는 손님마다 따로(섬 씨앗 + 손님 번호 해시, 저장 안 함): 월드 난수(rnd·wrnd·hrnd)를 쓰지 않아 갈매미들의 일 순서를 바꾸지 않음.
 //  · 위치·상태는 저장하지 않음: 불러오면 묵는 집 문 앞이나 부두에서 다시 시작.
@@ -49,9 +50,11 @@ export function guestGo(g, w, x, z, mode = "look", key = null) {
   if (!raw) { if (key) g.went[key] = (g.went[key] || 0) + 3; return false; }
   g.path = smoothPath(grid, sx, sz, raw, paved); g.pi = 0; g.mode = mode; g.key = key; g.goal = { x: t[0], z: t[1] }; g.state = "walk"; g.walkT = 0; return true;
 }
+/** 부두에 닿음(또는 못 감): 손님은 떠남(World.guestDepart), 섬을 떠나는 주민의 작별 걸음(g.leaver, leaving.js)은 쪽배를 탐(World.leaverGone) */
+const gbGone = (g, w) => (g.leaver ? w.leaverGone?.(g) : w.guestDepart?.(g));
 function gbArrive(g, w) {
   g.path = null; g.state = "idle"; const r = g.rng, k = g.key;
-  if (g.mode === "leave") { w.guestDepart?.(g); return; }
+  if (g.mode === "leave") { gbGone(g, w); return; }
   if (g.mode === "rest") { const b = g.bed && w.buildings.get(g.bed); if (b) { g.state = "inside"; g.t = 20 + r() * 25; return; } }
   if (k === "cocoa") g.been.cafe = true;
   if (g.mode === "greet" && g.unit) { const u = (w.units || []).find(o => o.unitId === g.unit); if (u && Math.hypot(u.x - g.x, u.z - g.z) < 3) { g.met[g.unit] = true; } }
@@ -80,7 +83,7 @@ function gbWalk(g, dt, w) {
 /** 다음에 갈 곳: 떠날 준비 → 부두 · 안 이룬 바람 자리 · 밤이면 묵는 집 · 아니면 둘러보기 */
 function gbThink(g, w) {
   const r = g.rng, h = findHarbor(w);
-  if (g.ready) { if (!h || !guestGo(g, w, h.x, h.z, "leave", "leave")) w.guestDepart?.(g); return; }
+  if (g.ready) { if (!h || !guestGo(g, w, h.x, h.z, "leave", "leave")) gbGone(g, w); return; }
   for (const x of g.wishes) {
     if (x.done) continue; const d = GUEST_WISHES[x.id], t = d?.target?.(w, g, x); if (!t) continue;
     const key = `${x.id}:${x.arg ?? ""}`; if ((g.went[key] || 0) >= 2) continue;

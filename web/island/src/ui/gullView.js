@@ -30,6 +30,7 @@ import { lightLineOf } from "../world/nightLight.js";
 import { dutyJobLine } from "../world/duty.js";
 import { BOND_STAGES, bondHearts } from "../world/bond.js";
 import { RARITY, TRIBES } from "../data/catalog.js";
+import { leavePills } from "../world/leaving.js";
 
 /** ♥ 쓰다듬기 단추(따라가기 카드 행동 줄). now = 실제 시각(world.nowMs). away = 집 안·들고 있음(그땐 꺼짐).
  *  쉬는 동안(bond.js PET_COOL_MS): cool = true, fill = 동그라미가 찬 정도 0~1(1/200 단위로 끊어 같은 값이면 화면을 안 건드림), 글은 "쉬는 중".
@@ -134,6 +135,7 @@ export const PILL_ORDER = ["sick", "wage", "temp", "hungry", "lazy", "chrono", "
  *  체질 알약은 실제로 기운이 더 빨리 닳을 때만(chrono fatigueMult > 1): 밤 성향이 숨은 기본 갈매미(halfNight)는 밤에 덜 지치니 「밤이라 더 빨리 지쳐요」가 뜨지 않음 */
 export function gullPills(u, world, max = 2) {
   const out = [], sd = u.sick && (SICK[u.sick.kind] || SICK.cold);
+  out.push(...leavePills(u));                                 // 🧳 떠날까 고민 중(world/leaving.js): 가장 먼저 — 까닭과 도울 길(자세히 보기는 긴 글)
   if (sd) out.push({ key: "sick", tone: "danger", text: `${sd.icon} ${sd.name}${u.sick.med ? " 💊" : ""}, ${sickLeftText(sickLeftOf(u, world))}`, short: `${sd.icon} ${sd.name}` });
   if ((u.wageOwed || 0) > 0) out.push({ key: "wage", tone: "danger", text: VIEW.adv ? `💸 밀린 품삯 ${u.wageOwed}` : "💸 품삯이 밀렸어요", short: "💸 품삯" });
   const bt = bodyTempOf(u);

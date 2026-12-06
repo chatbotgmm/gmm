@@ -31,7 +31,7 @@ import { RANK_REWARD, rankNeed } from "./rank.js";
 import * as FA from "./fame.js";
 import * as GU from "./guests.js";
 import * as BT from "./boats.js";
-import { stepGuest } from "../units/guestBrain.js";
+import { stepGuest, guestBody } from "../units/guestBrain.js";
 import { SETTLE_TEXT } from "../data/guests.js";
 import * as F from "./furniture.js";
 import * as RD from "./roads.js";
@@ -65,6 +65,7 @@ import * as ST from "./story.js";
 import * as NL from "./nightLight.js";
 import * as TK from "./talk.js";
 import * as TS from "./treeShake.js";
+import * as LV from "./leaving.js";
 import { STORY_PIECES, STORY_CHAPTERS, STORY_CHAIR, STORY_WAVE_SECS } from "../data/story.js";
 import { SPARKLE_EVERY, SPARKLE_FIRST, SPARKLE_PICK_R, SPARKLE_WHERE, SPARKLE_FIRST_WHERE, sparkleNextWhere, sparkleSeed, sparkleCells, sparkleCellFree, rollSparkles, sparklesFromSave, sparkleRoom, sparkleLife, sparkleDusk, sparkleKinds, rareSparkleOf } from "./sparkles.js";
 
@@ -142,6 +143,8 @@ export const WISH_NAG_AFTER = 60, WISH_NAG_DAY = 2, WISH_NAG_GAP = 120, WISH_NAG
 const clampIn = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /** 계단 디딤판: 단 수는 높이 0.12 m에 한 단(3~12단), t(0 입구 → 1 위쪽)에서 밟는 높이. 그림(views.js)과 같은 식. */
+/** 갈매미 차례(unitId 번호 순): 떠남 판정처럼 난수 없이 늘 같은 차례로 돌 때 */
+const byUnitId = (a, b) => String(a.unitId).localeCompare(String(b.unitId), "en", { numeric: true });
 export const stairCount = r => Math.max(3, Math.min(12, Math.round((r.h1 - r.h0) / 0.12)));
 export const stairStep = (r, t) => { const n = stairCount(r), i = Math.min(n - 1, Math.max(0, Math.floor(t * n))); return r.h0 + (r.h1 - r.h0) * (i + 1) / n; };
 
@@ -219,6 +222,8 @@ export class World {
     // 병(health.js): 병만 쓰는 난수(다른 일의 순서를 바꾸지 않음, 저장 안 함) · 30초 굴림 시계 · 기록 { sick: 마을에서 걸린 병 수 }
     this.hrnd = seededRandom(((extra.seed ?? 7) * 104729 + 31 + Math.floor(extra.time || 0)) >>> 0); this.healthClock = 0;
     this.healthStats = { sick: Math.max(0, extra.healthStats?.sick | 0) };
+    // 🧳 떠나는 갈매미(leaving.js): 떠난 기록 { id, name, form, day, why, detail }(예전 저장엔 없음 → 빈 목록, 불러온 갈매미는 하루 쉼) · 부두로 걸어가는 작별 갈매미(저장 안 함, 손님 머리로 걸음) · 판정 시계
+    this.leftLog = LV.leftLogFromSave(extra.leftLog); this.leavers = []; this.leaveClock = 0; this.leftDay = 0; this.leftToday = 0;
     for (const m of modules) {
       const def = MODULES[m.defId];
       grid.occupy(m.cells, m.id, { kind: "module", walkable: def.walkable, surface: def.surface ?? 0 });
@@ -522,6 +527,7 @@ export class World {
     s.loan = null; s.wageOwed = 0; s.loanRefused = false;                       // 집 대출 { left, per } · 밀린 품삯 · 금고가 비어 대출을 거절당함(bank.js)
     s.bond = 0; s.bondGifts = 0; s.petDay = 0; s.petN = 0; s.petAt = 0; s.cheer = 0;        // 나와의 정 · 받은 답례 수 · 쓰다듬은 날(실제 날짜 열쇠, petKey)과 그날 횟수 · 마지막으로 쓰다듬은 실제 시각(ms)
     s.careAt = null; s.fadeN = 0; s.taste = {};                                 // 마지막으로 돌본 실제 시각(없으면 처음 볼 때부터 셈) · 옅어진 번 수 · 알게 된 취향(bond.js)
+    s.lv = LV.newLeave();                                                       // 🧳 떠남 상태(적응 기간은 소환·정착 때만 startAdjust)
     s.raw = { wood: 0, stone: 0, iron: 0 }; s.goods = { wood: 0, stone: 0, iron: 0 };   // 예전 상인 가방(상인 B안 뒤로는 늘 비어 있음, 옛 저장을 읽을 때만 retireMerchants가 가방으로 옮김)
     s.clothes = []; s.wear = CLO.emptyWear();                                   // 가진 옷 · 입은 옷(clothes.js)
     if (this.profiles) this.applyProfile(s);
@@ -546,7 +552,7 @@ export class World {
     for (let k = 0; k < 20 && !spot; k++) { const a = this.rnd() * Math.PI * 2, d = d0 + this.rnd() * 3; spot = nearestWalkable(this.grid, Math.floor(c.x + Math.cos(a) * d), Math.floor(c.z + 3 + Math.sin(a) * d), 4); }
     if (!spot) return null;
     const u = this.addUnit(def, 0, spot[0] + 0.5, spot[1] + 0.5, this.rnd, { id: `u${this.nextGullNo++}`, name: this.newName(), job: info.nextJob, rarity: "common", tribe: "태초", disp: EV.dispFor(this.seed ?? 7, this.gullsMade) });
-    this.gullsMade++; this.formsSeen.add(def.name);
+    this.gullsMade++; this.formsSeen.add(def.name); LV.startAdjust(u);           // 🧳 새로 온 갈매미: 적응 기간
     u.y = this.standHeight(u.x, u.z); emote(u, "안녕!", 2.2);
     for (const o of this.units) if (o !== u && !o.insideBuildingId && Math.hypot(o.x - u.x, o.z - u.z) < 9) o.curious = { x: u.x, z: u.z, kind: "drop" };   // 둘레 갈매미가 쳐다봄
     this.migrateLate(); this.emit("unitAdded", u); return u;
@@ -1033,7 +1039,7 @@ export class World {
     if (!this.monOn()) return null; const mon = this.bank.mon;
     return { P: mon.P, index: MON.priceIndex(mon.P), pi: mon.pi, Pstar: mon.Pstar, step: mon.step, rate: mon.rate, rateOn: mon.rateOn, next: this.rateNext(), rauto: mon.rauto, auto: mon.auto, cap: mon.cap, left: this.monLeft(), used: mon.used, adapt: mon.adapt,
       pocket: this.moneySupply(), saved: this.units.reduce((a, u) => a + (u.saved || 0), 0), giftDone: mon.giftDay === newsDay(this.time), stable: mon.stableRun >= MON.STABLE_DAYS,
-      buyLeft: this.buyLeft(), printLeft: this.printLeft(), printed: this.bank.printed, guestIn: this.bank.guestIn || 0 };   // guestIn: 손님 숙박비(섬 밖 돈) 누계
+      buyLeft: this.buyLeft(), printLeft: this.printLeft(), printed: this.bank.printed, guestIn: this.bank.guestIn || 0, leftOut: this.bank.leftOut || 0 };   // guestIn: 손님 숙박비(섬 밖 돈) 누계 · leftOut: 떠난 갈매미가 들고 간 돈 누계
   }
   /** 밤이 끝나면(아침, 숙박 키가 바뀜) 그 밤(+ 그날 낮잠) 숙박비 합계 소식 한 줄. 들어온 돈이 0(모두 공짜)이면 조용 — 동전 없는 첫 갈매미가 손님이면 매일 "🪙0" 줄이 뜸. 합계는 저장 안 함 */
   stepLodging() {
@@ -1679,7 +1685,7 @@ export class World {
       rarity: base ? "common" : (EV.rarityAfter(form, job, "common") || "common"), tribe: "태초",
       disp: base ? EV.dispFor(this.seed ?? 7, this.gullsMade) : EV.FORM_DISP[form], evo: base ? null : { day, from: EV.BASE_FORM, to: form, via: "guest" } });
     if (base) this.gullsMade++;                                                    // 성향 덱 차례는 기본 모습만 씀(소환과 같은 덱 → 진화 분포가 그대로)
-    u.came = { home: g.home, kind: g.kind }; u.y = this.standHeight(u.x, u.z); u.heading = g.heading || 0;
+    u.came = { home: g.home, kind: g.kind }; LV.startAdjust(u); u.y = this.standHeight(u.x, u.z); u.heading = g.heading || 0;
     this.formsSeen.add(form); this.fame.settled++; this.fame.settleDay = GU.settleDayKey(this);
     emote(u, SETTLE_TEXT.hello, 2.8);
     if (P.SPECIAL_HOME[form]) this.moveGiantsHome();                               // 자이언트 손님: 묵던 자이언트의 집으로 이사
@@ -1801,7 +1807,7 @@ export class World {
     bag[id]--; if (!bag[id]) delete this.keep[id];                            // 마지막 하나를 건넸으면 간직 표시도 지움(가방에 없으면 끌 단추가 안 보이므로)
     const rx = giftReaction(u, id), tier = rx.tier, before = u.bond || 0, delta = Math.max(0, Math.min(BOND_MAX, before + rx.bond)) - before;
     if (u.needs) u.needs.fun = Math.max(0, Math.min(100, u.needs.fun + rx.fun));
-    learnTaste(u, item.cat, tier); if (rx.care) careBond(u, this.nowMs());
+    learnTaste(u, item.cat, tier); if (rx.care) careBond(u, this.nowMs()); if (tier !== 1) LV.noteCare(u, tier === 2 ? "gift" : "badGift", newsDay(this.time));
     emote(u, rx.say, 2.4); if (!u.evo && u.disp && tier !== 1 && GIFT_CAT_NAME[item.cat]) EV.addNote(u, tier === 2 ? `♥ ${josa(GIFT_CAT_NAME[item.cat], "을", "를")} 좋아했어요` : `${josa(GIFT_CAT_NAME[item.cat], "은", "는")} 별로래요`);   // 변신 전 선물 반응 = 단서(관찰 노트)
     this.emit("gift", { u, item, tier, say: rx.say, delta, drop: bondStage(before + delta) < bondStage(before) });
     if (item.clothes) this.giveClothes(u, item.clothes);                        // 손뜨개 목도리: 그 갈매미 옷이 되어 바로 둘러 줌
@@ -1823,6 +1829,7 @@ export class World {
     const bond = petBondsLeft(u, day) > 0;
     u.petAt = now; u.petN++; if (u.needs) u.needs.fun = Math.min(100, u.needs.fun + PET_FUN); careBond(u, now);   // 쓰다듬기는 늘 돌봄(오늘 정이 가득 차도 옅어지기는 멈춤)
     emote(u, bondStage(u.bond) >= 2 ? "♥ 좋아" : "♥", 1.6);
+    LV.noteCare(u, "pet", newsDay(this.time));                                // 🧳 적응 기간이면 마음이 놓임
     const thanks = bond ? this.addBond(u, PET_BOND) : []; this.emit("pet", { u, bond });
     return { ok: true, bond, bondLeft: petBondsLeft(u, day), wait: PET_COOL_MS, thanks };
   }
@@ -1837,7 +1844,7 @@ export class World {
     if (!u || !this.units.includes(u) || (kind !== "warm" && kind !== "play")) return null;
     const f = u.talk = TK.talkDay(u, this.petKey()), liked = TK.LIKES_REPLY[TK.voiceOf(u)] === kind;
     if (f.b) return { liked, bond: false, amt: 0, thanks: [] };
-    f.b = 1; const amt = liked ? TK.TALK_BOND_LIKED : TK.TALK_BOND; careBond(u, this.nowMs());
+    f.b = 1; const amt = liked ? TK.TALK_BOND_LIKED : TK.TALK_BOND; careBond(u, this.nowMs()); LV.noteCare(u, "talk", newsDay(this.time));
     if (u.needs) u.needs.fun = Math.min(100, u.needs.fun + TK.TALK_FUN);
     const thanks = this.addBond(u, amt); this.emit("talk", { u, amt }); return { liked, bond: true, amt, thanks };
   }
@@ -1870,6 +1877,109 @@ export class World {
     const u = this.units.filter(o => missesYou(o) && awake(o)).sort((a, b) => (a.missSaid || 0) - (b.missSaid || 0) || String(a.unitId).localeCompare(String(b.unitId)))[0];
     if (!u) return; this.missAt = now; u.missSaid = now;
     emote(u, MISS_SAYS[(u.fadeN | 0) % MISS_SAYS.length], 4); this.emit("missYou", { u });
+  }
+
+  // ---- 🧳 떠나는 갈매미(leaving.js): 적응 기간 · 정이 멀어짐 · 살기 힘듦 → 떠날 마음(알림·하루 틈) → 작별 · 부두 · 배
+  /** 판정 조건: 오늘(마을 날) 떠난 수를 세고 { day, worry: 새 떠날 마음을 먹어도 되나(갈매미가 MIN_GULLS마리보다 많음), leave: 떠나도 되나(+ 오늘 LEAVE_PER_DAY마리 안쪽) } */
+  leaveCtx() {
+    const d = newsDay(this.time); if (this.leftDay !== d) { this.leftDay = d; this.leftToday = 0; }
+    const many = this.units.length > LV.MIN_GULLS; return { day: d, worry: many, leave: many && this.leftToday < LV.LEAVE_PER_DAY };
+  }
+  /** 걱정 말풍선을 띄울 수 있나(밖에서 깨어 있음) */
+  leaveCanSay(u) { return !u.insideBuildingId && !u.sailing && !u.evoFx && ![UnitState.Held, UnitState.Sleep, UnitState.Faint].includes(u.state); }
+  /** 지금 걸어서 떠날 수 있나(밖 · 들려 있지 않음 · 배·헤엄·변신 연출 중이 아님). 아니면 다음 판정까지 기다림 */
+  leaveCanGo(u) { return !u.insideBuildingId && !u.sailing && !u.swimming && !u.evoFx && u.state !== UnitState.Held && u.state !== UnitState.Faint; }
+  /** 켜 둔 동안: 마을 시간 LV.LEAVE_STEP초마다 갈매미마다 판정(unitId 차례, 난수 없음). 떠날 마음인 갈매미는 WORRY_SAY_SECS마다 걱정 말풍선 */
+  stepLeaving(dt) {
+    if ((this.leaveClock += dt) < LV.LEAVE_STEP) return; const step = this.leaveClock; this.leaveClock = 0;
+    for (const u of [...this.units].sort(byUnitId)) {
+      if (!this.units.includes(u)) continue;
+      const ev = LV.stepLeave(u, step, this.leaveCtx());
+      if (ev) this.leaveEvent(u, ev);
+      else if (u.lv?.warn && this.time - u.lv.said >= LV.WORRY_SAY_SECS && this.leaveCanSay(u)) { u.lv.said = this.time; emote(u, LV.WORRY_SAY, 3.5); }
+    }
+  }
+  /** 판정 결과 하나를 마을에: worry 떠날 마음(말풍선·소식·알림) · stay 마음을 고쳐 먹음 · go 떠남. away = 다녀온 사이(말풍선 없음, 바로 떠남).
+   *  돌려줌 { kind, name, text } 또는 null(떠나야 하는데 지금은 못 걸어 다음 판정으로 미룸) */
+  leaveEvent(u, ev, away = false) {
+    if (ev.kind === "worry") {
+      const text = LV.worryText(u.lv.warn), help = LV.helpText(u.lv.warn);
+      if (!away && this.leaveCanSay(u)) { emote(u, LV.WORRY_SAY, 4); u.lv.said = this.time; }
+      this.noteNews("leaveWorry", { u, text }); this.emit("leaveWorry", { u, why: ev.why, text, help, away });
+      return { kind: "worry", name: u.name, text };
+    }
+    if (ev.kind === "stay") {
+      if (!away && this.leaveCanSay(u)) emote(u, LV.STAY_SAY, 3);
+      this.noteNews("leaveStay", { u }); this.emit("leaveStay", { u, why: ev.why, away });
+      return { kind: "stay", name: u.name, text: "" };
+    }
+    if (!away && !this.leaveCanGo(u)) return null;
+    const r = this.gullLeave(u, ev.why, ev.detail, { away }); return r ? { kind: "go", name: r.name, text: r.text } : null;
+  }
+  /** 갈매미가 섬을 떠남: 집(주인이면 같이 사는 갈매미가 주인) · 당번 자리 · 맡은 공사·찜 · 소원 · 변신 차례를 비우고, 남은 대출은 금고가 떠안음(bank.forgiven에 더함 + 기록 debt) ·
+   *  밀린 품삯은 못 받은 채 떠남(bank.owed에서 뺌) · 주머니·예금·소지품·옷은 들고 감(마을 돈이 그만큼 줄어듦, 기록 took) · 친구는 재미·친구 욕구가 조금 줄고 가장 친한 갈매미가 한마디 ·
+   *  별·정착 기록(fame.settled)은 그대로. 다녀온 사이가 아니면 부두로 걸어가는 작별 갈매미를 남김(leavers, 손님 머리로 걸음 → 닿으면 쪽배 "leaverSail").
+   *  알림: unitRemoved { u, index }(화면이 그 갈매미 모습을 뺌) → gullLeft { u, why, detail, text, away, debt, took, friend }. 돌려줌 { name, text, entry } 또는 null */
+  gullLeave(u, why = "hard", detail = null, { away = false } = {}) {
+    const i = this.units.indexOf(u); if (i < 0) return null;
+    const id = u.unitId, name = u.name, form = EV.formOf(u), day = newsDay(this.time), text = LV.goneText(name, why, detail);
+    const inB = u.insideBuildingId && this.buildings.get(u.insideBuildingId), x = inB?.door ? inB.door.x + 0.5 : u.x, z = inB?.door ? inB.door.z + 0.5 : u.z;
+    uncommit(u, this); setIdle(u, this.rnd, this, 1);                              // 맡은 공사(들고 온 은행 짐은 창고로)·찜한 나무·낚시 자리를 내려놓음
+    for (const b of this.buildings.values()) {
+      if (b.owner === id) { const next = (b.mates || [])[0] ?? null; b.owner = next; b.mates = (b.mates || []).filter(m => m !== next); }   // 같이 살던 갈매미가 주인이 됨(homes.js)
+      else if (b.mates?.includes(id)) b.mates = b.mates.filter(m => m !== id);
+      if (b.barista === id) { b.barista = null; this.cafeLeft(b); }                // 당번 자리는 빈 자리가 됨(플레이어가 다시 정함)
+      if (b.banker === id) b.banker = null; if (b.doctor === id) b.doctor = null; if (b.keeper === id) b.keeper = null;
+      if (b.busy === id) b.busy = null; if (b.guest === id) b.guest = null;
+    }
+    for (const list of [this.trees, this.ores, this.spots, this.plots, this.seeds]) for (const o of list || []) if (o.claimed === id) o.claimed = null;
+    const debt = Math.max(0, Math.round(u.loan?.left || 0)), owed = Math.max(0, u.wageOwed || 0), took = Math.max(0, Math.round((u.coins || 0) + (u.saved || 0)));
+    if (debt) this.bank.forgiven = (this.bank.forgiven || 0) + debt;               // 남은 집 대출은 금고가 떠안음(없애 준 빚)
+    if (owed) this.bank.owed = Math.max(0, (this.bank.owed || 0) - owed);          // 밀린 품삯은 받지 못한 채
+    if (took) this.bank.leftOut = (this.bank.leftOut || 0) + took;                 // 들고 간 돈 = 섬 밖으로 나간 돈(돈의 합 보존의 예외)
+    u.loan = null; u.wageOwed = 0; u.home = null;
+    this.wishes = this.wishes.filter(x => x.unitId !== id); this.evoPending = this.evoPending.filter(x => x !== id);
+    if (this.meet?.ids) this.meet.ids = this.meet.ids.filter(x => x !== id);
+    if (this.doorGull === id) { this.doorGull = null; this.doorSay = null; } if (this.watchId === id) this.watchId = null;
+    let friend = null, best = 0;                                                    // 친구들: 조금 쓸쓸해짐(친구 단계 이상)
+    for (const o of this.units) {
+      if (o === u || !o.friends) continue; const a = o.friends[id] || 0; delete o.friends[id];
+      if (a < FRIEND_STAGES[1].min) continue;
+      if (o.needs) { o.needs.fun = Math.max(0, o.needs.fun - LV.FRIEND_FUN); o.needs.social = Math.max(0, o.needs.social - LV.FRIEND_SOCIAL); }
+      if (a > best || (a === best && friend && byUnitId(o, friend) < 0)) { best = a; friend = o; }
+    }
+    this.units.splice(i, 1);
+    const entry = { id, name, form, day, why, ...(detail ? { detail } : {}), ...(debt ? { debt } : {}), ...(took ? { took } : {}) };
+    this.leftLog.push(entry); if (this.leftLog.length > LV.LOG_MAX) this.leftLog.splice(0, this.leftLog.length - LV.LOG_MAX);
+    this.leaveCtx(); this.leftToday++;
+    if (GU.assignBeds) GU.assignBeds(this);
+    this.emit("unitRemoved", { u, index: i, away });
+    if (!away) {
+      if (friend && this.leaveCanSay(friend)) emote(friend, `💧 ${name}, 보고 싶을 거야…`, 3.5);
+      const body = guestBody(this, form), g = { gid: `lv-${id}`, leaver: true, name, form, x, z, y: this.standHeight(x, z), heading: u.heading || 0, scale: body.scale, height: body.height, speed: body.speed,
+        rng: GU.guestRng(this.seed ?? 7, id, 0x1ea7), state: "idle", t: 1.2, think: 0, path: null, pi: 0, been: {}, met: {}, went: {}, wishes: [], ready: true, stayed: 0, say: LV.BYE_SAY, sayT: 3 };
+      if (this.harbor()) this.leavers.push(g);
+    }
+    this.noteNews("gullLeft", { name, text, friend: friend?.name || null });
+    this.emit("gullLeft", { u, why, detail, text, away, debt, took, friend: friend?.name || null, entry });
+    return { name, text, entry };
+  }
+  /** 부두로 걸어가는 작별 갈매미 한 프레임(손님 머리 guestBrain을 그대로 씀 → 닿으면 leaverGone). 너무 오래 걸리면 그 자리에서 배를 탐 */
+  stepLeavers(dt) {
+    if (!this.leavers.length) return;
+    for (const g of [...this.leavers]) { stepGuest(g, dt, this); g.stayed += dt; if (this.leavers.includes(g) && g.stayed > LV.WALK_MAX) this.leaverGone(g); }
+  }
+  /** 작별 갈매미가 부두에 닿음: 쪽배를 타고 떠남(화면 render/boats.js가 "leaverSail"로 쪽배를 띄움) */
+  leaverGone(g) { const i = this.leavers.indexOf(g); if (i < 0) return; this.leavers.splice(i, 1); this.emit("leaverSail", { g, x: g.x, z: g.z }); }
+  /** 다녀온 사이(applyAway): awayDuesDays일 몫으로 떠남 판정(unitId 차례, 난수 없음). { gone: [{ name, text }], worry: [{ name, text }] } */
+  awayLeaving(hours) {
+    const days = awayDuesDays(hours), gone = [], worry = []; if (!days) return { gone, worry };
+    for (const u of [...this.units].sort(byUnitId)) {
+      if (!this.units.includes(u)) continue;
+      const ev = LV.awayLeave(u, days, this.leaveCtx()); if (!ev) continue;
+      const r = this.leaveEvent(u, ev, true); if (r?.kind === "go") gone.push(r); else if (r?.kind === "worry") worry.push(r);
+    }
+    return { gone, worry };
   }
 
   // ---- 계절 축제의 날(festival.js)
@@ -2021,6 +2131,7 @@ export class World {
     const hours = awayHours(ms); if (!hours) return null;
     const missed = this.fadeAll().sort((a, b) => b.lost - a.lost || String(a.u.unitId).localeCompare(String(b.u.unitId))).map(x => x.u.name);   // 난수 안 씀(낚시 순서 그대로)
     this.fadeAt = this.nowMs();
+    const leave = this.awayLeaving(hours);                                      // 🧳 떠날 마음·떠남(정이 옅어진 뒤에, 난수 안 씀)
     let ripened = 0; const catches = [], made = this.bank.mon?.made;                 // 다녀온 사이 낚은 것은 물가 식의 '만든 물건'에 세지 않음
     for (const p of this.plots) if (p.stage === "growing") { p.stage = "ripe"; p.t = 0; ripened++; this.emit("plot", p); }
     this.stepCustom(Infinity);                                                    // 심은 묘목·빈 광석 바위도 다 자람(밭과 같은 규칙)
@@ -2038,7 +2149,7 @@ export class World {
     if (did) addNews(this.newsLog, this.time, { icon: "💌", text: `다녀온 사이에 ${did}`, weight: 3 });
     for (const b of built) if (b.done) addNews(this.newsLog, this.time, { icon: "🔨", text: `다녀온 사이에 ${josa(b.who, "이", "가")} ${josa(b.name, "을", "를")} 다 지었어요`, weight: 2 });
     this.storyLines = []; this.storyEvent("away"); const story = this.storyLines; this.storyLines = null;   // 🗝️ 엽서·깜빡임 소식(편지에 한 줄씩)
-    return { ms, hours, ripened, catches, built, buildStop, money, gifts, waiter, story, missed };
+    return { ms, hours, ripened, catches, built, buildStop, money, gifts, waiter, story, missed, left: leave.gone, worry: leave.worry };
   }
   /** 다녀온 사이 공사: 짓는 갈매미마다 awayBuildCycles 바퀴. 한 바퀴 = 재료(가방 → 들고 온 짐 → 은행 창고, 모자라면 모으러 다녀온 셈으로 바퀴 둘 몫) +
    *  망치질 3번(hammerPower) + 품삯(금고에서 payWage와 같은 값 — 금고가 모자라거나 밀린 품삯이 있으면 그 갈매미는 멈춤, 새로 밀리지 않음).
@@ -2961,12 +3072,12 @@ export class World {
     if ((this.histClock += dt) >= 20) { this.histClock = 0; this.priceHist.push({ t: Math.round(this.time), ...this.prices }); if (this.priceHist.length > 48) this.priceHist.shift(); }
     this.stepWishes(dt); this.stepFestival(dt); this.stepBank(); this.stepLodging(); this.stepCafes(dt); this.stepCounters(dt); this.stepDuty(dt);
     (this.crowd ||= new Crowd()).rebuild(this);                                   // 🐦 비켜 가기(units/crowd.js): 보이는 몸을 칸마다 담음 — 손님·갈매미 걸음이 둘레만 봄
-    this.stepBoats(dt); this.stepGuests(dt);
+    this.stepBoats(dt); this.stepGuests(dt); this.stepLeavers(dt);
     if ((this.rankClock += dt) >= 2) { this.rankClock = 0; this.updateRoads(); if (this.guests.length) GU.assignBeds(this); this.stepRank(); }
     for (let i = this.timers.length - 1; i >= 0; i--) if ((this.timers[i].t -= dt) <= 0) { const f = this.timers[i].fn; this.timers.splice(i, 1); f(); }
     this.air = this.airNow();
     for (const u of this.units) { if (u.evoFx) { this.stepEvoFx(u, dt); this.crowd.move(u); continue; } updateUnit(u, dt, this, this.rnd); this.crowd.move(u); }   // 변신 연출 중(약 2.2초)엔 제자리에서 빙글
-    this.stepHealth(dt); this.stepEvolve(dt); this.stepFade();
+    this.stepHealth(dt); this.stepEvolve(dt); this.stepFade(); this.stepLeaving(dt);
     this.separate();
   }
   // 겹친 갈매미를 살짝 밀어냄. 밀린 자리가 걸을 수 없는 칸이면 밀지 않는다.
@@ -3253,7 +3364,7 @@ export class World {
       plots: this.plots.map(({ x, z, stage, t, grow, moisture }) => ({ x, z, stage, t, grow, moisture: Math.round((moisture ?? 1) * 1000) / 1000 })),
       gulls: 1, minClient: "gulls1", nextGullNo: this.nextGullNo, gullsMade: this.gullsMade, formsSeen: [...this.formsSeen], evoDay: this.evoDay,
       evoPending: [...new Set(this.evoPending.concat(this.units.filter(u => u.evoFx && !u.evo).map(u => u.unitId)))],   // 연출 첫 절반(모습이 바뀌기 전)에 저장해도 차례를 잃지 않게
-      units: this.units.map(u => ({ id: u.unitId, name: u.name, form: EV.formOf(u), disp: u.disp || null, growth: Object.fromEntries(Object.entries(u.growth || {}).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])), ...(u.growthP && Object.values(u.growthP).some(v => v > 0) ? { gp: Object.fromEntries(Object.entries(u.growthP).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])) } : {}), born: u.bornDay ?? 0, evo: u.evo || null, job: u.job, rarity: u.rarity, tribe: u.tribe, ...(u.title ? { title: u.title } : {}), ...(u.guess ? { guess: u.guess } : {}), ...(u.guessHit ? { guessHit: 1 } : {}), ...(u.came ? { came: u.came } : {}), x: Math.round(u.x * 100) / 100, z: Math.round(u.z * 100) / 100, coins: u.coins || 0, saved: u.saved || 0, inv: u.inv, home: u.home || null, raw: u.raw, goods: u.goods, friends: friendsToIds(u, this.units), bond: u.bond || 0, bondGifts: u.bondGifts || 0, petDay: u.petDay || 0, petN: u.petN || 0, ...(u.petAt ? { petAt: u.petAt } : {}), ...(u.careAt > 0 ? { careAt: u.careAt } : {}), ...(u.fadeN > 0 ? { fadeN: u.fadeN } : {}), ...(u.taste && Object.keys(u.taste).length ? { taste: u.taste } : {}), ...(u.talk?.d ? { talk: u.talk } : {}), ...(u.talkMem?.s?.length ? { tm: u.talkMem } : {}), lodgeNight: u.lodgeNight || null, cheer: Math.round(u.cheer || 0), stash: u.stash || {}, loan: u.loan || null, wageOwed: u.wageOwed || 0, loanRefused: !!u.loanRefused, bodyT: Math.round((u.bodyT ?? CLIM.BODY_NORMAL) * 10) / 10, feltCold: u.feltCold || 0, clothes: u.clothes || [], wear: u.wear || CLO.emptyWear(), sick: u.sick ? { kind: u.sick.kind, left: Math.round(u.sick.left), med: !!u.sick.med } : null, immune: Math.round(u.immune || 0), wet: Math.round((u.wet || 0) * 100) / 100 })), healthStats: this.healthStats, keep: this.keep, bank: this.bank, wild: !!this.wild, weather: this.weather, wishDone: this.wishDone, rank: this.rank, fame: FA.fameToSave(this.fame), guests: this.guests.map(GU.guestToSave), granary: this.granary, granaryLog: { ...this.granaryLog }, shake: { ...this.shake }, ...(this.talkToday?.k?.length ? { talkToday: this.talkToday } : {}), granaryStab: this.granaryStab, wishes: this.wishes, priceHist: this.priceHist, time: this.time, snow: this.snow, newsLog: this.newsLog, newsSeason: this.newsSeason, savedAt, donated: this.donated, fishRecord: this.fishRecord, donateGifts: this.donateGifts, medalGifts: this.medalGifts,
+      units: this.units.map(u => ({ id: u.unitId, name: u.name, form: EV.formOf(u), disp: u.disp || null, growth: Object.fromEntries(Object.entries(u.growth || {}).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])), ...(u.growthP && Object.values(u.growthP).some(v => v > 0) ? { gp: Object.fromEntries(Object.entries(u.growthP).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])) } : {}), born: u.bornDay ?? 0, evo: u.evo || null, job: u.job, rarity: u.rarity, tribe: u.tribe, ...(u.title ? { title: u.title } : {}), ...(u.guess ? { guess: u.guess } : {}), ...(u.guessHit ? { guessHit: 1 } : {}), ...(u.came ? { came: u.came } : {}), x: Math.round(u.x * 100) / 100, z: Math.round(u.z * 100) / 100, coins: u.coins || 0, saved: u.saved || 0, inv: u.inv, home: u.home || null, raw: u.raw, goods: u.goods, friends: friendsToIds(u, this.units), bond: u.bond || 0, bondGifts: u.bondGifts || 0, petDay: u.petDay || 0, petN: u.petN || 0, ...(u.petAt ? { petAt: u.petAt } : {}), ...(u.careAt > 0 ? { careAt: u.careAt } : {}), ...(u.fadeN > 0 ? { fadeN: u.fadeN } : {}), ...(u.taste && Object.keys(u.taste).length ? { taste: u.taste } : {}), ...(u.talk?.d ? { talk: u.talk } : {}), ...(u.talkMem?.s?.length ? { tm: u.talkMem } : {}), lodgeNight: u.lodgeNight || null, cheer: Math.round(u.cheer || 0), stash: u.stash || {}, loan: u.loan || null, wageOwed: u.wageOwed || 0, loanRefused: !!u.loanRefused, bodyT: Math.round((u.bodyT ?? CLIM.BODY_NORMAL) * 10) / 10, feltCold: u.feltCold || 0, clothes: u.clothes || [], wear: u.wear || CLO.emptyWear(), sick: u.sick ? { kind: u.sick.kind, left: Math.round(u.sick.left), med: !!u.sick.med } : null, immune: Math.round(u.immune || 0), wet: Math.round((u.wet || 0) * 100) / 100, ...(LV.lvToSave(u) ? { lv: LV.lvToSave(u) } : {}) })), healthStats: this.healthStats, leftLog: this.leftLog, keep: this.keep, bank: this.bank, wild: !!this.wild, weather: this.weather, wishDone: this.wishDone, rank: this.rank, fame: FA.fameToSave(this.fame), guests: this.guests.map(GU.guestToSave), granary: this.granary, granaryLog: { ...this.granaryLog }, shake: { ...this.shake }, ...(this.talkToday?.k?.length ? { talkToday: this.talkToday } : {}), granaryStab: this.granaryStab, wishes: this.wishes, priceHist: this.priceHist, time: this.time, snow: this.snow, newsLog: this.newsLog, newsSeason: this.newsSeason, savedAt, donated: this.donated, fishRecord: this.fishRecord, donateGifts: this.donateGifts, medalGifts: this.medalGifts,
       nightLight: NL.loveToSave(this.units),                                       // 🌙 갈매미마다 불빛 배움(nightLight.js, 0은 안 적음)
       skySeen: this.skySeen, firstSnowYear: this.firstSnowYear, beachSeen: this.beachSeen,
       festival: this.festival, festivals: this.festivals,
@@ -3289,7 +3400,9 @@ export class World {
       u.loan = BK.loanFromSave(s.loan); if (u.loan) loanCut += Math.max(0, Math.floor(+s.loan.left || 0) - u.loan.left); u.wageOwed = Math.max(0, Math.floor(+s.wageOwed || 0)); u.loanRefused = !!s.loanRefused;   // 대출·밀린 품삯(예전 저장엔 없음 → 없음)                       // 정·답례·쓰다듬기(예전 저장엔 없음 → 0)   // 친구 사이는 이름으로(예전 저장엔 없음 → 처음부터)
       u.bodyT = Number.isFinite(+s.bodyT) && s.bodyT != null ? Math.max(35, Math.min(43, +s.bodyT)) : CLIM.BODY_NORMAL; u.feltCold = Math.max(0, s.feltCold | 0);   // 체온·추웠던 횟수(예전 저장엔 없음 → 40.0 · 0)
       u.clothes = CLO.clothesFromSave(s.clothes); u.wear = CLO.wearFromSave(s.wear, u.clothes);   // 가진 옷·입은 옷(예전 저장엔 없음 → 빈 옷장)
+      u.lv = LV.lvFromSave(s.lv, !Array.isArray(j.leftLog));                     // 🧳 떠남 상태(예전 저장 → 하루 쉼: 불러오자마자 아무도 안 떠남)
       u.sick = HL.sickFromSave(s.sick); u.immune = Math.max(0, Math.min(HL.IMMUNE_SECS, +s.immune || 0)); u.wet = Math.max(0, Math.min(1, +s.wet || 0)); });   // 병·면역(예전 저장엔 없음 → 건강)
+    if (!Array.isArray(j.leftLog)) for (const u of w.units) u.lv.calm = Math.max(u.lv?.calm || 0, LV.CALM_DAYS * LV.DAY);   // 🧳 예전 저장: 모든 갈매미 하루 쉼(저장 목록에 없던 갈매미까지)
     w.evoPending = w.evoPending.filter(id => w.units.some(u => u.unitId === id && !u.evo));   // 저장해 둔 오늘 차례(없는 갈매미·이미 변신한 갈매미는 뺌)
     if (!gulls) w.migrateGulls(saved);                                              // 이름 = 모습이던 예전 저장 → id·모습·성향·새 이름(evolve.js)
     w.bank = BK.bankFromSave(j.bank, w.time);                                     // 갈매미를 다시 만든 뒤에(상인 창업 자금이 두 번 세지지 않게). 금고가 없는 예전 저장은 100 + 돌아온 돈

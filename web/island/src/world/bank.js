@@ -126,6 +126,7 @@ export const newBank = (time = 0) => ({
   seig: 0, retired: 0, interest: 0,      // 누계(중앙은행): MON-4 발행 수수료·거둬 없앤 돈(이제 안 늚) · 금고에서 낸 예금 이자
   printed: 0, bought: 0, granted: 0,     // 누계(중앙은행): 🖨️ 찍은 돈 · 금고로 산 물건 · 금고에서 준 축하금 등
   guestIn: 0,                            // 누계: ⛵ 손님 숙박비(섬 밖 돈 — 돈의 합 보존의 예외, guests.js)
+  leftOut: 0,                            // 누계: 🧳 떠난 갈매미가 들고 간 주머니·예금(섬 밖으로 나간 돈 — 돈의 합 보존의 예외, leaving.js)
   mon: newMon(),                         // 중앙은행(monetary.js): 물가 · 발행 단계 · 금리 · 자동 · 오늘 한도
   ledger: [],                            // 최근 7일 [{ day, tax, returned, fees, wages, lent, refunds, custom, house, repay, clinic, clothes, shop, lodging }] (house·repay·clinic·clothes·shop·lodging: returned 안의 몫, LEDGER_PARTS) (custom: 그날 꾸미기에 쓴 돈) (clinic: 그날 의원 진료비·약값, returned 안에 든 몫) (refunds: 그날 공사 취소로 돌려받은 설계비, 놓은 날과 다를 수 있음)
 });
@@ -135,7 +136,7 @@ const num = v => Number.isFinite(+v) ? +v : 0;
 export function bankFromSave(j, time = 0) {
   const b = newBank(time); b.mon = j && j.mon === null ? null : monFromSave(j?.mon);   // 중앙은행이 없는 옛 저장: 돈은 그대로 + 4일 적응 + 자동(null = 중앙은행을 끈 지금 규칙, 시험 받침)
   if (!j || typeof j !== "object") { b.vault = VAULT_LEGACY; return b; }   // 은행 기록이 아예 없는 예전 저장도 100
-  for (const k of ["issued", "returned", "taxed", "fees", "wages", "lent", "repaid", "forgiven", "need", "custom", "seig", "retired", "interest", "printed", "bought", "granted", "guestIn"]) b[k] = Math.max(0, num(j[k]));
+  for (const k of ["issued", "returned", "taxed", "fees", "wages", "lent", "repaid", "forgiven", "need", "custom", "seig", "retired", "interest", "printed", "bought", "granted", "guestIn", "leftOut"]) b[k] = Math.max(0, num(j[k]));
   b.vault = "vault" in j ? Math.max(0, num(j.vault)) : VAULT_LEGACY + b.returned;
   if (Number.isFinite(j.day) && j.day >= 1) b.day = Math.floor(j.day);
   b.short = j.short ? 1 : 0; b.low = j.low ? 1 : 0;

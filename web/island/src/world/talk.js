@@ -20,6 +20,7 @@ import { WEATHER } from "./season.js";
 import { bestieOf, favorite, ACTIVITY_NAME } from "../units/mind.js";
 import { isAsleep } from "./dreams.js";
 import { BUILDINGS } from "../data/catalog.js";
+import { worryText } from "./leaving.js";
 import { VOICE_LINES } from "../data/talkLines/index.js";
 
 export const TALK_BOND_LIKED = 0.5, TALK_BOND = 0.25;    // 하루 한 번: 그 갈매미가 좋아하는 대꾸 +0.5, 다른 대꾸 +0.25(쓰다듬기 한 번 = 0.5)
@@ -37,10 +38,10 @@ export const voiceOf = u => (DISPS.includes(u?.disp) ? u.disp : FORM_DISP[formOf
 //  {key:조사}는 받침에 맞춰(이 · 은 · 을 · 이랑 · 과 · 에 · 에서도 · 한테 · 이야). 값이 없으면 그 대본은 안 나옴
 export const TOPICS = ["sick", "fest", "weather", "work", "night", "morning", "wish", "friend", "home", "job", "fav", "bond", "self"];
 /** 이야깃거리에 꼭 있어야 하는 지금 상태(talkCtx 값) */
-export const TOPIC_NEED = { sick: "sick", fest: "fest", weather: "weather", work: "doing", night: "night", morning: "morning", wish: "wish", friend: "friend", home: "home", job: "job", fav: "fav" };
+export const TOPIC_NEED = { leave: "leave", sick: "sick", fest: "fest", weather: "weather", work: "doing", night: "night", morning: "morning", wish: "wish", friend: "friend", home: "home", job: "job", fav: "fav" };
 /** 지금 일어나는 일이라 먼저 꺼내는 이야깃거리(앞이 먼저) */
 export const TOPIC_NOW = ["sick", "fest", "weather", "work", "night", "morning"];
-export const TOPIC_NAME = { sick: "아픔", fest: "축제", weather: "날씨", work: "일하는 중", night: "밤", morning: "아침", wish: "소원", friend: "단짝", home: "집", job: "직업", fav: "좋아하는 일", bond: "정", self: "성향" };
+export const TOPIC_NAME = { leave: "떠날 마음", sick: "아픔", fest: "축제", weather: "날씨", work: "일하는 중", night: "밤", morning: "아침", wish: "소원", friend: "단짝", home: "집", job: "직업", fav: "좋아하는 일", bond: "정", self: "성향" };
 /** 대본에 쓸 수 있는 값 이름들 */
 export const TALK_TOKENS = ["job", "doing", "weather", "fest", "sick", "friend", "home", "wish", "fav", "inside"];
 const WET_KIND = { 비: "rain", 폭풍: "storm", 눈: "snow" };
@@ -61,6 +62,13 @@ export const whenTagKnown = tag => { const t = tag[0] === "!" ? tag.slice(1) : t
 
 /** TOPIC_LINES[이야깃거리][성향] = 대본 여러 개(bond는 [하트 0, 1, 2, 3] 단계마다 대본 여러 개) */
 export const TOPIC_LINES = Object.fromEntries(TOPICS.map(tp => [tp, Object.fromEntries(Object.entries(VOICE_LINES).map(([v, d]) => [v, d.TOPIC?.[tp] || []]))]));
+// 🧳 떠날 마음(world/leaving.js): 성향과 상관없는 대본 몇 개(모든 성향이 느긋 칸을 같이 씀). TOPICS 밖이라 성향마다 채울 필요 없음 — 떠날까 고민 중일 때 그날 첫 이야기로 먼저 꺼냄(pickTopic)
+export const LEAVE_LINES = [
+  ["요즘 자꾸 생각이 많아…|여기 계속 있어도 될까 싶어서.", "네가 있어서 좋아", "어디 가려고?", "정말? …그 말 들으니까 조금 마음이 놓여.", "아직 몰라… 그냥 마음이 좀 복잡해.", "조금만 더 지켜봐 줄래?"],
+  ["있잖아… 나 요즘 좀 지쳤어.|이 섬이 나랑 맞는지 모르겠어.", "천천히 맞춰 가자", "기운 내, 같이 있자", "응… 천천히라면 해 볼 수 있을 것 같아.", "헤헤… 같이 있자는 말, 좋다.", "고마워. 오늘은 조금 덜 쓸쓸해."],
+  ["바다 건너 다른 섬은 어떨까 가끔 생각해.|여기가 싫은 건 아닌데…", "여기 있어 줘", "가끔은 상상도 하지", "…그렇게 말해 주니까 좀 더 있고 싶어져.", "그치? 상상만이야… 아직은.", "조금 더 지내 보면서 생각해 볼게."],
+];
+TOPIC_LINES.leave = { easy: LEAVE_LINES };
 /** 한마디들(성향마다 여러 개): hello 전화 받는 첫마디 · bye 헤어질 때 · back 하던 얘기로 돌아오는 말 · clue 🎁 이어 주는 말 · rumor 👂 이어 주는 말. 글 또는 [글, 언제] */
 export const SAY_KINDS = ["hello", "bye", "back", "clue", "rumor"];
 export const SAY_LINES = Object.fromEntries(Object.entries(VOICE_LINES).map(([v, d]) => [v, d.SAY || {}]));
@@ -115,7 +123,7 @@ export function talkCtx(w, u, { mode = "face", day = "" } = {}) {
     jobId: JOBS[u?.job] ? u.job : null, job: JOBS[u?.job]?.name || null, jobIcon: JOBS[u?.job]?.icon || "🐦", friend: bf?.name || null, fav: fav ? ACTIVITY_NAME[fav] || null : null, favId: fav && ACTIVITY_NAME[fav] ? fav : null,
     home: home ? BUILDINGS[home.defId]?.name || null : null, inside: inB ? BUILDINGS[inB.defId]?.name || null : null,
     wish: wd ? tkEndPunct(wishText(wd, w, u, wish)) || null : null, weather: wet ? WEATHER[wk]?.name || null : null, fest,
-    sick: u?.sick ? SICK[u.sick.kind]?.name || "감기" : null, doing: talkDoing(u), night, morning, asleep: isAsleep(u),
+    sick: u?.sick ? SICK[u.sick.kind]?.name || "감기" : null, doing: talkDoing(u), night, morning, asleep: isAsleep(u), leave: u?.lv?.warn ? worryText(u.lv.warn) : null,
   };
 }
 /** 지금 일어나는 일 하나(앞선 것이 먼저): 아픔 → 축제 → 비와 눈 → 일하는 중 → 밤 → 아침 → 없음 */
@@ -155,6 +163,7 @@ export const TALK_RECENT = 40, TALK_RECENT_TOPICS = 2, TALK_TODAY_MAX = 400;
 /** 오늘 n번째 이야기의 이야깃거리(월드 난수 없음): 첫 이야기는 지금 일어나는 일이 먼저, 그 밖엔 날짜·갈매미·차례 해시.
  *  mem(이 갈매미의 기억 { s: 최근 대본 열쇠, t: 최근 이야깃거리 })이 있으면 최근 이야깃거리 둘을 피하고, 안 쓴 대본이 남은 이야깃거리를 먼저 */
 export function pickTopic(c, n = 0, mem = null) {
+  if (c.leave && n <= 1 && scriptsFor(c, "leave").length) return "leave";        // 🧳 떠날까 고민 중이면 그날 첫 이야기는 그 얘기
   let av = topicsFor(c); if (!av.length) return "self";
   const lastT = mem?.t || [], recent = mem?.s || [];
   const notLast = av.filter(t => !lastT.includes(t)); if (notLast.length) av = notLast;

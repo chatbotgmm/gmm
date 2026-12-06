@@ -378,6 +378,11 @@ function mount(w) {
   world.on("gift", e => { say("gift", e); const warm = e.delta > 0 || e.item?.cat === "warm";
     if (e.tier || warm) sfx.chime(e.tier >= 2 ? [784, 988, 1175] : warm ? [784, 988] : [523], 0.08, 0.14);
     else sfx.chime([392, 330], 0.16, 0.14, { pri: 2 }); });   // 좋아하지 않는 선물: 낮게 내려가는 두 음(금고 바닥 low와 같은 가족 · 맑은 보상 종이 아님 · 고개 저음은 hud.onGift). 목도리는 정이 가득 차 더 안 올라도 반가운 선물이라 밝은 두 음
+  // 🧳 떠나는 갈매미(world/leaving.js): 떠날 마음(까닭 + 누르면 그 갈매미로) · 마음을 고쳐 먹음 · 떠남(따라가던 갈매미면 카드·대화를 닫음)
+  world.on("leaveWorry", e => { if (!e.away) { hud.status(`😟 ${josa(e.u.name, "이", "가")} 떠날까 고민 중이에요. ${e.text} [보러 가기]`, { kind: "warn", at: noteTarget(e.u), now: true }); sfx.chime([523, 440], 0.14, 0.12, { pri: 2 }); } });
+  world.on("leaveStay", e => { if (!e.away) hud.status(`😊 ${josa(e.u.name, "이", "가")} 조금 더 지내 보기로 했어요`, { kind: "good", at: noteTarget(e.u), queue: true }); });
+  world.on("unitRemoved", e => { if (!e.away) { if (unitControl.follow === e.u) unitControl.setFollow(null, true); if (talkView.cur?.u === e.u) talkView.close(true); } hud?.setWorld(world); hud?.setSummon(world); });   // 다녀온 사이(away)는 불러오는 중이라 카드·대화가 없음
+  world.on("gullLeft", e => { if (!e.away) { hud.status(`🧳 ${e.text}`, { kind: "warn", now: true }); sfx.chime([659, 523, 392], 0.16, 0.14, { pri: 2 }); } });
   world.on("bondFade", e => say("bondFade", e)); world.on("bondBack", e => say("bondBack", e));   // 정이 옅어져 하트가 줄었음 · 다시 닿음(답례 없음)
   world.on("bondStage", e => { say("bondStage", e); if (!big("bondStage", e)) sfx.chime([659, 784, 988, 1319], 0.09, 0.16); });
   // 계절 축제의 날: 열림(색종이·팡파르) · 끝남(기념 가구)

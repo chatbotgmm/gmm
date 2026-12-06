@@ -56,6 +56,10 @@ const NEWS_MAKERS = {
   guestArrive: ({ n, first, away, guests }) => { if (!n) return null; const g = guests?.[0], kind = KIND_BY_ID[g?.kind]?.name ?? "손님";
     return { icon: "⛵", text: first ? "첫 배가 들어왔어요. 손님을 맞이해요" : away ? `배가 다녀갔어요. 손님 ${n}마리가 부두에서 기다려요` : n === 1 && g ? `배를 타고 ${kind} ${josa(g.name, "이", "가")} 왔어요` : `배를 타고 손님 ${n}마리가 왔어요`, weight: first ? 5 : 3 }; },
   guestWish: ({ g, wish }, w) => { if (!g || !wish) return null; const l = wishLabel(w, g, wish).label; return { icon: "✨", text: `${g.name}의 바람 「${l}」${josa(l, "을", "를").slice(l.length)} 들어줬어요`, weight: 1 }; },
+  // 🧳 떠나는 갈매미(leaving.js): 떠날 마음(까닭) · 마음을 고쳐 먹음 · 떠남(까닭 + 아쉬워하는 친구)
+  leaveWorry: ({ u, text }) => u ? { icon: "😟", text: `${josa(u.name, "이", "가")} 떠날까 고민 중이에요. ${text}`, weight: 4 } : null,
+  leaveStay: ({ u }) => u ? { icon: "😊", text: `${josa(u.name, "이", "가")} 조금 더 지내 보기로 했어요`, weight: 3 } : null,
+  gullLeft: ({ text, friend }) => text ? { icon: "🧳", text: `${text}${friend ? `. ${josa(friend, "이", "가")} 많이 아쉬워해요` : ""}`, weight: 6 } : null,
   guestDelight: ({ g }) => g ? { icon: "💗", text: `${josa(g.name, "이", "가")} 이 섬에 반했어요`, weight: 4 } : null,
   guestLeave: ({ g, item }) => g ? { icon: "👋", text: `${josa(g.name, "이", "가")} 떠났어요. 소문을 내 줄 거예요${item ? `. 선물로 ${josa(item.name, "을", "를")} 두고 갔어요` : ""}`, weight: 2 } : null,
   guestSettle: ({ u, g }) => u ? { icon: "🏠", text: `${g?.home ? `${g.home}에서 온 ` : ""}손님 ${josa(u.name, "이", "가")} 우리 마을 주민이 됐어요`, weight: 6 } : null,
@@ -215,8 +219,11 @@ export function awayLetter(report, { post = false, news = [], wishes = [] } = {}
   if (waiter) lines.push(`🏦 은행 앞에서 ${josa(waiter.who, "이", "가")} 기다려요. "${waiter.say}"`);
   const missed = report.missed || [];                                          // 오래 못 챙겨 정이 옅어진 갈매미(World.applyAway): 앞 셋까지 이름
   if (missed.length) lines.push(`💭 ${josa(missed.length > 3 ? `${missed.slice(0, 3).join(", ")} 외 ${missed.length - 3}마리` : missed.join(", "), "이", "가")} 많이 보고 싶었대요. 쓰다듬어 주면 좋아해요.`);
+  const left = report.left || [], worry = report.worry || [];                   // 🧳 떠난 갈매미(까닭) · 떠날까 고민을 시작한 갈매미(World.awayLeaving)
+  for (const g of left) lines.push(`🧳 ${g.text}. 짧은 편지를 남기고 배를 탔어요.`);
+  if (worry.length) lines.push(`😟 ${josa(worry.length > 3 ? `${worry.slice(0, 3).map(g => g.name).join(", ")} 외 ${worry.length - 3}마리` : worry.map(g => g.name).join(", "), "이", "가")} 떠날까 고민 중이래요. 카드에서 까닭을 보고 하루 안에 챙겨 주세요.`);
   const story = report.story || [];
-  if (!ripened && !catches.length && !built.length && !inc && !money.wages && !gifts.length && !waiter && !story.length && !missed.length) lines.push("별일 없이 조용한 시간이었어요.");
+  if (!ripened && !catches.length && !built.length && !inc && !money.wages && !gifts.length && !waiter && !story.length && !missed.length && !left.length && !worry.length) lines.push("별일 없이 조용한 시간이었어요.");
   for (const l of story) lines.push(l);                                        // 🗝️ 이야기: 우체통에 낀 엽서 · 수평선 깜빡임 소식
   if (post) {
     for (const c of catches) lines.push(`· ${c.who}: ${c.fish.name}${c.fish.rarity !== "common" ? `, ${RARITY[c.fish.rarity]?.name ?? ""}!` : ""}${c.item ? ` + ${c.item.name}` : ""}${c.donated ? ", 수족관에 기증" : ""}`);

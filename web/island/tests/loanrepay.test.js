@@ -105,7 +105,7 @@ test("돈의 합: 빚진 갈매미들이 낮 동안 갚기 · 날이 바뀔 때(
   w.bank.vault = 500; const us = w.units;
   us.forEach((u, i) => { u.coins = [3, 25, 60, 12, 40][i % 5]; u.saved = [0, 30, 5, 0, 20][i % 5]; u.loan = { left: 30 + 10 * i, per: 6 + 2 * i, orig: 30 + 10 * i, due: i % 2 ? 9 : 0 }; });
   const M = () => w.bank.vault + us.reduce((a, u) => a + (u.coins || 0) + (u.saved || 0), 0) + [...w.buildings.values()].reduce((a, b) => a + (b.order?.left || 0), 0);
-  const ext = () => (w.bank.printed || 0) + (w.bank.guestIn || 0) - (w.bank.custom || 0), m0 = M(), e0 = ext(), r0 = w.bank.repaid;
+  const ext = () => (w.bank.printed || 0) + (w.bank.guestIn || 0) - (w.bank.custom || 0) - (w.bank.leftOut || 0), m0 = M(), e0 = ext(), r0 = w.bank.repaid;
   for (let t = 0; t < 3 * NEWS_DAY_SECS; t += 0.25) w.update(0.25);
   w.awayDues(20, 20 * 3600e3, new Date(2026, 11, 5, 12));
   assert.ok(w.bank.repaid - r0 > 0, "실제로 갚았음");

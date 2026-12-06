@@ -27,9 +27,9 @@ function town() {
 }
 
 test("돈의 합: 찍기·짓기·↶ 되돌리기·철거·2층집 같이 살기·쓰러져 병원·숙박비·보상·꾸미기를 섞어 마을 6일 → M은 찍은 돈 − 꾸미기 값만큼만 바뀜", () => {
-  const w = town(), m0 = M(w), p0 = w.bank.printed, c0 = w.bank.custom || 0, g0 = w.bank.guestIn || 0, iss0 = w.bank.issued;
+  const w = town(), m0 = M(w), p0 = w.bank.printed, c0 = w.bank.custom || 0, g0 = w.bank.guestIn || 0, l0 = w.bank.leftOut || 0, iss0 = w.bank.issued;
   let adj = 0; const put = (u, k, n) => { adj += n - (u[k] || 0); u[k] = n; };   // 시험 받침으로 넣은·뺀 돈(게임이 만든 돈이 아님)은 따로 셈
-  const expect = msg => assert.equal(M(w) - m0 - adj, (w.bank.printed - p0) + ((w.bank.guestIn || 0) - g0) - ((w.bank.custom || 0) - c0), msg);
+  const expect = msg => assert.equal(M(w) - m0 - adj, (w.bank.printed - p0) + ((w.bank.guestIn || 0) - g0) - ((w.bank.custom || 0) - c0) - ((w.bank.leftOut || 0) - l0), msg);   // 🧳 떠난 갈매미가 들고 간 돈도 예외
   expect("시작");
   // 🖨️ 긴급 발행(개편 R4)은 금고가 모자랄 때 마을 3일에 한 번 → 시험 받침: 금고를 잠깐 비우고 찍은 뒤 되돌려 놓고(합은 그대로) 쿨을 지움
   const emerg = n => { const keep = w.bank.vault; w.bank.vault = 0; const got = w.print(n); w.bank.vault += keep; w.bank.mon.emDay = 0; return got; };

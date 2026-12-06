@@ -31,8 +31,8 @@ function town() {
 }
 
 test("돈의 합: 찍은 돈 + 손님 돈 − 꾸미기 값만큼만 바뀜 · 손님이 묵는 밤마다 금고 +GUEST_FEE · 찍은 돈과 따로 셈(마을 4일)", () => {
-  const w = town(), m0 = M(w), p0 = w.bank.printed, c0 = w.bank.custom || 0, g0 = w.bank.guestIn || 0, iss0 = w.bank.issued;
-  const expect = msg => assert.equal(M(w) - m0, (w.bank.printed - p0) + (w.bank.guestIn - g0) - ((w.bank.custom || 0) - c0), msg);
+  const w = town(), m0 = M(w), p0 = w.bank.printed, c0 = w.bank.custom || 0, g0 = w.bank.guestIn || 0, l0 = w.bank.leftOut || 0, iss0 = w.bank.issued;
+  const expect = msg => assert.equal(M(w) - m0, (w.bank.printed - p0) + (w.bank.guestIn - g0) - ((w.bank.custom || 0) - c0) - ((w.bank.leftOut || 0) - l0), msg);
   let paid = 0; w.on("guestPay", e => { paid += e.n; });
   expect("시작");
   for (let day = 0; day < 4; day++) {
