@@ -16,6 +16,7 @@ import { smallDef } from "./sizedDef.js";
 import * as FSZ from "./fountainSize.js";
 import { terrainHeight } from "./terrain.js";
 import { nearestWalkable, findPath } from "./pathfinding.js";
+import { Crowd, CROWD, bodyR } from "../units/crowd.js";
 import { updateUnit, exitBuilding, enterBuilding, setIdle, emote, uncommit, interactNear, startSwimHere } from "../units/unitBrain.js";
 import { isNocturnal, nightOwl } from "../units/chrono.js";
 import * as EV from "./evolve.js";
@@ -1631,7 +1632,7 @@ export class World {
   stepGuests(dt) {
     if (!this.guests.length) return;
     for (const g of [...this.guests]) {
-      stepGuest(g, dt, this); if (!this.guests.includes(g) || g.state === "boat") continue;
+      stepGuest(g, dt, this); this.crowd?.move(g); if (!this.guests.includes(g) || g.state === "boat") continue;
       g.stayed += dt;
       if (!g.ready && g.stayed >= GU.stayNeed(g)) { g.ready = true; g.readyAt = g.stayed; if (!(g.sayT > 0.5)) { const say = GU.kindLine(g, "leave", g.rng); if (say) { g.say = say; g.sayT = 2.6; } } }   // 떠날 준비: 종류마다 다른 작별 말(반말)
       else if (g.ready && g.readyAt == null) g.readyAt = g.stayed;                  // 준비된 채 저장한 손님(readyAt은 저장 안 함): 불러온 때부터 LEAVE_WAIT를 셈
@@ -2959,27 +2960,37 @@ export class World {
     if ((this.priceClock += dt) >= 5) { this.priceClock = 0; this.matFix(); this.updatePrices(); this.payDueLoans(); }
     if ((this.histClock += dt) >= 20) { this.histClock = 0; this.priceHist.push({ t: Math.round(this.time), ...this.prices }); if (this.priceHist.length > 48) this.priceHist.shift(); }
     this.stepWishes(dt); this.stepFestival(dt); this.stepBank(); this.stepLodging(); this.stepCafes(dt); this.stepCounters(dt); this.stepDuty(dt);
+    (this.crowd ||= new Crowd()).rebuild(this);                                   // 🐦 비켜 가기(units/crowd.js): 보이는 몸을 칸마다 담음 — 손님·갈매미 걸음이 둘레만 봄
     this.stepBoats(dt); this.stepGuests(dt);
     if ((this.rankClock += dt) >= 2) { this.rankClock = 0; this.updateRoads(); if (this.guests.length) GU.assignBeds(this); this.stepRank(); }
     for (let i = this.timers.length - 1; i >= 0; i--) if ((this.timers[i].t -= dt) <= 0) { const f = this.timers[i].fn; this.timers.splice(i, 1); f(); }
     this.air = this.airNow();
-    for (const u of this.units) { if (u.evoFx) { this.stepEvoFx(u, dt); continue; } updateUnit(u, dt, this, this.rnd); }   // 변신 연출 중(약 2.2초)엔 제자리에서 빙글
+    for (const u of this.units) { if (u.evoFx) { this.stepEvoFx(u, dt); this.crowd.move(u); continue; } updateUnit(u, dt, this, this.rnd); this.crowd.move(u); }   // 변신 연출 중(약 2.2초)엔 제자리에서 빙글
     this.stepHealth(dt); this.stepEvolve(dt); this.stepFade();
     this.separate();
   }
   // 겹친 갈매미를 살짝 밀어냄. 밀린 자리가 걸을 수 없는 칸이면 밀지 않는다.
-  // 걷는 중인 갈매미는 밀지 않음(잠깐 겹쳐 지나감) → 좁은 곳에서 서로 밀다가 제자리에서 떠는 일이 없음.
+  // 걷는 중인 갈매미는 밀지 않음(걸음은 units/crowd.js가 비켜 감) → 좁은 곳에서 서로 밀다가 제자리에서 떠는 일이 없음.
+  // 둘레만 봄(칸 묶음 world.crowd): 예전엔 모든 둘을 다 견줌(갈매미 40마리면 걸음마다 780번)
   separate() {
-    const us = this.units.filter(u => !u.insideBuildingId && !u.swimming && u.state !== UnitState.Held && !(u.path && u.pathIndex < u.path.length));
-    for (let i = 0; i < us.length; i++) for (let j = i + 1; j < us.length; j++) {
-      const A = us[i], B = us[j], dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz);
-      const ra = 0.16 * (A.scale || 1) + 0.08, rb = 0.16 * (B.scale || 1) + 0.08, min = ra + rb;
-      if (d >= min || d < 1e-5) continue;
-      const push = (min - d) / d, wa = rb / min, wb = ra / min;
-      const move = (u, mx, mz) => { const nx = u.x + mx, nz = u.z + mz;
-        if (this.grid.isWalkable(Math.floor(nx), Math.floor(nz))) { u.x = nx; u.z = nz; } };
-      move(A, -dx * push * wa, -dz * push * wa); move(B, dx * push * wb, dz * push * wb);
+    const anchored = u => !!this.meet?.ids?.includes(u.unitId) || (!!this.gather && u.gathered === this.gather.id);
+    const C = this.crowd, still = u => !u.insideBuildingId && !u.swimming && u.state !== UnitState.Held && !u.sailing && !(u.path && u.pathIndex < u.path.length);
+    for (const A of this.units) {
+      if (!still(A)) continue;
+      C.near(A.x, A.z, B => {
+        if (B === A || B.gid != null || !still(B) || String(B.unitId) <= String(A.unitId)) return;   // 둘마다 한 번(번호 순)
+        let dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz);
+        const ra = bodyR(A), rb = bodyR(B), min = ra + rb;
+        if (d >= min || Math.abs((A.y ?? 0) - (B.y ?? 0)) > CROWD.LEVEL) return;
+        if (d < 1e-5) { const a = (String(A.unitId).length * 7 + String(B.unitId).length * 3) % 8 * Math.PI / 4; dx = Math.sin(a) * 1e-3; dz = Math.cos(a) * 1e-3; d = 1e-3; }   // 같은 자리(둘이 같은 문으로 같이 나옴): 정해진 쪽으로 떼어 냄(예전엔 영영 겹친 채)
+        const push = (min - d) / d, ka = anchored(A), kb = anchored(B); let wa = rb / min, wb = ra / min;
+        if (ka !== kb) { wa = ka ? 0 : 1; wb = kb ? 0 : 1; }                       // 모임 자리에 선 갈매미는 그대로, 다른 쪽이 비킴
+        const move = (u, mx, mz) => { const nx = u.x + mx, nz = u.z + mz;
+          if (this.grid.isWalkable(Math.floor(nx), Math.floor(nz))) { u.x = nx; u.z = nz; } };
+        move(A, -dx * push * wa, -dz * push * wa); move(B, dx * push * wb, dz * push * wb);
+      });
     }
+    for (const u of this.units) C.move(u);
   }
 
   // ---- ✨ 반짝이(sparkles.js): 마을 하루 두 번 생기고, 플레이어가 주우면 내 주머니로
