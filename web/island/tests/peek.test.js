@@ -9,7 +9,7 @@ import { enterBuilding } from "../src/units/unitBrain.js";
 import { DONATE_KINDS } from "../src/world/aquarium.js";
 import { BREAD_PRICE } from "../src/world/World.js";
 import { PeekLog, PEEK_EVENTS, PEEK_KEEP, peekLine } from "../src/world/peekLog.js";
-import { PeekLife, peekRole, PL, ateOf } from "../src/render/peekLife.js";
+import { PeekLife, peekRole, PL, ateOf, staffStepH } from "../src/render/peekLife.js";
 
 const placeNear = (w, defId, x0, z0, hits = 1e9) => { for (let r = 3; r < 40; r++) for (let k = 0; k < 64; k++) { const a = k / 64 * 6.28, x = Math.floor(x0 + Math.cos(a) * r), z = Math.floor(z0 + Math.sin(a) * r); const q = w.placeBuilding(defId, x, z, 0, null, hits); if (q.ok) return q.building; } return null; };
 function town(seed = 5) {
@@ -174,4 +174,29 @@ test("3단계 저장: 들여다보기 전후 저장 JSON 같음(목욕탕·수�
   w.donated.tuna = true; const j0 = JSON.stringify(w.serialize()), log = new PeekLog(); log.attach(w);
   for (const [b, k] of [[bh, "bath"], [aq, "aquarium"], [ms, "museum"]]) { assert.ok(canPeek(w, b)); const life = new PeekLife(interiorOf(b.defId), k); life.sync(w.units.filter(o => o.insideBuildingId === b.id), { kind: k, n: 0, exhibits: exhibitsOf(b.defId, w.donated, DONATE_KINDS) }, log.of(b.id)); life.step(0.1); }
   assert.equal(JSON.stringify(w.serialize()), j0);
+});
+
+test("🧑‍🍳 당번은 당번처럼: 근무 내내 카운터·창구 뒤 제자리에 서서 손님 쪽을 봄(Idle · 앉기·돌아다니기 없음) · 손님이 오면 잠깐 그쪽을 봤다가 돌아옴(벽 쪽으론 안 돎)", () => {
+  for (const kind of ["cafe", "market", "bank", "clinic"]) {
+    const L = interiorOf(kind), life = new PeekLife(L, kind), s = { unitId: "s", name: "당번", insideAct: { cafe: "barista", market: "keeper", bank: "banker", clinic: "doctor" }[kind] };
+    const ctx = (q = []) => kind === "clinic" ? { kind, doc: s } : { kind, bar: s, queue: q };
+    life.sync([s], ctx(), []); const S = life.get("s"), home = L.spots.staff[0];
+    for (let k = 0; k < 300; k++) { life.step(0.1); if (k % 10 === 0) life.sync([s], ctx(), []); }
+    assert.equal(S.role, "staff", kind); assert.ok(Math.hypot(S.x - home[0], S.z - home[1]) < 0.01, `${kind}: 제자리`); assert.equal(S.anim, "Idle", `${kind}: 서 있음`); assert.equal(S.pose, "stand");
+    assert.ok(Math.abs(S.yaw - home[2]) < 0.01, `${kind}: 제자리 방향`); assert.ok(Math.cos(home[2]) > 0, `${kind}: 앞(손님·카메라) 쪽을 봄 — 벽을 보지 않음`);
+    if (kind === "clinic") continue;
+    const c = { unitId: "c", name: "손님", insideAct: "deal", deal: { kind: "sell" }, cafeWait: 1 };   // 손님이 문에서 들어옴 → 당번이 그쪽을 봄
+    life.sync([s, c], ctx([c]), []); assert.equal(S.look?.id, "c", `${kind}: 들어온 손님을 봄`);
+    let maxOff = 0; for (let k = 0; k < 12; k++) { life.step(0.1); maxOff = Math.max(maxOff, Math.abs(S.yaw - home[2])); }
+    assert.ok(maxOff > 0.1 && maxOff <= PL.LOOK_MAX + 1e-6, `${kind}: 고개만 살짝(${maxOff.toFixed(2)})`); assert.ok(Math.hypot(S.x - home[0], S.z - home[1]) < 0.01, "자리는 그대로");
+    for (let k = 0; k < 60; k++) life.step(0.1); assert.equal(S.look, null); assert.ok(Math.abs(S.yaw - home[2]) < 0.02, `${kind}: 다시 제자리 방향`);
+    const C = life.get("c"); assert.ok(Math.hypot(C.x - home[0], C.z - home[1]) > 1.2, `${kind}: 손님은 카운터 앞 줄(당번과 안 겹침)`);
+  }
+});
+
+test("🧑‍🍳 작은 당번은 카운터 뒤 발판에 올라섬(얼굴이 카운터 위로) · 보통·큰 갈매미는 발판 없음 · 카운터 없는 자리(병원 가운데)도 없음", () => {
+  for (const kind of ["cafe", "market", "bank"]) { const L = interiorOf(kind), h = staffStepH(L, L.spots.staff[0], 0.27);
+    assert.ok(h > 0.3 && h <= PL.STEP_MAX, `${kind} 미니 ${h}`); assert.equal(staffStepH(L, L.spots.staff[0], 0.91), 0); assert.equal(staffStepH(L, L.spots.staff[0], 1.37), 0);
+    assert.ok(0.27 + h > 0.62, "머리가 카운터 위"); }
+  assert.equal(staffStepH(interiorOf("clinic"), interiorOf("clinic").spots.staff[0], 0.27), 0);
 });

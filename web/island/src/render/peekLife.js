@@ -5,6 +5,8 @@
 //    medicine → 의사가 약장 → 그 환자 침대 옆 · healed → ✨ (나가는 건 시뮬이 정함) · doctorIn·baristaIn·cafeQueue·nightOut·faintCarried → 말풍선
 //  · 🛒🏦 시장·은행(2단계): 상인·은행원 → 창구 뒤(상인이 다듬는 중이면 작업대) · 줄 선 손님(u.deal) → 줄 칸 · dealServe → 일꾼이 창구에서 한 명 받음 ·
 //    손님의 거래 알림(market·stashSale·bank·fetch·bankSave) → 창구 앞에서 잠깐(시뮬은 거래하자마자 밖으로 나가므로, 창구 동작을 마친 뒤 문으로 걸어 나감)
+//  · 🧑‍🍳 당번(staff)은 근무 내내 제자리(spots.staff[0], 카운터·창구 뒤)에 서서 손님 쪽을 봄: 서 있는 Idle만(앉기·돌아다니기·제멋대로 돌기 없음).
+//    손님이 들어오거나 줄 맨 앞이 바뀌면 그 손님 쪽으로 잠깐 고개를 돌렸다가(LOOK_T, 제자리 방향 ±LOOK_MAX 안) 돌아옴 · 내리기·창구 받기는 사건(serve·dealServe)대로
 //  · 좌표: 방 칸 단위(칸 가운데 = x + 0.5). yaw: 모델이 (sin yaw, cos yaw) 쪽을 봄
 import { walkMap, pathOn, entrySpot } from "../world/interiors.js";
 import { WARM_DONE as CLIM_WARM_DONE, BODY_NORMAL } from "../world/climate.js";
@@ -20,6 +22,8 @@ export const PL = {
   CUP_T: 1.4, DESK_T: 1.5, CAB_T: 0.8, MED_T: 1.8, DEAL_T: 1.3,   // 카운터에서 컵 받기 · 접수 · 약장 · 침대 옆 약 주기(초)
   SHELF_T: 1.2, SING_HOP: 2.4,                    // 📚 책장에서 책 고르기 · 🎵 노래 폴짝 사이(초)
   PHONE_MAX: 8, WIDE_MAX: 12,                     // 보이는 갈매미 상한(폰 · 넓은 화면). 나머지는 머리 판에 「+n마리」
+  STEP_SHOW: 0.32, STEP_MAX: 0.62,                // 🧑‍🍳 작은 당번(미니 등)은 카운터 뒤 발판에 올라섬: 머리가 카운터 위로 이만큼(m) 보이게 · 발판 최대 높이
+  LOOK_T: 2.2, LOOK_MAX: 1.0, LOOK_TURN: 4,       // 🧑‍🍳 당번: 손님이 들어오거나 줄 맨 앞이 바뀌면 그 손님 쪽으로 잠깐 고개를 돌림(초 · 제자리 방향에서 최대 각 · 도는 빠르기). 벽 쪽으로는 안 돎
 };
 const PL_SICK_ICON = { cold: "🤒", flu: "🤒" };
 /** 3단계 들르는 곳·수족관(시뮬 상태만 봄): 베이커리 빵(사건 bread가 있었던 갈매미) · 도서관 책 · 목욕탕 체온(visit.warm이 실제로 올림) · 공연장 둘 이상이면 노래 · 박물관·수족관 기증 물고기 구경 */
@@ -40,6 +44,13 @@ export function ateOf(events) { const s = new Set(); for (const e of events) if 
 export const cocoaOf = events => new Set(events.filter(e => e.ev === "cocoa").map(e => e.uId));
 /** ☕ 컵을 든 갈매미의 마시기 모드(render/sip.js setSip): 앉아서 · 서서 · 걸으며 들고. 한 번 하는 동작(파닥 등) 동안은 내려놓음 */
 export const sipModeOf = G => !G.cup || G.leaving ? null : G.anim === "Sit" ? "sit" : G.anim === "Idle" ? "idle" : G.anim === "Walk" ? "hold" : null;
+/** 🧑‍🍳 당번 발판 높이(m): 제자리 바로 앞 카운터·창구·접수대보다 키가 작아 얼굴이 가리면 그만큼 올라섬(없으면 0). 유리 칸막이는 비쳐 보이므로 안 셈 */
+export function staffStepH(L, home, height) {
+  if (!L || !home) return 0;
+  const c = (L.fixtures || []).find(f => (f.k === "counter" || f.k === "desk") && home[0] >= f.x && home[0] <= f.x + (f.w || 1) && f.z >= home[1] && f.z - home[1] < 1.2);
+  if (!c) return 0; const need = (c.y || 0) + c.h + PL.STEP_SHOW - (height || 0.9);
+  return need > 0.04 ? Math.min(PL.STEP_MAX, Math.round(need * 100) / 100) : 0;
+}
 /** 한 갈매미의 자리 종류·머리 아이콘·한 줄(시뮬 상태만 봄) */
 export function peekRole(u, ctx) {
   const { kind, bar, doc } = ctx;
@@ -106,6 +117,12 @@ export class PeekLife {
       if (G.fresh && r.shelf && sp.shelf?.length) { G.fresh = false; G.acts.push({ at: sp.shelf[(this.seats.get(id) ?? 0) % sp.shelf.length], t: PL.SHELF_T, icon: "📖" }); }   // 📚 막 들어온 갈매미: 책장에서 책을 골라 자리로
       if (G.place) { G.place = false; G.x = home[0]; G.z = home[1]; G.yaw = home[2]; G.pose = pose; }
     }
+    // 🧑‍🍳 당번이 손님을 봄: 막 들어온 손님(문에서 걸어옴) · 줄 맨 앞이 바뀜(처음 열 때는 안 함)
+    const staff = [...this.g.values()].find(G => G.role === "staff" && !G.leaving && live.has(G.id));
+    const front = queue.find(u => live.has(u.unitId))?.unitId ?? null;
+    let hi = null; for (const { u, r } of shown) { const G = this.g.get(u.unitId); if (r.role !== "staff" && G.fresh && !G.greeted) { G.greeted = true; hi = u.unitId; } }   // 당번이 없을 때 들어온 손님도 표시만(나중에 온 당번이 뒤늦게 보지 않게)
+    if (staff && !first) { if (hi != null) staff.look = { id: hi, t: PL.LOOK_T }; else if (front != null && front !== this.front) staff.look = { id: front, t: PL.LOOK_T }; }
+    this.front = front;
     // 새 사건 → 동작(그 사건의 갈매미가 보일 때만)
     for (const e of events) {
       if (e.id <= this.since) continue; this.since = e.id; if (first) continue;
@@ -150,7 +167,7 @@ export class PeekLife {
         else if (a && a.started && !G.path && a.waitFor && this.busy(a.waitFor) && (a.waited = (a.waited || 0) + dt) < PL.WAIT_MAX) { if (a.at) G.yaw = plTurn(G.yaw, a.at[2], dt * 8); }   // 약: 환자가 침대에 누울 때까지 침대 옆에서 기다림(바삐 걷는 의사가 빈 침대에 말하지 않게)
         else if (a && a.started && !G.path) { if (a.say && !a.said) { a.said = true; this.sayOn(G, a.say); } if (a.once && !a.played) { a.played = true; G.onceT = a.t; G.animSeq++; G.once = a.once; } if (a.at) G.yaw = plTurn(G.yaw, a.at[2], dt * 8); if ((a.t -= dt) <= 0) { G.acts.shift(); if (a.cup) G.cup = true; } }
         else if (G.home && (Math.hypot(G.x - G.home[0], G.z - G.home[1]) > 0.05 || G.pose !== G.homePose)) { if (Math.hypot(G.x - G.home[0], G.z - G.home[1]) > 0.05) this.goTo(G, G.home); else G.pose = G.homePose; }
-        else if (G.home) G.yaw = plTurn(G.yaw, G.home[2], dt * 8);
+        else if (G.home) G.yaw = G.role === "staff" ? plTurn(G.yaw, this.staffYaw(G, dt), dt * PL.LOOK_TURN) : plTurn(G.yaw, G.home[2], dt * 8);
       }
       if (G.path) {
         const t = G.path[0], dx = t[0] - G.x, dz = t[1] - G.z, d = Math.hypot(dx, dz), s = sp * dt * (G.role === "staff" && !G.leaving ? PL.STAFF_HURRY : 1);
@@ -162,6 +179,13 @@ export class PeekLife {
       G.anim = G.path ? "Walk" : G.onceT > 0 ? G.once : G.pose === "chair" || G.pose === "sofa" || G.pose === "tub" ? "Sit" : G.homeAnim && !G.acts.length && G.home && Math.hypot(G.x - G.home[0], G.z - G.home[1]) < 0.05 ? G.homeAnim : "Idle";
       G.sip = sipModeOf(G);
     }
+  }
+  /** 🧑‍🍳 제자리 당번이 볼 쪽: 손님을 보는 동안은 그 손님 쪽(제자리 방향 ±LOOK_MAX 안), 아니면 제자리 방향 */
+  staffYaw(G, dt) {
+    const home = G.home[2], L = G.look; if (!L) return home;
+    const T = this.g.get(L.id); if ((L.t -= dt) <= 0 || !T || T.leaving) { G.look = null; return home; }
+    let d = Math.atan2(T.x - G.x, T.z - G.z) - home; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+    return home + Math.max(-PL.LOOK_MAX, Math.min(PL.LOOK_MAX, d));
   }
   /** 화면에 보이는 머리 아이콘: 잠깐 뜨는 아이콘(✨ 다 나음 · 동작 중 ☕)이 먼저, 아니면 자리 아이콘 */
   iconOf(G) { return G.leaving ? "👋" : G.flash?.icon || G.acts[0]?.icon || (G.cup && (G.role === "seat" || G.role === "stand") ? "☕" : G.icon) || ""; }
