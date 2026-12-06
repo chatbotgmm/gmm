@@ -39,7 +39,7 @@ export function plainLedger(flow) {
     { key: "guest", icon: "⛵", title: "손님 돈", sub: "손님이 묵고 냈어요", n: v.guest || 0, dir: "in" },
     { key: "refund", icon: "↩️", title: "돌려받은 돈", sub: "설계비와 꾸미기 값을 돌려받았어요", n: (v.refunds || 0) + (v.customBack || 0), dir: "in" },
     { key: "fees", icon: "📐", title: "설계비", sub: "지을 갈매미에게 줬어요", n: o.fees || 0, dir: "out" },
-    { key: "wages", icon: "🔨", title: "품삯", sub: "공사한 갈매미에게 줬어요", n: o.wages || 0, dir: "out" },
+    { key: "wages", icon: "🔨", title: "품삯", sub: "공사하고 당번 선 갈매미에게 줬어요", n: o.wages || 0, dir: "out" },
     { key: "custom", icon: "🌳", title: "섬 꾸미기", sub: "섬을 꾸미는 데 썼어요", n: o.custom || 0, dir: "out" },
     { key: "bank", icon: "🏛️", title: "은행이 쓴 돈", sub: "가공품을 사고 갈매미에게 나눠 줬어요", n: (o.buy || 0) + (o.interest || 0) + (o.grant || 0), dir: "out" },
   ];
