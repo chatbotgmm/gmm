@@ -292,6 +292,9 @@ function mergeGeos(list) {
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); g.setIndex(idx); g.computeBoundingSphere();
   return g;
 }
+/** 옷 모습 보이기. 사용자 결정(2026-12-06): 도형 옷과 껍질 옷 모두 어울리지 않아 일단 뺌. 사용자가 블렌더 옷 모델을 주면 다시 켬.
+ *  입는 규칙(u.wear, 기온, 따뜻함)은 그대로 돌아가고 모습만 안 붙임. */
+export const SHOW_WEAR = false;
 function fitWear(root) {
   const bones = {}; root.traverse(o => { if (o.isBone) bones[o.name.replace(/[._]/g, "").toLowerCase()] = o; });
   const head = bones.head, torso = bones.chest || bones.spine, hips = bones.hips || bones.pelvis; let mesh = null;
@@ -355,7 +358,8 @@ export async function loadCharacter(dir, cfg, tools = null, simplifyRatio = 1) {
   const swim = human || makeSwimClip(acts.Idle?.getClip(), acts.Walk?.getClip());
   if (swim) { acts.Swim = mixer.clipAction(swim); clip.Swim = { len: swim.duration, hit: swim.duration }; }
   for (const [k, c] of Object.entries(makePoseClips(root, acts.Idle?.getClip()))) { acts[k] = mixer.clipAction(c); clip[k] = { len: c.duration, hit: POSE_HIT[k] }; }   // 앉기·괭이질·길 깔기
-  const wear = fitWear(root);                                                       // 목도리·외투(숨긴 채로 붙여 둠, views.js가 u.wear대로 보임)
+  const wear = SHOW_WEAR ? fitWear(root) : {};                                     // 목도리·외투(숨긴 채로 붙여 둠, views.js가 u.wear대로 보임). 지금은 꺼 둠
+
   const sip = addSip(root, { Idle: acts.Idle?.getClip(), Sit: acts.Sit?.getClip() });   // ☕ 컵(몸 지오메트리 안, 손 뼈 아래 sipCup 뼈 · 쉬는 동안 크기 0) + 한 모금 덧셈 클립(render/sip.js)
   if (sip) for (const [k, c] of Object.entries(sip.clips)) acts[k] = mixer.clipAction(c);
   let hand = null; root.traverse(o => { if (o.isBone && /^prop.?R$/i.test(o.name)) hand = o; });
