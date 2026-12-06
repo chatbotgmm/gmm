@@ -20,7 +20,7 @@ export function modelH(root, fallback = 0.9) { if (!root) return fallback; talkB
 const tfShown = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
 const tfSolid = m => !!m && m.visible !== false && !(m.transparent && m.opacity < 0.5);
 const tfUnder = (o, root) => { for (let p = o.parent; p; p = p.parent) if (p === root) return true; return false; };
-const tfSph = new THREE.Sphere(), tfA = new THREE.Vector3(), tfB = new THREE.Vector3(), tfDir = new THREE.Vector3();
+const tfBox = new THREE.Box3(), tfSph = new THREE.Sphere(), tfA = new THREE.Vector3(), tfB = new THREE.Vector3(), tfDir = new THREE.Vector3();
 
 export class TalkFocus {
   /** camera: 움직일 카메라 · target: 보는 점(OrbitControls.target — 같은 Vector3를 고침) · occ: 가림 살피기(없으면 안 살핌) */
@@ -33,9 +33,12 @@ export class TalkFocus {
   get active() { return this.mode != null; }
   /** pos = 갈매미 발 자리(월드), h = 키, dir = 갈매미에서 카메라 쪽(가로) · snap = 바로(멀리 있는 갈매미에게 전화) · still = 몸을 못 돌림(앉음) · self = 이 갈매미 모델(가림에서 뺌).
    *  돌려주는 값: 고른 방향 this.dir(서 있는 갈매미가 카메라 쪽을 보게 부르는 쪽이 씀) */
-  start(pos, h, dir, { snap = false, still = false, self = null } = {}) {
+  start(pos, h, dir, { snap = false, still = false, self = null, lie = null, cover = null } = {}) {
     if (this.mode == null) this.save = { p: this.cam.position.clone(), t: this.target.clone() };   // 돌아가는 중에 다시 시작해도 처음 시점을 지킴
     this.restore(); this.mode = "on"; this.pos.copy(pos); this.h = h || 0.8; this.still = still; this.self = self;
+    // 이불 덮고 누움: 몸 뿌리 대신 베개 위 머리를 봄(몸은 이불 속이라 얼굴만 살핌 — 검토 화면 병원 침대). lie = 머리 위 말풍선 자리
+    this.faceOnly = !!lie; if (lie) { this.h = Math.max(0.22, Math.min(0.9, (h || 0.5) * 0.9)); this.pos.set(lie.x, lie.y - 0.12 - 0.8 * this.h, lie.z); this.lieAt = lie.clone(); }
+    this.cover = cover ? cover.filter(Boolean) : null;   // 이야기하는 동안 늘 흐리게 할 것(누운 갈매미의 이불 — 얼굴까지 덮음)
     let dx = dir?.x ?? 0, dz = dir?.z ?? 1; if (dx * dx + dz * dz < 1e-6) { dx = 0; dz = 1; }
     this.yaw0 = Math.atan2(dx, dz); this.choose();
     if (snap) { this.goal(); this.target.copy(this.gt); this.cam.position.copy(this.gp); this.shift = TALK_SHIFT; }
@@ -46,9 +49,10 @@ export class TalkFocus {
     this.dist = talkDistFor(this.h, this.cam.fov, this.cam.aspect || 1);
     this.restore(); this.spotAt.copy(this.pos);
     const clear = this.occ ? this.gather() : null;
-    const s = this.spot = findTalkSpot({ pos: this.pos, h: this.h, yaw0: this.yaw0, dist: this.dist, still: !!this.still, clear });
+    const s = this.spot = findTalkSpot({ pos: this.pos, h: this.h, yaw0: this.yaw0, dist: this.dist, still: !!this.still, clear, e0: this.faceOnly ? 4 : 0 });   // 누운 얼굴은 위를 보므로 위에서
     this.yaw = s.yaw; this.dist = s.d; this.elev = s.e; this.dir.set(Math.sin(s.yaw), 0, Math.cos(s.yaw));
     if (s.ok === "none" && clear) this.fade(s.cam);
+    for (const o of this.cover || []) this.fadeObj(o);
     this.list = [];
   }
   /** 갈매미 둘레의 막을 수 있는 것들을 모아 광선 검사 함수를 돌려줌 */
@@ -58,7 +62,7 @@ export class TalkFocus {
       if (!o.isMesh || o.isSprite || !o.geometry) return;
       if (self && (o === self || tfUnder(o, self))) return; if (skip?.(o)) return; if (!tfShown(o)) return;
       const mats = Array.isArray(o.material) ? o.material : [o.material]; if (!mats.some(tfSolid)) return;
-      if (o.isInstancedMesh) { if (!o.count) return; o.computeBoundingSphere(); tfSph.copy(o.boundingSphere).applyMatrix4(o.matrixWorld); }
+      if (o.isInstancedMesh || o.isSkinnedMesh) { if (o.isInstancedMesh && !o.count) return; o.computeBoundingSphere(); tfSph.copy(o.boundingSphere).applyMatrix4(o.matrixWorld); }   // 뼈로 움직이는 갈매미는 지금 자세로 다시 잼(광선 검사도 이 구를 씀)
       else { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); tfSph.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); }
       if (tfSph.center.distanceTo(this.pos) - tfSph.radius > R) return;
       list.push(o);
@@ -66,13 +70,16 @@ export class TalkFocus {
     const camOk = this.occ.camOk;
     return (c, t) => {
       if (camOk && !camOk(c)) return { head: false, chest: false };
-      const head = !this.hits(this.headAt(t, tfA), c).length; if (!head) return { head, chest: false };
+      if (this.faceOnly) { const L = this.lieAt, head = !this.hits(tfA.set(L.x, L.y - 0.16, L.z), c).length; return { head, chest: head }; }   // 누움: 베개 위 얼굴 윗면 한 점(몸은 이불 속)
       let sx = c.z - this.pos.z, sz = -(c.x - this.pos.x); const sl = Math.hypot(sx, sz) || 1; sx *= 0.3 * this.h / sl; sz *= 0.3 * this.h / sl;   // 카메라에서 본 옆(날개 쪽)
-      const body = [[0, 0.35], [0, 0.56], [1, 0.45], [-1, 0.45]];                 // 몸 가운데 · 목 · 양 날개
-      return { head, chest: body.every(([s, y]) => !this.hits(tfB.set(this.pos.x + sx * s, this.pos.y + this.h * y, this.pos.z + sz * s), c).length) };
+      const free = ([s, y]) => !this.hits(tfB.set(this.pos.x + sx * s, this.pos.y + this.h * y, this.pos.z + sz * s), c).length;
+      // 얼굴은 한 점이 아니라 눈 높이 가운데와 양 볼까지(가는 식탁 다리·모서리가 얼굴 한쪽을 가리는 자리를 뺌 — 검토 화면 집 방)
+      const head = !this.hits(this.headAt(t, tfA), c).length && [[0.55, 0.74], [-0.55, 0.74], [0, 0.62]].every(free); if (!head || this.faceOnly) return { head, chest: head };
+      const body = [[0, 0.35], [0, 0.5], [1, 0.45], [-1, 0.45], [0.5, 0.22], [-0.5, 0.22]];   // 몸 가운데 · 목 · 양 날개 · 아랫배 양쪽
+      return { head, chest: body.every(free) };
     };
   }
-  headAt(t, out) { return out.set(t.x, this.pos.y + this.h * 0.78, t.z); }   // 눈 높이(머리가 큰 갈매미)
+  headAt(t, out) { return this.faceOnly && this.lieAt ? out.set(this.lieAt.x, this.lieAt.y - 0.16, this.lieAt.z) : out.set(t.x, this.pos.y + this.h * 0.78, t.z); }   // 눈 높이(머리가 큰 갈매미)
   chestAt(out) { return out.copy(this.pos).setY(this.pos.y + this.h * 0.35); }   // 몸 가운데(판매대·식탁 위로 몸도 보이게)
   /** from에서 카메라 자리 c까지 막는 것들 */
   hits(from, c) {
@@ -84,17 +91,28 @@ export class TalkFocus {
   fade(c) {
     const seen = new Set();
     for (const from of [this.headAt(this.pos, new THREE.Vector3()), this.chestAt(new THREE.Vector3())]) for (const x of this.hits(from, c)) seen.add(x.object);
-    for (const o of seen) {
-      if (this.faded.has(o)) continue; const orig = o.material;
+    for (const o of seen) this.fadeObj(o);
+  }
+  /** 이 물체(와 그 안의 그물들)를 이야기하는 동안 흐리게 */
+  fadeObj(root) {
+    root?.traverse?.(o => {
+      if (!o.isMesh || this.faded.has(o) || !o.material) return; const orig = o.material;
       const one = m => { const f = m.clone(); f.transparent = true; f.opacity = Math.min(m.opacity ?? 1, TALK_FADE); f.depthWrite = false; f.userData = { ...m.userData, noToon: true, talkFade: true };
         if (Object.prototype.hasOwnProperty.call(m, "onBeforeCompile")) { f.onBeforeCompile = m.onBeforeCompile; f.customProgramCacheKey = m.customProgramCacheKey; } return f; };
       o.material = Array.isArray(orig) ? orig.map(one) : one(orig); this.faded.set(o, orig);
-    }
+    });
   }
   /** 흐리게 한 것을 원래대로 */
   restore() { for (const [o, m] of this.faded) { const cur = o.material; o.material = m; for (const x of Array.isArray(cur) ? cur : [cur]) if (x?.userData?.talkFade) x.dispose(); } this.faded.clear(); }
   /** 갈매미 자리가 바뀌면(방 안 생활이 조금 움직임) 따라감. 많이 움직이면 자리를 다시 살핌 */
   follow(pos) { if (this.mode === "on" && pos) { this.pos.copy(pos); if (this.occ && this.pos.distanceTo(this.spotAt) > 0.5) { this.yaw0 = this.yaw; this.choose(); } } }
+  /** 이야기 중 가끔: 다른 갈매미가 걸어 들어와 얼굴을 가리면 그것도 흐리게(검토 화면 은행) */
+  recheck() {
+    this.goal(); this.gather(); const c = this.gp, hd = this.headAt(this.pos, new THREE.Vector3());
+    for (const from of [hd, this.chestAt(new THREE.Vector3())]) for (const x of this.hits(from, c)) this.fadeObj(x.object);
+    for (const o of this.list) if (o.isSkinnedMesh && !this.faded.has(o)) { o.computeBoundingBox(); tfBox.copy(o.boundingBox).applyMatrix4(o.matrixWorld); if (tfBox.containsPoint(hd)) this.fadeObj(o); }   // 다른 갈매미가 같은 자리에 겹쳐 앉음(광선이 그 몸 안에서 시작해 못 잡음)
+    this.list = [];
+  }
   goal() { const { t, c } = talkCam(this.pos, this.h, this.yaw, this.dist, this.elev); this.gt.set(t.x, t.y, t.z); this.gp.set(c.x, c.y, c.z); }
   end() { if (this.mode === "on") { this.mode = "back"; this.restore(); } }
   /** 바로 그만(방·들여다보기를 닫을 때): 흐리게 한 것도 되돌림 */
@@ -105,7 +123,8 @@ export class TalkFocus {
   step(dt, calm = false) {
     if (!this.mode) return false;
     const k = calm ? 1 : 1 - Math.exp(-dt * 6);
-    if (this.mode === "on") { this.goal(); this.target.lerp(this.gt, k); this.cam.position.lerp(this.gp, k); this.shift += (TALK_SHIFT - this.shift) * k; }
+    if (this.mode === "on") { this.goal(); this.target.lerp(this.gt, k); this.cam.position.lerp(this.gp, k); this.shift += (TALK_SHIFT - this.shift) * k;
+      if (this.occ && (this.chk = (this.chk || 0) + dt) > 0.5) { this.chk = 0; this.recheck(); } }
     else {
       const s = this.save; this.target.lerp(s.t, k); this.cam.position.lerp(s.p, k); this.shift -= this.shift * k;
       if (this.cam.position.distanceTo(s.p) < 0.02 && this.target.distanceTo(s.t) < 0.02) { this.target.copy(s.t); this.cam.position.copy(s.p); this.shift = 0; this.mode = null; this.save = null; }

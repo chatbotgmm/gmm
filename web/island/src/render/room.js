@@ -290,11 +290,11 @@ export class RoomView {
     const p = new THREE.Vector3(); v.root.getWorldPosition(p); const still = !G || G.mode === "bed" || G.anim === "Sit" || !!G.seat;
     const dir = still && G && G.mode !== "bed" ? new THREE.Vector3(Math.sin(G.yaw), 0, Math.cos(G.yaw)) : this.camera.position.clone().sub(p).setY(0);
     this.talkId = id; this.controls.enabled = false;
-    const d = this.talk.start(p, G?.mode === "bed" ? 0.6 : modelH(v.root, u.height || 0.9), dir, { still: still && G?.mode !== "bed", self: v.root });   // 벽·가구에 안 가리는 자리
+    const d = this.talk.start(p, G?.mode === "bed" ? u.height || 0.6 : modelH(v.root, u.height || 0.9), dir, { still: still && G?.mode !== "bed", self: v.root, lie: G?.mode === "bed" && v.head ? v.head : null, cover: G?.mode === "bed" ? [v.blanket] : null });   // 누웠으면 베개 위 얼굴   // 벽·가구에 안 가리는 자리
     if (G) { G.talk = true; G.talkYaw = still ? null : Math.atan2(d.x, d.z); } return true;
   }
   /** 💬 이야기 카메라 가림 살피기: 이 방의 벽·붙박이·가구(갈매미는 뺌) */
-  talkOcc() { const under = o => { for (let q = o; q; q = q.parent) for (const v of this.gulls.values()) if (q === v.root) return true; return false; };
+  talkOcc() { const under = o => !!o.userData?.noTalkOcc;   // 다른 갈매미도 가리는 것으로 셈(이야기하는 갈매미만 self로 뺌)
     const camOk = c => (this.walls || []).every(w => { const n = new THREE.Vector3(0, 0, -1).applyQuaternion(w.g.quaternion), d = n.x * (c.x - w.g.position.x) + n.z * (c.z - w.g.position.z); return d < -0.25 || d > 0.35; });   // 카메라가 벽 속이나 벽에 바짝 붙지 않게(벽 자르기 0.2 m 둘레)
     return { roots: () => [this.root], skip: under, camOk }; }
   talkEnd() { const G = this.talkId != null && this.life.get(this.talkId); if (G) { G.talk = false; G.talkYaw = null; } this.talkId = null; this.talk?.end(); }

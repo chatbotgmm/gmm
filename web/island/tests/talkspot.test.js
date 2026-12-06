@@ -38,3 +38,11 @@ test("가림: 처음 자리가 막히면 옆이나 위의 맑은 자리 · 얼�
   const face = findTalkSpot({ pos, h, yaw0: 0, dist, clear: (c) => ({ head: c.y > 1.2, chest: false }) }); assert.equal(face.ok, "face"); assert.ok(face.cam.y > 1.2);
   const none = findTalkSpot({ pos, h, yaw0: 0.5, dist, clear: () => ({ head: false, chest: false }) }); assert.equal(none.ok, "none"); assert.equal(none.yaw, 0.5); assert.equal(none.d, dist);
 });
+
+test("누운 갈매미(e0): 모든 자리를 더 위로 · 맑은 자리가 없을 때도 위에서", async () => {
+  const S = await import("../src/render/talkSpot.js");
+  const pos = { x: 0, y: 0, z: 0 }, low = S.findTalkSpot({ pos, h: 0.4, yaw0: 0, dist: 2 }), high = S.findTalkSpot({ pos, h: 0.4, yaw0: 0, dist: 2, e0: 4 });
+  assert.ok(high.cam.y > low.cam.y + 1, `${high.cam.y} > ${low.cam.y}`); assert.equal(high.e, 4);
+  const none = S.findTalkSpot({ pos, h: 0.4, yaw0: 0, dist: 2, e0: 4, clear: () => ({ head: false, chest: false }) });
+  assert.equal(none.ok, "none"); assert.equal(none.e, 4);
+});

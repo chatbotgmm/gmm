@@ -409,13 +409,13 @@ export class PeekView {
     const v = this.gulls.get(id), G = this.life.get(id), u = this.world.units.find(o => o.unitId === id); if (!v?.root?.parent || !G || !u) return false;
     this.talk ||= new TalkFocus(this.camera, this.controls.target, this.talkOcc()); this.talk.onDone = () => { this.controls.enabled = true; this.userT = 0; if (this.isOpen) this.fit(true); };
     const p = new THREE.Vector3(); v.root.getWorldPosition(p); const lie = !!v.lie, still = lie || G.pose === "chair" || G.pose === "sofa" || G.pose === "tub";
-    const dir = still && !lie ? new THREE.Vector3(Math.sin(G.yaw), 0, Math.cos(G.yaw)) : this.camera.position.clone().sub(p).setY(0);
+    const dir = still && !lie ? new THREE.Vector3(Math.sin(G.yaw), 0, Math.cos(G.yaw)) : lie ? new THREE.Vector3(Math.sign(this.camera.position.x - p.x) || 1, 0, 0.35) : this.camera.position.clone().sub(p).setY(0);   // 누웠으면 침대 옆에서(발바닥 쪽 말고)
     this.talkId = id; this.controls.enabled = false; this.camera.clearViewOffset();
-    const d = this.talk.start(p, lie ? 0.6 : modelH(v.root, G.height || u.height || 0.9), dir, { still: still && !lie, self: v.root });   // 판매대·벽·가구에 안 가리는 자리(시장 판매대 뒤 상인 — 사용자 화면 3)
+    const d = this.talk.start(p, lie ? G.height || u.height || 0.6 : modelH(v.root, G.height || u.height || 0.9), dir, { still: still && !lie, self: v.root, lie: lie && v.head ? v.head : null, cover: lie ? [v.blanket] : null });   // 누웠으면 베개 위 얼굴   // 판매대·벽·가구에 안 가리는 자리(시장 판매대 뒤 상인 — 사용자 화면 3)
     G.talk = true; G.talkYaw = still ? null : Math.atan2(d.x, d.z); return true;
   }
   /** 💬 이야기 카메라 가림 살피기: 이 방의 벽·붙박이·가구(갈매미는 뺌) */
-  talkOcc() { const under = o => { for (let q = o; q; q = q.parent) for (const v of this.gulls.values()) if (q === v.root) return true; return false; };
+  talkOcc() { const under = o => !!o.userData?.noTalkOcc;   // 다른 갈매미도 가리는 것으로 셈(이야기하는 갈매미만 self로 뺌 — 검토 화면 은행)
     const camOk = c => (this.walls || []).every(w => { const n = new THREE.Vector3(0, 0, -1).applyQuaternion(w.g.quaternion), d = n.x * (c.x - w.g.position.x) + n.z * (c.z - w.g.position.z); return d < -0.25 || d > 0.35; });   // 카메라가 벽 속이나 벽에 바짝 붙지 않게(벽 자르기 0.2 m 둘레)
     return { roots: () => [this.root], skip: under, camOk }; }
   talkEnd() { const G = this.talkId != null && this.life.get(this.talkId); if (G) { G.talk = false; G.talkYaw = null; } this.talkId = null; this.talk?.end(); }

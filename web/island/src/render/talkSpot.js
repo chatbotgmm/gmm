@@ -30,14 +30,14 @@ export function talkCandidates(yaw0, { still = false } = {}) {
   return out.sort((p, q) => p.cost - q.cost).map(({ yaw, dk, e }) => ({ yaw, dk, e }));
 }
 /** 첫 맑은 자리. clear(cam, t) → { head, chest } (막는 것이 없으면 true). 돌려주는 값 { yaw, d, e, cam, t, ok: "clear" | "face" | "none", tries } */
-export function findTalkSpot({ pos, h, yaw0, dist, still = false, clear }) {
+export function findTalkSpot({ pos, h, yaw0, dist, still = false, clear, e0 = 0 }) {   // e0 = 모든 자리를 더 위로(누운 갈매미는 얼굴이 위를 봄)
   let face = null, tries = 0;
   for (const k of talkCandidates(yaw0, { still })) {
-    const d = dist * k.dk, { t, c } = talkCam(pos, h, k.yaw, d, k.e); tries++;
+    const e = k.e + e0, d = dist * k.dk, { t, c } = talkCam(pos, h, k.yaw, d, e); tries++;
     const r = clear ? clear(c, t) : { head: true, chest: true };
-    if (r.head && r.chest) return { yaw: k.yaw, d, e: k.e, cam: c, t, ok: "clear", tries };
-    if (r.head && !face) face = { yaw: k.yaw, d, e: k.e, cam: c, t, ok: "face" };
+    if (r.head && r.chest) return { yaw: k.yaw, d, e, cam: c, t, ok: "clear", tries };
+    if (r.head && !face) face = { yaw: k.yaw, d, e, cam: c, t, ok: "face" };
   }
   if (face) return { ...face, tries };
-  const { t, c } = talkCam(pos, h, yaw0, dist, 0); return { yaw: yaw0, d: dist, e: 0, cam: c, t, ok: "none", tries };
+  const { t, c } = talkCam(pos, h, yaw0, dist, e0); return { yaw: yaw0, d: dist, e: e0, cam: c, t, ok: "none", tries };
 }

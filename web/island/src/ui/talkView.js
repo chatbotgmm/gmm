@@ -40,6 +40,8 @@ body.talking #goalLine { display: none !important; }   /* 위 카드를 마을 �
 `;
 const tkEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+/** 🎁·👂 뒤 하던 얘기로: 처음엔 여는 말을 한 번 더, 두 번째부터는 돌아오는 말만(같은 말 되풀이 안 함) */
+const tkBack = k => { const L = k.backed ? [TK.backLine(k.c, k.topic)] : TK.backLines(k.c, k.topic); k.backed = true; return L; };
 
 export class TalkView {
   /** opts: { getWorld, gate, sfx, onStatus, onOpen, onClose } */
@@ -128,10 +130,10 @@ export class TalkView {
     } else if (id === "clue") {
       k.picked.add("clue"); const r = w.talkClue?.(u); out.push(...TK.clueLines(c, r?.clue));   // 「아, 좋아하는 거? 음…」으로 이어서
       if (r?.clue) out.push({ t: `🎁 알게 된 취향: ${r.clue.name}, ${r.clue.tier === 2 ? "좋아해요" : r.clue.tier === 0 ? "별로래요" : "보통이에요"}. 선물 판에 보여요`, nar: true });
-      if (!k.picked.has("bond")) out.push(TK.backLine(c, k.topic));                // 아직 대꾸 전이면 하던 얘기로 돌아옴
+      if (!k.picked.has("bond")) out.push(...tkBack(k));                           // 아직 대꾸 전이면 하던 얘기로 돌아와 여는 말을 다시(두 번째부터는 돌아오는 말만)
     } else if (id === "rumor") {
       k.picked.add("rumor"); const r = w.talkRumor?.(u); out.push(...TK.rumorLines(c, r?.fact));
-      if (!k.picked.has("bond")) out.push(TK.backLine(c, k.topic));
+      if (!k.picked.has("bond")) out.push(...tkBack(k));
     } else if (id === "bye") { out.push({ t: TK.BYE[c.voice], end: true }); }
     this.sfx?.chime?.([523, 659], 0.06, 0.04);
     k.q.push(...out); this.nextLine(); this.drawTop();
