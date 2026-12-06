@@ -36,6 +36,10 @@ function visitRole(u, ctx) {
 }
 /** 🥐 이번에 들어와 빵을 실제로 산 갈매미(건물 사건 버퍼 순서대로: bread면 넣고, 그 뒤 빵 없이 다시 들어온 visitIn이면 뺌) */
 export function ateOf(events) { const s = new Set(); for (const e of events) if (e.ev === "bread") s.add(e.uId); else if (e.ev === "visitIn") s.delete(e.uId); return s; }
+/** ☕ 처음 열 때 이미 코코아를 받아 둔 갈매미(건물 사건 버퍼의 cocoa) — 컵을 들고 시작 */
+export const cocoaOf = events => new Set(events.filter(e => e.ev === "cocoa").map(e => e.uId));
+/** ☕ 컵을 든 갈매미의 마시기 모드(render/sip.js setSip): 앉아서 · 서서 · 걸으며 들고. 한 번 하는 동작(파닥 등) 동안은 내려놓음 */
+export const sipModeOf = G => !G.cup || G.leaving ? null : G.anim === "Sit" ? "sit" : G.anim === "Idle" ? "idle" : G.anim === "Walk" ? "hold" : null;
 /** 한 갈매미의 자리 종류·머리 아이콘·한 줄(시뮬 상태만 봄) */
 export function peekRole(u, ctx) {
   const { kind, bar, doc } = ctx;
@@ -67,6 +71,7 @@ export class PeekLife {
   /** 시뮬에 맞춤(1초마다·사건이 오면 바로): inside = 이 건물 안 갈매미, events = 이 건물 사건 버퍼 */
   sync(inside, ctx, events = []) {
     const L = this.L, sp = L.spots, live = new Set(), first = this.g.size === 0 && !this.opened; this.opened = true;
+    const had = first && ctx.kind === "cafe" ? cocoaOf(events) : null;
     // 보일 갈매미 고르기(상한): 일꾼 → 줄 → 침대 → 자리 순, 같은 순위는 먼저 와 있던 갈매미
     const roles = inside.map(u => ({ u, r: peekRole(u, ctx) })).sort((a, c) => PL_PRI[a.r.role] - PL_PRI[c.r.role] || (this.g.has(c.u.unitId) - this.g.has(a.u.unitId)));
     const shown = roles.slice(0, this.max); this.hidden = roles.length - shown.length;
@@ -84,8 +89,9 @@ export class PeekLife {
     for (const { u, r } of shown) {
       const id = u.unitId; live.add(id); let G = this.g.get(id);
       if (!G) { const e = first ? null : entrySpot(L); G = { id, x: 0, z: 0, yaw: 0, path: null, goal: null, pose: "stand", anim: "Idle", acts: [], sayT: 0, say: "", leaving: false, onceT: 0, animSeq: 0 }; this.g.set(id, G);
-        if (e) { G.x = e[0]; G.z = e[1]; G.yaw = e[2]; G.fresh = true; } else G.place = true; }   // 처음 열 때 이미 안에 있던 갈매미는 제자리에서 시작
+        if (e) { G.x = e[0]; G.z = e[1]; G.yaw = e[2]; G.fresh = true; } else G.place = true; if (had?.has(id)) G.cup = true; }   // 처음 열 때 이미 안에 있던 갈매미는 제자리에서 시작
       G.leaving = false; G.exitAfter = false; G.role = r.role; G.icon = r.icon; G.label = r.label; G.name = u.name; G.height = u.height || 0.9;
+      if (G.cup && (r.role === "seat" || r.role === "stand")) G.label = "코코아 마시는 중";
       // 기본 자리
       let home = null, pose = "stand";
       if (r.role === "staff") home = (sp.staff || [])[0];
@@ -105,7 +111,7 @@ export class PeekLife {
       if (e.id <= this.since) continue; this.since = e.id; if (first) continue;
       const G = this.g.get(e.uId); if (!G) continue;
       if (e.ev !== "serve" && e.ev !== "dealServe") this.sayOn(G, e.say);                                // 내림은 카운터 뒤에 닿은 뒤 말함(아래)
-      if (e.ev === "cocoa") { const s = sp.serve; if (s) G.acts.push({ at: s, t: PL.CUP_T, icon: "☕" }); }
+      if (e.ev === "cocoa") { const s = sp.serve; if (s) G.acts.push({ at: s, t: PL.CUP_T, icon: "☕", cup: true }); else G.cup = true; }   // 카운터에서 컵을 받은 뒤부터 손에 컵(render/sip.js)
       else if (e.ev === "bread") { const s = sp.serve; if (s) G.acts.unshift({ at: s, t: PL.CUP_T, icon: "🥐" }); }   // 🥐 진열대 앞에서 빵 한 조각 받고 자리로
       else if (e.ev === "dealServe") { G.acts.push({ at: G.role === "staff" ? G.home : (sp.staff || [])[0], t: 0.9, once: "Attack", say: e.say }); }   // 일꾼이 창구 뒤에서 한 명 받음(다듬던 상인은 창구로 갔다가 돌아감)
       else if (DEAL_DONE.has(e.ev)) { const s = sp.serve; if (s) G.acts.push({ at: s, t: PL.DEAL_T, icon: G.icon, deal: true }); }   // 손님: 창구 앞에서 거래 → (시뮬에선 이미 나감) 문으로
@@ -142,7 +148,7 @@ export class PeekLife {
         const a = G.acts[0];
         if (a && !a.started) { a.started = true; if (a.at) this.goTo(G, a.at); }
         else if (a && a.started && !G.path && a.waitFor && this.busy(a.waitFor) && (a.waited = (a.waited || 0) + dt) < PL.WAIT_MAX) { if (a.at) G.yaw = plTurn(G.yaw, a.at[2], dt * 8); }   // 약: 환자가 침대에 누울 때까지 침대 옆에서 기다림(바삐 걷는 의사가 빈 침대에 말하지 않게)
-        else if (a && a.started && !G.path) { if (a.say && !a.said) { a.said = true; this.sayOn(G, a.say); } if (a.once && !a.played) { a.played = true; G.onceT = a.t; G.animSeq++; G.once = a.once; } if (a.at) G.yaw = plTurn(G.yaw, a.at[2], dt * 8); if ((a.t -= dt) <= 0) G.acts.shift(); }
+        else if (a && a.started && !G.path) { if (a.say && !a.said) { a.said = true; this.sayOn(G, a.say); } if (a.once && !a.played) { a.played = true; G.onceT = a.t; G.animSeq++; G.once = a.once; } if (a.at) G.yaw = plTurn(G.yaw, a.at[2], dt * 8); if ((a.t -= dt) <= 0) { G.acts.shift(); if (a.cup) G.cup = true; } }
         else if (G.home && (Math.hypot(G.x - G.home[0], G.z - G.home[1]) > 0.05 || G.pose !== G.homePose)) { if (Math.hypot(G.x - G.home[0], G.z - G.home[1]) > 0.05) this.goTo(G, G.home); else G.pose = G.homePose; }
         else if (G.home) G.yaw = plTurn(G.yaw, G.home[2], dt * 8);
       }
@@ -154,9 +160,10 @@ export class PeekLife {
       }
       if (G.homeAnim === "Sing" && !G.path && !G.acts.length && G.home && Math.hypot(G.x - G.home[0], G.z - G.home[1]) < 0.05 && (G.singT = (G.singT || 0) + dt) >= PL.SING_HOP) { G.singT = 0; G.onceT = 0.9; G.once = "Jump"; G.animSeq++; }   // 🎵 노래: 박자 맞춰 폴짝(갈매미마다 엇갈림)
       G.anim = G.path ? "Walk" : G.onceT > 0 ? G.once : G.pose === "chair" || G.pose === "sofa" || G.pose === "tub" ? "Sit" : G.homeAnim && !G.acts.length && G.home && Math.hypot(G.x - G.home[0], G.z - G.home[1]) < 0.05 ? G.homeAnim : "Idle";
+      G.sip = sipModeOf(G);
     }
   }
   /** 화면에 보이는 머리 아이콘: 잠깐 뜨는 아이콘(✨ 다 나음 · 동작 중 ☕)이 먼저, 아니면 자리 아이콘 */
-  iconOf(G) { return G.leaving ? "👋" : G.flash?.icon || G.acts[0]?.icon || G.icon || ""; }
+  iconOf(G) { return G.leaving ? "👋" : G.flash?.icon || G.acts[0]?.icon || (G.cup && (G.role === "seat" || G.role === "stand") ? "☕" : G.icon) || ""; }
 }
 const plTurn = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * Math.min(1, k); };
