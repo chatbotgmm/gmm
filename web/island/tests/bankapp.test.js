@@ -6,8 +6,8 @@ import { World } from "../src/world/World.js";
 import { seededRandom } from "../src/util.js";
 import * as MON from "../src/world/monetary.js";
 import { dayFlow, todayOf } from "../src/ui/bankView.js";
-import { bldKindOf } from "../src/ui/bldView.js";
-import { plainLedger, bkSum, bankApp2Html, bankTabsOf, bankTabFix, bankFrontOf, bankFrontHtml, mintSheetHtml, bankTapOpens, bankLogDays } from "../src/ui/bankApp.js";
+import { bldKindOf, PLAIN_CARD } from "../src/ui/bldView.js";
+import { plainLedger, bkSum, bankApp2Html, bankTabsOf, bankTabFix, bankFrontOf, bankFrontHtml, mintSheetHtml, bankLogDays } from "../src/ui/bankApp.js";
 import { mintPlan, mintCoins, mintFirstToday, mintCountAt, MINT_GAP_MS, MINT_COUNT_MS, MINT_COUNT_SHORT_MS } from "../src/ui/mintMoment.js";
 import { UnitState } from "../src/data/types.js";
 
@@ -138,17 +138,15 @@ test("찍기 순간 규칙: 효과 끄기면 숫자만, 첫 찍기만 동전, �
   const w = town(), ev = []; w.on("monPrint", e => ev.push(mintFirstToday(e))); emerg(w, 50); emerg(w, 100); assert.deepEqual(ev, [true, false]);
 });
 
-test("은행 건물 누르기: 둘러보기에서 다 지은 은행만 폰을 엶, 카드 종류(bldKindOf)는 그대로, main.js가 카드보다 먼저 고름", () => {
+test("은행 건물 누르기: 다 지은 은행은 은행원 정하기 카드(bank), 은행 앱에는 은행원 고르기가 없음", () => {
   const w = town(), bk = w.bankB();
-  assert.equal(bankTapOpens(bk, w, "view"), true);
-  assert.equal(bankTapOpens(bk, w, "build"), false, "건설 모드는 아무것도 안 함");
-  assert.equal(bankTapOpens(null, w), false);
-  const house = [...w.buildings.values()].find(b => b.defId !== bk.defId); if (house) assert.equal(bankTapOpens(house, w), false);
-  assert.equal(bankTapOpens(bk, { isDone: () => false }), false, "공사 중 은행은 공사장 카드 그대로");
-  assert.equal(bldKindOf(bk, w), null, "bldKindOf는 은행을 모름(5Hz 카드 갱신 길이 안 바뀜)");
-  const src = readFileSync(new URL("../src/main.js", import.meta.url), "utf8"), i = src.indexOf("unitControl.onTapGround = "), body = src.slice(i, src.indexOf("\n};", i));
-  const open = body.indexOf("bankTapOpens(b, world, tools.mode)"), card = body.indexOf("hud.houseCard(pick)");
-  assert.ok(open > 0 && card > open, "은행 고르기가 카드 열기보다 먼저"); assert.match(body, /hud\.bankUI\.openFromBuilding\(\)/);
+  assert.equal(bldKindOf(bk, w), "bank");
+  const card = PLAIN_CARD.bank(bk, w), html = card.parts.join("");
+  assert.match(html, /data-act="banker" data-id=""/); assert.ok(w.units.every(o => html.includes(`data-id="${o.unitId}"`)), "갈매미마다 단추");
+  assert.match(html, /data-app="bank"/, "은행 앱 열기 단추");
+  assert.ok(w.setBanker(bk.id, w.units[0].unitId).ok); assert.match(PLAIN_CARD.bank(bk, w).parts.join(""), /aria-pressed="true" class="on"><b>✓ /);
+  assert.doesNotMatch(bankApp2Html(w, { tab: "vault" }), /data-banker|은행원 정하기/, "은행 앱에서 뺐음");
+  const src = readFileSync(new URL("../src/main.js", import.meta.url), "utf8"); assert.doesNotMatch(src, /bankTapOpens|openFromBuilding/);
 });
 
 test("CSS: 은행 앱 움직임은 주스 묶음의 media 안에만, 효과 끄기를 봄", () => {

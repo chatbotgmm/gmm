@@ -7,7 +7,7 @@ import * as CT from "../src/world/counter.js";
 import { newsFor } from "../src/world/news.js";
 import { PeekLog } from "../src/world/peekLog.js";
 import { peekRole } from "../src/render/peekLife.js";
-import { bankerPickHtml } from "../src/ui/bankApp.js";
+import { bankCardOf } from "../src/ui/bldView.js";
 import { DUTY_PAY_SECS } from "../src/world/duty.js";
 
 const spotFor = (w, d) => {
@@ -38,8 +38,8 @@ test("은행원 정하기: 은행만 · 한 마리 한 역할(바리스타·당�
   assert.ok(w.setBarista(cafe.id, u.unitId).ok); assert.equal(bk.banker, null, "바리스타가 되면 은행원은 풀림");
   assert.ok(w.setBanker(bk.id, u.unitId).ok); assert.ok(w.setBanker(bk.id, null).ok); assert.equal(bk.banker, null);
   assert.match(newsFor("banker", { b: bk, u: null, was: "목수" }, w).text, /^목수의 .+ 은행원 일이 끝났어요$/);
-  // 은행 앱 고르기 칸: 44px 버튼 · 가운뎃점·괄호 없는 글
-  const html = bankerPickHtml(w); assert.match(html, /data-banker=""/); assert.ok(w.units.every(o => html.includes(`data-banker="${o.unitId}"`)));
+  // 은행 건물 카드 고르기 칸(은행 앱에서 옮김): 가운뎃점·괄호 없는 글
+  const html = bankCardOf(bk, w).parts[1]; assert.match(html, /data-act="banker" data-id=""/); assert.ok(w.units.every(o => html.includes(`data-id="${o.unitId}"`)));
   assert.doesNotMatch(html.replace(/<[^>]+>/g, ""), /[·()]/);
 });
 

@@ -1,6 +1,6 @@
 // 일반 건물 카드(#houseCard 안쪽 칸)의 글(순수: DOM을 모름 → node 시험 가능).
 //  · bldKindOf: 누른 건물이 어떤 카드인가 — site(짓는 중) · house(다 지은 집, 예전 집 카드 그대로) · field(밭) · clinic(의원) · shop(잡화점) · role(역할 건물)
-//    · store 저장고 · cafe · post 우체국 · market 시장 · dock 낚시터 · aquarium 수족관 · path 다리·선착장·계단(PLAIN_KIND) · null(장식·풍차·은행: 카드 없음, 풍차는 powerRange)
+//    · store 저장고 · cafe · post 우체국 · market 시장 · dock 낚시터 · aquarium 수족관 · path 다리·선착장·계단(PLAIN_KIND) · bank 은행(은행원 정하기) · null(장식·풍차: 카드 없음, 풍차는 powerRange)
 //  · siteStepOf: 공사장 준비 단계 한 줄(🪵 3/5 모으는 중 · 🏦 재료 가지러 가는 중 · 🔨 짓는 중 · ⏳ 일꾼을 기다려요 · 🚧 길이 막혔어요)
 //  · siteCardOf · fieldCardOf · clinicCardOf · shopCardOf: { title, sub, parts } — title·sub는 카드를 열 때 한 번(b·span.dim: noPower가 span 뒤에 까닭을 덧붙임),
 //    parts는 따로따로 다시 그리는 칸들의 HTML(값이 같은 칸은 hud가 손대지 않음 → 당번 목록 단추를 누르는 중에 환자 시간이 바뀌어도 누름이 사라지지 않음)
@@ -42,6 +42,7 @@ export function bldKindOf(b, w) {
   if (def.house) return "house";
   if (def.field) return "field";
   if (def.clinic) return "clinic";
+  if (def.bank) return "bank";
   if (b.defId === "shop") return "shop";
   if (def.role) return "role";
   return PLAIN_KIND[b.defId] || null;
@@ -403,5 +404,14 @@ export function pathCardOf(b, w) {
     parts.push(rowList([{ icon: "⛵", label: "지은 선착장", value: `${n}곳` }, { icon: "🐦", label: "지금 배 타는 갈매미", value: `${sail}마리`, zero: !sail }])); }
   return { title: `${icon} ${def.name}`, sub: "길", parts };
 }
+/** 🏦 은행: 누르면 은행원(당번) 정하기를 바로 보여 줌(사용자 결정: 「은행건물 누르면 당번 정하기를 하고, 은행앱에서 빼」). 금고·내역은 🏦 은행 앱 단추로 */
+export function bankCardOf(b, w) {
+  const bar = w.bankerOf?.(b) || null, inB = w.bankerIn?.(b) || null;
+  const head = sumHead({ icon: "🏦", big: bar ? bar.name : "없음", label: "은행원", line: bar ? (inB ? "창구 뒤에서 손님을 받아요" : "일하는 시간에 와요") : "손님이 스스로 창구를 써요" });
+  const rows = rowList([{ icon: "🏦", label: "일하는 시간 내내", value: "은행 창구에" }, { icon: "🪵", label: "재료", value: "사 줘요" },
+    { icon: "🪙", label: "있는 동안 품삯", value: dutyPayText(w) }, { icon: "🔨", label: "하던 일", value: "그동안 쉬어요" }, { icon: "🩺", label: "다른 당번과", value: "같이 못 맡아요" }]);
+  const list = [{ id: "", name: "은행원 없음", note: "🙋 손님이 스스로" }, ...w.units.filter(u => !u.sick || u.unitId === b.banker).map(u => ({ id: u.unitId, name: u.name, note: `${bdJobOf(u).icon} ${bdJobOf(u).name}` }))];
+  return { title: `🏦 ${BUILDINGS[b.defId].name}`, sub: "은행원 정하기", parts: [head, pickerHtml(list, "banker", bar ? bar.unitId : ""), rows, bdGo("bank", "🏦 은행 앱 열기"), peekBtn(b, w)] };
+}
 /** 종류 → 카드(hud.bldCardOf가 부름) */
-export const PLAIN_CARD = { store: storeCardOf, cafe: cafeCardOf, post: postCardOf, market: marketCardOf, dock: dockCardOf, aquarium: aquariumCardOf, path: pathCardOf };
+export const PLAIN_CARD = { bank: bankCardOf, store: storeCardOf, cafe: cafeCardOf, post: postCardOf, market: marketCardOf, dock: dockCardOf, aquarium: aquariumCardOf, path: pathCardOf };
