@@ -22,6 +22,7 @@ import { roomLight } from "./roomLight.js";
 import { roomFreeRect, roomFitStep } from "../ui/roomUi.js";
 import { measureLying, makeBlanket, WING_BONES, PILLOW_END, SHOULDER, BLANKET_BASE } from "./room.js";
 import { PeekLife, PL, VISIT_KINDS, ateOf } from "./peekLife.js";
+import { SipSteam, setSip, steamOf } from "./sip.js";
 import { josa } from "../util.js";
 import { UI_FONT_FAMILY } from "../ui/fontStack.js";
 
@@ -87,6 +88,7 @@ export class PeekView {
     const sun = this.sun = new THREE.DirectionalLight(0xfff0d8, 1.6); sun.position.set(4, 7, 6); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
     Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 0.5, far: 30 }); sun.shadow.bias = -0.0008; s.add(sun);
     this.root = new THREE.Group(); s.add(this.root); this.toon = new Toon(s, { snow: false });
+    this.sipSteam = new SipSteam(PL.WIDE_MAX); s.add(this.sipSteam.points);          // ☕ 코코아 김: 마시는 갈매미 모두 합쳐 그리기 호출 1
     if (!document.getElementById("peekCss")) { const st = pkEl("style"); st.id = "peekCss"; st.textContent = PK_CSS; document.head.appendChild(st); }
     this.touch = pkEl("div"); this.touch.id = "peekTouch"; this.touch.hidden = true; document.body.appendChild(this.touch);
     this.ui = pkEl("div"); this.ui.id = "peek"; this.ui.hidden = true; this.ui.setAttribute("role", "region"); this.ui.setAttribute("aria-label", "건물 안 들여다보기");
@@ -270,7 +272,7 @@ export class PeekView {
     for (const [k, a] of Object.entries(ch.acts)) acts[k] = mixer.clipAction(a.getClip());
     for (const k of ["Jump", "Attack"]) if (acts[k]) { acts[k].setLoop(THREE.LoopOnce, 1); acts[k].clampWhenFinished = true; }
     root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
-    Object.assign(v, { root, mixer, acts, cur: null, form: formOf(u), wear: null, wings: null, lying: null, blanket: null });
+    Object.assign(v, { root, mixer, acts, cur: null, form: formOf(u), wear: null, wings: null, lying: null, blanket: null, sipKey: null, sipCup: null });
   }
   play(v, key, seq = 0) { const a = v.acts?.[key] || v.acts?.Idle; if (!a) return; const k = v.acts[key] ? key : "Idle"; if (v.cur === k && (v.seq ?? 0) === seq) return; if (v.cur) v.acts[v.cur]?.fadeOut(0.25); a.reset().fadeIn(0.25).play(); v.cur = k; v.seq = seq; }
   placeGulls(dt) {
@@ -282,7 +284,7 @@ export class PeekView {
         const [bx, bz] = L.spots.beds[G.bed], c = this.cell(bx + 0.5, bz + 1), m = v.lying ||= measureLying(v), len = m.zMax - m.zMin;
         const top = Math.max(-0.8, PILLOW_END - SHOULDER * len), shift = top - m.zMin;
         r.position.set(c.x, 0.52, c.z + shift); r.rotation.set(-Math.PI / 2, 0, 0, "YXZ");
-        for (const w of v.wings) w.scale.setScalar(m.wingScale ?? 0.55); this.play(v, "Idle"); v.mixer.update(dt * 0.35);
+        for (const w of v.wings) w.scale.setScalar(m.wingScale ?? 0.55); this.play(v, "Idle"); setSip(v, null, 0); v.mixer.update(dt * 0.35);
         if (!v.blanket) { const z0 = Math.max(PILLOW_END - 0.03, Math.min(top + SHOULDER * len, m.wingZ + shift - 0.1)); v.blanket = makeBlanket(0x9fb7c9, { z0, zFeet: m.zMax + shift, peak: Math.max(0.04, m.yM - BLANKET_BASE + 0.03), halfW: m.xM, len }); }
         v.blanket.position.set(c.x, BLANKET_BASE, c.z); if (!v.blanket.parent) { this.root.add(v.blanket); this.toon.sweep(v.blanket); }
         v.head = new THREE.Vector3(c.x, Math.max(m.headY, m.yM) + 0.12, c.z + top + 0.18 * len); v.lie = true; continue;
@@ -291,7 +293,7 @@ export class PeekView {
       const R = L.raise, onRaise = R && G.x > R.x && G.x < R.x + R.w && G.z > R.z && G.z < R.z + R.d;   // 🎵 무대 위
       const y = G.pose === "chair" && !G.path ? 0.42 : G.pose === "sofa" && !G.path ? 0.36 : G.pose === "tub" && !G.path ? 0.02 : onRaise ? R.h : 0;
       r.position.set(G.x - L.w / 2, y, G.z - L.d / 2); r.rotation.set(0, G.yaw, 0);
-      this.play(v, G.anim, G.onceT > 0 ? G.animSeq : 0); v.mixer.update(dt * (G.anim === "Walk" ? 1.6 : 1)); v.head = null;
+      this.play(v, G.anim, G.onceT > 0 ? G.animSeq : 0); setSip(v, G.sip); v.mixer.update(dt * (G.anim === "Walk" ? 1.6 : 1)); v.head = null;   // ☕ 컵을 받았으면 한 모금 클립을 겹침
     }
   }
   /** 머리 아이콘(늘) + 말풍선(사건이 있을 때) */
@@ -410,6 +412,7 @@ export class PeekView {
       if (c.c.distanceTo(g.c) > 0.002 || Math.abs(g.dist - c.dist) > 0.002) this.applyCam(); else this.controls.update();
     } else this.controls.update();
     this.cutWalls(); this.relight(dt); this.animProps(dt); this.drawDoor(); this.drawTags();
+    this.sipSteam.update([...this.gulls.values()].filter(v => v.sipKey && v.root?.parent).map(v => ({ root: v.root, cup: v.sipCup ||= v.root.getObjectByName("sipCup"), k: steamOf(v), ph: String(v.id).charCodeAt(0) % 7 * 0.13 })), this.propT || 0);
   }
   /** 🐠 수조 물고기(기증한 것만) 헤엄 · ♨️ 김 오름 */
   animProps(dt) {
