@@ -20,8 +20,8 @@ import * as FM from "../world/farming.js";
 import { FURNITURE, CLOTHES } from "../data/catalog.js";
 import * as CLO from "../world/clothes.js";
 import * as HL from "../world/health.js";
-import * as CF from "../world/cafe.js";
 import * as CT from "../world/counter.js";
+import * as DU from "../world/duty.js";
 import { FESTIVAL_JOIN_CHANCE, FESTIVAL_FUN, FESTIVAL_PAL } from "../world/festival.js";
 import { STASH_SELL_AT, stashSellable } from "../world/belongings.js";
 import * as CLIM from "../world/climate.js";
@@ -881,23 +881,13 @@ function startSickRest(u, world) {
   }
   return false;
 }
-/** 당번 의사: 맡은 의원에 누운 환자가 있으면 의원으로 */
-function startDoctor(u, world) {
-  const b = !u.sick && world.dutyClinic?.(u); if (!b || !world.patientsIn(b) || !startPath(u, world, b.door.x, b.door.z)) return false;
-  u.state = US.GoToBuilding; u.targetBuildingId = b.id; u.goFor = "doctor"; emote(u, "🩺 진료하러!", 2.2); return true;
-}
-/** ☕ 바리스타(world/cafe.js): 맡은 카페에 줄 선 손님·코코아 사러 오는 손님이 있으면 카페 카운터로(난수 안 씀, 당번 의사처럼).
- *  배고프거나 지쳤으면 가지 않음(손님은 CAFE_WAIT_MAX초 뒤 스스로 사 마심) */
-function startBarista(u, world) {
-  const b = !u.sick && world.dutyCafe?.(u); if (!b || (u.full ?? 80) < J.HUNGRY || (u.needs?.energy ?? 100) < M.TIRED) return false;
-  if (!CF.cafeNeedsBarista(world.units, b, u) || !startPath(u, world, b.door.x, b.door.z)) return false;
-  u.state = US.GoToBuilding; u.targetBuildingId = b.id; u.goFor = "barista"; emote(u, "☕ 카페 일하러!", 2.2); return true;
-}
-/** 🏦 은행원(world/counter.js): 맡은 은행에 줄 선 손님·거래하러 오는 손님이 있으면 창구로(난수 안 씀, 바리스타처럼). 배고프거나 지쳤으면 가지 않음(손님은 기다리다 스스로 함) */
-function startBanker(u, world) {
-  const b = !u.sick && world.dutyBank?.(u); if (!b || (u.full ?? 80) < J.HUNGRY || (u.needs?.energy ?? 100) < M.TIRED) return false;
-  if (!CT.bankNeedsBanker(world.units, b) || !startPath(u, world, b.door.x, b.door.z)) return false;
-  u.state = US.GoToBuilding; u.targetBuildingId = b.id; u.goFor = "banker"; emote(u, "🏦 은행 일하러!", 2.2); return true;
+/** 🧑‍🍳 당번(world/duty.js): 근무 시간이고 몸이 되면(아프지·배고프지·지치지 않음) 맡은 건물(카페·은행·의원) 카운터 뒤로(난수 안 씀).
+ *  원래 직업 일은 쉬고, 맡은 공사가 있으면 내려놓음(다른 건축가가 이어 지음). 손님·환자가 없어도 감 — 자리에 있는 시간만큼 품삯 */
+const DUTY_GO = { barista: "☕ 카페 일하러!", banker: "🏦 은행 일하러!", doctor: "🩺 병원 당번하러!" };
+function startDuty(u, world) {
+  const d = world.onShiftNow?.(u); if (!d || !startPath(u, world, d.b.door.x, d.b.door.z)) return false;
+  if (u.committed) uncommit(u, world);
+  u.state = US.GoToBuilding; u.targetBuildingId = d.b.id; u.goFor = DU.DUTY_ROLES[d.role].act; emote(u, DUTY_GO[d.role], 2.2); return true;
 }
 /** 회복: 있는 곳에 따라 left를 깎고(밖 0.5 · 건물 안 1 · 잠 2 · 의원 3 · 의원+당번 의사 4.5, 약 ×1.5), 다 깎으면 나음. 면역 시간도 줄임 */
 function healthTick(u, dt, world) {
@@ -908,14 +898,13 @@ function healthTick(u, dt, world) {
     : u.insideAct === "sleep" || (u.useFurni && FURNITURE[u.useFurni.id]?.use === "sleep") ? "bed" : "inside";
   if ((s.left -= HL.recoverRate(where, s.med) * dt) <= 0) world.heal?.(u, where);
 }
-/** 건물 안에 더 있을 까닭(몸 녹이는 중 · 앓는 중 · 당번 진료 중). 배고프면 나와서 먹음 */
+/** 건물 안에 더 있을 까닭(몸 녹이는 중 · 앓는 중 · 당번 근무 중). 배고프면 나와서 먹음 */
+const DUTY_ACTS = new Set(["barista", "banker", "doctor"]);
 function keepInside(u, world) {
   if ((u.full ?? 80) < J.HUNGRY) return false;
   if (u.insideAct === "sick") return !!u.sick;
-  if (u.insideAct === "doctor") { const b = world.buildings.get(u.insideBuildingId); return !!b && !u.sick && world.patientsIn(b) > 0; }
+  if (DUTY_ACTS.has(u.insideAct)) { const d = world.onShiftNow?.(u); return !!d && d.b.id === u.insideBuildingId && DU.DUTY_ROLES[d.role].act === u.insideAct; }   // 🧑‍🍳 당번: 근무 중인 동안 자리에(world/duty.js). 배고프면 위에서, 지치거나 근무 시간이 끝나면 여기서 나옴
   if (u.cafeWait != null) return true;                                             // ☕ 카운터 줄에서 코코아를 기다리는 중(바리스타가 안 오면 CAFE_WAIT_MAX초 뒤 World.stepCafes가 풀어 줌)
-  if (u.insideAct === "banker") { const b = world.buildings.get(u.insideBuildingId); return !!b && !u.sick && world.dutyBank?.(u) === b && CT.bankNeedsBanker(world.units, b); }   // 🏦 은행원: 줄 선 손님·오는 손님이 있는 동안
-  if (u.insideAct === "barista") { const b = world.buildings.get(u.insideBuildingId); return !!b && !u.sick && world.dutyCafe?.(u) === b && CF.cafeNeedsBarista(world.units, b, u); }   // 바리스타: 줄 선 손님·오는 코코아 손님이 있는 동안
   if (u.insideAct === "warm") return (u.bodyT ?? CLIM.BODY_NORMAL) < CLIM.WARM_DONE || (CH.offHours(u, world) && (u.needs?.energy ?? 100) < CH.WAKE_AT && outdoorCold(u, world));
   return false;
 }
@@ -952,9 +941,6 @@ function chooseNext(u, world, rnd) {
   // 🗝️ 이야기 모임(엔딩·노을): 맡은 공사가 없고 지치지 않았으면 등대 앞으로(한 모임에 한 번, 난수 안 씀)
   if (world.gather && u.gathered !== world.gather.id && !u.committed && (u.needs?.energy ?? 100) > CH.SLEEP_BELOW && startStoryGather(u, world)) return;
   // (예전 '밤이면 무조건 잠'은 없음: 밤에도 기력이 남아 있으면 일함. 잠은 아래 '지치면 잠'(기력 CH.SLEEP_BELOW 이하) 하나)
-  if (startBanker(u, world)) return;                                               // 🏦 은행원: 맡은 은행에 손님이 있으면 창구로(난수 안 씀)
-  if (startBarista(u, world)) return;                                              // ☕ 바리스타: 맡은 카페에 손님이 있으면 카운터로(난수 안 씀)
-  if (startDoctor(u, world)) return;                                               // 당번 의사: 맡은 의원에 환자가 있으면 진료하러(난수 안 씀)
   if (u.committed && !(u.needs && u.needs.energy <= CH.SLEEP_BELOW) && startActivity(u, "build", world, rnd)) return;   // 맡은 공사가 먼저(지쳤으면 아래에서 잠부터 — 공사는 맡은 채)
   if (batch && batchGo(u, world, rnd, batch)) return;                            // 급한 일이 없으면 하던 일을 새로 뽑지 않고 이어 함 → 몫을 채우면 바로 팔러·저장고로
   // 피곤하면(기력 TIRED 아래) 심부름(가공·은행·시장·저장고·장보기)을 새로 시작하지 않고 아래에서 먼저 쉼: 상인이 가공 → 은행을 쉬지 않고 이어 가다 기력이 바닥나지 않게
@@ -990,6 +976,8 @@ function chooseNext(u, world, rnd) {
       if (want && spareOf(u) >= (price + 2 * world.foodPrice()) / (world.demandNow?.() ?? 1) && startPath(u, world, fshop.door.x, fshop.door.z)) { u.state = US.GoMarket; u.shop = { kind: "furnish", id: want }; emote(u, `${FURNITURE[want].name} 사러!`); return; }
     }
   }
+  // 🧑‍🍳 당번(바리스타·은행원·당번 의사): 근무 시간이면 맡은 건물 카운터 뒤로(world/duty.js, 난수 안 씀). 맡은 공사·몰아 하던 일·살림 심부름(예금·집·옷·가구)은 위에서 먼저 마치고 감
+  if (startDuty(u, world)) return;
   // 만족도가 낮으면(75 아래) 스스로 동네를 고침: 집 앞 마당 고르기 · 장식 주문. 낮을수록 더 자주(길은 깔지 않고 부탁만 — 아래 askRoad)
   if (askRoad(u, world, rnd)) return;                                         // 집이 시장·은행과 길로 안 이어졌으면 가끔 멈춰 서서 길을 부탁(말풍선)
   if (world.economy && (u.sat ?? 100) < 75 && !u.committed && (u.needs?.energy ?? 100) >= M.TIRED && rnd() < (75 - (u.sat ?? 75)) / 75 + 0.12 && startImprove(u, world, rnd)) return;
@@ -1223,6 +1211,7 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
   bodyTick(u, dt, world); const cold = CLIM.isCold(u.bodyT);                     // 체온(추우면 배고픔 ×1.1 · 능률 ×0.85. 더위는 말풍선만 — 효과는 2단계)
   u.full = Math.max(0, (u.full ?? 80) - J.HUNGER_PER_SEC * (world.hungerScale ?? 1) * (world.fx?.hunger ?? 1) * dt * (cold ? CLIM.COLD_HUNGER : 1) * (asleep(u) ? CH.SLEEP_HUNGER : 1)); u.eff = J.efficiency(u.full);   // 배고파짐 → 능률
   const e0 = u.needs?.energy; M.tickNeeds(u, dt, u.state, !!u.insideBuildingId);
+  if (u.needs && u.insideBuildingId && DUTY_ACTS.has(u.insideAct)) u.needs.energy = Math.max(0, e0 - DU.POST_TIRE * dt);   // 🧑‍🍳 당번 자리에선 기력이 차오르지 않고 걸을 때처럼 조금씩 닳음(아래 체질·병 배율도 붙음)
   if (u.needs && u.needs.energy < e0) {                                          // 기력이 닳을 때만: 아프면 ×1.5(health.js) · 체질과 어긋난 시간이면 ×CH.OFF_FATIGUE(아침형의 밤·야행성의 낮). 회복은 그대로
     const k = (u.sick ? HL.sickDef(u).energy : 1) * CH.fatigueMult(u, world);
     if (k !== 1) u.needs.energy = Math.max(0, u.needs.energy - (e0 - u.needs.energy) * (k - 1));

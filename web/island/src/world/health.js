@@ -5,7 +5,7 @@
 //    마을이 멈추지 않게: 나은 뒤 IMMUNE_SECS 동안은 다시 안 걸림 · 동시에 앓는 갈매미는 갈매미 수의 1/3(내림, 적어도 1)까지.
 //  · 회복(초당 left 감소): 밖 0.5 · 건물 안 1 · 잠(침대) 2 · 의원 침대 3 · 의원 + 당번 의사 4.5 · 약을 먹으면 바로 −120, 그 뒤 ×1.5.
 //  · 의원: 진료비 3🪙(가진 만큼, 없으면 무료) · 약 4🪙(의사가 있을 때만, 가진 만큼) → 금고(돌아온 돈, 장부 clinic 칸).
-//    당번 의사(플레이어가 world.setDoctor로 정함)는 환자가 나을 때마다 품삯 2🪙(금고에서, 모자라면 밀림 = 공사 품삯과 같은 규칙).
+//    당번 의사(플레이어가 world.setDoctor로 정함)는 근무 시간 내내 의원에 상주하고 품삯은 있는 시간으로(world/duty.js, 금고에서, 모자라면 밀림).
 export const HEALTH_EVERY = 30;
 export const FREEZE_CHANCE = 0.05;
 export const CONTAGION_R = 2, CONTAGION_P = 0.08, SCARF_GUARD = 0.5;   // 2% → 8%: 겨울 5일 시뮬 20판에서 밖 2칸 안 마주침이 14번뿐이라 2%면 옮음이 거의 안 보임(설계 문서 '빈도 조정 결과')
@@ -31,7 +31,7 @@ export const SICK = {
 export const WORK_KINDS = new Set(["chop", "mine", "fish", "build", "trade", "farm"]);
 export const RECOVER = { out: 0.5, inside: 1, bed: 2, clinic: 3, doctor: 4.5 };
 export const MED_NOW = 120, MED_BOOST = 1.5;
-export const CLINIC_FEE = 3, MEDICINE_PRICE = 4, DOCTOR_WAGE = 2;
+export const CLINIC_FEE = 3, MEDICINE_PRICE = 4;
 
 /** 새 병 */
 export const newSick = (kind = "cold") => ({ kind, left: (SICK[kind] || SICK.cold).left, med: false });

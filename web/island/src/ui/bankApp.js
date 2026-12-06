@@ -15,7 +15,7 @@ import { newsDay } from "../world/news.js";
 import { BUILDINGS, JOBS } from "../data/catalog.js";
 import { UnitState } from "../data/types.js";
 import { josa } from "../util.js";
-import { dealQueueOf, dealLook, DEALS_PER_WAGE } from "../world/counter.js";
+import { dealQueueOf, dealLook } from "../world/counter.js";
 import { rateBoardHtml, vaultBandHtml, rateMiniHtml } from "./rateView.js";
 import { EMERG_GAP } from "../world/rate.js";
 
@@ -91,7 +91,7 @@ export function bankerPickHtml(w, more = (k, t, h, o) => moreBox(k, t, h, o)) {
   const btns = list.map(o => { const on = (o.id === "" && !bar) || (!!bar && o.id === bar.unitId);
     return `<button type="button" data-banker="${kEsc(o.id)}" aria-pressed="${on}"${on ? ` class="on"` : ""}>${on ? "✓ " : ""}${kEsc(o.name)} <span class="dim">${kEsc(o.note)}</span></button>`; }).join("");
   const body = `<p class="k-foot">${kEsc(now)}${q ? `. 지금 창구 줄 ${q}마리` : ""}</p>` +
-    `<p class="k-foot">은행원은 손님이 오면 은행에 와서 창구 뒤에서 한 명씩 받아요. 손님 ${DEALS_PER_WAGE}명마다 금고에서 품삯을 줘요. 하던 일은 그대로 하고 바리스타나 당번 의사와는 함께 못 맡아요</p>` +
+    `<p class="k-foot">은행원은 일하는 시간 내내 창구 뒤에서 손님을 한 명씩 받아요. 은행에 있는 동안 금고에서 품삯을 꼬박꼬박 줘요. 그동안 하던 일은 쉬고 바리스타나 당번 의사와는 함께 못 맡아요</p>` +
     `<div class="bk2-pick" role="group" aria-label="은행원 고르기">${btns}</div>`;
   return more("bank.banker", "🏦 은행원 정하기", body, { note: bar ? bar.name : "없음" });
 }

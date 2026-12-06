@@ -519,7 +519,7 @@ export class Hud {
       const id = t.dataset.id, u = id ? w.units.find(o => String(o.unitId) === id) : null, r = w.setBarista(b.id, u ? u.unitId : null);
       if (!r.ok) { this.sfx?.no?.(); this.status(r.reason, { kind: "warn" }); return; }
       this.moreOpen.set("cafe.bar", false);
-      this.status(u ? `${josa(u.name, "이", "가")} 바리스타가 됐어요. 손님이 오면 카운터에서 코코아를 내려요` : "바리스타를 비웠어요. 손님은 예전처럼 스스로 사 마셔요", { kind: "good" });
+      this.status(u ? `${josa(u.name, "이", "가")} 바리스타가 됐어요. 일하는 시간에 카운터에서 코코아를 내려요` : "바리스타를 비웠어요. 손님은 예전처럼 스스로 사 마셔요", { kind: "good" });
       this.syncBldCard(); return;
     }
     if (act === "doctor") {

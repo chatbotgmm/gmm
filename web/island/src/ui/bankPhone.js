@@ -52,7 +52,7 @@ export class BankPhone {
       const w = h.world, bk = w?.bankB?.(), id = t.dataset.banker, u = id ? w.units.find(o => String(o.unitId) === id) : null; if (!bk) return true;
       const r = w.setBanker(bk.id, u ? u.unitId : null);
       if (!r.ok) { h.sfx?.no?.(); h.status(r.reason, { kind: "warn" }); return true; }
-      h.status(u ? `${u.name}${/[가-힣]$/.test(u.name) && (u.name.at(-1).charCodeAt(0) - 0xac00) % 28 ? "이" : "가"} 은행원이 됐어요. 손님이 오면 창구에서 받아요` : "은행원을 비웠어요. 손님은 스스로 창구를 써요", { kind: "good" });
+      h.status(u ? `${u.name}${/[가-힣]$/.test(u.name) && (u.name.at(-1).charCodeAt(0) - 0xac00) % 28 ? "이" : "가"} 은행원이 됐어요. 일하는 시간에 창구에서 받아요` : "은행원을 비웠어요. 손님은 스스로 창구를 써요", { kind: "good" });
       this.render(true); return true;
     }
     if (t.dataset.bktab) { h.bankTab = t.dataset.bktab; if (h.sbody) h.sbody.scrollTop = 0; this.render(true); return true; }
