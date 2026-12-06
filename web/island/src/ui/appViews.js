@@ -1,12 +1,13 @@
 // 갈매폰 나머지 앱 화면(화면 연결 10단계 · 가독성 마무리). 순수: DOM을 모름 → node 시험 가능. hud.js가 HTML을 받아 바뀐 때만 넣음.
 //  앱마다 맨 위에 핵심 요약(sumHead: 큰 숫자·굵은 한 줄·막대) + 한눈 칸(factRow), 세부(표·규칙 설명·목록)는 자세히 보기 접기(more)로.
 //  · 마을 별: 별 줄과 평판 막대 · 겨울까지 며칠 · 저장고(비면 경고색) · 축제 → 다음 별 조건(펼침) → 접기: 다음 별이 되면 · 축제 · 겨울 대비 · 별마다 열리는 건물
-//  · 시장: 음식 값 · 팔리는 집 수 · 상인 돈 → 접기: 시세 · 팔리는 집 · 음식 · 집 주인
+//  · 시장: 음식 값 · 팔리는 집 수 · 시장 당번 → 접기: 오늘 산 재료 · 재료 사는 값 · 팔리는 집 · 음식 · 집 주인
 //  · 소원: 오늘의 부탁 n/3 · 도장 · 소원 수(머리) / 소원 목록은 짧게, 들어주는 법(힌트)은 접기
 //  · 도감: 물고기 n/N · 기증 · 하늘 · 가방 → 묶음마다 접기
 //  · 집 꾸미기, 관계도, 소식지는 개편 R1에서 🎒 배낭, 📞 연락처, 💬 메시지로 옮김(ui/homeApps.js)
 //  · 토스트: toastParts — 아이콘 + 핵심 낱말 굵게, 마을 소식의 긴 꼬리말은 지난 알림에서만
 import * as E from "../world/economy.js";
+import { rawBuyOf, rawBuyLine, rawBuyTables } from "./rawBuy.js";
 import { BUILDINGS, JOBS, FISH, ITEMS } from "../data/catalog.js";
 import { starHeadHtml, starReqsHtml, starNextHtml, starTableHtml, starNote } from "./starView.js";
 import { nextStarInfo } from "../world/fame.js";
@@ -93,18 +94,20 @@ export function priceCellHtml(w, k) {
 }
 export function marketAppHtml(w, { more = avMore, price = k => priceCellHtml(w, k) } = {}) {
   const mk = w.marketB(); if (!mk) return `<p>아직 시장이 없어요. <b>🪚 목수</b>가 있으면 🏠 건설에서 <b>시장</b>을 지을 수 있어요.</p>`;
-  const sale = w.housesForSale(), m = w.merchantU(), food = w.units.filter(u => E.isProducer(u)), owners = w.units.filter(u => u.home);
+  const sale = w.housesForSale(), kp = w.keeperOf?.(mk) || null, food = w.units.filter(u => E.isProducer(u)), owners = w.units.filter(u => u.home), r = rawBuyOf(w);
   const head = sumHead({ icon: "🛒", big: `🪙${fmtNum(w.prices.food)}`, label: "음식 한 개 값",
-    lineHtml: `${sale.length ? `🏠 팔리는 집 <b>${sale.length}</b>채, ` : ""}${m ? `💼 상인 돈 🪙<b>${fmtNum(m.coins || 0)}</b>` : "💼 상인 없음"}` });
-  const priceH = (m ? `<table class="tbl">${E.RAW.map(k => `<tr><td>${E.ITEM_ICON[k]} ${E.ITEM_NAME[k]}</td><td>${price(k)}, 창고 ${(m.raw[k] || 0) + (m.goods[k] || 0)}</td></tr>`).join("")}<tr><td>상인 ${avEsc(m.name)}의 돈</td><td>🪙${fmtNum(m.coins || 0)}</td></tr></table>`
-    : `<p class="dim">💼 상인이 없어요 → 📞 전화에서 🥚 부르기</p>`) + factRow([{ icon: "📦", text: "많음 → 🪙↓" }, { icon: "📦", text: "적음 → 🪙↑" }]);
+    lineHtml: `${sale.length ? `🏠 팔리는 집 <b>${sale.length}</b>채, ` : ""}${kp ? `🛒 시장 당번 ${avEsc(kp.name)}` : "🛒 시장 당번 없음"}` });
+  const t = rawBuyTables(w), priceH = `<table class="tbl">${E.RAW.map(k => `<tr><td>${E.ITEM_ICON[k]} ${E.ITEM_NAME[k]}</td><td>${price(k)}, 은행 창고 ${fmtNum(Math.floor(w.bankMat ? w.bankMat(k) : w.res?.[k] || 0))}</td></tr>`).join("")}</table>` +
+    factRow([{ icon: "📦", text: "많음 → 🪙↓" }, { icon: "📦", text: "적음 → 🪙↑" }, { icon: "🛒", text: "당번 있으면 시장 창구도" }]);
+  const buyH = `<p>${rawBuyLine(w)}</p>${t.whoH}`;
   const saleH = sale.length ? `<table class="tbl">${sale.map(b => `<tr><td>🏠 ${BUILDINGS[b.defId].name}${BUILDINGS[b.defId].forUnit ? `, ${BUILDINGS[b.defId].forUnit} 전용` : ""}</td><td>🪙${fmtNum(w.housePrice(b))}</td></tr>`).join("")}</table>`
     : `<p class="dim">다 팔렸어요. 건축가가 집을 더 지으면 여기에 나와요.</p>`;
   const foodH = `<p>음식 값 ${price("food")}</p><table class="tbl">${food.map(u => `<tr><td>${JOBS[u.job].icon} ${avEsc(u.name)}</td><td>🍗${u.inv?.food || 0} 🐟${u.inv?.fish || 0}</td></tr>`).join("") || `<tr><td class="dim">농부와 어부가 없어요</td><td></td></tr>`}</table>` +
     factRow([{ icon: "🍗", text: "적음 → 🪙↑" }, { icon: "😣", text: "배고픔 → 🪙↑" }, { icon: "❄️", text: "겨울 → 🪙↑" }]);
   const ownH = `<table class="tbl">${owners.map(u => `<tr><td>${avEsc(u.name)}</td><td>${BUILDINGS[w.buildings.get(u.home)?.defId]?.name ?? ""}${w.buildings.get(u.home)?.owner === u.unitId || !w.buildings.get(u.home) ? "" : ", 같이 살아요"}</td></tr>`).join("") || `<tr><td class="dim">아직 없어요</td><td></td></tr>`}</table>`;
   return head +
-    more("market.price", "📈 상인이 사는 값", priceH, { note: E.RAW.map(k => `${E.ITEM_ICON[k]}${w.prices[k]}`).join(" ") }) +
+    more("market.buy", "🪵 오늘 산 재료", buyH, { note: `${fmtNum(r.n)}개` }) +
+    more("market.price", "📈 재료 사는 값", priceH, { note: E.RAW.map(k => `${E.ITEM_ICON[k]}${w.prices[k]}`).join(" ") }) +
     more("market.sale", "🏠 팔리는 집", saleH, { note: `${sale.length}채` }) +
     more("market.food", "🍗 농부와 어부의 음식", foodH, { note: `${food.length}마리` }) +
     more("market.owner", "🔑 집 주인", ownH, { note: `${owners.length}마리` });

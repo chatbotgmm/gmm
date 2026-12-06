@@ -96,7 +96,7 @@ export function homeFor(u, kind, world) {
 export function packOf(u) {
   if (u.insideBuildingId || u.swimming || u.sailing) return null;
   if (u.batch && u.batch.haul > 0) return { kind: u.batch.kind, n: u.batch.haul };
-  if (u.carry && u.state === "GoMarket") return u.carry;
+  if (u.carry && (u.state === "GoMarket" || u.state === "GoBank")) return u.carry;   // 상인 B안: 은행 창구로 팔러 갈 때도 등짐
   return null;
 }
 /** 등짐 조각 수(1~PACK_MAX): 2개마다 하나 → 나무꾼 3그루면 3 → 5 → 5(최대) */

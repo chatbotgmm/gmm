@@ -58,12 +58,13 @@ test("겨울 대비 카드: 겨울까지 N일, 버틸 수 있는 날 M일 · 여
 });
 
 // ---- 🧱 공용 창고
-test("공용 창고: 상인이 가공품을 가장 가까운 저장고에 내려놓고(값은 은행이 똑같이), 한 채에 60개까지만", () => {
+test("공용 창고: 창구에서 산 재료는 창구에서 가장 가까운 저장고에 들어가고(값은 은행이 똑같이), 한 채에 60개까지만", () => {
   const w = town(); w.instantBuild = true; const st = put(w, "storehouse"); w.instantBuild = false;
-  const m = w.addUnitByName("꽃"); m.job = "merchant"; m.x = st.door.x + 0.5; m.z = st.door.z + 0.5; m.goods = { wood: 50, stone: 20, iron: 0 };
-  w.monOn = () => false; const r0 = { ...w.res };
-  const r = w.sellProcessed(m), got = w.matPut(st, r.items);
-  assert.deepEqual(got, { wood: 50, stone: 10 }, "자리 60개만큼");
+  const m = w.addUnitByName("꽃"); m.inv.wood = 50; m.inv.stone = 20; m.inv.iron = 0;
+  w.monOn = () => false; const r0 = { ...w.res }, ev = []; w.on("storeMat", e => ev.push(e.items));
+  const r = w.sellRaw(m);
+  assert.deepEqual(r.items, { wood: 50, stone: 20, iron: 0 }, "중앙은행이 없는 섬: 다 삼");
+  assert.deepEqual(ev, [{ wood: 50, stone: 10 }], "자리 60개만큼");
   assert.equal(w.res.wood - r0.wood, 50, "마을 재료에는 다 들어감(나머지는 은행 창고)"); assert.equal(GR.matSum(st.mat), E.MAT_CAP); assert.equal(w.matRoom(st), 0);
   assert.equal(w.bankMat("stone"), r0.stone + 10, "은행 창고 몫 = 마을 재료 − 저장고 몫");
 });
@@ -154,7 +155,7 @@ test("저장고 카드: 세 역할이 한 장에, 글은 깨끗하고 가운뎃�
   const c = V.storeCardOf(st, w, (k, t, h) => `<details><summary>${t}</summary>${h}</details>`, new Date(2026, 10, 20));
   const t = words(c); assert.ok(!/undefined|NaN|\[object|null/.test(t), t); assert.ok(!/[·()]/.test(t), `가운뎃점·괄호 없음: ${t}`);
   assert.ok(!t.includes(GR.GRANARY_ROLE), "역할 문단 대신 흐름 줄과 값 띠");
-  assert.match(c.parts[2], /💼.*상인.*→.*🧱 15 \/ 60.*🪵12 🪨3.*→.*👷.*건축가/s, "💼 상인 → 🏚️ → 👷 건축가 흐름, 0인 재료는 숨김"); assert.doesNotMatch(c.parts[2], /⛓️0/);
+  assert.match(c.parts[2], /🏦.*창구.*→.*🧱 15 \/ 60.*🪵12 🪨3.*→.*👷.*건축가/s, "🏦 창구 → 🏚️ → 👷 건축가 흐름, 0인 재료는 숨김"); assert.doesNotMatch(c.parts[2], /⛓️0/);
   assert.match(c.parts[3], /⚖️ 음식 값 <b>🪙\d+<\/b>/);
   const btns = c.parts[3].match(/data-act="stab" data-v="\d"/g); assert.equal(btns.length, 3);
   assert.match(c.parts[3], /data-v="1" aria-checked="true" class="on"><svg class="wave"[^]*?<\/svg><b>보통<\/b><span class="bc-sub">📤 한 칸 싸게</);

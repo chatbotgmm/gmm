@@ -37,11 +37,11 @@ export function plainLedger(flow) {
     { key: "back", icon: "🛒", title: "갈매미들이 낸 돈", sub: "장 보고 집 사며 냈어요", n: back, dir: "in" },
     { key: "printed", icon: "🖨️", title: "찍은 동전", sub: "금고에 새로 넣었어요", n: v.printed || 0, dir: "in" },
     { key: "guest", icon: "⛵", title: "손님 돈", sub: "손님이 묵고 냈어요", n: v.guest || 0, dir: "in" },
-    { key: "refund", icon: "↩️", title: "돌려받은 돈", sub: "설계비와 꾸미기 값을 돌려받았어요", n: (v.refunds || 0) + (v.customBack || 0), dir: "in" },
+    { key: "refund", icon: "↩️", title: "돌려받은 돈", sub: "꾸미기 값과 예전 설계비를 돌려받았어요", n: (v.refunds || 0) + (v.customBack || 0), dir: "in" },
     { key: "fees", icon: "📐", title: "설계비", sub: "지을 갈매미에게 줬어요", n: o.fees || 0, dir: "out" },
     { key: "wages", icon: "🔨", title: "품삯", sub: "공사하고 당번 선 갈매미에게 줬어요", n: o.wages || 0, dir: "out" },
     { key: "custom", icon: "🌳", title: "섬 꾸미기", sub: "섬을 꾸미는 데 썼어요", n: o.custom || 0, dir: "out" },
-    { key: "bank", icon: "🏛️", title: "은행이 쓴 돈", sub: "가공품을 사고 갈매미에게 나눠 줬어요", n: (o.buy || 0) + (o.interest || 0) + (o.grant || 0), dir: "out" },
+    { key: "bank", icon: "🏛️", title: "은행이 쓴 돈", sub: "재료를 사고 갈매미에게 나눠 줬어요", n: (o.buy || 0) + (o.interest || 0) + (o.grant || 0), dir: "out" },
   ];
   return rows.filter(r => Math.floor(r.n) > 0);
 }
@@ -61,7 +61,7 @@ export function bankFrontOf(w, max = 8) {
     let doing = null;
     if (w.meet?.ids?.includes(u.unitId) && d <= 4 && !u.path) doing = w.meet.morning ? "아침 모임에 왔어요" : "모임에 왔어요";   // ☀️ 아침 모임(World.morningMeet)
     else if (u.insideBuildingId === bk.id) doing = u.insideAct === "banker" ? "창구 뒤에서 손님을 받아요" : u.deal ? `창구에 ${dealLook(u.deal).label.replace(" 줄 서는 중", " 줄을 섰어요")}` : "은행 안에 있어요";
-    else if (u.state === UnitState.GoBank && d <= 4) doing = "가공품을 팔러 왔어요";
+    else if (u.state === UnitState.GoBank && d <= 4) doing = u.bankFor === "save" ? "예금하러 왔어요" : u.bankFor === "peddle" ? "소지품을 팔러 왔어요" : "재료를 팔러 왔어요";
     else if (u.state === UnitState.GoFetch && d <= 4) doing = "자재를 가지러 왔어요";
     else if (d <= 2 && !u.path && !u.insideBuildingId) doing = "은행 앞에 있어요";
     if (doing) out.push({ id: u.unitId, name: u.name || "갈매미", icon: JOBS[u.job]?.icon || "🐦", doing });

@@ -126,22 +126,22 @@ test("급한 일이 끝나도 끊긴 몰아 하기를 엉뚱하게 이어 가지
   assert.equal(u.batch.ready, false, "다른 일을 마침");
 });
 
-test("다 모으면 바로 가져감: 시장이 있으면 마지막 나무 다음에 바로 시장으로(등짐을 지고), 팔고 나면 짐을 내려놓음", () => {
+test("다 모으면 바로 가져감: 마지막 나무 다음에 바로 은행 창구로(시장 당번이 없으면 은행, 등짐을 지고), 팔고 나면 짐을 내려놓음", () => {
   const { w, u, rnd } = setup();
   assert.ok(placeDone(w, "market"), "시장");
-  w.addUnitByName("황금"); const m = w.units.find(o => o.job === "merchant"); m.coins = 200; m.immune = 1e9;
+  w.addUnitByName("황금"); const m = w.units.find(o => o.name === "황금"); m.coins = 200; m.immune = 1e9;
   const tr = tracker(u);
   _pokeApi.startActivity(u, "chop", w, rnd);
   let packMax = 0, carried = null;
-  run(w, u, 300, () => u.state === "GoMarket" && u.shop?.kind === "sell", () => { tr.tick(); m.full = 90; packMax = Math.max(packMax, BT.packOf(u)?.n || 0); });
+  run(w, u, 300, () => u.state === "GoBank" && u.bankFor === "sell", () => { tr.tick(); m.full = 90; packMax = Math.max(packMax, BT.packOf(u)?.n || 0); });
   assert.deepEqual(tr.seq, ["chop", "chop", "chop", "sell"], tr.seq.join(","));
   carried = BT.packOf(u); assert.deepEqual(carried, { kind: "chop", n: 9 }, "가는 길에 등짐");
   assert.equal(packMax, 9, "베는 동안 등짐이 커짐");
   assert.equal(BT.packPieces(9), 5); assert.equal(BT.packPieces(3), 2); assert.equal(BT.packPieces(0), 0);
   const coins0 = u.coins || 0;
-  let inMarket = false;                                                         // 🛒 시장 안 창구에서 팔고 나옴(world/counter.js)
-  run(w, u, 200, () => u.state !== "GoMarket" && !u.insideBuildingId, () => { m.full = 90; if (u.deal?.kind === "sell") inMarket = true; });
-  assert.ok(inMarket, "시장 안 창구 줄에 섬"); assert.ok((u.coins || 0) > coins0, "팔아서 돈");
+  let inBank = false;                                                           // 🏦 은행 안 창구에서 팔고 나옴(world/counter.js)
+  run(w, u, 200, () => u.state !== "GoBank" && !u.insideBuildingId, () => { m.full = 90; if (u.insideBuildingId === w.bankB().id) inBank = true; });
+  assert.ok(inBank, "은행 안 창구 줄에 섬"); assert.ok((u.coins || 0) > coins0, "팔아서 돈");
   assert.equal(u.carry, null); assert.equal(BT.packOf(u), null);
 });
 
@@ -232,8 +232,8 @@ test("시작 말풍선은 가져갈 짐을 아직 안 들었을 때만: 시장�
   u.inv.wood = BT.HAUL - 1; assert.equal(BT.cheerStart(u, b), true);
   assert.equal(BT.cheerStart(u, null), false);                                     // 이어 가는 중(begin이 null)
   assert.equal(BT.cheerStart(u, { kind: "chop", units: 1 }), false);              // 너무 불러 한 번만
-  // 시장 없는 섬: 나무꾼이 몫을 채운 뒤 다시 베러 갈 때 그 시작 말풍선이 뜨지 않음
-  const { w, u: g } = setup("lumberjack");
+  // 팔 데가 없는 날(상인 B안: 오늘 매입 예산을 다 씀): 나무꾼이 몫을 채운 뒤 다시 베러 갈 때 그 시작 말풍선이 뜨지 않음
+  const { w, u: g } = setup("lumberjack"); w.rawCanSell = () => false;
   const said = []; let last = null;
   run(w, g, 240, () => false, () => { if (g.emoteT > 0 && g.emoteText !== last) said.push(g.emoteText); last = g.emoteT > 0 ? g.emoteText : null; });
   assert.ok((g.inv.wood || 0) >= BT.HAUL, `나무를 한 짐 넘게 모음(${g.inv.wood})`);

@@ -8,6 +8,7 @@ import { newsFor } from "../src/world/news.js";
 import { PeekLog } from "../src/world/peekLog.js";
 import { peekRole } from "../src/render/peekLife.js";
 import { bankerPickHtml } from "../src/ui/bankApp.js";
+import { DUTY_PAY_SECS } from "../src/world/duty.js";
 
 const spotFor = (w, d) => {
   const c = w.center, v = w.bank.vault; w.bank.vault = 1e9;
@@ -82,7 +83,7 @@ test("은행원이 있으면 예금 손님은 은행 안 창구 줄 → 은행�
   let wage = 0; w.on("wage", e => e.u === bar && e.b === r.bk && wage++);
   for (let t = 0; t < 300 && c3.saveDue; t += 0.1) { feed(w); w.update(0.1); }
   assert.equal(c3.saveDue, 0); assert.equal(M(w), m0, "품삯도 금고에서 옮겨 갈 뿐");
-  for (let t = 0; t < 70; t += 0.1) { feed(w); w.update(0.1); }                  // 창구 뒤에 품삯 한 번(duty.js DUTY_PAY_SECS)만큼 더 있음(이 동안 시장 거래 돈은 따로라 합은 위에서만 봄)
+  for (let t = 0; t < DUTY_PAY_SECS + 10; t += 0.1) { feed(w); w.update(0.1); }                  // 창구 뒤에 품삯 한 번(duty.js DUTY_PAY_SECS)만큼 더 있음(이 동안 시장 거래 돈은 따로라 합은 위에서만 봄)
   const all = r.ev.wage.filter(e => e.b === r.bk).length;
   assert.ok(all >= 1, "품삯을 받음"); assert.equal(r.ev.wage.length, all, "은행원 품삯은 은행에서만");
 });

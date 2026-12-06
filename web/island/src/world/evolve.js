@@ -36,7 +36,7 @@ export const GROWTH_KEYS = ["sea", "night", "craft", "green", "shiny", "big", "t
 export const GROWTH_LABEL = { sea: "물가를 자주 찾아요", night: "밤에 깨어 있어요", craft: "공사장을 맴돌아요", green: "꽃·밭 곁에 있어요", shiny: "반짝이는 걸 좋아해요",
   big: "잘 먹고 힘을 써요", timid: "자주 숨어요", warm: "따뜻한 곳을 찾아요", alone: "혼자 조용히 지내요", social: "친구들과 어울려요" };
 /** 직업 → 그 직업 일이 올리는 카운터 */
-export const JOB_GROWTH = { builder: "craft", carpenter: "craft", lumberjack: "big", miner: "big", fisher: "sea", farmer: "green", merchant: "shiny" };
+export const JOB_GROWTH = { builder: "craft", carpenter: "craft", lumberjack: "big", miner: "big", fisher: "sea", farmer: "green" };   // 상인(shiny)은 상인 B안에서 없앰: 반짝 쪽은 스스로·플레이어 손길(물물교환·소지품 팔기·반짝 선물)로만
 export const JOB_GROWTH_MULT = 0.4, AUTO_CAP_DAY = 3, PLAYER_CAP_DAY = 6;
 
 /** 성향 → 그 성향이 스스로 쌓는 카운터(느긋은 없음: 고르게 지냄) */

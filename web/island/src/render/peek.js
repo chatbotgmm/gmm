@@ -225,10 +225,10 @@ export class PeekView {
     const L = this.L, mat = new THREE.SpriteMaterial({ map: pkPuff(), transparent: true, depthWrite: false, opacity: 0.5 });   // 닫을 때 dispose가 지도·재질을 버림(다음에 열면 새로)
     for (let i = 0; i < 5; i++) { const sp = new THREE.Sprite(mat); sp.userData.noToon = true; const a = i / 5 * Math.PI * 2; sp.position.set(f.x - L.w / 2 + Math.sin(a) * f.r * 0.6, 0.6, f.z - L.d / 2 + Math.cos(a) * f.r * 0.6); this.root.add(sp); this.steam.push({ sp, ph: i / 5, x: sp.position.x, z: sp.position.z }); }
   }
-  /** 창고 상자: 재료마다 수에 따라 0~3개(1~9개 = 1, 10~29 = 2, 30 넘음 = 3). 상인 = 원자재 + 가공품, 은행 = 은행 창고 몫 */
+  /** 창고 상자: 재료마다 수에 따라 0~3개(1~9개 = 1, 10~29 = 2, 30 넘음 = 3). 시장 = 오늘 창구에서 산 재료(World.rawTodayInfo), 은행 = 은행 창고 몫 */
   stockBoxes(f, cx, cz, y, box) {
-    const w = this.world, m = f.stock === "merchant" ? w.merchantU?.() : null, K = ["wood", "stone", "iron"], C = { wood: 0xa8743f, stone: 0x9a9a96, iron: 0x6f7f95 };
-    const n = k => f.stock === "merchant" ? (m ? (m.raw?.[k] || 0) + (m.goods?.[k] || 0) : 0) : Math.floor(w.bankMat ? w.bankMat(k) : w.res?.[k] || 0);
+    const w = this.world, today = f.stock === "today" ? w.rawTodayInfo?.() : null, K = ["wood", "stone", "iron"], C = { wood: 0xa8743f, stone: 0x9a9a96, iron: 0x6f7f95 };
+    const n = k => f.stock === "today" ? (today?.items?.[k] || 0) : Math.floor(w.bankMat ? w.bankMat(k) : w.res?.[k] || 0);
     const long = (f.d || 1) >= (f.w || 1), L = long ? f.d : f.w;
     K.forEach((k, i) => { const c = n(k), stack = c <= 0 ? 0 : c < 10 ? 1 : c < 30 ? 2 : 3; const along = -L / 2 + (i + 0.5) * L / K.length;
       for (let j = 0; j < stack; j++) box(0.42, 0.3, 0.42, cx + (long ? 0 : along), y + 0.15 + j * 0.31, cz + (long ? along : 0), C[k]); });
@@ -254,7 +254,7 @@ export class PeekView {
   ctx() {
     const w = this.world, b = this.b, k = this.kind;
     if (k === "cafe") return { kind: "cafe", bar: w.baristaIn?.(b) || null, queue: cafeQueueOf(w.units, b) };
-    if (k === "market" || k === "bank") return { kind: k, bar: (k === "bank" ? w.bankerIn?.(b) : w.merchantIn?.(b)) || null, queue: dealQueueOf(w.units, b) };
+    if (k === "market" || k === "bank") return { kind: k, bar: (k === "bank" ? w.bankerIn?.(b) : w.keeperIn?.(b)) || null, queue: dealQueueOf(w.units, b) };
     if (VISIT_KINDS.has(k)) return { kind: k, n: this.inside().filter(u => !u.sick).length, exhibits: this.exhibits || [], ate: ateOf(this.log?.of(b.id) || []) };   // 🎵 노래: 아프지 않은 갈매미가 둘 이상일 때만 · 🥐 빵: 이번에 들어와 실제로 산 갈매미만
     return { kind: "clinic", doc: w.doctorIn?.(b) || null };
   }
@@ -509,7 +509,7 @@ const exNote = (w, b, inside, v) => (v.exhibits || []).length ? "" : "아직 기
 const PEEK_STAFF = {
   cafe: { icon: "☕", job: "바리스타", of: (w, b) => w.baristaOf?.(b), in: (w, b) => w.baristaIn?.(b), empty: "지금은 아무도 없어요. 추운 날과 밤에 자주 들러요", away: "일하는 시간에 와요", none: "바리스타가 없어요. 건물 카드에서 정할 수 있어요" },
   clinic: { icon: "🏥", job: "당번 의사", of: (w, b) => w.doctorOf?.(b), in: (w, b) => w.doctorIn?.(b), empty: "지금은 누운 환자가 없어요. 감기에 걸린 갈매미가 쉬러 와요", away: "일하는 시간에 와요", none: "당번 의사가 없어요. 건물 카드에서 정할 수 있어요" },
-  market: { icon: "🛒", job: "상인", of: w => w.merchantU?.(), in: (w, b) => w.merchantIn?.(b), empty: "지금은 아무도 없어요. 재료를 팔거나 집을 사러 오면 판매대에 줄을 서요", away: "지금 밖에 있어요. 손님이 스스로 팔고 가요", none: "상인 갈매미가 없어요. 손님이 재료를 팔 수 없어요" },
+  market: { icon: "🛒", job: "시장 당번", of: (w, b) => w.keeperOf?.(b), in: (w, b) => w.keeperIn?.(b), empty: "지금은 아무도 없어요. 집을 사러 오거나 당번이 있을 때 재료를 팔러 오면 판매대에 줄을 서요", away: "일하는 시간에 와요", none: "시장 당번이 없어요. 손님이 스스로 창구를 써요. 건물 카드에서 정할 수 있어요" },
   // 3단계 들르는 곳·수족관: 일꾼 없음(job 없음) → note 한 줄만
   bakery: { icon: "🥐", empty: "지금은 아무도 없어요. 갈매미가 들르면 빵을 한 조각 사 먹어요", note: () => `빵 한 조각 🪙${BREAD_PRICE}, 돈이 있고 배가 덜 찬 갈매미만 사요` },
   library: { icon: "📚", empty: "지금은 아무도 없어요. 갈매미가 들러 조용히 책을 읽어요" },
@@ -517,5 +517,5 @@ const PEEK_STAFF = {
   stage: { icon: "🎵", empty: "지금은 아무도 없어요. 둘 이상 모이면 무대에서 노래해요", note: (w, b, inside) => inside.length === 1 ? "한 마리 더 오면 같이 노래해요" : "" },
   museum: { icon: "🖼️", empty: "지금은 아무도 없어요. 갈매미가 기증한 물고기를 구경하러 와요", note: exNote },
   aquarium: { icon: "🐠", empty: "지금은 아무도 없어요. 갈매미가 물고기를 보러 와요", note: exNote },
-  bank: { icon: "🏦", job: "은행원", of: (w, b) => w.bankerOf?.(b), in: (w, b) => w.bankerIn?.(b), empty: "지금은 아무도 없어요. 가공품과 자재, 예금, 대출 손님이 오면 창구에 줄을 서요", away: "일하는 시간에 와요", none: "은행원이 없어요. 손님이 스스로 창구를 써요. 은행 앱에서 정할 수 있어요" },
+  bank: { icon: "🏦", job: "은행원", of: (w, b) => w.bankerOf?.(b), in: (w, b) => w.bankerIn?.(b), empty: "지금은 아무도 없어요. 재료와 소지품, 예금, 대출 손님이 오면 창구에 줄을 서요", away: "일하는 시간에 와요", none: "은행원이 없어요. 손님이 스스로 창구를 써요. 은행 앱에서 정할 수 있어요" },
 };

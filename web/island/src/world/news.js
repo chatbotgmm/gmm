@@ -96,6 +96,7 @@ const NEWS_MAKERS = {
   cocoa: ({ u, price, barista }) => ({ icon: "☕", text: barista ? `${josa(u.name, "이", "가")} 바리스타 ${barista}에게 코코아를 받았어요 🪙${price}` : `${josa(u.name, "이", "가")} 카페에서 코코아로 몸을 녹였어요 🪙${price}`, weight: 0 }),
   barista: ({ b, u, was }) => { const n = BUILDINGS[b?.defId]?.name || "카페"; return { icon: "☕", text: u ? `${josa(u.name, "이", "가")} ${n} 바리스타가 됐어요` : `${was}의 ${n} 바리스타 일이 끝났어요`, weight: u ? 2 : 0 }; },
   banker: ({ b, u, was }) => { const n = BUILDINGS[b?.defId]?.name || "은행"; return { icon: "🏦", text: u ? `${josa(u.name, "이", "가")} ${n} 은행원이 됐어요` : `${was}의 ${n} 은행원 일이 끝났어요`, weight: u ? 2 : 0 }; },
+  keeper: ({ u, was }) => ({ icon: "🛒", text: u ? `${josa(u.name, "이", "가")} 시장 당번이 됐어요` : `${was}의 시장 당번 일이 끝났어요`, weight: u ? 2 : 0 }),
   // 옷(clothes.js): 갈아입기(알림 줄에만) · 잡화점에서 삼 · 선물로 받아 바로 두름
   dress: ({ u, put, gift }) => put?.length ? { icon: CLOTHES[put[0]]?.icon || "🧣", text: `${josa(u.name, "이", "가")} ${gift ? "선물 받은 " : ""}${josa(CLOTHES[put[0]]?.name || "옷", "을", "를")} ${CLOTHES[put[0]]?.slot === "neck" ? "둘렀어요" : "입었어요"}`, weight: 0 } : null,
   buyClothes: ({ u, id, price }) => CLOTHES[id] ? { icon: CLOTHES[id].icon, text: `${josa(u.name, "이", "가")} 잡화점에서 ${josa(CLOTHES[id].name, "을", "를")} 샀어요 🪙${price}`, weight: 1 } : null,
@@ -114,14 +115,14 @@ const NEWS_MAKERS = {
   roadAsk: ({ u, label }, w) => { const n = w?.units ? w.units.filter(o => roadWant(w, o)).length : 1;   // 여러 마리가 같은 길을 바라면 한 줄로(알림 줄은 마을 하루에 한 번)
     return { icon: "🛣️", text: n >= 2 ? askNoticeMany(n, label) : askNotice(u.name, label), weight: 0 }; },
   // 중앙은행(monetary.js): 손잡이(찍어내기·매입 예산·금리·축하) · 물가 사태(사태마다 한 번) · 예산 참·자동(알림 줄에만)
-  monIssue: ({ from, to }) => ({ icon: "🖨️", text: `은행이 하루에 사들이는 가공품을 '${stepName(to)}'${to > from ? "으로 늘렸어요" : to < from ? "으로 줄였어요" : "으로 정했어요"}`, weight: 3 }),
+  monIssue: ({ from, to }) => ({ icon: "🖨️", text: `은행이 하루에 사들이는 재료를 '${stepName(to)}'${to > from ? "으로 늘렸어요" : to < from ? "으로 줄였어요" : "으로 정했어요"}`, weight: 3 }),
   monRate: ({ from, to }) => ({ icon: "🏦", text: `다음 마을 날 기준금리를 ${rtPct(from)}에서 ${rtPct(to)}로 ${to > from ? "올려요. 갈매미들이 저금을 늘려요" : "내려요. 갈매미들이 더 써요"}`, weight: 4 }),
   monGift: ({ per }) => ({ icon: "🎁", text: `은행이 금고에서 모두에게 🪙${per}씩 축하금을 나눠 줬어요`, weight: 3 }),
   inflation: ({ pi, P }) => ({ icon: "📈", text: `값이 하루 새 ${Math.round(pi * 1000) / 10}% 올랐어요. 물가 ${Math.round(P * 100)}`, weight: 6 }),
   deflation: () => ({ icon: "🧊", text: "값이 계속 내려가요. 재료를 못 파는 갈매미가 생길지도 몰라요", weight: 5 }),
   priceStable: () => ({ icon: "📊", text: "사흘째 값이 그대로예요. 마을 점수가 올랐어요", weight: 5 }),
-  capFull: () => ({ icon: "🏦", text: "은행이 오늘 살 만큼 다 샀어요. 상인은 조금 쉬었다 또 팔아요", weight: 0 }),
-  monAuto: ({ from, to, up }) => ({ icon: "🏛️", text: `은행장이 ${up ? "값이 내려서" : "값이 올라서"} 가공품을 '${stepName(to)}' 사기로 했어요`, weight: 0 }),
+  capFull: () => ({ icon: "🏦", text: "은행이 오늘 살 만큼 다 샀어요. 남은 재료는 내일 팔아요", weight: 0 }),
+  monAuto: ({ from, to, up }) => ({ icon: "🏛️", text: `은행장이 ${up ? "값이 내려서" : "값이 올라서"} 재료를 '${stepName(to)}' 사기로 했어요`, weight: 0 }),
   monPrint: ({ n }) => ({ icon: "🖨️", text: `은행이 긴급 발행으로 새 동전 🪙${n}을 찍어 금고에 넣었어요. 동전이 늘면 값도 올라요`, weight: 3 }),
   monStart: () => ({ icon: "🏛️", text: "은행에 중앙은행 창구가 열렸어요. 처음엔 은행장이 알아서 맡아요", weight: 5 }),
   // 🏛️ 기준금리(개편 R4, world/rate.js): 바뀐 날 · 금고가 남아돎

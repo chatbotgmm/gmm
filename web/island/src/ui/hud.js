@@ -525,6 +525,13 @@ export class Hud {
       this.status(u ? `${josa(u.name, "이", "가")} 바리스타가 됐어요. 일하는 시간에 카운터에서 코코아를 내려요` : "바리스타를 비웠어요. 손님은 예전처럼 스스로 사 마셔요", { kind: "good" });
       this.syncBldCard(); return;
     }
+    if (act === "keeper") {                                                         // 🛒 시장 당번 정하기(상인 B안, world/duty.js)
+      const id = t.dataset.id, u = id ? w.units.find(o => String(o.unitId) === id) : null, r = w.setKeeper(b.id, u ? u.unitId : null);
+      if (!r.ok) { this.sfx?.no?.(); this.status(r.reason, { kind: "warn" }); return; }
+      this.moreOpen.set("market.keeper", false);
+      this.status(u ? `${josa(u.name, "이", "가")} 시장 당번이 됐어요. 일하는 시간에 창구에서 재료를 사고 집을 팔아요` : "시장 당번을 비웠어요. 재료는 은행 창구에서 사요", { kind: "good" });
+      this.syncBldCard(); return;
+    }
     if (act === "doctor") {
       const id = t.dataset.id, u = id ? w.units.find(o => String(o.unitId) === id) : null, r = w.setDoctor(b.id, u ? u.unitId : null);
       if (!r.ok) { this.sfx?.no?.(); this.status(r.reason, { kind: "warn" }); return; }

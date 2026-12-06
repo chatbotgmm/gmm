@@ -1,6 +1,6 @@
 // 🏛️ 중앙은행 판(은행 앱 두 번째 탭, 순수: DOM을 모름 → tests/monview.test.js). 규칙은 world/monetary.js(MON-5)·World.js(print·setRate·setIssue·setAuto·giftAll).
 //  맨 위: 핵심 숫자 넷(🏦 금고 · 🪙 마을 돈 · 📈 물가와 화살표 · 🏦 금리) 크게.
-//  그 아래: 🖨️ 찍어내기(50·100·200 고르기 + 큰 단추, 누르면 확인창 — 글은 printAsk) · 금리 고르기 · 🧺 가공품 매입 예산(자동/직접) · 🎁 축하 나눠주기.
+//  그 아래: 🖨️ 찍어내기(50·100·200 고르기 + 큰 단추, 누르면 확인창 — 글은 printAsk) · 금리 고르기 · 🧺 재료 매입 예산(자동/직접) · 🎁 축하 나눠주기.
 //  접기: 최근 며칠 물가·마을 돈·금고 작은 막대 · 돈이 어디서 오고 가는지(최근 7일 합) · 규칙 설명.
 //  단추는 data-mon="pstep|print|rate|issue|auto|gift" + data-v(값) → hud.js bankClick.
 import * as MON from "../world/monetary.js";
@@ -57,7 +57,7 @@ export function flowWeek(w) {
     neu: [["🖨️ 새로 찍은 동전", g("printed")], ["⛵ 손님 돈", g("guest")]],   // 손님 돈: 섬 밖에서 들어온 돈(찍은 돈과 같이 「새로 들어온 돈」)
     back: [["🧾 세금", g("tax")], ["🧺 은행 가게 저녁 장보기", g("evening")], ["🏠 집 계약금", g("house")], ["💳 대출 상환", g("repay")], ["🛏️ 숙박", g("lodging")],
       ["🏥 진료·약", g("clinic")], ["🧣 옷", g("clothes")], ["☕ 코코아와 가게", g("shop")], ["📦 그 밖", g("other") + g("refunds") + g("customBack") + g("seig")]],
-    out: [...(g("fees") ? [["📐 설계비", g("fees")]] : []), ["🔨 품삯", g("wages")], ["🧺 가공품·저장고·소지품 매입", g("buy")], ["🐷 예금 이자", g("interest")], ["🎁 축하금·창업 자금", g("grant")]],
+    out: [...(g("fees") ? [["📐 설계비", g("fees")]] : []), ["🔨 품삯", g("wages")], ["🧺 재료와 저장고와 소지품 매입", g("buy")], ["🐷 예금 이자", g("interest")], ["🎁 축하금", g("grant")]],
     gone: [["🌳 섬 꾸미기", g("custom")]],
   };
 }
@@ -85,9 +85,9 @@ export function monHtml(w, { more = (k, t, h, o) => moreBox(k, t, h, o), pstep =
   const rateBox = `<section><div class="mon-kh"><b>🏛️ 기준금리 ${rateText(mi.rateOn)}</b><span>기준금리 칸에서 바꾸고 내일 예상을 봐요</span></div>` +
     `<button class="mon-gift mon-rbtn" data-bktab="rate">🏛️ 기준금리 칸 열기</button></section>`;
 
-  // 🧺 가공품 매입 예산(금고에서)
+  // 🧺 재료 매입 예산(금고에서, 상인 B안: 갈매미가 은행·시장 창구에서 판 원자재)
   const si = Math.max(0, MON.STEPS.indexOf(mi.step));
-  const buyBox = `<section><div class="mon-kh"><b>🧺 가공품 매입 예산 · ${MON.STEP_NAME[si]}</b><span>상인 가공품을 금고 돈으로 사요 · 오늘 남은 🪙${fmtNum(Math.min(mi.left, mi.buyLeft))} / ${fmtNum(mi.cap)}${MON.capOf(mi.step, w.units.length) !== mi.cap ? ` · 다음 날부터 하루 🪙${fmtNum(MON.capOf(mi.step, w.units.length))}` : ""}</span></div>` +
+  const buyBox = `<section><div class="mon-kh"><b>🧺 재료 매입 예산, ${MON.STEP_NAME[si]}</b><span>갈매미가 판 나무와 돌과 철을 금고 돈으로 사요. 오늘 남은 🪙${fmtNum(Math.min(mi.left, mi.buyLeft))} / ${fmtNum(mi.cap)}${MON.capOf(mi.step, w.units.length) !== mi.cap ? `, 다음 날부터 하루 🪙${fmtNum(MON.capOf(mi.step, w.units.length))}` : ""}</span></div>` +
     mvSeg("mon-auto", "매입 예산 정하기", [{ act: "auto", v: 1, on: mi.auto, html: "🏛️ 은행장에게 맡기기" }, { act: "auto", v: 0, on: !mi.auto, html: "✋ 직접" }]) +
     (mi.auto ? "" : mvSeg("mon-steps", "매입 예산 단계", MON.STEPS.map((s, i) => ({ act: "issue", v: s, on: s === mi.step, html: `${MON.STEP_NAME[i]}<small>마리당 ${s}</small>` })))) +
     (mi.buyLeft < mi.left ? `<p class="mon-note">⚠️ 품삯 줄 돈 🪙${fmtNum(Math.ceil(MON.BUY_KEEP * mi.P))}은 남겨야 해서 오늘은 🪙${fmtNum(mi.buyLeft)}까지만 사요</p>` : "") + `</section>`;

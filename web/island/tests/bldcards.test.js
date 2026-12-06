@@ -64,7 +64,8 @@ test("카페·우체국·시장·낚시터·수족관·길 카드: 글이 깨끗
   const post = placeNear(w, "post", u.x, u.z); w.wishDone = 4;
   c = V.postCardOf(post, w); clean(c); plain(c); assert.match(c.parts[0], new RegExp(`${w.wishes.length}개`)); assert.match(c.parts[0], /이룬 소원 4개/); assert.match(text(c), /data-app="wish"/);
   const mk = placeNear(w, "market", u.x, u.z);
-  c = V.marketCardOf(mk, w); clean(c); plain(c); assert.match(c.parts[0], new RegExp(`🪙${w.prices.food}`)); assert.match(text(c), /data-app="market"/);
+  c = V.marketCardOf(mk, w); clean(c); plain(c); assert.match(c.parts[0], /오늘 산 재료/); assert.match(c.parts[0], /0개/); assert.match(text(c), /data-app="market"/);
+  assert.match(text(c), /시장 당번 없음/); assert.match(text(c), /data-act="keeper"/); assert.doesNotMatch(text(c), /상인|다듬/);
   const aq = placeNear(w, "aquarium", u.x, u.z);
   c = V.aquariumCardOf(aq, w); clean(c); plain(c); assert.match(c.parts[0], /0 \/ \d+/); assert.match(text(c), /data-app="dex"/);
   for (const id of ["bridge", "pier", "stairs"]) { const b = { defId: id }, k = V.pathCardOf(b, w); clean(k); plain(k); assert.ok(k.parts[0].length > 20, id); }

@@ -115,7 +115,7 @@ test("옷: 털목도리는 14°C 이하, 누빔 외투는 4°C 이하에 입고(
 });
 
 test("잡화점에서 옷 사기: 추웠던 적이 있으면 자기 돈으로 목도리(6🪙 → 금고) → 바로 두르고, 추웠던 횟수는 0(외투는 다시 추워 봐야 삼)", () => {
-  const { w, u } = winterVillage(8, "cloudy", 0.55); for (const o of w.units) o.full = 90;
+  const { w, u } = winterVillage(8, "cloudy", 0.55); for (const o of w.units) o.full = 90; w.rawCanSell = () => false;   // 상인 B안: 재료를 은행 창구에 팔아 번 돈이 섞이지 않게
   const shop = placeNear(w, "shop", u.x, u.z); assert.ok(shop && w.shopB());
   u.coins = 40; u.feltCold = 1; u.bodyT = 40; u.state = "Idle"; u.timer = 0; u.needs.energy = 90; const v0 = w.bank.vault;
   const bought = []; w.on("buyClothes", e => bought.push(e.id));
@@ -204,7 +204,7 @@ test("갈매미 의원: 아프면 빈 침대가 있는 의원에 가서 진료�
 });
 
 test("당번 의사(world.setDoctor): 플레이어가 마을 갈매미를 정하면 근무 시간에 의원에 상주해 약(4🪙, −120) · 회복 4.5×1.5 · 품삯은 자리에 있는 시간으로(금고에서, duty.js) · 근무 시간이 끝나면 나옴", () => {
-  const { w, u } = winterVillage(13, "clear", 0); const doc = w.addUnitByName("목수"); for (const o of w.units) { o.full = 90; o.needs.energy = 90; }
+  const { w, u } = winterVillage(13, "clear", 0); const doc = w.addUnitByName("목수"); for (const o of w.units) { o.full = 90; o.needs.energy = 90; } w.rawCanSell = () => false;   // 상인 B안: 재료 판 돈이 품삯 셈에 섞이지 않게
   const cl = placeNear(w, "clinic", u.x, u.z);
   assert.equal(w.setDoctor("nope", doc.unitId).ok, false); assert.equal(w.setDoctor(cl.id, "nobody").ok, false);
   const r = w.setDoctor(cl.id, doc.unitId); assert.equal(r.ok, true); assert.equal(cl.doctor, "u9"); assert.equal(w.dutyClinic(doc), cl); assert.equal(w.canEnter(doc, cl), true, "당번은 의원에 들어감");
