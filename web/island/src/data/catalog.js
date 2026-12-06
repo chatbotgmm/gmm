@@ -439,7 +439,7 @@ export const ITEMS = [
   { id: "blossom",  name: "벚꽃 가지",         rarity: "common", gift: true, sparkle: "village", sparkleSeason: "spring" },
   { id: "clover",   name: "네잎클로버",         rarity: "common", gift: true, sparkle: "village", sparkleSeason: "summer" },
   { id: "acorn",    name: "도토리",             rarity: "common", gift: true, sparkle: "village", sparkleSeason: "autumn" },
-  { id: "pinecone", name: "솔방울",             rarity: "common", gift: true, sparkle: "village", sparkleSeason: "winter" },
+  { id: "pinecone", name: "솔방울",             rarity: "common", gift: true, tree: true },   // 🌲 반짝이가 아니라 나무를 흔들면 아주 드물게 떨어짐(world/treeShake.js). 예전 저장의 솔방울 반짝이는 불러올 때 사라짐
   { id: "icicle",   name: "고드름",             rarity: "common", gift: true, sparkle: "village", sparkleSeason: "winter" },
   // 🌙 밤 반짝이(sparkleTime: "night"): 밤(기기 시계)에만 생기고, 전기가 들어오는 가로등 둘레에 먼저 생김. 해가 뜨면 사라짐(world/sparkles.js)
   { id: "fireflyJar", name: "반딧불 병",  rarity: "common", gift: true, sparkle: "village", sparkleTime: "night" },
@@ -476,6 +476,11 @@ export const ITEMS = [
   { id: "wishNote",      name: "소원 별빛 쪽지",     rarity: "rare", gift: true, rareOf: "starNote",   sparkleTime: "night" },
   { id: "crescentShell", name: "초승달 조개",        rarity: "rare", gift: true, rareOf: "moonShell",  sparkleTime: "night" },
   { id: "rainbowWeed",   name: "무지개 야광 해초",   rarity: "rare", gift: true, rareOf: "glowWeed",   sparkleTime: "night" },
+];
+// 🪵 공사 재료로 쓰는 내 물건(ITEMS와 따로: 낚시·선물·상인 팔기·도감에 섞이지 않게). 내 주머니(world.items)에 같이 담김.
+//  mat = 저장고에 넣으면 되는 공사 재료(world/treeShake.js FIREWOOD_WOOD개씩)
+export const MATERIAL_ITEMS = [
+  { id: "firewood", name: "장작", rarity: "common", mat: "wood" },
 ];
 // 시장 시세(동전 🪙). 상인 희귀도 배율만큼 비싸게 팔고 싸게 산다.
 export const PRICES = { wood: 1, stone: 2, iron: 6, food: 1 };

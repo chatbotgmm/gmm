@@ -1,6 +1,6 @@
 // 화면 UI: 도구 막대, 갈매미 목록·통계 판, 알림 줄. DOM만 다루고 월드는 콜백으로 바꾼다.
 import { GROUND_TYPES, UnitState } from "../data/types.js";
-import { GROUND_STYLE, BUILDINGS, JOBS, RARITY, FISH, ITEMS, UNITS, FURNITURE } from "../data/catalog.js";
+import { GROUND_STYLE, BUILDINGS, JOBS, RARITY, FISH, ITEMS, UNITS, FURNITURE, MATERIAL_ITEMS } from "../data/catalog.js";
 import * as J from "../world/jobs.js";
 import * as M from "../units/mind.js";
 import * as E from "../world/economy.js";
@@ -691,7 +691,7 @@ export class Hud {
       if (this.marketHtmlNow !== html) { this.marketHtmlNow = html; body.innerHTML = html; }   // 그릴 값이 같으면 안 씀(펼침·누름이 끊기지 않게)
     } else if (this.app === "bag") {
       const houses = [...w.buildings.values()].filter(b => BUILDINGS[b.defId].house && w.isDone(b)).map(b => ({ id: b.id, name: BUILDINGS[b.defId].name, who: residentsText(b, w.units), comfort: Fu.comfort(b) }));
-      const html = bagHtml(w.items, houses, { ITEMS, FURNITURE }), body = document.getElementById("bagBody");
+      const html = bagHtml(w.items, houses, { ITEMS, FURNITURE, MATERIALS: MATERIAL_ITEMS }, w.firewoodInfo ? { wood: w.firewoodInfo(), today: w.shakeInfo() } : null), body = document.getElementById("bagBody");
       if (this.bagHtmlNow !== html) { this.bagHtmlNow = html; body.innerHTML = html; }   // 바뀐 때만(누름이 끊기지 않게)
     } else if (this.app === "town") {
       const html = townAppHtml(w, { today: this.today?.() || new Date(), more: (k, t, h, o) => this.more(k, t, h, o) }), body = document.getElementById("townBody");
@@ -1427,6 +1427,7 @@ export class Hud {
       else if (g.dataset.mgo === "meet" || g.dataset.mgo === "call") this.onTalk?.(u, g.dataset.mgo === "call" ? "call" : "face");   // 개편 R11: 👋 만나러 가기 · 📞 전화
       else { this.closePhone(); if (this.tools.mode !== "view") this.tools.setMode("view"); this.onUnitFollow?.(u); } });
     document.getElementById("pageBag").addEventListener("click", e => {
+      const wb = e.target.closest?.("[data-wood]"); if (wb) { const r = this.world.depositFirewood?.(wb.dataset.wood === "one" ? 1 : Infinity); if (r) this.status(r.ok ? `🏚️ 장작 ${r.n}개를 저장고에 넣었어요 · 공사 재료 나무 +${r.n}` : r.reason, { kind: r.ok ? "good" : "info" }); this.bagHtmlNow = null; this.refreshApp(); return; }   // 🪵 장작 → 저장고 공사 재료(world/treeShake.js, 돈은 안 받음)
       const t = e.target.closest?.("[data-bag-house]"), b = t && this.world.buildings.get(isNaN(+t.dataset.bagHouse) ? t.dataset.bagHouse : +t.dataset.bagHouse); if (!b) return;
       this.closePhone(); this.onDecorate?.(b); this.coach?.moment("room"); });     // 집에 놓기 → 그 집 안(옛 🛋️ 꾸미기 줄)
     document.getElementById("pageKiruk").addEventListener("click", e => { if (e.target.closest?.('[data-soon="msg"]')) this.openThread("news"); });
