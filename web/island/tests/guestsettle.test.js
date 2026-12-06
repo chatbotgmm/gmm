@@ -17,7 +17,7 @@ const fresh = (seed = 3) => { const w = World.create(7, seededRandom(seed), { wi
 const placeNear = (w, defId, cx = w.center.x, cz = w.center.z) => { for (let rr = 0; rr < 50; rr++) for (let dz = -rr; dz <= rr; dz++) for (let dx = -rr; dx <= rr; dx++) { if (Math.max(Math.abs(dx), Math.abs(dz)) !== rr) continue; const r = w.placeBuilding(defId, Math.floor(cx) + dx, Math.floor(cz) + dz, 0, null, 1e9); if (r.ok) return r.building; } return null; };
 const run = (w, secs, dt = 0.25) => { for (let t = 0; t < secs; t += dt) w.update(dt); };
 const love = g => { for (const x of g.wishes) x.done = true; g.delight = true; return g; };
-const M = w => w.bank.vault + w.units.reduce((a, u) => a + (u.coins || 0) + (u.saved || 0), 0) + [...w.buildings.values()].reduce((a, b) => a + (b.order?.left || 0), 0) + w.feesHeld();
+const M = w => w.bank.vault + w.units.reduce((a, u) => a + (u.coins || 0) + (u.saved || 0), 0) + [...w.buildings.values()].reduce((a, b) => a + (b.order?.left || 0), 0);
 const next = w => [w.rnd(), w.wrnd(), w.hrnd(), w.skyRnd(), w.sparkRnd()];
 
 test("조건: 반해야 하고 · 보통 집 자리가 남아야 하고 · 갈매미 상한 미만 · 실제 하루에 한 명(다음 날 다시)", () => {

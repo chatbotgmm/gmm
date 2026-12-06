@@ -44,6 +44,9 @@ export const ALERTS = {
   deflation: { kind: "warn", app: "mon", via: "msg", from: "bank" },
   priceStable: { kind: "good", snd: "bell", via: "msg", from: "bank" },
   monStart: { kind: "info", app: "mon", via: "msg", from: "bank" },
+  // 🏛️ 기준금리(개편 R4): 금리가 바뀐 날 은행장 한 줄 · 금고가 남아돎으로 올라간 날 한 줄(둘 다 사태마다 한 번, 은행장 방은 같은 소식 실제 한 시간에 한 번)
+  rateMove: { kind: "info", app: "bank", via: "msg", from: "bank" },
+  vaultIdle: { kind: "info", app: "bank", via: "msg", from: "bank" },
   // ⛵ 배 도착: 마을 하루에 한 줄만(다녀온 사이 편지에 이미 쓴 배는 quietAlert가 거름). 바람 ✓·반했어요·떠남·주민 되기·처음 보는 모습·섬 이름은 줄 없이(SILENT · 머리 위 ✨와 보상 띠 · 누른 일은 상태 줄이 대답)
   guestArrive: { kind: "good", daily: true },   // 소리는 main.js hookSounds의 뱃고동 하나(종과 겹치지 않게)
 };
@@ -61,7 +64,7 @@ export const SILENT = ["tax", "lodging", "fee", "clinicVisit", "faintCarried", "
 
 /** 🔧 자세히 보기(관리자)에서만 알림 줄에 띄우는 살림 속사정: 물가 사태·중앙은행 창구·대출·품삯 하나하나. 쉬운 보기(기본)에서는 지난 알림에만 남김
  *  (금고가 바닥나 품삯이 밀리는 일은 vaultShort 한 줄이 이미 알림 — 손쓸 길은 은행 앱의 🖨️ 동전 찍기) */
-export const ADV_ALERTS = ["inflation", "deflation", "priceStable", "monStart", "loanRefused", "loanPaid", "wageOwed", "wagePaid"];
+export const ADV_ALERTS = ["inflation", "deflation", "priceStable", "monStart", "rateMove", "loanRefused", "loanPaid", "wageOwed", "wagePaid"];
 export const advOnlyAlert = (ev, adv = false) => !adv && ADV_ALERTS.includes(ev);
 
 /** 묶음 한 줄: 같은 이벤트 list(arg 배열, 2개 이상) → { icon, text } */

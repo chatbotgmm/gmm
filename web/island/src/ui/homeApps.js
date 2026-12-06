@@ -26,8 +26,8 @@ export const callsEmptyHtml = () => kEmpty({ icon: "📞", title: "아직 걸려
 /** 「최근 통화」: 실제로 울린 전화만(world.msgs.calls.log, 새 것부터). 줄을 누르면 그 대화방 */
 export function callsHtml(box, now = Date.now()) {
   const log = [...(box?.calls?.log || [])].reverse(); if (!log.length) return callsEmptyHtml();
-  return kList(log.map(c => ({ icon: c.ok ? "📞" : "📵", title: c.name, sub: `${c.ok ? "받은 전화" : "못 받은 전화"}, ${c.topic}`, value: `${realDayName(c.at, now)} ${clockText(c.at)}`, attrs: { "data-thread": c.room } })),
-    { head: "최근 통화", foot: "📞 하루 2통까지  📵 못 받으면 → 💬 메시지" });
+  return kList(log.map(c => ({ icon: c.ok ? "📞" : "📵", title: c.name, sub: `${c.out ? (c.ok ? "건 전화" : "안 받은 전화") : c.ok ? "받은 전화" : "못 받은 전화"}, ${c.topic}`, value: `${realDayName(c.at, now)} ${clockText(c.at)}`, attrs: { "data-thread": c.room } })),
+    { head: "최근 통화", foot: "📞 오는 전화 하루 2통까지  📵 못 받으면 → 💬 메시지" });
 }
 
 // ---- 💬 메시지(개편 R2): 대화방 = 갈매미 한 마리씩 + 🏦 은행장 + ✉️ 우체국 + 📰 마을 소식지. 말은 world.msgs(world/messages.js)에 쌓인 것만
@@ -107,7 +107,7 @@ export function msgThreadHtml(w, thread, { adv = false, jobIcon = () => "🐦", 
   const id = roomIdOf(thread), box = w?.msgs, meta = roomMeta(w, id, jobIcon, box), u = meta.u || null;
   if (isGullRoom(id) && meta.gone && !box?.rooms?.[id]) return kEmpty({ icon: "💬", title: "대화방을 찾을 수 없어요", text: "이 갈매미는 이제 마을에 없어요." });
   const head = u ? kCard(`<div class="m-who">${faceHtml(meta.icon)}<span class="m-wtx"><b>${kEsc(u.name)}</b><span class="k-sub">${kEsc(jobName(u))}</span></span></div>` +
-      `<div class="m-acts"><button type="button" class="go" data-mgo="contact" data-u="${kEsc(u.unitId)}">👤 연락처</button><button type="button" data-mgo="follow" data-u="${kEsc(u.unitId)}">📍 보러 가기</button></div>`, { cls: "m-head" })
+      `<div class="m-acts three"><button type="button" class="go" data-mgo="meet" data-u="${kEsc(u.unitId)}">👋 만나러 가기</button><button type="button" data-mgo="call" data-u="${kEsc(u.unitId)}">📞 전화</button><button type="button" data-mgo="contact" data-u="${kEsc(u.unitId)}">👤 연락처</button></div>`, { cls: "m-head" })
     : kCard(`<div class="m-who">${faceHtml(meta.icon)}<span class="m-wtx"><b>${kEsc(meta.name)}</b><span class="k-sub">${id === "bank" ? "금고와 물가 소식, 아침 모임 3줄" : id === "post" ? "보름 할머니 엽서와 전화" : "이제 마을에 없는 갈매미예요"}</span></span></div>` +
       (id === "bank" ? `<div class="m-acts one"><button type="button" class="go" data-mact="a:bank">🏦 은행 열기</button></div>` : ""), { cls: "m-head" });
   const list = visibleMsgs(box?.rooms?.[id], adv);

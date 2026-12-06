@@ -22,7 +22,7 @@ function town(seed = 3) {
   for (const u of w.units) { u.full = 90; u.needs.energy = 90; u.coins = 30; u.saveDue = 0; }
   return w;
 }
-const M = w => w.bank.vault + w.units.reduce((a, u) => a + (u.coins || 0) + (u.saved || 0), 0) + w.feesHeld();
+const M = w => w.bank.vault + w.units.reduce((a, u) => a + (u.coins || 0) + (u.saved || 0), 0);
 const feed = w => { for (const u of w.units) { u.full = 90; u.needs.energy = Math.max(u.needs.energy, 80); } };
 
 test("은행원 정하기: 은행만 · 한 마리 한 역할(바리스타·당번 의사와 겸하지 않음) · 비우기 · 소식", () => {
@@ -77,13 +77,14 @@ test("은행원이 있으면 예금 손님은 은행 안 창구 줄 → 은행�
   assert.ok(r.ev.bankerIn.length >= 1, "은행원이 들어옴");
   { const bs = r.ev.serve.filter(e => e.b === r.bk && r.cs.includes(e.to)); assert.equal(bs.length, 2, "은행원이 둘 다 받음"); assert.ok(r.ev.serve.filter(e => e.b === r.bk).every(e => e.u === bar)); }
   assert.ok(r.cs.every(c => c.saved === 10 && c.coins === 20)); assert.equal(M(w), m0, "돈은 옮겨 갈 뿐");
-  // 은행원 품삯: 받은 손님 DEALS_PER_WAGE명마다 한 번(금고 → 은행원, wage 알림의 b = 은행)
+  // 은행원 품삯: 받은 손님 수가 아니라 창구 뒤에 있는 시간으로(금고 → 은행원, wage 알림의 b = 은행, duty.js)
   const c3 = w.units.find(o => o.name === "황금"); c3.saveDue = 5; c3.state = "Idle"; c3.timer = 0; c3.committed = false;
   let wage = 0; w.on("wage", e => e.u === bar && e.b === r.bk && wage++);
   for (let t = 0; t < 300 && c3.saveDue; t += 0.1) { feed(w); w.update(0.1); }
-  assert.equal(c3.saveDue, 0); const all = r.ev.wage.filter(e => e.b === r.bk).length;
-  assert.ok(all >= 1, "품삯을 받음"); assert.equal(all, Math.floor(r.bk.deals / CT.DEALS_PER_WAGE), "세 명마다 한 번");
-  assert.equal(M(w), m0, "품삯도 금고에서 옮겨 갈 뿐");
+  assert.equal(c3.saveDue, 0); assert.equal(M(w), m0, "품삯도 금고에서 옮겨 갈 뿐");
+  for (let t = 0; t < 70; t += 0.1) { feed(w); w.update(0.1); }                  // 창구 뒤에 품삯 한 번(duty.js DUTY_PAY_SECS)만큼 더 있음(이 동안 시장 거래 돈은 따로라 합은 위에서만 봄)
+  const all = r.ev.wage.filter(e => e.b === r.bk).length;
+  assert.ok(all >= 1, "품삯을 받음"); assert.equal(r.ev.wage.length, all, "은행원 품삯은 은행에서만");
 });
 
 test("은행원이 없으면 손님이 스스로 창구를 씀(그래도 안에서) · 은행원이 안 오면 기다리다 스스로 · 아무도 DEAL_MAX초 넘게 줄에 서지 않음", () => {
@@ -142,5 +143,5 @@ test("은행원이 올 수 없으면(자기도 손님으로 줄에 섬·자는 �
   let qAt = null, done = null; w.on("bankSave", e => { if (e.u === bar) done = w.time; });
   for (let t = 0; t < 300 && done == null; t += 0.1) { feed(w); w.update(0.1); if (bar.deal && qAt == null) qAt = w.time; }
   assert.ok(qAt != null && done != null, "은행원도 손님으로 맡김");
-  assert.ok(done - qAt < CT.COUNTER_SECS + 1, `자기를 기다리지 않음 ${(done - qAt).toFixed(1)}초`); assert.equal(M(w), m0);
+  assert.ok(done - qAt < 2 * CT.COUNTER_SECS + 1, `자기를 기다리지 않음 ${(done - qAt).toFixed(1)}초`); assert.equal(M(w), m0);   // 당번(duty.js)은 예금 심부름을 먼저 해서 같은 날 예금하러 온 손님 하나가 앞에 설 수 있음(그 손님도 스스로 COUNTER_SECS)
 });

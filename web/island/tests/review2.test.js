@@ -1,5 +1,5 @@
 // 검토 2묶음: 첫날 소음 줄이기(⚡✕는 풍차나 가로등을 놓은 뒤 · 첫날 부탁에 소환 없음 · 배고파요 칩은 손쓸 수 있을 때만 · 길 부탁은 하루 한 줄 · 공사장 길 막힘 배지)
-// + 금고가 말라도 멈추지 않게(도장 동전 · 소원 구제 축하금 · 값싼 장식은 설계비 없이). node --test tests/
+// + 금고가 말라도 멈추지 않게(도장 동전 · 소원 구제 축하금 · 값 없는 건설). node --test tests/
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { World } from "../src/world/World.js";
@@ -30,19 +30,15 @@ test("⚡✕: 풍차는 처음부터 지을 수 있지만, 풍차나 가로등�
   const w4 = fresh(); w4.rank = 0; w4.summon(); placeNear(w4, "windmill", w4.center.x, w4.center.z); assert.equal(powerOpen(w4), true, "불러온 섬에 풍차가 있으면");
 });
 
-test("첫 풍차: 처음부터 목수가 지을 수 있고 설계비 0(첫 시장처럼), 둘째부터 설계비 · 놓아도 돈의 합 그대로", () => {
-  const M = w => w.bank.vault + w.units.reduce((a, u) => a + (u.coins || 0) + (u.saved || 0), 0) + [...w.buildings.values()].reduce((a, b) => a + (b.order?.left || 0), 0) + w.feesHeld();
+test("첫 풍차: 처음부터 목수가 지을 수 있음 · 값 없는 건설이라 첫째도 둘째도 놓을 때 돈이 안 오가고 웃돈 품삯만 적음", () => {
+  const M = w => w.bank.vault + w.units.reduce((a, u) => a + (u.coins || 0) + (u.saved || 0), 0) + [...w.buildings.values()].reduce((a, b) => a + (b.order?.left || 0), 0);
   const b = World.create(7, seededRandom(3), { wild: true, firstGull: true }); b.rank = 0;   // 시험 받침: 건축가 한 마리뿐(목수 없음)
   assert.match(b.check("windmill", Math.floor(b.center.x) + 6, Math.floor(b.center.z) - 6, 0).reason || "", /목수/, "목수가 없으면 목수를 부르라고");
   const w = fresh(); w.rank = 0; w.summon(); const c = w.center; assert.equal(w.units[0].job, "carpenter", "첫 갈매미가 목수(population.js): 첫날부터 풍차를 지음");
-  assert.equal(w.feeFor("windmill"), 0); const m0 = M(w), v0 = w.bank.vault;
-  const mill = placeNear(w, "windmill", c.x + 6, c.z - 6, null); assert.ok(mill, "🛖 갯마을에서 놓임"); assert.equal(mill.fee, 0); assert.equal(w.bank.vault, v0); assert.equal(M(w), m0, "돈이 오가지 않음");
-  assert.equal(w.feeFor("windmill"), BK.FEE.windmill, "짓는 중인 풍차가 있으면 둘째부터는 설계비(새 섬 물가 1배)");
-  const mill2 = placeNear(w, "windmill", c.x - 8, c.z - 8, null); assert.equal(mill2.fee, BK.FEE.windmill); assert.equal(w.bank.vault, v0 - BK.FEE.windmill); assert.equal(M(w), m0, "설계비는 금고가 맡아 둠(옮김)");
-  w.removeBuilding(mill2.id); w.removeBuilding(mill.id); assert.equal(w.feeFor("windmill"), 0, "다 철거하면 다시 첫 풍차");
-  assert.equal(w.feeFor("market"), 0, "첫 시장 규칙은 그대로");
+  const m0 = M(w), v0 = w.bank.vault; w.bank.vault = 0;
+  const mill = placeNear(w, "windmill", c.x + 6, c.z - 6, null); assert.ok(mill, "🛖 갯마을에서 놓임, 금고 0이어도"); assert.equal(mill.bonus, BK.FEE.windmill); assert.equal(w.bank.vault, 0);
+  const mill2 = placeNear(w, "windmill", c.x - 8, c.z - 8, null); assert.ok(mill2); assert.equal(mill2.bonus, BK.FEE.windmill); w.bank.vault = v0; assert.equal(M(w), m0, "돈이 오가지 않음");
 });
-
 test("소원 「밤에도 창문이 환했으면」: 등급과 상관없이 집이 있고 목수가 있을 때 · 힌트는 목수가 풍차를 짓는다고", () => {
   const P = WISH_BY_ID.power, homeOf = w => [...w.buildings.values()].find(b => BUILDINGS[b.defId].house && !BUILDINGS[b.defId].forUnit)?.id;
   const b = World.create(7, seededRandom(3), { wild: true, firstGull: true }); b.rank = 0; const ub = b.units[0]; ub.home ??= homeOf(b); assert.ok(ub.home);   // 시험 받침: 건축가 한 마리뿐

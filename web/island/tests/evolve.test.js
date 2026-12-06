@@ -250,14 +250,14 @@ test("저장·불러오기: id·이름·모습·성향·자란 방식·변신·�
   const s = back.summon(); assert.equal(s, null, "집 자리 없음"); ready(back); const n = back.summon(); assert.equal(n.unitId, "u13", "번호가 이어짐");
 });
 
-test("옛 저장 옮기기: 이름 = 모습이던 저장(u1~u9 · 친구 이름 맵 · 당번 의사·설계비·옆집 단짝 이름) → id로 잇고, 모습·변신이 채워지고, 새 이름(고유) · 다시 저장해도 그대로", () => {
+test("옛 저장 옮기기: 이름 = 모습이던 저장(u1~u9 · 친구 이름 맵 · 당번 의사·옆집 단짝 이름) → id로 잇고, 모습·변신이 채워지고, 새 이름(고유) · 다시 저장해도 그대로", () => {
   const w = World.create(7, seededRandom(3)); const [base, , , , , drop, , , carp] = w.units;
   w.befriend(drop, carp, 7); const h = [...w.buildings.values()].find(b => BUILDINGS[b.defId].house) || w.placeBuilding("house", 38, 26, 0, null, 1e9).building;
   const j = JSON.parse(JSON.stringify(w.serialize()));
   delete j.gulls; delete j.minClient; delete j.nextGullNo; delete j.gullsMade; delete j.formsSeen; delete j.evoDay;
   const nm = Object.fromEntries(w.units.map(u => [u.unitId, u.name]));
   for (const u of j.units) { for (const k of ["id", "form", "disp", "growth", "born", "evo", "job", "rarity", "tribe", "x", "z"]) delete u[k]; u.friends = Object.fromEntries(Object.entries(u.friends).map(([id, v]) => [nm[id], v])); }
-  const hb = j.buildings.find(b => b.id === h.id); hb.owner = "u6"; hb.doctor = undefined; hb.feeTo = "기본";
+  const hb = j.buildings.find(b => b.id === h.id); hb.owner = "u6"; hb.doctor = undefined;
   const cl = j.buildings[0]; cl.defId = cl.defId; j.wishes = [{ id: "neighbor", unitId: "u6", base: "목수", age: 0 }];
   const back = World.fromJSON(j, seededRandom(1)), by = id => back.units.find(u => u.unitId === id);
   assert.deepEqual(back.units.map(u => u.unitId), ["u1", "u2", "u3", "u4", "u5", "u6", "u7", "u8", "u9"]);
@@ -266,7 +266,7 @@ test("옛 저장 옮기기: 이름 = 모습이던 저장(u1~u9 · 친구 이름 
   assert.ok(back.renamed?.length === 9); assert.ok(back.newsLog.some(n => /이름을 갖게 됐어요/.test(n.text)));
   assert.equal(by("u6").evo.to, "물방울"); assert.equal(by("u6").disp, "sea"); assert.equal(by("u1").evo, null, "기본은 이제부터 자람"); assert.ok(by("u1").disp);
   assert.equal(M.affinity(by("u6"), by("u9")), 7, "친구가 id로 이어짐"); assert.equal(back.buildings.get(h.id).owner, "u6");
-  assert.equal(back.buildings.get(h.id).feeTo, "u1", "설계비 받은 갈매미 이름 → id"); assert.equal(back.wishes[0].base, "u9", "옆집 단짝 이름 → id");
+  assert.equal(back.wishes[0].base, "u9", "옆집 단짝 이름 → id");
   assert.equal(back.nextGullNo, 10); assert.equal(back.gullsMade, 9); assert.equal(back.formsSeen.size, 9);
   const again = World.fromJSON(JSON.parse(JSON.stringify(back.serialize())), seededRandom(1));
   assert.deepEqual(again.units.map(u => [u.unitId, u.name, u.form, u.evo?.to ?? null]), back.units.map(u => [u.unitId, u.name, u.form, u.evo?.to ?? null]), "다시 저장 → 그대로");

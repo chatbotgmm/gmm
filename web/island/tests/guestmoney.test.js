@@ -1,5 +1,5 @@
 // 🪙 손님 돈(사용자 결정 「돈도 내게」): 손님 숙박비는 섬 밖에서 들어오는 돈 — 돈의 합 보존 규칙의 하나뿐인 예외.
-// 돈의 합 M = 금고 + 주머니 + 예금 + 주문 공사 맡긴 돈 + 맡아 둔 설계비 는 🖨️ 찍은 돈(+) · ⛵ 손님 돈(+) · 섬 꾸미기 값(−)으로만 바뀜.
+// 돈의 합 M = 금고 + 주머니 + 예금 + 주문 공사 맡긴 돈 는 🖨️ 찍은 돈(+) · ⛵ 손님 돈(+) · 섬 꾸미기 값(−)으로만 바뀜.
 // 손님 돈은 장부 'guest' 칸과 bank.guestIn에 따로 적히고, 찍은 돈(bank.issued·printed)에는 섞이지 않음. 손님은 주머니가 없어 세금·품삯·축하금을 받지 않음.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -17,7 +17,7 @@ const spotFor = (w, d) => { const c = w.center, bk = w.bankB().door;
   for (let r = 4; r < 50; r++) for (let k = 0; k < 64; k++) { const a = k / 64 * 6.28, x = Math.floor(c.x + 6 + Math.cos(a) * r), z = Math.floor(c.z + 9 + Math.sin(a) * r), ck = checkPlacement(w.grid, BUILDINGS[d], x, z, 0, w.units); if (ck.ok && findPath(w.grid, bk.x, bk.z, ck.door.x, ck.door.z)) return [x, z]; }
   return null; };
 const M = w => w.bank.vault + w.units.reduce((a, u) => a + (u.coins || 0) + (u.saved || 0), 0)
-  + [...w.buildings.values()].reduce((a, b) => a + (b.order?.left || 0), 0) + w.feesHeld();
+  + [...w.buildings.values()].reduce((a, b) => a + (b.order?.left || 0), 0);
 
 function town() {
   const w = World.create(7, seededRandom(11), { wild: true, firstGull: true }); for (const f of ["목수", "꽃"]) w.addUnitByName(f);

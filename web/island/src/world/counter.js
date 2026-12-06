@@ -4,8 +4,8 @@
 //    은행: goods 상인 가공품 팔기 · fetch 건축가 자재 꺼내기 · save 예금 맡기기·찾기(u.saveDue, 날이 바뀔 때 은행이 정해 둔 몫) · loan 대출 받아 집 사기
 //  · 창구 일꾼: 시장 = 안에 있는 상인(insideAct "merchant"·"process") · 은행 = 안에 있는 은행원(insideAct "banker", 플레이어가 은행 앱에서 정함)
 //    일꾼이 안에 있으면 DEAL_SERVE_SECS마다 맨 앞 손님을 받음(dealServe). 없으면 맨 앞 손님이 COUNTER_SECS 동안 스스로 창구를 씀(예전과 같은 거래).
-//    은행원이 정해져 있는데 아직 안 왔으면 BANKER_WAIT_MAX초까지 기다림(은행원은 손님이 오면 옴). 누구도 DEAL_MAX초보다 오래 기다리지 않음(멈춤 없음)
-//  · 은행원: 바리스타·당번 의사와 같은 방식. 한 마리는 한 역할만. 저장은 은행 건물의 banker(unitId) 칸 하나(정했을 때만). 품삯: DEALS_PER_WAGE번 받을 때마다 금고에서(payWage)
+//    은행원이 정해져 있는데 아직 안 왔으면 근무 중일 때만 BANKER_WAIT_MAX초까지 기다림(world/duty.js). 누구도 DEAL_MAX초보다 오래 기다리지 않음(멈춤 없음)
+//  · 은행원: 바리스타·당번 의사와 같은 방식. 한 마리는 한 역할만. 저장은 은행 건물의 banker(unitId) 칸 하나(정했을 때만). 근무 시간 내내 창구에 상주하고 품삯은 있는 시간으로(world/duty.js)
 //  · 거래 값·돈 흐름은 예전과 같음(World.sellToMarket·sellStash·buyHouse·moveIn·sellProcessed·takeFetch·bankSave). 돈은 옮겨 갈 뿐 새로 생기지 않음
 import { UnitState } from "../data/types.js";
 
@@ -13,7 +13,6 @@ export const COUNTER_SECS = 2;        // 일꾼 없이 손님이 스스로 창�
 export const DEAL_SERVE_SECS = 1.5;       // 일꾼이 손님 하나를 받는 시간(초)
 export const BANKER_WAIT_MAX = 25;    // 은행원이 정해져 있을 때 오기를 기다리는 최대 시간(초, 카페 CAFE_WAIT_MAX와 같음). 넘으면 스스로
 export const DEAL_MAX = 40;           // 누구도 이보다 오래 줄에 서 있지 않음(초)
-export const DEALS_PER_WAGE = 3;      // 은행원이 이만큼 받을 때마다 품삯 한 번
 export const SAVE_MIN = 3;            // 예금 맡기기·찾기는 이만큼 넘을 때만 은행에 감(잔돈 때문에 오가지 않게)
 export const MARKET_DEALS = new Set(["sell", "peddle", "house", "share"]);
 export const BANK_DEALS = new Set(["goods", "fetch", "save", "loan"]);

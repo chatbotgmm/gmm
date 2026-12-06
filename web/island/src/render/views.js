@@ -57,6 +57,7 @@ export class BuildingViews {
   /** 공사 중인 건물은 진행만큼 아래에서부터 솟아오르고, 반투명한 비계 상자가 둘러싼다. */
   updateConstruction(dt, focus = null) {
     this.animating = false;                                                         // 그림자가 바뀌는 중인지(솟아오르는 공사 · 보는 곳 근처의 풍차 날개) → main이 그림자 다시 그리기 간격을 정함
+    if (this.liftT > 0) { this.liftT -= dt; this.animating = true; }               // ↔ 든 건물이 막 움직임(마우스를 따라옴): 잠깐 그림자를 자주 다시 그려 옛 자리에 그림자가 남지 않게
     for (const v of this.views.values()) {
       const b = v.building, p = Math.min(1, b.hits / b.need);
       if (!v.model) continue;
@@ -99,6 +100,7 @@ export class BuildingViews {
   /** ↔ 옮기기 미리보기: 든 건물 모델을 p = { x, y, z, angle }(월드 좌표·라디안)로 띄워 옮겨 보임. null이면 제자리로(밑동 그늘도 다시) */
   preview(id, p) {
     const v = this.views.get(id); if (!v) return; this.lanterns.dirty = true;     // 벽 등불도 따라 움직임
+    const h = v.holder; if (p ? h.position.x !== p.x || h.position.y !== p.y || h.position.z !== p.z || h.rotation.y !== p.angle : v.home) this.liftT = 0.5;
     if (p) { v.home ||= { pos: v.holder.position.clone(), rot: v.holder.rotation.y }; v.holder.position.set(p.x, p.y, p.z); v.holder.rotation.y = p.angle; if (v.ground) v.ground.visible = false; return; }
     if (!v.home) return; v.holder.position.copy(v.home.pos); v.holder.rotation.y = v.home.rot; v.home = null; if (v.ground) v.ground.visible = true;
   }

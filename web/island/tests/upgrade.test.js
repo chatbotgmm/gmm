@@ -26,7 +26,7 @@ function clinicWithRoom(w) {
   return null;
 }
 
-test("규칙: 일반병원(id clinic 그대로)·종합병원(침대 6, 항구 마을, 업그레이드로만) · 설계비 40 · 등급 해금 목록에 '종합병원(일반병원 업그레이드)'", () => {
+test("규칙: 일반병원(id clinic 그대로)·종합병원(침대 6, 항구 마을, 업그레이드로만) · 웃돈 품삯 40 · 등급 해금 목록에 '종합병원(일반병원 업그레이드)'", () => {
   const C = BUILDINGS.clinic, H = BUILDINGS.hospital;
   assert.deepEqual([C.name, C.beds, C.rank, C.upgradeTo, C.clinic], ["일반병원", 3, 1, "hospital", true]);
   assert.deepEqual([H.name, H.beds, H.rank, H.upgradeFrom, H.clinic, H.builtBy], ["종합병원", 6, 2, "clinic", true, "carpenter"]);
@@ -44,8 +44,8 @@ test("업그레이드 못 함: 업그레이드 길 없음 · 짓는 중 · 등�
   cl.hits = 0; assert.match(w.upgradeCheck(cl).reason, /일반병원을 다 지은 뒤에/); cl.hits = cl.need;
   w.rank = 1; assert.match(w.upgradeCheck(cl).reason, /별 2개 마을이 되면 업그레이드할 수 있어요/); w.rank = 2;
   doc.job = "fisher"; assert.match(w.upgradeCheck(cl).reason, /목수 갈매미가 있어야/); doc.job = "carpenter";
-  const fee = w.upgradeCheck(cl).fee; assert.equal(fee, BK.scaled(40, w.priceMult()), "설계비 40 × 물가");
-  w.bank.vault = fee - 1; const r = w.upgradeCheck(cl); assert.equal(r.ok, false); assert.equal(r.reason, BK.feeReason(fee, fee - 1)); w.bank.vault = 500;
+  const bonus = w.upgradeCheck(cl).bonus; assert.equal(bonus, BK.scaled(40, w.priceMult()), "웃돈 품삯 = 예전 설계비 40 × 물가");
+  w.bank.vault = 0; assert.equal(w.upgradeCheck(cl).ok, true, "값 없는 업그레이드: 금고 0이어도 됨"); w.bank.vault = 500;
   // 넓힐 칸에 벤치 → 그 이름으로 거절, 치우면 다시 됨
   const [ex, ez] = w.upgradeSpot(cl).extra[0]; const bench = w.placeBuilding("bench", ex, ez, 0, null, 1e9);
   assert.ok(bench.ok, bench.reason); const rb = w.upgradeCheck(cl);
@@ -54,23 +54,23 @@ test("업그레이드 못 함: 업그레이드 길 없음 · 짓는 중 · 등�
   w.removeBuilding(bench.building.id); assert.equal(w.upgradeCheck(cl).ok, true);
 });
 
-test("업그레이드 시작: 설계비를 금고에서 · 같은 id에 5×4 공사장(문 칸 그대로) · 안의 환자는 나오고 가던 환자는 그만 · 당번 의사는 이어받음 · 공사 중엔 병원 기능 멈춤", () => {
+test("업그레이드 시작: 값 없이 웃돈 품삯을 적음 · 같은 id에 5×4 공사장(문 칸 그대로) · 안의 환자는 나오고 가던 환자는 그만 · 당번 의사는 이어받음 · 공사 중엔 병원 기능 멈춤", () => {
   const { w, u, doc } = town(22); const cl = clinicWithRoom(w); assert.ok(cl);
   w.setDoctor(cl.id, doc.unitId); w.bank.vault = 200;
   const p = w.units.find(o => o !== u && o !== doc) || w.addUnitByName("미니");
   u.sick = { kind: "cold", left: 300, med: false }; u.insideBuildingId = cl.id; u.state = "Inside";
   p.sick = { kind: "cold", left: 300, med: false }; p.state = "GoToBuilding"; p.targetBuildingId = cl.id; p.goFor = "sick";
-  const door = { ...cl.door }, oldCells = cl.cells.map(c => c.join(",")), fee = w.upgradeCheck(cl).fee, ev = []; w.on("upgradeStart", e => ev.push(e));
+  const door = { ...cl.door }, oldCells = cl.cells.map(c => c.join(",")), fee = w.upgradeCheck(cl).bonus, ev = []; w.on("upgradeStart", e => ev.push(e));
   const res = w.startUpgrade(cl.id); assert.equal(res.ok, true, res.reason);
   const b = w.buildings.get(cl.id); assert.equal(b, res.building); assert.equal(b.defId, "hospital"); assert.equal(b.cells.length, 20); assert.deepEqual(b.door, door);
   assert.ok(oldCells.every(k => b.cells.some(c => c.join(",") === k)), "예전 칸을 모두 덮음"); assert.equal(b.rot, cl.rot);
-  assert.equal(w.bank.vault, 200 - fee); assert.equal(b.fee, fee); assert.equal(b.doctor, "u9"); assert.equal(b.upFrom, "clinic");
+  assert.equal(w.bank.vault, 200); assert.equal(b.bonus, fee); assert.equal(b.bonusPaid, 0); assert.equal(b.doctor, "u9"); assert.equal(b.upFrom, "clinic");
   assert.equal(w.isDone(b), false); assert.equal(b.need, 3 * BUILDINGS.hospital.work); assert.equal(w.clinics().length, 0, "공사 중엔 병원이 아님");
   assert.equal(u.insideBuildingId, null, "안의 환자는 나옴"); assert.notEqual(p.state, "GoToBuilding", "가던 환자는 그만"); assert.equal(w.canEnter(u, b), false);
-  assert.equal(ev.length, 1); assert.equal(w.newsLog.some(n => n.text === `일반병원을 종합병원으로 넓히는 공사를 시작했어요. 설계비 🪙${fee}`), true);
+  assert.equal(ev.length, 1); assert.equal(w.newsLog.some(n => n.text === "일반병원을 종합병원으로 넓히는 공사를 시작했어요"), true);
   assert.equal(w.startUpgrade(b.id).ok, false, "공사장은 또 업그레이드 못 함");
-  // 공사 중 철거 = 보통 공사 취소처럼 설계비 환불
-  const v = w.bank.vault; w.removeBuilding(b.id); assert.equal(w.bank.vault, v + fee);
+  // 공사 중 철거: 환불 없음(낸 돈이 없음)
+  const v = w.bank.vault; w.removeBuilding(b.id); assert.equal(w.bank.vault, v);
 });
 
 test("다 지으면 종합병원: 침대 6 · upgraded 소식 · 당번 의사 그대로 · 목수가 재료(나무·돌)를 모아 와서 지음", () => {
@@ -116,11 +116,12 @@ test("저장·불러오기: 업그레이드 공사 중(up)·당번 이어받음 
 test("화면 단추(ui/upgradeView.js): 글·꺼짐·사유 · 확인창 글", () => {
   const { w } = town(26); const cl = clinicWithRoom(w); w.bank.vault = 300;
   const house = [...w.buildings.values()].find(b => b.defId === "house"); assert.equal(upgradeButtonInfo(w, house).show, false);
-  const fee = w.upgradeCheck(cl).fee, on = upgradeButtonInfo(w, cl);
-  assert.deepEqual([on.show, on.disabled, on.text, on.why], [true, false, `🏥 종합병원으로 업그레이드, 설계비 🪙${fee}`, ""]);
+  const wage = w.siteWageFor("hospital"), on = upgradeButtonInfo(w, cl); assert.ok(wage > w.upgradeCheck(cl).bonus);
+  assert.deepEqual([on.show, on.disabled, on.text, on.why], [true, false, `🏥 종합병원으로 업그레이드 👷 품삯 🪙${wage}`, ""]);
   w.rank = 1; const off = upgradeButtonInfo(w, cl); assert.equal(off.disabled, true); assert.match(off.why, /별 2개 마을이 되면/); w.rank = 2;
   const ask = upgradeAsk(w, cl); assert.equal(ask.title, "🏥 종합병원으로 업그레이드할까요?");
-  assert.match(ask.body, /5×4칸으로 넓혀/); assert.match(ask.body, /침대 3 → 6개/); assert.match(ask.body, new RegExp(`설계비 🪙${fee}을 금고에서`));
+  assert.match(ask.body, /5×4칸으로 넓혀/); assert.match(ask.body, /침대 3 → 6개/); assert.match(ask.body, new RegExp(`값은 없어요\\. 짓는 갈매미에게 품삯 🪙${wage}을`)); assert.doesNotMatch(ask.body, /설계비/);
+  w.bank.vault = 0; assert.match(upgradeAsk(w, cl).body, /금고가 모자라 품삯이 밀릴 수 있어요/);
 });
 
 test("카드 공유(#houseCard): 업그레이드 단추는 .go가 아님(꾸미기 단추를 querySelector(\".go\")로 찾는 hud·powerRange·noPower가 잘못 잡지 않게) · 다른 건물 카드로 쓰면 숨김", () => {

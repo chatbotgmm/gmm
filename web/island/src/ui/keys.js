@@ -32,7 +32,7 @@ const KEY_KEEP_LIST = [
 /** 버튼에 붙이는 작은 키 힌트(마우스로 할 때만 보임) */
 const KEY_HINTS = [['#tools [data-mode="view"]', "1"], ['#tools [data-mode="paint"]', "2"], ['#tools [data-mode="height"]', "3"], ['#tools [data-mode="build"]', "4"], ['#tools [data-mode="demolish"]', "5"], ['#tools [data-mode="nature"]', "6"], ['#tools [data-mode="move"]', "7"],
   ["#phoneBtn", "P"], ["#mapBtn", "M"], ["#cfBuild", "Enter"], ["#cfRot", "R"], ["#cfCancel", "Esc"], ["#tugBtn", "Space"], ["#phoneClose", "Esc"], ["#letterClose", "Esc"], ["#menuBtn", "Esc"], ["#viewL", "Z"], ["#viewR", "X"], ["#turnL", "Z"], ["#turnR", "X"], ["#gridBtn", "G"]];
-const KEY_OVERLAYS = ["ask", "cloudAsk", "letter", "phone"];                            // 위에 뜬 것부터(확인창 > 편지 > 갈매폰 시트 — 도감·메뉴도 이 안)
+const KEY_OVERLAYS = ["ask", "cloudAsk", "letter", "phone", "talk"];                            // 위에 뜬 것부터(확인창 > 편지 > 갈매폰 시트 — 도감·메뉴도 이 안)
 const KEY_CONTROL_SEL = "button, a[href], summary, select, [role=button]";
 
 /** main.js가 한 번 부름. hud·tools·roomView는 읽기만 하고, 동작은 기존 버튼·메서드를 그대로 부름 */
@@ -85,6 +85,7 @@ export function installKeys({ hud, tools, roomView }) {
     if (ov?.id === "cloudAsk") { hud.cloudAskCancel?.(); return true; }         // ③ 계정 충돌 창 = 나중에(cloudView.js)
     if (ov?.id === "letter") { const c = $("letterClose"); if (c?.onclick) c.click(); else ov.hidden = true; return true; }   // ③ 편지
     if (ov?.id === "phone") { hud.phoneBackStep(); return true; }               // ④ 앱 페이지 → 폰 홈(메뉴에서 왔으면 메뉴) → ⑤ 닫기
+    if (ov?.id === "talk") { hud.talkView?.close(); return true; }               // 💬 이야기(R11): 이야기만 끝냄(방·들여다보기·따라가기는 그대로)
     if (roomView?.isOpen) return false;                                         // ⑦·① 방: 고른 가구 취소 → 나가기(room.js)
     if (tools.plan || tools.mode !== "view") return false;                      // ① 정한 자리 취소 → 도구 끄기(tools.js)
     if (hud.giftPick && !hud.giftPick.hidden) { hud.giftPick.hidden = true; return true; }   // ⑥ 선물 고르는 판

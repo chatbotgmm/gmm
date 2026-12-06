@@ -1,4 +1,4 @@
-// 은행 금고 개편 시험(three.js 없이): 금고 = 플레이어 돈 · 설계비 · 품삯(금고에서, 밀림) · 집 대출·상환 · 세금 · 바닥 사태 말풍선·소식지 · 저장·예전 저장
+// 은행 금고 개편 시험(three.js 없이): 금고 = 플레이어 돈 · 값 없는 건설(웃돈 품삯) · 품삯(금고에서, 밀림) · 집 대출·상환 · 세금 · 바닥 사태 말풍선·소식지 · 저장·예전 저장
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { World } from "../src/world/World.js";
@@ -28,49 +28,36 @@ const readyHouse = (w, d = "house") => { const s = spotFor(w, d); return w.place
 const bankNews = w => w.newsLog.filter(e => /금고가 바닥/.test(e.text)).length;
 const nextDay = w => { w.time = newsDay(w.time) * NEWS_DAY_SECS + 1; w.stepBank(); };
 
-test("금고: 새 넓은 섬은 🪙60, 은행 없는 섬은 설계비·금고가 꺼져 있음", () => {
+test("금고: 새 넓은 섬은 🪙60, 은행 없는 섬은 품삯·금고가 꺼져 있음", () => {
   const w = World.create(7, seededRandom(3), { wild: true, firstGull: true });
   assert.equal(w.bank.vault, BK.VAULT_START); assert.equal(w.bank.day, 1); assert.equal(w.vaultState(), "ok");
   const old = World.create(7, seededRandom(3)); assert.equal(old.economy, false);
-  assert.equal(old.feeFor("house"), 0);
+  assert.equal(old.bonusFor("house"), 0); assert.equal(old.siteWageFor("house"), 0);
   const s = spotFor(old, "house"), v = old.bank.vault, r = old.placeBuilding("house", s[0], s[1], 0);
-  assert.ok(r.ok); assert.equal(r.building.fee, 0); assert.equal(old.bank.vault, v, "예전 섬은 금고를 건드리지 않음");
+  assert.ok(r.ok); assert.equal(r.building.bonus, 0); assert.equal(old.bank.vault, v, "예전 섬은 금고를 건드리지 않음");
   old.time = 2 * NEWS_DAY_SECS; old.stepBank(); assert.equal(old.bank.taxed, 0, "세금 없음"); assert.equal(old.bank.day, 3);
 });
 
-test("설계비: 놓을 때 금고에서, 모자라면 놓기 실패(사유 글), 불러오기·갈매미 주문 장식은 없음, 갈매미 돈은 안 씀", () => {
+test("값 없는 건설: 놓을 때 금고에서 안 나가고 금고가 모자라도 놓임, 예전 설계비만큼 웃돈 품삯을 적음, 불러오기·갈매미 주문 장식은 웃돈 없음", () => {
   const { w, boss, mini } = town(100);
   const coins0 = w.units.map(u => u.coins);
   const r = place(w, "house");
-  assert.ok(r.ok); assert.equal(r.building.fee, 10); assert.equal(w.bank.vault, 90); assert.equal(w.bank.fees, 10);
-  assert.equal(w.bank.ledger.at(-1).fees, 10, "오늘 장부");
-  assert.deepEqual(w.units.map(u => u.coins), coins0, "갈매미 돈은 건설에 쓰지 않음");
-  // 금고 9: 갈매미가 부자여도 못 놓음
-  for (const u of w.units) u.coins = 1000;
-  w.bank.vault = 9; const s = spotFor(w, "house"), c = w.check("house", s[0], s[1], 0);
-  assert.equal(c.ok, false); assert.equal(c.fee, 10); assert.match(c.reason, /금고/); assert.match(c.reason, /🪙10/); assert.match(c.reason, /금고 🪙9/);
-  const p = w.placeBuilding("house", s[0], s[1], 0);
-  assert.equal(p.ok, false); assert.equal(p.reason, c.reason); assert.equal(w.bank.vault, 9);
-  assert.ok(w.units.every(u => u.coins === 1000), "갈매미 돈 그대로");
-  // 다른 거절 사유가 먼저(설계비는 맨 마지막)
+  assert.ok(r.ok); assert.equal(r.building.bonus, 10); assert.equal(w.bank.vault, 100); assert.equal(w.bank.fees, 0);
+  assert.equal(w.bank.ledger.at(-1)?.fees || 0, 0, "오늘 장부에 설계비 없음");
+  assert.deepEqual(w.units.map(u => u.coins), coins0, "놓기만 해서는 아무 돈도 안 움직임");
+  w.bank.vault = 0; const s = spotFor(w, "house"), c = w.check("house", s[0], s[1], 0);
+  assert.equal(c.ok, true, "금고 0이어도 놓을 수 있음"); assert.equal(c.bonus, 10); assert.ok(w.wageShort(w.siteWageFor("house")), "대신 경고");
   assert.doesNotMatch(w.check("post", s[0], s[1], 0).reason, /금고/);
-  // 다리는 칸마다 1, 눈사람 0, 표에 없는 건물 5
-  assert.equal(w.feeFor("bridge"), 1); assert.equal(w.feeFor("snowman"), 0); assert.equal(w.feeFor("??"), BK.FEE_UNKNOWN);
-  // 불러오기·시험 받침(hits)은 설계비 없음
-  w.bank.vault = 50; const h = readyHouse(w); assert.equal(h.fee, 0); assert.equal(w.bank.vault, 50);
-  // 갈매미가 스스로 주문한 장식도 없음
+  assert.equal(w.bonusFor("bridge"), 1); assert.equal(w.bonusFor("snowman"), 0); assert.equal(w.bonusFor("??"), BK.FEE_UNKNOWN);
+  w.bank.vault = 50; const h = readyHouse(w); assert.equal(h.bonus, 0); assert.equal(w.bank.vault, 50);
   w.bank.vault = 0; void boss; void mini;
-  const deco = orderDeco(w, h, seededRandom(1)); assert.ok(deco, "금고가 비어도 갈매미 주문 장식은 놓임"); assert.equal(deco.fee, 0); assert.equal(w.bank.vault, 0);
+  const deco = orderDeco(w, h, seededRandom(1)); assert.ok(deco, "금고가 비어도 갈매미 주문 장식은 놓임"); assert.equal(deco.bonus, 0); assert.equal(w.bank.vault, 0);
 });
-
-test("설계비 환불: 다 짓기 전에 철거하면 돌려주고, 다 지은 뒤엔 그대로", () => {
+test("철거 환불 없음: 다 짓기 전에도, 다 지은 뒤에도 금고 그대로(돌려줄 돈을 받은 적이 없음)", () => {
   const { w } = town(100);
-  const a = place(w, "cottage").building; assert.equal(w.bank.vault, 85);
-  w.removeBuilding(a.id); assert.equal(w.bank.vault, 100); assert.equal(w.bank.fees, 0);
-  w.instantBuild = true; const b = place(w, "cottage").building; assert.ok(w.isDone(b)); assert.equal(w.bank.vault, 85);
-  w.removeBuilding(b.id); assert.equal(w.bank.vault, 85, "다 지은 건물은 환불 없음"); assert.equal(w.bank.fees, 15);
+  const a = place(w, "cottage").building; w.removeBuilding(a.id); assert.equal(w.bank.vault, 100); assert.equal(w.bank.fees, 0);
+  w.instantBuild = true; const b = place(w, "cottage").building; assert.ok(w.isDone(b)); w.removeBuilding(b.id); assert.equal(w.bank.vault, 100);
 });
-
 test("품삯: 금고에서(발행 아님), 바닥나면 밀리고(말풍선·소식지 한 번), 돈이 들어오면 나눠 갚고 사태가 끝남", () => {
   const { w, boss, carp } = town(10);
   const issued = w.bank.issued; boss.coins = 0;
@@ -92,12 +79,13 @@ test("품삯: 금고에서(발행 아님), 바닥나면 밀리고(말풍선·소
 });
 
 test("얼마 안 남음: 30 아래로 내려가면 한 번 알리고, 60까지 차야 다시 알림", () => {
-  const { w } = town(35); const seen = []; w.on("vaultLow", e => seen.push(e.vault));
-  place(w, "field"); assert.deepEqual(seen, [], "30은 아직 아님");
-  place(w, "dock"); assert.deepEqual(seen, [27]); assert.equal(w.vaultState(), "low");
-  place(w, "dock"); assert.equal(seen.length, 1, "한 번만");
-  w.deposit(40); place(w, "market"); assert.equal(seen.length, 1, "64 → 49");
-  w.deposit(20); assert.equal(w.bank.low, 0, "69까지 참"); w.bank.vault = 31; place(w, "field"); assert.deepEqual(seen, [27, 26]);
+  const { w, boss } = town(35); const seen = []; w.on("vaultLow", e => seen.push(e.vault));
+  const pay = n => { for (let i = 0; i < n; i++) w.payWage(boss); };   // 품삯 2씩 나감(값 없는 건설: 놓기로는 금고가 안 줄어듦)
+  pay(2); assert.deepEqual(seen, [], "31은 아직 아님");
+  pay(1); assert.deepEqual(seen, [29]); assert.equal(w.vaultState(), "low");
+  pay(2); assert.equal(seen.length, 1, "한 번만");
+  w.deposit(40); pay(8); assert.equal(seen.length, 1, "65 → 49");
+  w.deposit(20); assert.equal(w.bank.low, 0, "69까지 참"); w.bank.vault = 31; pay(2); assert.deepEqual(seen, [29, 29]);
 });
 
 test("집 대출: 계약금 40% + 금고 대출, 금고가 모자라면 거절(말풍선·만족도), 집값을 다 가지면 현금", () => {
@@ -149,7 +137,7 @@ test("집이 철거되면 남은 빚은 없애 줌", () => {
   w.removeBuilding(h.id); assert.equal(mini.home, null); assert.equal(mini.loan, null); assert.equal(w.bank.forgiven, 18);
 });
 
-test("저장/불러오기: 금고·누계·사태·대출·밀린 품삯·설계비가 그대로", () => {
+test("저장/불러오기: 금고·누계·사태·대출·밀린 품삯·웃돈 품삯이 그대로", () => {
   const { w, mini, boss } = town(100);
   const h = readyHouse(w); mini.coins = 12; assert.ok(w.buyHouse(mini, h));
   const site = place(w, "house").building;
@@ -158,8 +146,8 @@ test("저장/불러오기: 금고·누계·사태·대출·밀린 품삯·설계
   assert.deepEqual(back.bank, w.bank);
   const bm = back.units.find(u => u.name === "미니"), bb = back.units.find(u => u.name === "기본");
   assert.deepEqual(bm.loan, mini.loan); assert.equal(bb.wageOwed, boss.wageOwed); assert.ok(bb.wageOwed > 0);
-  assert.equal(back.buildings.get(site.id).fee, 10);
-  back.removeBuilding(site.id); assert.equal(back.bank.vault, w.bank.vault + 10 - Math.min(10, w.bank.owed), "불러온 뒤에도 공사 취소 환불(밀린 품삯부터 갚음)");
+  assert.equal(back.buildings.get(site.id).bonus, 10); assert.equal(back.buildings.get(site.id).bonusPaid, 0);
+  back.removeBuilding(site.id); assert.equal(back.bank.vault, w.bank.vault, "불러온 뒤 철거해도 환불 없음");
 });
 
 test("예전 저장: 금고가 없으면 100 + 돌아온 돈, 세금 날은 불러온 날(바로 걷지 않음), 대출·밀린 품삯 없음", () => {
@@ -172,7 +160,7 @@ test("예전 저장: 금고가 없으면 100 + 돌아온 돈, 세금 날은 불�
   const back = World.fromJSON(j);
   assert.equal(back.bank.vault, 596); assert.equal(back.bank.day, 11); assert.equal(back.bank.issued, 9189); assert.equal(back.bank.returned, 496);
   assert.equal(back.bank.owed, 0); assert.ok(back.units.every(u => u.loan === null && u.wageOwed === 0));
-  assert.ok([...back.buildings.values()].every(b => b.fee === 0));
+  assert.ok([...back.buildings.values()].every(b => !b.bonus));
   back.update(0.1); assert.equal(back.bank.taxed, 0, "불러오자마자 세금 없음");
   // 은행 기록이 아예 없는 예전 섬 저장
   const old = World.create(7, seededRandom(3)), oj = JSON.parse(JSON.stringify(old.serialize())); delete oj.bank;
@@ -185,13 +173,13 @@ test("화면용 API 모양(나중 UI)과 hud·main이 쓰는 이름이 그대로
   const { w, mini } = town(100);
   for (const k of ["issued", "returned", "vault", "taxed", "fees", "wages", "owed", "lent", "repaid", "day", "short", "low", "ledger"]) assert.ok(k in w.bank, k);
   assert.equal(typeof w.moneySupply(), "number"); assert.equal(w.economy, true);
-  assert.equal(w.feeFor("house"), 10); assert.ok(["ok", "low", "empty"].includes(w.vaultState()));
-  const s = spotFor(w, "house"), c = w.check("house", s[0], s[1], 0); assert.equal(c.ok, true); assert.equal(c.fee, 10);
+  assert.equal(w.bonusFor("house"), 10); assert.ok(w.siteWageFor("house") > 10); assert.ok(["ok", "low", "empty"].includes(w.vaultState()));
+  const s = spotFor(w, "house"), c = w.check("house", s[0], s[1], 0); assert.equal(c.ok, true); assert.equal(c.bonus, 10);
   assert.equal(w.loanInfo(mini), null);
   const d = w.houseDeal(mini, readyHouse(w)); assert.deepEqual(Object.keys(d).sort(), ["down", "loan", "ok", "price", "reason"]);
   const ev = []; w.on("market", e => ev.push(e)); mini.coins = 20; w.buyHouse(mini, [...w.buildings.values()].find(b => b.defId === "house" && !b.owner));
   assert.equal(ev[0].kind, "house"); assert.equal(ev[0].down, 12); assert.equal(ev[0].loan, 18);
-  const fees = []; w.on("fee", e => fees.push(e.fee)); place(w, "bench"); assert.deepEqual(fees, [2]);
+  const fees = []; w.on("fee", e => fees.push(e.fee)); place(w, "bench"); assert.deepEqual(fees, [], "놓을 때 금고 이벤트 없음");
 });
 
 test("결정성: 같은 씨앗이면 금고·돈이 같고, 세금·상환은 난수를 쓰지 않음", () => {
@@ -219,25 +207,20 @@ test("흐름: 넓은 섬 보통 놀이 3일 — 금고가 마르지 않고, 집�
   assert.deepEqual(coinsSpent, [], "금고는 음수가 되지 않음");
   assert.ok(ends.length >= 2 && ends.every(e => e.vault > 0 && e.owed === 0), JSON.stringify(ends));
   assert.ok(w.units.filter(u => u.home).length >= 3, "집이 팔림");
-  assert.ok(w.bank.taxed > 0 && w.bank.fees > 0 && w.bank.wages > 0);
-  assert.equal(Math.round(w.bank.vault), BK.VAULT_START + w.bank.taxed + w.bank.returned + w.bank.printed - w.bank.fees - w.bank.wages - w.bank.bought - w.bank.granted - w.bank.interest, "금고 = 시작 + 세금 + 돌아온 돈 + 찍은 돈 − 설계비 − 품삯 − 매입 − 축하금 등 − 이자(MON-5)");
+  assert.ok(w.bank.taxed > 0 && w.bank.fees === 0 && w.bank.wages > 0);
+  assert.equal(Math.round(w.bank.vault), BK.VAULT_START + w.bank.taxed + w.bank.returned + w.bank.printed - w.bank.wages - w.bank.bought - w.bank.granted - w.bank.interest, "금고 = 시작 + 세금 + 돌아온 돈 + 찍은 돈 − 설계비 − 품삯 − 매입 − 축하금 등 − 이자(MON-5)");
   assert.equal(w.bank.seig, 0, "발행 수수료(새 돈)는 없어짐"); assert.equal(w.bank.issued, 0, "찍지 않으면 새 돈 0(MON-5)"); assert.ok(w.bank.bought > 0, "가공품은 금고 돈으로 삼");
   void E;
 });
 
-test("첫 시장은 설계비 없음: 시장을 짓기 전에 금고를 다 써도 빠져나올 길이 있음(검토 회귀)", () => {
+test("값 없는 건설: 금고 0이고 시장이 없어도 시장을 놓을 수 있음(예전 첫 시장 구제 규칙이 필요 없음)", () => {
   const w = World.create(7, seededRandom(3), { wild: true, firstGull: true });
   for (const n of ["목수", "미니", "황금"]) w.addUnitByName(n);
-  assert.equal(w.economy, true); assert.equal(w.marketB(), null);
   w.bank.vault = 0; for (const u of w.units) u.coins = 0;
-  assert.equal(w.feeFor("market"), 0, "시장이 하나도 없으면 0");
-  const s = spotFor(w, "market"), c = w.check("market", s[0], s[1], 0); assert.equal(c.ok, true); assert.equal(c.fee, 0);
-  const r = w.placeBuilding("market", s[0], s[1], 0); assert.ok(r.ok); assert.equal(r.building.fee, 0); assert.equal(w.bank.vault, 0);
-  assert.equal(w.feeFor("market"), BK.FEE.market, "공사 중인 시장이 있으면 둘째부터는 설계비");
-  const s2 = spotFor(w, "market"); assert.match(w.check("market", s2[0], s2[1], 0).reason, /금고/);
-  w.removeBuilding(r.building.id); assert.equal(w.feeFor("market"), 0, "철거하면 다시 첫 시장");
+  const s = spotFor(w, "market"), r = w.placeBuilding("market", s[0], s[1], 0); assert.ok(r.ok); assert.equal(w.bank.vault, 0);
+  const s2 = spotFor(w, "market"); assert.ok(w.check("market", s2[0], s2[1], 0).ok, "둘째도 금고와 상관없이");
+  assert.equal(r.building.bonus, BK.FEE.market, "웃돈은 모든 건물에 같은 규칙");
 });
-
 test("대출 거절 ≠ 바닥 사태: 금고가 넉넉하면 비싼 집 하나 거절로 사태·기사가 나지 않고, 금고가 30 아래면 사태(검토 회귀)", () => {
   // 검토 REPRO A: 2층집(대출 30 → 50 필요)만 팔리고 금고 48
   const { w, mini, boss } = town(48), h = readyHouse(w, "cottage");
@@ -261,16 +244,12 @@ test("밀린 품삯을 갚아 금고가 30 아래로 내려가도 '얼마 안 �
   w.deposit(45); assert.equal(w.bank.vault, 0); assert.equal(boss.wageOwed, 5); assert.deepEqual(seen, [0]); assert.equal(w.bank.low, 1);
 });
 
-test("장부: 전날 놓은 공사장을 오늘 철거하면 오늘 칸에 환불(refunds)로 적고 설계비는 음수가 되지 않음(검토 회귀)", () => {
+test("장부: 예전 장부의 환불 칸은 읽기만(새 철거는 환불 없음)", () => {
   const { w } = town(100);
-  const site = place(w, "house").building; assert.equal(w.bank.ledger.at(-1).fees, 10);
-  w.time = NEWS_DAY_SECS + 5; w.removeBuilding(site.id);
-  assert.deepEqual(w.bank.ledger.map(e => [e.day, e.fees, e.refunds]), [[1, 10, 0], [2, 0, 10]]);
-  assert.equal(w.bank.fees, 0, "누계는 환불을 뺌"); assert.equal(w.bank.vault, 100);
-  const back = World.fromJSON(JSON.parse(JSON.stringify(w.serialize()))); assert.equal(back.bank.ledger.at(-1).refunds, 10);
+  const site = place(w, "house").building; w.time = NEWS_DAY_SECS + 5; w.removeBuilding(site.id);
+  assert.equal(w.bank.ledger.reduce((n, e) => n + (e.refunds || 0) + (e.fees || 0), 0), 0); assert.equal(w.bank.vault, 100);
   assert.equal(BK.bankFromSave({ ledger: [{ day: 1, fees: 3 }] }).ledger[0].refunds, 0, "예전 장부엔 없음 → 0");
 });
-
 test("물가: 배수 = 1 + 0.15 × (등급 − 1) + 0.06 × (다 지은 집·시설 − 8), 최대 3 · 설계비·집값(계약금·대출)에 곱함 · 새 섬은 1배", () => {
   assert.equal(BK.priceMult(0, 0), 1); assert.equal(BK.priceMult(1, 8), 1, "어촌 · 8채까지는 그대로");
   assert.equal(BK.priceMult(2, 8), 1.15); assert.equal(BK.priceMult(3, 8), 1.3); assert.equal(BK.priceMult(1, 9), 1.06);
@@ -278,25 +257,23 @@ test("물가: 배수 = 1 + 0.15 × (등급 − 1) + 0.06 × (다 지은 집·시
   assert.equal(BK.scaled(10, 1.39), 14); assert.equal(BK.scaled(30, 1.39), 42); assert.equal(BK.scaled(0, 3), 0, "0은 0"); assert.equal(BK.scaled(1, 1.06), 1);
   const { w, mini } = town(1000);
   assert.deepEqual(w.priceInfo(), { mult: 1, rank: 0, n: 2, free: 8, rankPart: 0, buildPart: 0, cap: 3, nextAt: 9 }, "새 섬: 첫 집 + 시장 = 2채, 1배");
-  assert.equal(w.feeFor("house"), 10); assert.equal(w.housePrice("house"), 30);
+  assert.equal(w.bonusFor("house"), 10); assert.equal(w.housePrice("house"), 30);
   // 장식·계단·짓는 중인 건물은 세지 않음
   w.instantBuild = true; place(w, "bench"); place(w, "stairs"); w.instantBuild = false; place(w, "house");
   assert.equal(w.priceInfo().n, 2);
   for (let k = 0; k < 10; k++) readyHouse(w);                                // 첫 집 + 다 지은 집 10채 + 시장 = 12
   w.rank = 2;
   const pi = w.priceInfo(); assert.equal(pi.n, 12); assert.equal(pi.mult, 1.39); assert.equal(pi.rankPart, 0.15); assert.equal(pi.buildPart, 0.24); assert.equal(pi.nextAt, 13);
-  assert.equal(w.feeFor("house"), 14); assert.equal(w.feeFor("cottage"), 21); assert.equal(w.feeFor("snowman"), 0); assert.equal(w.feeFor("bridge"), 1);
-  const s = spotFor(w, "house"), c = w.check("house", s[0], s[1], 0); assert.equal(c.fee, 14);
-  const v0 = w.bank.vault, r = w.placeBuilding("house", s[0], s[1], 0); assert.equal(r.building.fee, 14); assert.equal(w.bank.vault, v0 - 14);
-  w.removeBuilding(r.building.id); assert.equal(w.bank.vault, v0, "환불은 낸 설계비 그대로");
+  assert.equal(w.bonusFor("house"), 14); assert.equal(w.bonusFor("cottage"), 21); assert.equal(w.bonusFor("snowman"), 0); assert.equal(w.bonusFor("bridge"), 1);
+  const s = spotFor(w, "house"), c = w.check("house", s[0], s[1], 0); assert.equal(c.bonus, 14);
+  const v0 = w.bank.vault, r = w.placeBuilding("house", s[0], s[1], 0); assert.equal(r.building.bonus, 14); assert.equal(w.bank.vault, v0);
+  w.removeBuilding(r.building.id); assert.equal(w.bank.vault, v0);
   // 집값: 42 → 계약금 17 · 대출 25(금고 대출금 + 20)
   const h = [...w.buildings.values()].find(b => b.defId === "house" && w.isDone(b) && !b.owner);
   mini.coins = 41; const d = w.houseDeal(mini, h); assert.deepEqual(d, { ok: true, price: 42, down: 17, loan: 25, reason: null });
   mini.coins = 16; assert.equal(w.houseDeal(mini, h).reason, "coins");
   mini.coins = 20; const v1 = w.bank.vault; assert.equal(w.buyHouse(mini, h), true);
   assert.deepEqual(mini.loan, { left: 25, per: 5, orig: 25, due: 0 }); assert.equal(mini.coins, 3); assert.ok(w.bank.vault - v1 >= 16, "금고엔 계약금(상인 몫 1 뺌)");
-  // 첫 시장은 여전히 0(시장이 하나도 없을 때)
-  const w2 = World.create(7, seededRandom(3), { wild: true, firstGull: true }); w2.addUnitByName("목수"); w2.rank = 3; assert.equal(w2.feeFor("market"), 0);
   // 은행 없는 섬은 늘 1배
   assert.equal(World.create(7, seededRandom(3)).priceMult(), 1);
 });
@@ -305,7 +282,7 @@ test("갈매미 주문 장식: 주문한 갈매미가 값을 맡기고(설계비
   assert.equal(orderCost("bench"), 12); assert.equal(orderCost("flowerbed"), 12);
   const { w, mini, boss } = town(0), h = readyHouse(w);
   mini.coins = 30; const deco = orderDeco(w, h, seededRandom(1), mini);
-  assert.ok(deco); assert.equal(deco.fee, 0); assert.deepEqual(deco.order, { by: mini.unitId, left: 12 }); assert.equal(mini.coins, 18); assert.equal(w.bank.vault, 0);
+  assert.ok(deco); assert.equal(deco.bonus, 0); assert.deepEqual(deco.order, { by: mini.unitId, left: 12 }); assert.equal(mini.coins, 18); assert.equal(w.bank.vault, 0);
   // 품삯: 금고 0이어도 밀리지 않고 맡긴 돈에서
   boss.coins = 0; w.payWage(boss, deco);
   assert.equal(boss.coins, 2); assert.equal(boss.wageOwed || 0, 0); assert.equal(w.bank.owed, 0); assert.equal(w.bank.short, 0); assert.equal(w.bank.vault, 0); assert.equal(deco.order.left, 10);
@@ -389,11 +366,11 @@ test("장부 몫 칸: 몫 없이 들어온 돈(주문 장식 자재값 등)은 '
   assert.equal(w.bank.vault, 65);
 });
 
-test("금고 돈이 나가는 이벤트(화면 효과용): 설계비 fee{b,fee} · 품삯 wage{u,b,n} · 밀림 wageOwed{u,n,b} · 주문 공사는 금고 이벤트 없음", () => {
+test("금고 돈이 나가는 이벤트(화면 효과용): 놓을 때는 없음 · 품삯 wage{u,b,n} · 밀림 wageOwed{u,n,b} · 주문 공사는 금고 이벤트 없음", () => {
   const { w, boss, mini } = town(100), got = [];
   for (const ev of ["fee", "wage", "wageOwed", "wagePaid"]) w.on(ev, e => got.push([ev, e]));
   w.instantBuild = false; const site = place(w, "cottage").building;
-  assert.deepEqual(got.map(g => g[0]), ["fee"]); assert.equal(got[0][1].b, site); assert.ok(got[0][1].fee > 0);
+  assert.deepEqual(got.map(g => g[0]), [], "값 없는 건설: 놓을 때 금고 이벤트 없음");
   got.length = 0; w.payWage(boss, site);
   assert.deepEqual(got.map(g => g[0]), ["wage"]); assert.equal(got[0][1].b, site); assert.equal(got[0][1].n, E.WAGE); assert.equal(got[0][1].u, boss);
   got.length = 0; w.bank.vault = 0; w.payWage(boss, site);

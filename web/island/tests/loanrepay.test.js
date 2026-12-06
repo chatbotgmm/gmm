@@ -48,7 +48,7 @@ test("repayOf · spareOf: 주머니는 10을 남기고 모자라면 예금에서
 });
 
 test("World: 밀린 채로는 빚이 그대로, 밀린 몫이 없는 날만 이자 · 예금으로 갚음 · 낮에 돈이 생기면 바로 갚음 · 다녀온 사이도 같은 규칙", () => {
-  const { w, mini } = town(); assert.ok(w.monOn()); assert.equal(w.bank.mon.rate, 1);
+  const { w, mini } = town(); assert.ok(w.monOn()); assert.equal(w.bank.mon.rate, 2); w.bank.mon.rauto = false;   // 기준금리 2%(개편 R4 기본), 은행장 자동은 꺼서 고정
   mini.loan = { left: 30, per: 6, orig: 30, due: 0 };
   mini.coins = 5; nextDay(w); assert.deepEqual(mini.loan, { left: 31, per: 7, orig: 30, due: 7 }, "첫날: 밀린 게 없어 이자, 오늘 몫 7은 못 갚음");
   for (let d = 0; d < 10; d++) { mini.coins = 5; nextDay(w); }
@@ -104,7 +104,7 @@ test("돈의 합: 빚진 갈매미들이 낮 동안 갚기 · 날이 바뀔 때(
   for (const n of ["목수", "미니", "건축가", "나무꾼"]) w.addUnitByName(n);
   w.bank.vault = 500; const us = w.units;
   us.forEach((u, i) => { u.coins = [3, 25, 60, 12, 40][i % 5]; u.saved = [0, 30, 5, 0, 20][i % 5]; u.loan = { left: 30 + 10 * i, per: 6 + 2 * i, orig: 30 + 10 * i, due: i % 2 ? 9 : 0 }; });
-  const M = () => w.bank.vault + us.reduce((a, u) => a + (u.coins || 0) + (u.saved || 0), 0) + [...w.buildings.values()].reduce((a, b) => a + (b.order?.left || 0), 0) + w.feesHeld();
+  const M = () => w.bank.vault + us.reduce((a, u) => a + (u.coins || 0) + (u.saved || 0), 0) + [...w.buildings.values()].reduce((a, b) => a + (b.order?.left || 0), 0);
   const ext = () => (w.bank.printed || 0) + (w.bank.guestIn || 0) - (w.bank.custom || 0), m0 = M(), e0 = ext(), r0 = w.bank.repaid;
   for (let t = 0; t < 3 * NEWS_DAY_SECS; t += 0.25) w.update(0.25);
   w.awayDues(20, 20 * 3600e3, new Date(2026, 11, 5, 12));

@@ -203,7 +203,7 @@ test("갈매미 의원: 아프면 빈 침대가 있는 의원에 가서 진료�
   for (let t = 0; t < 60; t += 0.1) { u.full = 90; u.sick.left = 300; w.update(0.1); assert.notEqual(u.committed, site.id, "아픈 동안 공사를 안 맡음"); }
 });
 
-test("당번 의사(world.setDoctor): 플레이어가 마을 갈매미를 정하면 환자가 있을 때 의원에 가서 약(4🪙, −120) · 회복 4.5×1.5 · 나을 때마다 품삯 2🪙(금고에서) · 환자가 없으면 나옴", () => {
+test("당번 의사(world.setDoctor): 플레이어가 마을 갈매미를 정하면 근무 시간에 의원에 상주해 약(4🪙, −120) · 회복 4.5×1.5 · 품삯은 자리에 있는 시간으로(금고에서, duty.js) · 근무 시간이 끝나면 나옴", () => {
   const { w, u } = winterVillage(13, "clear", 0); const doc = w.addUnitByName("목수"); for (const o of w.units) { o.full = 90; o.needs.energy = 90; }
   const cl = placeNear(w, "clinic", u.x, u.z);
   assert.equal(w.setDoctor("nope", doc.unitId).ok, false); assert.equal(w.setDoctor(cl.id, "nobody").ok, false);
@@ -211,13 +211,13 @@ test("당번 의사(world.setDoctor): 플레이어가 마을 갈매미를 정하
   assert.equal(w.newsLog.at(-1).text, "목수가 일반병원 당번 의사가 됐어요");
   u.sick = { kind: "cold", left: 300, med: false }; u.coins = 20; u.state = "Idle"; u.timer = 0; doc.state = "Idle"; doc.timer = 5; doc.coins = 0;
   const v0 = w.bank.vault, healed = []; w.on("healed", e => healed.push(e)); let docIn = false, docOut = false, med = null;
-  for (let t = 0; t < 300 && !docOut; t += 0.1) {
-    for (const o of w.units) o.full = 90; w.update(0.1);
+  for (let t = 0; t < 600 && !docOut; t += 0.1) {
+    for (const o of w.units) o.full = 90; w.update(0.1); if (healed.length && doc.coins > 0 && w.isNight === false) w.isNight = true;   // 다 낫고 품삯을 한 번 받으면 밤 = 아침형 목수의 근무 시간 끝
     if (doc.insideBuildingId === cl.id) docIn = true; else if (docIn) docOut = true;
     if (u.sick?.med && med === null) med = u.sick.left;
   }
   assert.ok(docIn, "당번이 의원에 들어감"); assert.ok(med !== null && med <= 180, `약을 먹어 −120(${med})`); assert.equal(healed.length, 1); assert.equal(healed[0].doctor, "목수");
-  assert.equal(u.coins, 20 - 3 - 4, "진료비 3 + 약 4"); assert.equal(doc.coins, 2, "의사 품삯 2"); assert.equal(Math.round(w.bank.vault - v0), 3 + 4 - 2, "금고 +5"); assert.ok(docOut, "환자가 없으면 나옴");
+  assert.equal(u.coins, 20 - 3 - 4, "진료비 3 + 약 4"); assert.ok(doc.coins >= w.wage() && doc.coins % w.wage() === 0, `의사 품삯은 자리 시간으로 ${doc.coins}`); assert.equal(Math.round(w.bank.vault - v0), 3 + 4 - doc.coins, "금고 = 진료비 + 약 − 품삯"); assert.ok(docOut, "근무 시간이 끝나면 나옴");
   assert.equal(w.newsLog.some(n => n.text === "기본이 목수 선생님 덕분에 감기가 다 나았어요"), true);
   // 당번 비우기 · 다른 의원 당번이 되면 앞 의원은 풀림
   const cl2 = placeNear(w, "clinic", u.x + 8, u.z + 8); w.setDoctor(cl2.id, "u9"); assert.equal(cl.doctor, null); assert.equal(cl2.doctor, "u9");

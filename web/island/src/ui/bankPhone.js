@@ -5,6 +5,7 @@ import { bankApp2Html, mintSheetHtml } from "./bankApp.js";
 import { mintPlan, mintFirstToday, mintCountAt } from "./mintMoment.js";
 import { fmtNum } from "./hudParts.js";
 import { VIEW } from "./viewPrefs.js";
+import { rateText, RATE_STEP } from "../world/rate.js";
 
 /** 효과 끄기·움직임 줄이기(설정 또는 기기)면 true */
 export const bankCalm = () => { const h = document.documentElement; return h.dataset.juice === "off" || h.dataset.motion === "reduce" || (h.dataset.motion !== "full" && !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches); };
@@ -45,18 +46,27 @@ export class BankPhone {
   }
   /** 은행 앱 본문 누름(hud.bankClick이 먼저 부름). 처리했으면 true */
   click(e) {
-    const h = this.hud, t = e.target.closest?.("[data-bktab],[data-mint],[data-bkfront],[data-banker]"); if (!t || t.disabled) return false;
+    const h = this.hud, t = e.target.closest?.("[data-bktab],[data-mint],[data-bkfront],[data-banker],[data-rate]"); if (!t || t.disabled) return false;
+    if (t.dataset.rate) { this.rateClick(t.dataset.rate, t.dataset.v); return true; }   // 🏛️ 기준금리 ▼▲ · 은행장 자동(개편 R4)
     if (t.dataset.banker != null) {                                                   // 🏦 은행원 정하기(world/counter.js)
       const w = h.world, bk = w?.bankB?.(), id = t.dataset.banker, u = id ? w.units.find(o => String(o.unitId) === id) : null; if (!bk) return true;
       const r = w.setBanker(bk.id, u ? u.unitId : null);
       if (!r.ok) { h.sfx?.no?.(); h.status(r.reason, { kind: "warn" }); return true; }
-      h.status(u ? `${u.name}${/[가-힣]$/.test(u.name) && (u.name.at(-1).charCodeAt(0) - 0xac00) % 28 ? "이" : "가"} 은행원이 됐어요. 손님이 오면 창구에서 받아요` : "은행원을 비웠어요. 손님은 스스로 창구를 써요", { kind: "good" });
+      h.status(u ? `${u.name}${/[가-힣]$/.test(u.name) && (u.name.at(-1).charCodeAt(0) - 0xac00) % 28 ? "이" : "가"} 은행원이 됐어요. 일하는 시간에 창구에서 받아요` : "은행원을 비웠어요. 손님은 스스로 창구를 써요", { kind: "good" });
       this.render(true); return true;
     }
     if (t.dataset.bktab) { h.bankTab = t.dataset.bktab; if (h.sbody) h.sbody.scrollTop = 0; this.render(true); return true; }
     if (t.dataset.mint === "open") { this.openSheet(); return true; }
     if (t.dataset.bkfront) { const b = h.world?.bankB?.(); h.closePhone(); if (b) h.onGoto?.(b); return true; }   // 카메라를 은행으로(보던 각도 그대로) + 은행은 카드가 없어 카드는 안 뜸
     return false;
+  }
+  /** 🏛️ 기준금리 단추: down|up = 0.5%p(다음 마을 날부터, 은행장 자동은 꺼짐) · auto = 은행장 자동 켜기(v 1)·끄기(v 0) */
+  rateClick(act, v) {
+    const h = this.hud, w = h.world, mi = w?.monInfo?.(); if (!mi) return;
+    if (act === "auto") { w.setRateAuto(v === "1"); h.status(v === "1" ? "🏛️ 은행장이 물가를 보고 기준금리를 정해요" : "✋ 이제 기준금리는 내가 정해요", { kind: "info" }); }
+    else { const to = (mi.next ?? mi.rate) + (act === "up" ? RATE_STEP : -RATE_STEP);   // 판에 보이는 다음 날 금리(은행장 예정 포함)에서 한 칸
+      if (w.setRate(to)) { h.status(`🏛️ 기준금리 ${rateText(w.monInfo().rate)}, 다음 마을 날부터 들어요`, { kind: "info" }); } }
+    this.render(true);
   }
   sheetClick(e) {
     const t = e.target.closest?.("[data-mint]"); if (!t || t.disabled) return;
@@ -69,10 +79,9 @@ export class BankPhone {
   mint(n) {
     const h = this.hud, w = h.world; if (!w || !n) return;
     const from = Math.floor(w.bank?.vault ?? 0), got = w.print(n);
-    if (!got) { h.status("🖨️ 이번 날은 더 찍을 수 없어요", { kind: "warn" }); this.drawSheet(); return; }
+    if (!got) { h.status("🖨️ 지금은 긴급 발행을 쓸 수 없어요", { kind: "warn" }); this.drawSheet(); return; }
     this.closeSheet();
-    const left = w.printLeft();
-    h.status(VIEW.adv ? `🖨️ 동전 🪙${got}을 찍었어요. 이번 날 더 찍을 수 있는 돈 🪙${left}` : `🖨️ 동전 🪙${got}을 찍어 금고에 넣었어요`, { kind: "good" });
+    h.status(VIEW.adv ? `🖨️ 긴급 발행 🪙${got}. 다음 날 물가가 조금 올라요` : `🖨️ 동전 🪙${got}을 찍어 금고에 넣었어요`, { kind: "good" });
     h.sfx?.play?.("coins", { vol: 0.6 });
     const plan = mintPlan({ n: got, first: mintFirstToday({ n: got, today: w.bank?.mon?.printed }), calm: bankCalm() });
     this.render(true); this.playIn(from, Math.floor(w.bank?.vault ?? 0), plan);

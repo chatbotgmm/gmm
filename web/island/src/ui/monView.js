@@ -7,6 +7,7 @@ import * as MON from "../world/monetary.js";
 import { moreBox, valueRows, fmtNum, TONE_ICON } from "./hudParts.js";
 import { dayFlow } from "./bankView.js";
 import { VIEW } from "./viewPrefs.js";
+import { rateText, EMERG_GAP } from "../world/rate.js";
 
 const mvEsc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 /** 물가 변화 π(하루) → 화살표·글·색 상태. ±0.2% 안은 →(그대로) */
@@ -56,7 +57,7 @@ export function flowWeek(w) {
     neu: [["🖨️ 새로 찍은 동전", g("printed")], ["⛵ 손님 돈", g("guest")]],   // 손님 돈: 섬 밖에서 들어온 돈(찍은 돈과 같이 「새로 들어온 돈」)
     back: [["🧾 세금", g("tax")], ["🧺 은행 가게 저녁 장보기", g("evening")], ["🏠 집 계약금", g("house")], ["💳 대출 상환", g("repay")], ["🛏️ 숙박", g("lodging")],
       ["🏥 진료·약", g("clinic")], ["🧣 옷", g("clothes")], ["☕ 코코아와 가게", g("shop")], ["📦 그 밖", g("other") + g("refunds") + g("customBack") + g("seig")]],
-    out: [["📐 설계비", g("fees")], ["🔨 품삯", g("wages")], ["🧺 가공품·저장고·소지품 매입", g("buy")], ["🐷 예금 이자", g("interest")], ["🎁 축하금·창업 자금", g("grant")]],
+    out: [...(g("fees") ? [["📐 설계비", g("fees")]] : []), ["🔨 품삯", g("wages")], ["🧺 가공품·저장고·소지품 매입", g("buy")], ["🐷 예금 이자", g("interest")], ["🎁 축하금·창업 자금", g("grant")]],
     gone: [["🌳 섬 꾸미기", g("custom")]],
   };
 }
@@ -71,18 +72,18 @@ export function monHtml(w, { more = (k, t, h, o) => moreBox(k, t, h, o), pstep =
     mvKpi("🏦 내 금고", `🪙${fmtNum(vault)}`, vTone !== "ok" ? `${TONE_ICON[vTone]} ${vTone === "empty" ? "바닥" : "얼마 안 남음"}` : "✅ 넉넉해요", vTone) +
     mvKpi("🪙 마을 돈", `🪙${fmtNum(A)}`, ratio === null ? "갈매미 주머니 · 금고가 비었어요" : `갈매미 주머니 · 금고의 ${ratio < 10 ? ratio.toFixed(1) : Math.round(ratio)}배`) +
     mvKpi("📈 물가", `${mi.index} <span class="mon-ar" data-dir="${ar.tone}">${ar.icon}</span>`, ar.text, ar.tone === "up" ? "warn" : "") +
-    mvKpi("🐷 금리", `${mi.rate}%`, mi.rate >= 3 ? "저금이 늘어요" : mi.rate === 0 ? "저금이 줄어요" : "보통") + `</div>`;
+    mvKpi("🏛️ 기준금리", rateText(mi.rateOn), mi.rauto ? "은행장 자동" : mi.rateOn > 2 ? "저금이 늘어요" : mi.rateOn < 2 ? "더 써요" : "보통") + `</div>`;
 
   // 🖨️ 찍어내기
   const left = mi.printLeft, pick = printPick(pstep, left);
   const steps = mvSeg("mon-psteps", "찍을 양", MON.PRINT_STEPS.map(s => ({ act: "pstep", v: s, on: s === pick, off: s > left, html: `🪙${s}` })));
-  const printBox = `<section class="mon-print"><div class="mon-kh"><b>🖨️ 새 동전 찍기</b><span>새 동전은 여기서만 생겨요</span></div>${steps}` +
-    `<button class="go mon-pbtn" data-mon="print" data-v="${pick ?? 0}"${pick ? "" : " disabled"}>${pick ? `🖨️ 🪙${pick} 찍어 금고에 넣기` : "🖨️ 오늘은 다 찍었어요"}</button>` +
-    `<p class="mon-pleft">오늘 더 찍을 수 있는 돈 <b>🪙${left}</b> / ${MON.PRINT_DAY_MAX}</p></section>`;
+  const printBox = `<section class="mon-print"><div class="mon-kh"><b>🖨️ 긴급 발행</b><span>새 동전은 여기서만 생겨요. 마을 ${EMERG_GAP}일에 한 번, 금고가 모자랄 때</span></div>${steps}` +
+    `<button class="go mon-pbtn" data-mon="print" data-v="${pick ?? 0}"${pick ? "" : " disabled"}>${pick ? `🖨️ 🪙${pick} 찍어 금고에 넣기` : "🖨️ 지금은 못 찍어요"}</button>` +
+    `<p class="mon-pleft">지금 찍을 수 있는 돈 <b>🪙${left}</b> / ${MON.PRINT_DAY_MAX}</p></section>`;
 
-  // 금리
-  const rateBox = `<section><div class="mon-kh"><b>🐷 금리 ${mi.rate}%</b><span>높이면 갈매미들이 저금을 늘려요. 이자는 금고에서 나가요</span></div>` +
-    mvSeg("mon-rates", "금리", Array.from({ length: MON.RATE_MAX + 1 }, (_, r) => ({ act: "rate", v: r, on: r === mi.rate, html: `${r}%` }))) + `</section>`;
+  // 기준금리: 🏛️ 기준금리 칸으로(개편 R4)
+  const rateBox = `<section><div class="mon-kh"><b>🏛️ 기준금리 ${rateText(mi.rateOn)}</b><span>기준금리 칸에서 바꾸고 내일 예상을 봐요</span></div>` +
+    `<button class="mon-gift mon-rbtn" data-bktab="rate">🏛️ 기준금리 칸 열기</button></section>`;
 
   // 🧺 가공품 매입 예산(금고에서)
   const si = Math.max(0, MON.STEPS.indexOf(mi.step));
@@ -112,7 +113,8 @@ export function monHtml(w, { more = (k, t, h, o) => moreBox(k, t, h, o), pstep =
     `<h4>🖨️ 새로 생긴 돈 → 🏦 금고</h4>${valueRows(fw.neu)}<h4>🪙 마을 → 🏦 금고</h4>${valueRows(fw.back)}<h4>🏦 금고 → 🪙 마을</h4>${valueRows(fw.out)}<h4>없어진 돈</h4>${valueRows(fw.gone)}` +
     `<p class="dim">${net >= 0 ? `마을 돈이 금고로 🪙${fmtNum(net)} 더 돌아왔어요.` : `금고 돈이 마을로 🪙${fmtNum(-net)} 더 나갔어요.`} 새로 찍지 않으면 금고와 마을, 예금을 합한 돈은 그대로예요.</p>`;
 
-  const helpH = `<ul class="mon-help"><li>🖨️ 새 동전은 찍기 단추로만 생겨요. 하루에 🪙${MON.PRINT_DAY_MAX}까지 찍을 수 있어요.</li>` +
+  const helpH = `<ul class="mon-help"><li>🖨️ 새 동전은 긴급 발행으로만 생겨요. 금고가 모자랄 때 마을 ${EMERG_GAP}일에 한 번 🪙${MON.PRINT_DAY_MAX}까지 찍을 수 있어요.</li>` +
+    `<li>🏛️ 기준금리를 올리면 갈매미들이 저금하고 덜 써서 물가가 내려가요. 내리면 더 쓰고 집도 잘 사요.</li>` +
     `<li>찍은 동전은 설계비와 품삯, 매입으로 마을에 풀려요. 마을 돈이 만든 물건보다 많아지면 물가가 하루에 조금씩 올라요.</li>` +
     `<li>세금과 집값, 장보기, 진료비 같은 돈이 금고로 돌아와요.</li>` +
     `<li>매입과 이자, 축하금은 모두 금고에서 나가요. 은행은 품삯 줄 돈 🪙${fmtNum(Math.ceil(MON.BUY_KEEP * mi.P))}을 늘 남겨 둬요.</li>` +

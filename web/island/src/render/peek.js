@@ -22,10 +22,11 @@ import { roomLight } from "./roomLight.js";
 import { roomFreeRect, roomFitStep } from "../ui/roomUi.js";
 import { measureLying, makeBlanket, WING_BONES, PILLOW_END, SHOULDER, BLANKET_BASE } from "./room.js";
 import { PeekLife, PL, VISIT_KINDS, ateOf } from "./peekLife.js";
+import { TalkFocus, modelH } from "./talkFocus.js";
 import { josa } from "../util.js";
 import { UI_FONT_FAMILY } from "../ui/fontStack.js";
 
-const PK_WALL_H = 2.4, PK_TAP_PX = 8, PK_FRONT_FADE = 0.35;
+const PK_WALL_H = 2.4, PK_TAP_PX = 8, PK_FRONT_FADE = 0.35, PK_GULL_PICK = 56;   // 갈매미 누르기: 화면 56px 안
 const PK_FOV_PORTRAIT = 36;   // 세로 폰: 좁은 화각(멀리서) — 앞줄이 덜 커지고 안쪽 갈매미가 덜 작아짐(넓은 화각 50이면 뒤쪽 갈매미가 20px대)
 const PK_CSS = `
 #peekTouch { position: fixed; inset: 0; z-index: var(--z-roomtouch); touch-action: none; }
@@ -103,7 +104,7 @@ export class PeekView {
     this.ray = new THREE.Raycaster(); this.ndc = new THREE.Vector2(); this.tmp = new THREE.Vector3();
     this.touch.addEventListener("pointerdown", e => { this.press = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
     this.touch.addEventListener("pointerup", e => { const p = this.press; this.press = null; if (p && p.id === e.pointerId && Math.hypot(e.clientX - p.x, e.clientY - p.y) < PK_TAP_PX) this.tap(e); });
-    addEventListener("keydown", e => { if (this.isOpen && e.code === "Escape") { e.stopPropagation(); this.close(); } }, true);
+    addEventListener("keydown", e => { if (this.isOpen && e.code === "Escape" && !document.body.classList.contains("talking")) { e.stopPropagation(); this.close(); } }, true);   // 💬 이야기 중 Esc는 이야기만 끝냄(keys.js)
   }
   get kind() { return peekKindOf(this.b?.defId); }
   /** 들여다보기 열기: 이 건물 종류의 안 모양(interiors.js)으로. 저장·b.interior는 건드리지 않음 */
@@ -120,7 +121,8 @@ export class PeekView {
     return true;
   }
   close() {
-    if (!this.isOpen) return; this.isOpen = false; this.camera.clearViewOffset(); this.camera.updateProjectionMatrix();
+    if (!this.isOpen) return; this.isOpen = false; if (this.talk) { this.talk.mode = null; this.talk.save = null; this.talk.shift = 0; } this.talkId = null; this.controls.enabled = true;
+    this.camera.clearViewOffset(); this.camera.updateProjectionMatrix();
     this.touch.hidden = true; this.ui.hidden = true; this.tags.hidden = true; document.body.classList.remove("inroom", "inpeek");
     this.dispose(); this.onSound?.("doorOut"); this.onExit?.();
   }
@@ -384,11 +386,32 @@ export class PeekView {
     if (Math.abs(cur.off.x) > 0.5 || Math.abs(cur.off.y) > 0.5) cam.setViewOffset(innerWidth, innerHeight, -cur.off.x, -cur.off.y, innerWidth, innerHeight); else cam.clearViewOffset();
     cam.updateProjectionMatrix(); this.controls.minDistance = Math.min(3, cur.dist * 0.6); this.controls.maxDistance = Math.max(18, cur.dist * 1.6);
   }
-  /** 문 「밖으로」를 누르면 나감 */
+  /** 문 「밖으로」를 누르면 나감 · 갈매미를 누르면 그 갈매미와 이야기(개편 R11) */
   tap(e) {
     const rc = this.touch.getBoundingClientRect(); this.ndc.set((e.clientX - rc.left) / rc.width * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1); this.ray.setFromCamera(this.ndc, this.camera);
-    if (this.ray.intersectObjects(this.doorHits, false).some(h => h.object.visible)) this.close();
+    if (this.ray.intersectObjects(this.doorHits, false).some(h => h.object.visible)) { this.close(); return; }
+    const id = this.gullAt(e); if (id != null) this.onTalk?.(id);
   }
+  /** 누른 곳에서 가장 가까운 갈매미 id(화면 거리, 몸 가운데·누우면 머리, 머리 이름표도 셈). 없으면 null */
+  gullAt(e) {
+    const p = this.tmp, units = this.world.units; let best = null, bd = Infinity;
+    for (const [id, G] of this.life.g) {
+      const v = this.gulls.get(id); if (!v?.root?.parent || G.leaving) continue; const u = units.find(o => o.unitId === id); if (!u) continue;
+      const pts = []; if (v.head) pts.push(v.head.clone()); else { v.root.getWorldPosition(p); pts.push(p.clone().setY(p.y + (G.height || 0.9) * 0.5), p.clone().setY(p.y + (G.height || 0.9) + 0.3)); }
+      for (const q of pts) { q.project(this.camera); if (q.z > 1) continue; const d = Math.hypot((q.x * 0.5 + 0.5) * innerWidth - e.clientX, (-q.y * 0.5 + 0.5) * innerHeight - e.clientY); if (d < bd) { bd = d; best = id; } }
+    }
+    return bd <= PK_GULL_PICK ? best : null;
+  }
+  /** 이야기 시작: 앉았거나 누웠으면 그대로, 서 있으면 카메라 쪽으로 돎 */
+  talkStart(id) {
+    const v = this.gulls.get(id), G = this.life.get(id), u = this.world.units.find(o => o.unitId === id); if (!v?.root?.parent || !G || !u) return false;
+    this.talk ||= new TalkFocus(this.camera, this.controls.target); this.talk.onDone = () => { this.controls.enabled = true; this.userT = 0; if (this.isOpen) this.fit(true); };
+    const p = new THREE.Vector3(); v.root.getWorldPosition(p); const lie = !!v.lie, still = lie || G.pose === "chair" || G.pose === "sofa" || G.pose === "tub";
+    const dir = still && !lie ? new THREE.Vector3(Math.sin(G.yaw), 0, Math.cos(G.yaw)) : this.camera.position.clone().sub(p).setY(0);
+    G.talk = true; G.talkYaw = still ? null : Math.atan2(dir.x, dir.z);
+    this.talkId = id; this.controls.enabled = false; this.camera.clearViewOffset(); this.talk.start(p, lie ? 0.6 : modelH(v.root, G.height || u.height || 0.9), dir); return true;
+  }
+  talkEnd() { const G = this.talkId != null && this.life.get(this.talkId); if (G) { G.talk = false; G.talkYaw = null; } this.talkId = null; this.talk?.end(); }
   /** 시험·측정용: 보이는 갈매미의 화면 키(px) · 그리기 호출 */
   stats() {
     const out = [], p = new THREE.Vector3(), q = new THREE.Vector3();
@@ -401,6 +424,10 @@ export class PeekView {
     const ev = this.log?.of(this.b.id) || [], fresh = (ev.at(-1)?.id || 0) !== this.lastEv;
     if ((this.syncT -= dt) <= 0 || fresh) { this.syncT = 0.5; this.sync(); this.head(); }
     this.life.step(dt, this.calm); this.placeGulls(dt);
+    if (this.talk?.active) {                                                      // 💬 이야기 카메라(개편 R11): 그동안 저절로 맞추기는 쉼
+      const tv = this.talkId != null && this.gulls.get(this.talkId); if (tv?.root?.parent) this.talk.follow(tv.root.getWorldPosition(this.tmp));
+      this.talk.step(dt, this.calm); this.cutWalls(); this.relight(dt); this.animProps(dt); this.drawDoor(); this.drawTags(); return;
+    }
     const key = [...this.life.g.values()].filter(G => !G.leaving).map(G => `${G.id}:${(G.home || []).slice(0, 2).join(",")}`).sort().join("|");
     if (this.userT > 0) this.userT -= dt;
     if (Math.abs(innerWidth / innerHeight - (this.lastAspect || 0)) > 0.01) { this.fitKey = key; this.fit(true); }
@@ -477,8 +504,8 @@ const PEEK_VISIT_KIND = { bakery: "bakery", library: "library", bathhouse: "bath
 const exNote = (w, b, inside, v) => (v.exhibits || []).length ? "" : "아직 기증한 물고기가 없어요. 희귀한 물고기를 처음 낚으면 여기 전시돼요";
 /** 머리 판: 종류마다 아이콘 · 일꾼 이름 · 일꾼 찾기 · 빈 방 글 · 일꾼이 밖에 있을 때 · 일꾼이 없을 때(글에 가운뎃점·괄호 없음) */
 const PEEK_STAFF = {
-  cafe: { icon: "☕", job: "바리스타", of: (w, b) => w.baristaOf?.(b), in: (w, b) => w.baristaIn?.(b), empty: "지금은 아무도 없어요. 추운 날과 밤에 자주 들러요", away: "손님이 오면 와요", none: "바리스타가 없어요. 건물 카드에서 정할 수 있어요" },
-  clinic: { icon: "🏥", job: "당번 의사", of: (w, b) => w.doctorOf?.(b), in: (w, b) => w.doctorIn?.(b), empty: "지금은 누운 환자가 없어요. 감기에 걸린 갈매미가 쉬러 와요", away: "환자가 오면 와요", none: "당번 의사가 없어요. 건물 카드에서 정할 수 있어요" },
+  cafe: { icon: "☕", job: "바리스타", of: (w, b) => w.baristaOf?.(b), in: (w, b) => w.baristaIn?.(b), empty: "지금은 아무도 없어요. 추운 날과 밤에 자주 들러요", away: "일하는 시간에 와요", none: "바리스타가 없어요. 건물 카드에서 정할 수 있어요" },
+  clinic: { icon: "🏥", job: "당번 의사", of: (w, b) => w.doctorOf?.(b), in: (w, b) => w.doctorIn?.(b), empty: "지금은 누운 환자가 없어요. 감기에 걸린 갈매미가 쉬러 와요", away: "일하는 시간에 와요", none: "당번 의사가 없어요. 건물 카드에서 정할 수 있어요" },
   market: { icon: "🛒", job: "상인", of: w => w.merchantU?.(), in: (w, b) => w.merchantIn?.(b), empty: "지금은 아무도 없어요. 재료를 팔거나 집을 사러 오면 판매대에 줄을 서요", away: "지금 밖에 있어요. 손님이 스스로 팔고 가요", none: "상인 갈매미가 없어요. 손님이 재료를 팔 수 없어요" },
   // 3단계 들르는 곳·수족관: 일꾼 없음(job 없음) → note 한 줄만
   bakery: { icon: "🥐", empty: "지금은 아무도 없어요. 갈매미가 들르면 빵을 한 조각 사 먹어요", note: () => `빵 한 조각 🪙${BREAD_PRICE}, 돈이 있고 배가 덜 찬 갈매미만 사요` },
@@ -487,5 +514,5 @@ const PEEK_STAFF = {
   stage: { icon: "🎵", empty: "지금은 아무도 없어요. 둘 이상 모이면 무대에서 노래해요", note: (w, b, inside) => inside.length === 1 ? "한 마리 더 오면 같이 노래해요" : "" },
   museum: { icon: "🖼️", empty: "지금은 아무도 없어요. 갈매미가 기증한 물고기를 구경하러 와요", note: exNote },
   aquarium: { icon: "🐠", empty: "지금은 아무도 없어요. 갈매미가 물고기를 보러 와요", note: exNote },
-  bank: { icon: "🏦", job: "은행원", of: (w, b) => w.bankerOf?.(b), in: (w, b) => w.bankerIn?.(b), empty: "지금은 아무도 없어요. 가공품과 자재, 예금, 대출 손님이 오면 창구에 줄을 서요", away: "손님이 오면 와요", none: "은행원이 없어요. 손님이 스스로 창구를 써요. 은행 앱에서 정할 수 있어요" },
+  bank: { icon: "🏦", job: "은행원", of: (w, b) => w.bankerOf?.(b), in: (w, b) => w.bankerIn?.(b), empty: "지금은 아무도 없어요. 가공품과 자재, 예금, 대출 손님이 오면 창구에 줄을 서요", away: "일하는 시간에 와요", none: "은행원이 없어요. 손님이 스스로 창구를 써요. 은행 앱에서 정할 수 있어요" },
 };
