@@ -52,12 +52,12 @@ test("알약 차례: 병 > 품삯 > 체온 > 배고픔 > 게으름 > 체질 > �
 test("어긋나 보이던 둘(「🌅 아침형」 + 「요즘: 밤에 깨어 있어요」)은 카드에 함께 없음 — 카드엔 체질 알약 하나, 둘은 상세로 옮겨 감", () => {
   const { w, u } = night(), c = G.gullCardOf(u, w), t = cardText(c);
   assert.ok(!/아침형|야행성/.test(t), "체질 낱말은 카드에서 뺌"); assert.ok(!/밤에 깨어 있어요|요즘/.test(t), "성장 단서는 카드에서 뺌");
-  assert.deepEqual(c.pills.map(p => p.text), ["🌙 밤이라 더 빨리 지쳐요"], "기운이 실제로 더 빨리 닳으니 알약 하나");
+  assert.deepEqual(c.pills.map(p => p.text), ["🌙 밤엔 ⚡ 빨리 닳아요"], "기운이 실제로 더 빨리 닳으니 알약 하나");
   assert.equal(c.now, "쉬는 중", "지금 하는 일 줄에는 체질 안내를 붙이지 않음");
   const d = G.gullDetailHtml(u, w); assert.match(d, /🌅 아침형, 밤에 더 빨리 지쳐요/); assert.match(d, /요즘: 밤에 깨어 있어요/);
   // 밤 성향이 숨은 기본 갈매미(halfNight)는 밤에 덜 지침 → 밤엔 체질 알약이 없고 낮엔 「낮이라」
   u.disp = "night"; assert.ok(!G.gullPills(u, w, Infinity).some(p => p.key === "chrono"), "밤: 기운이 더 빨리 닳지 않으니 알약 없음");
-  w.isNight = false; assert.equal(G.gullPills(u, w, Infinity).find(p => p.key === "chrono")?.text, "☀️ 낮이라 더 빨리 지쳐요");
+  w.isNight = false; assert.equal(G.gullPills(u, w, Infinity).find(p => p.key === "chrono")?.text, "☀️ 낮엔 ⚡ 빨리 닳아요");
   assert.doesNotMatch(G.gullDetailHtml(u, w), /아침형, 밤에 더 빨리/, "상세 체질 줄도 사실만(성향 맞히기를 망치지 않게 덧붙이지 않음)");
   u.state = UnitState.Sleep; assert.ok(!G.gullPills(u, w, Infinity).some(p => p.key === "chrono"), "자는 동안은 체질 알약 없음");
 });
@@ -65,10 +65,10 @@ test("어긋나 보이던 둘(「🌅 아침형」 + 「요즘: 밤에 깨어 �
 test("아픈 갈매미: 예전엔 「지금」 줄이 「밤이라 더 빨리 지쳐요」를 띄우고 🤧 감기는 칩 줄 맨 아래 → 이제 첫 알약 · 접힌 카드 맨 앞", () => {
   const { w, u } = night(); u.sick = { kind: "cold", left: 300, med: false }; u.state = UnitState.GoToBuilding;
   const c = G.gullCardOf(u, w);
-  assert.equal(c.pills[0].key, "sick"); assert.match(c.pills[0].text, /^🤧 감기 · (곧 나아요|조금 더 쉬어야 해요|한참 쉬어야 해요)$/);
+  assert.equal(c.pills[0].key, "sick"); assert.match(c.pills[0].text, /^🤧 감기, (곧 나아요|조금 더 쉬어야 해요|한참 쉬어야 해요)$/);
   assert.equal(c.pills[0].tone, "danger"); assert.equal(c.now, "건물로 가는 중");
-  assert.match(G.gullMiniLine(u, w, c), /^🤧 감기 · 건물로 가는 중$/);
-  u.sick.med = true; assert.match(G.gullCardOf(u, w).pills[0].text, /^🤧 감기 💊 · /);
+  assert.match(G.gullMiniLine(u, w, c), /^🤧 감기, 건물로 가는 중$/);
+  u.sick.med = true; assert.match(G.gullCardOf(u, w).pills[0].text, /^🤧 감기 💊, /);
 });
 
 test("기분·배·기운 세 칸: 낱말 + 색(ok · mid · low · empty), 기운은 높을수록 좋음(예전 「피로도」는 거꾸로) · 숫자는 부르는 쪽이 🔧에서만", () => {
@@ -87,14 +87,14 @@ test("카드에 남는 것: 이름 · 직업 · 하트와 사이 낱말 · 지�
   const { w, u } = night(); u.bond = 6; u.notes = [{ text: "공사장 둘레를 맴돌았어요", n: 2 }, { text: "밤늦게까지 깨어 있었어요", n: 1 }];
   let c = G.gullCardOf(u, w);
   assert.equal(c.name, "대패"); assert.match(c.job, /^\S+ \S+/); assert.equal(c.hearts, "♥♡♡"); assert.equal(c.stage, "아는 사이");
-  assert.equal(c.growth, "🌱 성장 노트 · 단서 2 ›"); assert.equal(c.form, "", "기본 갈매미는 모습 줄 없음");
+  assert.equal(c.growth, "🌱 성장 노트, 단서 2 ›"); assert.equal(c.form, "", "기본 갈매미는 모습 줄 없음");
   assert.ok(!c.pills.some(p => p.key === "evo"));
   u.evoSoon = newsDay(w.time || 0); c = G.gullCardOf(u, w);
   const evo = c.pills.find(p => p.key === "evo"); assert.equal(evo.text, "🌱 성향 맞히기 ›"); assert.equal(evo.act, "growth"); assert.equal(evo.tone, "grow"); assert.match(evo.aria, /^곧 무언가 달라질 것 같아요/);
   w.evoPending = [u.unitId]; assert.match(G.gullPills(u, w, Infinity).find(p => p.key === "evo").aria, /^오늘/);
   // 변신한 갈매미: 모습 짧은 줄 하나, 성향 맞히기 없음
   Object.assign(u, { evo: { day: 1 }, form: "물방울", job: "fisher", disp: "sea" }); c = G.gullCardOf(u, w);
-  assert.equal(c.form, "💧 물방울 · 낚시꾼 천직 ✓"); assert.ok(!c.pills.some(p => p.key === "evo")); assert.equal(c.growth, "🌱 성장 노트 ›");
+  assert.equal(c.form, "💧 물방울, 낚시꾼 천직 ✓"); assert.ok(!c.pills.some(p => p.key === "evo")); assert.equal(c.growth, "🌱 성장 노트 ›");
   u.job = "miner"; assert.equal(G.formShortOf(u), "💧 물방울 갈매미"); u.evo.stayed = true; assert.equal(G.formShortOf(u), "🪨 든든한 기본 갈매미");
 });
 
@@ -127,7 +127,7 @@ test("화면 연결: 카드 행동 줄은 쓰다듬기 · 선물 · 이야기 ·
   const hud = src("src/ui/hud.js"), html = src("index.html");
   assert.match(hud, /acts\.append\(this\.petBtn, this\.giftBtn, k\.talk, k\.more\)/, "개편 R1: 💞 관계 자리가 💬 이야기로(관계도 앱은 없앰)");
   assert.match(hud, /k\.talk = el\("button", "", "💬 이야기"\)/); assert.ok(!/k\.rel\b|"💞 관계"|openApp\("rel"\)/.test(hud), "옛 💞 관계 단추와 관계도 앱 열기 없음");
-  assert.match(hud, /k\.talk\.onclick = \(\) => \{ const u = this\.follow; if \(!u\) return; this\.openThread\(u\.unitId\); \}/, "그 갈매미의 메시지 대화방으로");
+  assert.match(hud, /k\.talk\.onclick = \(\) => \{ const u = this\.follow; if \(!u\) return; this\.onTalk\?\.\(u, "face"\); \}/, "그 갈매미와 마주 보고 이야기(개편 R11)");
   assert.match(hud, /k\.more\.onclick = \(\) => \{ if \(this\.follow\) this\.openGullDetail\(this\.follow\); \}/);
   assert.match(hud, /k\.grow\.onclick = k\.growPill\.onclick = \(\) => \{ if \(this\.follow\) this\.openGullDetail\(this\.follow, "growth"\); \}/);
   assert.match(hud, /r\.onclick = \(\) => this\.openGullDetail\(u\)/, "목록 줄 → 상세(따라가기는 상세의 👀 단추)");

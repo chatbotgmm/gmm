@@ -37,9 +37,9 @@ export function plainLedger(flow) {
     { key: "back", icon: "🛒", title: "갈매미들이 낸 돈", sub: "장 보고 집 사며 냈어요", n: back, dir: "in" },
     { key: "printed", icon: "🖨️", title: "찍은 동전", sub: "금고에 새로 넣었어요", n: v.printed || 0, dir: "in" },
     { key: "guest", icon: "⛵", title: "손님 돈", sub: "손님이 묵고 냈어요", n: v.guest || 0, dir: "in" },
-    { key: "refund", icon: "↩️", title: "돌려받은 돈", sub: "설계비와 꾸미기 값을 돌려받았어요", n: (v.refunds || 0) + (v.customBack || 0), dir: "in" },
+    { key: "refund", icon: "↩️", title: "돌려받은 돈", sub: "꾸미기 값과 예전 설계비를 돌려받았어요", n: (v.refunds || 0) + (v.customBack || 0), dir: "in" },
     { key: "fees", icon: "📐", title: "설계비", sub: "지을 갈매미에게 줬어요", n: o.fees || 0, dir: "out" },
-    { key: "wages", icon: "🔨", title: "품삯", sub: "공사한 갈매미에게 줬어요", n: o.wages || 0, dir: "out" },
+    { key: "wages", icon: "🔨", title: "품삯", sub: "공사하고 당번 선 갈매미에게 줬어요", n: o.wages || 0, dir: "out" },
     { key: "custom", icon: "🌳", title: "섬 꾸미기", sub: "섬을 꾸미는 데 썼어요", n: o.custom || 0, dir: "out" },
     { key: "bank", icon: "🏛️", title: "은행이 쓴 돈", sub: "재료를 사고 갈매미에게 나눠 줬어요", n: (o.buy || 0) + (o.interest || 0) + (o.grant || 0), dir: "out" },
   ];
@@ -86,7 +86,7 @@ export function bankFrontHtml(list) {
 export function bankerPickHtml(w, more = (k, t, h, o) => moreBox(k, t, h, o)) {
   const bk = w?.bankB?.(); if (!bk) return "";
   const bar = w.bankerOf?.(bk) || null, inB = w.bankerIn?.(bk) || null, q = dealQueueOf(w.units || [], bk).length;
-  const now = bar ? `${josa(bar.name, "이", "가")} ${inB ? "지금 창구에 있어요" : "손님이 오면 와요"}` : "지금은 손님이 스스로 창구를 써요";
+  const now = bar ? `${josa(bar.name, "이", "가")} ${inB ? "지금 창구에 있어요" : "일하는 시간에 와요"}` : "지금은 손님이 스스로 창구를 써요";
   const list = [{ id: "", name: "은행원 없음", note: "손님이 스스로" }, ...(w.units || []).filter(u => !u.sick || u.unitId === bk.banker).map(u => ({ id: u.unitId, name: u.name || "갈매미", note: `${JOBS[u.job]?.icon || ""} ${JOBS[u.job]?.name || ""}`.trim() }))];
   const btns = list.map(o => { const on = (o.id === "" && !bar) || (!!bar && o.id === bar.unitId);
     return `<button type="button" data-banker="${kEsc(o.id)}" aria-pressed="${on}"${on ? ` class="on"` : ""}>${on ? "✓ " : ""}${kEsc(o.name)} <span class="dim">${kEsc(o.note)}</span></button>`; }).join("");
@@ -111,7 +111,7 @@ function bankVaultHtml(w, { hint = false, more } = {}) {
     `<p class="bk2-line">오늘 들어온 돈 <b>${bkSum(t.inSum, "+")}</b> 나간 돈 <b>${bkSum(t.outSum, "−")}</b></p>` +
     (owed > 0 ? `<p class="bk2-line">밀린 품삯 <b>🪙${fmtNum(owed)}</b> 갈매미 ${owedGulls.length || 1}마리</p>` : "") + mintBtn + `</section>`;
   const empty = tone === "empty" ? kList([
-    { icon: "🏗️", title: "공사가 멈춰요", sub: "설계비와 품삯을 못 줘요", tag: "div" },
+    { icon: "🏗️", title: "공사가 멈춰요", sub: "품삯을 못 줘요", tag: "div" },
     { icon: "🖨️", title: mi ? "긴급 발행을 쓰면 다시 돌아가요" : "갈매미들이 돈을 내면 다시 차요", sub: mi ? `마을 ${EMERG_GAP}일에 한 번 쓸 수 있어요` : "장보기와 집값이 금고로 와요", tag: "div" },
   ], { head: "금고가 비면 이렇게 돼요" }) : "";
   const rows = plainLedger(t);

@@ -43,7 +43,7 @@ test("💬 이름 찾기: 낱말로 나온 이름만(「꽃」이 「벚꽃이�
 test("💬 메시지 목록(개편 R2): 대화방은 실제로 온 메시지만, 최근 순 · 안 읽은 수 · 📰 마을 소식지는 아래 마을 칸 · 쉬운 보기는 살림 속사정을 거름 · ☀️ 아침 모임 띠", () => {
   const w = fresh(); w.summon(); w.summon(); const [a, b] = w.units; w.newsLog = []; w.time = NEWS_DAY_SECS * 2 + 5; const T = 1_700_000_000_000;
   assert.deepEqual(A.msgRoomsOf(w), [], "메시지가 없으면 대화방 없음(가짜 대화 없음)");
-  const empty = A.msgListHtml(w, { now: T }); assert.match(empty, /아직 온 메시지가 없어요/); assert.match(empty, /data-thread="news"/); clean(empty, "빈 메시지 목록");
+  const empty = A.msgListHtml(w, { now: T }); assert.match(empty, /아직 메시지가 없어요/); assert.match(empty, /🐦 부탁과 고마움, 🏦 금고 소식/); assert.match(empty, /data-thread="news"/); clean(empty, "빈 메시지 목록");
   addNews(w.newsLog, 10, { icon: "🏠", text: `${a.name}의 작은 집이 다 지어졌어요`, weight: 3 });
   assert.deepEqual(A.msgRoomsOf(w), [], "소식지에 이름이 나와도 대화방은 안 생김");
   for (const m of msgsFor("sick", { u: a, first: true }, w)) postMsg(w.msgs, m.room, m, T);
@@ -74,7 +74,7 @@ test("💬 대화방 안(개편 R2): 얼굴 + 말풍선 + 바로 가기 단추 �
   for (const m of msgsFor("faint", { u }, w)) postMsg(w.msgs, m.room, m, T);
   const g = A.msgThreadHtml(w, u.unitId, { jobIcon: () => "🪚", jobName: () => "🪚 목수", now: T });
   assert.equal(g, A.msgThreadHtml(w, `u:${u.unitId}`, { jobIcon: () => "🪚", jobName: () => "🪚 목수", now: T }), "unitId만 줘도 같은 방");
-  assert.match(g, /data-mgo="follow"/); assert.match(g, /너무 지쳐서 쓰러졌어/); assert.match(g, new RegExp(`data-mact="u:${u.unitId}">📍 보러 가기`)); assert.match(g, /class="m-day" role="separator">오늘/);
+  assert.match(g, /data-mgo="meet"[^>]*>👋 만나러 가기/); assert.match(g, /data-mgo="call"[^>]*>📞 전화/); assert.doesNotMatch(g, /data-mgo="follow"/); assert.match(g, /너무 지쳐서 쓰러졌어/); assert.match(g, new RegExp(`data-mact="u:${u.unitId}">📍 보러 가기`)); assert.match(g, /class="m-day" role="separator">오늘/);
   assert.ok(!/<input|<textarea/.test(g)); clean(g, "갈매미 대화방");
   postDigest(w.msgs, w, "2026-12-05", T + 1); const bk = A.msgThreadHtml(w, "bank", { now: T + 2 });
   assert.match(bk, /class="m-bub m-digest"/); assert.equal((bk.match(/<li>/g) || []).length, 3, "아침 모임은 3줄"); assert.match(bk, /data-mact="a:bank">🏦 은행 열기/); clean(bk, "은행장 대화방");
@@ -93,12 +93,12 @@ test("📞 최근 통화(개편 R2): 실제로 울린 전화만 · 받은 전화
   logCall(w.msgs, { room: "post", icon: "👵", name: "보름 할머니", topic: "등대 문 이야기", lines: ["a", "b"], ev: "storyRestore" }, false, T + 60000);
   const h = A.callsHtml(w.msgs, T + 120000);
   assert.ok(h.indexOf("보름 할머니") < h.indexOf("은행장"), "새 것부터"); assert.match(h, /못 받은 전화, 등대 문 이야기/); assert.match(h, /받은 전화, 금고가 바닥났어요/);
-  assert.match(h, /data-thread="post"/); assert.match(h, /하루에 두 통까지/); clean(h, "최근 통화");
+  assert.match(h, /data-thread="post"/); assert.match(h, /하루 2통까지/); assert.match(h, /📵 못 받으면 → 💬 메시지/); clean(h, "최근 통화");
 });
 
 test("🎒 배낭: 가진 것(가구 → 선물 → 보물, 개수) + 집에 놓기(다 지은 집 → 그 집 안) · 빈 상태", () => {
   const cat = { ITEMS, FURNITURE };
-  const empty = A.bagHtml({}, [], cat); assert.match(empty, /아직 가방이 비었어요/); assert.match(empty, /아직 다 지은 집이 없어요/); clean(empty, "빈 배낭");
+  const empty = A.bagHtml({}, [], cat); assert.match(empty, /가방이 비었어요/); assert.match(empty, /다 지은 집이 없어요/); clean(empty, "빈 배낭");
   const furn = ITEMS.find(i => i.furniture), plain = ITEMS.find(i => !i.furniture && !i.gift && !i.rareOf && !i.stampGift);
   const h = A.bagHtml({ [plain.id]: 2, [furn.id]: 1, gone: 0 }, [{ id: 7, name: "작은 집", who: "미니", comfort: 3 }], cat);
   assert.ok(h.indexOf(furn.name) < h.indexOf(plain.name), "가구가 먼저"); assert.match(h, /가진 것 2가지/); assert.match(h, /2개/);
@@ -107,7 +107,7 @@ test("🎒 배낭: 가진 것(가구 → 선물 → 보물, 개수) + 집에 놓
 });
 
 test("📸 끼룩 · 📷 카메라: 꾸민 자료 없이 「곧 열려요」만 · 끼룩은 마을 소식지로 가는 단추", () => {
-  for (const a of ["kiruk", "camera"]) { const h = A.soonHtml(a); assert.match(h, /곧 열려요/); assert.match(h, /다음 업데이트에서 열려요/); clean(h, a); }
+  for (const a of ["kiruk", "camera"]) { const h = A.soonHtml(a); assert.match(h, /곧 열려요/); assert.match(h, /다음 업데이트에 열려요/); clean(h, a); }
   assert.match(A.soonHtml("kiruk"), /data-soon="msg"/); assert.ok(!/data-/.test(A.soonHtml("camera")));
 });
 

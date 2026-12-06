@@ -49,10 +49,12 @@ test("겨울 대비: 가을 14일 안쪽이면 새 날마다 소식 한 줄, 저
 test("겨울 대비 카드: 겨울까지 N일, 버틸 수 있는 날 M일 · 여러 채면 음식 칸이 채 수만큼", () => {
   const w = town(); w.instantBuild = true; const a = put(w, "storehouse"); w.granary = 40; w.setSeason("autumn");
   const c = V.storeCardOf(a, w, undefined, new Date(2026, 10, 26, 12));
-  assert.match(c.parts[2], new RegExp(`겨울까지 <b>5일</b>, 버틸 수 있는 날 마을 시간 <b>${GR.winterDaysOf(w)}일</b>`));
+  assert.match(c.parts[0], /❄️ 겨울까지 5일/, "넉넉하면 머리 한 줄이 겨울까지 남은 날");
+  assert.match(c.parts[1], new RegExp(`겨울에 버티는 날</span><b class="row-v">${GR.winterDaysOf(w)}일</b>`));
   assert.match(c.parts[0], /40 \/ 80/);
   put(w, "storehouse", -8, 9); assert.equal(w.granaryCap(), 160); assert.match(V.storeCardOf(a, w).parts[0], /40 \/ 160/);
-  w.setSeason("winter"); assert.match(V.storeCardOf(a, w, undefined, new Date(2026, 11, 5)).parts[2], /지금 겨울, 버틸 수 있는 날/);
+  w.setSeason("winter"); assert.match(V.storeCardOf(a, w, undefined, new Date(2026, 11, 5)).parts[0], /❄️ 지금 겨울/);
+  w.granary = 5; const lowC = V.storeCardOf(a, w, undefined, new Date(2026, 11, 5)); assert.match(lowC.parts[0], /겨울 음식이 모자라요/); assert.match(lowC.parts[1], /지금 겨울, 버티는 날<\/span>/, "머리가 경고면 지금 겨울은 줄로");
 });
 
 // ---- 🧱 공용 창고
@@ -152,12 +154,16 @@ test("저장고 카드: 세 역할이 한 장에, 글은 깨끗하고 가운뎃�
   w.granary = 30; w.updatePrices();
   const c = V.storeCardOf(st, w, (k, t, h) => `<details><summary>${t}</summary>${h}</details>`, new Date(2026, 10, 20));
   const t = words(c); assert.ok(!/undefined|NaN|\[object|null/.test(t), t); assert.ok(!/[·()]/.test(t), `가운뎃점·괄호 없음: ${t}`);
-  assert.ok(t.includes(GR.GRANARY_ROLE));
-  assert.match(c.parts[3], /이 저장고 재료 <b>15 \/ 60<\/b> 🪵 12 🪨 3 ⛓️ 0/);
-  assert.match(c.parts[4], /⚖️ 음식 값 <b>🪙\d+<\/b>/);
-  const btns = c.parts[4].match(/data-act="stab" data-v="\d"/g); assert.equal(btns.length, 3);
-  assert.match(c.parts[4], /data-v="1" aria-checked="true" class="on"><b>보통<\/b>/);
-  w.setGranaryStab(0); assert.match(V.storeCardOf(st, w).parts[4], /물가 안정을 껐어요/);
+  assert.ok(!t.includes(GR.GRANARY_ROLE), "역할 문단 대신 흐름 줄과 값 띠");
+  assert.match(c.parts[2], /🏦.*창구.*→.*🧱 15 \/ 60.*🪵12 🪨3.*→.*👷.*건축가/s, "🏦 창구 → 🏚️ → 👷 건축가 흐름, 0인 재료는 숨김"); assert.doesNotMatch(c.parts[2], /⛓️0/);
+  assert.match(c.parts[3], /⚖️ 음식 값 <b>🪙\d+<\/b>/);
+  const btns = c.parts[3].match(/data-act="stab" data-v="\d"/g); assert.equal(btns.length, 3);
+  assert.match(c.parts[3], /data-v="1" aria-checked="true" class="on"><svg class="wave"[^]*?<\/svg><b>보통<\/b><span class="bc-sub">📤 한 칸 싸게</);
+  const band = w.stabBand(); assert.match(c.parts[3], w.stabSelling() ? /▼ 원래/ : /▼ 지금/, "띠에 시세 칸 표시, 싸게 푸는 중이면 원래 값"); assert.match(c.parts[3], new RegExp(`📥 🪙${band.buy} 이하 모음`)); assert.match(c.parts[3], new RegExp(`📤 🪙${band.sell + 1}부터 한 칸 싸게 풂`));
+  assert.match(c.parts[3], /반 안 차면 늘 모음<\/span><b class="row-v">40개 아래/);
+  w.setGranaryStab(2); assert.match(V.storeCardOf(st, w).parts[3], /📤 🪙3에 묶음/, "강하게는 한 해 평소 값 🪙3(granary.js stabPrice)");
+  w.setGranaryStab(0); const off = V.storeCardOf(st, w).parts[3]; assert.match(off, /📥 늘 모으는 중/); assert.doesNotMatch(off, /pband/, "끄면 값 띠 없음");
+  assert.equal(V.stabToastOf(0, "🪙3"), `⚖️ 물가 안정 끄기 → ${V.stabSubOf(0)}`, "알림과 카드가 같은 말");
 });
 
 test("🆘 먹을 길이 막힌 곳에 갇힌 배고픈 갈매미는 은행 앞으로 옮겨져 저장고에서 나눠 받음(갇히지 않았으면 그대로)", async () => {

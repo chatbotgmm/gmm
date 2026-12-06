@@ -1,4 +1,5 @@
 // 일반 건물 카드 글(ui/bldView.js) — 화면 연결 6단계: 공사장 · 밭 · 의원 · 잡화점 옷 탭
+import { JOBS } from "../src/data/catalog.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { World } from "../src/world/World.js";
@@ -23,14 +24,14 @@ test("카드 종류: 짓는 중은 공사장, 다 지은 집·밭·의원·잡�
 test("공사장: 맡은 이 없으면 ⏳ 기다림, 단계마다(가지러·모으기 n/m·짓기 바퀴) 글이 바뀌고 재료 준비 n/m을 셈", () => {
   const w = fresh(), u = w.units[0], b = placeNear(w, "house", u.x, u.z, 0);
   assert.equal(V.siteStepOf(b, w).step, "wait"); assert.equal(V.siteReadyOf(b), null);
-  let c = V.siteCardOf(b, w); clean(c.parts.join("")); assert.match(c.parts[0], /0%/); assert.match(c.parts[0], /일꾼을 기다려요/); assert.match(c.parts[1], /맡은 갈매미가 없어요/);
+  let c = V.siteCardOf(b, w); clean(c.parts.join("")); assert.match(c.parts[0], /0%/); assert.match(c.parts[0], /일꾼을 기다려요/); assert.match(c.parts[1], /아직 없음 → 🔨 건축가가 와요/);
   b.supply = { by: u.unitId, need: { wood: 5, stone: 5 }, got: { wood: 3, stone: 0 }, total: { wood: 10, stone: 10 }, cycles: 2, step: "gather" };
-  assert.equal(V.siteStepOf(b, w).text, "🪵 3/5 · 🪨 0/5 모으는 중"); assert.deepEqual(V.siteReadyOf(b), { got: 3, need: 10 });
-  c = V.siteCardOf(b, w); clean(c.parts.join("")); assert.match(c.parts[1], /data-act="follow"/); assert.match(c.parts[1], /이번에 쓸 재료 <b>3\/10<\/b>/);
+  assert.equal(V.siteStepOf(b, w).text, "🪵 3/5 🪨 0/5 모으는 중"); assert.deepEqual(V.siteReadyOf(b), { got: 3, need: 10 });
+  c = V.siteCardOf(b, w); clean(c.parts.join("")); assert.match(c.parts[1], /data-act="follow"/); assert.match(c.parts[1], /이번에 쓸 재료<\/span><b class="row-v">3 \/ 10<\/b>/);
   b.supply.step = "fetch"; assert.equal(V.siteStepOf(b, w).text, "🏦 재료 가지러 가는 중");
-  b.supply.step = "build"; assert.equal(V.siteStepOf(b, w).text, "🔨 짓는 중 · 망치질 2번 남음");
-  b.bonus = 10; b.bonusPaid = 4; assert.match(V.siteCardOf(b, w).parts[2], /👷 더 줄 품삯<\/td><td>🪙6/);
-  u.noWay = { [b.id]: w.time + 30 }; assert.match(V.siteCardOf(b, w).parts[1], /길이 없어/);
+  b.supply.step = "build"; assert.equal(V.siteStepOf(b, w).text, "🔨 짓는 중, 망치질 2번 남음");
+  b.bonus = 10; b.bonusPaid = 4; assert.match(V.siteCardOf(b, w).parts[2], /더 줄 품삯<\/span><b class="row-v">🪙6/); assert.doesNotMatch(V.siteCardOf(b, w).parts[2], /설계비/);
+  u.noWay = { [b.id]: w.time + 30 }; assert.match(V.siteCardOf(b, w).parts[1], /길이 끊겼어요/);
 });
 
 test("밭: 칸 수 · 다 자람 · 목마름(촉촉함 0.2 아래) · 자라는 단계 3가지 · 남은 시간", () => {
@@ -48,20 +49,22 @@ test("밭: 칸 수 · 다 자람 · 목마름(촉촉함 0.2 아래) · 자라는
 
 test("의원: 침대 칸(누운 환자 · 빈 침대), 당번 고르기 단추 → setDoctor, 오늘 진료 수입", () => {
   const w = fresh(), u = w.units[0], cl = placeNear(w, "clinic", u.x, u.z);
-  let c = V.clinicCardOf(cl, w); clean(c.parts.join("")); assert.match(c.parts[0], /0\/3/); assert.match(c.parts[0], /당번이 없어도/);
-  assert.equal((c.parts[1].match(/빈 침대/g) || []).length, 3);
+  let c = V.clinicCardOf(cl, w); clean(c.parts.join("")); assert.match(c.parts[0], /0\/3/); assert.match(c.parts[0], /🩺 당번 없음/);
+  assert.equal(c.parts[1], "", "빈 침대 칸과 0인 줄은 숨김(머리의 0/3이 말해 줌)");
+  for (const x of ["×0.5", "집 침대", "×2", "×3", "×4.5"]) assert.ok(c.parts[2].includes(x), `낫는 빠르기 막대: ${x}`);
   u.sick = { kind: "cold", left: 300 }; u.insideBuildingId = cl.id;
-  c = V.clinicCardOf(cl, w); assert.match(c.parts[0], /1\/3/); assert.equal((c.parts[1].match(/빈 침대/g) || []).length, 2); assert.ok(c.parts[1].includes(u.name));
-  const two = w.addUnitByName("목수"); assert.match(c.parts[2], /data-act="doctor" data-id=""/);
-  assert.ok(V.clinicCardOf(cl, w).parts[2].includes(`data-id="${two.unitId}"`), "건강한 갈매미는 당번 후보");
-  assert.ok(w.setDoctor(cl.id, two.unitId).ok); c = V.clinicCardOf(cl, w); assert.match(c.parts[0], /당번 의사: 목수/); assert.match(c.parts[2], /aria-pressed="true"[^>]*>✓ 목수/);
-  u.sick = null; c = V.clinicCardOf(cl, w); assert.equal((c.parts[1].match(/빈 침대/g) || []).length, 3, "나으면 비워짐");
+  c = V.clinicCardOf(cl, w); assert.match(c.parts[0], /1\/3/); assert.ok(c.parts[1].includes(u.name)); assert.match(c.parts[1], /섬에 아픈 갈매미<\/span><b class="row-v">1마리/);
+  const two = w.addUnitByName("목수"); assert.match(c.parts[3], /data-act="doctor" data-id=""/); assert.match(c.parts[3], /<small>🛏️ 침대만 써요<\/small>/);
+  assert.ok(V.clinicCardOf(cl, w).parts[3].includes(`data-id="${two.unitId}"`), "건강한 갈매미는 당번 후보");
+  assert.match(V.clinicCardOf(cl, w).parts[3], new RegExp(`<b>목수</b><small>${JOBS[two.job].icon} ${JOBS[two.job].name} 쉼</small>`), "후보 단추 밑에 하던 일 한 줄");
+  assert.ok(w.setDoctor(cl.id, two.unitId).ok); c = V.clinicCardOf(cl, w); assert.match(c.parts[0], /🩺 목수/); assert.match(c.parts[3], /aria-pressed="true"[^>]*><b>✓ 목수/);
+  u.sick = null; c = V.clinicCardOf(cl, w); assert.equal(c.parts[1], "", "나으면 비워짐");
 });
 
 test("잡화점 옷 탭: 옷마다 값과 '가진 갈매미 n/N'(= clothes에 든 수), 도장 가게 바로가기 · 가구 탭은 가구 값", () => {
   const w = fresh(); const s = placeNear(w, "shop", w.units[0].x, w.units[0].z); w.addUnitByName("목수"); w.units[0].clothes = ["scarf"];
   const h = V.shopCardOf(s, w, "clothes").parts.join(""); clean(h);
-  for (const id of CLOTHES_ORDER) assert.ok(h.includes(`가진 갈매미 ${V.clothesOwners(w, id)}/${w.units.length}`));
+  for (const id of CLOTHES_ORDER) assert.ok(h.includes(`👥 ${V.clothesOwners(w, id)}/${w.units.length}`));
   assert.equal(V.clothesOwners(w, "scarf"), 1); assert.match(h, /data-act="stamp"/); assert.match(h, /aria-selected="true"[^>]*>🧣 옷/);
   const f = V.shopCardOf(s, w, "furn").parts.join(""); clean(f); assert.match(f, /침대/); assert.match(f, /🪙18/);
   w.air = 3; assert.equal(V.shopTabDefault(w), "clothes"); w.air = 20; assert.equal(V.shopTabDefault(w), "furn");

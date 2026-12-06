@@ -40,7 +40,7 @@ export function boxFromSave(s) {
   const c = s.calls || {};
   b.calls = { day: typeof c.day === "string" ? c.day : null, n: Math.max(0, Math.min(CALL_DAY_CAP, c.n | 0)), evs: Array.isArray(c.evs) ? c.evs.filter(e => typeof e === "string").slice(0, 4) : [],
     log: (Array.isArray(c.log) ? c.log : []).filter(x => x && Number.isFinite(x.at) && typeof x.room === "string").slice(-CALL_LOG_MAX)
-      .map(x => ({ at: x.at, room: x.room, name: String(x.name || ""), icon: String(x.icon || "📞"), topic: String(x.topic || ""), ok: !!x.ok })) };
+      .map(x => ({ at: x.at, room: x.room, name: String(x.name || ""), icon: String(x.icon || "📞"), topic: String(x.topic || ""), ok: !!x.ok, ...(x.out ? { out: true } : {}) })) };
   const d = s.digest; if (d && typeof d.key === "string") b.digest = { key: d.key, vault: +d.vault || 0, P: Number.isFinite(d.P) ? d.P : null };
   return b;
 }
@@ -100,10 +100,10 @@ const msgPct = pi => Math.round((pi || 0) * 1000) / 10;
 /** 이벤트 → [{ room, icon, text, act?, eco?, who? }]. 글감이 없으면 빈 배열. eco = 살림 속사정(쉬운 보기에선 숨김) */
 export const MSG_KINDS = {
   // 🏦 은행장: 금고와 물가
-  vaultShort: ({ kind }) => [{ room: "bank", icon: "🏦", text: kind === "loan" ? "금고가 바닥나 가서 집 대출을 잠깐 멈췄어요. 은행에서 긴급 발행을 쓰면 다시 빌려줄 수 있어요" : "금고가 바닥났어요. 품삯이 밀리고 집 대출도 멈췄어요. 은행에서 긴급 발행을 쓸 수 있어요", act: msgGoBank }],
+  vaultShort: ({ kind }) => [{ room: "bank", icon: "🏦", text: kind === "loan" ? "금고가 바닥나 가서 집 대출을 잠깐 멈췄어요. 은행에서 긴급 발행을 쓰면 다시 빌려줄 수 있어요" : "🚨 금고 바닥: 품삯 밀림, 대출 멈춤. 은행에서 긴급 발행을 써요", act: { label: "🖨️ 긴급 발행 보러 가기", at: { app: "bank" } } }],
   vaultLow: ({ vault }) => [{ room: "bank", icon: "🏦", text: `금고에 동전이 🪙${Math.floor(vault || 0)}밖에 없어요. 큰 공사는 조금 쉬어 가도 좋아요`, act: msgGoBank }],
   vaultOk: () => [{ room: "bank", icon: "🏦", text: "금고가 다시 찼어요. 밀린 품삯도 모두 치렀어요. 고마워요" }],
-  inflation: ({ pi, P }) => [{ room: "bank", icon: "📈", text: `값이 하루 새 ${msgPct(pi)}% 올랐어요. 지금 물가 ${Math.round((P || 1) * 100)}, 기준금리를 올리면 가라앉아요`, eco: true, act: msgGoRate }],
+  inflation: ({ pi, P }) => [{ room: "bank", icon: "📈", text: `하루 +${msgPct(pi)}%, 물가 ${Math.round((P || 1) * 100)}. 기준금리를 올리면 내려가요`, eco: true, act: msgGoRate }],
   deflation: () => [{ room: "bank", icon: "🧊", text: "값이 자꾸 내려가요. 재료를 못 파는 갈매미가 생길지도 몰라요", eco: true }],
   priceStable: () => [{ room: "bank", icon: "📊", text: "사흘째 값이 그대로예요. 덕분에 마을 점수가 올랐어요", eco: true }],
   monStart: () => [{ room: "bank", icon: "🏛️", text: "은행에 중앙은행 창구를 열었어요. 처음엔 제가 알아서 맡을게요", eco: true }],
@@ -168,6 +168,12 @@ export function canCall(box, key, ev) {
 export function countCall(box, key, ev) {
   const c = box.calls; if (c.day !== key) { c.day = key; c.n = 0; c.evs = []; }
   c.n++; if (!c.evs.includes(ev)) c.evs.push(ev);
+}
+/** 내가 건 전화(개편 R11): 통화 기록에 「건 전화」로. 받았으면 그대로, 자느라 못 받았으면 갈매미 대화방에 짧은 말을 남김(하루 2통 상한과 상관없음 — 받는 전화만 셈) */
+export function logOutCall(box, call, ok, now, note = null) {
+  box.calls.log.push({ at: now, room: call.room, name: call.name, icon: call.icon || "📞", topic: call.topic || "내가 건 전화", ok: !!ok, out: true });
+  if (box.calls.log.length > CALL_LOG_MAX) box.calls.log.splice(0, box.calls.log.length - CALL_LOG_MAX);
+  return note ? postMsg(box, call.room, { icon: ok ? "📞" : "💤", text: note, who: call.name, call: ok ? "ok" : "missed" }, now) : null;
 }
 /** 통화 기록 + 대화방에 남김. ok = 받음. 못 받으면 할 말을 메시지로 */
 export function logCall(box, call, ok, now) {

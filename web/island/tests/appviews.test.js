@@ -63,12 +63,12 @@ test("시장: 시장이 없으면 안내 한 줄, 있으면 머리(음식 값·�
   const html = marketAppHtml(w);
   assert.equal(first(html, /<div class="sum"/), 0);
   assert.match(html, new RegExp(`sum-big">🪙${w.prices.food}<`));
-  assert.match(html, /팔리는 집 <b>0<\/b>채, 시장 당번 없음/);
+  assert.match(html, /sum-line">🛒 시장 당번 없음</, "팔리는 집이 0이면 그 줄은 숨김");
   assert.match(html, /오늘 산 재료 <b>0개<\/b> 🪙<b>0<\/b>, 남은 예산 🪙<b>\d+<\/b>/);
   assert.doesNotMatch(html, /상인|·/, "상인 글과 가운뎃점 없음");
   assert.deepEqual(details(html).map(d => d[0]), ["market.buy", "market.price", "market.sale", "market.food", "market.owner"]);
-  w.keeperOf = () => ({ name: "미니" }); w.keeperIn = () => true;
-  assert.match(marketAppHtml(w), /🛒 시장 당번 미니/);
+  w.keeperOf = () => ({ name: "미니" }); w.keeperIn = () => true; w.housesForSale = () => [{ defId: "house" }]; w.housePrice = () => 50;
+  assert.match(marketAppHtml(w), /팔리는 집 <b>1<\/b>채, 🛒 시장 당번 미니/);
 });
 
 test("소원: 머리(오늘의 부탁 n/N · 도장 · 소원 수), 다 들어주면 ✅ ok, 소원 목록은 짧게 + 들어주는 법은 접기", () => {
@@ -79,7 +79,7 @@ test("소원: 머리(오늘의 부탁 n/N · 도장 · 소원 수), 다 들어�
   w.daily.stamped = true; w.daily.reqs.forEach(r => { r.have = r.need; });
   h = dailyHead(w); assert.match(h, /data-tone="ok"/); assert.match(h, /✅ 다 들어줬어요/);
   const l = wishListHtml(w);
-  assert.match(l, /이룬 소원 0개/); assert.match(l, /지금은 바라는 게 없어요/); assert.deepEqual(details(l).map(d => d[0]), ["wish.list"], "개편 R3: 소원은 메시지로 오고 할 일 앱엔 접어 둔 모두 보기 한 줄");
+  assert.match(l, /✅ 이룬 소원 0</); assert.match(l, /지금은 바라는 게 없어요/); assert.deepEqual(details(l).map(d => d[0]), ["wish.list"], "개편 R3: 소원은 메시지로 오고 할 일 앱엔 접어 둔 모두 보기 한 줄");
 });
 
 test("도감 머리(꾸미기, 관계도, 소식지 화면은 개편 R1에서 배낭, 연락처, 메시지로 옮김 → tests/homeapps.test.js)", () => {

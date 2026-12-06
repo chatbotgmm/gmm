@@ -26,7 +26,7 @@ export function printAsk(n, info, { easy = !VIEW.adv } = {}) {
   const A = Math.floor(info.pocket || 0), rise = printRise(n, A), after = Math.max(0, (info.printLeft || 0) - n);
   return {
     title: `🖨️ 새 동전 🪙${n}을 찍을까요?`,
-    body: `찍은 동전은 금고로 들어와요. 설계비와 품삯으로 마을에 풀리면 물가가 오를 수 있어요.` +
+    body: `찍은 동전은 금고로 들어와요. 품삯과 매입으로 마을에 풀리면 물가가 오를 수 있어요.` +
       (rise === null ? "" : ` 예상: 마을 돈이 🪙${fmtNum(A)}에서 🪙${fmtNum(A + n)}까지 ${rise}% 늘면, 물가도 하루에 조금씩 그만큼 올라가요.`) +
       ` 찍고 나면 오늘 더 찍을 수 있는 돈 🪙${after}이 남아요.`,
     ok: `🖨️ 🪙${n} 찍기`,
@@ -115,7 +115,7 @@ export function monHtml(w, { more = (k, t, h, o) => moreBox(k, t, h, o), pstep =
 
   const helpH = `<ul class="mon-help"><li>🖨️ 새 동전은 긴급 발행으로만 생겨요. 금고가 모자랄 때 마을 ${EMERG_GAP}일에 한 번 🪙${MON.PRINT_DAY_MAX}까지 찍을 수 있어요.</li>` +
     `<li>🏛️ 기준금리를 올리면 갈매미들이 저금하고 덜 써서 물가가 내려가요. 내리면 더 쓰고 집도 잘 사요.</li>` +
-    `<li>찍은 동전은 설계비와 품삯, 매입으로 마을에 풀려요. 마을 돈이 만든 물건보다 많아지면 물가가 하루에 조금씩 올라요.</li>` +
+    `<li>찍은 동전은 품삯과 매입으로 마을에 풀려요. 마을 돈이 만든 물건보다 많아지면 물가가 하루에 조금씩 올라요.</li>` +
     `<li>세금과 집값, 장보기, 진료비 같은 돈이 금고로 돌아와요.</li>` +
     `<li>매입과 이자, 축하금은 모두 금고에서 나가요. 은행은 품삯 줄 돈 🪙${fmtNum(Math.ceil(MON.BUY_KEEP * mi.P))}을 늘 남겨 둬요.</li>` +
     `<li>사흘 내리 값이 그대로면 마을 점수가 올라요.</li></ul>`;

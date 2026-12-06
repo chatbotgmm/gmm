@@ -10,29 +10,29 @@ export const KEY_LIST = [
   { code: ["Digit5", "Numpad5"], key: "5", what: "🧹 철거", sel: '#tools [data-mode="demolish"]' },
   { code: ["Digit6", "Numpad6"], key: "6", what: "🌳 자연·지형", sel: '#tools [data-mode="nature"]' },
   { code: ["Digit7", "Numpad7"], key: "7", what: "↔ 건물 옮기기", sel: '#tools [data-mode="move"]' },
-  { code: ["KeyP"], key: "P", what: "📱 갈매폰 열기·닫기", sel: "#phoneBtn" },
-  { code: ["KeyM"], key: "M", what: "🗺️ 미니맵 켜기·끄기", sel: "#mapBtn" },
+  { code: ["KeyP"], key: "P", what: "📱 갈매폰 열고 닫기", sel: "#phoneBtn" },
+  { code: ["KeyM"], key: "M", what: "🗺️ 미니맵 켜고 끄기", sel: "#mapBtn" },
   { code: ["KeyJ"], key: "J", what: "🎯 할 일: 지금 할 일 하나, 오늘의 부탁, 별 목표", app: "wish" },
   { code: ["KeyN"], key: "N", what: "💬 메시지: 마을 소식지", app: "msg" },
   { code: ["KeyK"], key: "K", what: "📞 전화: 갈매미 연락처", app: "phone" },
   { code: ["KeyB"], key: "B", what: "🎒 배낭: 가진 것, 집에 놓기", app: "bag" },
   { code: ["KeyL"], key: "L", what: "📖 도감", app: "dex" },
-  { code: ["KeyH", "F1"], key: "H", what: "❓ 도움말 · 단축키", app: "help" },
+  { code: ["KeyH", "F1"], key: "H", what: "❓ 도움말과 단축키", app: "help" },
   { code: ["KeyZ"], key: "Z", what: "화면을 왼쪽으로 90° 돌리기", sel: "#viewL:not([hidden]), #turnBox:not([hidden]) #turnL" },
   { code: ["KeyX"], key: "X", what: "화면을 오른쪽으로 90° 돌리기", sel: "#viewR:not([hidden]), #turnBox:not([hidden]) #turnR" },
-  { code: ["KeyG"], key: "G", what: "▦ 건설 모드: 칸 격자선 켜기·끄기", sel: "#gridBtn" },
+  { code: ["KeyG"], key: "G", what: "▦ 건설 모드: 칸 격자선 켜고 끄기", sel: "#gridBtn" },
   { code: ["KeyF"], key: "F", what: "⏩ 배속 바꾸기, 유료 이용권", fn: "speed" },
 ];
 /** 원래 있던 키(뜻은 그대로) — 도움말 표에만 */
 const KEY_KEEP_LIST = [
-  ["W A S D · 방향키", "화면 옮기기, Shift와 함께 누르면 빠르게"], ["Q / E", "카메라 내리기 · 올리기"], ["Space + 끌기", "화면 돌리기. 입질 ❗ 때 누르면 🎣 당기기"],
-  ["R", "건물·가구를 시계 방향으로 돌리기"], ["Enter", "정한 자리에 건설"], ["[ ]", "붓 크기"], ["Ctrl+Z", "되돌리기"], ["Ctrl+Shift+Z · Ctrl+Y", "다시하기"],
+  ["W A S D / 방향키", "화면 옮기기, Shift와 함께 누르면 빠르게"], ["Q / E", "카메라 내리고 올리기"], ["Space + 끌기", "화면 돌리기. 입질 ❗ 때 누르면 🎣 당기기"],
+  ["R", "건물과 가구를 시계 방향으로 돌리기"], ["Enter", "정한 자리에 건설"], ["[ ]", "붓 크기"], ["Ctrl+Z", "되돌리기"], ["Ctrl+Shift+Z / Ctrl+Y", "다시하기"],
   ["Esc", "열린 것을 하나씩 닫기. 닫을 게 없으면 ☰ 메뉴"], ["Delete", "방에서 고른 가구 치우기"], ["Tab", "버튼 사이 옮기기, Enter로 누르기"],
 ];
 /** 버튼에 붙이는 작은 키 힌트(마우스로 할 때만 보임) */
 const KEY_HINTS = [['#tools [data-mode="view"]', "1"], ['#tools [data-mode="paint"]', "2"], ['#tools [data-mode="height"]', "3"], ['#tools [data-mode="build"]', "4"], ['#tools [data-mode="demolish"]', "5"], ['#tools [data-mode="nature"]', "6"], ['#tools [data-mode="move"]', "7"],
   ["#phoneBtn", "P"], ["#mapBtn", "M"], ["#cfBuild", "Enter"], ["#cfRot", "R"], ["#cfCancel", "Esc"], ["#tugBtn", "Space"], ["#phoneClose", "Esc"], ["#letterClose", "Esc"], ["#menuBtn", "Esc"], ["#viewL", "Z"], ["#viewR", "X"], ["#turnL", "Z"], ["#turnR", "X"], ["#gridBtn", "G"]];
-const KEY_OVERLAYS = ["ask", "cloudAsk", "letter", "phone"];                            // 위에 뜬 것부터(확인창 > 편지 > 갈매폰 시트 — 도감·메뉴도 이 안)
+const KEY_OVERLAYS = ["ask", "cloudAsk", "letter", "phone", "talk"];                            // 위에 뜬 것부터(확인창 > 편지 > 갈매폰 시트 — 도감·메뉴도 이 안)
 const KEY_CONTROL_SEL = "button, a[href], summary, select, [role=button]";
 
 /** main.js가 한 번 부름. hud·tools·roomView는 읽기만 하고, 동작은 기존 버튼·메서드를 그대로 부름 */
@@ -85,6 +85,7 @@ export function installKeys({ hud, tools, roomView }) {
     if (ov?.id === "cloudAsk") { hud.cloudAskCancel?.(); return true; }         // ③ 계정 충돌 창 = 나중에(cloudView.js)
     if (ov?.id === "letter") { const c = $("letterClose"); if (c?.onclick) c.click(); else ov.hidden = true; return true; }   // ③ 편지
     if (ov?.id === "phone") { hud.phoneBackStep(); return true; }               // ④ 앱 페이지 → 폰 홈(메뉴에서 왔으면 메뉴) → ⑤ 닫기
+    if (ov?.id === "talk") { hud.talkView?.close(); return true; }               // 💬 이야기(R11): 이야기만 끝냄(방·들여다보기·따라가기는 그대로)
     if (roomView?.isOpen) return false;                                         // ⑦·① 방: 고른 가구 취소 → 나가기(room.js)
     if (tools.plan || tools.mode !== "view") return false;                      // ① 정한 자리 취소 → 도구 끄기(tools.js)
     if (hud.giftPick && !hud.giftPick.hidden) { hud.giftPick.hidden = true; return true; }   // ⑥ 선물 고르는 판
@@ -157,7 +158,7 @@ export function installKeys({ hud, tools, roomView }) {
   const box = $("keyHelp");
   if (box) box.innerHTML = `<p class="dim">키보드가 있을 때 써요.</p><table class="tbl keytbl">` +
     `<tr><td>${kb("2~6")}</td><td>🔨 건설 도구 고르기</td></tr><tr><td>${kb("1")}</td><td>${KEY_LIST[0].what}</td></tr>` +
-    KEY_LIST.slice(6).map(k => `<tr><td>${kb(k.key)}${k.code.includes("F1") ? ` · ${kb("F1")}` : ""}</td><td>${k.what}</td></tr>`).join("") +
+    KEY_LIST.slice(6).map(k => `<tr><td>${kb(k.key)}${k.code.includes("F1") ? ` / ${kb("F1")}` : ""}</td><td>${k.what}</td></tr>`).join("") +
     KEY_KEEP_LIST.map(([k, v]) => `<tr><td>${kb(k)}</td><td>${v}</td></tr>`).join("") + `</table>` +
     `<p class="dim">한글 입력 상태여도 같은 자리의 키로 돼요. 갈매폰이나 편지가 열려 있으면 뒤의 화면은 키에 움직이지 않아요.</p>`;
   const kbtn = $("keysBtn"); if (kbtn) kbtn.onclick = () => { hud.openApp("help"); const sec = box?.closest("details"); if (sec) sec.open = true; (sec || box)?.scrollIntoView({ block: "start" }); };   // 도움말의 ⌨️ 단축키 칸을 펼쳐서

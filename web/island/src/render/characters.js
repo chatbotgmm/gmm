@@ -3,6 +3,7 @@
 // 처음에 한 번 받아 메모리(gullLoad.js GullPool)에 두고 섬·방이 같이 씀. 다 받을 때까지 불러오는 중 화면(캡슐 대신 모습은 없음).
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { addSip } from "./sip.js";
 
 // 가벼운 갈매미(assets/gulls: Blender로 삼각형 약 35%·텍스처 1024, tools/lighten_gulls.py)를 먼저 찾고, 없으면 원본
 export const MODEL_DIRS = ["assets/gulls/", "../village/models/", "models/"];
@@ -355,6 +356,8 @@ export async function loadCharacter(dir, cfg, tools = null, simplifyRatio = 1) {
   if (swim) { acts.Swim = mixer.clipAction(swim); clip.Swim = { len: swim.duration, hit: swim.duration }; }
   for (const [k, c] of Object.entries(makePoseClips(root, acts.Idle?.getClip()))) { acts[k] = mixer.clipAction(c); clip[k] = { len: c.duration, hit: POSE_HIT[k] }; }   // 앉기·괭이질·길 깔기
   const wear = fitWear(root);                                                       // 목도리·외투(숨긴 채로 붙여 둠, views.js가 u.wear대로 보임)
+  const sip = addSip(root, { Idle: acts.Idle?.getClip(), Sit: acts.Sit?.getClip() });   // ☕ 컵(몸 지오메트리 안, 손 뼈 아래 sipCup 뼈 · 쉬는 동안 크기 0) + 한 모금 덧셈 클립(render/sip.js)
+  if (sip) for (const [k, c] of Object.entries(sip.clips)) acts[k] = mixer.clipAction(c);
   let hand = null; root.traverse(o => { if (o.isBone && /^prop.?R$/i.test(o.name)) hand = o; });
   const inHand = {};
   if (hand && tools) {
@@ -368,7 +371,7 @@ export async function loadCharacter(dir, cfg, tools = null, simplifyRatio = 1) {
       t.visible = false; hand.add(t); inHand[k] = t;                                       // 크기는 몸 크기에 비례(자이언트는 큰 도구)
     }
   }
-  return { root, mixer, acts, cfg, anim: "", clip, inHand, wear, onceRef: null, humanSwim: !!human };
+  return { root, mixer, acts, cfg, anim: "", clip, inHand, wear, onceRef: null, humanSwim: !!human, sipFit: sip?.fit || null };
 }
 
 export function playAnim(ch, key, speed = 1, fade = 0.2, restart = false) {

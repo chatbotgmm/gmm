@@ -17,6 +17,7 @@ import { instanceChar } from "./charInstance.js";
 import { formOf } from "../world/evolve.js";
 import { packLook } from "./loadPack.js";
 import { WallLanterns } from "./wallLanterns.js";
+import { SipSteam, setSip, steamOf } from "./sip.js";
 
 const _badgeP = new THREE.Vector3(), _badgeQ = new THREE.Vector3(), _lineP = new THREE.Vector3(), _tipP = new THREE.Vector3();
 const SITE_NEAR = 34;                                                            // 공사장 배지 둘째 줄은 카메라에서 이 거리(m) 안에서만(전기 없음 배지와 같은 거리)
@@ -57,6 +58,7 @@ export class BuildingViews {
   /** 공사 중인 건물은 진행만큼 아래에서부터 솟아오르고, 반투명한 비계 상자가 둘러싼다. */
   updateConstruction(dt, focus = null) {
     this.animating = false;                                                         // 그림자가 바뀌는 중인지(솟아오르는 공사 · 보는 곳 근처의 풍차 날개) → main이 그림자 다시 그리기 간격을 정함
+    if (this.liftT > 0) { this.liftT -= dt; this.animating = true; }               // ↔ 든 건물이 막 움직임(마우스를 따라옴): 잠깐 그림자를 자주 다시 그려 옛 자리에 그림자가 남지 않게
     for (const v of this.views.values()) {
       const b = v.building, p = Math.min(1, b.hits / b.need);
       if (!v.model) continue;
@@ -99,6 +101,7 @@ export class BuildingViews {
   /** ↔ 옮기기 미리보기: 든 건물 모델을 p = { x, y, z, angle }(월드 좌표·라디안)로 띄워 옮겨 보임. null이면 제자리로(밑동 그늘도 다시) */
   preview(id, p) {
     const v = this.views.get(id); if (!v) return; this.lanterns.dirty = true;     // 벽 등불도 따라 움직임
+    const h = v.holder; if (p ? h.position.x !== p.x || h.position.y !== p.y || h.position.z !== p.z || h.rotation.y !== p.angle : v.home) this.liftT = 0.5;
     if (p) { v.home ||= { pos: v.holder.position.clone(), rot: v.holder.rotation.y }; v.holder.position.set(p.x, p.y, p.z); v.holder.rotation.y = p.angle; if (v.ground) v.ground.visible = false; return; }
     if (!v.home) return; v.holder.position.copy(v.home.pos); v.holder.rotation.y = v.home.rot; v.home = null; if (v.ground) v.ground.visible = true;
   }
@@ -407,11 +410,13 @@ const WAKE_GEO = new THREE.RingGeometry(0.86, 1, 28);
 const WAKE_MAT = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false });
 const BLOB_MAT = new THREE.MeshBasicMaterial({ color: 0x1d2b14, transparent: true, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
 const frustum = new THREE.Frustum(), projView = new THREE.Matrix4(), sphere = new THREE.Sphere();
+const SIP_NEAR = 22, SIP_MAX = 8, SIP_CAFE = 10;                                    // ☕ 벤치 코코아: 카메라에서 이 거리(m) 안 · 한 화면에 많아야 8마리 · 카페 문에서 10칸 안의 벤치
 
 export class UnitViews {
   /** pool: 갈매미 모델(불러오는 중 화면에서 한 번 받아 둔 메모리 캐시, gullLoad.js GullPool — get(이름)). 모델이 없는 갈매미는 그리지 않음(캡슐 없음 · 규칙은 그대로 돎) */
   constructor(scene, world, pool = null) {
     this.world = world; this.chars = []; this.scene = scene; this.pool = pool; this.views = [];
+    this.sipSteam = new SipSteam(SIP_MAX); scene.add(this.sipSteam.points); this.sipList = []; this.benchCafe = new Map();   // ☕ 벤치 코코아 김(장면 하나, 마시는 갈매미가 있을 때만 그리기 호출 1)
     for (const u of world.units) this.add(u);
     world.on("unitAdded", u => this.add(u));                                     // 🥚 소환
   }
@@ -445,6 +450,13 @@ export class UnitViews {
   canTip(u) {
     const v = this.views[this.world.units.indexOf(u)], can = v?.ch?.inHand.can; if (!can?.visible || !v.g.visible) return null;
     const tip = can.getObjectByName("tip"); return tip ? tip.getWorldPosition(_tipP) : null;
+  }
+  /** ☕ 카페(다 지은 것) 둘레 SIP_CAFE칸 안의 벤치인가(10초마다 다시 봄) — 그 벤치에 앉은 갈매미는 가까이 볼 때 코코아를 홀짝(화면만, 시뮬은 그대로) */
+  benchByCafe(u) {
+    const b = u.sitOn != null && this.world.buildings.get(u.sitOn); if (!b || b.defId !== "bench") return false;
+    const c = this.benchCafe.get(b.id), now = this.frameNo; if (c && now - c.at < 600) return c.ok;
+    const ok = [...this.world.buildings.values()].some(o => o.defId === "cafe" && this.world.isDone(o) && Math.hypot(o.door.x - b.door.x, o.door.z - b.door.z) <= SIP_CAFE);
+    this.benchCafe.set(b.id, { at: now, ok }); return ok;
   }
   /** 그래픽 설정: 카메라에서 이 거리(m) 안의 갈매미만 실제 그림자, 그 밖은 발밑 원판(0이면 모두 원판) */
   setShadowDist(d) { this.shadowDist = d; for (const v of this.views) v.castOn = undefined; }
@@ -482,7 +494,7 @@ export class UnitViews {
   /** 매 프레임: 위치·방향, 동작(AI가 정한 u.anim, 아니면 걷기·달리기·서 있기), 손의 도구, 낚싯줄과 찌. */
   sync(dt, playAnim, walkScale = 2.2, runScale = 1.5, speedBoost = 1, time = 0, camera = null) {
     if (camera) { projView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(projView); }
-    this.frameNo = (this.frameNo || 0) + 1; this.casting = 0;                       // casting: 실제 그림자를 드리우는(밖에 나와 있는) 갈매미 수
+    this.frameNo = (this.frameNo || 0) + 1; this.casting = 0; this.sipList.length = 0;                       // casting: 실제 그림자를 드리우는(밖에 나와 있는) 갈매미 수
     this.world.units.forEach((u, i) => {
       const v = this.views[i]; if (!v) return;                                     // 막 소환돼 아직 모습이 안 만들어진 갈매미
       if (!v.ch || v.form !== formOf(u)) this.attach(v, u);                        // 모델이 아직 없으면 올 때까지 안 그림 · 변신하면 새 모습으로(월드가 연출의 빛이 가장 밝을 때 form을 바꿈)
@@ -515,6 +527,8 @@ export class UnitViews {
         }
         const watering = u.state === "GoWater" || u.state === "Water";               // 물주기 길(물 뜨러·밭으로) 내내 물뿌리개를 듦
         for (const [k, t] of Object.entries(ch.inHand)) { const on = k === "can" ? watering || u.tool === k : u.tool === k && !watering; if (t.visible !== on) t.visible = on; }
+        if (v.sipOn === undefined || (this.frameNo + i) % 15 === 0) v.sipOn = u.state === "Sit" && !!camera && camera.position.distanceTo(g.position) < SIP_NEAR && this.benchByCafe(u);   // ☕ 가까이 볼 때만 컵(멀면 컵 없이 — 예전 그대로)
+        if (setSip(ch, v.sipOn && g.visible && this.sipList.length < SIP_MAX ? "sit" : null)) this.sipList.push({ root: ch.root, cup: v.sipCup && v.sipOf === ch ? v.sipCup : (v.sipOf = ch, v.sipCup = ch.root.getObjectByName("sipCup")), k: steamOf(ch), ph: i * 0.37 });   // 많으면 SIP_MAX마리까지만
         packLook(v, u);                                                              // 등짐: 몰아 하는 일로 모은 것 · 팔러 가는 짐(render/loadPack.js)
         if (ch.wear) for (const [slot, kind] of WEAR_SLOT) { const m = ch.wear[kind], on = u.wear?.[slot] === kind; if (m && m.visible !== on) m.visible = on; }   // 입은 옷(바뀔 때만)
         const sick = !!u.sick; if (v.sickOn !== sick || v.sickOf !== ch) { v.sickOn = sick; v.sickOf = ch; sickTint(ch, sick); }   // 아픈 동안 몸이 살짝 붉게
@@ -539,5 +553,6 @@ export class UnitViews {
         const lp = v.line.geometry.attributes.position; lp.setXYZ(0, from.x, from.y, from.z); lp.setXYZ(1, v.bob.position.x, v.bob.position.y, v.bob.position.z); lp.needsUpdate = true; v.line.geometry.computeBoundingSphere();
       }
     });
+    this.sipSteam.update(this.sipList, time);                                       // ☕ 김(마시는 갈매미가 없으면 안 그림)
   }
 }

@@ -79,7 +79,10 @@ import { Dreams } from "./world/dreams.js";
 import { Poke } from "./units/poke.js";
 import { Fuss } from "./units/fuss.js";
 import { ALERTS, BATCH_MS, batchText, makeGate, alertLine, makeBudget, quietAlert, advOnlyAlert, routeOf } from "./ui/newsAlerts.js";
-import { msgsFor, callFor, canCall, postMsg, roomMeta, postDigest } from "./world/messages.js";
+import { msgsFor, callFor, canCall, postMsg, roomMeta, postDigest, logOutCall, gullRoom, markSeen } from "./world/messages.js";
+import { TalkView } from "./ui/talkView.js";
+import { TalkFocus } from "./render/talkFocus.js";
+import { isAsleep } from "./world/dreams.js";
 import { VIEW } from "./ui/viewPrefs.js";
 import { setTerrainDetail } from "./render/groundChunks.js";
 import { plazaSlots, setPlazas } from "./render/groundPattern.js";
@@ -507,7 +510,6 @@ addEventListener("pointerdown", e => { if (e.target.closest?.("button")) sfx.pla
 const minimap = new Minimap({ getWorld: () => world, camera, controls });   // 넓은 지도: 미니맵(누르면 그곳으로)
 // 키보드·포인터 층(Esc 단계 닫기 · 열린 창 뒤로 키 안 새게 · 단축키 · 툴팁) + 새 섬·불러오기 확인창은 hud.confirm
 hud.hasSave = () => { try { return !!localStorage.getItem(SAVE_KEY); } catch { return false; } };
-installKeys({ hud, tools, roomView: { get isOpen() { return inRoom(); } } });   // 집 방·들여다보기 둘 다 「방」(Esc는 각자 닫음)
 // ☁️ 계정 저장: 💾 저장 앱 맨 위 카드. 받은 계정 섬은 여기서 올림(다녀온 사이 편지는 계정 판마다 한 번만 — cloudSync.awayFor)
 cloud = installCloud({ hud, saveKey: SAVE_KEY, gridW: GRID_W, getWorld: () => world, saveLocal: () => saveNow(), fromJSON: j => World.fromJSON(j),
   mountPulled: (w, awayBase) => { mount(w); world.savedAt = awayBase; hud.setSummon(world); const L = welcomeBack(world); hud.showLetter(L); if (!L) greetSoon(); saveNow(); } });   // 받은 섬을 바로 이 기기에도(savedAt 새로 → 다시 열어도 보상 두 번 없음)
@@ -518,6 +520,71 @@ hud.edition = edition; hud.syncEdition();
 edition.onChange(() => hud.syncEdition());
 roomView.chars = charPool; peekView.chars = charPool;                                                      // 방 안 갈매미 모델(같은 메모리 캐시를 복제해 씀)
 hud.onDecorate = b => { unitControl.setFollow(null, true); roomView.open(world, b); };
+// 💬 이야기(개편 R11, 설계 3-10): 카드 💬 이야기 · 대화방 👋 만나러 가기 · 📞 전화 걸기 · 집 방과 들여다보기 안에서 갈매미 누르기 → 같은 대화 화면(ui/talkView.js).
+//  섬은 그대로 그리고 카메라만 갈매미 앞으로(render/talkFocus.js), 끝나면 보던 시점으로. 이야기하는 갈매미만 제자리에 서서 카메라를 봄(u.talkHold, 저장 안 함)
+const islandTalk = new TalkFocus(camera, controls.target);
+islandTalk.onDone = () => { controls.enabled = true; fitView(); };
+const talkView = new TalkView({ getWorld: () => world, gate: hud.gate, sfx,
+  onClose: k => { const u = k.u; if (u) { u.talkHold = false; if (k.anim !== undefined) { u.anim = k.anim; } }
+    if (k.prevFollow !== undefined && unitControl.follow === u && k.prevFollow !== u) unitControl.setFollow(k.prevFollow && world.units.includes(k.prevFollow) ? k.prevFollow : null, true);
+    if (k.mode === "call" && world.msgs && u && world.units.includes(u)) { const meta = { room: gullRoom(u), name: u.name, icon: "📞", topic: "내가 건 전화" }, now = Date.now();
+      if (k.c.asleep) logOutCall(world.msgs, meta, false, now, "쿨쿨… 자느라 전화를 못 받았어. 일어나면 이야기하자");
+      else { logOutCall(world.msgs, meta, true, now, `통화했어요. ${k.log.find(t => t && !t.startsWith("여"))?.replace(/[.!?~]+$/, "") || "반가웠어"}`); markSeen(world.msgs, gullRoom(u)); }
+      hud.badgeKey = null; hud.drawBadges?.(); } } });
+hud.talkView = talkView;
+const gullFeet = u => new THREE.Vector3(toWorldX(u.x), u.y, toWorldZ(u.z));
+/** 섬 위 카메라 맡기기: 갈매미가 카메라 쪽을 봄(앉았거나 자면 그대로) */
+const islandCam = { start(u, o = {}) {
+  const p = gullFeet(u), dir = camera.position.clone().sub(p).setY(0), far = dir.length() > 30;
+  if (!o.asleep && u.state !== "Sit") { if (dir.lengthSq() < 1e-6) dir.set(0, 0, 1); u.heading = Math.atan2(dir.x, dir.z); }
+  else if (u.state === "Sit") dir.set(Math.sin(u.heading || 0), 0, Math.cos(u.heading || 0));
+  unitControl.zoom = null; controls.enabled = false; islandTalk.start(p, u.height ?? 0.8, dir, { snap: far }); },
+  end() { islandTalk.end(); } };
+/** 방·들여다보기 안 카메라 맡기기 */
+const viewCamOf = rv => ({ start(u) { rv.talkStart(u.unitId); }, end() { rv.talkEnd(); } });
+let talkWait = null;                                                              // 방을 막 열었을 때: 그 갈매미 모델이 방에 붙을 때까지 기다렸다 시작
+/** 이야기 열기. mode: "face" 마주 보기 · "call" 📞 내가 건 전화 · "room"·"peek" 방 안에서 누름 */
+function startTalk(u, mode = "face") {
+  if (!u || !world.units.includes(u) || !ready) return false;
+  if (!hud.phone.hidden) hud.closePhone(); hud.houseCard?.(null);
+  const b = u.insideBuildingId != null ? world.buildings.get(u.insideBuildingId) : null, asleep = isAsleep(u), bname = b ? BUILDINGS[b.defId]?.name || "건물" : "";
+  const hold = () => { if (!asleep) { u.talkHold = true; } };
+  const open = (cam, where = "") => { const prev = u.anim; hold(); if (cam === islandCam && !asleep && u.state !== "Sit") u.anim = "Idle";
+    const ok = talkView.open(u, { mode: mode === "call" ? "call" : "face", cam, where }); if (ok && talkView.cur) talkView.cur.anim = cam === islandCam && !asleep && u.state !== "Sit" ? prev : undefined; else u.talkHold = false; return ok; };
+  if (b) {
+    const inThis = (roomView.isOpen && roomView.b === b) ? roomView : (peekView.isOpen && peekView.b === b) ? peekView : null;
+    if (inThis) return open(viewCamOf(inThis));
+    if (mode === "call") return open(null, asleep ? `💤 ${bname} 안에서 자는 중` : `📞 ${bname} 안에서 받았어요`);
+    // 마주 보러 가기: 그 건물 안으로 들어가 이야기(집 = 방, 공공 건물 = 들여다보기). 못 들어가는 건물이면 얼굴 판
+    hud.leaveRoom(); if (tools.mode !== "view") tools.setMode("view");
+    if (BUILDINGS[b.defId]?.house && world.isDone(b)) { unitControl.setFollow(null, true); roomView.open(world, b); talkWait = { u, rv: roomView, t: 0 }; return true; }
+    if (canPeek(world, b) && openPeek(b)) { talkWait = { u, rv: peekView, t: 0 }; return true; }
+    return open(null, `${bname} 안에 있어요`);
+  }
+  if (mode === "call" && asleep) return open(null, "💤 자는 중");
+  if (inRoom()) { if (mode === "call") return open(null, "📞 밖에서 받았어요"); hud.leaveRoom(); }
+  if (tools.mode !== "view") tools.setMode("view");
+  const prevFollow = unitControl.follow;                                          // 끝나면 따라가기도 전처럼(전화·만나러 가기 뒤 카메라가 그 갈매미 쪽으로 다시 끌려가지 않게 — R11 검토)
+  if (prevFollow !== u) unitControl.setFollow(u, true);
+  const ok = open(islandCam); if (ok && talkView.cur) talkView.cur.prevFollow = prevFollow; else if (prevFollow !== u) unitControl.setFollow(prevFollow, true);
+  return ok;
+}
+/** 방을 연 뒤 매 프레임: 갈매미가 그 층에 보이면 이야기 시작(2초 안에 안 보이면 얼굴 판으로) */
+function stepTalkWait(dt) {
+  const w = talkWait; if (!w) return; if (!w.rv.isOpen || !world.units.includes(w.u)) { talkWait = null; return; }
+  const v = w.rv.gulls.get(w.u.unitId); w.t += dt;
+  if (v?.root?.parent) { talkWait = null; if (w.rv === roomView && roomView.life.get(w.u.unitId)?.li !== roomView.li) roomView.setLevel(roomView.life.get(w.u.unitId).li); startTalk(w.u, "face"); return; }
+  if (w.rv === roomView && w.t > 0.3) { const G = roomView.life.get(w.u.unitId); if (G && G.li !== roomView.li) roomView.setLevel(G.li); }   // 다른 층에 있으면 그 층으로
+  if (w.t > 2) { talkWait = null; startTalk(w.u, "call"); }
+}
+hud.onTalk = (u, mode) => startTalk(u, mode);
+roomView.onTalk = id => { const u = world.units.find(o => o.unitId === id); if (u) startTalk(u, "face"); };
+peekView.onTalk = id => { const u = world.units.find(o => o.unitId === id); if (u) startTalk(u, "face"); };
+const roomExit = roomView.onExit, peekExit = peekView.onExit;
+roomView.onExit = () => { talkWait = null; if (talkView.isOpen && talkView.cur?.u?.insideBuildingId != null) talkView.close(true); roomExit?.(); };
+peekView.onExit = () => { talkWait = null; if (talkView.isOpen && talkView.cur?.u?.insideBuildingId != null) talkView.close(true); peekExit?.(); };
+installKeys({ hud, tools, roomView: { get isOpen() { return inRoom(); } } });   // 💬 이야기 판(#talk)이 생긴 뒤에 — Esc·뒤로·단축키 막기가 이야기도 「열린 창」으로 봄(R11 검토). 집 방·들여다보기 둘 다 「방」(Esc는 각자 닫음)
+
 const powerRange = new PowerRange({ scene, camera, controls, getWorld: () => world, card: document.getElementById("houseCard") });   // 풍차 전기 범위 고리(풍차를 누르거나 풍차·가로등 자리를 고를 때)
 // 땅을 한 번 누름: ✨ 반짝이가 있으면 먼저 줍고(손가락 판정 지름 48px 이상 또는 1.2칸 안) 카드는 안 엶. 갈매미를 누른 것은 unitControl이 먼저 받음
 // 건물이면 카드: 집·공사장·밭·의원·잡화점은 hud(bldView.js), 풍차는 powerRange, 전기 없는 가로등·가게는 noPower(열린 카드면 까닭만 덧붙임)
@@ -556,6 +623,7 @@ function peekDoor(e) {
   const hit = doorHit(list, camera, renderer.domElement.getBoundingClientRect(), e.clientX, e.clientY, toWorldX, toWorldZ, others); if (!hit) return false;
   return openPeek(hit.b);
 }
+hud.onPeek = b => { if (b && canPeek(world, b) && tools.mode === "view" && !inRoom()) openPeek(b); };   // 건물 카드의 🚪 안 들여다보기 단추
 function openPeek(b) {
   hud.houseCard(null); powerRange.tap(null); noPower.tap(null); unitControl.setFollow(null, true);
   peekHint.hidden = true; markPeekSeen(); return peekView.open(world, b);
@@ -699,9 +767,10 @@ function frameBody() {
   if (ready) for (let k = 0; k < steps; k++) world.update(dt);                    // 불러오는 동안은 멈춤(탭이 숨으면 프레임 자체가 멈춤 + dt 상한 0.05초)
   stepGridLines(dt, gridShown({ mode: tools?.mode, on: hud?.gridOn, room: inRoom() }));   // 건설 모드 격자선(▦, 땅 셰이더 세기만)
   peekLog.attach(world); if (peekView.isOpen && peekView.world !== world) peekView.close();                                                          // 들여다보기 사건 버퍼(안 볼 때도 카페·병원 사건만 쌓음 · 저장 안 함)
+  if (talkView.isOpen && !world.units.includes(talkView.cur.u)) talkView.close(true);   // 💬 이야기하던 갈매미가 섬을 떠났거나 다른 섬을 불러옴: 이야기를 닫고 카메라를 되돌림(R11 검토)
   if (inRoom()) {                                                          // 방 화면: 섬은 그리지 않음
     daylight.world = world; storyFx.update(dt); daylight.update(dt, performance.now()); tickClock();  // 방 안에서도 바깥 시간이 흐름(방 조명·갈매미 잠자기가 따라감)
-    const rv = peekView.isOpen ? peekView : roomView; rv.update(dt); quality.frame(dt, performance.now());   // 🚪 카페·병원 들여다보기(peek.js)도 같은 길
+    const rv = peekView.isOpen ? peekView : roomView; rv.update(dt); stepTalkWait(dt); quality.frame(dt, performance.now());   // 🚪 카페·병원 들여다보기(peek.js)도 같은 길
     const ex = renderer.toneMappingExposure; renderer.toneMappingExposure = ROOM_EXPOSURE;   // 방 밝기는 방 조명이 정함(섬 노출과 따로)
     if (rv.isOpen) renderer.render(rv.scene, rv.camera); renderer.toneMappingExposure = ex; requestAnimationFrame(frame); return;
   }
@@ -722,7 +791,8 @@ function frameBody() {
     world.boatClock = clockOf(new Date()); world.boatHold = !!hud.coach?.step; }   // ⛵ 배 시계: 진짜 기기 날짜·시각(시간 배수·계절 바꿔 보기와 상관없음) · 처음 안내 중엔 첫 배를 미룸
   followSun();                                                                  // 해(달) 방향은 시간대에 따라, 그림자 범위는 보는 곳을 따라
   if (now - lastToon > 700) { toon.sweep(); lastToon = now; }   // 새로 생긴 모델도 툰으로
-  keyCamera(dt);
+  const talking = islandTalk.active;                                             // 💬 이야기 중: 카메라는 talkFocus가 맡음(키·따라가기·궤도 조작은 쉼)
+  if (!talking) keyCamera(dt);
   unitViews.sync(ready ? dt * steps : dt, playAnim, WALK_SCALE, RUN_SCALE, SPEED_BOOST, simT, camera);
   buildingViews.updateConstruction(dt, controls.target);
   juice.update();                                                                // 주스: 몸·건물 찌그러짐·떨어짐을 이번 프레임 자리에 더함(이름표·말풍선이 그 자리를 봄)
@@ -743,12 +813,13 @@ function frameBody() {
   water.userData.tick(simT); water.userData.setRain(world.weather.kind === "rain" || world.weather.kind === "storm", dt); clouds.userData.tick(dt); clouds.position.set(controls.target.x, 0, controls.target.z);   // 구름은 보는 곳을 따라감
   if (waterDirty && now - lastWater > 300) { waterWin.dirty = true; waterDirty = false; lastWater = now; }   // 땅을 바꾸면 물가 자료(깊이·파도·쓸려 오는 물)도 다시
   waterWin.update(controls.target);                                              // 보는 곳이 32칸 넘게 옮겨지면 창을 옮김
-  unitControl.update(dt);                           // 따라가기
+  if (!talking) unitControl.update(dt);             // 따라가기
   { const ms = performance.now(); fuss.step(ready ? dt * steps : 0, fussMs == null ? dt : Math.min(0.25, (ms - fussMs) / 1000)); fussMs = ms; }   // 🆘 깜짝 소동(마을 시간)·흔들기·어질어질(실제 초)·착지 — 들고 있는 위치가 정해진 뒤
   hud.showTug(!inRoom() && world.canTug(unitControl.follow), unitControl.follow?.fishT);   // 입질 동안만 당기기 버튼
   minimap.update(dt); tools.tick();                  // 십자선 모드: 화면 가운데 칸
   const lim = SOFT - GRID_W; controls.target.x = THREE.MathUtils.clamp(controls.target.x, -lim, lim); controls.target.z = THREE.MathUtils.clamp(controls.target.z, -lim, lim);   // 섬 밖 바다로도 감(끝없는 세계). 아주 먼 곳(소프트 한계)만 막음
-  controls.update(); viewCam.tick(now);   // 가까운 비스듬히: 90° 방향·거리별 각도 지킴(건설 모드도 같음)
+  if (talking || islandTalk.active) { const tu = talkView.cur?.u; if (tu && talkView.cur.cam === islandCam) islandTalk.follow(gullFeet(tu)); islandTalk.step(dt, document.documentElement.dataset.motion === "reduce"); }
+  else { controls.update(); viewCam.tick(now); }   // 가까운 비스듬히: 90° 방향·거리별 각도 지킴(건설 모드도 같음)
   hud.setHeading(viewCam.orbit().yaw);    // 화면 돌리기 알약의 나침반(바뀔 때만 DOM을 고침)
   keepCameraAboveGround();
   buildingViews.updateBadges(camera, innerWidth, innerHeight); noPower.update(innerWidth, innerHeight); spendFx.update(innerWidth, innerHeight);
@@ -796,7 +867,7 @@ hud.setQuality(quality.mode);
 requestAnimationFrame(frame);
 
 // 자동 시험용 손잡이
-window.__island = { peekView, peekLog, openPeek, camera, controls, storyFx, sfx, juice, edition, footprints, roomView, festaView, daylight, toon, quality, weatherViews, seasonLook, skyShow,
+window.__island = { peekView, peekLog, openPeek, camera, islandTalk, talkView, startTalk, controls, storyFx, sfx, juice, edition, footprints, roomView, festaView, daylight, toon, quality, weatherViews, seasonLook, skyShow,
   sky: kind => kind === "firstSnow" ? world.firstSnow(true) : world.startSky(kind, true),   // 드문 하늘을 바로 띄워 보기: "rainbow" | "meteor" | "firstSnow"
   setSeason: s => { seasonPick = s; world.setSeason(seasonNow()); }, get world() { return world; }, get chunks() { return chunks; }, get view() { return view; }, get stream() { return stream; }, get waterWin() { return waterWin; }, get tools() { return tools; }, get unitControl() { return unitControl; }, get sparkleView() { return sparkleView; }, get dreams() { return dreams; }, get dreamView() { return dreamView; }, get poke() { return poke; }, get fuss() { return fuss; }, get lifeViews() { return lifeViews; }, get moduleViews() { return moduleViews; }, get decor() { return decor; }, get unitViews() { return unitViews; }, get buildingViews() { return buildingViews; }, get boatViews() { return boatViews; }, get pierDress() { return pierDress; }, get fireworks() { return fireworks; }, get hud() { return hud; }, get rewards() { return rewards; }, reward: (ev, arg) => { const r = rewardOf(ev, arg, world); if (r) rewards.push(r); return r; }, get cloud() { return cloud; }, camera, controls, renderer, scene, viewCam, twoFinger, thumbs: buildingThumbs,
   run(seconds) { for (let i = 0, n = Math.round(seconds * 30); i < n; i++) world.update(1 / 30); } };
