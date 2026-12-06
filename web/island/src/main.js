@@ -81,7 +81,7 @@ import { Fuss } from "./units/fuss.js";
 import { ALERTS, BATCH_MS, batchText, makeGate, alertLine, makeBudget, quietAlert, advOnlyAlert, routeOf } from "./ui/newsAlerts.js";
 import { msgsFor, callFor, canCall, postMsg, roomMeta, postDigest, logOutCall, gullRoom, markSeen } from "./world/messages.js";
 import { TalkView } from "./ui/talkView.js";
-import { TalkFocus } from "./render/talkFocus.js";
+import { TalkFocus, modelH } from "./render/talkFocus.js";
 import { isAsleep } from "./world/dreams.js";
 import { VIEW } from "./ui/viewPrefs.js";
 import { setTerrainDetail } from "./render/groundChunks.js";
@@ -522,7 +522,7 @@ roomView.chars = charPool; peekView.chars = charPool;                           
 hud.onDecorate = b => { unitControl.setFollow(null, true); roomView.open(world, b); };
 // 💬 이야기(개편 R11, 설계 3-10): 카드 💬 이야기 · 대화방 👋 만나러 가기 · 📞 전화 걸기 · 집 방과 들여다보기 안에서 갈매미 누르기 → 같은 대화 화면(ui/talkView.js).
 //  섬은 그대로 그리고 카메라만 갈매미 앞으로(render/talkFocus.js), 끝나면 보던 시점으로. 이야기하는 갈매미만 제자리에 서서 카메라를 봄(u.talkHold, 저장 안 함)
-const islandTalk = new TalkFocus(camera, controls.target);
+const islandTalk = new TalkFocus(camera, controls.target, { roots: () => (worldRoot ? [worldRoot] : []) });   // 가림 살피기: 땅·건물·나무·소품·다른 갈매미(이야기하는 갈매미만 self로 뺌)
 islandTalk.onDone = () => { controls.enabled = true; fitView(); };
 const talkView = new TalkView({ getWorld: () => world, gate: hud.gate, sfx,
   onClose: k => { const u = k.u; if (u) { u.talkHold = false; if (k.anim !== undefined) { u.anim = k.anim; } }
@@ -535,10 +535,12 @@ hud.talkView = talkView;
 const gullFeet = u => new THREE.Vector3(toWorldX(u.x), u.y, toWorldZ(u.z));
 /** 섬 위 카메라 맡기기: 갈매미가 카메라 쪽을 봄(앉았거나 자면 그대로) */
 const islandCam = { start(u, o = {}) {
-  const p = gullFeet(u), dir = camera.position.clone().sub(p).setY(0), far = dir.length() > 30;
-  if (!o.asleep && u.state !== "Sit") { if (dir.lengthSq() < 1e-6) dir.set(0, 0, 1); u.heading = Math.atan2(dir.x, dir.z); }
-  else if (u.state === "Sit") dir.set(Math.sin(u.heading || 0), 0, Math.cos(u.heading || 0));
-  unitControl.zoom = null; controls.enabled = false; islandTalk.start(p, u.height ?? 0.8, dir, { snap: far }); },
+  const p = gullFeet(u), dir = camera.position.clone().sub(p).setY(0), far = dir.length() > 30, turn = !o.asleep && u.state !== "Sit";
+  if (!turn && u.state === "Sit") dir.set(Math.sin(u.heading || 0), 0, Math.cos(u.heading || 0));
+  const uv = unitViews?.views.find(v => v.g.userData.unitId === u.unitId), root = uv?.ch?.root;   // 보이는 모델 키(큰 모습도 머리까지)
+  unitControl.zoom = null; controls.enabled = false;
+  const d = islandTalk.start(p, root ? modelH(root, u.height ?? 0.8) : u.height ?? 0.8, dir, { snap: far, still: u.state === "Sit", self: uv?.g || null });   // 가리지 않는 자리를 고름
+  if (turn) u.heading = Math.atan2(d.x, d.z); },                                // 서 있으면 고른 카메라 쪽을 봄
   end() { islandTalk.end(); } };
 /** 방·들여다보기 안 카메라 맡기기 */
 const viewCamOf = rv => ({ start(u) { rv.talkStart(u.unitId); }, end() { rv.talkEnd(); } });
