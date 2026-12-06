@@ -26,6 +26,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const CHARS = JSON.parse(readFileSync(join(HERE, "../assets/gulls/chars.json"), "utf8"));
 const bodyR = o => 0.16 * (o.scale || 1) + 0.08;                                   // World.separate와 같은 몸 반지름(모델 크기 scale)
 const OVER = 0.8;
+let peekDbgN = 0;                                                                   // CROWD_PEEKDBG 표본 세기
 const TRACE = process.env.CROWD_TRACE ? process.env.CROWD_TRACE.split(",").map((v, i) => i < 2 ? v : +v) : null;
 const [mode, dir = ".", a3, a4] = process.argv.slice(2);
 

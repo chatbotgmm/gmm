@@ -281,7 +281,7 @@ function followPath(u, dt, world, rnd) {
   if (u.hurry) move *= u.hurry;                                                   // 어둠이 무서워 서두름(달리기 아님, NL.FEAR_HURRY)
   u.moveT = (u.moveT || 0) + dt;
   const want = move, x0 = u.x, z0 = u.z;
-  let guard = 0;
+  let guard = 0, skipped = false;
   while (move > 0 && u.path && u.pathIndex < u.path.length && guard++ < 20) {
     const [nx, nz] = u.path[u.pathIndex], [cx, cz] = cellOf(u);
     const tx = nx + 0.5, tz = nz + 0.5, dx = tx - u.x, dz = tz - u.z, d = Math.hypot(dx, dz);
@@ -313,9 +313,9 @@ function followPath(u, dt, world, rnd) {
     }
     // 🐦 다른 갈매미의 자리로 들어가는 걸음이면 기다리거나 옆으로 비켜 감(units/crowd.js). 비켜 간 걸음은 길 점에 닿은 것으로 치지 않고 다음 걸음에 다시 길 점을 겨눔
     const av = world.crowd ? CR.steer(world, u, ex, ez, dt, { last: u.pathIndex === u.path.length - 1, goal: [tx, tz],
-      canSkip: () => { const nx2 = u.path[u.pathIndex + 1]; return !!nx2 && lineClear(grid, cx, cz, nx2[0], nx2[1]); } }) : null;
+      canSkip: () => { const nx2 = u.path[u.pathIndex + 1]; return !skipped && !!nx2 && lineClear(grid, cx, cz, nx2[0], nx2[1]) && CR.segmentOk(grid, u.x, u.z, nx2[0] + 0.5, nx2[1] + 0.5); } }) : null;
     if (av && av.arrive) { u.pathIndex = u.path.length; break; }                 // 목적지에 누가 서 있음: 그 옆에서 도착
-    if (av && av.skip) { u.pathIndex++; continue; }                              // 지나갈 길 점에 누가 서 있음: 다음 길 점으로
+    if (av && av.skip) { u.pathIndex++; skipped = true; continue; }              // 지나갈 길 점에 누가 서 있음: 다음 길 점으로(한 프레임에 한 번 · 실제 자리에서 곧게 갈 수 있을 때만 — 아니면 모서리 우회 칸이 다시 끼어들어 길이 끝없이 늘고 제자리에 멈춤)
     if (world.crowd && !av) break;                                               // 이번 프레임은 기다림
     if (av && av.side) { const mx = av.x - u.x, mz = av.z - u.z; if (Math.hypot(mx, mz) > 1e-6) u.heading = Math.atan2(mx, mz); u.x = av.x; u.z = av.z; move -= stepLen; u.repaths = 0; continue; }
     if (d > 1e-6) u.heading = Math.atan2(dx, dz);
@@ -1333,7 +1333,7 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
         u.wantFood = null;
         const hi = swap || (M.affinity(u, f) >= 4 ? pick(["♥♥", "보고 싶었어!", "단짝!"], rnd) : pick(["♪", "♥", "안녕!"], rnd));
         if (!palUp) emote(u, hi, swap ? 2.4 : undefined);                         // 사이가 한 단계 올랐을 땐 그 말풍선(친구!·단짝!)을 그대로 둠
-        if ([US.Idle, US.Wander].includes(f.state) && !world.meet?.ids?.includes(f.unitId)) { setIdle(f, rnd, world, 1.2); f.state = US.Greet;   // 아침·저녁 모임에 선 친구는 인사만 받고 자리를 지킴 face(f, u.x, u.z); if (!palUp) emote(f, swap ? "🤝" : "!");
+        if ([US.Idle, US.Wander].includes(f.state) && !world.meet?.ids?.includes(f.unitId)) { setIdle(f, rnd, world, 1.2); f.state = US.Greet; face(f, u.x, u.z); if (!palUp) emote(f, swap ? "🤝" : "!");   // 아침·저녁 모임에 선 친구는 인사만 받고 자리를 지킴
           doOnce(f, "Jump", null, () => setIdle(f, rnd, world)); }
         doOnce(u, "Jump", null, () => done(u, 0.8 + (100 - (u.needs?.social ?? 100)) / 120, rnd, world));
         if (u.needs) u.needs.social = Math.min(100, u.needs.social + 35); if (f.needs) f.needs.social = Math.min(100, f.needs.social + 25);

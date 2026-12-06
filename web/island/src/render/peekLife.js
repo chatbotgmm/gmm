@@ -115,7 +115,7 @@ export class PeekLife {
       let home = null, pose = "stand";
       if (r.role === "staff") home = (sp.staff || [])[0];
       else if (r.role === "work") home = sp.work || (sp.staff || [])[0];
-      else if (r.role === "queue") { const i = Math.max(0, queue.indexOf(u)), q = sp.queue || []; home = q[Math.min(i, q.length - 1)]; if (i >= q.length) home = [home[0], home[1] + 0.85 * (i - q.length + 1), home[2]]; }
+      else if (r.role === "queue") { const i = Math.max(0, queue.indexOf(u)), q = sp.queue || []; home = q[Math.min(i, q.length - 1)]; if (i >= q.length) home = this.queueExtra(i - q.length) || [home[0], home[1] + 0.85 * (i - q.length + 1), home[2]]; }   // 🐦 줄 칸이 모자라면 줄 끝에서 가까운 빈 바닥 칸(예전엔 0.85칸씩 뒤로 → 문 자리·벽 밖에 겹쳐 섬)
       else if (r.role === "tub") { const i = takeSlot("tub", id, (sp.tub || []).length); home = sp.tub[i]; pose = "tub"; }
       else if (r.role === "sing") { const i = takeSlot("sing", id, (sp.sing || []).length); home = sp.sing[i]; if (G.role0 !== "sing") { if (G.role0 && !first) this.sayOn(G, "🎵 같이 노래해요"); G.singT = i * 0.8; } }   // 둘째가 들어와 노래를 시작함(상태가 바뀐 때만)
       else if (r.role === "view") { const ex = ctx.exhibits, i = takeSlot("view", id, ex.length), e = ex[i]; home = e.spot; G.icon = "👀"; G.label = `${e.fish.name} 구경 중`; G.ex = e.slot; }
@@ -167,6 +167,24 @@ export class PeekLife {
       const dd = Math.hypot(cx - ex, cz - ez); if (dd < bd) { bd = dd; best = [cx, cz, eyaw, "stand"]; }
     }
     return best || [ex, ez, eyaw, "stand"];
+  }
+  /** 줄 칸(spots.queue)이 모자랄 때 k번째 덧줄 자리: 줄 끝 칸에서 걸어서 가까운 빈 바닥 칸들을 줄처럼 이은 것(카운터 뒤 빼고 · 문 칸·줄 칸·창구·당번·의자/선 자리에서 0.8칸 넘게 떨어진 곳), 줄 앞쪽을 봄. 방 모양이 그대로라 한 번만 셈 */
+  queueExtra(k) {
+    if (!this._qx) {
+      const L = this.L, m = this.map, sp = L.spots, q = sp.queue || [], out = []; this._qx = out; if (!q.length) return null;
+      const avoid = [...q, ...(sp.staff || []), ...(sp.seats || []), ...(sp.stand || [])]; if (sp.serve) avoid.push(sp.serve);
+      const [ex, ez] = entrySpot(L), last = q[q.length - 1], prev = q[q.length - 2] || last, zMin = Math.min(...q.map(p => p[1])) - 0.5;   // 줄보다 안쪽(카운터·창구 뒤 당번 자리)으로는 안 감
+      const s0 = Math.floor(last[0]) + Math.floor(last[1]) * m.w, seen = new Set([s0]), Q = [s0];
+      for (let i = 0; i < Q.length; i++) { const c = Q[i], x = c % m.w, z = (c - x) / m.w, cx = x + 0.5, cz = z + 0.5;
+        if (m.ok(x, z) && cz > zMin && Math.hypot(cx - ex, cz - ez) > 0.9 && !avoid.some(p => Math.hypot(p[0] - cx, p[1] - cz) < 0.8) && !out.some(p => Math.hypot(p[0] - cx, p[1] - cz) < 0.8)) out.push([cx, cz, Math.atan2(prev[0] - cx, prev[1] - cz)]);
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, nz = z + dz, n = nz * m.w + nx; if (nx < 0 || nz < 0 || nx >= m.w || nz >= m.d || seen.has(n) || !m.ok(nx, nz)) continue; seen.add(n); Q.push(n); } }
+      // 줄처럼 이어지게: 앞 자리에서 가장 가까운 칸을 차례로(줄이 한 칸씩 당겨질 때 서로 엇갈려 지나가지 않고 바로 앞 자리로 감)
+      const chain = []; let at = last;
+      while (out.length) { let bi = 0; for (let i = 1; i < out.length; i++) if (Math.hypot(out[i][0] - at[0], out[i][1] - at[1]) < Math.hypot(out[bi][0] - at[0], out[bi][1] - at[1]) - 1e-6) bi = i;
+        const c = out.splice(bi, 1)[0]; c[2] = Math.atan2(at[0] - c[0], at[1] - c[1]); chain.push(c); at = c; }
+      this._qx = chain;
+    }
+    return this._qx.length ? this._qx[k % this._qx.length] : null;
   }
   /** 입구 자리(e) 둘레에 이미 있는 갈매미 수(새로 들어오는 갈매미를 문 밖으로 그만큼 물려 세움) */
   atDoor(e, me) { let k = 0; for (const o of this.g.values()) if (o !== me && Math.hypot(o.x - e[0], o.z - e[1]) < 0.55 + 0.6 * k) k++; return k; }
@@ -220,6 +238,7 @@ export class PeekLife {
       if (G.sayT > 0) G.sayT -= dt; if (G.onceT > 0) G.onceT -= dt; if (G.flash && (G.flash.t -= dt) <= 0) G.flash = null;
       if (G.exitAfter && !G.leaving && (((G.exitT -= dt) <= 0) || (!G.path && !G.acts.length))) { G.exitAfter = false; G.leaving = true; G.leaveT = PL.LEAVE_MAX; G.acts = []; G.pose = "stand"; G.flash = null; G.icon = "👋"; G.label = "나가는 중"; this.goTo(G, entrySpot(this.L)); }
       if (G.leaving) { G.leaveT -= dt; if (!G.path || G.leaveT <= 0) { this.g.delete(id); continue; } }
+      else if (G.path && !G.acts.length && G.home && G.goal && Math.hypot(G.goal[0] - G.home[0], G.goal[1] - G.home[1]) > 0.05) this.goTo(G, G.home);   // 🐦 걷는 동안 자리가 바뀜(줄이 당겨짐): 옛 자리로 가던 길을 버리고 새 자리로(예전엔 옛 자리까지 갔다 돌아와 좁은 문 앞 줄에서 서로 엇갈림)
       else if (!G.path) {
         const a = G.acts[0];
         if (a && !a.started) { a.started = true; if (a.at) this.goTo(G, a.at); }
