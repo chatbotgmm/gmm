@@ -17,11 +17,13 @@ function town() {
   w.units.forEach((u, i) => { u.coins = 400 + i * 100; });
   w.bank.vault = 300; return w;
 }
+/** 🖨️ 긴급 발행(개편 R4: 금고가 모자랄 때 마을 3일에 한 번)을 시험 받침으로: 금고를 잠깐 비우고 찍은 뒤 되돌림(장부엔 찍은 돈만 남음) · 쿨을 지움 */
+const emerg = (w, n) => { const keep = w.bank.vault; w.bank.vault = 0; const got = w.print(n); w.bank.vault += keep; w.bank.mon.emDay = 0; return got; };
 /** 화면에 나오는 글만(태그·속성 빼고) */
 const textOf = html => html.replace(/<[^>]*>/g, " ").replace(/&[a-z#0-9]+;/g, " ");
 
 test("장부 쉬운 말: 세금·집 계약금·대출 상환은 「갈매미들이 낸 돈」 한 줄, 0인 줄은 빠짐, 들어온 돈 먼저", () => {
-  const w = town(); w.print(100); w.led("tax", 3); w.led("house", 20); w.led("repay", 4); w.led("wages", 7); w.led("fees", 25);
+  const w = town(); emerg(w, 100); w.led("tax", 3); w.led("house", 20); w.led("repay", 4); w.led("wages", 7); w.led("fees", 25);
   const rows = plainLedger(dayFlow(todayOf(w)));
   assert.deepEqual(rows.map(r => [r.title, r.n, r.dir]), [["갈매미들이 낸 돈", 27, "in"], ["찍은 동전", 100, "in"], ["설계비", 25, "out"], ["품삯", 7, "out"]]);
   for (const r of rows) { assert.ok(r.sub && r.icon); assert.ok(!/[()·]/.test(r.title + r.sub), `괄호·가운뎃점 없음: ${r.title} ${r.sub}`); assert.ok(!/세금|숙박|대출|물가/.test(r.title + r.sub), "쉬운 말에 속사정 없음"); }
@@ -29,19 +31,21 @@ test("장부 쉬운 말: 세금·집 계약금·대출 상환은 「갈매미들
   assert.deepEqual(plainLedger(null), []);
 });
 
-test("은행 앱 쉬운 보기: 칸은 [내 금고 | 내역], 잔액 카드와 찍기 단추와 오늘 장부, 대출·마을 돈·물가·세금은 없음", () => {
-  const w = town(); w.print(100); w.led("tax", 3); w.led("wages", 7);
-  assert.deepEqual(bankTabsOf().map(t => t.label), ["내 금고", "내역"]);
+test("은행 앱 쉬운 보기: 칸은 [내 금고 | 🏛️ 기준금리 | 내역](개편 R4 사용자 결정 4), 잔액 카드와 긴급 발행 단추와 오늘 장부, 대출·마을 돈·세금은 없음", () => {
+  const w = town(); emerg(w, 100); w.led("tax", 3); w.led("wages", 7);
+  assert.deepEqual(bankTabsOf().map(t => t.label), ["내 금고", "내역"], "중앙은행이 없는 섬");
+  assert.deepEqual(bankTabsOf({ mon: true }).map(t => t.label), ["내 금고", "🏛️ 기준금리", "내역"]);
   for (const tab of ["vault", "log", "loan", "mon"]) {
     const h = bankApp2Html(w, { tab, adv: false }), t = textOf(h);
-    assert.ok(!/mon-kpis|금리|물가|세금|숙박|마을에 도는 돈|×\d/.test(h), `쉬운 은행(${tab})엔 속사정 없음`);
+    assert.ok(!/mon-kpis|세금|숙박|마을에 도는 돈|×\d/.test(h), `쉬운 은행(${tab})엔 속사정 없음`);
     assert.ok(!/[()·]/.test(t), `쉬운 은행(${tab}) 글에 괄호·가운뎃점 없음: ${t.match(/.{0,20}[()·].{0,20}/)?.[0]}`);
     assert.ok(!/undefined|NaN/.test(h));
-    assert.match(h, /data-bktab="vault"/); assert.match(h, /data-bktab="log"/); assert.ok(!/data-bktab="loan"|data-bktab="mon"/.test(h));
+    assert.match(h, /data-bktab="vault"/); assert.match(h, /data-bktab="log"/); assert.match(h, /data-bktab="rate"/); assert.ok(!/data-bktab="loan"|data-bktab="mon"/.test(h));
     if (tab === "loan" || tab === "mon") assert.match(h, /data-tab="vault"/, "쉬운 보기에 없는 칸은 내 금고로");
   }
   const v = bankApp2Html(w, { tab: "vault" });
-  assert.match(v, /class="bk2-card" data-tone="ok"/); assert.match(v, /class="bk2-num" data-v="400">400</); assert.match(v, /data-mint="open"/);
+  assert.match(v, /class="bk2-card" data-tone="ok"/); assert.match(v, /class="bk2-num" data-v="400">400</); assert.ok(!/data-mint="open"/.test(v), "금고가 넉넉하면 긴급 발행 단추 없음");
+  assert.match(v, /class="rt-vband k-card" data-word="idle"/, "금고 알맞음 띠(남아돎)"); assert.match(v, /data-bktab="rate"[\s\S]*기준금리 2%/, "기준금리 한 줄");
   assert.match(v, /오늘 들어온 돈 <b>\+103<\/b> 나간 돈 <b>−7<\/b>/); assert.match(v, /갈매미들이 낸 돈/); assert.match(v, /찍은 동전/);
   assert.match(v, /자세히 보기를 켜면 나와요/);
   const lg = bankApp2Html(w, { tab: "log" }); assert.match(lg, /<span>오늘<\/span>/); assert.match(lg, /하루 끝 금고 🪙400/);
@@ -50,7 +54,7 @@ test("은행 앱 쉬운 보기: 칸은 [내 금고 | 내역], 잔액 카드와 �
 
 test("은행 앱 자세히 보기: 대출 칸(대출·마을 돈·가공품 접기)과 중앙은행 칸이 더 생김, 경제가 없는 섬은 빈 상태", () => {
   const w = town();
-  assert.deepEqual(bankTabsOf({ adv: true, mon: true }).map(t => t.v), ["vault", "log", "loan", "mon"]);
+  assert.deepEqual(bankTabsOf({ adv: true, mon: true }).map(t => t.v), ["vault", "rate", "log", "loan", "mon"]);
   assert.deepEqual(bankTabsOf({ adv: true, mon: false }).map(t => t.v), ["vault", "log", "loan"]);
   assert.equal(bankTabFix("mon", bankTabsOf()), "vault"); assert.equal(bankTabFix("log", bankTabsOf()), "log");
   const loan = bankApp2Html(w, { tab: "loan", adv: true });
@@ -75,9 +79,9 @@ test("금고 바닥: 빨간 카드, 밀린 품삯 줄, 「금고가 비면」 �
   const w = town(); w.bank.vault = 0; w.bank.owed = 12; w.units[0].wageOwed = 12;
   const h = bankApp2Html(w);
   assert.match(h, /data-tone="empty"/); assert.match(h, /바닥났어요/); assert.match(h, /밀린 품삯 <b>🪙12<\/b> 갈매미 1마리/);
-  assert.match(h, /금고가 비면 이렇게 돼요/); assert.match(h, /🖨️ 동전 찍어 품삯 주기/);
-  w.bank.vault = 1000; for (const n of [200, 100]) assert.equal(w.print(n), n);
-  assert.match(bankApp2Html(w), /<button type="button" class="bk2-mint" disabled>🖨️ 이번 날은 다 찍었어요/);
+  assert.match(h, /금고가 비면 이렇게 돼요/); assert.match(h, /🖨️ 긴급 발행으로 품삯 주기/);
+  assert.equal(w.print(100), 100); w.bank.vault = 0; w.bank.short = 1;
+  assert.match(bankApp2Html(w), /<button type="button" class="bk2-mint" disabled>🖨️ 긴급 발행은 3일 뒤에/);
 });
 
 test("은행 앞: 은행 안이나 볼일로 문 앞에 온 갈매미만, 아무도 없으면 줄을 안 그림, 이름은 이스케이프", () => {
@@ -93,25 +97,28 @@ test("은행 앞: 은행 안이나 볼일로 문 앞에 온 갈매미만, 아무
   assert.match(bankFrontHtml(bankFrontOf(w)), /&lt;모래&gt;가 은행에 왔어요/);
 });
 
-test("찍기 아래 판: 50·100·200 큰 칸(남은 양보다 크면 꺼짐), 「이번 날 더 찍을 수 있어요」, 「찍고 나면 금고」, 비용 줄은 0이면 없음", () => {
-  const w = town(); w.print(100);
+test("긴급 발행 아래 판: 50·100 큰 칸, 「한 번에 찍을 수 있어요」, 「찍고 나면 금고」, 비용 줄은 0이면 없음, 쿨이면 꺼짐", () => {
+  const w = town(); w.bank.vault = 10;
   const h = mintSheetHtml(w, { step: 200, easy: true });
-  assert.match(h, /data-mint="step" data-v="200" aria-pressed="true"/); assert.match(h, /이번 날 더 찍을 수 있어요[\s\S]*🪙200/); assert.match(h, /찍고 나면 금고[\s\S]*🪙600/);
-  assert.match(h, /data-mint="go" data-v="200">🖨️ 🪙200 찍기/); assert.ok(!/꿈방울|🫧/.test(h), "비용이 0이면 비용 줄 없음");
+  assert.match(h, /data-mint="step" data-v="100" aria-pressed="true"/, "없는 200은 100으로"); assert.match(h, /한 번에 찍을 수 있어요[\s\S]*🪙100/); assert.match(h, /찍고 나면 금고[\s\S]*🪙110/);
+  assert.match(h, /다음 긴급 발행[\s\S]*마을 3일 뒤/);
+  assert.match(h, /data-mint="go" data-v="100">🖨️ 🪙100 찍기/); assert.ok(!/꿈방울|🫧/.test(h), "비용이 0이면 비용 줄 없음");
   assert.ok(!/[()·]/.test(textOf(h)), "괄호·가운뎃점 없음");
-  w.print(100); const h2 = mintSheetHtml(w, { step: 200 });
-  assert.match(h2, /data-v="200" aria-pressed="false" disabled/); assert.match(h2, /data-v="100" aria-pressed="true"/, "남은 100이면 100으로 고침");
-  w.print(100); assert.match(mintSheetHtml(w), /class="go bk2-do" disabled>🖨️ 이번 날은 다 찍었어요/);
+  w.print(50); const h2 = mintSheetHtml(w, { step: 100 });
+  assert.match(h2, /class="go bk2-do" disabled>🖨️ 지금은 못 찍어요/); assert.match(h2, /3일 뒤에 다시 쓸 수 있어요/);
   const old = World.create(7, seededRandom(3)); if (!old.monInfo?.()) assert.equal(mintSheetHtml(old), "");
 });
 
-test("꿈방울 훅: mintCost(n)은 늘 { dream: 0 }, 비용 0이면 print가 예전과 같음, 낼 수 있나는 가진 수로", () => {
+test("꿈방울 훅: 지갑(mintPurse)이 없으면 { dream: 0 }, 생기면 3개 · 비용 0이면 print가 그대로, 낼 수 있나는 가진 수로", () => {
   for (const n of MON.PRINT_STEPS) assert.deepEqual(MON.mintCost(n), { dream: 0 });
+  assert.deepEqual(MON.mintCost(100, { mintPurse: () => ({ dream: 5 }) }), { dream: 3 }, "#47 꿈방울 지갑이 생기면 3개");
   assert.equal(MON.mintPayable({ dream: 0 }), true); assert.equal(MON.mintPayable(null), true);
   assert.equal(MON.mintPayable({ dream: 2 }, { dream: 1 }), false); assert.equal(MON.mintPayable({ dream: 2 }, { dream: 2 }), true); assert.equal(MON.mintPayable({ dream: 2 }), false);
-  const w = town(), v0 = w.bank.vault; assert.equal(w.print(100), 100); assert.equal(w.bank.vault, v0 + 100); assert.equal(w.printLeft(), 200);
+  const w = town(); w.bank.vault = 10; const v0 = w.bank.vault; assert.equal(w.print(100), 100); assert.equal(w.bank.vault, v0 + 100); assert.equal(w.printLeft(), 0, "3일 쿨");
+  const p = town(); p.bank.vault = 10; let spent = null; p.mintPurse = () => ({ dream: 2 }); p.mintSpend = c => { spent = c; };
+  assert.equal(p.print(100), 0, "꿈방울 2개로는 못 찍음"); p.mintPurse = () => ({ dream: 3 }); assert.equal(p.print(100), 100); assert.deepEqual(spent, { dream: 3 }, "찍으면 꿈방울을 냄");
   const src = readFileSync(new URL("../src/world/World.js", import.meta.url), "utf8");
-  assert.match(src, /MON\.mintPayable\(MON\.mintCost\(n, this\)/, "World.print이 비용 훅을 거침");
+  assert.match(src, /MON\.mintPayable\(cost, this\.mintPurse\?\.\(\)\)/, "World.print이 비용 훅을 거침");
 });
 
 test("찍기 순간 규칙: 효과 끄기면 숫자만, 첫 찍기만 동전, 섬 연출은 화면에 보일 때 1.5초에 한 번, 동전 2~4개", () => {
@@ -127,7 +134,7 @@ test("찍기 순간 규칙: 효과 끄기면 숫자만, 첫 찍기만 동전, �
   assert.equal(mintCountAt(100, 200, 0), 100); assert.equal(mintCountAt(100, 200, 1), 200); assert.equal(mintCountAt(100, 200, 5), 200);
   assert.ok(mintCountAt(100, 200, 0.5) > 150, "끝이 느려지는 꼴");
   // 하루 첫 찍기 판정은 World 'monPrint'의 today(그날 찍은 합)로
-  const w = town(), ev = []; w.on("monPrint", e => ev.push(mintFirstToday(e))); w.print(50); w.print(100); assert.deepEqual(ev, [true, false]);
+  const w = town(), ev = []; w.on("monPrint", e => ev.push(mintFirstToday(e))); emerg(w, 50); emerg(w, 100); assert.deepEqual(ev, [true, false]);
 });
 
 test("은행 건물 누르기: 둘러보기에서 다 지은 은행만 폰을 엶, 카드 종류(bldKindOf)는 그대로, main.js가 카드보다 먼저 고름", () => {

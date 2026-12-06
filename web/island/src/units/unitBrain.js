@@ -987,7 +987,7 @@ function chooseNext(u, world, rnd) {
     if (cdef && (u.coins || 0) >= cdef.price + 2 * world.foodPrice() && startPath(u, world, shop.door.x, shop.door.z)) { u.state = US.GoMarket; u.shop = { kind: "clothes", id: cw }; emote(u, `추웠으니 ${cdef.name} 사야지 ${cdef.icon}`, 2.4); return; }
     if (home && fshop && rnd() < 0.35) {                                          // 집이 있으면 남는 돈으로 잡화점·가구가게에서 가구를 삼(밥값 두 번어치는 남김, 빚이 있으면 그날 갚을 몫도 — bank.js spareOf)
       const want = F.nextWant(home), price = want && FURNITURE[want].price;
-      if (want && spareOf(u) >= price + 2 * world.foodPrice() && startPath(u, world, fshop.door.x, fshop.door.z)) { u.state = US.GoMarket; u.shop = { kind: "furnish", id: want }; emote(u, `${FURNITURE[want].name} 사러!`); return; }
+      if (want && spareOf(u) >= (price + 2 * world.foodPrice()) / (world.demandNow?.() ?? 1) && startPath(u, world, fshop.door.x, fshop.door.z)) { u.state = US.GoMarket; u.shop = { kind: "furnish", id: want }; emote(u, `${FURNITURE[want].name} 사러!`); return; }
     }
   }
   // 만족도가 낮으면(75 아래) 스스로 동네를 고침: 집 앞 마당 고르기 · 장식 주문. 낮을수록 더 자주(길은 깔지 않고 부탁만 — 아래 askRoad)

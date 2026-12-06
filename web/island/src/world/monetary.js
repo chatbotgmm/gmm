@@ -14,10 +14,10 @@
 export const STEPS = [0, 15, 30, 45, 60, 90];
 export const STEP_NAME = ["멈춤", "아주 적게", "적게", "조금", "보통", "많이"];
 export const STEP_DEFAULT = 60;
-/** 🏦 금리(%/마을 하루) 0~5, 기본 1 */
-export const RATE_MAX = 5, RATE_DEFAULT = 1;
-/** 🖨️ 찍어내기: 한 번에 찍는 양(동전) · 마을 하루 합 상한 */
-export const PRINT_STEPS = [50, 100, 200], PRINT_DAY_MAX = 300;
+import * as RT from "./rate.js";
+// 🏦 기준금리(%/마을 하루) 0~6, 0.5%p 눈금, 기본 2: world/rate.js(RATE_MAX · RATE_DEFAULT)
+/** 🖨️ 긴급 발행(개편 R4): 한 번에 찍는 양(동전) · 한 번 상한. 마을 3일에 한 번, 금고가 모자랄 때만(rate.js emergOk) */
+export const PRINT_STEPS = RT.EMERG_STEPS, PRINT_DAY_MAX = RT.EMERG_MAX;
 export const BUY_KEEP = 60;         // 가공품·저장고·소지품 매입·예금 이자·축하금·창업 자금을 내고도 금고에 남기는 돈(× P): 품삯·설계비 몫.
                                     // 60일 시뮬(찍지 않음, 씨앗 3·5·7): 60 → 다 지은 건물 60·금고<1 날 0~1 / 20 → 25·0~1 / 0 → 22·52~55(밀린 품삯 날 4~8). 남기지 않으면 매입이 금고를 비워 공사가 멈춤
 export const SHOP = 0.25;           // 저녁 장보기: 여윳돈의 몫
@@ -48,14 +48,17 @@ export const STABLE_PI = 0.01, STABLE_DAYS = 3, STABLE_SCORE = 10;
 /** 새 중앙은행 기록. old = 옛 저장(적응 4일 + 자동) */
 export const newMon = (old = false) => ({
   P: 1, pi: 0, Pstar: 1,               // 물가 · 오늘 변화 · 목표 물가
-  step: STEP_DEFAULT, rate: RATE_DEFAULT, auto: true,
+  step: STEP_DEFAULT, rate: RT.RATE_DEFAULT, auto: true,
+  rateOn: RT.RATE_DEFAULT, rauto: true,   // 🏛️ 오늘 들고 있는 금리(rate는 다음 마을 날부터 들 값) · 은행장 자동(금리)
+  rquiet: 0,                           // 기준금리를 마지막으로 바꾼 뒤 지난 마을 날(은행장 자동이 띠 안에서 오락가락하지 않게, rate.js AUTO_HOLD)
+  emDay: 0, push: 0,                   // 🖨️ 마지막 긴급 발행 마을 날 · 다음 날 목표 물가에 더할 몫
   left: null,                          // 오늘 남은 매입 한도(null = 아직 안 채움 → 처음 쓸 때 채움)
   cap: 0, used: 0,                     // 오늘 한도 · 오늘 매입한 돈
   made: 0, Yd: [],                     // 오늘 만든 물건 · 최근 3일
   adapt: ADAPT_DAYS, days: 0,          // 남은 적응 날 · 지난 마을 날 수
   giftDay: 0, printDay: 0, printed: 0,   // 🎁 나눠 준 날 · 🖨️ 마지막으로 찍은 날 · 그날 찍은 합
   jlShare: 0, stableRun: 0, downRun: 0,
-  flags: { infl: 0, defl: 0, stable: 0, cap: 0 },
+  flags: { infl: 0, defl: 0, stable: 0, cap: 0, idle: 0 },
   hist: [],                            // 최근 7일 [{ d, P, pi, step, rate, A, saved }]
   started: old ? 0 : 1,                // 0 = 옛 저장에 처음 생김(소식 한 번)
 });
@@ -66,23 +69,26 @@ export function monFromSave(j) {
   if (!j || typeof j !== "object") return newMon(true);
   const m = newMon();
   m.P = monClamp(monNum(j.P, 1), P_MIN, P_MAX); m.pi = monClamp(monNum(j.pi), PI_DN, PI_UP); m.Pstar = Math.max(0, monNum(j.Pstar, 1));
-  m.step = STEPS.includes(+j.step) ? +j.step : STEP_DEFAULT; m.rate = monClamp(Math.round(monNum(j.rate, RATE_DEFAULT)), 0, RATE_MAX); m.auto = j.auto !== false;
+  m.step = STEPS.includes(+j.step) ? +j.step : STEP_DEFAULT; m.auto = j.auto !== false;
+  m.rate = RT.rateFix(j.rate); m.rateOn = RT.rateFix(j.rateOn ?? j.rate);   // 옛 저장(0~5 정수)은 그 값 그대로, 없으면 2%
+  m.rauto = j.rauto != null ? !!j.rauto : (j.rate == null || +j.rate === 1);   // 옛 저장: 예전 기본 1%를 그대로 둔 섬은 은행장 자동, 손으로 바꾼 섬은 그 값을 지킴(직접)
+  m.rquiet = Math.max(0, Math.floor(monNum(j.rquiet, RT.AUTO_HOLD))); m.emDay = Math.max(0, Math.floor(monNum(j.emDay))); m.push = monClamp(monNum(j.push), 0, 0.2);
   m.left = j.left == null ? null : Math.max(0, monNum(j.left)); m.cap = Math.max(0, monNum(j.cap)); m.used = Math.max(0, monNum(j.used)); m.made = Math.max(0, monNum(j.made));
   m.Yd = (Array.isArray(j.Yd) ? j.Yd : []).map(x => Math.max(0, monNum(x))).slice(-3);
   m.adapt = monClamp(Math.floor(monNum(j.adapt)), 0, ADAPT_DAYS); m.days = Math.max(0, Math.floor(monNum(j.days)));
   m.giftDay = Math.max(0, Math.floor(monNum(j.giftDay))); m.printDay = Math.max(0, Math.floor(monNum(j.printDay))); m.printed = Math.max(0, monNum(j.printed)); m.jlShare = monClamp(monNum(j.jlShare), 0, 1);
   m.stableRun = Math.max(0, Math.floor(monNum(j.stableRun))); m.downRun = Math.max(0, Math.floor(monNum(j.downRun)));
   for (const k of Object.keys(m.flags)) m.flags[k] = j.flags?.[k] ? 1 : 0;
-  m.hist = (Array.isArray(j.hist) ? j.hist : []).filter(e => e && e.d >= 1).slice(-HIST_DAYS).map(e => ({ d: e.d | 0, P: monNum(e.P, 1), pi: monNum(e.pi), step: monNum(e.step, STEP_DEFAULT), rate: monNum(e.rate, RATE_DEFAULT), A: monNum(e.A), saved: monNum(e.saved) }));
+  m.hist = (Array.isArray(j.hist) ? j.hist : []).filter(e => e && e.d >= 1).slice(-HIST_DAYS).map(e => ({ d: e.d | 0, P: monNum(e.P, 1), pi: monNum(e.pi), step: monNum(e.step, STEP_DEFAULT), rate: monNum(e.rate, RT.RATE_DEFAULT), A: monNum(e.A), saved: monNum(e.saved) }));
   m.started = 1; return m;
 }
 
 /** 오늘 매입 한도(동전) = 단계 × 마릿수 */
 export const capOf = (step, n) => Math.max(0, step) * Math.max(1, n);
-/** 금리 r(소수) → 예금 목표 비율: 0% 10% · 1% 20% · 3% 40% · 5% 60% */
-export const saveShare = r => Math.min(0.6, 0.1 + 10 * r);
-/** 금리 r → 집 계약금 비율(기본 40% + 4r, 최대 60%) */
-export const downShare = (r, base = 0.4) => Math.min(0.6, base + 4 * r);
+/** 금리 r(소수) → 예금 목표 비율 0.1 + 8r(최대 60%): 0% 10% · 2% 26% · 6% 58% (rate.js) */
+export const saveShare = r => RT.saveShareOf(r * 100);
+/** 금리 r → 대출로 집 살 때 계약금 비율 0.3 + 5r(최대 60%): 0% 30% · 2% 40% · 6% 60% (rate.js, 공사 수요 길) */
+export const downShare = r => RT.downShareOf(r * 100);
 /** 하루 예금 이자(금고에서 냄, payableOf로 줄일 수 있음): 한 마리 ICAP × P까지만 */
 export const interestOf = (saved, r, P = 1, icap = ICAP) => Math.floor(Math.min(Math.max(0, saved || 0), icap * P) * r);
 /** 금고가 갈매미에게 내줄 수 있는 돈(가공품 매입·이자): 금고 − BUY_KEEP × P, want를 넘지 않음 */
@@ -91,8 +97,8 @@ export const payableOf = (want, vault, P = 1) => Math.max(0, Math.min(Math.max(0
 export const printLeftOf = printed => Math.max(0, PRINT_DAY_MAX - Math.max(0, printed || 0));
 /** 이만큼 찍어도 되나 */
 export const canPrint = (n, printed) => PRINT_STEPS.includes(n) && n <= printLeftOf(printed);
-/** 🫧 찍기 비용 훅(꿈방울 #47 자리): 지금은 늘 { dream: 0 }. 0이면 찍기 판에 비용 줄을 그리지 않고 World.print도 예전과 같음 */
-export function mintCost(n, world = null) { void n; void world; return { dream: 0 }; }
+/** 🫧 긴급 발행 비용 훅(꿈방울 #47): 월드에 꿈방울 지갑(mintPurse)이 생기면 EMERG_DREAM개, 지금은 지갑이 없어 { dream: 0 } → 판에 비용 줄을 그리지 않음 */
+export function mintCost(n, world = null) { void n; return { dream: typeof world?.mintPurse === "function" ? RT.EMERG_DREAM : 0 }; }
 /** 비용을 낼 수 있나(have = { dream: 가진 꿈방울 }). 비용이 0이면 늘 true */
 export const mintPayable = (cost, have = null) => !(cost?.dream > 0) || (have?.dream || 0) >= cost.dream;
 /** 남겨 둘 돈(장보기·예금에 안 씀) */
@@ -103,9 +109,9 @@ export function saveMove(coins, saved, r, P = 1, merchant = false) {
   const target = Math.floor(Math.max(0, coins + saved - keepOf(P, merchant)) * saveShare(r)), next = Math.round(saved + (target - saved) * STICK);
   return Math.max(-saved, Math.min(next - saved, coins));
 }
-/** 저녁 장보기 돈 { x 쓰는 돈, toM 상인에게, rest 은행 가게 → 금고 } (hasMerchant: 상인이 있고 자기가 상인이 아님) */
-export function shopOf(coins, P = 1, merchant = false, hasMerchant = true) {
-  const x = Math.floor(Math.max(0, (coins || 0) - keepOf(P, merchant)) * SHOP), toM = hasMerchant ? Math.floor(x * SHOP_MERCHANT) : 0;
+/** 저녁 장보기 돈 { x 쓰는 돈, toM 상인에게, rest 은행 가게 → 금고 } (hasMerchant: 상인이 있고 자기가 상인이 아님 · V: 금리 씀씀이 배수 rate.js demandOf) */
+export function shopOf(coins, P = 1, merchant = false, hasMerchant = true, V = 1) {
+  const x = Math.floor(Math.max(0, (coins || 0) - keepOf(P, merchant)) * SHOP * V), toM = hasMerchant ? Math.floor(x * SHOP_MERCHANT) : 0;
   return { x, toM, rest: x - toM };
 }
 /** 만든 물건(최근 3일 평균)을 갈매미 수 기준과 반씩 섞은 값: √(Ȳ × 70 × 마릿수) */

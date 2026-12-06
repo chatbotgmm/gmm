@@ -18,6 +18,7 @@ function argsFor(w) {
   const [a, b] = w.units;
   return {
     vaultShort: { kind: "wage" }, vaultLow: { vault: 17 }, vaultOk: {}, inflation: { pi: 0.034, P: 1.12 }, deflation: {}, priceStable: {}, monStart: {},
+    rateMove: { from: 2, to: 2.5, auto: true, why: "high", P: 1.13 }, vaultIdle: { vault: 900, hi: 600 },
     loanRefused: { u: a }, loanPaid: { u: a }, wageOwed: { u: a, n: 3 }, wagePaid: { u: b, n: 3 },
     wish: { wish: { id: "market", unitId: a.unitId }, u: a }, roadAsk: { u: a, label: "시장" }, wishDone: { u: a }, bondStage: { u: a, stage: 2, gift: { name: "작은 화분" } },
     bondFade: { u: a, drop: [{ u: a }, { u: b }] }, sick: { u: a, first: true }, faint: { u: b }, festival: { def: { name: "봄꽃 축제", icon: "🌸" }, festival: { x: 3.2, z: 4.8 } },
@@ -27,7 +28,7 @@ function argsFor(w) {
 
 test("via/from 표: 메시지·전화로 가는 소식마다 1인칭 글 또는 전화 감이 있음 · 약 20종 · 보내는 이가 표와 맞음 · 문장이 news.js에 있는 이벤트", () => {
   const routed = [...Object.keys(ALERTS).filter(ev => ALERTS[ev].via), ...Object.keys(ROUTES)];
-  assert.ok(routed.length >= 20 && routed.length <= 30, `${routed.length}종`);
+  assert.ok(routed.length >= 20 && routed.length <= 32, `${routed.length}종`);   // 개편 R4: 기준금리 바뀜 · 금고 남아돎 +2
   const w = fresh(); w.units[0].bond = 9; const A = argsFor(w);
   for (const ev of routed) {
     const r = routeOf(ev); assert.ok(r && ["msg", "call"].includes(r.via), ev); assert.ok(NEWS_EVENTS.includes(ev) || ev === "wish", `${ev}는 소식 문장도 있음(소원은 main.js가 직접)`);
@@ -88,7 +89,7 @@ test("☀️ 아침 모임 3줄: 실제 날짜마다 한 번 · 금고와 지난
   const shown = M.digestShown(m.lines); assert.equal(shown.length, 3); assert.match(shown[0].t, /금고 🪙120$/); for (const l of m.lines) clean(l.t, "아침 모임");
   w.bank.vault = 90; w.wishes = []; const m2 = M.postDigest(w.msgs, w, "2026-12-06", T + 86400000);
   assert.match(m2.lines[0].t, /지난 모임보다 30 줄었어요/);
-  assert.match(m2.lines[m2.lines.length - 1].t, /^(🖨️|🤧|💭|🔨|☀️)/, "손쓸 일 줄");
+  assert.match(m2.lines[m2.lines.length - 1].t, /^(🖨️|🤧|💭|🔨|☀️|🏦)/, "손쓸 일 줄(🏦 = 금고 남아돎, 개편 R4)");
   w.bank.short = true; const l = M.digestLines(w, { vault: 90, P: null }); assert.match(l[l.length - 1].t, /금고가 비었어요/, "금고가 바닥이면 그것부터");
   assert.ok(M.digestShown([{ t: "a" }, { t: "물가", eco: true }, { t: "b" }, { t: "c" }]).every(x => !x.eco));
   assert.deepEqual(M.digestShown([{ t: "a" }, { t: "물가", eco: true }, { t: "b" }, { t: "c" }], true).map(x => x.t), ["a", "물가", "b"]);
@@ -127,4 +128,15 @@ test("검토 고침: 은행장 방은 같은 소식을 실제 한 시간에 한 
   assert.ok(!loan.lines.join(" ").includes("품삯"), "대출 거절로 생긴 바닥은 품삯이 안 밀림");
   assert.ok(wage.lines.join(" ").includes("품삯"));
   assert.match(MAIN, /a\.via && a\.batch\) sendMsg\(ev, arg, null, null, true\)/);
+});
+
+test("기준금리 메시지: 은행장 자동이 바꾼 것은 살림 속사정(쉬운 보기에선 숨김), 내가 바꾼 것은 늘 보임", () => {
+  const a = M.MSG_KINDS.rateMove({ from: 2, to: 2.5, auto: true, why: "high" })[0], m = M.MSG_KINDS.rateMove({ from: 2, to: 3, auto: false })[0];
+  assert.equal(a.eco, true); assert.ok(!m.eco); assert.equal(M.visibleMsgs([a, m]).length, 1); assert.equal(M.visibleMsgs([a, m], true).length, 2);
+});
+
+test("은행장 방 한 시간 상한: 숨은 은행장 자동 금리 메시지가 내가 바꾼 금리 메시지를 막지 않음(둘 다 한 시간에 한 번)", () => {
+  const b = M.emptyBox(), T = 1_000_000, a = M.msgsFor("rateMove", { from: 2, to: 2.5, auto: true, why: "high" }, null)[0], m = M.msgsFor("rateMove", { from: 2.5, to: 3, auto: false }, null)[0];
+  assert.ok(M.postMsg(b, "bank", a, T)); assert.ok(M.postMsg(b, "bank", m, T + 10), "내가 바꾼 것은 보임");
+  assert.equal(M.postMsg(b, "bank", a, T + 20), null); assert.equal(M.postMsg(b, "bank", m, T + 30), null, "같은 갈래는 한 시간에 한 번");
 });

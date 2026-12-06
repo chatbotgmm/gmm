@@ -48,7 +48,7 @@ test("repayOf · spareOf: 주머니는 10을 남기고 모자라면 예금에서
 });
 
 test("World: 밀린 채로는 빚이 그대로, 밀린 몫이 없는 날만 이자 · 예금으로 갚음 · 낮에 돈이 생기면 바로 갚음 · 다녀온 사이도 같은 규칙", () => {
-  const { w, mini } = town(); assert.ok(w.monOn()); assert.equal(w.bank.mon.rate, 1);
+  const { w, mini } = town(); assert.ok(w.monOn()); assert.equal(w.bank.mon.rate, 2); w.bank.mon.rauto = false;   // 기준금리 2%(개편 R4 기본), 은행장 자동은 꺼서 고정
   mini.loan = { left: 30, per: 6, orig: 30, due: 0 };
   mini.coins = 5; nextDay(w); assert.deepEqual(mini.loan, { left: 31, per: 7, orig: 30, due: 7 }, "첫날: 밀린 게 없어 이자, 오늘 몫 7은 못 갚음");
   for (let d = 0; d < 10; d++) { mini.coins = 5; nextDay(w); }

@@ -31,9 +31,11 @@ test("돈의 합: 찍기·짓기·↶ 되돌리기·철거·2층집 같이 살�
   let adj = 0; const put = (u, k, n) => { adj += n - (u[k] || 0); u[k] = n; };   // 시험 받침으로 넣은·뺀 돈(게임이 만든 돈이 아님)은 따로 셈
   const expect = msg => assert.equal(M(w) - m0 - adj, (w.bank.printed - p0) + ((w.bank.guestIn || 0) - g0) - ((w.bank.custom || 0) - c0), msg);
   expect("시작");
+  // 🖨️ 긴급 발행(개편 R4)은 금고가 모자랄 때 마을 3일에 한 번 → 시험 받침: 금고를 잠깐 비우고 찍은 뒤 되돌려 놓고(합은 그대로) 쿨을 지움
+  const emerg = n => { const keep = w.bank.vault; w.bank.vault = 0; const got = w.print(n); w.bank.vault += keep; w.bank.mon.emDay = 0; return got; };
 
-  // 🖨️ 찍어내기 100 → 금고 +100(유일한 새 돈)
-  const v = w.bank.vault; assert.equal(w.print(100), 100); assert.equal(w.bank.vault, v + 100); assert.equal(M(w) - m0, 100); expect("찍기");
+  // 🖨️ 긴급 발행 100 → 금고 +100(유일한 새 돈)
+  const v = w.bank.vault; assert.equal(emerg(100), 100); assert.equal(w.bank.vault, v + 100); assert.equal(M(w) - m0, 100); expect("찍기");
 
   // 짓기 → ↶ 되돌리기: 설계비는 공사가 시작될 때까지 금고가 맡아 둠 → 되돌리면 금고·장부·갈매미 주머니가 놓기 전과 정확히 같음
   const pocket = () => w.units.map(u => u.coins || 0).join(",");
@@ -70,7 +72,7 @@ test("돈의 합: 찍기·짓기·↶ 되돌리기·철거·2층집 같이 살�
 
   // 마을 6일: 날마다 찍기 50, 이틀마다 짓기(↶ 섞음) — 품삯·장보기·세금·대출·이자·매입·숙박이 저절로 돎
   for (let day = 0; day < 6; day++) {
-    w.print(50);
+    emerg(50);
     if (day % 2 === 0) { const q = spotFor(w, "house"), b = q && w.placeBuilding("house", q[0], q[1], 0).building; if (b && day === 2) assert.ok(w.undoBuild(b.id).ok); }
     for (let t = 0; t < NEWS_DAY_SECS; t += 0.1) w.update(0.1);
     expect(`${day + 1}일째`);
