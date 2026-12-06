@@ -40,7 +40,7 @@ export function boxFromSave(s) {
   const c = s.calls || {};
   b.calls = { day: typeof c.day === "string" ? c.day : null, n: Math.max(0, Math.min(CALL_DAY_CAP, c.n | 0)), evs: Array.isArray(c.evs) ? c.evs.filter(e => typeof e === "string").slice(0, 4) : [],
     log: (Array.isArray(c.log) ? c.log : []).filter(x => x && Number.isFinite(x.at) && typeof x.room === "string").slice(-CALL_LOG_MAX)
-      .map(x => ({ at: x.at, room: x.room, name: String(x.name || ""), icon: String(x.icon || "📞"), topic: String(x.topic || ""), ok: !!x.ok })) };
+      .map(x => ({ at: x.at, room: x.room, name: String(x.name || ""), icon: String(x.icon || "📞"), topic: String(x.topic || ""), ok: !!x.ok, ...(x.out ? { out: true } : {}) })) };
   const d = s.digest; if (d && typeof d.key === "string") b.digest = { key: d.key, vault: +d.vault || 0, P: Number.isFinite(d.P) ? d.P : null };
   return b;
 }
@@ -168,6 +168,12 @@ export function canCall(box, key, ev) {
 export function countCall(box, key, ev) {
   const c = box.calls; if (c.day !== key) { c.day = key; c.n = 0; c.evs = []; }
   c.n++; if (!c.evs.includes(ev)) c.evs.push(ev);
+}
+/** 내가 건 전화(개편 R11): 통화 기록에 「건 전화」로. 받았으면 그대로, 자느라 못 받았으면 갈매미 대화방에 짧은 말을 남김(하루 2통 상한과 상관없음 — 받는 전화만 셈) */
+export function logOutCall(box, call, ok, now, note = null) {
+  box.calls.log.push({ at: now, room: call.room, name: call.name, icon: call.icon || "📞", topic: call.topic || "내가 건 전화", ok: !!ok, out: true });
+  if (box.calls.log.length > CALL_LOG_MAX) box.calls.log.splice(0, box.calls.log.length - CALL_LOG_MAX);
+  return note ? postMsg(box, call.room, { icon: ok ? "📞" : "💤", text: note, who: call.name, call: ok ? "ok" : "missed" }, now) : null;
 }
 /** 통화 기록 + 대화방에 남김. ok = 받음. 못 받으면 할 말을 메시지로 */
 export function logCall(box, call, ok, now) {

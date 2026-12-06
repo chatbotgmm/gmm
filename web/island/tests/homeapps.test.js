@@ -74,7 +74,7 @@ test("💬 대화방 안(개편 R2): 얼굴 + 말풍선 + 바로 가기 단추 �
   for (const m of msgsFor("faint", { u }, w)) postMsg(w.msgs, m.room, m, T);
   const g = A.msgThreadHtml(w, u.unitId, { jobIcon: () => "🪚", jobName: () => "🪚 목수", now: T });
   assert.equal(g, A.msgThreadHtml(w, `u:${u.unitId}`, { jobIcon: () => "🪚", jobName: () => "🪚 목수", now: T }), "unitId만 줘도 같은 방");
-  assert.match(g, /data-mgo="follow"/); assert.match(g, /너무 지쳐서 쓰러졌어/); assert.match(g, new RegExp(`data-mact="u:${u.unitId}">📍 보러 가기`)); assert.match(g, /class="m-day" role="separator">오늘/);
+  assert.match(g, /data-mgo="meet"[^>]*>👋 만나러 가기/); assert.match(g, /data-mgo="call"[^>]*>📞 전화/); assert.doesNotMatch(g, /data-mgo="follow"/); assert.match(g, /너무 지쳐서 쓰러졌어/); assert.match(g, new RegExp(`data-mact="u:${u.unitId}">📍 보러 가기`)); assert.match(g, /class="m-day" role="separator">오늘/);
   assert.ok(!/<input|<textarea/.test(g)); clean(g, "갈매미 대화방");
   postDigest(w.msgs, w, "2026-12-05", T + 1); const bk = A.msgThreadHtml(w, "bank", { now: T + 2 });
   assert.match(bk, /class="m-bub m-digest"/); assert.equal((bk.match(/<li>/g) || []).length, 3, "아침 모임은 3줄"); assert.match(bk, /data-mact="a:bank">🏦 은행 열기/); clean(bk, "은행장 대화방");

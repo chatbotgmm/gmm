@@ -127,7 +127,7 @@ test("화면 연결: 카드 행동 줄은 쓰다듬기 · 선물 · 이야기 ·
   const hud = src("src/ui/hud.js"), html = src("index.html");
   assert.match(hud, /acts\.append\(this\.petBtn, this\.giftBtn, k\.talk, k\.more\)/, "개편 R1: 💞 관계 자리가 💬 이야기로(관계도 앱은 없앰)");
   assert.match(hud, /k\.talk = el\("button", "", "💬 이야기"\)/); assert.ok(!/k\.rel\b|"💞 관계"|openApp\("rel"\)/.test(hud), "옛 💞 관계 단추와 관계도 앱 열기 없음");
-  assert.match(hud, /k\.talk\.onclick = \(\) => \{ const u = this\.follow; if \(!u\) return; this\.openThread\(u\.unitId\); \}/, "그 갈매미의 메시지 대화방으로");
+  assert.match(hud, /k\.talk\.onclick = \(\) => \{ const u = this\.follow; if \(!u\) return; this\.onTalk\?\.\(u, "face"\); \}/, "그 갈매미와 마주 보고 이야기(개편 R11)");
   assert.match(hud, /k\.more\.onclick = \(\) => \{ if \(this\.follow\) this\.openGullDetail\(this\.follow\); \}/);
   assert.match(hud, /k\.grow\.onclick = k\.growPill\.onclick = \(\) => \{ if \(this\.follow\) this\.openGullDetail\(this\.follow, "growth"\); \}/);
   assert.match(hud, /r\.onclick = \(\) => this\.openGullDetail\(u\)/, "목록 줄 → 상세(따라가기는 상세의 👀 단추)");

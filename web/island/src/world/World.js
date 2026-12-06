@@ -62,6 +62,7 @@ import * as CT from "./counter.js";
 import * as DU from "./duty.js";
 import * as ST from "./story.js";
 import * as NL from "./nightLight.js";
+import * as TK from "./talk.js";
 import { STORY_PIECES, STORY_CHAPTERS, STORY_CHAIR, STORY_WAVE_SECS } from "../data/story.js";
 import { SPARKLE_EVERY, SPARKLE_FIRST, SPARKLE_PICK_R, SPARKLE_WHERE, SPARKLE_FIRST_WHERE, sparkleNextWhere, sparkleSeed, sparkleCells, sparkleCellFree, rollSparkles, sparklesFromSave, sparkleRoom, sparkleLife, sparkleDusk, sparkleKinds, rareSparkleOf } from "./sparkles.js";
 
@@ -1791,6 +1792,32 @@ export class World {
     const thanks = bond ? this.addBond(u, PET_BOND) : []; this.emit("pet", { u, bond });
     return { ok: true, bond, bondLeft: petBondsLeft(u, day), wait: PET_COOL_MS, thanks };
   }
+  // ---- 💬 이야기(개편 R11, world/talk.js): 고르기의 결과만 여기서(정 · 취향 · 소문). 갈매미마다 하루(petKey) 한 번씩, 저장은 u.talk 작은 표시만
+  /** 오늘 이야기 표시(없으면 새로, 아직 적지는 않음) */
+  talkFlags(u) { return TK.talkDay(u, this.petKey()); }
+  /** 이야기를 하나 시작함(오늘 몇 번째인지 셈, 말 고르기 차례에 씀) */
+  talkBegin(u) { if (!u || !this.units.includes(u)) return 0; const f = u.talk = TK.talkDay(u, this.petKey()); f.n = Math.min(99, (f.n | 0) + 1); return f.n; }
+  /** 대꾸(warm 맞장구 · play 장난): 오늘 처음이면 정이 오름(좋아하는 쪽 TALK_BOND_LIKED, 아니면 TALK_BOND) + 돌봄(옅어지기 시계를 처음부터) + 재미 조금.
+   *  쓰다듬기 쉬는 시간·하루 쓰다듬기 정 상한과는 따로(이야기 몫은 하루 한 번뿐). 돌려주는 값 { liked, bond: 올랐나, amt, thanks } 또는 null */
+  talkReply(u, kind) {
+    if (!u || !this.units.includes(u) || (kind !== "warm" && kind !== "play")) return null;
+    const f = u.talk = TK.talkDay(u, this.petKey()), liked = TK.LIKES_REPLY[TK.voiceOf(u)] === kind;
+    if (f.b) return { liked, bond: false, amt: 0, thanks: [] };
+    f.b = 1; const amt = liked ? TK.TALK_BOND_LIKED : TK.TALK_BOND; careBond(u, this.nowMs());
+    if (u.needs) u.needs.fun = Math.min(100, u.needs.fun + TK.TALK_FUN);
+    const thanks = this.addBond(u, amt); this.emit("talk", { u, amt }); return { liked, bond: true, amt, thanks };
+  }
+  /** 🎁 취향 단서: 오늘 처음이면 아직 모르는 진짜 취향 하나를 알려 주고 알게 된 취향에 적음. { clue | null, done: 오늘 이미 들음 } */
+  talkClue(u) {
+    if (!u || !this.units.includes(u)) return null; const f = u.talk = TK.talkDay(u, this.petKey());
+    if (f.c) return { clue: null, done: true }; f.c = 1;
+    const clue = TK.pickClue(u); if (clue) learnTaste(u, clue.cat, clue.tier); return { clue, done: false };
+  }
+  /** 👂 마을 소식: 오늘 처음이면 진짜 일 하나 */
+  talkRumor(u) {
+    if (!u || !this.units.includes(u)) return null; const f = u.talk = TK.talkDay(u, this.petKey());
+    if (f.r) return { fact: null, done: true }; f.r = 1; return { fact: TK.pickRumor(this, u, this.petKey()), done: false };
+  }
   /** 정이 옅어지기(bond.js fadeBond, 난수 안 씀): 모든 갈매미를 지금(now, 실제 ms)까지 따라잡음.
    *  돌려주는 값: 정이 준 갈매미들 [{ u, lost, from, to }](from·to = 하트 단계). 답례 수(bondGifts)·별·이야기 조각은 그대로 */
   fadeAll(now = this.nowMs()) {
@@ -3148,7 +3175,7 @@ export class World {
       plots: this.plots.map(({ x, z, stage, t, grow, moisture }) => ({ x, z, stage, t, grow, moisture: Math.round((moisture ?? 1) * 1000) / 1000 })),
       gulls: 1, minClient: "gulls1", nextGullNo: this.nextGullNo, gullsMade: this.gullsMade, formsSeen: [...this.formsSeen], evoDay: this.evoDay,
       evoPending: [...new Set(this.evoPending.concat(this.units.filter(u => u.evoFx && !u.evo).map(u => u.unitId)))],   // 연출 첫 절반(모습이 바뀌기 전)에 저장해도 차례를 잃지 않게
-      units: this.units.map(u => ({ id: u.unitId, name: u.name, form: EV.formOf(u), disp: u.disp || null, growth: Object.fromEntries(Object.entries(u.growth || {}).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])), ...(u.growthP && Object.values(u.growthP).some(v => v > 0) ? { gp: Object.fromEntries(Object.entries(u.growthP).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])) } : {}), born: u.bornDay ?? 0, evo: u.evo || null, job: u.job, rarity: u.rarity, tribe: u.tribe, ...(u.title ? { title: u.title } : {}), ...(u.guess ? { guess: u.guess } : {}), ...(u.guessHit ? { guessHit: 1 } : {}), ...(u.came ? { came: u.came } : {}), x: Math.round(u.x * 100) / 100, z: Math.round(u.z * 100) / 100, coins: u.coins || 0, saved: u.saved || 0, inv: u.inv, home: u.home || null, raw: u.raw, goods: u.goods, friends: friendsToIds(u, this.units), bond: u.bond || 0, bondGifts: u.bondGifts || 0, petDay: u.petDay || 0, petN: u.petN || 0, ...(u.petAt ? { petAt: u.petAt } : {}), ...(u.careAt > 0 ? { careAt: u.careAt } : {}), ...(u.fadeN > 0 ? { fadeN: u.fadeN } : {}), ...(u.taste && Object.keys(u.taste).length ? { taste: u.taste } : {}), lodgeNight: u.lodgeNight || null, cheer: Math.round(u.cheer || 0), stash: u.stash || {}, loan: u.loan || null, wageOwed: u.wageOwed || 0, loanRefused: !!u.loanRefused, bodyT: Math.round((u.bodyT ?? CLIM.BODY_NORMAL) * 10) / 10, feltCold: u.feltCold || 0, clothes: u.clothes || [], wear: u.wear || CLO.emptyWear(), sick: u.sick ? { kind: u.sick.kind, left: Math.round(u.sick.left), med: !!u.sick.med } : null, immune: Math.round(u.immune || 0), wet: Math.round((u.wet || 0) * 100) / 100 })), healthStats: this.healthStats, keep: this.keep, bank: this.bank, wild: !!this.wild, weather: this.weather, wishDone: this.wishDone, rank: this.rank, fame: FA.fameToSave(this.fame), guests: this.guests.map(GU.guestToSave), granary: this.granary, granaryLog: { ...this.granaryLog }, granaryStab: this.granaryStab, wishes: this.wishes, priceHist: this.priceHist, time: this.time, snow: this.snow, newsLog: this.newsLog, newsSeason: this.newsSeason, savedAt, donated: this.donated, fishRecord: this.fishRecord, donateGifts: this.donateGifts, medalGifts: this.medalGifts,
+      units: this.units.map(u => ({ id: u.unitId, name: u.name, form: EV.formOf(u), disp: u.disp || null, growth: Object.fromEntries(Object.entries(u.growth || {}).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])), ...(u.growthP && Object.values(u.growthP).some(v => v > 0) ? { gp: Object.fromEntries(Object.entries(u.growthP).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])) } : {}), born: u.bornDay ?? 0, evo: u.evo || null, job: u.job, rarity: u.rarity, tribe: u.tribe, ...(u.title ? { title: u.title } : {}), ...(u.guess ? { guess: u.guess } : {}), ...(u.guessHit ? { guessHit: 1 } : {}), ...(u.came ? { came: u.came } : {}), x: Math.round(u.x * 100) / 100, z: Math.round(u.z * 100) / 100, coins: u.coins || 0, saved: u.saved || 0, inv: u.inv, home: u.home || null, raw: u.raw, goods: u.goods, friends: friendsToIds(u, this.units), bond: u.bond || 0, bondGifts: u.bondGifts || 0, petDay: u.petDay || 0, petN: u.petN || 0, ...(u.petAt ? { petAt: u.petAt } : {}), ...(u.careAt > 0 ? { careAt: u.careAt } : {}), ...(u.fadeN > 0 ? { fadeN: u.fadeN } : {}), ...(u.taste && Object.keys(u.taste).length ? { taste: u.taste } : {}), ...(u.talk?.d ? { talk: u.talk } : {}), lodgeNight: u.lodgeNight || null, cheer: Math.round(u.cheer || 0), stash: u.stash || {}, loan: u.loan || null, wageOwed: u.wageOwed || 0, loanRefused: !!u.loanRefused, bodyT: Math.round((u.bodyT ?? CLIM.BODY_NORMAL) * 10) / 10, feltCold: u.feltCold || 0, clothes: u.clothes || [], wear: u.wear || CLO.emptyWear(), sick: u.sick ? { kind: u.sick.kind, left: Math.round(u.sick.left), med: !!u.sick.med } : null, immune: Math.round(u.immune || 0), wet: Math.round((u.wet || 0) * 100) / 100 })), healthStats: this.healthStats, keep: this.keep, bank: this.bank, wild: !!this.wild, weather: this.weather, wishDone: this.wishDone, rank: this.rank, fame: FA.fameToSave(this.fame), guests: this.guests.map(GU.guestToSave), granary: this.granary, granaryLog: { ...this.granaryLog }, granaryStab: this.granaryStab, wishes: this.wishes, priceHist: this.priceHist, time: this.time, snow: this.snow, newsLog: this.newsLog, newsSeason: this.newsSeason, savedAt, donated: this.donated, fishRecord: this.fishRecord, donateGifts: this.donateGifts, medalGifts: this.medalGifts,
       nightLight: NL.loveToSave(this.units),                                       // 🌙 갈매미마다 불빛 배움(nightLight.js, 0은 안 적음)
       skySeen: this.skySeen, firstSnowYear: this.firstSnowYear, beachSeen: this.beachSeen,
       festival: this.festival, festivals: this.festivals,
@@ -3180,7 +3207,7 @@ export class World {
     const byIdx = (s, k) => gulls ? w.units[k] : w.units.find(o => o.name === s.name);
     let loanCut = 0;
     (saved || []).forEach((s, k) => { const u = byIdx(s, k); if (!u) return; u.coins = s.coins || 0; u.saved = Math.max(0, Math.floor(+s.saved || 0)); if (s.inv) u.inv = { ...E.newBag(), ...s.inv }; u.home = s.home || null; if (s.raw) u.raw = { ...u.raw, ...s.raw }; if (s.goods) u.goods = { ...u.goods, ...s.goods }; if (gulls) friendsFromIds(u, s.friends, w.units); else friendsFromNames(u, s.friends, w.units);
-      u.bond = Math.max(0, Math.min(BOND_MAX, +s.bond || 0)); u.bondGifts = Math.max(0, Math.min(BOND_STAGES.length - 1, s.bondGifts | 0)); u.lodgeNight = typeof s.lodgeNight === "string" ? s.lodgeNight : null; u.petDay = typeof s.petDay === "string" ? s.petDay : s.petDay | 0; u.petN = Math.max(0, s.petN | 0); u.petAt = Number.isFinite(+s.petAt) ? Math.max(0, +s.petAt) : 0; u.careAt = +s.careAt > 0 ? +s.careAt : null; u.fadeN = Math.max(0, s.fadeN | 0); u.taste = tasteFromSave(s.taste); u.cheer = Math.max(0, Math.min(FESTIVAL_CHEER_SECS, +s.cheer || 0)); u.stash = stashFromSave(s.stash);
+      u.bond = Math.max(0, Math.min(BOND_MAX, +s.bond || 0)); u.bondGifts = Math.max(0, Math.min(BOND_STAGES.length - 1, s.bondGifts | 0)); u.lodgeNight = typeof s.lodgeNight === "string" ? s.lodgeNight : null; u.petDay = typeof s.petDay === "string" ? s.petDay : s.petDay | 0; u.petN = Math.max(0, s.petN | 0); u.petAt = Number.isFinite(+s.petAt) ? Math.max(0, +s.petAt) : 0; u.careAt = +s.careAt > 0 ? +s.careAt : null; u.fadeN = Math.max(0, s.fadeN | 0); u.taste = tasteFromSave(s.taste); u.talk = TK.talkFromSave(s.talk); u.cheer = Math.max(0, Math.min(FESTIVAL_CHEER_SECS, +s.cheer || 0)); u.stash = stashFromSave(s.stash);
       u.loan = BK.loanFromSave(s.loan); if (u.loan) loanCut += Math.max(0, Math.floor(+s.loan.left || 0) - u.loan.left); u.wageOwed = Math.max(0, Math.floor(+s.wageOwed || 0)); u.loanRefused = !!s.loanRefused;   // 대출·밀린 품삯(예전 저장엔 없음 → 없음)                       // 정·답례·쓰다듬기(예전 저장엔 없음 → 0)   // 친구 사이는 이름으로(예전 저장엔 없음 → 처음부터)
       u.bodyT = Number.isFinite(+s.bodyT) && s.bodyT != null ? Math.max(35, Math.min(43, +s.bodyT)) : CLIM.BODY_NORMAL; u.feltCold = Math.max(0, s.feltCold | 0);   // 체온·추웠던 횟수(예전 저장엔 없음 → 40.0 · 0)
       u.clothes = CLO.clothesFromSave(s.clothes); u.wear = CLO.wearFromSave(s.wear, u.clothes);   // 가진 옷·입은 옷(예전 저장엔 없음 → 빈 옷장)

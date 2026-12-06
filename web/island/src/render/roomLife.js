@@ -354,6 +354,7 @@ export class RoomLife {
   step(dt) {
     for (let i = 0; i < this.list.length; i++) { const G = this.list[i];
       if (G.gone) continue;
+      if (G.talk) { if (G.talkYaw != null) G.yaw = G.talkYaw; if (G.mode === "walk") G.anim = "Idle"; continue; }   // 💬 이야기 중(개편 R11): 제자리에서 카메라를 봄, 끝나면 하던 것을 이어 감
       if (G.sayT > 0) G.sayT -= dt; if (G.chatCD > 0) G.chatCD -= dt;
       if (G.replyT > 0 && (G.replyT -= dt) <= 0) this.reply(G);
       if (G.leaving && (G.leaveT -= dt) <= 0) G.gone = true;
