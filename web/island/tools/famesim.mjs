@@ -28,6 +28,7 @@
 //    + 갈매미마다 번 돈(inc): 한 걸음에 (주머니 + 예금)이 는 몫의 합 · 깨어 있던 초 · 당번 자리에 있던 초 · 받은 품삯 → 끝에 「번 돈 표」(깨어 있는 1분에 번 돈, 당번 갈매미 대 나머지)
 //    FAMESIM_DUTY=1 → 카페·은행·의원이 다 지어지면 20초 습관마다 비어 있는 당번(바리스타·은행원·당번 의사)을 정해 둠(건축가·목수·상인이 아닌 갈매미만, unitId 순)
 //      당번 칸: 당번이 된 뒤의 번 돈 · 깨어 있던 초로 셈(그 전은 나머지와 같이 보지 않음)
+//    🫧 긴급 발행 꿈방울 비용(#47): 시뮬 플레이어는 밤 꿈방울을 다 터뜨린다고 봄(gatherDreams, 난수 없음). FAMESIM_NODREAM=1 → 하나도 안 터뜨림(낮에만 하는 사람) · FAMESIM_DREAMFREE=1 → 찍을 때만 비용을 채워 줌
 //    FAMESIM_NOFILL=1 → 접속마다 은행 창고를 나무·돌·철로 채우지 않음(fill 끔): 공사 재료가 진짜로 캐 오거나 은행이 사 들인 것뿐
 //    RATE=n → 접속마다 금리를 n%로 고정(World.setRate) · WORKX=x → 모든 건물 공사량(work) × x · FAMESIM_JSON=경로 → 모든 씨앗의 결과(날마다 줄)를 JSON으로
 import { World } from "../src/world/World.js";
@@ -44,6 +45,8 @@ import { PET_COOL_MS, bondStage, giftables, giftTier, pocketCount } from "../src
 import { sunPosition } from "../src/world/sun.js";
 import { winterDaysOf } from "../src/world/granary.js";
 import * as MON from "../src/world/monetary.js";
+import { DREAM_DAILY } from "../src/world/dreams.js";
+import { newsDay } from "../src/world/news.js";
 
 const NIGHT = !!process.env.FAME_NIGHT;
 import { createRequire } from "node:module";
@@ -55,6 +58,12 @@ if (process.env.WORKX) for (const d of Object.values(BUILDINGS)) if (d.work) d.w
 const ECON = !!process.env.FAMESIM_ECON;
 const DUTY = !!process.env.FAMESIM_DUTY;
 const DREAMFREE = !!process.env.FAMESIM_DREAMFREE;                                // 🫧 긴급 발행 꿈방울 비용(#47)을 시뮬에서 늘 낼 수 있게(꿈방울 비용이 생기기 전 판과 견주기)
+const NODREAM = !!process.env.FAMESIM_NODREAM;                                    // 🫧 꿈방울을 하나도 안 터뜨리는 플레이어(낮에만 하는 사람: 지갑이 늘 0 → 긴급 발행이 막힘)
+/** 🫧 시뮬 플레이어의 꿈방울(#47): 밤마다 자는 갈매미 꿈방울을 다 터뜨린다고 보고, 찍기 전에 지난 마을 날 수 × 갈매미 수 × DREAM_DAILY를 지갑에 넣음(난수 없음, dreams.js 상한과 같음) */
+function gatherDreams(w, memo) {
+  const d = newsDay(w.time); if (NODREAM || !w.addDream || memo.day === d) return;
+  w.addDream((d - (memo.day ?? 0)) * w.units.length * DREAM_DAILY); memo.day = d;
+}
 /** FAMESIM_DUTY: 비어 있는 당번 자리를 채움(플레이어가 카드·은행 앱에서 고르는 것과 같은 world.setBarista·setBanker·setDoctor) */
 function fillDuty(w) {
   const busy = new Set([...w.buildings.values()].flatMap(b => [b.barista, b.banker, b.doctor, b.keeper]).filter(Boolean));
@@ -128,7 +137,8 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
   let w = World.create(seed * 131, seededRandom(seed), { wild: true }); fill(w);
   const at = {}, rows = [], stat = { arrive: 0, leave: 0, guestRep: 0, settle: 0, mail: 0, greet: 0, meet: 0, printed: 0 }, bond = { h2: null, h3: null, s1: null, s2: null, lamp: null, gift: [0, 0, 0] };
   const petAt = new Map(), tried = new Map();                                    // 시뮬이 기억하는 것(규칙과 상관없음): 마지막으로 쓰다듬은 시뮬 시각 · 건네 본 갈래의 반응
-  const mint = () => { if (w.vaultState?.() !== "empty") return; if (DREAMFREE && w.mintPurse) w.dreamPurse = Math.max(w.dreamPurse, MON.mintCost(100, w).dream); stat.printed += w.print?.(100) || 0; };   // 금고가 바닥이면 100 찍기(🫧 꿈방울 3개가 있어야 찍힘 #47 — 시뮬 플레이어는 꿈방울을 안 터뜨려 0개, FAMESIM_DREAMFREE=1이면 찍을 때만 채워 줌)
+  const dreamMemo = {};
+  const mint = () => { if (w.vaultState?.() !== "empty") return; gatherDreams(w, dreamMemo); if (DREAMFREE && w.mintPurse) w.dreamPurse = Math.max(w.dreamPurse, MON.mintCost(100, w).dream); stat.printed += w.print?.(100) || 0; };   // 금고가 바닥이면 100 찍기(🫧 꿈방울 3개가 있어야 찍힘 #47 — 시뮬 플레이어는 밤 꿈방울을 다 터뜨린다고 봄 gatherDreams, FAMESIM_NODREAM=1이면 0개, FAMESIM_DREAMFREE=1이면 찍을 때만 채워 줌)
   let day = 0, sessT = 0, totalOpen = 0, plazaN = 0, decoN = 0, festDone = {}, clockMs = dateOf(START).getTime() - 12 * 3600e3; const kindFail = new Set();
   const hook = ww => {
     ww.realNow = () => clockMs;                                                   // 쓰다듬기 쉬는 시간(실제 90초)은 시뮬 시계로: 기기 시계면 하루 접속이 몇 초에 끝나 첫 번째 말고는 늘 「쉬는 중」

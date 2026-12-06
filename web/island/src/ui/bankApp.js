@@ -90,7 +90,8 @@ function bankVaultHtml(w, { hint = false, more } = {}) {
   const bk = w.bank, st = w.vaultState(), t = dayFlow(todayOf(w)), mi = w.monInfo?.(), vault = Math.floor(bk.vault || 0);
   const owedGulls = (w.units || []).filter(u => (u.wageOwed || 0) > 0), owed = Math.floor(bk.owed || 0);
   const tone = st === "empty" || st === "low" ? st : "ok", ei = mi ? w.emergInfo() : null;   // 🖨️ 긴급 발행(개편 R4): 마을 3일에 한 번, 금고가 모자랄 때만
-  const mintBtn = !ei ? "" : ei.ready
+  const mintBtn = !ei ? "" : ei.ready && ei.pay === false ? `<button type="button" class="bk2-mint" disabled>🫧 꿈방울 ${ei.cost.dream}개가 있어야 찍어요</button>`   // 🫧 꿈방울 비용(#47): 열어도 못 찍으니 막음
+    : ei.ready
     ? `<button type="button" class="bk2-mint" data-mint="open">${tone === "empty" && owed > 0 ? "🖨️ 긴급 발행으로 품삯 주기" : "🖨️ 긴급 발행"}</button>`
     : ei.short ? `<button type="button" class="bk2-mint" disabled>🖨️ 긴급 발행은 ${ei.wait}일 뒤에</button>` : "";
   const card = `<section class="bk2-card" data-tone="${tone}" aria-label="내 금고 ${fmtNum(vault)}, ${vaultToneText(st)}">` +

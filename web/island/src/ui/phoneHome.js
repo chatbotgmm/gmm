@@ -44,11 +44,11 @@ export function appBadge({ count = 0, alert = false, dot = false, fresh = false 
   if (fresh) return { kind: "new", text: "새 앱" };
   return null;
 }
-/** 은행 「!」: 금고가 바닥이고 이번 날 더 찍을 수 있을 때만(다 찍은 뒤엔 누를 게 없는 배지가 됨) */
+/** 은행 「!」: 금고가 바닥이고 이번 날 더 찍을 수 있을 때만(다 찍은 뒤엔 누를 게 없는 배지가 됨). 꿈방울이 모자라 못 찍어도 안 띄움(#47) */
 export function bankAlertOf(w) {
   if (!w?.economy || typeof w.vaultState !== "function") return false;
   const left = typeof w.printLeft === "function" ? w.printLeft() : 0;
-  return w.vaultState() === "empty" && left > 0;
+  return w.vaultState() === "empty" && left > 0 && w.emergInfo?.()?.pay !== false;
 }
 /** 앱마다 배지. s = { act(쓸 수 있는 도장), summon(📞 연락처의 🥚 새 갈매미), story, bankAlert, msg(💬 안 읽은 대화방 수), newNews(💬 마을 소식지 새 기사 점), newDex, fresh(Set) } */
 export function homeBadges(s = {}) {

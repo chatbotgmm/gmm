@@ -22,7 +22,7 @@ export const DREAM_SHOP = ITEMS.filter(i => i.dream > 0);
 /** 꿈 가게 물건 하나의 값(모르는 것은 0) */
 export const dreamCost = item => (item?.dream > 0 ? item.dream : 0);
 /** 저장에서 읽은 지갑: 0 이상 정수, 상한 DREAM_PURSE_MAX. 없거나 이상하면 0(옛 저장 호환) */
-export const purseFromSave = v => { const n = Math.floor(Number(v)); return v !== null && v !== "" && Number.isFinite(n) && n > 0 ? Math.min(DREAM_PURSE_MAX, n) : 0; };
+export const purseFromSave = v => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.min(DREAM_PURSE_MAX, Math.floor(v)) : 0);   // 수만 받음(true·[3]·"7"은 0)
 /** 낼 수 있나 */
 export const canPay = (purse, cost) => cost > 0 && (purse || 0) >= cost;
 /** 저장에서 읽은 꿈 가게에서 산 것 { 물건 id: 개수 }(아는 것만) */
@@ -38,8 +38,9 @@ export const dreamSlot = key => `dream-${key}`;
 export function dreamKeyHash(s) { let h = 0x811c9dc5; for (const ch of String(s)) { h ^= ch.codePointAt(0); h = Math.imul(h, 0x01000193); } return h >>> 0; }
 /** 열쇠로 목록에서 하나(같은 열쇠면 늘 같은 것). 빈 목록이면 null */
 export const dreamPickKey = (list, key) => (list?.length ? list[dreamKeyHash(key) % list.length] : null);
-/** 변신 힌트: 모습 점수 { 모습: 점수 } → 기본을 뺀 앞선 모습 n개(점수 높은 순, 같으면 이름 순) */
-export const evoLeads = (scores, base = "기본", n = 2) => Object.entries(scores || {}).filter(([f]) => f !== base)
+/** 변신 힌트: 모습 점수 { 모습: 점수 } → 기본을 뺀 앞선 모습 n개(점수 높은 순, 같으면 이름 순).
+ *  evolve.js pickForm처럼 기본 점수보다 낮은 모습은 빼고(그러면 기본으로 남음), 빈 목록 = 아직 흐릿함 */
+export const evoLeads = (scores, base = "기본", n = 2) => Object.entries(scores || {}).filter(([f, v]) => f !== base && !(v < (scores[base] ?? -Infinity)))
   .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, n).map(([f]) => f);
 /** 기울인 모습에 DREAM_TILT를 더한 점수(새 객체, 순수) */
 export function tiltScores(scores, tilt) { if (!tilt || !(tilt in (scores || {}))) return scores; return { ...scores, [tilt]: scores[tilt] + DREAM_TILT }; }

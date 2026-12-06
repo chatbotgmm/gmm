@@ -49,10 +49,10 @@ export function priceSpark(hist = [], next = null, now = null) {
 export function emergCardHtml(ei) {
   if (!ei) return "";
   const why = ei.ready && ei.pay === false ? mintLackText(ei.cost.dream) : ei.ready ? "금고가 모자라서 쓸 수 있어요" : ei.wait > 0 ? `${ei.wait}일 뒤에 다시 쓸 수 있어요` : "지금은 금고가 넉넉해서 꺼져 있어요";
-  const cost = ei.cost?.dream > 0 ? ` 🫧 꿈방울 ${ei.cost.dream}개` : "";
+  const cost = ei.cost?.dream > 0 ? ` 🫧 꿈방울 ${ei.cost.dream}개, 가진 것 ${ei.have ?? 0}개` : "", can = ei.ready && ei.pay !== false;
   return `<section class="rt-emerg k-card"><div class="rt-eh"><b>🖨️ 긴급 발행</b><span class="rt-dim">마을 ${RT.EMERG_GAP}일에 한 번 🪙${ei.max}까지${cost}</span></div>` +
     `<p class="rt-dim">${kEsc(why)}. 찍으면 다음 날 물가가 조금 올라요.</p>` +
-    `<button type="button" class="rt-ebtn" data-mint="open"${ei.ready ? "" : " disabled"}>${ei.ready ? "🖨️ 긴급 발행 열기" : "🖨️ 지금은 못 써요"}</button></section>`;
+    `<button type="button" class="rt-ebtn" data-mint="open"${can ? "" : " disabled"}>${can ? "🖨️ 긴급 발행 열기" : ei.ready ? `🫧 꿈방울 ${ei.cost.dream}개가 있어야 찍어요` : "🖨️ 지금은 못 써요"}</button></section>`;
 }
 
 /** 🏛️ 기준금리 칸 HTML(w = World). 금리가 없는 섬은 빈 글 */
