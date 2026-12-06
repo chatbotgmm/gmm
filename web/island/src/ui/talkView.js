@@ -41,7 +41,7 @@ body.talking #goalLine { display: none !important; }   /* 위 카드를 마을 �
 const tkEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 /** 🎁·👂 뒤 하던 얘기로: 처음엔 여는 말을 한 번 더, 두 번째부터는 돌아오는 말만(같은 말 되풀이 안 함) */
-const tkBack = k => { const L = k.backed ? [TK.backLine(k.c, k.topic)] : TK.backLines(k.c, k.topic); k.backed = true; return L; };
+const tkBack = k => { const L = k.backed ? [TK.backLine(k.c, k.topic, k.backed)] : TK.backLines(k.c, k.topic); k.backed = (k.backed | 0) + 1; return L; };
 
 export class TalkView {
   /** opts: { getWorld, gate, sfx, onStatus, onOpen, onClose } */
@@ -70,7 +70,7 @@ export class TalkView {
     const w = this.getWorld(); if (!u || !w?.units?.includes(u)) return false;
     if (this.cur) this.close(true);
     const day = w.petKey?.() ?? "", n = w.talkBegin?.(u) ?? 0, c = TK.talkCtx(w, u, { mode, day });
-    const topic = TK.pickTopic(c, n);                                              // 이번 이야기의 이야깃거리 하나: 여는 말 · 대꾸 둘 · 답하는 말 · 마무리가 모두 같은 얘기
+    const topic = TK.planTalk(w, u, c, n);                                        // 이번 이야기의 이야깃거리와 대본 하나(최근 대본은 피함): 여는 말 · 대꾸 둘 · 답하는 말 · 마무리가 모두 같은 얘기
     this.cur = { u, c, n, mode, cam, topic, picked: new Set(), q: TK.openLines(c, n, topic), t0: performance.now(), log: [] };
     const L = this.el; L.classList.toggle("call", mode === "call"); L.classList.toggle("frame", !cam); L.hidden = false; document.body.classList.add("talking");
     { const nav = document.getElementById("topNav") || document.getElementById("chips"), r = nav && !nav.closest("[hidden]") && getComputedStyle(nav).display !== "none" ? nav.getBoundingClientRect() : null;   // 위 마을 칩 바로 밑에 정 알약과 닫기(칩과 겹치지 않게, 시안 m15 — R11 검토)
@@ -116,7 +116,7 @@ export class TalkView {
   showChoices() {
     const k = this.cur; if (!k) return; const w = this.getWorld();
     const list = TK.choicesFor(k.c, w.talkFlags?.(k.u) || TK.talkDay(k.u, k.c.day), k.picked, { topic: k.topic });
-    if (!list.length) { if (k.c.asleep) { k.after = "end"; this.next.hidden = false; this.next.textContent = "▼ 눌러서 닫기"; return; } k.q.push({ t: TK.BYE[k.c.voice], end: true }); this.nextLine(); return; }
+    if (!list.length) { if (k.c.asleep) { k.after = "end"; this.next.hidden = false; this.next.textContent = "▼ 눌러서 닫기"; return; } k.q.push({ t: TK.byeLine(k.c), end: true }); this.nextLine(); return; }
     this.next.hidden = true; this.ch.hidden = false;
     this.ch.replaceChildren(...list.map((o, i) => { const b = tkEl("button", i === 0 && !k.picked.size ? "pri" : "", `${o.icon} ${o.label}`); b.type = "button"; b.dataset.ch = o.id; return b; }));
     requestAnimationFrame(() => this.ch.firstChild?.focus?.({ preventScroll: true }));
@@ -134,7 +134,7 @@ export class TalkView {
     } else if (id === "rumor") {
       k.picked.add("rumor"); const r = w.talkRumor?.(u); out.push(...TK.rumorLines(c, r?.fact));
       if (!k.picked.has("bond")) out.push(...tkBack(k));
-    } else if (id === "bye") { out.push({ t: TK.BYE[c.voice], end: true }); }
+    } else if (id === "bye") { out.push({ t: TK.byeLine(c), end: true }); }
     this.sfx?.chime?.([523, 659], 0.06, 0.04);
     k.q.push(...out); this.nextLine(); this.drawTop();
   }

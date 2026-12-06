@@ -9,28 +9,30 @@ import { DISPS } from "../src/world/evolve.js";
 
 const T0 = 1_800_000_000_000;
 const village = () => { const w = World.create(7, seededRandom(33)); w.realNow = () => T0; w.setDay("2026-11-28"); return w; };
-const allLines = () => [
-  ...Object.entries(TK.TOPIC_LINES).flatMap(([tp, v]) => Object.values(v).flatMap(e => (tp === "bond" ? e.flat() : e))),
-  ...Object.values(TK.CLUE_BRIDGE), ...Object.values(TK.RUMOR_BRIDGE), ...Object.values(TK.BACK),
+const sayAll = kind => Object.values(TK.SAY_LINES).flatMap(s => s[kind].map(e => (Array.isArray(e) ? e[0] : e)));
+const allLines = () => [   // 대본마다 앞 6칸(7번째 칸은 「언제」 조건)
+  ...Object.entries(TK.TOPIC_LINES).flatMap(([tp, v]) => Object.values(v).flatMap(e => (tp === "bond" ? e.flat() : e).flatMap(r => r.slice(0, 6)))),
+  ...sayAll("clue"), ...sayAll("rumor"), ...sayAll("back"),
 ];
 // 모든 값이 있는 대화 자리(이야깃거리마다 꼭 필요한 값을 다 채움)
 const FULL = { name: "구름빵", day: "2026-12-01", mode: "face", call: false, job: "목수", jobIcon: "🪚", friend: "바다", fav: "산책", home: "작은 집", inside: null,
   wish: "축제 하자!", weather: "비", fest: "봄꽃 축제", sick: "감기", doing: "벌목", night: false, morning: true, asleep: false };
 const ctxFor = (topic, voice, stage = 1) => ({ ...FULL, voice, stage, night: topic === "night", morning: topic === "morning", weather: topic === "weather" || topic === "sick" ? FULL.weather : null });   // 맑은 날 말(햇살 · 아침 바다)은 비 오는 날엔 빠지므로 날씨는 그 얘기에서만
 
-test("이야깃거리 13가지 × 성향 8가지가 다 있음 · 정 단계 마음은 하트 0~3 넷", () => {
+test("이야깃거리 13가지 × 성향 8가지가 다 있음(대본 여러 개) · 정 단계 마음은 하트 0~3 넷", () => {
   assert.equal(DISPS.length, 8); assert.equal(TK.TOPICS.length, 13);
   for (const tp of TK.TOPICS) for (const d of DISPS) {
-    const e = TK.TOPIC_LINES[tp]?.[d]; assert.ok(e, `${tp} ${d}`);
-    for (const row of tp === "bond" ? e : [e]) { assert.equal(row.length, 6, `${tp} ${d}`); for (const s of row) assert.ok(typeof s === "string" && s.trim().length > 0, `${tp} ${d}`); }
+    const e = TK.TOPIC_LINES[tp]?.[d]; assert.ok(e?.length, `${tp} ${d}`);
+    for (const list of tp === "bond" ? e : [e]) { assert.ok(list.length >= 1, `${tp} ${d}`); for (const row of list) { assert.ok(row.length === 6 || row.length === 7, `${tp} ${d}`); for (const s of row.slice(0, 6)) assert.ok(typeof s === "string" && s.trim().length > 0, `${tp} ${d}`); } }
     if (tp === "bond") assert.equal(e.length, 4, d);
   }
   for (const d of DISPS) for (const t of [TK.CALL_HELLO, TK.BYE, TK.CLUE_BRIDGE, TK.RUMOR_BRIDGE, TK.BACK, TK.LIKES_REPLY]) assert.ok(t[d], d);
+  for (const d of DISPS) for (const k of TK.SAY_KINDS) assert.ok(TK.SAY_LINES[d][k].length >= 1, `${d} ${k}`);
 });
 
 test("글 규칙: 가운뎃점·괄호 없음 · 아는 자리표시만", () => {
   const known = new Set(["job", "friend", "home", "doing", "weather", "fest", "sick", "cat", "wish", "fav"]);
-  const extra = [...Object.values(TK.CALL_HELLO), ...Object.values(TK.BYE), ...Object.values(TK.CHOICE).map(c => c.label).filter(Boolean), ...Object.values(TK.CLUE_SAY), TK.CLUE_KNOWN, TK.RUMOR_NONE];
+  const extra = [...sayAll("hello"), ...sayAll("bye"), ...Object.values(TK.CHOICE).map(c => c.label).filter(Boolean), ...Object.values(TK.CLUE_SAY), TK.CLUE_KNOWN, TK.RUMOR_NONE];
   for (const s of [...allLines(), ...extra]) { assert.ok(!/[()·]/.test(s), `금지 글자: ${s}`); for (const k of TK.tokensOf(s)) assert.ok(known.has(k), `${k} in ${s}`); }
 });
 
@@ -64,7 +66,7 @@ test("대꾸 글은 이야깃거리마다 다름(늘 같은 단추가 아님) ·
       assert.notEqual(L.warm, L.play);
     }
   }
-  const self = TK.topicLines(ctxFor("self", "night"), "self"); assert.equal(self.open[0], "…하암. 낮엔 좀 졸려."); assert.equal(self.warm, "푹 쉬어"); assert.equal(self.play, "에이, 잠꾸러기");
+  const self = TK.topicLines(ctxFor("self", "night"), "self", 0); assert.equal(self.open[0], "…하암. 낮엔 좀 졸려."); assert.equal(self.warm, "푹 쉬어"); assert.equal(self.play, "에이, 잠꾸러기");
 });
 
 test("값이 없는 이야깃거리는 안 고름 · 받침 조사 · 밤 성향은 밤에 「낮엔 졸려」를 안 함", () => {
@@ -75,7 +77,7 @@ test("값이 없는 이야깃거리는 안 고름 · 받침 조사 · 밤 성향
   assert.equal(TK.topicLines({ ...FULL, voice: "sea", stage: 1, friend: "바다" }, "friend").open[0], "바다랑 어제 물장구쳤어. 엄청 웃겼어.");
   assert.equal(TK.topicLines({ ...FULL, voice: "timid", stage: 1, weather: "폭풍" }, "weather").play, "에이, 그냥 폭풍이야");
   assert.equal(TK.topicLines({ ...FULL, voice: "timid", stage: 1, weather: "비" }, "weather").play, "에이, 그냥 비야");
-  assert.equal(TK.topicLines({ ...FULL, voice: "night", stage: 1, night: true }, "self"), null);
+  assert.ok(!TK.scriptsFor({ ...FULL, voice: "night", stage: 1, night: true }, "self").some(x => x.L.open.join(" ").includes("낮엔 좀 졸려")), "밤엔 「낮엔 졸려」 안 함");
   assert.ok(TK.topicsFor({ ...bare, voice: "night", night: true }).includes("night"));
 });
 
@@ -100,9 +102,9 @@ test("진짜 값 전부로 채워도 빈 글·남은 자리표시 없음(직업 
 
 test("🎁·👂 대답은 이어 주는 말로 시작", () => {
   const c = ctxFor("self", "shiny");
-  const cl = TK.clueLines(c, { cat: "food", tier: 2, name: "먹을 것" }); assert.equal(cl[0].t, TK.CLUE_BRIDGE.shiny); assert.equal(cl[1].t, "나 먹을 것을 정말 좋아해."); assert.ok(cl.every(l => l.tag === "clue"));
+  const cl = TK.clueLines(c, { cat: "food", tier: 2, name: "먹을 것" }); assert.ok(TK.SAY_LINES.shiny.clue.includes(cl[0].t), cl[0].t); assert.equal(cl[1].t, "나 먹을 것을 정말 좋아해."); assert.ok(cl.every(l => l.tag === "clue"));
   assert.deepEqual(TK.clueLines(c, null).map(l => l.t), [TK.CLUE_KNOWN]);
-  const rl = TK.rumorLines(c, { t: "바다가 감기에 걸렸대.", key: "x" }); assert.equal(rl[0].t, TK.RUMOR_BRIDGE.shiny); assert.equal(rl[1].t, "바다가 감기에 걸렸대.");
+  const rl = TK.rumorLines(c, { t: "바다가 감기에 걸렸대.", key: "x" }); assert.ok(TK.SAY_LINES.shiny.rumor.includes(rl[0].t), rl[0].t); assert.equal(rl[1].t, "바다가 감기에 걸렸대.");
   assert.deepEqual(TK.rumorLines(c, null).map(l => l.t), [TK.RUMOR_NONE]);
 });
 
@@ -166,10 +168,11 @@ test("저장: 작은 하루 표시만 · 예전 저장도 읽힘", () => {
 test("맑은 날 말은 밤이나 비 눈 폭풍엔 안 함 · 무서운 소리 말은 눈엔 안 맞으므로 없음", () => {
   const base = { ...FULL, stage: 1, weather: null, night: false, morning: true };
   for (const w of ["비", "눈", "폭풍"]) {
-    for (const d of ["easy", "shiny"]) assert.equal(TK.topicLines({ ...base, voice: d, weather: w }, "self"), null, `${d} ${w}`);
-    for (const d of ["sea", "shiny", "green"]) assert.equal(TK.topicLines({ ...base, voice: d, weather: w }, "morning"), null, `${d} ${w}`);
+    const has = (d, tp, re) => TK.scriptsFor({ ...base, voice: d, weather: w }, tp).some(x => re.test([...x.L.open, ...x.L.W, ...x.L.P, x.L.end].join(" ")));
+    assert.ok(!has("easy", "self", /햇살 좋다/) && !has("shiny", "self", /햇빛에 비친/), `맑은 날 성향 말 ${w}`);
+    assert.ok(!has("sea", "morning", /바다가 제일 맑아/) && !has("shiny", "morning", /햇빛이 반짝/) && !has("green", "morning", /이슬/), `맑은 아침 말 ${w}`);
     for (const d of DISPS) { const L = TK.topicLines({ ...base, voice: d, weather: w }, "weather"); for (const s of [...L.open, ...L.W, ...L.P, L.end]) assert.ok(!/소리가 좀 무서워|무지개|쾅/.test(s), `${d} ${w}: ${s}`); }
   }
-  assert.equal(TK.topicLines({ ...base, voice: "easy", night: true, morning: false }, "self"), null);
+  assert.ok(!TK.scriptsFor({ ...base, voice: "easy", night: true, morning: false }, "self").some(x => x.L.open.join(" ").includes("햇살")));
   assert.ok(TK.topicLines({ ...base, voice: "easy" }, "self"));
 });
