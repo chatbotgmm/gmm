@@ -89,6 +89,9 @@ test("직업 차례: 목수 → 건축가 → (먹을 것을 만드는 갈매미
   assert.equal(P.jobForMerchant(u("builder", "carpenter", "lumberjack", "fisher", "merchant")), "miner");
   assert.equal(P.jobForMerchant(u("builder", "carpenter", "lumberjack", "miner", "fisher", "merchant"), { field: true }), "farmer");
   assert.equal(P.jobForMerchant(u("builder", "carpenter", "lumberjack", "miner", "fisher", "merchant")), "lumberjack", "같으면 앞 차례(나무꾼)");
+  assert.equal(P.jobForMerchant(u("builder", "carpenter", "lumberjack", "miner", "miner", "fisher", "merchant"), {}, "miner"), "miner", "모습의 천직(황금 = 광부)이면 그것");
+  assert.equal(P.jobForMerchant(u("builder", "merchant"), {}, "miner"), "carpenter", "목수가 없으면 목수가 먼저");
+  assert.equal(P.jobForMerchant(u("builder", "carpenter", "merchant"), {}, "farmer"), "lumberjack", "밭이 없으면 농부 천직은 안 고름");
   assert.equal(P.jobForSummon(u("builder", "carpenter", "fisher")), "lumberjack", "낚시꾼도 먹을 것을 만드는 갈매미");
   assert.equal(P.jobForSummon(u("builder", "carpenter", "farmer")), "lumberjack", "시설이 없으면 그다음은 나무꾼");
   assert.equal(P.jobForSummon(u("builder", "carpenter", "farmer", "lumberjack")), "miner");

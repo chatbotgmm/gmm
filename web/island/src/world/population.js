@@ -46,12 +46,13 @@ export function jobForSummon(units, has = {}) {
   return all.reduce((best, j) => n(j) < n(best) ? j : best, "builder");
 }
 /** 예전 저장의 상인 갈매미가 바꿔 맡을 직업(상인 B안, 순수): 상인을 뺀 갈매미 중 가장 적은 직업(건축가·목수는 빼고 — 이미 공사가 돌고 있으면 건축가가 모자라지 않음,
- *  다만 건축가나 목수가 하나도 없으면 그것부터). 같으면 나무꾼 → 광부 → 어부 → 농부 차례. has.field가 없으면 농부는 고르지 않음 */
-export function jobForMerchant(units, has = {}) {
+ *  다만 건축가나 목수가 하나도 없으면 그것부터). calling = 그 갈매미 모습의 천직(evolve.js formJob)이 일꾼 직업이면 그것. 같으면 나무꾼 → 광부 → 어부 → 농부 차례. has.field가 없으면 농부는 고르지 않음 */
+export function jobForMerchant(units, has = {}, calling = null) {
   const rest = units.filter(u => u.job !== "merchant"), n = job => rest.filter(u => u.job === job).length;
   if (!n("carpenter")) return "carpenter";
   if (!n("builder")) return "builder";
   const all = ["lumberjack", "miner", "fisher", ...(has.field ? ["farmer"] : [])];
+  if (all.includes(calling)) return calling;                                    // 모습의 천직이 일꾼 직업이면 그것(황금 = 광부: 옛 상인 황금이 천직을 잃지 않게)
   return all.reduce((best, j) => n(j) < n(best) ? j : best, all[0]);
 }
 /** 다 지은 건물들 → jobForSummon의 has */

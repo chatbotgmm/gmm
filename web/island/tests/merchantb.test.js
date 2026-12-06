@@ -73,7 +73,7 @@ test("옛 저장의 상인: 갈매미는 그대로, 직업만 가장 적은 일�
   const j = JSON.parse(JSON.stringify(w.serialize())), gj = j.units.find(u => u.name === "황금");
   gj.job = "merchant"; gj.raw = { wood: 5, stone: 0, iron: 1 }; gj.goods = { wood: 2, stone: 3, iron: 0 }; gj.coins = 77; gj.insideAct = "process";
   const before = j.units.length, w2 = reload(j), g2 = w2.units.find(u => u.name === "황금");
-  assert.equal(w2.units.length, before, "갈매미는 그대로"); assert.notEqual(g2.job, "merchant"); assert.ok(["carpenter", "builder", "lumberjack", "miner", "fisher", "farmer"].includes(g2.job), g2.job);
+  assert.equal(w2.units.length, before, "갈매미는 그대로"); assert.notEqual(g2.job, "merchant"); assert.ok(["carpenter", "builder", "lumberjack", "miner", "fisher", "farmer"].includes(g2.job), g2.job); assert.equal(g2.job, "miner", "황금은 천직인 광부로(천직 ✓를 잃지 않음)");
   assert.deepEqual([g2.inv.wood, g2.inv.stone, g2.inv.iron], [7, 3, 1], "원자재 + 가공품 → 가방의 원자재");
   assert.deepEqual(g2.raw, { wood: 0, stone: 0, iron: 0 }); assert.deepEqual(g2.goods, { wood: 0, stone: 0, iron: 0 }); assert.equal(g2.coins, 77, "돈 그대로"); assert.notEqual(g2.insideAct, "process");
   assert.ok(w2.units.every(u => u.job !== "merchant"));

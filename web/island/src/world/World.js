@@ -681,7 +681,7 @@ export class World {
     const done = [...this.buildings.values()].filter(b => this.isDone(b)), out = [];
     for (const u of this.units) {
       if (u.job !== "merchant") continue;
-      u.job = P.jobForMerchant(this.units, P.placesOf(done));
+      u.job = P.jobForMerchant(this.units, P.placesOf(done), EV.formJob(EV.formOf(u)));
       for (const k of E.RAW) { const n = (u.raw?.[k] || 0) + (u.goods?.[k] || 0); if (n) u.inv[k] = (u.inv[k] || 0) + n; }
       u.raw = { wood: 0, stone: 0, iron: 0 }; u.goods = { wood: 0, stone: 0, iron: 0 };
       if (u.insideAct === "merchant" || u.insideAct === "process") { u.insideAct = null; u.timer = 0; }   // 시장 안에서 일하던 채로 저장됨 → 그냥 나옴
