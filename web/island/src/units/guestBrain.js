@@ -5,6 +5,7 @@
 //  · 상태(g.state): boat(배 안, 안 그림) · idle(서서 구경) · walk(길 따라 감) · inside(묵는 집 안, 안 그림)
 import { findPath, nearestWalkable } from "../world/pathfinding.js";
 import { smoothPath } from "./unitBrain.js";
+import { steer } from "./crowd.js";
 import { findHarbor, GUEST_WISHES, kindLine, guestRng } from "../world/guests.js";
 import { GUEST_TEXT } from "../data/guests.js";
 
@@ -63,6 +64,12 @@ function gbWalk(g, dt, w) {
     const [nx, nz] = g.path[g.pi], tx = nx + 0.5, tz = nz + 0.5, dx = tx - g.x, dz = tz - g.z, d = Math.hypot(dx, dz);
     if (!grid.isWalkable(nx, nz)) { const goal = g.goal, mode = g.mode, key = g.key; g.path = null; if (!goal || !guestGo(g, w, goal.x, goal.z, mode, key)) { g.state = "idle"; g.t = 1; } return; }
     const step = Math.min(d, move);
+    if (w.crowd && d > 1e-6) {                                                     // 🐦 갈매미·다른 손님 자리로 들어가면 기다리거나 비켜 감(units/crowd.js)
+      const av = steer(w, g, g.x + dx / d * step, g.z + dz / d * step, dt, { last: g.pi === g.path.length - 1, goal: [tx, tz] });
+      if (av?.arrive) { g.pi = g.path.length; break; }
+      if (!av) break;
+      if (av.side) { g.heading = Math.atan2(av.x - g.x, av.z - g.z); g.x = av.x; g.z = av.z; move -= step; continue; }
+    }
     if (d > 1e-6) { g.heading = Math.atan2(dx, dz); g.x += dx / d * step; g.z += dz / d * step; }
     move -= step; if (step >= d - 1e-9) { g.x = tx; g.z = tz; g.pi++; }
   }

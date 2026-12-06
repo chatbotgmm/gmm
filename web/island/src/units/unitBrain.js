@@ -29,6 +29,7 @@ import { spareOf } from "../world/bank.js";
 import * as CH from "./chrono.js";
 import * as NL from "../world/nightLight.js";
 import * as WB from "./batch.js";
+import * as CR from "./crowd.js";
 import { formOf, personaOf, strHash, hintLine, HINT_CHANCE, HINT_GAP, HINT_NOTE, addNote } from "../world/evolve.js";
 
 // 애니메이션 한 번의 길이와 타격 시점(초). 모델을 불러오면 뷰가 u.clip에 실제 값을 넣는다.
@@ -176,7 +177,7 @@ export function setIdle(u, rnd, world = null, secs = null) {
   if (u.improve && world) { for (const [x, z] of u.improve.cells) world.improveClaims?.delete(`${x},${z}`); u.improve = null; }   // 고치던 일을 그만두면 찜 풀기
   if (u.sitOn && world) standUp(u, world);                                // 앉아 있다가 다른 일을 하면 일어남
   u.hurry = 0; u.nightSpot = null;                                        // 어둠에서 달아나던 걸음 · 가던 밤 나들이 장소도 그만(world/nightLight.js)
-  u.running = false; u.state = US.Idle; u.timer = secs ?? M.pauseSecs(rnd); u.path = null; u.pathIndex = 0; u.goal = null; if (!u.sailing) u.ferry = null;
+  u.running = false; u.waitT = 0; u.yieldT = 0; u.state = US.Idle; u.timer = secs ?? M.pauseSecs(rnd); u.path = null; u.pathIndex = 0; u.goal = null; if (!u.sailing) u.ferry = null;
   u.dealTo = null;                                                        // 🛒🏦 창구로 가던 길도 그만(world/counter.js 은행원이 헛걸음하지 않게)
   u.targetBuildingId = null; u.moveT = 0; u.lookAt = undefined; u.swimming = false; u.swimGoal = null;   // 물속에서 그만두면 다음 프레임에 가까운 땅으로 올라옴
   if (u.goFor) { u.goFor = null; u.cocoa = false; }                       // 몸 녹이러·쉬러 가던 길도 그만
@@ -310,13 +311,20 @@ function followPath(u, dt, world, rnd) {
       u.repaths = tries; u.moveT = t0;                                       // 다시 찾아도 포기 시계는 이어감
       continue;
     }
+    // 🐦 다른 갈매미의 자리로 들어가는 걸음이면 기다리거나 옆으로 비켜 감(units/crowd.js). 비켜 간 걸음은 길 점에 닿은 것으로 치지 않고 다음 걸음에 다시 길 점을 겨눔
+    const av = world.crowd ? CR.steer(world, u, ex, ez, dt, { last: u.pathIndex === u.path.length - 1, goal: [tx, tz],
+      canSkip: () => { const nx2 = u.path[u.pathIndex + 1]; return !!nx2 && lineClear(grid, cx, cz, nx2[0], nx2[1]); } }) : null;
+    if (av && av.arrive) { u.pathIndex = u.path.length; break; }                 // 목적지에 누가 서 있음: 그 옆에서 도착
+    if (av && av.skip) { u.pathIndex++; continue; }                              // 지나갈 길 점에 누가 서 있음: 다음 길 점으로
+    if (world.crowd && !av) break;                                               // 이번 프레임은 기다림
+    if (av && av.side) { const mx = av.x - u.x, mz = av.z - u.z; if (Math.hypot(mx, mz) > 1e-6) u.heading = Math.atan2(mx, mz); u.x = av.x; u.z = av.z; move -= stepLen; u.repaths = 0; continue; }
     if (d > 1e-6) u.heading = Math.atan2(dx, dz);
     u.x = ex; u.z = ez; move -= stepLen; u.repaths = 0;
     if (stepLen >= d - 1e-9) { u.x = tx; u.z = tz; u.pathIndex++; }
   }
   // 멈춤 감지: 2초 넘게 가야 할 거리의 20%도 못 가면 → 목적지 바로 앞이면 도착, 아니면 길을 다시 찾음
   if (u.path && u.pathIndex < u.path.length) {
-    u.stallT = Math.hypot(u.x - x0, u.z - z0) < want * 0.2 ? (u.stallT || 0) + dt : 0;
+    u.stallT = u.yieldT > 0 ? 0 : Math.hypot(u.x - x0, u.z - z0) < want * 0.2 ? (u.stallT || 0) + dt : 0;   // 비켜 주려고 기다리는 동안은 멈춤으로 안 셈(crowd.js가 오래 기다리면 지나감)
     if (u.stallT > 2) {
       u.stallT = 0;
       const last = u.path[u.path.length - 1];
@@ -1325,7 +1333,7 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
         u.wantFood = null;
         const hi = swap || (M.affinity(u, f) >= 4 ? pick(["♥♥", "보고 싶었어!", "단짝!"], rnd) : pick(["♪", "♥", "안녕!"], rnd));
         if (!palUp) emote(u, hi, swap ? 2.4 : undefined);                         // 사이가 한 단계 올랐을 땐 그 말풍선(친구!·단짝!)을 그대로 둠
-        if ([US.Idle, US.Wander].includes(f.state)) { setIdle(f, rnd, world, 1.2); f.state = US.Greet; face(f, u.x, u.z); if (!palUp) emote(f, swap ? "🤝" : "!");
+        if ([US.Idle, US.Wander].includes(f.state) && !world.meet?.ids?.includes(f.unitId)) { setIdle(f, rnd, world, 1.2); f.state = US.Greet;   // 아침·저녁 모임에 선 친구는 인사만 받고 자리를 지킴 face(f, u.x, u.z); if (!palUp) emote(f, swap ? "🤝" : "!");
           doOnce(f, "Jump", null, () => setIdle(f, rnd, world)); }
         doOnce(u, "Jump", null, () => done(u, 0.8 + (100 - (u.needs?.social ?? 100)) / 120, rnd, world));
         if (u.needs) u.needs.social = Math.min(100, u.needs.social + 35); if (f.needs) f.needs.social = Math.min(100, f.needs.social + 25);
