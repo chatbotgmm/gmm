@@ -307,7 +307,7 @@
   #houseCard[data-kind]:not([data-kind="house"]) > span.dim { order: -1; flex: 1 1 auto; align-self: center; font-size: var(--fs-sm); }
   #houseCard .hcx { flex: 1 0 100%; min-width: 0; display: flex; flex-direction: column; gap: var(--s-1); } #houseCard .hcx[hidden] { display: none; }
   #houseCard .hcx .sum { margin: 0; } #houseCard .hcp:empty { display: none; }
-  #houseCard .hcx p { margin: 0; } #houseCard .bc-line, #houseCard .bc-note, #houseCard .bc-warn { font-size: var(--fs-sm); line-height: 1.4; } #houseCard .bc-note { color: var(--c-ink-2); }
+  #houseCard .hcx p { margin: 0; } #houseCard .bc-line, #houseCard .bc-note, #houseCard .bc-warn { font-size: var(--fs-sm); line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; } #houseCard .bc-note { color: var(--c-ink-2); }
   #houseCard .bc-warn { color: var(--c-danger-ink); font-weight: 700; } #houseCard .bc-sub { display: block; font-size: var(--fs-sm); margin: var(--s-1) 0 2px; }
   #houseCard .bc-who, #houseCard .bc-go { width: 100%; text-align: left; white-space: normal; word-break: keep-all; }   /* 긴 한 줄 단추는 두 줄로(터치 글자 15px에서 잡화점 「📋 도장 가게에서 …」가 카드 밖으로 나가던 것) */ #houseCard .bc-tbl { width: 100%; font-size: var(--fs-sm); } #houseCard .bc-tbl td:last-child { text-align: right; white-space: nowrap; }
   #houseCard .bc-plots td:nth-child(2) { white-space: nowrap; } #houseCard .bc-moist { display: inline-block; vertical-align: middle; width: calc(34*var(--u)); height: calc(7*var(--u)); border-radius: 4px; background: var(--c-line); overflow: hidden; }
@@ -463,7 +463,7 @@
   html[data-input="touch"] #tip { display: none !important; }
   #ask { position: fixed; inset: 0; z-index: calc(var(--z-modal) + 1); background: var(--c-scrim-2); display: grid; place-items: center; padding: var(--safe-sheet); }
   #ask .card { background: var(--c-surface); border-radius: var(--r-lg); width: min(calc(380*var(--u)), 100%); padding: calc(16*var(--u)) calc(18*var(--u)) calc(14*var(--u)); box-sizing: border-box; box-shadow: var(--e-3); }
-  #askTitle { display: block; font-size: var(--fs-title); } #askBody { white-space: pre-line; margin: calc(8*var(--u)) 0 0; font-size: var(--fs-body); line-height: var(--lh-body); color: var(--c-ink-2); overflow-wrap: anywhere; }
+  #askTitle { display: block; font-size: var(--fs-title); } #askBody { white-space: pre-line; word-break: keep-all; margin: calc(8*var(--u)) 0 0; font-size: var(--fs-body); line-height: var(--lh-body); color: var(--c-ink-2); overflow-wrap: anywhere; }
   #ask .lbtns { display: flex; gap: var(--s-3); justify-content: flex-end; flex-wrap: wrap; margin-top: calc(14*var(--u)); } #ask .lbtns button { min-height: var(--hit); padding: calc(8*var(--u)) calc(16*var(--u)); }
   :is(#phone, #letter, #ask) .card:focus-visible { outline: none; box-shadow: var(--e-3); }   /* 창이 열릴 때 판 자체에 둔 포커스는 링 없이 */
   html[data-input="touch"] .ctltbl [data-input="mouse"], html[data-input="mouse"] .ctltbl [data-input="touch"] { display: none; }   /* 조작표: 지금 쓰는 쪽 칸만 */
