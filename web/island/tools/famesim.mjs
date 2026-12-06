@@ -28,6 +28,7 @@
 //    + 갈매미마다 번 돈(inc): 한 걸음에 (주머니 + 예금)이 는 몫의 합 · 깨어 있던 초 · 당번 자리에 있던 초 · 받은 품삯 → 끝에 「번 돈 표」(깨어 있는 1분에 번 돈, 당번 갈매미 대 나머지)
 //    FAMESIM_DUTY=1 → 카페·은행·의원이 다 지어지면 20초 습관마다 비어 있는 당번(바리스타·은행원·당번 의사)을 정해 둠(건축가·목수·상인이 아닌 갈매미만, unitId 순)
 //      당번 칸: 당번이 된 뒤의 번 돈 · 깨어 있던 초로 셈(그 전은 나머지와 같이 보지 않음)
+//    FAMESIM_NOFILL=1 → 접속마다 은행 창고를 나무·돌·철로 채우지 않음(fill 끔): 공사 재료가 진짜로 캐 오거나 은행이 사 들인 것뿐
 //    RATE=n → 접속마다 금리를 n%로 고정(World.setRate) · WORKX=x → 모든 건물 공사량(work) × x · FAMESIM_JSON=경로 → 모든 씨앗의 결과(날마다 줄)를 JSON으로
 import { World } from "../src/world/World.js";
 import { seededRandom } from "../src/util.js";
@@ -54,14 +55,15 @@ const ECON = !!process.env.FAMESIM_ECON;
 const DUTY = !!process.env.FAMESIM_DUTY;
 /** FAMESIM_DUTY: 비어 있는 당번 자리를 채움(플레이어가 카드·은행 앱에서 고르는 것과 같은 world.setBarista·setBanker·setDoctor) */
 function fillDuty(w) {
-  const busy = new Set([...w.buildings.values()].flatMap(b => [b.barista, b.banker, b.doctor]).filter(Boolean));
+  const busy = new Set([...w.buildings.values()].flatMap(b => [b.barista, b.banker, b.doctor, b.keeper]).filter(Boolean));
   const pick = () => { const c = [...w.units].filter(u => !busy.has(u.unitId) && !u.sick && !["builder", "carpenter", "merchant"].includes(u.job)).sort((a, b) => String(a.unitId).localeCompare(String(b.unitId)))[0]; if (c) busy.add(c.unitId); return c; };
   for (const b of w.cafes?.() || []) if (!b.barista) { const u = pick(); if (u) w.setBarista(b.id, u.unitId); }
   for (const b of w.banks?.() || []) if (!b.banker) { const u = pick(); if (u) w.setBanker(b.id, u.unitId); }
   for (const b of w.clinics?.() || []) if (!b.doctor) { const u = pick(); if (u) w.setDoctor(b.id, u.unitId); }
+  if (w.setKeeper) for (const b of w.markets?.() || []) if (!b.keeper) { const u = pick(); if (u) w.setKeeper(b.id, u.unitId); }   // 🛒 시장 당번(상인 B안). 예전 코드엔 없음
 }
 /** 이 갈매미가 맡은 당번 이름(없으면 "") */
-const roleOf = (w, u) => w.dutyCafe?.(u) ? "barista" : w.dutyBank?.(u) ? "banker" : w.dutyClinic?.(u) ? "doctor" : "";
+const roleOf = (w, u) => w.dutyCafe?.(u) ? "barista" : w.dutyBank?.(u) ? "banker" : w.dutyClinic?.(u) ? "doctor" : w.dutyMarket?.(u) ? "keeper" : "";
 /** 경제 숫자 한 줄(FAMESIM_ECON). prev = 어제 누계 { lent, repaid, forgiven, loanLeft } → 그날 몫 */
 function econOf(w, prev, stat = {}) {
   const bk = w.bank, mon = bk?.mon, us = w.units, debt = us.filter(u => u.loan && u.loan.left > 0), loanLeft = debt.reduce((a, u) => a + u.loan.left, 0);
@@ -71,7 +73,9 @@ function econOf(w, prev, stat = {}) {
     rate: mon?.rate ?? null, coins: Math.round(us.reduce((a, u) => a + (u.coins || 0), 0)), saved: Math.round(us.reduce((a, u) => a + (u.saved || 0), 0)), owed: Math.round(bk?.owed || 0),
     loans: debt.length, loanLeft: Math.round(loanLeft), maxLoan: Math.max(0, ...debt.map(u => u.loan.left)), lentDay: d("lent"), repaidDay: d("repaid"),
     interestDay: Math.round(d("loanLeft") - d("lent") + d("repaid") + d("forgiven")), loanCoins: debt.map(u => Math.round(u.coins || 0)).join("/"),
-    loansNew: stat.loansNew || 0, loansPaid: stat.loansPaid || 0, pocket: pocketCount(w), stamps: w.stamps | 0, printedTot: Math.round(bk?.printed || 0), wagesTot: Math.round(bk?.wages || 0), done: [...w.buildings.values()].filter(b => w.isDone(b)).length };
+    loansNew: stat.loansNew || 0, loansPaid: stat.loansPaid || 0, pocket: pocketCount(w), rawBags: us.reduce((a, u) => a + (u.inv?.wood || 0) + (u.inv?.stone || 0) + (u.inv?.iron || 0), 0),
+    mBag: us.filter(u => u.job === "merchant").reduce((a, u) => a + Object.values(u.raw || {}).reduce((x, y) => x + y, 0) + Object.values(u.goods || {}).reduce((x, y) => x + y, 0), 0), jl: mon ? +(mon.jlShare || 0).toFixed(2) : 0,
+    merchants: us.filter(u => u.job === "merchant").length, rawSold: stat.rawSold || 0, whIn: stat.whIn || 0, rawPaid: stat.rawPaid || 0, stamps: w.stamps | 0, printedTot: Math.round(bk?.printed || 0), wagesTot: Math.round(bk?.wages || 0), done: [...w.buildings.values()].filter(b => w.isDone(b)).length };
   return { e, cum };
 }
 
@@ -110,7 +114,8 @@ function placeNear(w, defId, cx, cz, r0 = 2, R = 46) {
   }
   return null;
 }
-const fill = w => { w.res.wood = Math.max(w.res.wood || 0, 400); w.res.stone = Math.max(w.res.stone || 0, 400); w.res.iron = Math.max(w.res.iron || 0, 100); };
+const NOFILL = !!process.env.FAMESIM_NOFILL;                                      // 창고를 안 채우는 판: 공사 재료가 진짜로 갈매미가 캐 오거나 은행이 사 들인 것뿐
+const fill = w => { if (NOFILL) return; w.res.wood = Math.max(w.res.wood || 0, 400); w.res.stone = Math.max(w.res.stone || 0, 400); w.res.iron = Math.max(w.res.iron || 0, 100); };
 const unlocked = (w, id) => BUILDINGS[id] && (BUILDINGS[id].rank || 0) <= (w.rank || 0) && BUILDINGS[id].menu !== false;
 const hasKind = (w, id) => [...w.buildings.values()].some(b => b.defId === id);
 const dateOf = key => { const [y, m, d] = key.split("-").map(Number); return new Date(y, m - 1, d, 12); };
@@ -126,6 +131,10 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
   const hook = ww => {
     ww.realNow = () => clockMs;                                                   // 쓰다듬기 쉬는 시간(실제 90초)은 시뮬 시계로: 기기 시계면 하루 접속이 몇 초에 끝나 첫 번째 말고는 늘 「쉬는 중」
     if (ECON) { ww.on("wage", e => { incOf(e.u).wage += e.n; }); ww.on("wagePaid", e => { if (e.u) incOf(e.u).wage += e.n || 0; }); }
+    if (ECON) {                                                                   // 원자재: 갈매미가 판 개수(상인에게 · 은행·시장 창구에) · 은행 창고에 들어간 개수(상인 가공품 매입 · 창구 원자재 매입)
+      const n = o => Object.values(o || {}).reduce((a, x) => a + (+x || 0), 0);
+      ww.on("market", e => { if (e.kind === "sell") { stat.rawSold = (stat.rawSold || 0) + n(e.items); stat.rawPaid = (stat.rawPaid || 0) + (e.coins || 0); if (e.wh) stat.whIn = (stat.whIn || 0) + n(e.items); } });
+      ww.on("bank", e => { if (e.u?.job === "merchant") stat.whIn = (stat.whIn || 0) + n(e.items); }); }
     if (ECON) { ww.on("loanPaid", () => { stat.loansPaid = (stat.loansPaid || 0) + 1; }); ww.on("market", e => { if (e.kind === "house" && e.loan > 0) stat.loansNew = (stat.loansNew || 0) + 1; }); }
     ww.on("granary", e => { sto.gr[e.kind] = (sto.gr[e.kind] || 0) + (e.n || 1); });   // 저장고 맡김·사 먹음·나눔 수(검토: 풀기가 진짜 일어나나)
     ww.on("guestArrive", e => { stat.arrive += e.n; }); ww.on("guestLeave", e => { stat.leave++; stat.guestRep += e.rep; }); ww.on("guestSettle", () => { stat.settle++; });

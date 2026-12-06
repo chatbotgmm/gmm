@@ -33,6 +33,7 @@ export const ALERTS = {
   doctor: { kind: "good" },
   barista: { kind: "good" },
   banker: { kind: "good" },
+  keeper: { kind: "good" },
   faint: { kind: "warn", via: "msg", from: "u" },
   upgradeStart: { kind: "info", snd: "bell" },
   upgraded: { kind: "good", snd: "bell" },

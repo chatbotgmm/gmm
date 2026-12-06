@@ -1,17 +1,18 @@
 // 🏦 은행 앱 화면(순수: DOM을 모름 → node 시험 가능). hud.js refreshApp이 HTML을 받아 바뀐 때만 넣음.
 //  맨 위: 내 금고(큰 숫자·상태 색) + 오늘 들어온 돈/나간 돈 + 물가 한 줄.
-//  접기(처음엔 모두 닫힘): 오늘 장부 · 최근 7일 · 대출 · 마을에 도는 돈(열쇠 bank.town — 위쪽 🪙 칩이 펼친 채로 엶) · 은행이 사는 가공품·물가.
+//  접기(처음엔 모두 닫힘): 오늘 장부 · 최근 7일 · 대출 · 마을에 도는 돈(열쇠 bank.town — 위쪽 🪙 칩이 펼친 채로 엶) · 은행이 사는 재료·물가.
 //  금고 항등식: 금고 변화 = 세금 + 돌아온 돈 + 돌려받은 설계비 − 설계비 − 품삯 − 꾸미기. 빌려준 돈은 집값으로 바로 돌아오므로 금고에서 나가지 않음(따로 보임).
 import * as E from "../world/economy.js";
 import * as BK from "../world/bank.js";
 import { newsDay } from "../world/news.js";
 import { BUILDINGS } from "../data/catalog.js";
 import { sumHead, moreBox, valueRows, fmtNum } from "./hudParts.js";
+import { rawBuyOf, rawBuyLine, rawBuyTables } from "./rawBuy.js";
 
 const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 /** 들어온 돈 몫 이름(장부 칸 → 글자). 'other' = returned − 몫 합(주문 장식 자재값 등) */
-export const IN_NAMES = { tax: "🧾 세금", house: "🏠 집 계약금", repay: "💳 대출 상환", clinic: "🏥 진료·약", clothes: "🧣 옷", shop: "☕ 코코아·저장고·가구", lodging: "🛏️ 빈 집 숙박비", evening: "🧺 은행 가게 저녁 장보기", other: "📦 그 밖에 자재값", seig: "🖨️ 가공품 수수료", printed: "🖨️ 새로 찍은 동전", guest: "⛵ 손님 돈", refunds: "↩️ 공사 취소로 돌려받은 설계비" };   // guest: 섬 밖 손님이 낸 돈(갈매미가 낸 돈과 따로)
-export const OUT_NAMES = { fees: "📐 설계비", wages: "🔨 품삯", custom: "🌳 섬 꾸미기", buy: "🧺 가공품·저장고·소지품 매입", interest: "🐷 예금 이자", grant: "🎁 축하금·창업 자금" };
+export const IN_NAMES = { tax: "🧾 세금", house: "🏠 집 계약금", repay: "💳 대출 상환", clinic: "🏥 진료·약", clothes: "🧣 옷", shop: "☕ 코코아·저장고·가구", lodging: "🛏️ 빈 집 숙박비", evening: "🧺 은행 가게 저녁 장보기", other: "📦 그 밖에 자재값", seig: "🖨️ 예전 매입 수수료", printed: "🖨️ 새로 찍은 동전", guest: "⛵ 손님 돈", refunds: "↩️ 공사 취소로 돌려받은 설계비" };   // guest: 섬 밖 손님이 낸 돈(갈매미가 낸 돈과 따로)
+export const OUT_NAMES = { fees: "📐 설계비", wages: "🔨 품삯", custom: "🌳 섬 꾸미기", buy: "🧺 재료와 저장고와 소지품 매입", interest: "🐷 예금 이자", grant: "🎁 축하금" };
 
 /** 하루 장부 → { inRows, outRows, inSum, outSum, lent }. 꾸미기 환불이 쓴 돈보다 많아 custom이 음수면 들어온 돈 쪽으로 */
 export function dayFlow(e) {
@@ -70,19 +71,19 @@ export function bankHtml(w, more = (k, t, h, o) => moreBox(k, t, h, o), { only =
     `<table class="tbl"><tr><td>지금까지 찍어 낸 동전</td><td>🪙${fmtNum(bk.issued)}</td></tr><tr><td>지금까지 금고로 돌아온 돈</td><td>🪙${fmtNum(bk.returned)}</td></tr><tr><td>지금까지 걷은 세금</td><td>🪙${fmtNum(bk.taxed)}</td></tr></table>` +
     `<p class="dim">갈매미 돈은 갈매미 것이라 공사에 쓰지 않아요.</p>`;
 
-  const r = w.res || {};
-  const goods = `<table class="tbl">${E.RAW.map(k => `<tr><td>${E.ITEM_ICON[k]} ${E.PROCESSED_NAME[k]}</td><td>창고 ${r[k] || 0}개 · 🪙${E.BANK_PROCESSED[k]}</td></tr>`).join("")}</table>` +
-    `<p class="dim">상인이 가공품을 가져오면 은행이 금고 돈으로 사요. 창고의 가공품은 공사 재료로 써요.</p>` +
+  const rt = rawBuyTables(w);
+  const goods = `<p class="bk-raw">${rawBuyLine(w)}</p>${rt.priceH}` +
+    `<p class="dim">갈매미가 나무와 돌과 철을 창구에 가져오면 은행이 금고 돈으로 사요. 하루 매입 예산 안에서만 사고, 산 재료는 바로 공사에 써요.</p>` +
     `<h4>🏘️ 마을 성장 ×${pi.mult.toFixed(2)}</h4><p class="dim">마을 별과 집, 시설이 늘수록 설계비와 집값이 조금씩 올라요.${pi.nextAt ? ` ${pi.nextAt}채째에 한 번 더 올라요.` : ""}${mi ? ` 물가 ${mi.index}도 함께 곱해요.` : ""}</p>`;
 
   if (only) return [["today", () => more("bank.today", "📒 오늘 장부", ledger, { note: `+${fmtNum(t.inSum)} · −${fmtNum(t.outSum)}` })],
     ["loan", () => more("bank.loan", "🏠 대출", loanH, { note: loans.length ? `${loans.length}건 · 남은 🪙${fmtNum(loanLeft)}` : "없음" })],
     ["town", () => more("bank.town", "🪙 마을에 도는 돈", townH, { note: `🪙${fmtNum(supply)}` })],
-    ["goods", () => more("bank.goods", mi ? "📦 가공품과 마을 성장" : "📦 가공품과 물가", goods, { note: `×${pi.mult.toFixed(2)}` })]].filter(([k]) => only.includes(k)).map(([, f]) => f()).join("");
+    ["goods", () => more("bank.goods", mi ? "🪵 재료와 마을 성장" : "🪵 재료와 물가", goods, { note: `🪵${fmtNum(rawBuyOf(w).n)}개` })]].filter(([k]) => only.includes(k)).map(([, f]) => f()).join("");
   return head + sub +
     more("bank.today", "📒 오늘 장부", ledger, { note: `+${fmtNum(t.inSum)} · −${fmtNum(t.outSum)}` }) +
     more("bank.week", "📊 최근 7일", weekH, { note: `${week.length}일` }) +
     more("bank.loan", "🏠 대출", loanH, { note: loans.length ? `${loans.length}건 · 남은 🪙${fmtNum(loanLeft)}` : "없음" }) +
     more("bank.town", "🪙 마을에 도는 돈", townH, { note: `🪙${fmtNum(supply)}` }) +
-    more("bank.goods", mi ? "📦 가공품과 마을 성장" : "📦 가공품과 물가", goods, { note: `×${pi.mult.toFixed(2)}` });
+    more("bank.goods", mi ? "🪵 재료와 마을 성장" : "🪵 재료와 물가", goods, { note: `🪵${fmtNum(rawBuyOf(w).n)}개` });
 }

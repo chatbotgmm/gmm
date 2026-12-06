@@ -73,7 +73,7 @@ test("숨 돌리기는 BREATH_EVERY(20)초에 한 번: 기력 30~50(쉬기 비�
   const w = village(7, []), u = w.units[0];
   const restIn = (secs, t0) => { let first = -1; for (let k = 0; k < secs * 30 && first < 0; k++) { u.full = 90; u.needs.energy = 35; w.update(1 / 30); if (u.activity === "rest" || u.state === "GoSit" || u.state === "Sit") first = (w.time || 0) - t0; } return first; };
   u.state = "Idle"; u.timer = 0; u.activity = null; u.breathAt = w.time || 0; const t0 = w.time || 0;
-  const first = restIn(60, t0);
+  const first = restIn(120, t0);   // 상인 B안: 바로 은행 창구에 팔러 다녀오느라 1분을 넘기기도 함
   assert.ok(first >= M.BREATH_EVERY - 0.1, `방금 숨 돌린 뒤 다시 쉬기까지 ${first.toFixed(1)}초(20초 넘게)`);
 });
 
@@ -119,23 +119,21 @@ test("피곤하면(기력 30 아래) 동네 고치기를 새로 시작하지 않
   assert.deepEqual(tired.filter(x => x !== "rest"), [], "피곤하면 30번 모두 쉬기부터");
 });
 
-test("피곤하면(기력 30 아래) 심부름을 새로 시작하지 않고 먼저 쉼: 가공품을 든 상인도 은행은 쉬고 나서", async () => {
+test("피곤하면(기력 30 아래) 심부름을 새로 시작하지 않고 먼저 쉼: 재료를 가득 든 갈매미도 은행 창구는 쉬고 나서", async () => {
   const { setIdle } = await import("../src/units/unitBrain.js");
   const w = World.create(7, seededRandom(5), { wild: true, firstGull: true }); w.instantBuild = true; w.addUnitByName("목수"); w.addUnitByName("황금"); w.isNight = false;   // 시장을 지으려면 목수가 있어야 함
   const c = w.center, spot = (d, x0, z0) => { for (let r = 0; r < 30; r++) for (let k = 0; k < 64; k++) { const a = k / 64 * 6.28, x = Math.floor(x0 + Math.cos(a) * r), z = Math.floor(z0 + Math.sin(a) * r); if (w.check(d, x, z, 0).ok) return [x, z]; } return null; };
   const mq = spot("market", c.x + 2, c.z + 14); w.placeBuilding("market", mq[0], mq[1], 0);
-  const u = w.units.find(o => o.name === "황금"); assert.equal(u.job, "merchant"); assert.ok(w.economy && w.bankB());
-  const trial = (energy, bag) => {                                            // 한 번 고르게 해 보고 무엇을 시작했는지
+  const u = w.units.find(o => o.name === "황금"); assert.equal(u.job, "miner", "상인 B안: 황금은 광부"); assert.ok(w.economy && w.bankB());
+  const trial = energy => {                                                   // 한 번 고르게 해 보고 무엇을 시작했는지
     setIdle(u, w.rnd, w, 0); u.needs.energy = energy; u.full = 90; u.activity = null; u.sat = 100; u.breathAt = null;
-    u.goods = { wood: 0, stone: 0, iron: 0 }; u.raw = { wood: 0, stone: 0, iron: 0 }; Object.assign(bag === "goods" ? u.goods : u.raw, { wood: 5 });
+    u.inv.wood = 0; u.inv.stone = 0; u.inv.iron = 12;                         // 철을 가득: 팔러 갈 짐
     for (let k = 0; k < 90 && u.state === "Idle" && u.activity !== "rest"; k++) w.update(1 / 30);
-    return u.activity === "rest" || u.state === "GoSit" ? "rest" : u.state === "Sleep" || u.state === "GoToBuilding" && u.sleepy ? "sleep" : u.state;   // 집 없는 상인은 빈 첫 집으로 자러 감
+    return u.activity === "rest" || u.state === "GoSit" ? "rest" : u.state === "Sleep" || u.state === "GoToBuilding" && u.sleepy ? "sleep" : u.state;   // 집 없는 갈매미는 빈 첫 집으로 자러 감
   };
   for (let i = 0; i < 10; i++) {
-    assert.equal(trial(90, "goods"), "GoBank", "안 피곤하면 가공품을 은행에");
-    assert.equal(trial(90, "raw"), "GoMarket", "안 피곤하면 원자재를 가공하러");
-    assert.equal(trial(25, "goods"), "rest", "피곤하면 은행보다 쉬기 먼저"); assert.equal(u.goods.wood, 5, "가공품은 그대로 들고 있음");
-    assert.equal(trial(25, "raw"), "rest", "피곤하면 가공보다 쉬기 먼저");
-    assert.equal(trial(15, "goods"), "sleep", "지쳤으면(기력 20 아래) 잠");
+    assert.equal(trial(90), "GoBank", "안 피곤하면 재료를 은행 창구에(시장 당번이 없으면 은행)");
+    assert.equal(trial(25), "rest", "피곤하면 은행보다 쉬기 먼저"); assert.equal(u.inv.iron, 12, "재료는 그대로 들고 있음");
+    assert.equal(trial(15), "sleep", "지쳤으면(기력 20 아래) 잠");
   }
 });

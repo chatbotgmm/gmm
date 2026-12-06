@@ -79,8 +79,16 @@ test("직업 차례: 목수 → 건축가 → (먹을 것을 만드는 갈매미
   assert.equal(P.jobForSummon(u("builder", "carpenter"), { dock: true }), "fisher", "낚시터만 있으면 낚시꾼");
   assert.equal(P.jobForSummon(u("builder", "carpenter"), { field: true, dock: true }), "farmer", "밭이 있으면 농부");
   assert.equal(P.jobForSummon(u("builder", "carpenter"), { market: true, field: true, dock: true }), "farmer", "시장이 있어도 먹을 것이 먼저");
-  assert.equal(P.jobForSummon(u("builder", "carpenter", "farmer"), { market: true, field: true, dock: true }), "merchant");
+  assert.equal(P.jobForSummon(u("builder", "carpenter", "farmer"), { market: true, field: true, dock: true }), "fisher", "상인 B안: 시장이 있어도 상인은 안 옴");
   assert.equal(P.jobForSummon(u("builder", "carpenter", "merchant", "farmer"), { market: true, field: true, dock: true }), "fisher");
+  for (let n = 0; n < 12; n++) { const list = ["builder", "carpenter", "farmer", "fisher", "lumberjack", "miner"].slice(0, 2 + (n % 5)); for (let k = 0; k < n; k++) list.push(list[k % list.length]);
+    assert.notEqual(P.jobForSummon(u(...list), { market: true, field: true, dock: true }), "merchant", "상인은 소환되지 않음"); }
+  // 옛 저장의 상인 → 목수·건축가가 없으면 그것, 아니면 가장 적은 일꾼 직업(밭이 없으면 농부는 빼고)
+  assert.equal(P.jobForMerchant(u("builder", "merchant")), "carpenter");
+  assert.equal(P.jobForMerchant(u("carpenter", "merchant")), "builder");
+  assert.equal(P.jobForMerchant(u("builder", "carpenter", "lumberjack", "fisher", "merchant")), "miner");
+  assert.equal(P.jobForMerchant(u("builder", "carpenter", "lumberjack", "miner", "fisher", "merchant"), { field: true }), "farmer");
+  assert.equal(P.jobForMerchant(u("builder", "carpenter", "lumberjack", "miner", "fisher", "merchant")), "lumberjack", "같으면 앞 차례(나무꾼)");
   assert.equal(P.jobForSummon(u("builder", "carpenter", "fisher")), "lumberjack", "낚시꾼도 먹을 것을 만드는 갈매미");
   assert.equal(P.jobForSummon(u("builder", "carpenter", "farmer")), "lumberjack", "시설이 없으면 그다음은 나무꾼");
   assert.equal(P.jobForSummon(u("builder", "carpenter", "farmer", "lumberjack")), "miner");

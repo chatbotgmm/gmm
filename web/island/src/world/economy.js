@@ -40,7 +40,6 @@ export const MARKET_BUY = { wood: 2, stone: 3, iron: 6 };                       
 export const BANK_PROCESSED = { wood: 4, stone: 5, iron: 10 };                  // 은행이 가공품 1개를 사 주는 값(새로 찍는 돈). 시장 값이 오르내려도 상인이 손해 보지 않게 넉넉히
 export const PROCESSED_NAME = { wood: "목재", stone: "석재", iron: "철괴" };
 export const FOOD_PRICE = 3;                                                   // 농부·어부에게서 음식 1개 값
-export const MERCHANT_START = 40;                                              // 상인 창업 자금(은행이 소환 때 찍어 줌)
 export const rawOf = u => ({ wood: u.inv?.wood || 0, stone: u.inv?.stone || 0, iron: u.inv?.iron || 0 });
 export const isProducer = u => u.job === "farmer" || u.job === "fisher";
 export const total = o => Object.values(o || {}).reduce((s, n) => s + (n || 0), 0);

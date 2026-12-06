@@ -80,20 +80,20 @@ export const INTERIORS = {
     },
     key: [[0.5, 0], [7.5, 3]],
   },
-  market: {                                                   // 🛒 시장: 뒤 벽 판매대(상인 자리) · 사는 값 판 · 오른쪽 상인 창고 상자 · 앞 오른쪽 작업대(다듬기)
+  market: {                                                   // 🛒 시장: 뒤 벽 판매대(시장 당번 자리) · 사는 값 판 · 오른쪽 오늘 산 재료 상자 · 앞 오른쪽 작업대(예전 상인 다듬기, 지금은 꾸밈)
     name: "시장", w: 6, d: 5, wallpaper: "cream", floor: "wood", door: { wall: "W", at: 4 },
     fixtures: [
       { k: "counter", x: 1, z: 1, w: 4, d: 1, h: 0.6, color: 0x9a6a3e, top: 0xe8cf9e },             // 판매대(낮게: 뒤의 상인이 가리지 않게)
       { k: "awning", x: 1, z: 0, w: 4, d: 0.55, h: 0.08, y: 2.05, color: 0xd9574a, solid: false },   // 차양(머리 위)
       { k: "board", x: 1.4, z: 0, w: 3.2, d: 0.05, h: 0.5, y: 1.42, text: "@prices", solid: false },   // 사는 값 판(지금 시장 값)
-      { k: "crates", x: 5, z: 0, w: 1, d: 2, h: 0.25, color: 0xb98a55, stock: "merchant", solid: true },   // 상인 창고 상자(원자재 + 가공품 수만큼 쌓임)
+      { k: "crates", x: 5, z: 0, w: 1, d: 2, h: 0.25, color: 0xb98a55, stock: "today", solid: true },   // 오늘 창구에서 산 재료 상자(상인 B안, World.rawTodayInfo 수만큼 쌓임)
       { k: "bench", x: 5, z: 3, w: 1, d: 1, h: 0.58, color: 0x7a5232, top: 0xc49a6c },              // 작업대(상인이 다듬는 곳)
     ],
     furniture: [
       { id: "chair", x: 3, z: 4, rot: 2 }, { id: "chair", x: 4, z: 4, rot: 2 }, { id: "plant", x: 5, z: 4, rot: 0 },
     ],
     spots: {
-      staff: [[2.5, 0.5, IN_S]],                                  // 상인(판매대 뒤, 손님 쪽을 봄)
+      staff: [[2.5, 0.5, IN_S]],                                  // 시장 당번(판매대 뒤, 손님 쪽을 봄)
       work: [4.5, 3.5, IN_E],                                     // 작업대 앞(다듬기)
       serve: [2.5, 2.35, IN_N],                                   // 판매대 앞(줄 맨 앞)
       queue: [[2.5, 2.35, IN_N], [1.55, 2.95, IN_N], [0.7, 3.55, IN_E], [1.7, 3.75, IN_N]],

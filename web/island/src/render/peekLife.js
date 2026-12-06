@@ -41,7 +41,7 @@ export function peekRole(u, ctx) {
   const { kind, bar, doc } = ctx;
   if (VISIT_KINDS.has(kind) && !u.sick && (kind === "bath" || u.insideAct !== "warm")) { const r = visitRole(u, ctx); if (r) return r; }
   if (kind === "market" || kind === "bank") {
-    if (bar && u === bar) return u.insideAct === "process" ? { role: "work", icon: "🔨", label: "재료 다듬는 중" } : { role: "staff", icon: kind === "bank" ? "🏦" : "🛒", label: kind === "bank" ? "은행원" : "상인" };
+    if (bar && u === bar) return { role: "staff", icon: kind === "bank" ? "🏦" : "🛒", label: kind === "bank" ? "은행원" : "시장 당번" };
     if (u.deal) { const l = dealLook(u.deal); return { role: "queue", icon: l.icon, label: l.label }; }
   } else if (kind === "cafe") {
     if (bar && u === bar) return { role: "staff", icon: "☕", label: "바리스타" };

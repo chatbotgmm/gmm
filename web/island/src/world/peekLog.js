@@ -23,17 +23,15 @@ export const PEEK_EVENTS = {
   // 🛒🏦 시장·은행 창구(world/counter.js)
   dealQueue: ({ u, kind, n }) => ({ u, say: dealLook({ kind, n }).say, inside: true }),
   dealServe: ({ u, to, b }) => ({ u, to, say: BUILDINGS[b?.defId]?.bank ? "🏦 다음 손님 오세요" : "🛒 다음 손님 오세요" }),
-  market: ({ u, kind, coins, loan, down }) => kind === "sell" ? { u, say: coins > 0 ? `🪵 재료 팔았어요 🪙${coins}` : "🪵 상인 돈이 없대요", inside: true }
+  market: ({ u, kind, coins, loan, down }) => kind === "sell" ? { u, say: coins > 0 ? `🪵 재료 팔았어요 🪙${coins}` : "🪵 오늘은 못 팔았어요", inside: true }
     : kind === "house" ? { u, say: loan > 0 ? `🏠 대출 🪙${loan} 받아 집 샀어요` : `🏠 집 샀어요 🪙${down}`, inside: true }
     : kind === "share" ? { u, say: "🏡 같이 살게 됐어요", inside: true } : null,
   stashSale: ({ u, coins, cut }) => ({ u, say: `🎒 소지품 팔았어요 🪙${coins - cut}`, inside: true }),
-  bank: ({ u, coins }) => ({ u, say: coins > 0 ? `📦 가공품 팔았어요 🪙${coins}` : "📦 오늘은 못 팔았어요", inside: true }),
+  bank: ({ u, coins }) => ({ u, say: coins > 0 ? `🪵 재료 팔았어요 🪙${coins}` : "🪵 오늘은 못 팔았어요", inside: true }),
   fetch: ({ u, n }) => ({ u, say: `🧱 자재 ${n}개 받았어요`, inside: true }),
   bankSave: ({ u, n }) => ({ u, say: n > 0 ? `🪙${n} 맡겼어요` : `🪙${-n} 찾았어요`, inside: true }),
-  merchantIn: ({ u }) => ({ u, say: "🛒 가게 열었어요" }),
+  keeperIn: ({ u }) => ({ u, say: "🛒 창구 열게요" }),
   bankerIn: ({ u }) => ({ u, say: "🏦 창구 열게요" }),
-  processStart: ({ u, n }) => ({ u, say: `🔨 ${n}개 다듬을게요` }),
-  processed: ({ u, n }) => ({ u, say: `📦 가공품 ${n}개 다 됐어요` }),
   // 🥐📚♨️🎵🖼️🐠 들르는 곳·수족관(3단계): 들어옴(enterBuilding의 visitIn) · 빵 한 조각(World.buyBread의 bread)
   visitIn: ({ u, b, act, bread }) => bread ? null : { u, say: act === "warm" ? "🥶 몸 녹이러 왔어요" : act === "sick" ? "🤧 따뜻한 데서 쉴래요" : VISIT_SAY[b?.defId] || "😊 들렀어요" },
   bread: ({ u, price }) => ({ u, say: `🥐 빵 한 조각 🪙${price}` }),
@@ -60,13 +58,11 @@ export function peekLine(e) {
     case "dealServe": return `${josa(n, "이", "가")} 손님을 받았어요`;
     case "market": return (e.say || "").startsWith("🪵 재료 팔") ? `${josa(n, "이", "가")} 재료를 팔았어요` : (e.say || "").startsWith("🏡") ? `${josa(n, "이", "가")} 같이 살 집을 구했어요` : (e.say || "").startsWith("🏠") ? `${josa(n, "이", "가")} 집을 샀어요` : `${josa(n, "이", "가")} 창구에 들렀어요`;
     case "stashSale": return `${josa(n, "이", "가")} 소지품을 팔았어요`;
-    case "bank": return `${josa(n, "이", "가")} 가공품을 팔았어요`;
+    case "bank": return `${josa(n, "이", "가")} 재료를 팔았어요`;
     case "fetch": return `${josa(n, "이", "가")} 자재를 받아 갔어요`;
     case "bankSave": return (e.say || "").includes("맡겼") ? `${josa(n, "이", "가")} 예금을 맡겼어요` : `${josa(n, "이", "가")} 예금을 찾았어요`;
-    case "merchantIn": return `${josa(n, "이", "가")} 판매대에 섰어요`;
+    case "keeperIn": return `${josa(n, "이", "가")} 시장 창구에 섰어요`;
     case "bankerIn": return `${josa(n, "이", "가")} 창구에 섰어요`;
-    case "processStart": return `${josa(n, "이", "가")} 재료를 다듬기 시작했어요`;
-    case "processed": return `${josa(n, "이", "가")} 가공품을 만들었어요`;
     case "visitIn": return `${josa(n, "이", "가")} 들어왔어요`;
     case "bread": return `${josa(n, "이", "가")} 빵을 한 조각 샀어요`;
     default: return "";

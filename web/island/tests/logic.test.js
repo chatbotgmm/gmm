@@ -285,15 +285,13 @@ test("넓은 섬 경제: 원자재는 시장(상인)에 팔고, 상인은 가공
   // 시설은 목수만
   const m0 = spot("house"); assert.match(w.check("market", m0[0], m0[1], 0).reason, /목수 갈매미/);
   w.addUnitByName("목수"); w.addUnitByName("미니"); w.addUnitByName("황금"); w.addUnitByName("자이언트");
-  const merchant = w.units.find(u => u.name === "황금"), giant = w.units.find(u => u.name === "자이언트"), mini = w.units.find(u => u.name === "미니");
-  assert.equal(merchant.coins, E.MERCHANT_START, "상인 창업 자금"); assert.equal(w.bank.issued, E.MERCHANT_START);
+  const gold = w.units.find(u => u.name === "황금"), giant = w.units.find(u => u.name === "자이언트"), mini = w.units.find(u => u.name === "미니");
+  assert.equal(gold.job, "miner", "황금은 광부(상인 B안: 상인 직업 없음)"); assert.equal(gold.coins, 0, "창업 자금 없음"); assert.equal(w.bank.issued, 0);
   const mk = spot("market"); assert.ok(w.placeBuilding("market", mk[0], mk[1], 0).ok);
-  // 나무꾼: 나무 6 → 상인에게 12🪙(상인 돈에서)
-  giant.inv.wood = 6; const r = w.sellToMarket(giant);
-  assert.equal(r.coins, 12); assert.equal(giant.coins, 12); assert.equal(merchant.coins, E.MERCHANT_START - 12); assert.equal(merchant.raw.wood, 6);
-  // 상인: 가공 → 은행에 팔기(목재 6 × 4 = 24🪙 발행, 창고로)
-  assert.equal(w.processRaw(merchant), 6); const s = w.sellProcessed(merchant);
-  assert.equal(s.coins, 6 * E.BANK_PROCESSED.wood); assert.equal(w.res.wood, 6); assert.equal(w.bank.issued, E.MERCHANT_START + 6 * E.BANK_PROCESSED.wood);
+  // 나무꾼: 나무 6 → 은행 창구에서 바로 팖(중앙은행이 없는 옛 규칙: 원자재 값 2 × 6 = 12🪙 새 돈, 다듬기 없이 은행 창고로)
+  assert.equal(w.rawCounter().id, w.bankB().id, "시장 당번이 없으면 은행 창구");
+  giant.inv.wood = 6; const r = w.sellRaw(giant);
+  assert.equal(r.coins, 12); assert.equal(giant.coins, 12); assert.equal(giant.inv.wood, 0); assert.equal(w.res.wood, 6); assert.equal(w.bank.issued, 12);
   // 음식: 농부(미니)에게서 3🪙에 삼(농부는 2개는 남김)
   mini.inv.food = 3; assert.equal(w.buyFoodFrom(giant, mini), true); assert.equal(giant.inv.food, 1); assert.equal(mini.coins, 3); assert.equal(giant.coins, 9);
   assert.equal(w.buyFoodFrom(giant, mini), false, "남김분 2개는 안 팖");
@@ -424,7 +422,7 @@ test("배고픔: 포만감에 따라 능률이 바뀌고, 음식을 먹으면 �
 });
 
 test("상인·농부: 가판대에서 남는 것을 팔고 모자란 자재를 사며, 밭에 심고 거둔다", () => {
-  const w = World.create(7, seededRandom(33)), merchant = w.units.find(u => u.job === "merchant"), farmer = w.units.find(u => u.job === "farmer");
+  const w = World.create(7, seededRandom(33)), merchant = w.units[0], farmer = w.units.find(u => u.job === "farmer");
   w.res.wood = 30; w.res.stone = 2; w.treasures.tuna = 1;
   w.placeBuilding("house", 38, 26, 0);                                        // 공사 중 → 돌이 모자라면 사 옴
   const log = w.trade(merchant);
@@ -438,12 +436,12 @@ test("상인·농부: 가판대에서 남는 것을 팔고 모자란 자재를 �
   assert.equal(w.canPaint(p.x, p.z), false); assert.equal(w.check("house", p.x, p.z, 0).ok, false);
 });
 
-test("마을 경제: 오래 돌리면 상인 거래·농사·철 채굴·보물 낚시가 실제로 일어난다", () => {
-  const w = World.create(7, seededRandom(34)); const ev = { trade: 0, plot: 0, fish: 0 };
+test("마을 경제: 오래 돌리면 농사·철 채굴·보물 낚시가 실제로 일어난다(상인 B안: 상인이 없어 가판대 거래는 없음)", () => {
+  const w = World.create(7, seededRandom(34)); const ev = { trade: 0, plot: 0, fish: 0 }; assert.ok(w.units.every(u => u.job !== "merchant"));
   for (const k of Object.keys(ev)) w.on(k, () => ev[k]++);
   w.placeBuilding("cottage", 38, 34, 0);
   for (let t = 0; t < 900; t += 1 / 20) w.update(1 / 20);
-  assert.ok(ev.trade > 0 && ev.plot > 2 && ev.fish > 0, JSON.stringify(ev));
+  assert.ok(ev.trade === 0 && ev.plot > 2 && ev.fish > 0, JSON.stringify(ev));
   assert.ok(Object.keys(w.collection).length >= 2, JSON.stringify(w.collection));
   assert.ok(w.units.every(u => u.full > 0), "굶어 쓰러진 갈매미가 없어야 함: " + w.units.map(u => u.full.toFixed(0)).join(","));
 });
@@ -582,17 +580,18 @@ test("소원: 갈매미가 바라는 걸 말하고, 이루어지면 축하금(�
   w.summon(); w.stepWishes(1.1);
   assert.equal(w.wishes.length, 0); assert.equal(w.wishDone, 1);
   assert.equal(u.coins, coins + 10); assert.equal(w.bank.issued, issued, "새로 찍지 않음");
-  assert.equal(w.bank.vault, v0 - 10 - (w.units[1].job === "merchant" ? E.MERCHANT_START : 0), "축하금(·상인 창업 자금)은 금고에서");
+  assert.notEqual(w.units[1].job, "merchant", "상인은 안 옴"); assert.equal(w.bank.vault, v0 - 10, "축하금은 금고에서");
 });
 
-test("가격 변동: 상인 창고에 쌓이면 원자재 값이 내려가고, 음식이 모자라거나 겨울이면 음식 값이 오름", async () => {
+test("가격 변동: 은행 창고에 쌓이면 원자재 값이 내려가고, 음식이 모자라거나 겨울이면 음식 값이 오름", async () => {
   const E = await import("../src/world/economy.js");
   assert.equal(E.marketPrice("wood", 0), 3); assert.equal(E.marketPrice("wood", 8), 2); assert.equal(E.marketPrice("wood", 30), 1);
   assert.equal(E.marketPrice("iron", 0), 8); assert.equal(E.marketPrice("iron", 30), 3);
   for (const k of E.RAW) for (let n = 0; n < 40; n++) assert.ok(E.marketPrice(k, n) < E.BANK_PROCESSED[k], "상인이 손해 보지 않음");
   assert.equal(E.foodPriceFor(10, 0, 0), 3); assert.equal(E.foodPriceFor(1, 0, 0), 4); assert.equal(E.foodPriceFor(1, 0.5, 1), 5); assert.equal(E.foodPriceFor(20, 0, 0), 2);
-  const w = World.create(7, seededRandom(1), { wild: true, firstGull: true }); w.addUnitByName("황금"); const m = w.merchantU();
-  m.raw.wood = 25; w.updatePrices(); assert.equal(w.prices.wood, 1);
+  const w = World.create(7, seededRandom(1), { wild: true, firstGull: true });
+  w.res.wood = 0; w.updatePrices(); assert.ok(w.prices.wood >= 2, "창고가 비면 비싸게");
+  w.res.wood = 25; w.updatePrices(); assert.equal(w.prices.wood, 1, "은행 창고에 25개면 싸게");
   for (let i = 0; i < 25 * 60; i++) w.update(1 / 60);
   assert.ok(w.priceHist.length >= 1, "20초마다 시세 기록");
 });
@@ -1193,7 +1192,7 @@ test("정(선물·쓰다듬기·답례): 순수 계산 — 하트 단계, 선물
 
 test("정(월드): 간직한 것은 안 팔고, 선물하면 하나 줄고 좋아하는 것이면 정·재미가 오르며(아니면 정이 줄되 0 아래로는 안 감), 단계에 처음 닿을 때만 답례·소식, 쓰다듬기는 쉬는 시간마다·정은 하루 PET_BOND_DAILY번까지, 저장·불러오기", async () => {
   const B = await import("../src/world/bond.js"), { NEWS_DAY_SECS } = await import("../src/world/news.js"), Fu = await import("../src/world/furniture.js");
-  const w = World.create(7, seededRandom(33)), merchant = w.units.find(u => u.job === "merchant"), gold = w.units.find(u => u.name === "황금"), shadow = w.units.find(u => u.name === "그림자");
+  const w = World.create(7, seededRandom(33)), merchant = w.units[0], gold = w.units.find(u => u.name === "황금"), shadow = w.units.find(u => u.name === "그림자");
   // 간직하기: 켠 것만 남고 나머지는 예전처럼 팔림
   Object.assign(w.items, { pearl: 2, bottle: 1, chair: 1 }); Object.assign(w.treasures, { tuna: 1, flatfish: 1 });
   assert.equal(w.toggleKeep("pearl"), true); assert.equal(w.toggleKeep("tuna"), true); assert.equal(w.toggleKeep("chair"), false, "가구는 원래 안 팔리므로 간직 표시가 없음"); assert.equal(w.toggleKeep("없는것"), false);
@@ -1247,7 +1246,7 @@ test("정(월드): 간직한 것은 안 팔고, 선물하면 하나 줄고 좋�
 });
 
 test("정(월드): 간직하던 것의 마지막 하나를 선물하면 간직 표시도 지워짐(남아 있으면 그대로) → 나중에 얻은 것은 다시 팔림", () => {
-  const w = World.create(7, seededRandom(33)), merchant = w.units.find(u => u.job === "merchant"), u = w.units[0];
+  const w = World.create(7, seededRandom(33)), merchant = w.units[0], u = w.units[0];
   Object.assign(w.items, { pearl: 2 }); w.treasures.tuna = 1; w.toggleKeep("pearl"); w.toggleKeep("tuna");
   w.giveGift(u, "pearl"); assert.equal(w.keep.pearl, true, "하나 남았으면 그대로");
   w.giveGift(u, "pearl"); w.giveGift(u, "tuna"); assert.equal(w.keep.pearl, undefined); assert.equal(w.keep.tuna, undefined);

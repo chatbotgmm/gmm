@@ -1,12 +1,13 @@
 // 🛒🏦 시장·은행 창구(순수 규칙, node로 시험). 거래는 건물 안 카운터에서 함: 갈매미가 문까지 걸어와 안으로 들어가고(insideAct "deal"), 줄에 서서 차례를 기다린 뒤 거래하고 나감.
 //  · 거래 종류(u.deal.kind)
-//    시장: sell 원자재 팔기 · peddle 소지품 팔기 · house 집 사기(현금) · share 같이 살 집
-//    은행: goods 상인 가공품 팔기 · fetch 건축가 자재 꺼내기 · save 예금 맡기기·찾기(u.saveDue, 날이 바뀔 때 은행이 정해 둔 몫) · loan 대출 받아 집 사기
-//  · 창구 일꾼: 시장 = 안에 있는 상인(insideAct "merchant"·"process") · 은행 = 안에 있는 은행원(insideAct "banker", 플레이어가 은행 앱에서 정함)
+//    sell 원자재 팔기 · peddle 소지품 팔기: 은행 창구, 시장 당번이 근무 중이면 시장 창구(상인 B안, World.rawCounter)
+//    시장: house 집 사기(현금) · share 같이 살 집
+//    은행: fetch 건축가 자재 꺼내기 · save 예금 맡기기·찾기(u.saveDue, 날이 바뀔 때 은행이 정해 둔 몫) · loan 대출 받아 집 사기 · goods 옛 저장의 상인 가공품(원자재 팔기와 같음)
+//  · 창구 일꾼: 시장 = 안에 있는 시장 당번(insideAct "keeper", 플레이어가 시장 카드에서 정함) · 은행 = 안에 있는 은행원(insideAct "banker", 플레이어가 은행 앱에서 정함)
 //    일꾼이 안에 있으면 DEAL_SERVE_SECS마다 맨 앞 손님을 받음(dealServe). 없으면 맨 앞 손님이 COUNTER_SECS 동안 스스로 창구를 씀(예전과 같은 거래).
-//    은행원이 정해져 있는데 아직 안 왔으면 근무 중일 때만 BANKER_WAIT_MAX초까지 기다림(world/duty.js). 누구도 DEAL_MAX초보다 오래 기다리지 않음(멈춤 없음)
+//    은행원·시장 당번이 정해져 있는데 아직 안 왔으면 근무 중일 때만 BANKER_WAIT_MAX초까지 기다림(world/duty.js). 누구도 DEAL_MAX초보다 오래 기다리지 않음(멈춤 없음)
 //  · 은행원: 바리스타·당번 의사와 같은 방식. 한 마리는 한 역할만. 저장은 은행 건물의 banker(unitId) 칸 하나(정했을 때만). 근무 시간 내내 창구에 상주하고 품삯은 있는 시간으로(world/duty.js)
-//  · 거래 값·돈 흐름은 예전과 같음(World.sellToMarket·sellStash·buyHouse·moveIn·sellProcessed·takeFetch·bankSave). 돈은 옮겨 갈 뿐 새로 생기지 않음
+//  · 거래 값·돈 흐름(World.sellRaw·sellStash·buyHouse·moveIn·takeFetch·bankSave). 돈은 옮겨 갈 뿐 새로 생기지 않음(중앙은행이 없는 옛 섬의 원자재 팔기만 새 돈)
 import { UnitState } from "../data/types.js";
 
 export const COUNTER_SECS = 2;        // 일꾼 없이 손님이 스스로 창구를 쓰는 시간(초)
@@ -28,8 +29,6 @@ export const dealComingTo = (units, b) => units.filter(u => u.dealTo === b.id &&
 export const bankNeedsBanker = (units, b) => dealQueueOf(units, b).length > 0 || dealComingTo(units, b).length > 0;
 /** 정해진 은행원이 곧 창구에 올 수 있나(기다릴 까닭): 아프거나, 자기도 손님으로 줄에 섰거나, 자는 중이면 기다리지 않고 손님이 스스로 창구를 씀 */
 export const bankerMayCome = d => !!d && !d.sick && !d.deal && d.insideAct !== "sleep";
-/** 상인이 창구에 있나(시장 안에서 손님 기다림·다듬기) */
-export const tendsMarket = (m, b) => !!m && !!b && m.insideBuildingId === b.id && (m.insideAct === "merchant" || m.insideAct === "process") && !m.sick;
 /** 맨 앞 손님 차례인가: { go, by }. srv = 안에 있는 일꾼(없으면 null) · waitFor = 정해져 있지만 아직 안 온 일꾼이 있나 · front = 맨 앞 손님 · t = 지금 · at = 맨 앞이 된 시각 · T = 일꾼의 다음 받기까지 남은 초 */
 export function frontTurn({ srv, waitFor, front, t, at, T }) {
   if (!front) return { go: false, by: null };
@@ -44,7 +43,7 @@ export const DEAL_LOOK = {
   peddle: { icon: "🎒", say: "🎒 소지품 팔러 왔어요", label: "소지품 팔러 줄 서는 중" },
   house: { icon: "🏠", say: "🏠 집 사러 왔어요", label: "집 사러 줄 서는 중" },
   share: { icon: "🏡", say: "🏡 같이 살 집 구해요", label: "같이 살 집 구하러 줄 서는 중" },
-  goods: { icon: "📦", say: "📦 가공품 팔러 왔어요", label: "가공품 팔러 줄 서는 중" },
+  goods: { icon: "🪵", say: "🪵 재료 팔러 왔어요", label: "재료 팔러 줄 서는 중" },
   fetch: { icon: "🧱", say: "🧱 자재 찾으러 왔어요", label: "자재 찾으러 줄 서는 중" },
   save: { icon: "🪙", say: "🪙 예금하러 왔어요", label: "예금하러 줄 서는 중" },
   withdraw: { icon: "🪙", say: "🪙 예금 찾으러 왔어요", label: "예금 찾으러 줄 서는 중" },

@@ -23,6 +23,7 @@ import { fmtLeft, sickLeftOf, stateLabelOf, sickLeftText } from "./gullView.js";
 import { VIEW, leftWord } from "./viewPrefs.js";
 import { WEATHER, SEASONS } from "../world/season.js";
 import { sumHead, moreBox, fmtNum } from "./hudParts.js";
+import { rawBuyOf, rawBuyLine, rawBuyWarn, rawBuyTables, RAW_BUY_NOTE } from "./rawBuy.js";
 import { josa } from "../util.js";
 /** 밭이 다 자라기까지: 쉬운 보기는 낱말, 🔧 자세히 보기는 분·초 */
 const growLeft = s => VIEW.adv ? `${fmtLeft(s)} 남음` : { "곧": "곧 다 자라요", "조금 더": "조금 더 자라야 해요", "한참": "한참 자라야 해요" }[leftWord(s)];
@@ -252,7 +253,7 @@ export function storeCardOf(b, w, more = bdMore, today = null) {
   // 🧱 공용 창고: 이 저장고에 놓인 재료
   const m = b.mat || {}, ms = MATS.reduce((a, k) => a + (m[k] || 0), 0);
   const mats = `<p class="bc-line">🧱 이 저장고 재료 <b>${ms} / ${MAT_CAP}</b> ${MATS.map(k => `${ITEM_ICON[k]} ${m[k] || 0}`).join(" ")}</p>` +
-    `<p class="bc-note">상인이 가공품을 여기 내려놓고, 건축가가 가까운 창고에서 꺼내 가요. 공사장 가까이 지으면 길이 짧아져요</p>`;
+    `<p class="bc-note">건축가가 가까운 창고에서 재료를 꺼내 가요. 공사장 가까이 지으면 길이 짧아져요</p>`;
   // ⚖️ 물가 안정
   const band = w.stabBand ? w.stabBand() : { n: 3, buy: 3, sell: 3 }, mode = w.granaryStab ?? 1, show = v => (w.monOn?.() ? scaleP(v, w.bank.mon.P) : v);
   const price = w.foodPrice?.() ?? w.prices?.food ?? 0, idx0 = w.foodIdx0 ?? band.n;
@@ -301,15 +302,21 @@ export function postCardOf(b, w, more = bdMore) {
   return { title: "📮 우체국", sub: "소원과 편지", parts: [head, bdRole(role), bdGo("wish", "💭 소원 보러 가기"), more("post.more", "자세히", body)] };
 }
 
-/** 🛒 시장: 음식 값(크게) · 팔리는 집 · 상인 돈 → 자세히: 상인이 사는 값 */
+/** 🛒 시장(상인 B안): 오늘 산 재료(크게) · 남은 예산 · 시장 당번 · 팔리는 집 → 🛒 시장 당번 정하기 · 자세히: 판 갈매미 · 지금 사는 값 */
 export function marketCardOf(b, w, more = bdMore) {
-  const m = w.merchantU?.(), sale = w.housesForSale?.() || [];
-  const head = sumHead({ icon: "🍗", big: `🪙${fmtNum(w.prices?.food ?? 0)}`, label: "음식 한 개 값",
-    lineHtml: `🏠 팔리는 집 <b>${sale.length}채</b>, ${m ? `상인 돈 🪙<b>${fmtNum(m.coins || 0)}</b>` : "상인 없음"}` });
-  const rows = m ? `<table class="tbl bc-tbl">${RAW.map(k => `<tr><td>${ITEM_ICON[k]} ${ITEM_NAME[k]}</td><td>🪙${w.prices[k]}, 창고 ${(m.raw[k] || 0) + (m.goods[k] || 0)}개</td></tr>`).join("")}</table>` +
-    `<p class="bc-note">상인 창고에 많이 쌓이면 싸지고, 모자라면 비싸져요</p>` : `<p class="bc-note">아직 상인 갈매미가 없어요. 📞 전화에서 🥚 새 갈매미를 불러요</p>`;
-  return { title: "🛒 시장", sub: "재료를 팔고 집을 사요", parts: [head, bdRole("갈매미가 안으로 들어와 창구에 줄을 서요. 상인이 창구에 있으면 한 명씩 받아 줘요. 나무와 돌과 철을 팔고 집도 여기서 사요"),
-    bdGo("market", "🛒 갈매마켓 열기"), PEEK_HINT, more("market.card", "상인이 사는 값", rows, { note: m ? RAW.map(k => `${ITEM_ICON[k]}${w.prices[k]}`).join(" ") : "" })] };
+  const sale = w.housesForSale?.() || [], r = rawBuyOf(w), kp = w.keeperOf?.(b) || null, kpIn = w.keeperIn?.(b) || null;
+  const keep = kp ? `🛒 시장 당번 ${bdEsc(kp.name)}${kpIn ? ", 창구에 있어요" : ", 일하는 시간에 와요"}` : "🛒 시장 당번 없음, 손님이 스스로 창구를 써요";
+  const head = sumHead({ icon: "🪵", big: `${fmtNum(r.n)}개`, label: "오늘 산 재료",
+    lineHtml: `${r.left != null ? `남은 예산 🪙<b>${fmtNum(r.left)}</b>, ` : ""}🏠 팔리는 집 <b>${sale.length}채</b>` });
+  const now = `<p class="bc-line">${keep}</p>` + rawBuyWarn(w);
+  const list = [{ id: "", name: "당번 없음", note: "손님이 스스로 창구를 써요" }, ...w.units.filter(u => !u.sick || u.unitId === b.keeper).map(u => ({ id: u.unitId, name: u.name, note: `${(JOBS[u.job] || {}).icon || ""} ${(JOBS[u.job] || {}).name || ""}` }))];
+  const pick = `<p class="bc-note">시장 당번은 일하는 시간 내내 시장 창구에 있어요. 나무와 돌과 철, 소지품을 사고 집을 팔아요. 시장에 있는 동안 금고에서 품삯을 꼬박꼬박 줘요. 그동안 하던 일은 쉬고 다른 당번과는 함께 못 맡아요</p><div class="bc-pick">` +
+    list.map(o => { const on = (o.id === "" && !kp) || (!!kp && o.id === kp.unitId);
+      return `<button type="button" data-act="keeper" data-id="${bdEsc(o.id)}" aria-pressed="${on}"${on ? ` class="on"` : ""}>${on ? "✓ " : ""}${bdEsc(o.name)} <span class="dim">${bdEsc(o.note.trim())}</span></button>`; }).join("") + `</div>`;
+  const t = rawBuyTables(w), rows = `<p class="bc-line">${rawBuyLine(w)}</p>${t.whoH}<p class="bc-line">지금 사는 값</p>${t.priceH}${RAW_BUY_NOTE}`;
+  return { title: "🛒 시장", sub: "재료를 사고 집을 팔아요", parts: [head, bdRole("갈매미가 안으로 들어와 창구에 줄을 서요. 집은 여기서 사요. 시장 당번이 있으면 한 명씩 받아 주고 재료와 소지품도 사요"), now,
+    bdGo("market", "🛒 갈매마켓 열기"), PEEK_HINT, more("market.keeper", "🛒 시장 당번 정하기", pick, { note: kp ? kp.name : "없음" }),
+    more("market.card", "오늘 재료를 판 갈매미", rows, { note: `${r.who.length}마리` })] };
 }
 
 /** 🎣 낚시터: 이 자리에서 낚는 어부 · 마을 어부 수 · 폭풍이면 못 낚음 */

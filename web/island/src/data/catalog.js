@@ -363,7 +363,7 @@ export const JOBS = {
   miner:      { id: "miner",      name: "광부",   icon: "⛏️", skill: "mine",  desc: "돌을 더 많이 캐고, 높은 등급 건물에 드는 철을 잘 찾음" },
   lumberjack: { id: "lumberjack", name: "나무꾼", icon: "🪓", skill: "chop",  desc: "도끼질을 덜 하고 나무를 더 많이 얻음" },
   fisher:     { id: "fisher",     name: "낚시꾼", icon: "🎣", skill: "fish",  desc: "잘 낚고, 희귀한 물고기·보물·가구를 더 자주 얻음" },
-  merchant:   { id: "merchant",   name: "상인",   icon: "💼", skill: "trade", desc: "가판대에서 남는 자재·보물을 팔고, 공사에 모자란 자재를 사 옴" },
+  merchant:   { id: "merchant",   name: "상인",   icon: "💼", skill: "trade", desc: "이제 없는 직업이에요. 재료와 소지품은 은행 창구나 시장 당번이 사요" },   // 상인 B안: 소환·새 섬에 안 나옴. 옛 저장의 상인은 불러올 때 다른 직업으로(World.retireMerchants)
   farmer:     { id: "farmer",     name: "농부",   icon: "🌾", skill: "farm",  desc: "밭에 심고 거둬 음식을 만듦" },
   carpenter:  { id: "carpenter",  name: "목수",   icon: "🪚", skill: "build", desc: "시장과 밭, 낚시터 같은 시설을 지음. 집과 계단은 건축가가 지음" },
 };
@@ -377,11 +377,11 @@ export const TRIBES = {
 };
 // 지금 있는 갈매미 8마리: [종족, 직업, 희귀도]. 모두 일반 등급. 직업은 종족·이름에 어울리게(바꾸려면 여기만 고치면 됨).
 //  기본(태초)=건축가: 마을의 기본을 세움 · 미니(요정)=농부: 작고 부지런, 씨앗을 좋아함 · 자이언트(거인)=나무꾼: 힘
-//  꽃(수목)=농부: 풀과 나무 · 황금(천익)=상인: 황금빛, 장사 · 물방울(해인)=낚시꾼: 바다 · 불씨(정령)=광부: 불·대장간
+//  꽃(수목)=농부: 풀과 나무 · 황금(천익)=광부: 금은 땅속에서 캠(상인 B안 전에는 상인) · 물방울(해인)=낚시꾼: 바다 · 불씨(정령)=광부: 불·대장간
 //  그림자(망령)=광부: 어두운 땅속
 export const UNIT_JOBS = {
   "기본": ["태초", "builder", "common"], "미니": ["요정", "farmer", "common"], "자이언트": ["거인", "lumberjack", "common"],
-  "꽃": ["수목", "farmer", "common"], "황금": ["천익", "merchant", "common"], "물방울": ["해인", "fisher", "common"],
+  "꽃": ["수목", "farmer", "common"], "황금": ["천익", "miner", "common"], "물방울": ["해인", "fisher", "common"],
   "불씨": ["정령", "miner", "common"], "그림자": ["망령", "miner", "common"], "목수": ["태초", "carpenter", "rare"],   // 목수는 희귀(일반보다 빨리 지음)
 };
 

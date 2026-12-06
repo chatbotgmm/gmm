@@ -8,7 +8,7 @@ import { giftTier } from "./bond.js";
 
 export const STASH_SELL_AT = 2;      // 팔 수 있는 게 이만큼 모이면 시장에 팔러 감(경제 마을)
 export const STASH_KEEP_LIKED = 1;   // 좋아하는 갈래는 종류마다 이만큼 간직
-export const STASH_CUT = 1;          // 한 개 팔릴 때 상인 몫(동전)
+export const STASH_CUT = 1;          // 한 개 팔릴 때 창구 몫(동전, 금고에 남음 — 상인 B안 전에는 상인 몫)
 
 /** 소지품이 될 수 있는 것의 정의: 희귀 이상 물고기 또는 플레이어 몫(gift)이 아닌 물건. 아니면 null */
 export const stashDef = id => FISH.find(f => f.id === id && f.rarity !== "common") || ITEMS.find(i => i.id === id && !i.gift && !i.story) || null;

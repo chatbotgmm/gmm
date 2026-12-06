@@ -56,15 +56,19 @@ test("마을 한눈 칸: 겨울까지 날짜 · 저장고 비면 경고색(🚨)
   assert.match(html, /data-tone="empty">🚨 🏚️ 저장고 0 \/ 80/);
 });
 
-test("시장: 시장이 없으면 안내 한 줄, 있으면 머리(음식 값·팔리는 집·상인 돈) + 접기 넷", () => {
+test("시장: 시장이 없으면 안내 한 줄, 있으면 머리(음식 값·팔리는 집·시장 당번) + 접기 다섯(오늘 산 재료가 맨 위)", () => {
   const w = fresh();
   assert.doesNotMatch(marketAppHtml(w), /class="sum"/);
-  w.marketB = () => ({}); w.merchantU = () => ({ name: "상인", coins: 1234, raw: {}, goods: {} }); w.housesForSale = () => [];
+  w.marketB = () => ({}); w.housesForSale = () => [];
   const html = marketAppHtml(w);
   assert.equal(first(html, /<div class="sum"/), 0);
   assert.match(html, new RegExp(`sum-big">🪙${w.prices.food}<`));
-  assert.match(html, /팔리는 집 <b>0<\/b>채 · 상인 돈 🪙<b>1,234<\/b>/);
-  assert.deepEqual(details(html).map(d => d[0]), ["market.price", "market.sale", "market.food", "market.owner"]);
+  assert.match(html, /팔리는 집 <b>0<\/b>채, 시장 당번 없음/);
+  assert.match(html, /오늘 산 재료 <b>0개<\/b> 🪙<b>0<\/b>, 남은 예산 🪙<b>\d+<\/b>/);
+  assert.doesNotMatch(html, /상인|·/, "상인 글과 가운뎃점 없음");
+  assert.deepEqual(details(html).map(d => d[0]), ["market.buy", "market.price", "market.sale", "market.food", "market.owner"]);
+  w.keeperOf = () => ({ name: "미니" }); w.keeperIn = () => true;
+  assert.match(marketAppHtml(w), /🛒 시장 당번 미니/);
 });
 
 test("소원: 머리(오늘의 부탁 n/N · 도장 · 소원 수), 다 들어주면 ✅ ok, 소원 목록은 짧게 + 들어주는 법은 접기", () => {

@@ -3,7 +3,7 @@
 //  · 보통 집 = 전용 집이 아닌 집(작은 집·2층집·큰 집). 집마다 자리는 homeCap(2층집 = 2자리). 짓는 중인 집은 세지 않음.
 //  · 자이언트로 변신해 '자이언트의 집'으로 이사한 갈매미는 보통 집 자리를 세지 않음(아직 이사 못 한 자이언트는 옛 집을 쓰니 보통으로 셈).
 //  · 막히지 않게: 집을 짓는 건축가가 마을에 하나도 없으면 집 수와 상관없이 하나 부를 수 있음(rescue). 빈 집 없이 이 규칙으로 오는 갈매미는 언제나 건축가.
-//  · 직업은 필요한 것부터(jobForSummon): 목수 → 건축가 → (먹을 것을 만드는 갈매미가 없으면) 농부 → (시장) 상인 → (밭) 농부 → (낚시터) 낚시꾼 → 나무꾼·광부 → 가장 적은 직업.
+//  · 직업은 필요한 것부터(jobForSummon): 목수 → 건축가 → (먹을 것을 만드는 갈매미가 없으면) 농부 → (밭) 농부 → (낚시터) 낚시꾼 → 나무꾼·광부 → 가장 적은 직업.
 //    첫 갈매미는 목수(사용자 결정 "첫 갈매미는 목수"): 새 섬엔 다 지은 작은 집이 있어 처음엔 집보다 시설(풍차·시장·밭)을 지을 목수가 먼저.
 //    둘째 건축가는 빈 집이 없어도 위 구제 규칙으로 바로 부를 수 있음(새 섬: 집 1채 → 목수, 그다음 건축가).
 //    먹을 것 먼저: 넓은 섬은 창고 음식 0 · 씨앗 없음으로 시작해서, 농부·낚시꾼이 없으면 음식이 하나도 안 생기고 모두 바닷가에서 쪼아 먹기로만 버팀.
@@ -38,13 +38,21 @@ export function jobForSummon(units, has = {}) {
   if (!n("carpenter")) return "carpenter";
   if (!n("builder")) return "builder";
   if (!n("farmer") && !n("fisher")) return has.dock && !has.field ? "fisher" : "farmer";   // 먹을 것을 만드는 갈매미가 없으면 먼저(밭·낚시터가 아직 없어도. 낚시터만 있으면 낚시꾼)
-  if (has.market && !n("merchant")) return "merchant";
   if (has.field && !n("farmer")) return "farmer";
   if (has.dock && !n("fisher")) return "fisher";
   if (!n("lumberjack")) return "lumberjack";
   if (!n("miner")) return "miner";
-  const all = ["builder", "carpenter", "lumberjack", "miner", "fisher", "farmer", "merchant"].filter(j => (j !== "merchant" || has.market) && (j !== "farmer" || has.field));
+  const all = ["builder", "carpenter", "lumberjack", "miner", "fisher", "farmer"].filter(j => j !== "farmer" || has.field);   // 상인은 없음(상인 B안: 원자재는 은행·시장 창구가 바로 삼)
   return all.reduce((best, j) => n(j) < n(best) ? j : best, "builder");
+}
+/** 예전 저장의 상인 갈매미가 바꿔 맡을 직업(상인 B안, 순수): 상인을 뺀 갈매미 중 가장 적은 직업(건축가·목수는 빼고 — 이미 공사가 돌고 있으면 건축가가 모자라지 않음,
+ *  다만 건축가나 목수가 하나도 없으면 그것부터). 같으면 나무꾼 → 광부 → 어부 → 농부 차례. has.field가 없으면 농부는 고르지 않음 */
+export function jobForMerchant(units, has = {}) {
+  const rest = units.filter(u => u.job !== "merchant"), n = job => rest.filter(u => u.job === job).length;
+  if (!n("carpenter")) return "carpenter";
+  if (!n("builder")) return "builder";
+  const all = ["lumberjack", "miner", "fisher", ...(has.field ? ["farmer"] : [])];
+  return all.reduce((best, j) => n(j) < n(best) ? j : best, all[0]);
 }
 /** 다 지은 건물들 → jobForSummon의 has */
 export const placesOf = done => ({ market: done.some(b => BUILDINGS[b.defId]?.market), field: done.some(b => BUILDINGS[b.defId]?.field), dock: done.some(b => BUILDINGS[b.defId]?.dock) });

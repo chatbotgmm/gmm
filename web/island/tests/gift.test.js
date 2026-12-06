@@ -96,7 +96,7 @@ test("수족관: 처음 낚은 종류는 바로 기증, 수족관 전에 낚아 
   land(w, u, "flatfish"); land(w, u, "flatfish"); assert.equal(u.stash.flatfish, 2);
   const ev = []; w.on("donate", e => ev.push(e)); w.rank = 2;
   const pre = World.create(7, seededRandom(3), { empty: true }), pu = pre.addUnit(UNITS[5], 5, pre.center.x + 0.5, pre.center.z + 0.5); land(pre, pu, "flatfish"); placeAny(pre, "aquarium");
-  assert.equal(pu.stash.flatfish, 1, "놓자마자 완공(시험·불러오기)에는 기증하지 않음 → 팔러 갈 때 기증"); assert.deepEqual(pre.sellStash(pu).donated, [], "시장이 없으면 아무 일 없음");
+  assert.equal(pu.stash.flatfish, 1, "놓자마자 완공(시험·불러오기)에는 기증하지 않음 → 팔러 갈 때 기증"); assert.deepEqual(pre.sellStash(pu).donated, [], "은행도 시장도 없으면 아무 일 없음");
   buildAquarium(w); assert.ok(w.aquariumB());
   assert.equal(w.donated.flatfish, true); assert.equal(u.stash.flatfish, 1, "한 마리만 기증"); assert.equal(ev.length, 1); assert.equal(ev[0].u, u); assert.equal(ev[0].kept, true);
   assert.match(w.newsLog.at(-1).text, /^물방울이 아껴 둔 광어를 수족관에 기증했어요!$/);
@@ -111,24 +111,27 @@ test("수족관: 처음 낚은 종류는 바로 기증, 수족관 전에 낚아 
   assert.ok(N.length > 0); assert.equal(N[0].u, u2); assert.ok(!N[0].kept);
 });
 
-test("팔기: 갈매미가 소지품을 시장에서 스스로 팖 — 조개는 주인에게, 상인 몫 1개에 1, 좋아하는 건 하나 간직, 가구는 안 팖, 은행이 금고 돈으로 삼(MON-5)", () => {
+test("팔기: 갈매미가 소지품을 은행 창구에서 스스로 팖 — 조개는 주인에게, 창구 몫 1개에 1은 금고에 남음, 좋아하는 건 하나 간직, 가구는 안 팖, 은행이 금고 돈으로 삼(MON-5, 상인 B안)", () => {
   const { w, gold, fisher } = econ();
   fisher.stash = { tuna: 2, bottle: 1, chair: 1 }; const f0 = fisher.coins || 0, g0 = gold.coins, issued = w.bank.issued, v0 = w.bank.vault, ev = []; w.on("stashSale", e => ev.push(e));
   assert.deepEqual(Be.stashSellable(fisher), { tuna: 1, bottle: 1 }, "물방울은 물고기를 좋아해서 참치 하나는 간직");
   const r = w.sellStash(fisher);
   assert.equal(r.n, 2); assert.equal(r.coins, 25 + 4); assert.equal(r.cut, 2); assert.deepEqual(r.items, [{ id: "tuna", n: 1 }, { id: "bottle", n: 1 }]);
-  assert.equal(fisher.coins, f0 + 27); assert.equal(gold.coins, g0 + 2); assert.equal(w.bank.issued, issued, "새로 찍지 않음"); assert.equal(w.bank.vault, v0 - 29, "금고에서 29"); assert.deepEqual(fisher.stash, { tuna: 1, chair: 1 });
-  assert.equal(ev.length, 1); assert.equal(ev[0].u, fisher);
+  assert.equal(fisher.coins, f0 + 27); assert.equal(gold.coins, g0, "상인 몫 없음"); assert.equal(w.bank.issued, issued, "새로 찍지 않음"); assert.equal(w.bank.vault, v0 - 27, "금고에서 29 − 창구 몫 2 = 27"); assert.deepEqual(fisher.stash, { tuna: 1, chair: 1 });
+  assert.equal(ev.length, 1); assert.equal(ev[0].u, fisher); assert.equal(ev[0].m, null); assert.equal(ev[0].b, w.bankB(), "시장 당번이 없으면 은행 창구");
   assert.equal(w.sellStash(fisher).n, 0, "남은 건 간직하는 것과 가구뿐");
-  // 상인 자신이 팔 때는 몫 없음
+  // 누가 팔든 창구 몫은 같음
   gold.stash = { pearl: 2, maple: 1 }; const g1 = gold.coins; const r2 = w.sellStash(gold);
-  assert.deepEqual(r2.items, [{ id: "pearl", n: 1 }, { id: "maple", n: 1 }]); assert.equal(r2.cut, 0); assert.equal(gold.coins, g1 + 25); assert.deepEqual(gold.stash, { pearl: 1 });
+  assert.deepEqual(r2.items, [{ id: "pearl", n: 1 }, { id: "maple", n: 1 }]); assert.equal(r2.cut, 2); assert.equal(gold.coins, g1 + 23); assert.deepEqual(gold.stash, { pearl: 1 });
   // 집을 사면 들고 다니던 낚시 가구는 그 집 창고로
   const q = spotFor(w, "house"); const h = w.placeBuilding("house", q[0], q[1], 0, null, 1e9).building; fisher.coins = 100;
   assert.ok(w.buyHouse(fisher, h)); assert.equal(fisher.stash.chair, undefined); assert.equal(F.room(h).stash.driftChair, 1);
-  // 시장이 없으면 아무 일 없음
-  const w0 = World.create(7, seededRandom(1), { wild: true, firstGull: true }); w0.addUnitByName("황금"); const b = w0.units[0]; b.stash = { tuna: 3 };
-  assert.deepEqual(w0.sellStash(b), { n: 0, coins: 0, cut: 0, items: [], donated: [] }); assert.deepEqual(b.stash, { tuna: 3 });
+  // 시장이 없어도 은행 창구에서 팖(상인이 없어도)
+  const w0 = World.create(7, seededRandom(1), { wild: true, firstGull: true }); const b = w0.units[0]; b.stash = { tuna: 3 }; assert.ok(!w0.marketB() && w0.units.every(o => o.job !== "merchant"));
+  const r0 = w0.sellStash(b); assert.equal(r0.n, 3); assert.equal(r0.cut, 3); assert.equal(r0.coins, 75); assert.deepEqual(b.stash, {}, "참치를 좋아하지 않으면 다 팖");
+  // 은행도 시장도 없으면 아무 일 없음
+  const we = World.create(7, seededRandom(3), { empty: true }), eu = we.addUnit(UNITS[5], 5, we.center.x + 0.5, we.center.z + 0.5); eu.stash = { tuna: 3 };
+  assert.deepEqual(we.sellStash(eu), { n: 0, coins: 0, cut: 0, items: [], donated: [] }); assert.deepEqual(eu.stash, { tuna: 3 });
   // 수족관이 있으면 팔기 전에 아껴 둔 종류를 기증
   w.rank = 2; fisher.stash = { octopus: 3 }; placeAny(w, "aquarium"); assert.equal(fisher.stash.octopus, 3, "놓자마자 완공은 기증 안 함");
   const r3 = w.sellStash(fisher); assert.deepEqual(r3.donated.map(f => f.id), ["octopus"], "팔러 가서 먼저 기증"); assert.equal(w.donated.octopus, true); assert.deepEqual(fisher.stash, { octopus: 1 }, "좋아하는 물고기 하나는 간직");
@@ -144,7 +147,7 @@ test("팔기: 경제 마을에서 팔 것이 모인 갈매미는 스스로 시�
 });
 
 test("옛 섬 가판대(trade)는 내 주머니의 반짝이·도장 선물을 팔지 않음", () => {
-  const w = World.create(7, seededRandom(33)), merchant = w.units.find(u => u.job === "merchant");
+  const w = World.create(7, seededRandom(33)), merchant = w.units[0];
   Object.assign(w.items, { shell: 2, goldLetter: 1, bottle: 1 }); w.trade(merchant);
   assert.equal(w.items.shell, 2); assert.equal(w.items.goldLetter, 1); assert.equal(w.items.bottle, 0, "예전 칸의 물건은 예전처럼 팖"); assert.ok(Number.isFinite(w.res.coins));
 });

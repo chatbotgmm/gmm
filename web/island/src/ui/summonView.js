@@ -11,7 +11,7 @@ import { BOAT_TEXT, DEX_TEXT } from "../data/guests.js";
 
 const svEsc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 /** 먼저 오는 직업이 마을에 주는 것 */
-export const NEXT_WHY = { builder: "집을 지을 수 있어요", carpenter: "시장을 지을 수 있어요", merchant: "시장에 새 돈이 돌아요", farmer: "밭에서 음식을 길러요", fisher: "물고기를 낚아요" };
+export const NEXT_WHY = { builder: "집을 지을 수 있어요", carpenter: "시장을 지을 수 있어요", farmer: "밭에서 음식을 길러요", fisher: "물고기를 낚아요", lumberjack: "나무를 베어 은행에 팔아요", miner: "돌과 철을 캐서 은행에 팔아요" };
 export const RULES = ["다 지은 집 한 채에 갈매미 한 마리, 🏡 2층집은 두 마리", "새 친구는 모두 🥚 기본 갈매미로 와요. 며칠 지내면 한 번 변신해요", "짓는 중인 집은 세지 않아요",
   "🗿 자이언트가 된 갈매미는 자이언트의 집이 있어야 들어가 살아요", "온 갈매미는 떠나지 않아요"];
 export const FORM_ICON = { "기본": "🥚", "물방울": "💧", "그림자": "🌑", "불씨": "🔥", "목수": "🪚", "꽃": "🌼", "황금": "👑", "자이언트": "🗿", "미니": "🐣" };

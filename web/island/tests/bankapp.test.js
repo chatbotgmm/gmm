@@ -90,8 +90,9 @@ test("은행 앞: 은행 안이나 볼일로 문 앞에 온 갈매미만, 아무
   for (const u of w.units) { u.x = bk.door.x + 20; u.z = bk.door.z + 20; u.insideBuildingId = null; u.path = null; }
   assert.deepEqual(bankFrontOf(w), []); assert.equal(bankFrontHtml([]), ""); assert.ok(!/bk2-front/.test(bankApp2Html(w)));
   const [a, b] = w.units; a.insideBuildingId = bk.id; a.name = "<모래>";
-  b.state = UnitState.GoBank; b.x = bk.door.x + 2; b.z = bk.door.z;
-  const f = bankFrontOf(w); assert.deepEqual(f.map(g => g.doing), ["은행 안에 있어요", "가공품을 팔러 왔어요"]);
+  b.state = UnitState.GoBank; b.bankFor = "sell"; b.x = bk.door.x + 2; b.z = bk.door.z;
+  const f = bankFrontOf(w); assert.deepEqual(f.map(g => g.doing), ["은행 안에 있어요", "재료를 팔러 왔어요"], "상인 B안: 나무·돌·철을 은행 창구에서 팖");
+  b.bankFor = "save"; assert.equal(bankFrontOf(w)[1].doing, "예금하러 왔어요"); b.bankFor = "peddle"; assert.equal(bankFrontOf(w)[1].doing, "소지품을 팔러 왔어요"); b.bankFor = "sell";
   const h = bankFrontHtml(f); assert.match(h, /은행에 2마리 왔어요/); assert.match(h, /&lt;모래&gt;가 은행 안에 있어요/); assert.match(h, /data-bkfront="go"/); assert.ok(!/<모래>/.test(h));
   b.state = UnitState.Sleep; assert.equal(bankFrontOf(w).length, 1, "자는 갈매미는 안 셈");
   assert.match(bankFrontHtml(bankFrontOf(w)), /&lt;모래&gt;가 은행에 왔어요/);
