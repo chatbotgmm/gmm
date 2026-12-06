@@ -208,7 +208,7 @@ test("당번 의사(world.setDoctor): 플레이어가 마을 갈매미를 정하
   const cl = placeNear(w, "clinic", u.x, u.z);
   assert.equal(w.setDoctor("nope", doc.unitId).ok, false); assert.equal(w.setDoctor(cl.id, "nobody").ok, false);
   const r = w.setDoctor(cl.id, doc.unitId); assert.equal(r.ok, true); assert.equal(cl.doctor, "u9"); assert.equal(w.dutyClinic(doc), cl); assert.equal(w.canEnter(doc, cl), true, "당번은 의원에 들어감");
-  assert.equal(w.newsLog.at(-1).text, "목수가 일반병원 당번 의사가 됐어요");
+  assert.equal(w.newsLog.at(-1).text, "목수가 일반병원 당번 의사를 맡았어요");
   u.sick = { kind: "cold", left: 300, med: false }; u.coins = 20; u.state = "Idle"; u.timer = 0; doc.state = "Idle"; doc.timer = 5; doc.coins = 0;
   const v0 = w.bank.vault, healed = []; w.on("healed", e => healed.push(e)); let docIn = false, docOut = false, med = null;
   for (let t = 0; t < 600 && !docOut; t += 0.1) {

@@ -525,27 +525,27 @@ export class Hud {
       const id = t.dataset.id, u = id ? w.units.find(o => String(o.unitId) === id) : null, r = w.setBarista(b.id, u ? u.unitId : null);
       if (!r.ok) { this.sfx?.no?.(); this.status(r.reason, { kind: "warn" }); return; }
       this.moreOpen.set("cafe.bar", false);
-      this.status(u ? `${josa(u.name, "이", "가")} 바리스타가 됐어요. 일하는 시간에 카운터에서 코코아를 내려요` : "바리스타를 비웠어요. 손님은 예전처럼 스스로 사 마셔요", { kind: "good" });
+      this.status(u ? `${josa(u.name, "이", "가")} 바리스타 당번을 맡았어요. 일하는 시간에 카운터에서 코코아를 내려요` : "바리스타를 비웠어요. 손님은 예전처럼 스스로 사 마셔요", { kind: "good" });
       this.syncBldCard(); return;
     }
     if (act === "keeper") {                                                         // 🛒 시장 당번 정하기(상인 B안, world/duty.js)
       const id = t.dataset.id, u = id ? w.units.find(o => String(o.unitId) === id) : null, r = w.setKeeper(b.id, u ? u.unitId : null);
       if (!r.ok) { this.sfx?.no?.(); this.status(r.reason, { kind: "warn" }); return; }
       this.moreOpen.set("market.keeper", false);
-      this.status(u ? `${josa(u.name, "이", "가")} 시장 당번이 됐어요. 일하는 시간에 창구에서 재료를 사고 집을 팔아요` : "시장 당번을 비웠어요. 재료는 은행 창구에서 사요", { kind: "good" });
+      this.status(u ? `${josa(u.name, "이", "가")} 시장 당번을 맡았어요. 일하는 시간에 창구에서 재료를 사고 집을 팔아요` : "시장 당번을 비웠어요. 재료는 은행 창구에서 사요", { kind: "good" });
       this.syncBldCard(); return;
     }
     if (act === "banker") {                                                         // 🏦 은행원 정하기(은행 건물 카드, world/counter.js)
       const id = t.dataset.id, u = id ? w.units.find(o => String(o.unitId) === id) : null, r = w.setBanker(b.id, u ? u.unitId : null);
       if (!r.ok) { this.sfx?.no?.(); this.status(r.reason, { kind: "warn" }); return; }
-      this.status(u ? `${josa(u.name, "이", "가")} 은행원이 됐어요. 일하는 시간에 창구에서 손님을 받아요` : "은행원을 비웠어요. 손님은 스스로 창구를 써요", { kind: "good" });
+      this.status(u ? `${josa(u.name, "이", "가")} 은행원 당번을 맡았어요. 일하는 시간에 창구에서 손님을 받아요` : "은행원을 비웠어요. 손님은 스스로 창구를 써요", { kind: "good" });
       this.syncBldCard(); return;
     }
     if (act === "doctor") {
       const id = t.dataset.id, u = id ? w.units.find(o => String(o.unitId) === id) : null, r = w.setDoctor(b.id, u ? u.unitId : null);
       if (!r.ok) { this.sfx?.no?.(); this.status(r.reason, { kind: "warn" }); return; }
       this.moreOpen.set("clinic.doc", false);
-      this.status(u ? `${josa(u.name, "이", "가")} 당번 의사가 됐어요` : "당번 의사를 비웠어요. 환자는 침대에서 쉬며 나아요", { kind: "good" });
+      this.status(u ? `${josa(u.name, "이", "가")} 당번 의사를 맡았어요` : "당번 의사를 비웠어요. 환자는 침대에서 쉬며 나아요", { kind: "good" });
       this.syncBldCard();
     }
   }
@@ -1328,7 +1328,7 @@ export class Hud {
     k.tog.innerHTML = `<svg viewBox="0 0 24 24" width="1.1em" height="1.1em" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;   // 펼친 카드는 아래 꺾쇠(접기), 접힌 카드는 위 꺾쇠(펼치기) — 돌리기는 CSS
     k.x = el("button", "ix ghost", "✕"); k.x.type = "button"; k.x.setAttribute("aria-label", "따라가기 그만"); k.x.dataset.tip = "따라가기 그만";
     head.append(meta, k.tog, k.x);
-    k.form = el("p", "iform");                                                      // 변신한 갈매미만: 「💧 물방울 · 낚시꾼 천직 ✓」
+    k.form = el("p", "iform");                                                      // 모습 줄(변신한 갈매미) · 전직 진행도: 「💧 물방울, 낚시꾼 천직 ✓」 「☕ 바리스타까지 2/3일」
     k.now = el("p", "inow");                                                        // 지금 하는 일(카드에서 이름 다음으로 큰 글)
     k.pills = el("div", "ipills"); k.pillEls = [el("span", "ipill"), el("span", "ipill")];
     k.growPill = el("button", "ipill igrow"); k.growPill.type = "button";          // 변신 예고: 「🌱 성향 맞히기 ›」 → 상세의 성장 노트

@@ -1,7 +1,8 @@
 // 마을 소식지 + 다녀온 사이 편지(순수 계산: 화면·기기 시계를 모름).
 // 소식: 월드가 알리는 일(emit) 가운데 기억할 만한 것을 { day, t, icon, text, weight }로 모음. 알림 줄(main.js)도 같은 문장을 씀.
 // 편지: 게임을 꺼 둔 동안 지난 실제 시간(밀리초)을 밖에서 받아, 가볍게 셈한 일(익은 밭·낚은 물고기)을 글로 적음.
-import { BUILDINGS, FURNITURE, RARITY, CLOTHES } from "../data/catalog.js";
+import { BUILDINGS, FURNITURE, RARITY, CLOTHES, JOBS } from "../data/catalog.js";
+import { JOB_DAYS as DUTY_JOB_DAYS } from "./duty.js";
 import { SEASONS, WEATHER } from "./season.js";
 import { wishText } from "./wishes.js";
 import { FRIEND_STAGES } from "../units/mind.js";
@@ -98,9 +99,10 @@ const NEWS_MAKERS = {
   // 기온·체온(climate.js): 그날 처음 추워함 · 카페 코코아(알림 줄에만)
   chill: ({ u }) => ({ icon: "🥶", text: `${josa(u.name, "이", "가")} 추워해요`, weight: 0 }),
   cocoa: ({ u, price, barista }) => ({ icon: "☕", text: barista ? `${josa(u.name, "이", "가")} 바리스타 ${barista}에게 코코아를 받았어요 🪙${price}` : `${josa(u.name, "이", "가")} 카페에서 코코아로 몸을 녹였어요 🪙${price}`, weight: 0 }),
-  barista: ({ b, u, was }) => { const n = BUILDINGS[b?.defId]?.name || "카페"; return { icon: "☕", text: u ? `${josa(u.name, "이", "가")} ${n} 바리스타가 됐어요` : `${was}의 ${n} 바리스타 일이 끝났어요`, weight: u ? 2 : 0 }; },
-  banker: ({ b, u, was }) => { const n = BUILDINGS[b?.defId]?.name || "은행"; return { icon: "🏦", text: u ? `${josa(u.name, "이", "가")} ${n} 은행원이 됐어요` : `${was}의 ${n} 은행원 일이 끝났어요`, weight: u ? 2 : 0 }; },
-  keeper: ({ u, was }) => ({ icon: "🛒", text: u ? `${josa(u.name, "이", "가")} 시장 당번이 됐어요` : `${was}의 시장 당번 일이 끝났어요`, weight: u ? 2 : 0 }),
+  barista: ({ b, u, was }) => { const n = BUILDINGS[b?.defId]?.name || "카페"; return { icon: "☕", text: u ? `${josa(u.name, "이", "가")} ${n} 바리스타 당번을 맡았어요` : `${was}의 ${n} 당번이 끝났어요`, weight: u ? 2 : 0 }; },
+  banker: ({ b, u, was }) => { const n = BUILDINGS[b?.defId]?.name || "은행"; return { icon: "🏦", text: u ? `${josa(u.name, "이", "가")} ${n} 은행원 당번을 맡았어요` : `${was}의 ${n} 당번이 끝났어요`, weight: u ? 2 : 0 }; },
+  jobUp: ({ u, job, from }) => ({ icon: JOBS[job]?.icon || "🎓", text: `${josa(u.name, "이", "가")} 당번으로 ${DUTY_JOB_DAYS}일 일해 ${josa(JOBS[job]?.name || "당번", "이", "가")} 됐어요${JOBS[from]?.name ? `. 이제 ${JOBS[from].name} 일은 안 해요` : ""}`, weight: 4 }),   // 🎓 전직(duty.js)
+  keeper: ({ u, was }) => ({ icon: "🛒", text: u ? `${josa(u.name, "이", "가")} 시장 당번을 맡았어요` : `${was}의 시장 당번이 끝났어요`, weight: u ? 2 : 0 }),
   // 옷(clothes.js): 갈아입기(알림 줄에만) · 잡화점에서 삼 · 선물로 받아 바로 두름
   dress: ({ u, put, gift }) => put?.length ? { icon: CLOTHES[put[0]]?.icon || "🧣", text: `${josa(u.name, "이", "가")} ${gift ? "선물 받은 " : ""}${josa(CLOTHES[put[0]]?.name || "옷", "을", "를")} ${CLOTHES[put[0]]?.slot === "neck" ? "둘렀어요" : "입었어요"}`, weight: 0 } : null,
   buyClothes: ({ u, id, price }) => CLOTHES[id] ? { icon: CLOTHES[id].icon, text: `${josa(u.name, "이", "가")} 잡화점에서 ${josa(CLOTHES[id].name, "을", "를")} 샀어요 🪙${price}`, weight: 1 } : null,
@@ -111,7 +113,7 @@ const NEWS_MAKERS = {
   // 쓰러짐(chrono.js FAINT_AT): 기력이 0 가까이 → 그 자리에서 쓰러짐 · 병원에 실려 감(알림 줄엔 쓰러짐 한 줄만)
   faint: ({ u }) => ({ icon: "😵", text: `${josa(u.name, "이", "가")} 너무 지쳐 쓰러졌어요`, weight: 2 }),
   faintCarried: ({ u, b, fee }) => ({ icon: "🚑", text: `${josa(u.name, "이", "가")} ${BUILDINGS[b?.defId]?.name || "병원"}에 실려 가 누웠어요. 진료비 🪙${fee}`, weight: 1 }),
-  doctor: ({ b, u, was }) => { const n = BUILDINGS[b?.defId]?.name || "병원"; return { icon: "🩺", text: u ? `${josa(u.name, "이", "가")} ${n} 당번 의사가 됐어요` : `${was} 선생님의 ${n} 당번이 끝났어요`, weight: u ? 2 : 0 }; },
+  doctor: ({ b, u, was }) => { const n = BUILDINGS[b?.defId]?.name || "병원"; return { icon: "🩺", text: u ? `${josa(u.name, "이", "가")} ${n} 당번 의사를 맡았어요` : `${was} 선생님의 ${n} 당번이 끝났어요`, weight: u ? 2 : 0 }; },
   // 건물 업그레이드(World.startUpgrade): 시작 · 완료
   upgradeStart: ({ b, from }) => { const d = BUILDINGS[b.defId], f = BUILDINGS[from]; return d && f ? { icon: "🏗️", text: `${josa(f.name, "을", "를")} ${josa(d.name, "으로", "로")} 넓히는 공사를 시작했어요`, weight: 3 } : null; },
   upgraded: ({ b, from }) => { const d = BUILDINGS[b.defId], f = BUILDINGS[from]; return d && f ? { icon: "🏥", text: `${josa(f.name, "이", "가")} ${josa(d.name, "이", "가")} 됐어요!${d.beds ? ` 침대 ${d.beds}개` : ""}`, weight: 6 } : null; },

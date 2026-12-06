@@ -21,10 +21,10 @@ test("바리스타 정하기: 카페만 · 한 마리 한 카페 · 당번 의�
   assert.equal(w.setBarista(cl.id, bar.unitId).ok, false, "카페가 아니면 안 됨"); assert.equal(w.setBarista(cafe.id, "nobody").ok, false);
   assert.ok(w.setDoctor(cl.id, bar.unitId).ok); assert.equal(cl.doctor, bar.unitId);
   assert.ok(w.setBarista(cafe.id, bar.unitId).ok); assert.equal(cafe.barista, bar.unitId); assert.equal(cl.doctor, null, "의사 당번은 풀림"); assert.equal(w.dutyCafe(bar), cafe);
-  assert.equal(w.newsLog.at(-1).text, "목수가 카페 바리스타가 됐어요");
+  assert.equal(w.newsLog.at(-1).text, "목수가 카페 바리스타 당번을 맡았어요");
   assert.ok(w.setDoctor(cl.id, bar.unitId).ok); assert.equal(cafe.barista, null, "의사가 되면 바리스타는 풀림");
   assert.ok(w.setBarista(cafe.id, bar.unitId).ok); assert.ok(w.setBarista(cafe.id, null).ok); assert.equal(cafe.barista, null);
-  assert.equal(newsFor("barista", { b: cafe, u: null, was: "목수" }, w).text, "목수의 카페 바리스타 일이 끝났어요");
+  assert.equal(newsFor("barista", { b: cafe, u: null, was: "목수" }, w).text, "목수의 카페 당번이 끝났어요");
 });
 
 test("바리스타가 있으면 코코아 손님은 카운터 줄 → 바리스타가 와서 한 잔(손님 돈 → 금고) · 품삯은 잔 수가 아니라 자리 시간으로 · 돈의 합 그대로", () => {

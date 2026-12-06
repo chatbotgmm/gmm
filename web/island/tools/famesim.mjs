@@ -29,6 +29,7 @@
 //    FAMESIM_DUTY=1 → 카페·은행·의원이 다 지어지면 20초 습관마다 비어 있는 당번(바리스타·은행원·당번 의사)을 정해 둠(건축가·목수·상인이 아닌 갈매미만, unitId 순)
 //      당번 칸: 당번이 된 뒤의 번 돈 · 깨어 있던 초로 셈(그 전은 나머지와 같이 보지 않음)
 //    🫧 긴급 발행 꿈방울 비용(#47): 시뮬 플레이어는 밤 꿈방울을 다 터뜨린다고 봄(gatherDreams, 난수 없음). FAMESIM_NODREAM=1 → 하나도 안 터뜨림(낮에만 하는 사람) · FAMESIM_DREAMFREE=1 → 찍을 때만 비용을 채워 줌
+//      🎓 전직(world/duty.js): 당번으로 마을 3일 근무하면 직업이 바뀜 → 씨앗 줄의 stat.jobUps에 「d날 초 이름 옛직업→새직업」
 //    FAMESIM_NOFILL=1 → 접속마다 은행 창고를 나무·돌·철로 채우지 않음(fill 끔): 공사 재료가 진짜로 캐 오거나 은행이 사 들인 것뿐
 //    RATE=n → 접속마다 금리를 n%로 고정(World.setRate) · WORKX=x → 모든 건물 공사량(work) × x · FAMESIM_JSON=경로 → 모든 씨앗의 결과(날마다 줄)를 JSON으로
 import { World } from "../src/world/World.js";
@@ -148,6 +149,7 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
       ww.on("market", e => { if (e.kind === "sell") { stat.rawSold = (stat.rawSold || 0) + n(e.items); stat.rawPaid = (stat.rawPaid || 0) + (e.coins || 0); if (e.wh) stat.whIn = (stat.whIn || 0) + n(e.items); } });
       ww.on("bank", e => { if (e.u?.job === "merchant") stat.whIn = (stat.whIn || 0) + n(e.items); }); }
     if (ECON) { ww.on("loanPaid", () => { stat.loansPaid = (stat.loansPaid || 0) + 1; }); ww.on("market", e => { if (e.kind === "house" && e.loan > 0) stat.loansNew = (stat.loansNew || 0) + 1; }); }
+    ww.on("jobUp", e => { (stat.jobUps ||= []).push(`d${day + 1} ${Math.round(sessT)}초 ${e.u.name} ${e.from}→${e.job}`); });   // 🎓 전직(world/duty.js): 언제 누가(예전 코드엔 없음 → 칸 없음)
     ww.on("granary", e => { sto.gr[e.kind] = (sto.gr[e.kind] || 0) + (e.n || 1); });   // 저장고 맡김·사 먹음·나눔 수(검토: 풀기가 진짜 일어나나)
     ww.on("gullLeft", e => { stat.left.push({ day: day + 1, why: e.why, detail: e.detail || null, name: e.u.name, away: !!e.away }); });   // 🧳 떠난 갈매미(world/leaving.js)
     ww.on("leaveWorry", e => { stat.worry++; stat.worryWhy[e.why] = (stat.worryWhy[e.why] || 0) + 1; }); ww.on("leaveStay", () => { stat.stay++; });

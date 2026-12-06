@@ -53,6 +53,7 @@ export const WHEN_TAGS = {
   out: c => !c.inside, in: c => !!c.inside, athome: c => !!c.atHome,
   face: c => !c.call, call: c => !!c.call,
   fest: c => !!c.fest, sick: c => !!c.sick, work: c => !!c.doing, favwork: c => WORK_KINDS.has(c.favId),
+  tooljob: c => !!JOBS[c.jobId]?.skill && c.jobId !== "merchant",   // 연장을 쓰는 일꾼 직업(당번 직업 바리스타·의사 같은 것과 옛 상인은 아님)
 };
 const whenOne = (c, tag) => { const neg = tag[0] === "!", t = neg ? tag.slice(1) : tag;
   const ok = t.startsWith("job:") ? c.jobId === t.slice(4) : t.startsWith("fav:") ? c.favId === t.slice(4) : WHEN_TAGS[t] ? WHEN_TAGS[t](c) : false; return neg ? !ok : ok; };

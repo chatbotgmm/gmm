@@ -373,6 +373,12 @@ export const JOBS = {
   merchant:   { id: "merchant",   name: "상인",   icon: "💼", skill: "trade", desc: "이제 없는 직업이에요. 재료와 소지품은 은행 창구나 시장 당번이 사요" },   // 상인 B안: 소환·새 섬에 안 나옴. 옛 저장의 상인은 불러올 때 다른 직업으로(World.retireMerchants)
   farmer:     { id: "farmer",     name: "농부",   icon: "🌾", skill: "farm",  desc: "밭에 심고 거둬 음식을 만듦" },
   carpenter:  { id: "carpenter",  name: "목수",   icon: "🪚", skill: "build", desc: "시장과 밭, 낚시터 같은 시설을 지음. 집과 계단은 건축가가 지음" },
+  // 🎓 당번 직업(world/duty.js 전직): 한 역할 당번으로 마을 3일 근무하면 바뀜. skill 없음 = 원래 직업 일을 하지 않음(근무 시간 밖엔 쉬거나 돌아다님).
+  //  duty = 그 역할(DUTY_ROLES 칸). 소환·새 섬엔 안 나옴(population.js jobForSummon은 일꾼 직업만)
+  barista:    { id: "barista",    name: "바리스타", icon: "☕", duty: "barista", desc: "카페 당번으로 3일 일해 바리스타가 됐어요. 카페에서 일하면 품삯을 1.25배 받아요" },
+  banker:     { id: "banker",     name: "은행원",   icon: "🏦", duty: "banker",  desc: "은행 당번으로 3일 일해 은행원이 됐어요. 은행에서 일하면 품삯을 1.25배 받아요" },
+  doctor:     { id: "doctor",     name: "의사",     icon: "🩺", duty: "doctor",  desc: "병원 당번으로 3일 일해 의사가 됐어요. 병원에서 일하면 품삯을 1.25배 받아요" },
+  keeper:     { id: "keeper",     name: "시장지기", icon: "🛒", duty: "keeper",  desc: "시장 당번으로 3일 일해 시장지기가 됐어요. 시장에서 일하면 품삯을 1.25배 받아요" },
 };
 // 종족: 갈매미맨 방범대(GameMaker 프로젝트 scr_util.gml의 tribe_of, 방범대 등록증 v10 자료)의 10종족
 export const TRIBES = {

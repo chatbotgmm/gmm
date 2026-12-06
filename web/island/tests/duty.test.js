@@ -29,7 +29,7 @@ test("근무 시간·몸 상태 규칙(순수): 체질에 맞는 때 · 아프�
   assert.deepEqual(DU.dutyClock(0, DU.DUTY_PAY_SECS - 1), { t: DU.DUTY_PAY_SECS - 1, pay: 0 });
   assert.deepEqual(DU.dutyClock(DU.DUTY_PAY_SECS - 1, 2), { t: 1, pay: 1 });
   assert.equal(DU.dutyJobLine("🌾 농부", "barista", true), "🌾 농부 쉼, ☕ 당번 중");
-  assert.equal(DU.dutyJobLine("🌾 농부", "doctor", false), "🌾 농부, 🩺 당번 의사");
+  assert.equal(DU.dutyJobLine("🌾 농부", "doctor", false), "🌾 농부, 🩺 당번");
   assert.equal(DU.dutyJobLine("🌾 농부", null, false), "🌾 농부");
   for (const t of Object.values(DU.DUTY_ROLES).map(r => DU.dutyJobLine("🪚 목수", Object.keys(DU.DUTY_ROLES).find(k => DU.DUTY_ROLES[k] === r), true))) assert.ok(!/[·()]/.test(t), t);
 });
@@ -55,7 +55,7 @@ test("상주: 손님이 없어도 근무 시간 내내 카페 카운터 뒤(배�
   w.isNight = true; let out = false;
   for (let t = 0; t < 60 && !out; t += 0.1) { feed(w); w.update(0.1); if (bar.insideBuildingId !== cafe.id) out = true; }
   assert.ok(out, "근무 시간 밖엔 카페를 나옴");
-  assert.equal(gullCardOf(bar, w).job, "🪚 목수, ☕ 바리스타");
+  assert.equal(gullCardOf(bar, w).job, "🪚 목수, ☕ 당번");
 });
 
 test("품삯: DUTY_PAY_SECS초 자리에 있으면 금고 → 당번 한 번(물가 품삯) · 돈의 합 그대로 · 금고가 비면 밀림 · 자리에 없으면 안 줌", () => {

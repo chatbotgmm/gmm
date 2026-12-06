@@ -625,6 +625,7 @@ export class World {
     if (!opts.restoring) this.evoDay ??= newsDay(this.time);                   // 변신 판정 날짜의 시작점(첫 갈매미가 온 날)
     s.disp = opts.disp ?? null; s.growth = {}; s.bornDay = opts.bornDay ?? newsDay(this.time); s.evo = opts.evo ?? null; s.title = null; s.guess = null;   // 숨은 성향 · 자란 방식 · 온 날 · 변신(evolve.js)
     s.coins = 0; s.inv = E.newBag(); s.home = null; s.stash = {};              // 돈·가방·내 집·소지품(잡거나 주운 것, belongings.js)
+    s.dutyLog = DU.newDutyLog();                                                // 🎓 역할별 근무일 · 오늘 자리 초(world/duty.js 전직)
     s.loan = null; s.wageOwed = 0; s.loanRefused = false;                       // 집 대출 { left, per } · 밀린 품삯 · 금고가 비어 대출을 거절당함(bank.js)
     s.bond = 0; s.bondGifts = 0; s.petDay = 0; s.petN = 0; s.petAt = 0; s.cheer = 0;        // 나와의 정 · 받은 답례 수 · 쓰다듬은 날(실제 날짜 열쇠, petKey)과 그날 횟수 · 마지막으로 쓰다듬은 실제 시각(ms)
     s.careAt = null; s.fadeN = 0; s.taste = {};                                 // 마지막으로 돌본 실제 시각(없으면 처음 볼 때부터 셈) · 옅어진 번 수 · 알게 된 취향(bond.js)
@@ -1386,18 +1387,39 @@ export class World {
   onShiftNow(u) { const d = this.dutyOf(u); return d && DU.onShift(u, this, d.role) ? d : null; }
   /** 당번이 맡은 건물 자리(카운터 뒤)에 있나 */
   atPost(u, d = this.dutyOf(u)) { return !!d && !u.sick && u.insideBuildingId === d.b.id && u.insideAct === DU.DUTY_ROLES[d.role].act; }
-  /** 매 걸음: 자리에 있는 당번마다 품삯 시계(b.dutyT)를 돌려 DUTY_PAY_SECS초마다 금고에서 품삯(payWage, 모자라면 밀림) */
+  /** 매 걸음: 자리에 있는 당번마다 근무일을 세고(전직, duty.js) 품삯 시계(b.dutyT)를 돌려 DUTY_PAY_SECS초마다 금고에서 품삯(payWage, 모자라면 밀림).
+   *  그 역할로 전직한 갈매미는 PRO_PAY_SECS(60초)마다 → 같은 시간에 1.25배. 근무일은 경제가 없는 섬에서도 셈(품삯만 경제 섬) */
   stepDuty(dt) {
-    if (!this.economy) return;
     for (const b of this.buildings.values()) {
       const id = b.barista || b.banker || b.doctor || b.keeper; if (!id) continue;
       for (const role of ["barista", "banker", "doctor", "keeper"]) {
         const uid = b[role]; if (!uid) continue; const u = this.units.find(o => o.unitId === uid);
-        if (!u || !this.isDone(b) || !this.atPost(u, { role, b })) continue;
-        const c = DU.dutyClock(b.dutyT, dt); b.dutyT = c.t;
+        if (!u || !this.isDone(b) || !this.atPost(u, { role, b }) || !DU.onShift(u, this, role)) continue;   // 근무 시간 밖(체질에 안 맞는 때 · 배고픔 · 지침)은 자리에 남아 있어도 세지 않음(머리가 곧 데리고 나가지만 늦어져도 날·품삯이 새지 않게)
+        this.notePost(u, role, dt);
+        if (!this.economy) continue;
+        const c = DU.dutyClock(b.dutyT, dt, DU.paySecsFor(u, role)); b.dutyT = c.t;
         for (let i = 0; i < c.pay; i++) this.payWage(u, b);
       }
     }
+  }
+  /** 🎓 근무일 세기(duty.js notePost): 그날 자리 POST_DAY_SECS초를 넘으면 그 역할 근무일 +1(dutyDay) → JOB_DAYS일이면 전직.
+   *  섬에 하나뿐인 건축가·목수는 미룸(duty.js holdJob): 날만 쌓이고, 같은 직업이 또 생기면 다음 근무일에 바뀜 */
+  notePost(u, role, dt) {
+    const log = (u.dutyLog ||= DU.newDutyLog());
+    if (!DU.notePost(log, newsDay(this.time), role, dt)) return;
+    this.emit("dutyDay", { u, role, n: DU.dutyDays(u, role) });
+    if (DU.readyToChange(u, role) && !DU.holdJob(u, this.units)) this.changeJob(u, role);
+  }
+  /** 🎓 전직: 직업이 그 역할의 당번 직업으로(원래 직업은 사라짐). 맡은 공사·몰아 하던 일은 내려놓음(다른 건축가가 이어 지음). 당번 자리는 그대로.
+   *  굶음·밀린 품삯은 건드리지 않음. 바꿨으면 true */
+  changeJob(u, role) {
+    const job = DU.DUTY_JOB[role]; if (!u || !JOBS[job] || u.job === job) return false;
+    const from = u.job; u.job = job;
+    if (u.committed) uncommit(u, this);
+    u.batch = null;
+    emote(u, DU.jobUpSay(job), 3);                                              // 방 보기에서는 바로 보임
+    if (u.insideBuildingId) u.sayLater = DU.jobUpSay(job);                       // 섬 화면은 건물 안 말풍선을 안 그림(render/life.js) → 나올 때 한 번 더(unitBrain stepOut)
+    this.emit("jobUp", { u, role, from, job }); return true;
   }
   // ---- 병과 갈매미 의원(health.js)
   clinics() { return [...this.buildings.values()].filter(b => BUILDINGS[b.defId].clinic && this.isDone(b)); }
@@ -3548,7 +3570,7 @@ export class World {
       plots: this.plots.map(({ x, z, stage, t, grow, moisture }) => ({ x, z, stage, t, grow, moisture: Math.round((moisture ?? 1) * 1000) / 1000 })),
       gulls: 1, minClient: "gulls1", nextGullNo: this.nextGullNo, gullsMade: this.gullsMade, formsSeen: [...this.formsSeen], evoDay: this.evoDay,
       evoPending: [...new Set(this.evoPending.concat(this.units.filter(u => u.evoFx && !u.evo).map(u => u.unitId)))],   // 연출 첫 절반(모습이 바뀌기 전)에 저장해도 차례를 잃지 않게
-      units: this.units.map(u => ({ id: u.unitId, name: u.name, form: EV.formOf(u), disp: u.disp || null, growth: Object.fromEntries(Object.entries(u.growth || {}).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])), ...(u.growthP && Object.values(u.growthP).some(v => v > 0) ? { gp: Object.fromEntries(Object.entries(u.growthP).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])) } : {}), born: u.bornDay ?? 0, evo: u.evo || null, job: u.job, rarity: u.rarity, tribe: u.tribe, ...(u.title ? { title: u.title } : {}), ...(u.guess ? { guess: u.guess } : {}), ...(u.guessHit ? { guessHit: 1 } : {}), ...(u.dreamPeek && !u.evo ? { dPeek: 1 } : {}), ...(u.dreamTilt && !u.evo ? { dTilt: u.dreamTilt } : {}), ...(dreamWishId(u, this.time) ? { dw: { id: u.dreamWish.id, t: Math.round(u.dreamWish.t) } } : {}), ...(u.came ? { came: u.came } : {}), x: Math.round(u.x * 100) / 100, z: Math.round(u.z * 100) / 100, coins: u.coins || 0, saved: u.saved || 0, inv: u.inv, home: u.home || null, raw: u.raw, goods: u.goods, friends: friendsToIds(u, this.units), bond: u.bond || 0, bondGifts: u.bondGifts || 0, petDay: u.petDay || 0, petN: u.petN || 0, ...(u.petAt ? { petAt: u.petAt } : {}), ...(u.careAt > 0 ? { careAt: u.careAt } : {}), ...(u.fadeN > 0 ? { fadeN: u.fadeN } : {}), ...(u.taste && Object.keys(u.taste).length ? { taste: u.taste } : {}), ...(u.talk?.d ? { talk: u.talk } : {}), ...(u.talkMem?.s?.length ? { tm: u.talkMem } : {}), lodgeNight: u.lodgeNight || null, cheer: Math.round(u.cheer || 0), stash: u.stash || {}, loan: u.loan || null, wageOwed: u.wageOwed || 0, loanRefused: !!u.loanRefused, bodyT: Math.round((u.bodyT ?? CLIM.BODY_NORMAL) * 10) / 10, feltCold: u.feltCold || 0, clothes: u.clothes || [], wear: u.wear || CLO.emptyWear(), sick: u.sick ? { kind: u.sick.kind, left: Math.round(u.sick.left), med: !!u.sick.med } : null, immune: Math.round(u.immune || 0), wet: Math.round((u.wet || 0) * 100) / 100, ...(LV.lvToSave(u) ? { lv: LV.lvToSave(u) } : {}) })), healthStats: this.healthStats, leftLog: this.leftLog, keep: this.keep, bank: this.bank, wild: !!this.wild, weather: this.weather, wishDone: this.wishDone, rank: this.rank, fame: FA.fameToSave(this.fame), guests: this.guests.map(GU.guestToSave), granary: this.granary, granaryLog: { ...this.granaryLog }, shake: { ...this.shake }, ...(this.talkToday?.k?.length ? { talkToday: this.talkToday } : {}), granaryStab: this.granaryStab, wishes: this.wishes, priceHist: this.priceHist, time: this.time, snow: this.snow, newsLog: this.newsLog, newsSeason: this.newsSeason, savedAt, donated: this.donated, fishRecord: this.fishRecord, donateGifts: this.donateGifts, medalGifts: this.medalGifts,
+      units: this.units.map(u => ({ id: u.unitId, name: u.name, form: EV.formOf(u), disp: u.disp || null, growth: Object.fromEntries(Object.entries(u.growth || {}).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])), ...(u.growthP && Object.values(u.growthP).some(v => v > 0) ? { gp: Object.fromEntries(Object.entries(u.growthP).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])) } : {}), born: u.bornDay ?? 0, evo: u.evo || null, job: u.job, rarity: u.rarity, tribe: u.tribe, ...(u.title ? { title: u.title } : {}), ...(u.guess ? { guess: u.guess } : {}), ...(u.guessHit ? { guessHit: 1 } : {}), ...(u.dreamPeek && !u.evo ? { dPeek: 1 } : {}), ...(u.dreamTilt && !u.evo ? { dTilt: u.dreamTilt } : {}), ...(dreamWishId(u, this.time) ? { dw: { id: u.dreamWish.id, t: Math.round(u.dreamWish.t) } } : {}), ...(u.came ? { came: u.came } : {}), x: Math.round(u.x * 100) / 100, z: Math.round(u.z * 100) / 100, coins: u.coins || 0, saved: u.saved || 0, inv: u.inv, home: u.home || null, raw: u.raw, goods: u.goods, friends: friendsToIds(u, this.units), bond: u.bond || 0, bondGifts: u.bondGifts || 0, petDay: u.petDay || 0, petN: u.petN || 0, ...(u.petAt ? { petAt: u.petAt } : {}), ...(u.careAt > 0 ? { careAt: u.careAt } : {}), ...(u.fadeN > 0 ? { fadeN: u.fadeN } : {}), ...(u.taste && Object.keys(u.taste).length ? { taste: u.taste } : {}), ...(u.talk?.d ? { talk: u.talk } : {}), ...(u.talkMem?.s?.length ? { tm: u.talkMem } : {}), lodgeNight: u.lodgeNight || null, cheer: Math.round(u.cheer || 0), stash: u.stash || {}, loan: u.loan || null, wageOwed: u.wageOwed || 0, ...(DU.dutyLogToSave(u.dutyLog) ? { dutyLog: DU.dutyLogToSave(u.dutyLog) } : {}), loanRefused: !!u.loanRefused, bodyT: Math.round((u.bodyT ?? CLIM.BODY_NORMAL) * 10) / 10, feltCold: u.feltCold || 0, clothes: u.clothes || [], wear: u.wear || CLO.emptyWear(), sick: u.sick ? { kind: u.sick.kind, left: Math.round(u.sick.left), med: !!u.sick.med } : null, immune: Math.round(u.immune || 0), wet: Math.round((u.wet || 0) * 100) / 100, ...(LV.lvToSave(u) ? { lv: LV.lvToSave(u) } : {}) })), healthStats: this.healthStats, leftLog: this.leftLog, keep: this.keep, bank: this.bank, wild: !!this.wild, weather: this.weather, wishDone: this.wishDone, rank: this.rank, fame: FA.fameToSave(this.fame), guests: this.guests.map(GU.guestToSave), granary: this.granary, granaryLog: { ...this.granaryLog }, shake: { ...this.shake }, ...(this.talkToday?.k?.length ? { talkToday: this.talkToday } : {}), granaryStab: this.granaryStab, wishes: this.wishes, priceHist: this.priceHist, time: this.time, snow: this.snow, newsLog: this.newsLog, newsSeason: this.newsSeason, savedAt, donated: this.donated, fishRecord: this.fishRecord, donateGifts: this.donateGifts, medalGifts: this.medalGifts,
       nightLight: NL.loveToSave(this.units),                                       // 🌙 갈매미마다 불빛 배움(nightLight.js, 0은 안 적음)
       skySeen: this.skySeen, firstSnowYear: this.firstSnowYear, beachSeen: this.beachSeen,
       festival: this.festival, festivals: this.festivals,
@@ -3581,7 +3603,7 @@ export class World {
     let loanCut = 0;
     (saved || []).forEach((s, k) => { const u = byIdx(s, k); if (!u) return; u.coins = s.coins || 0; u.saved = Math.max(0, Math.floor(+s.saved || 0)); if (s.inv) u.inv = { ...E.newBag(), ...s.inv }; u.home = s.home || null; if (s.raw) u.raw = { ...u.raw, ...s.raw }; if (s.goods) u.goods = { ...u.goods, ...s.goods }; if (gulls) friendsFromIds(u, s.friends, w.units); else friendsFromNames(u, s.friends, w.units);
       u.bond = Math.max(0, Math.min(BOND_MAX, +s.bond || 0)); u.bondGifts = Math.max(0, Math.min(BOND_STAGES.length - 1, s.bondGifts | 0)); u.lodgeNight = typeof s.lodgeNight === "string" ? s.lodgeNight : null; u.petDay = typeof s.petDay === "string" ? s.petDay : s.petDay | 0; u.petN = Math.max(0, s.petN | 0); u.petAt = Number.isFinite(+s.petAt) ? Math.max(0, +s.petAt) : 0; u.careAt = +s.careAt > 0 ? +s.careAt : null; u.fadeN = Math.max(0, s.fadeN | 0); u.taste = tasteFromSave(s.taste); u.talk = TK.talkFromSave(s.talk); { const tm = TK.talkMemFromSave(s.tm); if (tm) u.talkMem = tm; } u.cheer = Math.max(0, Math.min(FESTIVAL_CHEER_SECS, +s.cheer || 0)); u.stash = stashFromSave(s.stash);
-      u.loan = BK.loanFromSave(s.loan); if (u.loan) loanCut += Math.max(0, Math.floor(+s.loan.left || 0) - u.loan.left); u.wageOwed = Math.max(0, Math.floor(+s.wageOwed || 0)); u.loanRefused = !!s.loanRefused;   // 대출·밀린 품삯(예전 저장엔 없음 → 없음)                       // 정·답례·쓰다듬기(예전 저장엔 없음 → 0)   // 친구 사이는 이름으로(예전 저장엔 없음 → 처음부터)
+      u.loan = BK.loanFromSave(s.loan); if (u.loan) loanCut += Math.max(0, Math.floor(+s.loan.left || 0) - u.loan.left); u.wageOwed = Math.max(0, Math.floor(+s.wageOwed || 0)); u.loanRefused = !!s.loanRefused; u.dutyLog = DU.dutyLogFromSave(s.dutyLog);   // 🎓 근무 기록(duty.js, 옛 저장엔 없음 → 빈 기록)   // 대출·밀린 품삯(예전 저장엔 없음 → 없음)                       // 정·답례·쓰다듬기(예전 저장엔 없음 → 0)   // 친구 사이는 이름으로(예전 저장엔 없음 → 처음부터)
       u.bodyT = Number.isFinite(+s.bodyT) && s.bodyT != null ? Math.max(35, Math.min(43, +s.bodyT)) : CLIM.BODY_NORMAL; u.feltCold = Math.max(0, s.feltCold | 0);   // 체온·추웠던 횟수(예전 저장엔 없음 → 40.0 · 0)
       u.clothes = CLO.clothesFromSave(s.clothes); u.wear = CLO.wearFromSave(s.wear, u.clothes);   // 가진 옷·입은 옷(예전 저장엔 없음 → 빈 옷장)
       u.lv = LV.lvFromSave(s.lv, !Array.isArray(j.leftLog));                     // 🧳 떠남 상태(예전 저장 → 하루 쉼: 불러오자마자 아무도 안 떠남)

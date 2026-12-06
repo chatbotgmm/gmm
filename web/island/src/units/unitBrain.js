@@ -1062,6 +1062,7 @@ function stepOut(u, world) {
   const spot = b ? nearestWalkable(world.grid, b.door.x, b.door.z) : nearestWalkable(world.grid, Math.floor(u.x), Math.floor(u.z));
   if (spot) { u.x = spot[0] + 0.5; u.z = spot[1] + 0.5; }
   if (u.deal?.kind === "fetch") u.fetch = null;
+  if (u.sayLater) { emote(u, u.sayLater, 3); u.sayLater = null; }              // 🎓 건물 안에서 생긴 축하 말(전직, World.changeJob)은 나와서 섬 화면에 띄움
   u.insideBuildingId = null; u.insideAct = null; u.useFurni = null; u.dressT = 0; u.carried = false; u.cafeWait = null; u.cocoaQ = false; u.deal = null; u.dealGo = null; u.dealTo = null; u.processing = false;   // 나서면 바로 옷을 고름 · 병원에 실려 왔던 것도 끝
 }
 const WORK_ACTS = new Set(["barista", "banker", "keeper", "merchant", "process", "deal"]);   // 일하러·거래하러 들어온 것(나올 때 '들르기' 보람으로 세지 않음)

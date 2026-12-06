@@ -27,11 +27,14 @@ export function efficiency(full) {
 }
 export const isLazy = u => u.full > OVERFULL;
 
+/** 일(직업 일) 활동: 당번 직업은 이것들을 고르지 않음 */
+export const DUTY_SKIP_KINDS = ["build", "mine", "chop", "fish", "trade", "farm"];
 /** 활동 고를 때의 비중: 성격 비중 + 특기 보너스. 상인·농부 일은 그 직업만. 너무 부르면 쉬기·산책이 늘어남. */
 export function activityWeights(u) {
   const p = { ...personaOf(u) }, job = jobOf(u);
   p.trade = 0; p.farm = 0;
-  if (job) p[job.skill] = (p[job.skill] || 0) * 2 + 4;
+  if (job?.duty) for (const k of DUTY_SKIP_KINDS) p[k] = 0;                          // 🎓 당번 직업(world/duty.js 전직): 원래 직업 일은 하지 않고 근무 시간 밖엔 쉬거나 돌아다님
+  else if (job?.skill) p[job.skill] = (p[job.skill] || 0) * 2 + 4;
   if (isLazy(u)) { p.rest = (p.rest || 1) * 4; p.wander = (p.wander || 1) * 2; for (const k of ["build", "mine", "chop", "fish", "trade", "farm"]) p[k] = (p[k] || 0) * 0.3; }
   return Object.entries(p).filter(([, w]) => typeof w === "number" && w > 0);
 }
@@ -40,6 +43,7 @@ export function activityWeights(u) {
  *  건축가·목수는 창고에 모자란 자재부터(나무·돌), 농부·낚시꾼은 서로의 일(낚시)·벌목, 나무꾼·광부는 서로의 일. */
 export const HELP_STOCK = 30;                 // 돕는 일로 모으는 자재는 (은행 창고 + 내 가방)에 이만큼 찰 때까지만(넘치면 돕지 않고 놀거나 산책: 돈을 끝없이 찍지 않게)
 export function helpJobs(u, res = {}) {
+  if (JOBS[u.job]?.duty) return [];                                             // 🎓 당번 직업은 일손도 돕지 않음(쉬거나 돌아다님)
   const has = k => (res[k] || 0) + (u.inv?.[k] || 0), gather = has("wood") <= has("stone") ? ["chop", "mine"] : ["mine", "chop"];
   const list = { builder: gather, carpenter: gather, fisher: ["chop"], farmer: ["fish"], lumberjack: ["mine"], miner: ["chop"] }[u.job] || gather;
   return list.filter(k => !(k === "chop" && has("wood") >= HELP_STOCK) && !(k === "mine" && has("stone") >= HELP_STOCK));
