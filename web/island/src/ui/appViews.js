@@ -19,7 +19,7 @@ import { SKY_EVENTS } from "../world/skywatch.js";
 
 import { josa } from "../util.js";
 import { daysToWinter, winterDaysOf } from "../world/granary.js";
-import { sumHead, moreBox, valueRows, factRow, fmtNum } from "./hudParts.js";
+import { sumHead, moreBox, valueRows, factRow, rowList, fmtNum } from "./hudParts.js";
 import { wishBuildId, bldFinderRows, bldFinderHtml } from "./qolViews.js";
 import { VIEW, leftWord } from "./viewPrefs.js";
 /** 축제 남은 때 → 낱말(🔧 자세히 보기는 초) */
@@ -65,7 +65,8 @@ export function townAppHtml(w, { today = new Date(), more = avMore } = {}) {
   const winterH = `<p>${toWinter > 0 ? `12월 1일 겨울까지 <b>${toWinter}일</b>` : `<b>지금 겨울이에요</b>`}</p>` +
     `<ul class="av-list"><li>${SEASONS.winter.icon} 밭이 절반 속도로 자라요</li><li>🎣 물고기가 덜 물어요</li><li>🍗 배가 ${SEASONS.winter.hunger}배 빨리 고파요</li><li>🪙 음식 값이 올라요</li></ul>` +
     (w.granaryB?.() ? `${valueRows([["🏚️ 저장고 음식", w.granary, `${w.granary} / ${Math.max(E.GRANARY_MAX, w.granaryCap?.() || 0)}`], ["❄️ 겨울에 버티는 날", 1, `${winterDaysOf(w) ?? 0}일`]])}` +
-      `<p class="dim">🌾🎣 → 🏚️ 🪙${E.GRANARY_BUY}, 😣 → 🛒 사 먹기 또는 🤲 나눠 받기, 📈 → 📤 풀기</p>`
+      rowList([{ icon: "🌾", label: "농부와 어부가 맡기면", value: `🪙${E.GRANARY_BUY}` }, { icon: "🛒", label: "배고프면", value: "사 먹어요" },
+        { icon: "🤲", label: "돈이 없으면", value: "나눠 받아요" }, { icon: "📤", label: "음식 값이 오르면", value: "모은 음식을 풀어요" }])
       : `<p class="dim">저장고가 없어요. 🪚 목수가 있으면 🏠 건설에서 <b>저장고</b>를 지을 수 있어요.</p>`);
 
   const finder = bldFinderRows(w);                                                 // 🔎 건물 찾기(편의성 점검 7번): 줄을 누르면 그 건물로 + 카드
