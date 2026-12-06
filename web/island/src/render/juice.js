@@ -562,6 +562,7 @@ export class Juice {
     const st = this.ust(u), now = this.t, x = toWorldX(u.x), z = toWorldZ(u.z);
     if (r.kind === "banned") {                                                      // 찌르기 금지 중: 연타 음계를 안 올림 · 살짝 움츠림 · 소리는 1초에 한 번(poke.js quiet)
       if (!(st.sq && now - st.sqT0 < 300)) this.playSq(st, this.R.sulk, now);
+      if (first) { const s = this.R.select.ring; this.ring(x, u.y + 0.03, z, s.r0 * Math.sqrt(u.scale || 1), s.r1 * Math.sqrt(u.scale || 1), s.ms, s.fade, s.col, s.a, s.thick, s.hold); }   // 처음 고른 탭이면 발밑 고리(금지 중이어도)
       if (!r.quiet) try { this.sfx?.chime(JU_POKE_NOTES.banned, 0.05, 0.05, { family: "wood", cents: 10, pri: 1 }); } catch { /* 무시 */ }
       return true;
     }

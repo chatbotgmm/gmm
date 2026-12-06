@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { World } from "../src/world/World.js";
 import { seededRandom } from "../src/util.js";
 import { PERSONA } from "../src/data/catalog.js";
-import { Poke, POKE_TABLE, POKE_SLEEP, POKE_COMBO, POKE_COMBO_GAP, POKE_SULK, POKE_BAN, POKE_ZOOM_REST, POKE_SULK_START, POKE_SLEEP_SULK, comboKind } from "../src/units/poke.js";
+import { Poke, POKE_TABLE, POKE_SLEEP, POKE_COMBO, POKE_COMBO_GAP, POKE_SULK, POKE_BAN, POKE_ZOOM_REST, POKE_SULK_START, POKE_SLEEP_SULK, POKE_BAN_HOLD, comboKind } from "../src/units/poke.js";
 import { BASE_FORM } from "../src/world/evolve.js";
 
 const fresh = (seed = 3) => { const w = World.create(7, seededRandom(seed), { wild: true, firstGull: true }); w.instantBuild = true; return w; };
@@ -133,4 +133,13 @@ test("자는 갈매미: 연타 = 1분 찌르기 금지(안 깸, 졸린 말) · �
   const h = u.heading, t = p.poke(u, { x: u.x + 3, z: u.z }); assert.equal(t.kind, "banned"); assert.equal(t.line, "💤 …찌르지 마… (30초)");
   assert.equal(u.heading, h, "자는 갈매미는 안 돌림"); assert.equal(p.later.length, later, "뒤척임 예약 없음"); assert.equal(u.state, "Sleep");
   p.step(30.01); assert.equal(p.poke(u).kind, "sleep", "1분 뒤 다시 뒤척임");
+});
+
+test("금지 시작 바로 뒤 연타: \"그만 찔러!\" 말풍선을 덮지 않음(POKE_BAN_HOLD초) · 그 뒤엔 남은 시간", () => {
+  const w = fresh(), u = w.units[0], p = new Poke(w, 5); u.form = "자이언트"; idle(u, w);
+  let r; for (let i = 0; i < POKE_COMBO; i++) { r = p.poke(u, { x: u.x + 3, z: u.z }); if (i < POKE_COMBO - 1) p.step(0.1); }
+  assert.equal(r.kind, "sulkStart"); const start = r.line, h = u.heading; assert.equal(p.later.length, 0, "앞선 느릿 돌아보기 예약은 지움");
+  for (let i = 0; i < 10; i++) { const t = p.poke(u, { x: u.x + 3, z: u.z }); assert.equal(t.kind, "banned"); assert.equal(u.emoteText, start, "막 삐친 참엔 그 말 그대로"); p.step(0.2); }
+  assert.ok(Math.abs(u.heading - Math.atan2(3, 0) - Math.PI) < 1e-9 || u.heading === h, "자이언트 느릿 돌아보기가 뒤늦게 돌려세우지 않음");
+  p.step(POKE_BAN_HOLD); const t = p.poke(u); assert.equal(t.kind, "banned"); assert.match(u.emoteText, /^😤 흥… \(\d+초\)$/);
 });

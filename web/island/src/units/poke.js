@@ -22,6 +22,7 @@ export const POKE_COMBO_GAP = 1.2;    // 이 초(실제 시간) 안에 다음 �
 export const POKE_BAN = 60;           // "그만 찔러!" 뒤 찌르기 금지 길이(초, 실제 시계)
 export const POKE_SULK = POKE_BAN;    // 옛 이름(삐침 = 찌르기 금지)
 export const POKE_BAN_SOUND_GAP = 1;  // 금지 동안 톡 소리는 이 초에 한 번까지(연타해도 소리가 쌓이지 않게)
+export const POKE_BAN_HOLD = 2.5;     // 금지 시작 뒤 이 초 동안은 "그만 찔러!" 말풍선을 남은 시간 말풍선으로 덮지 않음(연타하던 손이 바로 또 눌러도 보이게)
 export const POKE_ZOOM_REST = 30;     // 뛰어놀기 뒤 이 초 안에 또 연타하면 "이제 그만~" 삐침
 
 // 몸짓: hop 폴짝 · flee 폴짝 뛰고 두 칸 도망 · slow 한참 뒤 천천히 돌아봄 · aside 비켜섬 · look 돌아봄
@@ -77,7 +78,8 @@ export class Poke {
       const left = this.banLeft(u), asleep = isAsleep(u), quiet = now - (s.banSnd ?? -Infinity) < POKE_BAN_SOUND_GAP;
       if (!quiet) s.banSnd = now;
       if (!asleep) face(true);
-      return { kind: "banned", left, quiet, line: say(asleep ? POKE_BAN_TAP_SLEEP(left) : POKE_BAN_TAP(left), 1.6) };
+      const hold = now - (s.sulk - POKE_BAN) < POKE_BAN_HOLD && u.emoteText && u.emoteT > 0;   // 막 "그만 찔러!" 한 참: 그 말을 그대로 둠
+      return { kind: "banned", left, quiet, line: hold ? u.emoteText : say(asleep ? POKE_BAN_TAP_SLEEP(left) : POKE_BAN_TAP(left), 1.6) };
     }
     s.n = now - s.t <= POKE_COMBO_GAP ? s.n + 1 : 1; s.t = now;
     if (s.n >= POKE_COMBO) {
@@ -87,6 +89,7 @@ export class Poke {
         if (_pokeApi.startActivity(u, "zoomies", w, rnd)) { u.activity = null; s.zoom = now; return { kind: "zoom", line: say(POKE_ZOOM_LINES[s.k++ % POKE_ZOOM_LINES.length], 2.4) }; }
       }
       s.sulk = now + POKE_BAN; s.banSnd = now;                                // 1분 찌르기 금지(시작 소리 바로 뒤 톡은 조용히)
+      this.later = this.later.filter(l => l.u !== u);                          // 앞선 톡의 미룬 몸짓(자이언트 느릿 돌아보기·잠 뒤척임)이 "그만 찔러!"를 덮고 다시 돌아보지 않게
       if (isAsleep(u)) return { kind: "sulkStart", ban: POKE_BAN, asleep: true, line: say(POKE_SLEEP_SULK, 3) };
       face(true); return { kind: "sulkStart", ban: POKE_BAN, line: say(POKE_SULK_START[s.k++ % POKE_SULK_START.length], 3) };
     }
