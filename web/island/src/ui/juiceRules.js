@@ -33,6 +33,8 @@ export const JU_RECIPES = {
   flinch:  { tier: "hand", sq: [[[0, 0], [70, 0.06]], [260, 0.55]] },                                       // 누르는 순간 움찔
   hop:     { tier: "hand", sq: [[[0, 0], [70, 0.08], [150, -0.14, "outBack"]], [240, 0.5]] },              // 톡 폴짝(hop·flee만, 이륙에 맞춤)
   sulk:    { tier: "hand", sq: [[[0, 0], [160, 0.05]], [220, 0.6]] },
+  ban:     { tier: "hand", sq: [[[0, 0], [60, 0.12], [150, 0.01], [210, 0.12]], [260, 0.5]], wig: { deg: 10, n: 3, ms: 650 },   // "그만 찔러!": 발 쿵쿵 두 번 + 고개 홱홱(±10° 3번) + 콧김 먼지
+             bursts: [{ kind: "puff", n: [2, 3, 4] }] },
   select:  { tier: "hand", ring: { r0: 0.3, r1: 0.6, ms: 220, hold: 180, fade: 220, col: "cream", a: 0.85, thick: 0.18 } },
   combo5:  { tier: "small", bursts: [{ kind: "star", n: [4, 6, 8] }], haptic: ["pop", 0], combo: true },
   lift:    { tier: "hand", sq: [[[0, 0], [120, -0.14, "outBack"]], [160, 0.5]], haptic: ["lift", 0] },

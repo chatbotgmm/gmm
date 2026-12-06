@@ -18,7 +18,7 @@ import { LONG_MS, DRAG_PX } from "../systems/unitControl.js";
 import { POKE_COMBO_GAP } from "../units/poke.js";
 import { followZoomLen } from "../systems/camAssist.js";
 
-const JU_POKE_NOTES = { poke: [784, 988], sleep: [392, 330], sulk: [440, 370], sulkStart: [523, 440, 370], zoom: [659, 880, 1175] };   // main.js POKE_SFX와 같은 음(나무 소리 + 오음 음계로 오름)
+const JU_POKE_NOTES = { poke: [784, 988], sleep: [392, 330], banned: [330], sulkStart: [440, 349, 294], zoom: [659, 880, 1175] };   // main.js POKE_SFX와 같은 음(나무 소리 + 오음 음계로 오름)
 const JU_HELD_TIPS = 3, JU_HELD_KEY = "galmaemiman-juice-held";             // 「들었어요」 안내는 처음 3번만(이 기기에만 셈, 저장에는 안 넣음)
 const JU_DEG = Math.PI / 180;
 const JU_EVENTS_H = { ...JU_EVENTS, buildingRemoved: b => { const r = juCellsBox(b); r.push(BUILDINGS[b.defId]?.height ?? 2); return r; } };   // 철거: 칸 가운데·큰 변 + 높이(먼지 구름을 건물 부피만큼)
@@ -559,10 +559,22 @@ export class Juice {
   poke(u, r, first) { try { return this.poke_(u, r, first); } catch (e) { this.oops(e); return false; } }
   poke_(u, r, first) {
     if (!this.on || !u || !r) return false;
-    const st = this.ust(u), now = this.t, n = this.combo(u.unitId, now), x = toWorldX(u.x), z = toWorldZ(u.z);
+    const st = this.ust(u), now = this.t, x = toWorldX(u.x), z = toWorldZ(u.z);
+    if (r.kind === "banned") {                                                      // 찌르기 금지 중: 연타 음계를 안 올림 · 살짝 움츠림 · 소리는 1초에 한 번(poke.js quiet)
+      if (!(st.sq && now - st.sqT0 < 300)) this.playSq(st, this.R.sulk, now);
+      if (first) { const s = this.R.select.ring; this.ring(x, u.y + 0.03, z, s.r0 * Math.sqrt(u.scale || 1), s.r1 * Math.sqrt(u.scale || 1), s.ms, s.fade, s.col, s.a, s.thick, s.hold); }   // 처음 고른 탭이면 발밑 고리(금지 중이어도)
+      if (!r.quiet) try { this.sfx?.chime(JU_POKE_NOTES.banned, 0.05, 0.05, { family: "wood", cents: 10, pri: 1 }); } catch { /* 무시 */ }
+      return true;
+    }
+    const n = this.combo(u.unitId, now);
     if (r.kind === "poke" && (r.act === "hop" || r.act === "flee")) {               // Jump 동작(1.29초)에 맞춤: 웅크림 꼭대기 0.19 · 이륙 0.26 · 착지 0.74(엉덩이 높이를 잰 값)
       const len = (u.clip?.Jump?.len ?? 1.29) * 1000; this.later_(Math.max(0, len * 0.19 - 70), () => this.sqU(u, this.R.hop)); this.later_(len * 0.74 - 70, () => this.sqU(u, this.R.flinch)); }
-    else if (r.kind === "sulk" || r.kind === "sulkStart") this.playSq(st, this.R.sulk, now);
+    else if (r.kind === "sulkStart") {                                              // "그만 찔러!": 발 쿵쿵 + 고개 홱홱 + 콧김 먼지(자는 갈매미는 몸만 움찔)
+      const rec = this.R.ban || this.R.sulk; this.playSq(st, rec, now);
+      if (!r.asleep && rec.wig) st.wig = { t0: now + 40, ms: rec.wig.ms, amp: rec.wig.deg * JU_DEG, n: rec.wig.n };
+      if (!r.asleep && rec.bursts) { const h = Math.max(0.6, u.height ?? 0.8 * (u.scale || 1)); for (const bu of rec.bursts) this.points.burst(bu.kind, this.count(bu.n), x, u.y + h * 0.75, z, { rad: 0.18, calm: this.calm }); }
+      this.haptic("warn", { hand: true });
+    }
     else if (r.kind !== "zoom" && !(st.sq && now - st.sqT0 < 300)) this.playSq(st, this.R.flinch, now);   // 둘레 탭(누를 때 움찔이 없었음)
     else if (r.kind === "zoom") {
       const rec = this.R.combo5; this.playSq(st, this.R.hop, now);

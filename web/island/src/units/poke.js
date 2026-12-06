@@ -3,8 +3,10 @@
 //  · 반응 표: 9종 × 대사 3~4개 + 몸짓(폴짝·도망·느릿 돌아보기·비켜서기·두리번). 몸짓은 한가한 갈매미(쉬기·산책·구경)만,
 //    일하거나 가는 중이면 말풍선만(공사·낚시·장사를 끊지 않음).
 //  · 자는 갈매미: 💤가 커졌다가 뒤척임(깨우지 않음).
-//  · 연타: POKE_COMBO_GAP초 안에 잇달아 POKE_COMBO번이면 신나서 뛰어놀기(zoomies) 또는 POKE_SULK초 동안 살짝 삐침.
-//    삐침은 이 모듈 안(Map)에만 있어 저장하지 않음. 삐친 동안 톡 = 등 돌리고 "흥".
+//  · 연타: POKE_COMBO_GAP초 안에 잇달아 POKE_COMBO번이면 신나서 뛰어놀기(zoomies) 또는 "그만 찔러!" 삐침.
+//    삐침 = POKE_BAN초(1분, 실제 시계) 찌르기 금지: 그 순간 싫은 티(등 돌림·고개 홱홱·발 구름·콧김 먼지·낮은 소리).
+//    금지 동안 톡은 톡으로 안 셈(연타·대사 차례·성향 단서·몸짓 없음) — 등 돌린 채 남은 시간 말풍선만("😤 흥… (45초)"), 소리는 1초에 한 번까지.
+//    삐침은 이 모듈 안(Map)에만 있어 저장하지 않음(새로 열면 풀림). 쓰다듬기(world.pet)는 금지를 끝내지도 늘리지도 않음.
 //  · 첫 탭 규칙(systems/unitControl.js): 따라가지 않던 갈매미 탭 = 따라가기 + 반응, 이미 따라가는 갈매미 탭 = 톡.
 import { PERSONA } from "../data/catalog.js";
 import { personaOf, formOf, POKE_HINT, BASE_FORM, addNote } from "../world/evolve.js";
@@ -17,7 +19,10 @@ import { isAsleep } from "../world/dreams.js";
 
 export const POKE_COMBO = 5;          // 연타로 치는 횟수
 export const POKE_COMBO_GAP = 1.2;    // 이 초(실제 시간) 안에 다음 톡이 와야 연타로 이어짐
-export const POKE_SULK = 10;          // 삐침 길이(초)
+export const POKE_BAN = 60;           // "그만 찔러!" 뒤 찌르기 금지 길이(초, 실제 시계)
+export const POKE_SULK = POKE_BAN;    // 옛 이름(삐침 = 찌르기 금지)
+export const POKE_BAN_SOUND_GAP = 1;  // 금지 동안 톡 소리는 이 초에 한 번까지(연타해도 소리가 쌓이지 않게)
+export const POKE_BAN_HOLD = 2.5;     // 금지 시작 뒤 이 초 동안은 "그만 찔러!" 말풍선을 남은 시간 말풍선으로 덮지 않음(연타하던 손이 바로 또 눌러도 보이게)
 export const POKE_ZOOM_REST = 30;     // 뛰어놀기 뒤 이 초 안에 또 연타하면 "이제 그만~" 삐침
 
 // 몸짓: hop 폴짝 · flee 폴짝 뛰고 두 칸 도망 · slow 한참 뒤 천천히 돌아봄 · aside 비켜섬 · look 돌아봄
@@ -33,10 +38,11 @@ export const POKE_TABLE = {
   "그림자":  { act: "aside", lines: ["…", "……저리 가", "…조용히 해 줘", "…뭐야"] },
 };
 export const POKE_SLEEP = ["음냐…", "으응… 5분만…", "zZ… 뒤척뒤척", "쿨…"];
-export const POKE_SULK_LINES = ["흥!", "😤 몰라", "…흥, 안 봐", "그만 찔러~"];
+export const POKE_BAN_TAP = secs => `😤 흥… (${secs}초)`;          // 금지 동안 톡: 남은 시간
+export const POKE_BAN_TAP_SLEEP = secs => `💤 …찌르지 마… (${secs}초)`;
 export const POKE_ZOOM_LINES = ["신난다!!", "와아아~", "잡아 봐라~"];
-export const POKE_SULK_START = ["😤 이제 그만~", "흥, 삐졌어", "아잉, 그만해!"];
-export const POKE_SLEEP_SULK = "으으… 자게 해 줘…";
+export const POKE_SULK_START = ["그만 찔러! 😠", "💢 그만 찔러, 진짜!", "흥! 그만 찔러! 1분 동안 안 놀아"];
+export const POKE_SLEEP_SULK = "으으… 그만 찔러… 자게 해 줘 💢";
 
 /** 몸짓을 해도 되는 한가한 상태(일·가는 길·앉은 벤치는 안 끊음) */
 const FREE = new Set([UST.Idle, UST.Wander, UST.Avoid, UST.Curious]);
@@ -52,6 +58,8 @@ export class Poke {
   /** 갈매미별 저장 안 하는 상태 { n: 연타 수, t: 마지막 톡, k: 대사 차례, sulk: 삐침 끝, zoom: 뛰어논 때 } */
   of(u) { let s = this.st.get(u.unitId); if (!s) this.st.set(u.unitId, s = { n: 0, t: -9, k: 0, sulk: 0, zoom: -Infinity }); return s; }
   sulking(u) { return this.of(u).sulk > this.now; }
+  /** 찌르기 금지 남은 초(올림, 0 = 금지 아님) */
+  banLeft(u) { const s = this.st.get(u.unitId); return s && s.sulk > this.now ? Math.ceil(s.sulk - this.now - 1e-9) : 0; }
   /** 매 프레임(실제 초): 미뤄 둔 몸짓(자이언트 느릿 돌아보기·잠 뒤척임) */
   /** 실제 시계로(ms, performance.now): 프레임 dt는 0.05초 상한이라 느린 기기에서 연타 간격·뒤척임이 늦어짐 */
   stepReal(nowMs) { this.step(this.lastMs == null ? 0 : Math.min(1, Math.max(0, nowMs - this.lastMs) / 1000)); this.lastMs = nowMs; }
@@ -59,23 +67,31 @@ export class Poke {
     this.now += dt;
     for (const l of this.later.splice(0)) { if (l.at > this.now) { this.later.push(l); continue; } if (this.world.units.includes(l.u)) l.f(); }
   }
-  /** 톡: from = 보는 사람 자리(격자 좌표 {x,z}, 없으면 안 돌아봄). 돌려줌 { kind: "poke"|"sleep"|"sulk"|"zoom"|"sulkStart", line } */
+  /** 톡: from = 보는 사람 자리(격자 좌표 {x,z}, 없으면 안 돌아봄).
+   *  돌려줌 { kind: "poke"|"sleep"|"zoom"|"sulkStart"(금지 시작, ban: 초)|"banned"(금지 중 — 톡으로 안 셈, left: 남은 초, quiet: 소리 생략), line } */
   poke(u, from = null) {
     const s = this.of(u), w = this.world, now = this.now, rnd = this.rnd;
-    s.n = now - s.t <= POKE_COMBO_GAP ? s.n + 1 : 1; s.t = now;
     const face = away => { if (!from || !isFree(u, true)) return;   // 일·벤치·낚시 중엔 방향을 안 바꿈(그 일들은 시작할 때 한 번만 방향을 정함)
       const a = Math.atan2(from.x - u.x, from.z - u.z) + (away ? Math.PI : 0); u.heading = a; if (u.state === UST.Idle) u.lookAt = a; };
     const say = (line, secs = 2) => { emote(u, line, secs); return line; };
-    if (this.sulking(u)) { s.n = 0; if (!isAsleep(u)) face(true); return { kind: "sulk", line: say(POKE_SULK_LINES[s.k++ % POKE_SULK_LINES.length]) }; }
+    if (this.sulking(u)) {                                                     // 찌르기 금지: 연타·대사 차례·단서는 그대로 두고 등 돌린 채 남은 시간만
+      const left = this.banLeft(u), asleep = isAsleep(u), quiet = now - (s.banSnd ?? -Infinity) < POKE_BAN_SOUND_GAP;
+      if (!quiet) s.banSnd = now;
+      if (!asleep) face(true);
+      const hold = now - (s.sulk - POKE_BAN) < POKE_BAN_HOLD && u.emoteText && u.emoteT > 0;   // 막 "그만 찔러!" 한 참: 그 말을 그대로 둠
+      return { kind: "banned", left, quiet, line: hold ? u.emoteText : say(asleep ? POKE_BAN_TAP_SLEEP(left) : POKE_BAN_TAP(left), 1.6) };
+    }
+    s.n = now - s.t <= POKE_COMBO_GAP ? s.n + 1 : 1; s.t = now;
     if (s.n >= POKE_COMBO) {
       s.n = 0;
       if (comboKind(u, now - s.zoom) === "zoom") {
         u.once = null; u.anim = null; u.activity = null; setIdle(u, rnd, w, 0);
         if (_pokeApi.startActivity(u, "zoomies", w, rnd)) { u.activity = null; s.zoom = now; return { kind: "zoom", line: say(POKE_ZOOM_LINES[s.k++ % POKE_ZOOM_LINES.length], 2.4) }; }
       }
-      s.sulk = now + POKE_SULK;
-      if (isAsleep(u)) return { kind: "sulkStart", line: say(POKE_SLEEP_SULK, 2.6) };
-      face(true); return { kind: "sulkStart", line: say(POKE_SULK_START[s.k++ % POKE_SULK_START.length], 2.4) };
+      s.sulk = now + POKE_BAN; s.banSnd = now;                                // 1분 찌르기 금지(시작 소리 바로 뒤 톡은 조용히)
+      this.later = this.later.filter(l => l.u !== u);                          // 앞선 톡의 미룬 몸짓(자이언트 느릿 돌아보기·잠 뒤척임)이 "그만 찔러!"를 덮고 다시 돌아보지 않게
+      if (isAsleep(u)) return { kind: "sulkStart", ban: POKE_BAN, asleep: true, line: say(POKE_SLEEP_SULK, 3) };
+      face(true); return { kind: "sulkStart", ban: POKE_BAN, line: say(POKE_SULK_START[s.k++ % POKE_SULK_START.length], 3) };
     }
     if (isAsleep(u)) {                                                         // 💤가 커졌다가 뒤척임(안 깨움)
       emote(u, "💤💤", 0.9); const line = POKE_SLEEP[s.k++ % POKE_SLEEP.length];
