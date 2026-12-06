@@ -75,11 +75,14 @@ test("careIn: 의사가 없을 때 거들면 의사 있음과 같은 4.5(약 ×1
   assert.ok(Math.abs(both - doc) < 1e-6, `의사 + 거들기도 의사와 같음 ${both}`);
 });
 
-test("병원 판: 시작하면 약(의사가 올 때처럼) · 접수에도 약 · 별 3개 → 금고 8 · 하루 상한 36 · 날짜가 바뀌면 다시 · 밀린 품삯을 갚음", () => {
+test("병원 판: 15초를 넘기면 약(의사가 올 때처럼) · 그 뒤 접수에도 약 · 별 3개 → 금고 8 · 하루 상한 36 · 날짜가 바뀌면 다시 · 밀린 품삯을 갚음", () => {
   const { w, u, v, cl } = town(7); u.sick = HL.newSick(); u.coins = 0; putIn(w, u, cl, "sick");
-  assert.ok(w.shiftStart(cl)); assert.equal(u.sick.med, true, "시작할 때 약");
-  v.sick = HL.newSick(); v.coins = 0; putIn(w, v, cl, "sick"); w.clinicCheckIn(v, cl); assert.equal(v.sick.med, true, "거드는 동안 접수한 환자도 약");
-  w.shiftEnd("stop"); v.sick = null; v.state = "Idle"; v.insideBuildingId = null;
+  assert.ok(w.shiftStart(cl)); assert.equal(!!u.sick.med, false, "시작만으로는 약 없음");
+  v.sick = HL.newSick(); v.coins = 0; putIn(w, v, cl, "sick"); w.clinicCheckIn(v, cl); assert.equal(!!v.sick.med, false, "15초 전 접수는 약 없음");
+  w.shift.t = SH.SHIFT_PAY_MIN - 0.05; w.stepShift(0.1); assert.equal(u.sick.med, true, "15초를 넘기면 누운 환자에게 약"); assert.equal(v.sick.med, true);
+  const z = HL.newSick(); v.sick = z; w.clinicCheckIn(v, cl); assert.equal(z.med, true, "그 뒤 접수한 환자도 약");
+  w.shiftEnd("stop"); w.shiftBook = SH.emptyBook(null); v.sick = null; v.state = "Idle";   // 위 15초 판의 수고비는 아래 셈에서 뺌
+   v.insideBuildingId = null;
   const issued0 = w.bank.issued, vault0 = w.bank.vault; let total = 0;
   const r1 = perfectClinic(w, u, cl); assert.equal(r1.stars, 3); assert.equal(r1.coins, 8); assert.equal(r1.reason, "time"); total += r1.coins;
   assert.equal(w.bank.issued - issued0, 8, "새 돈(vaultBonus)"); assert.equal(w.bank.vault - vault0, 8);
@@ -121,9 +124,24 @@ test("목욕탕 판: 손님 붙잡기 30초 상한 · 배고프면 놓아줌 · 
   w.shift.water = 42; assert.equal(w.shiftWarmMul(u), SH.BATH_WARM_MUL); w.shift.water = 33; assert.equal(w.shiftWarmMul(u), 1);
   w.update(0.1); assert.equal(u.insideBuildingId, bath.id, "판 동안은 기다려 줌");
   u.full = HUNGRY - 1; assert.equal(w.shiftHolds(u), false); u.timer = 0; w.update(0.1); assert.equal(u.insideBuildingId, null, "배고프면 먹으러 나감");
-  putIn(w, v, bath, "enter"); v.timer = 0; v.full = 90; w.shift.held[v.unitId] = SH.SHIFT_HOLD_MAX; assert.equal(w.shiftHolds(v), false, "30초 넘게 붙잡지 않음");
+  putIn(w, v, bath, "enter"); v.timer = 0; v.full = 90; w.shiftHeld[v.unitId] = SH.SHIFT_HOLD_MAX; assert.equal(w.shiftHolds(v), false, "30초 넘게 붙잡지 않음");
   w.update(0.1); assert.equal(v.insideBuildingId, null);
   w.shiftEnd("leave"); assert.equal(w.shift, null);
+});
+
+test("붙잡기는 손님마다 30초: 「한 판 더」를 이어 해도 다시 0이 되지 않음 · 나갔다 오면 0부터 · 병원의 아프지 않은 갈매미는 붙잡지 않음", () => {
+  const { w, u, v, cl, bath } = town(19); putIn(w, u, bath, "enter");
+  let held = 0; for (let k = 0; k < 3; k++) { w.shiftStart(bath); for (let i = 0; i < 300 && w.shift; i++) { if (w.shiftHolds(u)) held += 0.1; w.stepShift(0.1); u.timer = 100; u.full = 90; } }
+  assert.ok(held <= SH.SHIFT_HOLD_MAX + 0.11, `세 판 붙잡은 초 ${held}`);
+  u.state = "Idle"; u.insideBuildingId = null; w.shiftStart(bath); w.stepShift(0.1); assert.equal(w.shiftHeld[u.unitId], undefined, "나가면 지움");
+  putIn(w, u, bath, "enter"); assert.equal(w.shiftHolds(u), true, "다시 들어오면 0부터"); w.shiftEnd("leave");
+  putIn(w, v, cl, "visit"); w.shiftStart(cl); assert.equal(w.shiftHolds(v), false, "병원 손님은 누운 환자뿐"); w.shiftEnd("leave");
+});
+
+test("의사 없는 병원에서 바로 닫으면 약 없음 · 판이 끝나면 회복은 병원만으로 돌아감", () => {
+  const { w, u, cl } = town(21); u.sick = HL.newSick(); u.coins = 5; putIn(w, u, cl, "sick");
+  w.shiftStart(cl); w.shiftEnd("stop"); assert.equal(!!u.sick.med, false); assert.equal(u.coins, 5, "약값도 안 냄");
+  const l0 = u.sick.left; w.update(0.5); assert.ok(Math.abs((l0 - u.sick.left) / 0.5 - HL.recoverRate("clinic", false)) < 1e-6);
 });
 
 test("목욕탕 판: 몸이 더 빨리 녹음 · 구간 안 시간이 점수 · 도와준 손님 정", () => {

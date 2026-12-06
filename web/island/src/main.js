@@ -595,7 +595,7 @@ function startShift(b) {
   if (!(peekView.isOpen && peekView.b === b)) { if (inRoom() || tools.mode !== "view" || !openPeek(b)) return false; }
   const run = world.shiftStart(b); if (run) { peekView.head(); peekView.fitT = 0; } return !!run;
 }
-peekView.canHelp = b => world.canShift(b) && !world.shift;
+peekView.canHelp = b => world.canShift(b) && !world.shift && !shiftPanel.res;   // 결과 카드가 떠 있으면 카드의 「한 판 더」 하나만
 peekView.onHelp = b => startShift(b);
 peekView.extraRects = () => shiftPanel.rects();
 shiftPanel.onAgain = () => { if (peekView.isOpen) startShift(peekView.b); };

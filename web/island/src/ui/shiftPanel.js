@@ -4,7 +4,7 @@
 //  · ♨️ 탕 온도 맞추기: 물 온도 줄 + 손님마다 좋아하는 구간 + 「🔥 불 지피기」 꾹 누르기 · 「🪣 찬물」 톡.
 //  · PC: 스페이스 = 톡 또는 꾹 누르기. 결과 카드는 Esc로 닫힘.
 //  · 값은 바꾸지 않음: 손은 world.shiftAct로만 넘기고, 화면은 world.shift를 읽기만 함. 글에 가운뎃점·괄호 없음(아래 순수 함수는 시험이 확인).
-import { SHIFT_KINDS, BATH_MIN, BATH_MAX, BATH_PREP_BAND, bathBand, inBand, payCap } from "../world/shift.js";
+import { SHIFT_KINDS, BATH_MIN, BATH_MAX, BATH_PREP_BAND, SHIFT_PAY_MIN, bathBand, inBand, payCap } from "../world/shift.js";
 import { formOf } from "../world/evolve.js";
 
 const SP_CSS = `
@@ -25,7 +25,7 @@ const SP_CSS = `
 #shiftPanel .sp-bubble > b { position: absolute; inset: 6px; border-radius: 50%; border: 3px dashed rgba(70,120,170,.55); pointer-events: none; }
 #shiftPanel .sp-say { min-height: 1.4em; font-weight: 700; text-align: center; word-break: keep-all; }
 #shiftPanel .sp-thermo { position: relative; width: 100%; height: 34px; border-radius: 10px; background: linear-gradient(90deg, #9ccaf0, #f6e3b4 50%, #f08a5d); }
-#shiftPanel .sp-band { position: absolute; top: 3px; bottom: 3px; border-radius: 8px; border: 2px solid rgba(60,40,20,.55); background: rgba(255,255,255,.25); }
+#shiftPanel .sp-band { position: absolute; top: 3px; bottom: 3px; border-radius: 8px; border: 2px solid rgba(60,40,20,.55); background: rgba(255,255,255,.25); display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: 11px; font-weight: 700; line-height: 1; white-space: nowrap; color: #3a2e24; }
 #shiftPanel .sp-water { position: absolute; top: -4px; bottom: -4px; width: 6px; margin-left: -3px; border-radius: 3px; background: #3a2e24; }
 #shiftPanel .sp-who { display: flex; gap: 6px 12px; flex-wrap: wrap; font-size: var(--fs-sm, 14px); }
 #shiftPanel .sp-btns { display: flex; gap: 8px; justify-content: center; }
@@ -33,6 +33,18 @@ const SP_CSS = `
 #shiftPanel .sp-heat.on { background: #ff9f5a; }
 #shiftPanel .sp-res { display: flex; flex-direction: column; gap: 6px; align-items: stretch; text-align: center; }
 #shiftPanel .sp-stars { font-size: 30px; letter-spacing: 4px; }
+/* 섬 화면의 결과 카드: 🔨·📱 줄 위로(--info-b, index.html) */
+#shiftPanel.sp-island { bottom: var(--info-b, calc(var(--safe-b, 0px) + 80px)); }
+/* 폰 가로처럼 높이가 짧은 화면: 판을 오른쪽 칸으로 옮기고 줄임 — 머리 판과 3D 방을 덜 가리게. 거드는 동안 머리 판은 남은 폭만 쓰고 갈매미 목록 줄은 숨김 */
+@media (orientation: landscape) and (max-height: 500px) {
+  #shiftPanel { left: auto; margin: 0; width: min(340px, 44vw); max-height: calc(100vh - var(--safe-t, 0px) - var(--safe-b, 0px) - 16px); overflow-y: auto; gap: 6px; padding: 8px; }
+  #shiftPanel .sp-guide { display: none; }
+  #shiftPanel .sp-play { min-height: 80px; }
+  #shiftPanel .sp-bubble { width: 80px; height: 80px; }
+  #shiftPanel .sp-heat { min-width: 120px; min-height: 48px; }
+  body.shifting #peek .pkhead { max-width: calc(100% - min(340px, 44vw) - 24px); }
+  body.shifting #peek .pkwho { display: none; }
+}
 #shiftPanel .sp-res ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm, 14px); }
 `;
 const spEsc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -50,7 +62,7 @@ export function resultHtml(r, { canAgain = false, P = 1 } = {}) {
   if (!r) return "";
   const k = SHIFT_KINDS[r.kind] || { icon: "🙋", name: "거들기", guest: "손님" }, rows = [];
   rows.push(r.guests ? `${k.guest} ${r.guests}마리를 거들었어요` : "손님이 없어서 준비를 해 뒀어요");
-  if (r.short) rows.push("조금 더 하면 수고비를 받아요");
+  if (r.short) rows.push(`${SHIFT_PAY_MIN}초 넘게 거들면 수고비를 받아요`);
   else if (r.economy) rows.push(r.coins > 0 ? `🪙 ${r.coins} 금고에 들어왔어요` : "오늘 수고비는 다 받았어요");
   if (r.economy && !r.short && r.coins > 0 && r.full) rows.push(`오늘 수고비는 🪙 ${payCap(P)}까지예요`);
   for (const b of r.bonds || []) rows.push(b.amt > 0 ? `♥ ${spEsc(b.name)} 정이 올랐어요` : `♥ ${spEsc(b.name)} 오늘 정은 가득 찼어요`);
@@ -65,13 +77,20 @@ export class ShiftPanel {
     if (!document.getElementById("shiftCss")) { const st = document.createElement("style"); st.id = "shiftCss"; st.textContent = SP_CSS; document.head.appendChild(st); }
     const el = this.el = document.createElement("div"); el.id = "shiftPanel"; el.hidden = true; el.setAttribute("role", "region"); el.setAttribute("aria-label", "옆에서 거들기");
     document.body.appendChild(el);
-    el.addEventListener("click", e => { const t = e.target.closest?.("[data-sp]"); if (!t) return; t.blur?.(); this.press(t.dataset.sp, t.dataset.id, e); });   // 누른 단추에 포커스가 남으면 스페이스가 한 번 더 누름
-    el.addEventListener("pointerdown", e => { const t = e.target.closest?.("[data-sp=heat]"); if (t) { e.preventDefault(); t.setPointerCapture?.(e.pointerId); this.heat(true); } });
+    // 숨결 톡·침대 정리는 누른 순간(pointerdown)에 판정 — click은 손을 뗄 때라 박자가 늦음. 그 뒤 오는 click(detail > 0)은 건너뜀, 키보드 Enter의 click(detail 0)은 받음
+    const TAP = new Set(["beat", "prep"]);
+    el.addEventListener("click", e => { const t = e.target.closest?.("[data-sp]"); if (!t) return; t.blur?.(); if (TAP.has(t.dataset.sp) && e.detail > 0) return; this.press(t.dataset.sp, t.dataset.id, e); });   // 누른 단추에 포커스가 남으면 스페이스가 한 번 더 누름
+    el.addEventListener("pointerdown", e => {
+      const t = e.target.closest?.("[data-sp]"); if (!t || e.button > 0) return;
+      if (t.dataset.sp === "heat") { e.preventDefault(); t.setPointerCapture?.(e.pointerId); this.heat(true); }
+      else if (TAP.has(t.dataset.sp)) { e.preventDefault(); this.press(t.dataset.sp, t.dataset.id, e); }
+    });
     for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) el.addEventListener(n, e => { if (e.target.closest?.("[data-sp=heat]")) this.heat(false); });
     addEventListener("keydown", e => {
       if (this.el.hidden || e.target?.closest?.("input, textarea")) return;
-      if (this.mode === "res" && e.code === "Escape" && !document.body.classList.contains("inpeek")) { e.stopPropagation(); this.closeResult(); return; }
-      if (this.mode !== "play" || e.code !== "Space") return; e.preventDefault(); e.stopPropagation(); if (e.repeat) return;
+      // stopImmediatePropagation: 같은 window의 keys.js(Esc → 폰 메뉴 · Space 단축키)가 함께 돌지 않게. 들여다보기 안의 Esc는 peek.js가 먼저 받아 여기까지 오지 않음(카드는 섬에 남음)
+      if (this.mode === "res" && e.code === "Escape" && !document.body.classList.contains("inpeek")) { e.preventDefault(); e.stopImmediatePropagation(); this.closeResult(); return; }
+      if (this.mode !== "play" || e.code !== "Space") return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return;
       const run = this.world?.shift; if (!run) return;
       if (run.kind === "bath") this.heat(true); else this.press(this.sel ? "beat" : "prep", this.sel);
     }, true);
@@ -91,19 +110,21 @@ export class ShiftPanel {
     if (act === "cold") { if (w.shiftAct("cold")) this.sfx?.chime?.([440, 392], 0.05, 0.05); }
   }
   say(t) { const s = this.el.querySelector(".sp-say"); if (s) s.textContent = t; this.sayT = 1.6; }
-  closeResult() { this.res = null; this.mode = null; this.el.hidden = true; this.el.textContent = ""; }
+  closeResult() { this.res = null; this.mode = null; this.el.hidden = true; this.el.textContent = ""; this.el.classList.remove("sp-island"); }
   /** 매 프레임: 판이 있으면 놀이 칸, 막 끝났으면 결과 카드. world가 바뀌면 닫음 */
   update(world, dt, inPeek) {
     if (world !== this.world) { if (this.world) this.closeResult(); this.world = world; this.seen = world?.shiftResult || null; }
+    document.body.classList.toggle("shifting", !!world?.shift);
     const run = world?.shift;
     if (run) { if (this.mode !== "play" || this.runRef !== run) this.buildPlay(run); this.stepPlay(run, dt); return; }
     const r = world?.shiftResult;
-    if (r && r !== this.seen) { this.seen = r; this.res = r; this.mode = "res"; this.el.hidden = false; this.el.innerHTML = resultHtml(r, { canAgain: inPeek, P: world.monOn?.() ? world.bank.mon.P || 1 : 1 }); this.resPeek = inPeek; return; }
+    if (r && r !== this.seen) { this.seen = r; this.res = r; this.mode = "res"; this.el.hidden = false; this.el.innerHTML = resultHtml(r, { canAgain: inPeek, P: world.monOn?.() ? world.bank.mon.P || 1 : 1 }); this.resPeek = inPeek; this.resAt = performance.now(); this.el.classList.toggle("sp-island", !inPeek); return; }
     if (this.mode === "play") { this.mode = null; this.el.hidden = true; this.el.textContent = ""; }
-    if (this.mode === "res" && this.resPeek && !inPeek) { this.resPeek = false; this.el.querySelector("[data-sp=again]")?.remove(); }   // 들여다보기를 나왔으면 「한 판 더」는 뺌
+    if (this.mode === "res" && this.resPeek && !inPeek) { this.resPeek = false; this.el.querySelector("[data-sp=again]")?.remove(); this.el.classList.add("sp-island"); this.resAt = performance.now(); }   // 들여다보기를 나왔으면 「한 판 더」는 뺌 · 🔨·📱 줄 위로
+    if (this.mode === "res" && !inPeek && performance.now() - this.resAt >= SP_RES_AUTO * 1000) this.closeResult();   // 섬에 남은 결과 카드는 잠시 뒤 저절로 닫힘(섬을 가리지 않게, 실제 시간)
   }
   buildPlay(run) {
-    this.mode = "play"; this.runRef = run; this.sel = null; this.key = ""; this.el.hidden = false;
+    this.el.classList.remove("sp-island"); this.mode = "play"; this.runRef = run; this.sel = null; this.key = ""; this.el.hidden = false;
     const bath = run.kind === "bath";
     this.el.innerHTML = `<div class="sp-top"><b class="sp-title">${spEsc(shiftTitle(run.kind))}</b><div class="sp-bar" aria-hidden="true"><i></i></div><button type="button" data-sp="stop">그만하기</button></div>`
       + `<div class="sp-guide"></div>`
@@ -136,10 +157,12 @@ export class ShiftPanel {
     const pos = T => `${(100 * (T - BATH_MIN) / (BATH_MAX - BATH_MIN)).toFixed(1)}%`;
     const bands = gs.length ? gs.map(u => ({ u, band: bathBand(formOf(u)) })) : [{ u: null, band: BATH_PREP_BAND }];
     const key = bands.map(b => `${b.u?.unitId}:${b.band}`).join("|");
-    if (key !== this.key) { this.key = key; this.el.querySelector(".sp-bands").innerHTML = [...new Set(bands.map(b => b.band.join("-")))].map(s => { const [lo, hi] = s.split("-").map(Number); return `<span class="sp-band" style="left:${pos(lo)};width:${(100 * (hi - lo) / (BATH_MAX - BATH_MIN)).toFixed(1)}%"></span>`; }).join(""); }
+    // 띠마다 누구 구간인지 이름을 작게(같은 구간 손님은 한 띠에 함께). 손님이 없으면 「준비」
+    if (key !== this.key) { this.key = key; const by = new Map(); for (const b of bands) { const s = b.band.join("-"); if (!by.has(s)) by.set(s, []); by.get(s).push(b.u ? b.u.name : "준비"); } this.el.querySelector(".sp-bands").innerHTML = [...by].map(([s, names]) => { const [lo, hi] = s.split("-").map(Number); return `<span class="sp-band" style="left:${pos(lo)};width:${(100 * (hi - lo) / (BATH_MAX - BATH_MIN)).toFixed(1)}%">${spEsc(names.join(" "))}</span>`; }).join(""); }
     this.el.querySelector(".sp-water").style.left = pos(run.water);
     const who = gs.length ? gs.map(u => `<span>${spEsc(u.name)} ${bathMood(run.water, bathBand(formOf(u)))}</span>`).join("") : `<span>${inBand(run.water, BATH_PREP_BAND) ? "♨️ 알맞게 데워졌어요" : run.water < BATH_PREP_BAND[0] ? "🫧 조금 더 데워요" : "💨 조금 식혀요"}</span>`;
     const box = this.el.querySelector(".sp-who"); if (box.dataset.h !== who) { box.dataset.h = who; box.innerHTML = who; }
   }
 }
+const SP_RES_AUTO = 12;   // 섬 화면 결과 카드가 저절로 닫히기까지(초)
 const spClamp = x => Math.max(0, Math.min(1, x || 0));

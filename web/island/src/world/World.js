@@ -205,6 +205,8 @@ export class World {
     // 🙋 옆에서 거들기(world/shift.js): 지금 판(저장 안 함 — 닫히면 그냥 끝) · 마지막 판 결과(저장 안 함, 결과 카드용) · 하루 상한 장부(저장, 예전 저장엔 없음 → 빈 장부)
     //  helper: 플레이어 표시 객체(careIn이 돌려줌). 이름·unitId가 갈매미와 겹치지 않게 — 기존 doctorIn·baristaIn은 그대로 두고 careIn만 이것을 씀
     this.shift = null; this.shiftResult = null; this.shiftBook = SH.bookFromSave(extra.shiftBook); this.helper = { unitId: "@me", name: "나", isPlayer: true };
+    //  shiftHeld: 손님마다 붙잡아 둔 초(저장 안 함). 판 바깥에 두어 「한 판 더」를 이어 해도 손님마다 SHIFT_HOLD_MAX초까지만 — 그 건물을 나가면 지움
+    this.shiftHeld = {};
     // 오늘의 첫 인사(greetToday): 마지막으로 인사받은 실제 날짜 열쇠(예전 저장엔 없음 → 다음 접속에 인사) · 다녀온 사이 문 앞에서 기다리는 갈매미 id(저장 안 함)
     this.greetDay = typeof extra.greetDay === "string" ? extra.greetDay : null; this.doorGull = null; this.doorSay = null; this.meet = null;   // meet: ☀️ 아침 모임(저장 안 함, 90초)
     // ✨ 반짝이(sparkles.js): 지도에 있는 것 [{ id, k 물건 id, x, z, t 남은 초 }] · 다음 회차까지 쌓는 시계(SPARKLE_EVERY) · 다음 회차가 먼저 찾을 곳(바닷가·마을 번갈아) ·
@@ -1310,10 +1312,12 @@ export class World {
   doctorOf(b) { return b?.doctor ? this.units.find(o => o.unitId === b.doctor) || null : null; }
   /** 당번 의사가 지금 의원 안에 있나(있으면 그 갈매미) */
   doctorIn(b) { const d = this.doctorOf(b); return d && d.insideBuildingId === b.id && !d.sick ? d : null; }
-  /** 돌봄이 있나: 당번 의사가 안에 있거나(그 갈매미) 플레이어가 이 병원에서 거드는 중(this.helper). 회복 빠르기(unitBrain healthTick)와 약 주기(접수·실려 옴)에만 씀.
+  /** 돌봄이 있나: 당번 의사가 안에 있거나(그 갈매미) 플레이어가 이 병원에서 거드는 중(this.helper). 회복 빠르기(unitBrain healthTick)에만 씀(약 주기는 아래 medIn).
    *  당번 의사가 있을 때 거들어도 돌려주는 것은 의사 → 회복은 의사가 있을 때의 4.5를 넘지 않음(사용자 결정: 플레이어 몫이 당번 몫과 겹치지 않게 —
    *  의사가 있으면 마을 값은 그대로이고 판 결과와 보상만 받음. 의사가 없으면 의사가 있을 때와 같은 값을 채움. 새 수치를 만들지 않음) */
   careIn(b) { return this.doctorIn(b) || (b && this.shift?.kind === "clinic" && this.shift.bId === b.id ? this.helper : null); }
+  /** 약을 줄 사람이 있나: 당번 의사, 또는 SHIFT_PAY_MIN초 넘게 거든 플레이어. 열었다 닫기만으로 약(판 뒤까지 남는 효과)을 돌리지 않게 — 회복 값(careIn)은 판 동안만 */
+  medIn(b) { return !!this.doctorIn(b) || (!!this.careIn(b) && this.shift.t >= SH.SHIFT_PAY_MIN); }
   /** 이 갈매미가 당번인 의원(다 지은 것, 없으면 null) */
   dutyClinic(u) { return this.clinics().find(b => b.doctor === u.unitId) || null; }
   /** 당번 의사 정하기(플레이어가 의원 카드에서): unitId가 null이면 당번을 비움. 한 갈매미는 한 의원만(다른 의원 당번은 풀림).
@@ -1357,13 +1361,13 @@ export class World {
   clinicCheckIn(u, b) {
     if (!u.sick || !b) return;
     const fee = Math.min(HL.CLINIC_FEE, Math.max(0, Math.floor(u.coins || 0))); if (fee) { u.coins -= fee; this.deposit(fee, "returned", "clinic"); }
-    const med = this.careIn(b) ? this.giveMedicine(u) : 0;
+    const med = this.medIn(b) ? this.giveMedicine(u) : 0;
     this.emit("clinicVisit", { u, fee, medicine: med });
   }
   /** 쓰러져 병원에 실려 옴(unitBrain afterFaint): 진료비는 접수와 같은 규칙(가진 만큼, 없으면 무료) → 금고 · 감기도 앓고 당번 의사가 있으면 약. 낸 진료비 */
   faintCarried(u, b) {
     const fee = Math.min(HL.CLINIC_FEE, Math.max(0, Math.floor(u.coins || 0))); if (fee) { u.coins -= fee; this.deposit(fee, "returned", "clinic"); }
-    const med = u.sick && this.careIn(b) ? this.giveMedicine(u) : -1;
+    const med = u.sick && this.medIn(b) ? this.giveMedicine(u) : -1;
     this.emit("faintCarried", { u, b, fee, medicine: med }); return fee;
   }
   /** 약(당번 의사가 있을 때, 한 번 앓을 때 한 번): 값은 가진 만큼(없으면 무료) → 금고. 낸 값을 돌려줌(못 먹였으면 −1) */
@@ -1786,11 +1790,11 @@ export class World {
   // ---- 🙋 옆에서 거들기 한 판(world/shift.js 머리 글): 시작 · 손 하나 · 한 걸음 · 끝(보상). 판 상태는 저장 안 함
   /** 이 건물에서 거들 수 있나(다 지은 병원·목욕탕) */
   canShift(b) { return !!b && !!SH.shiftKindOf(b.defId) && this.buildings.get(b.id) === b && this.isDone(b); }
-  /** 판 시작. 병원은 당번 의사가 없으면 의사가 들어올 때(doctorArrived)처럼 누운 환자에게 약(값은 가진 만큼 → 금고, 의사가 있을 때와 같음). 판(없으면 null) */
+  /** 판 시작(약은 여기서 주지 않음 — stepShift가 SHIFT_PAY_MIN초를 넘긴 뒤에 줌). 판(없으면 null) */
   shiftStart(b) {
     if (!this.canShift(b)) return null; if (this.shift) this.shiftEnd("leave");
     const kind = SH.shiftKindOf(b.defId), run = this.shift = SH.newRun(kind, b.id); this.shiftResult = null;
-    if (kind === "clinic" && !this.doctorIn(b)) for (const o of this.units) if (o.insideBuildingId === b.id && o.sick && !o.sick.med) this.giveMedicine(o);
+    this.pruneShiftHeld(b.id);
     this.emit("shiftStart", { b, kind }); return run;
   }
   /** 판 손님: 그 건물 안의 실제 갈매미(병원은 누운 환자, 목욕탕은 들른 갈매미). 당번은 손님이 아님 */
@@ -1825,8 +1829,10 @@ export class World {
   stepShift(dt) {
     const run = this.shift; if (!run) return; const b = this.buildings.get(run.bId);
     if (!b || !this.isDone(b)) { this.shiftEnd("gone"); return; }
-    run.t += dt; const gs = this.shiftGuests(run);
-    for (const u of gs) run.held[u.unitId] = (run.held[u.unitId] || 0) + dt;
+    const t0 = run.t; run.t += dt; const gs = this.shiftGuests(run);
+    // 병원: 의사가 없으면 SHIFT_PAY_MIN초를 넘긴 순간 한 번, 의사가 들어올 때(doctorArrived)처럼 누운 환자에게 약(값은 가진 만큼 → 금고). 그 뒤 접수한 환자는 clinicCheckIn이 medIn으로 줌
+    if (run.kind === "clinic" && t0 < SH.SHIFT_PAY_MIN && run.t >= SH.SHIFT_PAY_MIN && !this.doctorIn(b)) for (const u of gs) if (!u.sick.med) this.giveMedicine(u);
+    this.pruneShiftHeld(run.bId); for (const u of gs) this.shiftHeld[u.unitId] = (this.shiftHeld[u.unitId] || 0) + dt;
     if (run.kind === "bath") {
       run.water = SH.stepWater(run.water, run.heat, dt, this.air);
       if (gs.length) for (const u of gs) { const g = run.guests[u.unitId] ||= { inT: 0 }; run.guestT += dt; if (SH.inBand(run.water, SH.bathBand(EV.formOf(u)))) { g.inT += dt; run.bandT += dt; } }
@@ -1835,7 +1841,10 @@ export class World {
     if (run.t >= run.secs) this.shiftEnd("time");
   }
   /** 손님을 붙잡아 두나(unitBrain keepInside): 판 건물 안 손님이 SHIFT_HOLD_MAX초 안이고 배고프지 않을 때 */
-  shiftHolds(u) { const run = this.shift; if (!run || u.insideBuildingId !== run.bId || u.insideAct === "sleep") return false; if (Object.values(DU.DUTY_ROLES).some(r => r.act === u.insideAct)) return false; return SH.holdOk(run.held[u.unitId], u.full); }
+  //  판 손님(shiftGuests와 같은 기준)만: 병원의 아프지 않은 갈매미는 붙잡지 않음
+  shiftHolds(u) { const run = this.shift; if (!run || u.insideBuildingId !== run.bId || u.insideAct === "sleep" || (run.kind === "clinic" && !u.sick)) return false; if (Object.values(DU.DUTY_ROLES).some(r => r.act === u.insideAct)) return false; return SH.holdOk(this.shiftHeld[u.unitId], u.full); }
+  /** 붙잡은 초 장부에서 그 건물을 나간 갈매미를 지움(다시 들어오면 0부터) */
+  pruneShiftHeld(bId) { for (const id of Object.keys(this.shiftHeld)) { const u = this.units.find(o => o.unitId === id); if (!u || u.insideBuildingId !== bId) delete this.shiftHeld[id]; } }
   /** 몸 녹는 배수(unitBrain visitTick): 목욕탕 판 동안 좋아하는 구간 안 손님만 BATH_WARM_MUL, 그 밖엔 1 */
   shiftWarmMul(u) { const run = this.shift; return run?.kind === "bath" && u.insideBuildingId === run.bId ? SH.warmMul(run.water, SH.bathBand(EV.formOf(u)), u.bodyT) : 1; }
   /** 판 끝: 별 → 금고 수고비(vaultBonus — 곧바로 밀린 품삯부터 갚음, 의도된 효과) · 도와준 손님 정. 하루 상한 장부(shiftBook, petKey 날짜)에 적음.

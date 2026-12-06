@@ -41,7 +41,7 @@ export const shiftSteps = (steps, run) => run ? 1 : steps;
 
 /** 새 판(저장 안 함) */
 export function newRun(kind, bId) {
-  return { kind, bId, t: 0, secs: shiftSecs(kind), held: {}, guests: {}, prep: 0, taps: 0, good: 0, ok: 0, water: BATH_START, heat: false, bandT: 0, guestT: 0, prepT: 0, done: false };
+  return { kind, bId, t: 0, secs: shiftSecs(kind), guests: {}, prep: 0, taps: 0, good: 0, ok: 0, water: BATH_START, heat: false, bandT: 0, guestT: 0, prepT: 0, done: false };
 }
 
 // ---- 🩺 숨결 맞추기: 남은 회복 점수(sick.left)가 클수록 숨이 빠름 → 나아 갈수록 느긋해짐(숫자 없이 손끝으로)
