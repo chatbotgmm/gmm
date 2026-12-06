@@ -1304,7 +1304,7 @@
   /* ---- 🏦 은행 앱(폰 개편 #46 P4·P8, ui/bankApp.js): 나눔 → 잔액 카드(단색, 바닥이면 빨강) → 은행 앞 줄 → 쉬운 말 장부 · 찍기 아래 판(#phoneSheet) */
   .k-down { color: var(--c-ink); }
   .bk2 > .k-seg { margin: var(--s-1) 0 var(--s-3); }
-  .bk2 > .k-seg { flex-wrap: wrap; } .bk2 > .k-seg .k-segb { flex: 1 0 auto; min-width: 0; white-space: nowrap; }   /* 자세히 보기 칸 다섯(내 금고 · 기준금리 · 내역 · 대출 · 중앙은행): 390px 폰에서 「기준금리」가 「내역」과 겹치던 것 → 넘치면 둘째 줄로, 칸 높이는 --hit-sm 그대로(손가락 44px) */
+  .bk2 > .k-seg { flex-wrap: wrap; } .bk2 > .k-seg .k-segb { flex: 1 0 28%; white-space: nowrap; }   /* 자세히 보기 칸 다섯(내 금고 · 기준금리 · 내역 · 대출 · 중앙은행): 390px 폰에서 「기준금리」가 「내역」과 겹치던 것 → 넘치면 둘째 줄로, 칸 높이는 --hit-sm 그대로(손가락 44px) */
   .bk2-band { margin: 0 0 var(--s-3); padding: calc(10*var(--u)) var(--s-3); border-radius: calc(12*var(--u)); background: var(--c-accent-soft); color: var(--c-ink); font-size: var(--fs-body); }
   .bk2-card { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: calc(6*var(--u)); padding: var(--s-4) calc(18*var(--u)) calc(18*var(--u)); border-radius: calc(22*var(--u)); background: #9a4a10; color: #fff; box-shadow: var(--e-2); }
   .bk2-card[data-tone="low"] { background: #8a5a00; } .bk2-card[data-tone="empty"] { background: #b3261e; }

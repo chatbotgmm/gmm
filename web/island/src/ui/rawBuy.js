@@ -21,7 +21,7 @@ export function rawBuyLine(w) {
 export function rawBuyWarn(w) {
   const r = rawBuyOf(w); if (r.left == null) return "";
   const cheap = Math.min(...RAW.map(k => w.prices?.[k] ?? 1));
-  return r.left < cheap ? `<p class="bc-warn">오늘 살 만큼 다 샀어요. 남은 재료는 갈매미 가방에 두었다가 내일 팔아요</p>` : "";
+  return r.left < cheap ? `<p class="bc-warn">🪵 오늘 살 만큼 다 샀어요 → 남은 재료는 내일 팔아요</p>` : "";
 }
 /** 오늘 판 갈매미 표 + 지금 사는 값 표 */
 export function rawBuyTables(w, max = 6) {
