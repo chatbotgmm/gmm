@@ -30,7 +30,7 @@ test("카드 글: 괄호·가운뎃점 없고 폰 한 줄 22자 안, 빈 글 없
     assert.ok(!/[()（）[\]·・]/.test(t), `${c.id}: 「${t}」 괄호·가운뎃점`);
     assert.ok([...t].length <= 22, `${c.id}: 「${t}」 ${[...t].length}자`);
   }
-  for (const t of Object.values(R.RULE_WHY)) assert.ok(!/[()·]/.test(t) && [...t].length <= 22, t);
+  for (const t of Object.values(R.RULE_WHY)) assert.ok(!/[()（）[\]·・]/.test(t) && [...t].length <= 22, t);
 });
 
 test("그림 겹침 없음: 카드끼리, 카드와 칸 그림끼리", () => {
@@ -201,4 +201,58 @@ test("깨진 저장·예전 저장 견딤", () => {
   assert.deepEqual(R.activeIds(r, 3), new Set(["market", "busyBuild"]));
   const notOwned = R.fromSave({ owned: {}, slots: { eco: [{ id: "market", day: 0 }] } });
   assert.deepEqual(notOwned.slots.eco, [null, null, null], "얻지 않은 카드는 칸에서 뺌");
+});
+
+test("날짜키는 0 이상 정수만: undefined·문자열·소수·NaN·음수는 거절", () => {
+  const s = withCards("taxBreak");
+  for (const d of [undefined, null, "5", NaN, 1.5, -1, Infinity]) {
+    assert.equal(R.canPlace(s, "eco1", "taxBreak", d, { open: OPEN }).why, "badDay", String(d));
+    const p = R.placeCard(s, "eco1", "taxBreak", d, { open: OPEN }); assert.equal(p.why, "badDay"); assert.equal(p.state, s);
+    assert.equal(R.removeCard(s, "eco0", d).why, "badDay", String(d));
+    assert.deepEqual(R.activeCards(s, d), [], String(d)); assert.deepEqual(R.pendingFor(s, d), [], String(d));
+  }
+  assert.ok(R.isDayKey(0) && R.isDayKey(7) && !R.isDayKey("7"));
+  // 정수 날짜로 꽂은 카드는 저장 전후가 같게 듦
+  const r = R.placeCard(s, "eco1", "taxBreak", 5, { open: OPEN }).state, back = R.fromSave(JSON.parse(JSON.stringify(R.toSave(r))));
+  for (const d of [5, 6, 10]) assert.deepEqual([...R.activeIds(back, d)], [...R.activeIds(r, d)], String(d));
+});
+
+test("ctx 없이 불러도 1차 2칸 상한은 막음", () => {
+  const s = withCards("taxBreak");
+  assert.equal(R.canPlace(s, "eco2", "taxBreak", 3).why, "closed");
+  assert.equal(R.canPlace(s, "eco2", "taxBreak", 3, null).why, "closed");
+  assert.ok(R.canPlace(s, "eco1", "taxBreak", 3).ok, "칸 열림 검사 없이 1차 칸은 됨");
+  assert.ok(R.canPlace(withCards("tidyUp"), "eco2", "tidyUp", 3, { phase: 2 }).ok, "2차면 셋째 칸도");
+});
+
+test("activeCards는 차례를 봄: 2차 카드·1차 2칸 넘는 칸은 open 없이도 빠지고 저장은 남음", () => {
+  const j = { owned: { market: { d: 0 }, tidyUp: { d: 1 }, saveUp: { d: 1 } }, slots: { eco: [{ id: "market", day: 0 }, { id: "tidyUp", day: 0 }, { id: "saveUp", day: 0 }] } };
+  const r = R.fromSave(j);
+  assert.deepEqual([...R.activeIds(r, 3)], ["market"]);
+  assert.deepEqual([...R.activeIds(r, 3, null, 2)], ["market", "tidyUp", "saveUp"], "2차가 열리면 그대로 듦");
+  assert.equal(r.slots.eco[1].id, "tidyUp", "저장은 지우지 않음");
+});
+
+test("깨진 저장의 prev 겹침: 같은 카드는 하루에 한 칸에서만 듦", () => {
+  const r = R.fromSave({ owned: { market: { d: 0 }, taxBreak: { d: 0 } }, slots: { eco: [{ id: "market", prev: null, day: 0 }, { id: null, prev: "market", day: 5 }] } });
+  for (const d of [3, 5, 6]) assert.equal(R.activeCards(r, d).filter(a => a.id === "market").length, 1, String(d));
+  // 정상으로 옮기기(오늘 빼고 다른 칸에 꽂기)는 저장 왕복 뒤에도 같음
+  const s0 = R.startRules(), t = R.removeCard(s0, "eco0", 4).state, m = R.placeCard(t, "eco1", "market", 4, { open: OPEN }).state;
+  const back = R.fromSave(JSON.parse(JSON.stringify(R.toSave(m))));
+  assert.deepEqual(back, m);
+  for (const d of [4, 5]) assert.deepEqual(R.activeCards(back, d).map(a => `${a.kind}${a.i}`), R.activeCards(m, d).map(a => `${a.kind}${a.i}`));
+});
+
+test("칸 이름은 칸 종류 표의 자기 이름만: constructor0 같은 이름은 없는 칸", () => {
+  for (const n of ["constructor0", "toString0", "__proto__0", "hasOwnProperty:1"]) assert.equal(R.parseSlot(n), null, n);
+  assert.equal(R.parseSlot({ kind: "constructor", i: 0 }), null);
+  assert.equal(R.removeCard(R.startRules(), "constructor0", 3).why, "badSlot");
+  assert.deepEqual(R.parseSlot("eco:1"), { kind: "eco", i: 1 });
+});
+
+test("공용 표는 얼어 있음", () => {
+  for (const o of [R.SLOT_KINDS, R.SLOT_KINDS.eco, R.SLOT_KINDS.eco.moreText, R.SLOT_ORDER, R.RULE_WHY, R.CARDS.fastLearn.knobs.jobDays, R.CARDS.market.how, R.PROVISIONAL_KNOBS])
+    assert.ok(Object.isFrozen(o));
+  for (const k of R.PROVISIONAL_KNOBS) { const [id, knob] = k.split("."); assert.ok(R.CARDS[id]?.knobs[knob], k); }
+  assert.notEqual(R.CARDS.petDay.icon, "🤲", "저장고 나눠 받음 그림과 겹치지 않게");
 });

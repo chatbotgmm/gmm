@@ -10,8 +10,12 @@ export const PHASE1_SLOT_MAX = 2;
 /** 꽂힌 카드를 다른 카드로 바꾸는 값 = 10 × 물가(빈 칸 채우기·빼기는 무료). 가는 곳 = 섬 밖(장부 키 rules) */
 export const SWAP_PER_P = 10;
 
+/** 표를 깊이 얼림(공용 표를 다른 곳에서 바꾸지 못하게) */
+const deepFreeze = o => { if (o && typeof o === "object" && !Object.isFrozen(o)) { Object.freeze(o); for (const v of Object.values(o)) deepFreeze(v); } return o; };
+const hasOwn = (o, k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(o, k);
+
 /** 칸 종류(차례 = 판 위 줄 차례). phase = 처음 내보내는 차례 */
-export const SLOT_KINDS = {
+export const SLOT_KINDS = deepFreeze({
   eco: { id: "eco", icon: "🪙", name: "경제", color: "#e2b33c", colorName: "금빛", max: 3, phase: 1,
     openText: "별 1개 다음 날 아침", moreText: ["별 2개", "무역 항구 완공"] },
   pol: { id: "pol", icon: "📜", name: "정책", color: "#4a86d8", colorName: "파랑", max: 3, phase: 1,
@@ -20,8 +24,8 @@ export const SLOT_KINDS = {
     openText: "첫 축제가 끝날 때", moreText: ["야외공연장 완공"] },
   sea: { id: "sea", icon: "🌊", name: "바다", color: "#2fb3a8", colorName: "청록", max: 2, phase: 2,
     openText: "첫 손님을 맞을 때", moreText: ["무역 항구나 대사관 완공"] },
-};
-export const SLOT_ORDER = ["eco", "pol", "liv", "sea"];
+});
+export const SLOT_ORDER = Object.freeze(["eco", "pol", "liv", "sea"]);
 
 /** 얻는 법 글 */
 const HOW_TEXT = { start: "시작 카드", star: n => `별 ${n}개 고르기`, fest: "첫 축제", bond: "갈매미와 정 셋", story: "이야기 장", delight: "손님이 세 번 반함" };
@@ -30,7 +34,7 @@ const howText = h => h.kind === "build" ? `${BLD_NAME[h.b] || h.b} 완공` : h.k
 
 /** 카드 한 장 만들기: [id, 칸, 그림, 이름, 좋은 점, 대가, 얻는 법, 1차?, 돈 카드?, 손잡이] */
 const mkCard = ([id, slot, icon, name, good, cost, how, first, money, knobs]) =>
-  Object.freeze({ id, slot, icon, name, good, cost, how: Object.freeze(how), howText: howText(how), phase: first ? 1 : 2, first: !!first, money: !!money, knobs: Object.freeze(knobs) });
+  Object.freeze({ id, slot, icon, name, good, cost, how: deepFreeze(how), howText: howText(how), phase: first ? 1 : 2, first: !!first, money: !!money, knobs: deepFreeze(knobs) });
 
 /** 카드 25장(2-3절 초안에서 ⛵ 오후 작은 배는 뺌). 글은 괄호·가운뎃점 없이 22자 안 */
 export const CARD_LIST = Object.freeze([
@@ -56,7 +60,7 @@ export const CARD_LIST = Object.freeze([
   ["showOff", "liv", "🌟", "솜씨 자랑", "거들기 여운이 더 오래가요", "판 하루 횟수가 하나 줄어요", { kind: "delight" }, 0, 0, { glowMul: [1, 1.5], shiftPerDayDelta: [0, -1] }],
   ["regular", "liv", "☕", "단골 쿠폰", "카페와 빵집 손님이 더 머물러요", "코코아와 빵 값이 한 닢 내려요", { kind: "build", b: "cafe" }, 0, 0, { treatPriceDelta: [0, -1] }],
   ["chatty", "liv", "💬", "수다쟁이 섬", "이야기로 더 빨리 친해져요", "수다 떠느라 일이 조금 줄어요", { kind: "bond" }, 0, 0, { talkBondMul: [1, 1.5], workMul: [1, 0.95] }],
-  ["petDay", "liv", "🤲", "쓰다듬는 날", "더 자주 쓰다듬을 수 있어요", "기다리느라 자주 멈춰요", { kind: "bond" }, 0, 0, { petCoolSecs: [90, 60], workMul: [1, 0.97] }],
+  ["petDay", "liv", "🪶", "쓰다듬는 날", "더 자주 쓰다듬을 수 있어요", "기다리느라 자주 멈춰요", { kind: "bond" }, 0, 0, { petCoolSecs: [90, 60], workMul: [1, 0.97] }],
   ["nightWalk", "liv", "🏮", "밤 산책", "밤이 덜 무섭고 꿈방울이 늘어요", "늦잠으로 당번이 늦게 시작해요", { kind: "build", b: "stage" }, 0, 0, { nightFearMul: [1, 0.5], nightDreamPlus: [0, 1] }],
   // 🌊 바다
   ["roomyInn", "sea", "🛏️", "손님방 넓게", "손님을 여섯까지 맞아요", "방이 모자라면 손님이 시무룩해요", { kind: "build", b: "guestHouse" }, 0, 0, { maxGuests: [4, 6] }],
@@ -64,19 +68,23 @@ export const CARD_LIST = Object.freeze([
   ["tradeBarge", "sea", "📦", "교역 짐배", "남는 재료를 귀한 것으로 바꿔요", "무역 항구에 당번 하나가 묶여요", { kind: "build", b: "tradePort" }, 0, 0, { tradeMats: [0, 50], tradePerDay: [0, 1] }],
   ["penPal", "sea", "🕊️", "이웃 섬 편지", "새 모습 손님이 더 자주 와요", "우편값이 매일 금고에서 나가요", { kind: "build", b: "embassy" }, 0, 1, { newFormMul: [1, 1.5], postPerDayP: [0, 5] }],
 ].map(mkCard));
+/** 설계서에 숫자가 없어 임시로 넣은 손잡이 값("카드.손잡이"): B3에서 다시 정함. taxBreak.vaultLossPerGull은 설계의 「하루 많아야 8×마릿수」 상한을 옮긴 것 */
+export const PROVISIONAL_KNOBS = Object.freeze(["taxBreak.vaultLossPerGull", "penPal.newFormMul", "stayHere.landPerDay"]);
 export const CARDS = Object.freeze(Object.fromEntries(CARD_LIST.map(c => [c.id, c])));
 export const cardOf = id => (typeof id === "string" && Object.prototype.hasOwnProperty.call(CARDS, id) ? CARDS[id] : null);
 /** 시작 카드: 꽂힌 채로 나옴 */
 export const START_CARDS = Object.freeze(["market", "fastLearn"]);
 
 /** 못 꽂는 까닭 글 */
-export const RULE_WHY = {
+export const RULE_WHY = Object.freeze({
   unknown: "모르는 카드예요", notOwned: "아직 없는 카드예요", wrongKind: "이 칸에는 못 꽂아요", later: "다음에 열리는 카드예요",
   closed: "아직 잠긴 칸이에요", today: "이 칸은 내일 바꿀 수 있어요", dup: "다른 칸에 꽂혀 있어요", same: "이미 꽂혀 있어요",
-  empty: "빈 칸이에요", money: "금고가 모자라요", badSlot: "없는 칸이에요",
-};
+  empty: "빈 칸이에요", money: "금고가 모자라요", badSlot: "없는 칸이에요", badDay: "날짜가 맞지 않아요",
+});
 
 const ruleNum = x => (Number.isFinite(x) ? x : 0);
+/** 날짜키는 0 이상 정수만(undefined·문자열·소수·NaN은 거절) */
+export const isDayKey = d => Number.isInteger(d) && d >= 0;
 const ruleHas = (b, id) => (b instanceof Set ? b.has(id) : Array.isArray(b) ? b.includes(id) : !!(b && b[id]));
 
 /**
@@ -120,7 +128,7 @@ export function parseSlot(slot) {
   let kind, i;
   if (typeof slot === "string") { const m = /^([a-z]+):?(\d+)$/.exec(slot); if (!m) return null; kind = m[1]; i = +m[2]; }
   else if (slot && typeof slot === "object") { kind = slot.kind; i = slot.i; }
-  if (!SLOT_KINDS[kind] || !Number.isInteger(i) || i < 0 || i >= SLOT_KINDS[kind].max) return null;
+  if (!hasOwn(SLOT_KINDS, kind) || !Number.isInteger(i) || i < 0 || i >= SLOT_KINDS[kind].max) return null;
   return { kind, i };
 }
 
@@ -128,21 +136,31 @@ export function parseSlot(slot) {
 const liveAt = (e, day) => (!e ? null : day > e.day ? e.id : e.prev);
 const entryOf = (state, kind, i) => state?.slots?.[kind]?.[i] || null;
 
-/** 날짜키 day에 실제로 일하는 카드 목록 [{ kind, i, id, card }]. open(slotsOf 결과)을 주면 닫힌 칸은 뺌 */
-export function activeCards(state, day, open = null) {
-  const out = [];
+/** 차례(phase)로 고정해서 닫힌 칸인가: 그 차례에 안 나온 칸 종류, 1차의 위치 번호 2 이상 */
+const phaseShut = (kind, i, phase) => SLOT_KINDS[kind].phase > phase || (phase <= 1 && i >= PHASE1_SLOT_MAX);
+
+/**
+ * 날짜키 day에 실제로 일하는 카드 목록 [{ kind, i, id, card }]. open(slotsOf 결과)을 주면 닫힌 칸은 뺌.
+ * open이 없어도 차례 규칙은 지킴(아직 안 나온 칸·카드, 1차 2칸 넘는 칸은 뺌. 저장은 지우지 않음). 같은 카드는 한 번만.
+ * 날짜키가 0 이상 정수가 아니면 빈 목록.
+ */
+export function activeCards(state, day, open = null, phase = RULES_PHASE) {
+  const out = [], seen = new Set();
+  if (!isDayKey(day)) return out;
   for (const k of SLOT_ORDER) (state?.slots?.[k] || []).forEach((e, i) => {
-    if (open && i >= (open[k] | 0)) return;
-    const id = liveAt(e, day); if (id && cardOf(id)) out.push({ kind: k, i, id, card: CARDS[id] });
+    if (phaseShut(k, i, phase) || (open && i >= (open[k] | 0))) return;
+    const id = liveAt(e, day), c = cardOf(id);
+    if (!c || c.phase > phase || c.slot !== k || seen.has(id)) return;
+    seen.add(id); out.push({ kind: k, i, id, card: c });
   });
   return out;
 }
 /** 날짜키 day에 일하는 카드 id Set */
-export const activeIds = (state, day, open = null) => new Set(activeCards(state, day, open).map(a => a.id));
+export const activeIds = (state, day, open = null, phase = RULES_PHASE) => new Set(activeCards(state, day, open, phase).map(a => a.id));
 
 /** 오늘(day) 바꿔서 내일 아침부터 드는 칸 목록 [{ kind, i, id 내일 카드|null, prev 오늘 카드|null }]. 아침 모임 엽서·「☀️ 아침부터」 표시용 */
 export function pendingFor(state, day) {
-  const out = [];
+  const out = []; if (!isDayKey(day)) return out;
   for (const k of SLOT_ORDER) (state?.slots?.[k] || []).forEach((e, i) => { if (e && e.day >= day) out.push({ kind: k, i, id: e.id, prev: e.prev }); });
   return out;
 }
@@ -167,18 +185,21 @@ export function grant(state, id, from = "", day = 0) {
 
 /**
  * 꽂을 수 있나. state 상태 · slot 칸("eco0" 또는 { kind, i }) · id 카드 · day 오늘 날짜키 · ctx = { open: slotsOf 결과, P 물가, vault 금고, phase }
- * open을 주지 않으면 칸 열림 검사는 건너뜀(World가 늘 넘김). vault를 주면 바꾸는 값을 낼 수 있는지도 봄.
+ * open을 주지 않아도 차례 규칙(1차는 칸마다 2칸)은 막음. 별·건물로 여는 검사는 open이 있을 때만(World가 늘 넘김). vault를 주면 바꾸는 값을 낼 수 있는지도 봄.
+ * day가 0 이상 정수가 아니면 badDay.
  * → { ok, why: RULE_WHY 열쇠|null, cost: 낼 값(빈 칸이면 0) }
  */
 export function canPlace(state, slot, id, day, ctx = {}) {
+  ctx = ctx || {};
   const s = parseSlot(slot), c = cardOf(id), phase = ctx.phase ?? RULES_PHASE;
   const no = why => ({ ok: false, why, cost: 0 });
   if (!s) return no("badSlot");
+  if (!isDayKey(day)) return no("badDay");
   if (!c) return no("unknown");
   if (!state?.owned?.[id]) return no("notOwned");
   if (c.slot !== s.kind) return no("wrongKind");
   if (c.phase > phase || SLOT_KINDS[s.kind].phase > phase) return no("later");
-  if (ctx.open && s.i >= (ctx.open[s.kind] | 0)) return no("closed");
+  if (phaseShut(s.kind, s.i, phase) || (ctx.open && s.i >= (ctx.open[s.kind] | 0))) return no("closed");
   const e = entryOf(state, s.kind, s.i);
   if (e && e.day >= day) return no("today");
   const now = liveAt(e, day);
@@ -206,6 +227,7 @@ export function placeCard(state, slot, id, day, ctx = {}) {
 /** 빼기(무료, 내일 아침부터 빈 칸). → { ok, why, cost: 0, state } */
 export function removeCard(state, slot, day) {
   const s = parseSlot(slot); if (!s) return { ok: false, why: "badSlot", cost: 0, state };
+  if (!isDayKey(day)) return { ok: false, why: "badDay", cost: 0, state };
   const e = entryOf(state, s.kind, s.i);
   if (e && e.day >= day) return { ok: false, why: "today", cost: 0, state };
   const now = liveAt(e, day); if (!now) return { ok: false, why: "empty", cost: 0, state };
