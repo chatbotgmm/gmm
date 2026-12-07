@@ -3,7 +3,7 @@
 //  · 6: 소원이 바라는 건물(「🔨 지으러 가기」로 그 건물을 고른 채 건설 모드)
 //  · 7: 건물 찾기 목록(🏅 마을 앱): 줄을 누르면 그 건물로 + 카드
 //  · 10: 놓을 가구가 없는 집 카드의 안내 + 바로가기(잡화점 · 도장 가게)
-//  · 12: ☰ 메뉴 빠른 켜고 끄기(소리 · 배속) 글자
+//  · 12: 설정 빠른 설정(소리 · 배속) 글자
 import { BUILDINGS } from "../data/catalog.js";
 import { rankNeed } from "../world/rank.js";
 import * as Fu from "../world/furniture.js";
@@ -107,8 +107,8 @@ export function furniGuideHtml(w, b) {
     `<div class="fg-btns">${shop ? `<button data-act="shop" data-id="${qvEsc(shop.id)}">🛍️ 잡화점 보기</button>` : ""}<button data-act="stamp">🏵️ 도장 가게</button></div>`;
 }
 
-// ---- 12. ☰ 빠른 켜고 끄기
+// ---- 12. ⚙️ 설정 빠른 설정
 /** 소리·배속 단추 글자. 배속은 유료판일 때만(무료판이면 null = 숨김) */
 export function quickLabels({ soundOn, paid, speed }) {
-  return { sound: soundOn ? "🔊 소리: 켬" : "🔇 소리: 끔", speed: paid ? `⏩ 배속 ×${speed || 1}` : null };
+  return { sound: soundOn ? "🔊 소리 켬" : "🔇 소리 끔", speed: paid ? `⏩ 배속 ×${speed || 1}` : null };
 }

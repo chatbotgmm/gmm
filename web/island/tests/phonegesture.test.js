@@ -69,7 +69,7 @@ test("phoneShell: 몸짓 규칙은 phoneGesture에서, ‹ 단추와 가장자�
   const src = readFileSync(new URL("../src/ui/phoneShell.js", import.meta.url), "utf8"), hud = readFileSync(new URL("../src/ui/hud.js", import.meta.url), "utf8");
   assert.match(src, /from "\.\/phoneGesture\.js"/); assert.match(src, /was\.kind === "back"\) \{[^}]*this\.goBack\(\)/);
   assert.match(hud, /phoneBack"\)\.onclick = \(\) => \(this\.shell \? this\.shell\.goBack\(\)/);
-  assert.match(src, /canBack\(\) \{ const a = this\.hud\.app; return a != null && a !== "menu"; \}/, "홈 · 제어 센터에선 가장자리 뒤로 없음");
+  assert.match(src, /canBack\(\) \{ return this\.hud\.app != null; \}/, "홈에선 가장자리 뒤로 없음");
 });
 
 test("목록 맨 위 규칙: 화면 안 끌어 내리기는 목록이 맨 위일 때만 닫기, 터치는 그 끌기만 스크롤을 막음", () => {
