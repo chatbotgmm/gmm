@@ -73,6 +73,8 @@ import { installKeys } from "./ui/keys.js";
 import { createEdition, simSteps } from "./systems/edition.js";
 import { shiftSteps } from "./world/shift.js";
 import { ShiftPanel } from "./ui/shiftPanel.js";
+import { ShiftFx } from "./ui/shiftFx.js";
+import { ShiftFx3d } from "./render/shiftFx3d.js";
 import { Sfx } from "./audio/sfx.js";
 import { stepSurface } from "./audio/steps.js";
 import { SparkleView } from "./render/sparkles.js";
@@ -606,6 +608,7 @@ roomView.onExit = () => { talkWait = null; if (talkView.isOpen && talkView.cur?.
 peekView.onExit = () => { talkWait = null; if (talkView.isOpen && talkView.cur?.u?.insideBuildingId != null) talkView.close(true); if (world.shift) world.shiftEnd("leave"); peekExit?.(); };   // 🙋 나가기·Esc·문 = 거들기 판도 끝(결과 카드는 섬에서 보임)
 // 🙋 옆에서 거들기 한 판(world/shift.js · ui/shiftPanel.js): 입구 둘 = 들여다보기 머리 판 「🙋 내가 맡아 볼래요」 · 건물 카드 data-act="help". 판 동안 배속 ×1(frameBody shiftSteps)
 const shiftPanel = new ShiftPanel({ sfx });
+const shiftFx3d = new ShiftFx3d({ peek: peekView, renderer }), shiftFx = new ShiftFx({ panel: shiftPanel, sfx, hud: () => hud, faceOf: name => shiftFx3d.faceOf(name) });   // ✨ 거들기 효과 층(ui/shiftFxRules.js 머리 글): 판 효과(DOM) + 들여다보기 3D 효과
 function startShift(b) {
   if (!b || !world.canShift(b)) return false;
   if (!(peekView.isOpen && peekView.b === b)) { if (inRoom() || tools.mode !== "view" || !openPeek(b)) return false; }
@@ -809,12 +812,14 @@ function frameBody() {
   world.showNumbers = !!tools && tools.mode !== "view";                           // 건설 모드에서만 갈매미 말풍선에 자원·돈 숫자(나무+2 · 🪙+12)
   if (ready) for (let k = 0; k < steps; k++) world.update(dt);                    // 불러오는 동안은 멈춤(탭이 숨으면 프레임 자체가 멈춤 + dt 상한 0.05초)
   shiftPanel.update(world, dt, peekView.isOpen);                                   // 🙋 거들기 판·결과 카드(판 동안 위 steps는 1 — 배속 ×1로 묶음, 일시정지 없음)
+  shiftFx.update(world, dt, peekView.isOpen);                                      // ✨ 거들기 효과: 판정 팝·입자·콤보·별 막대·결과 카드 별·동전·하트(판 바깥에선 쉼)
   stepGridLines(dt, gridShown({ mode: tools?.mode, on: hud?.gridOn, room: inRoom() }));   // 건설 모드 격자선(▦, 땅 셰이더 세기만)
   peekLog.attach(world); if (peekView.isOpen && peekView.world !== world) peekView.close();                                                          // 들여다보기 사건 버퍼(안 볼 때도 카페·병원 사건만 쌓음 · 저장 안 함)
   if (talkView.isOpen && !world.units.includes(talkView.cur.u)) talkView.close(true);   // 💬 이야기하던 갈매미가 섬을 떠났거나 다른 섬을 불러옴: 이야기를 닫고 카메라를 되돌림(R11 검토)
   if (inRoom()) {                                                          // 방 화면: 섬은 그리지 않음
     daylight.world = world; storyFx.update(dt); daylight.update(dt, performance.now()); tickClock();  // 방 안에서도 바깥 시간이 흐름(방 조명·갈매미 잠자기가 따라감)
     const rv = peekView.isOpen ? peekView : roomView; rv.update(dt); stepTalkWait(dt); quality.frame(dt, performance.now());   // 🚪 카페·병원 들여다보기(peek.js)도 같은 길
+    shiftFx3d.update(world, dt);                                               // ✨ 거들기 3D 효과(들여다보기 안만 — peek.update가 갈매미 자리를 정한 다음)
     const ex = renderer.toneMappingExposure; renderer.toneMappingExposure = ROOM_EXPOSURE;   // 방 밝기는 방 조명이 정함(섬 노출과 따로)
     if (rv.isOpen) renderer.render(rv.scene, rv.camera); renderer.toneMappingExposure = ex; requestAnimationFrame(frame); return;
   }
@@ -915,3 +920,4 @@ window.__island = { peekView, peekLog, openPeek, camera, islandTalk, talkView, s
   sky: kind => kind === "firstSnow" ? world.firstSnow(true) : world.startSky(kind, true),   // 드문 하늘을 바로 띄워 보기: "rainbow" | "meteor" | "firstSnow"
   setSeason: s => { seasonPick = s; world.setSeason(seasonNow()); }, get world() { return world; }, get chunks() { return chunks; }, get view() { return view; }, get stream() { return stream; }, get waterWin() { return waterWin; }, get tools() { return tools; }, get unitControl() { return unitControl; }, get sparkleView() { return sparkleView; }, get dreams() { return dreams; }, get dreamView() { return dreamView; }, get poke() { return poke; }, get fuss() { return fuss; }, get lifeViews() { return lifeViews; }, get moduleViews() { return moduleViews; }, get decor() { return decor; }, get unitViews() { return unitViews; }, get buildingViews() { return buildingViews; }, get boatViews() { return boatViews; }, get pierDress() { return pierDress; }, get fireworks() { return fireworks; }, get hud() { return hud; }, get rewards() { return rewards; }, reward: (ev, arg) => { const r = rewardOf(ev, arg, world); if (r) rewards.push(r); return r; }, get cloud() { return cloud; }, camera, controls, renderer, scene, viewCam, twoFinger, thumbs: buildingThumbs,
   run(seconds) { for (let i = 0, n = Math.round(seconds * 30); i < n; i++) world.update(1 / 30); } };
+Object.assign(window.__island, { shiftFx, shiftFx3d });   // ✨ 거들기 효과 층(시험·스크린샷용)
