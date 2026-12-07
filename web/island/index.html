@@ -572,7 +572,6 @@
   @media (min-aspect-ratio: 21/9) { html[data-form="wide"] { --hud-inset-x: calc((100vw - 100dvh * 16 / 9) / 2); } }
   html[data-form="wide"] .sheet { padding-right: var(--hud-inset-x); }
   /* 지난 알림 */
-  #logOpen { margin: 0 0 var(--s-2); min-height: var(--hit-sm); }
   .nlog { list-style: none; margin: var(--s-2) 0 0; padding: 0; } .nlog li { display: flex; gap: var(--s-2); align-items: baseline; padding: calc(7*var(--u)) 0 calc(7*var(--u)) calc(10*var(--u)); border-top: 1px dashed var(--c-line); font-size: var(--fs-body); line-height: 1.4; box-shadow: inset calc(4*var(--u)) 0 0 var(--c-info); }
   .nlog li:first-child { border-top: 0; } .nlog li[data-kind="good"] { box-shadow: inset calc(4*var(--u)) 0 0 var(--c-good-strong); } .nlog li[data-kind="warn"] { box-shadow: inset calc(4*var(--u)) 0 0 var(--c-accent-strong); } .nlog li[data-kind="error"] { box-shadow: inset calc(4*var(--u)) 0 0 var(--c-danger); }
   .nlog li.dim { box-shadow: none; padding-left: 0; } .nlog time { flex: none; font-size: var(--fs-cap); color: var(--c-ink-2); font-variant-numeric: tabular-nums; } .nlog span { overflow-wrap: anywhere; }
@@ -1331,15 +1330,50 @@
   .m-lines { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: calc(4*var(--u)); } .m-lines li { font-size: var(--fs-body); line-height: var(--lh-body); }
   .m-bub.m-digest { background: #fff6dc; } .m-bub.m-call.missed { background: #fdeceb; } .m-bub.m-call.ok { background: #eaf6ec; }
   .m-act { align-self: flex-start; min-height: var(--hit); padding: 0 var(--s-4); border-radius: var(--r-pill); font-size: var(--fs-body); font-weight: 700; }
+  /* 💬 메시지(메신저 관습): 목록 = 프로필 동그라미 + 이름 줄(오른쪽 시각) + 미리보기 줄(오른쪽 안 읽은 수) · 대화방 = 프로필 소개, 날짜 구분선, 묶음 말풍선, 통화는 가운데 작은 줄, 아래 빠른 행동 칩 */
+  .m-av { position: relative; flex: none; width: calc(52*var(--u)); height: calc(52*var(--u)); border-radius: 50%; display: grid; place-items: center; overflow: visible; }
+  .m-av > svg { width: 82%; height: 82%; margin-top: 12%; border-radius: 0 0 50% 50%; overflow: hidden; }
+  .m-av .m-avi { font-size: calc(26*var(--u)); line-height: 1; }
+  .m-av .m-avb { position: absolute; right: calc(-3*var(--u)); bottom: calc(-3*var(--u)); width: calc(22*var(--u)); height: calc(22*var(--u)); border-radius: 50%; display: grid; place-items: center; background: #fff; box-shadow: 0 0 0 2px var(--c-surface); font-size: calc(13*var(--u)); line-height: 1; }
+  .m-av.sm { width: calc(36*var(--u)); height: calc(36*var(--u)); } .m-av.sm .m-avb { display: none; } .m-av.sm .m-avi { font-size: calc(18*var(--u)); }
+  .m-av.lg { width: calc(76*var(--u)); height: calc(76*var(--u)); } .m-av.lg .m-avi { font-size: calc(38*var(--u)); } .m-av.lg .m-avb { width: calc(30*var(--u)); height: calc(30*var(--u)); font-size: calc(17*var(--u)); }
+  .m-rooms { display: flex; flex-direction: column; margin: 0 calc(-1*var(--s-4)); }
+  .m-room { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: max(var(--hit), calc(72*var(--u))); box-sizing: border-box; padding: var(--s-2) var(--s-4); border-radius: 0; background: none; box-shadow: none; color: var(--c-ink); text-align: left; white-space: normal; font-weight: 400; }
+  .m-room:active:not(:disabled) { transform: none; background: var(--c-surface-2); box-shadow: none; } .m-room.pin { background: rgba(244,234,217,.55); }
+  .m-rmain { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: calc(4*var(--u)); }
+  .m-rtop, .m-rbot { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+  .m-rname { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body); font-weight: 700; }
+  .m-rtime { flex: none; margin-left: auto; font-size: var(--fs-cap); color: var(--c-ink-2); font-variant-numeric: tabular-nums; }
+  .m-rprev { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--c-ink-2); line-height: var(--lh-body); }
+  .m-room.new .m-rprev { color: var(--c-ink); } .m-room.new .m-rtime { color: var(--c-accent-strong); font-weight: 700; }
+  .m-unread { flex: none; min-width: calc(22*var(--u)); text-align: center; font-size: var(--fs-cap); font-weight: 700; line-height: calc(22*var(--u)); padding: 0 calc(6*var(--u)); box-sizing: border-box; }
+  .m-pin { flex: none; font-size: var(--fs-cap); }
+  .m-tag { flex: none; padding: 0 calc(6*var(--u)); border-radius: var(--r-pill); background: #e3ebf5; color: #2c4a72; font-size: var(--fs-cap); font-weight: 700; line-height: 1.6; }
+  .m-empty { padding: var(--s-4) var(--s-2) var(--s-2); text-align: center; }
+  .m-chat { display: flex; flex-direction: column; min-height: 100%; }
+  .m-intro { display: flex; flex-direction: column; align-items: center; gap: calc(4*var(--u)); padding: var(--s-3) var(--s-2) var(--s-2); text-align: center; color: var(--c-ink-2); font-size: var(--fs-sm); line-height: var(--lh-body); word-break: keep-all; }
+  .m-intro > b { margin-top: var(--s-1); color: var(--c-ink); font-size: var(--fs-title); } .m-intro .m-keep { font-size: var(--fs-cap); }
+  .m-chat .m-thread { gap: calc(4*var(--u)); align-items: stretch; padding-bottom: var(--s-3); }
+  .m-chat .m-day { align-self: stretch; display: flex; align-items: center; gap: var(--s-2); margin: var(--s-3) 0 var(--s-1); padding: 0; background: none; border-radius: 0; font-size: var(--fs-cap); }
+  .m-chat .m-day::before, .m-chat .m-day::after { content: ""; flex: 1; height: 1px; background: var(--c-line); }
+  .m-sys { align-self: center; display: flex; align-items: center; gap: var(--s-2); margin: var(--s-2) 0 calc(2*var(--u)); padding: calc(4*var(--u)) var(--s-3); border-radius: var(--r-pill); background: var(--c-surface-2); color: var(--c-ink); font-size: var(--fs-sm); font-weight: 700; }
+  .m-sys.missed { background: #fbe3e0; color: #8c2a1f; } .m-sys time { font-weight: 400; color: var(--c-ink-2); font-size: var(--fs-cap); } .m-sys.missed time { color: #8c2a1f; }
+  .m-chat .m-row { align-items: flex-start; gap: var(--s-2); } .m-chat .m-row.first { margin-top: var(--s-2); }
+  .m-avgap { flex: none; width: calc(36*var(--u)); }
+  .m-col { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: calc(4*var(--u)); }
+  .m-name { margin-left: calc(2*var(--u)); font-size: var(--fs-sm); font-weight: 700; color: var(--c-ink); }
+  .m-bline { display: flex; align-items: flex-end; gap: calc(6*var(--u)); max-width: 100%; min-width: 0; }
+  .m-chat .m-row .m-bub { max-width: calc(100% - calc(56*var(--u))); min-width: 0; border-radius: calc(4*var(--u)) calc(18*var(--u)) calc(18*var(--u)) calc(18*var(--u)); box-shadow: 0 1px 1px rgba(40,30,10,.08); }
+  .m-chat .m-row.cont .m-bub { border-radius: calc(18*var(--u)); }
+  .m-chat .m-bub:not(.m-digest) > .m-ic { display: none; }   /* 메신저 말풍선엔 앞머리 그림이 없음(그림은 aria-hidden이라 읽는 글은 같음) */
+  .m-chat .m-bub.m-call { background: #fff; }
+  .m-time { flex: none; font-size: var(--fs-cap); color: var(--c-ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .m-chat .m-act { align-self: stretch; margin: calc(2*var(--u)) calc(-1*var(--s-3)) calc(-10*var(--u)); padding: 0 var(--s-3); border-radius: 0 0 calc(18*var(--u)) calc(18*var(--u)); background: none; box-shadow: inset 0 1px 0 var(--c-line); color: var(--c-accent-strong); text-align: left; }
+  .m-chat .m-act:active:not(:disabled) { transform: none; background: var(--c-surface-2); }
+  .m-compose { position: sticky; bottom: 0; z-index: 1; display: flex; gap: var(--s-2); margin: auto calc(-1*var(--s-4)) calc(-1*var(--s-3)); padding: var(--s-2) var(--s-4) var(--s-3); background: var(--c-surface); box-shadow: 0 -1px 0 var(--c-line); overflow-x: auto; scrollbar-width: none; }
+  .m-compose button { flex: 1 0 auto; min-height: var(--hit); padding: 0 var(--s-3); border-radius: var(--r-pill); font-size: var(--fs-body); white-space: nowrap; }
   .m-acts.one { grid-template-columns: 1fr; }
   .m-acts.three > :first-child { grid-column: 1 / -1; }   /* 개편 R11: 👋 만나러 가기(한 줄 가득) 아래 📞 전화 · 👤 연락처 */
-  .m-dig { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: max(var(--hit), calc(56*var(--u))); margin: var(--s-1) 0 var(--s-3); padding: var(--s-2) var(--s-4) var(--s-2) var(--s-3); box-sizing: border-box; text-align: left;
-    border-radius: var(--r-md); background: #fff6dc; box-shadow: var(--e-1); font-size: var(--fs-sm); line-height: var(--lh-body); word-break: keep-all; }
-  .m-dig .m-dic { font-size: var(--fs-h); } .m-dig .m-dtx { flex: 1; min-width: 0; white-space: normal; word-break: keep-all; } .m-dig .m-dtx b { font-size: var(--fs-body); } .m-dig.new { box-shadow: 0 0 0 2px var(--c-accent-strong), var(--e-1); }
-  .m-room .m-rface { width: calc(44*var(--u)); height: calc(44*var(--u)); border-radius: 50%; display: grid; place-items: center; background: var(--c-surface-2); }
-  .m-room .k-sub { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
-  .m-room .m-rside { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: calc(4*var(--u)); } .m-room .m-rside .k-val, .m-room .k-pill { font-size: var(--fs-sm); }   /* 안 읽은 수: PC에서도 13px 아래로 안 내려가게 */
-  .m-room.new .k-tx b { font-weight: 800; }
   /* ---- ⚙️ 설정: 맨 위 이용권 카드 + 갈래 목록 → 누르면 그 쪽(탭 대신 쪽 넘김, phoneShell.openSub) */
   #pageSettings .stabs { position: static; display: flex; grid-template-columns: none; padding: 0; margin: 0; gap: 0; }
   #pageSettings .stabs .k-row { min-height: max(var(--hit), calc(60*var(--u))); font-size: var(--fs-body); white-space: normal; }
@@ -1640,7 +1674,7 @@
     <div id="pageTown" class="page" hidden><div id="townBody"></div></div>
     <div id="pageWish" class="page" hidden><div id="nowBody"></div><div id="dailyBody"></div><div id="goalBody"></div><div id="wishBody"></div></div>
     <div id="pageStory" class="page" hidden><div id="storyBody"></div></div>
-    <div id="pageMsg" class="page" hidden><div id="msgList"><button id="logOpen" class="ghost">🔔 지난 알림 보기</button><div id="msgBody"></div></div><div id="msgThread" hidden></div></div>
+    <div id="pageMsg" class="page" hidden><div id="msgList"><div id="msgBody"></div></div><div id="msgThread" hidden></div></div>
     <div id="pageLog" class="page" hidden><p class="dim">이번에 켠 뒤로 지나간 알림을 30개까지 모아 둬요. 껐다 켜면 비워져요.</p><ul id="logBody" class="nlog"></ul></div>
     <div id="pageHelp" class="page" hidden><button id="coachAgain" class="k-card k-hero" type="button"><span class="k-eic" aria-hidden="true">🧭</span><span class="k-tx"><b>처음 안내 다시 보기</b><span class="k-sub">섬을 둘러보며 하나씩 알려 줘요</span></span><i class="k-chev" aria-hidden="true">›</i></button><h4 class="k-h">주제</h4><div id="help">
       <details class="hsec"><summary>👀 둘러보기</summary><table class="tbl keytbl ctltbl"><tr><th></th><th data-input="mouse">🖱️ 마우스와 키보드</th><th data-input="touch">👆 터치</th></tr>

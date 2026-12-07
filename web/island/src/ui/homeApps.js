@@ -1,6 +1,6 @@
 // 개편 R1 앱 화면(순수 HTML: DOM을 모름 → tests/homeapps.test.js).
 //  · 📞 전화: 「연락처」 「최근 통화」 나눔 + 🥚 새 갈매미 부르기 줄(옛 🐦 갈매미 앱 + 🥚 소환 입구) · 최근 통화는 실제로 울린 전화만(R2)
-//  · 💬 메시지(R2): 대화방 목록(☀️ 아침 모임 띠 + 갈매미·은행장·우체국 대화방 + 📰 마을 소식지) · 대화방 안(날짜 띠 + 얼굴 + 말풍선 + 바로 가기 단추, 입력 칸 없음)
+//  · 💬 메시지(R2, 메신저 관습으로 다시 짬): 대화방 목록(소제목 없는 한 목록, 오늘 아침 모임이 오면 은행장 방 📌 고정, 끝에 📰 소식 채널) · 대화방 안(프로필 소개 + 날짜 구분선 + 묶음 말풍선 + 통화는 가운데 작은 줄 + 아래 빠른 행동 칩, 자유 입력 칸 없음)
 //  · 🎒 배낭: ui/bagView.js로 옮김(그림 격자 + 누르면 🎁 건네기 · 🏚️ 저장고 · 🏠 집에 놓기)
 //  · 📸 끼룩, 📷 카메라: 아직 없는 기능이라 「곧 열려요」 쪽(꾸민 자료 없음)
 // 새로 쓰는 플레이어 글에는 가운뎃점과 괄호를 쓰지 않음(가독성 규칙). 이름은 모두 이스케이프.
@@ -53,6 +53,16 @@ export function msgAgoText(at, now) {
   if (m < 1) return "방금"; if (m < 60) return `${m}분 전`;
   const d = realDayName(at, now); return d === "오늘" ? `${Math.floor(m / 60)}시간 전` : d;
 }
+/** 통화 기록 말풍선의 옛 머리말(「통화했어요.」 「못 받은 전화예요.」)을 뗀 본문. 예전 저장 글에도 그대로 씀(world 글은 안 바꿈) */
+export const callBody = t => String(t ?? "").replace(/^(통화했어요|못 받은 전화예요)\.\s*/, "");
+/** 메신저식 통화 표시: 받은 전화 📞 음성 통화, 못 받은 전화 📵 부재중 전화 */
+export const callLabel = call => (call === "ok" ? "📞 음성 통화" : "📵 부재중 전화");
+/** 목록 미리보기 한 줄: 마지막 말. 통화면 📞 + 그 말, 못 받은 전화는 부재중 전화, 아침 모임은 ☀️ */
+export function msgPreview(m) {
+  if (!m) return "";
+  if (m.call) return m.call === "ok" ? `📞 ${callBody(m.text)}` : callLabel(m.call);
+  return m.ev === "digest" ? `☀️ ${m.text}` : m.text;
+}
 /** 대화방 목록 값(최근 순): [{ id, icon, name, last, at, unread }] — 📰 소식지는 따로 */
 export function msgRoomsOf(w, { adv = false, jobIcon = () => "🐦" } = {}) {
   const box = w?.msgs; if (!box) return [];
@@ -60,7 +70,7 @@ export function msgRoomsOf(w, { adv = false, jobIcon = () => "🐦" } = {}) {
   for (const id of Object.keys(box.rooms)) {
     const list = visibleMsgs(box.rooms[id], adv); if (!list.length) continue;
     const m = list[list.length - 1], meta = roomMeta(w, id, jobIcon, box);
-    out.push({ id, icon: meta.icon, name: meta.name, last: m.ev === "digest" ? `☀️ ${m.text}` : m.text, at: m.at, unread: unreadIn(box, id, adv) });
+    out.push({ id, icon: meta.icon, name: meta.name, last: msgPreview(m), at: m.at, unread: unreadIn(box, id, adv) });
   }
   return out.sort((a, b) => b.at - a.at);
 }
@@ -72,16 +82,32 @@ function newsRowOf(w, adv) {
 /** 날짜 이름: 오늘 · 어제 · n일 전(마을 날) */
 const dayName = (day, today) => (day === today ? "오늘" : day === today - 1 ? "어제" : `${today - day}일 전`);
 const faceHtml = (icon, cls = "m-face") => `<span class="${cls}" aria-hidden="true">${kEsc(icon)}</span>`;
-/** 대화방 목록 HTML. now = 실제 시각(ms), dayKey = 오늘 날짜 열쇠(아침 모임 띠) */
+// ---- 프로필 그림(메신저 관습: 사람은 얼굴, 기관은 계정 그림). 갈매미는 갈매기 얼굴 + 오른쪽 아래 작은 직업 표, 바탕색은 갈매미마다 다름
+const AV_TONES = ["#ffd9c2", "#cfe6ff", "#d6f0d0", "#f6d6ef", "#fff0b8", "#dcd6ff", "#c9efe9", "#ffe0e0"];
+const avTone = seed => { let h = 0; for (const c of String(seed ?? "")) h = (h * 31 + c.charCodeAt(0)) >>> 0; return AV_TONES[h % AV_TONES.length]; };
+const GULL_SVG = `<svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path d="M7 40c0-9 5-15 13-15s13 6 13 15z" fill="#9aa7b3"/><circle cx="20" cy="19" r="11" fill="#fff"/><path d="M27 18.5l9 2.2-9 2.3z" fill="#f2a33a"/><path d="M27 20.7l7 0.4-7 1.9z" fill="#d9822b"/><circle cx="23.5" cy="16.5" r="1.9" fill="#2f3a44"/><circle cx="24.1" cy="15.9" r=".6" fill="#fff"/></svg>`;
+const ORG_AV = { bank: { bg: "#2e6b5e", icon: "🏦" }, post: { bg: "#b5473a", icon: "✉️" }, news: { bg: "#3b5f8f", icon: "📰" } };
+/** 프로필 동그라미. id = 대화방 id, meta = roomMeta 값, size = "" | "sm" | "lg" */
+export function avatarHtml(id, meta = {}, size = "") {
+  const cls = `m-av${size ? ` ${size}` : ""}`, org = ORG_AV[id];
+  if (org) return `<span class="${cls} org" style="background:${org.bg}" aria-hidden="true"><span class="m-avi">${kEsc(org.icon)}</span></span>`;
+  const seed = meta.u?.unitId ?? id;
+  return `<span class="${cls}" style="background:${avTone(seed)}" aria-hidden="true">${GULL_SVG}${meta.gone ? "" : `<span class="m-avb">${kEsc(meta.icon || "🐦")}</span>`}</span>`;
+}
+/** 대화방 목록 HTML(메신저 관습: 소제목 없이 한 목록, 위에 📌 고정, 이름 줄 오른쪽 시각, 미리보기 줄 오른쪽 안 읽은 수). now = 실제 시각(ms), dayKey = 오늘 날짜 열쇠(오늘 아침 모임이 오면 은행장 방을 📌 고정) */
 export function msgListHtml(w, { adv = false, jobIcon = () => "🐦", now = Date.now(), dayKey = null } = {}) {
   const rooms = msgRoomsOf(w, { adv, jobIcon }), today = newsDay(w?.time || 0), news = newsRowOf(w, adv);
   const dig = dayKey && w?.msgs ? todayDigest(w.msgs, dayKey) : null;
-  const top = dig ? `<button type="button" class="m-dig${dig.at > (w.msgs.seen.bank || 0) ? " new" : ""}" data-thread="bank"><span class="m-dic" aria-hidden="true">☀️</span><span class="m-dtx"><b>아침 모임 소식</b> ${kEsc(roomMeta(w, "bank").name)}, 오늘 이야기 3줄</span><i class="k-chev" aria-hidden="true">›</i></button>` : "";
-  const row = r => `<button type="button" class="k-row m-room${r.unread ? " new" : ""}" data-thread="${kEsc(r.id)}">${faceHtml(r.icon, "k-ic m-rface")}<span class="k-tx"><b>${kEsc(r.name)}</b><span class="k-sub">${kEsc(r.last)}</span></span>` +
-    `<span class="m-rside"><span class="k-val">${kEsc(msgAgoText(r.at, now))}</span>${r.unread ? `<b class="k-pill" aria-label="안 읽은 메시지 ${r.unread}개">${r.unread > 9 ? "9+" : r.unread}</b>` : ""}</span></button>`;
-  const talk = rooms.length ? `<h4 class="k-h">대화</h4><div class="k-list">${rooms.map(row).join("")}</div>`
-    : kCard(`<p class="m-none">아직 메시지가 없어요</p><p class="m-none">🐦 부탁과 고마움, 🏦 금고 소식이 와요</p>`);
-  return top + talk + kList([{ icon: news.icon, title: news.name, sub: news.last, value: news.day != null ? dayName(news.day, today) : "", attrs: { "data-thread": "news" } }], { head: "마을" });
+  const pinned = dig ? rooms.filter(r => r.id === "bank") : [], rest = rooms.filter(r => !pinned.includes(r));
+  const row = (r, pin) => { const meta = roomMeta(w, r.id, jobIcon, w?.msgs);
+    const side = r.unread ? `<b class="k-pill m-unread" aria-label="안 읽은 메시지 ${r.unread}개">${r.unread > 99 ? "99+" : r.unread}</b>` : pin ? `<span class="m-pin" aria-label="고정한 대화">📌</span>` : "";
+    return `<button type="button" class="m-room${r.unread ? " new" : ""}${pin ? " pin" : ""}" data-thread="${kEsc(r.id)}">${avatarHtml(r.id, meta)}` +
+      `<span class="m-rmain"><span class="m-rtop"><b class="m-rname">${kEsc(r.name)}</b><span class="m-rtime">${kEsc(msgAgoText(r.at, now))}</span></span>` +
+      `<span class="m-rbot"><span class="m-rprev">${kEsc(r.last)}</span>${side}</span></span></button>`; };
+  const newsRow = `<button type="button" class="m-room chan" data-thread="news">${avatarHtml("news")}<span class="m-rmain"><span class="m-rtop"><b class="m-rname">${kEsc(news.name)}</b><span class="m-tag">소식</span><span class="m-rtime">${news.day != null ? dayName(news.day, today) : ""}</span></span>` +
+    `<span class="m-rbot"><span class="m-rprev">${kEsc(news.last)}</span></span></span></button>`;
+  const none = rooms.length ? "" : `<div class="m-empty"><p class="m-none">아직 메시지가 없어요</p><p class="m-none">🐦 부탁과 고마움, 🏦 금고 소식이 와요</p></div>`;
+  return `${none}<div class="m-rooms">${pinned.map(r => row(r, true)).join("")}${rest.map(r => row(r, false)).join("")}${newsRow}</div>`;
 }
 /** 말풍선 하나(받은 말). 전화 기록과 아침 모임 3줄은 모양이 조금 다름 */
 function bubbleHtml(m, adv) {
@@ -90,32 +116,47 @@ function bubbleHtml(m, adv) {
   const act = m.act ? `<button type="button" class="m-act" data-mact="${kEsc(atKey(m.act.at))}">${kEsc(m.act.label)}</button>` : "";
   return `<div class="m-bub${m.call ? ` m-call ${m.call}` : ""}${lines ? " m-digest" : ""}"><span class="m-ic" aria-hidden="true">${kEsc(m.icon)}</span><div class="m-btx">${body}${act}</div></div>`;
 }
+/** 같은 사람이 이 시간 안에 이어 보낸 말은 한 묶음(얼굴과 이름은 첫 말에만, 시각은 끝 말에만) */
+export const GROUP_GAP_MS = 5 * 60000;
+/** 대화방 아래 빠른 행동 칩(입력 칸 자리: 자유 입력은 없어서 이미 있는 행동으로) */
+function composeHtml(id, u) {
+  const chips = u ? `<button type="button" class="go" data-mgo="meet" data-u="${kEsc(u.unitId)}">👋 만나러 가기</button><button type="button" data-mgo="call" data-u="${kEsc(u.unitId)}">📞 전화</button><button type="button" data-mgo="contact" data-u="${kEsc(u.unitId)}">👤 연락처</button>`
+    : id === "bank" ? `<button type="button" class="go" data-mact="a:bank">🏦 은행 열기</button>`
+    : id === "post" ? `<button type="button" class="go" data-mact="a:story">🗝️ 비밀 수첩 열기</button>` : "";
+  return chips ? `<div class="m-compose" role="group" aria-label="빠른 행동">${chips}</div>` : "";
+}
 /** 대화방 안 HTML. thread = "news" | "bank" | "post" | "u:갈매미 id"(예전처럼 unitId만 줘도 됨) */
 export function msgThreadHtml(w, thread, { adv = false, jobIcon = () => "🐦", jobName = () => "", now = Date.now() } = {}) {
   const today = newsDay(w?.time || 0);
   if (thread === "news") {
-    const list = newsVisible(w?.newsLog, adv), head = `<p class="m-sub">📰 마을 <b>${today}일째</b>, 마을에서 일어난 큰일을 날마다 보내 줘요</p>`;
-    if (!list.length) return head + kEmpty({ icon: "📰", title: "아직 온 소식이 없어요", text: "집을 짓거나 소원을 들어주면 소식이 와요." });
+    const list = newsVisible(w?.newsLog, adv), head = `<div class="m-intro">${avatarHtml("news", {}, "lg")}<b>마을 소식지</b><span>📰 마을 <b>${today}일째</b>, 마을에서 일어난 큰일을 날마다 보내 줘요</span></div>`;
+    if (!list.length) return `<div class="m-chat">${head}${kEmpty({ icon: "📰", title: "아직 온 소식이 없어요", text: "집을 짓거나 소원을 들어주면 소식이 와요." })}</div>`;
     const days = [...new Set(list.map(e => e.day))].sort((a, b) => a - b);
     const body = days.map(d => {
       const items = list.filter(e => e.day === d).sort((a, b) => a.t - b.t), top = items.reduce((m, e) => (e.weight > (m?.weight ?? -1) ? e : m), null);
       return `<div class="m-day" role="separator">${dayName(d, today)}, 마을 ${d}일째</div>` +
         items.map(e => `<div class="m-bub${e === top ? " top" : ""}"><span class="m-ic" aria-hidden="true">${kEsc(e.icon)}</span><span>${kEsc(easy(e.text, adv))}</span></div>`).join("");
     }).join("");
-    return head + `<div class="m-thread" role="log" aria-label="마을 소식지 대화">${body}</div><p class="m-end">읽기만 해요. 최근 7일 소식이 남아요.</p>`;
+    return `<div class="m-chat chan">${head}<div class="m-thread" role="log" aria-label="마을 소식지 대화">${body}</div><p class="m-end">읽기만 해요. 최근 7일 소식이 남아요.</p></div>`;
   }
   const id = roomIdOf(thread), box = w?.msgs, meta = roomMeta(w, id, jobIcon, box), u = meta.u || null;
   if (isGullRoom(id) && meta.gone && !box?.rooms?.[id]) return kEmpty({ icon: "💬", title: "대화방을 찾을 수 없어요", text: "이 갈매미는 이제 마을에 없어요." });
-  const head = u ? kCard(`<div class="m-who">${faceHtml(meta.icon)}<span class="m-wtx"><b>${kEsc(u.name)}</b><span class="k-sub">${kEsc(jobName(u))}</span></span></div>` +
-      `<div class="m-acts three"><button type="button" class="go" data-mgo="meet" data-u="${kEsc(u.unitId)}">👋 만나러 가기</button><button type="button" data-mgo="call" data-u="${kEsc(u.unitId)}">📞 전화</button><button type="button" data-mgo="contact" data-u="${kEsc(u.unitId)}">👤 연락처</button></div>`, { cls: "m-head" })
-    : kCard(`<div class="m-who">${faceHtml(meta.icon)}<span class="m-wtx"><b>${kEsc(meta.name)}</b><span class="k-sub">${id === "bank" ? "금고와 물가 소식, 아침 모임 3줄" : id === "post" ? "보름 할머니 엽서와 전화" : "이제 마을에 없는 갈매미예요"}</span></span></div>` +
-      (id === "bank" ? `<div class="m-acts one"><button type="button" class="go" data-mact="a:bank">🏦 은행 열기</button></div>` : ""), { cls: "m-head" });
-  const list = visibleMsgs(box?.rooms?.[id], adv);
-  if (!list.length) return head + kEmpty({ icon: "💬", title: u ? `아직 ${u.name}에게 온 메시지가 없어요` : "아직 온 메시지가 없어요", text: u ? "부탁하거나 고마울 때 메시지를 보내요." : "소식이 생기면 여기로 와요." });
-  let lastDay = null; const parts = [];
-  for (const m of list) { const d = realDayName(m.at, now); if (d !== lastDay) { lastDay = d; parts.push(`<div class="m-day" role="separator">${d}</div>`); }
-    parts.push(`<div class="m-row">${faceHtml(meta.icon, "m-face sm")}${bubbleHtml(m, adv)}</div>`); }
-  return head + `<div class="m-thread" role="log" aria-label="${kEsc(meta.name)} 대화">${parts.join("")}</div><p class="m-end">최근 ${ROOM_CAP}개 메시지가 남아요.</p>`;
+  const name = u ? u.name : meta.name, sub = u ? jobName(u) : id === "bank" ? "금고와 물가 소식, 아침 모임 3줄" : id === "post" ? "보름 할머니 엽서와 전화" : "이제 마을에 없는 갈매미예요";
+  const intro = `<div class="m-intro">${avatarHtml(id, meta, "lg")}<b>${kEsc(name)}</b>${sub ? `<span>${kEsc(sub)}</span>` : ""}<span class="m-keep">최근 ${ROOM_CAP}개 메시지가 남아요</span></div>`;
+  const list = visibleMsgs(box?.rooms?.[id], adv), compose = composeHtml(id, u);
+  if (!list.length) return `<div class="m-chat">${intro}${kEmpty({ icon: "💬", title: u ? `아직 ${u.name}에게 온 메시지가 없어요` : "아직 온 메시지가 없어요", text: u ? "부탁하거나 고마울 때 메시지를 보내요." : "소식이 생기면 여기로 와요." })}${compose}</div>`;
+  const parts = []; let lastDay = null;
+  list.forEach((m, i) => {
+    const d = realDayName(m.at, now), prev = list[i - 1], next = list[i + 1];
+    if (d !== lastDay) { lastDay = d; parts.push(`<div class="m-day" role="separator">${d}</div>`); }
+    if (m.call) parts.push(`<div class="m-sys ${m.call}"><span>${callLabel(m.call)}</span><time>${kEsc(clockText(m.at))}</time></div>`);   // 통화 기록: 가운데 작은 줄
+    const first = !prev || !!m.call || !!prev.call || realDayName(prev.at, now) !== d || m.at - prev.at > GROUP_GAP_MS;
+    const last = !next || !!next.call || realDayName(next.at, now) !== d || next.at - m.at > GROUP_GAP_MS;
+    const shown = m.call ? { ...m, text: callBody(m.text) } : m;   // 말풍선 글은 bubbleHtml이 그대로 그림(이름과 인자 그대로)
+    parts.push(`<div class="m-row${first ? " first" : " cont"}">${first ? avatarHtml(id, meta, "sm") : `<span class="m-avgap" aria-hidden="true"></span>`}<div class="m-col">` +
+      `${first ? `<span class="m-name">${kEsc(name)}</span>` : ""}<div class="m-bline">${bubbleHtml(shown, adv)}${last ? `<time class="m-time">${kEsc(clockText(m.at))}</time>` : ""}</div></div></div>`);
+  });
+  return `<div class="m-chat">${intro}<div class="m-thread" role="log" aria-label="${kEsc(meta.name)} 대화">${parts.join("")}</div>${compose}</div>`;
 }
 /** 대화방 제목(머리 막대) */
 export const msgTitleOf = (w, thread) => (thread === "news" ? "마을 소식지" : roomMeta(w, roomIdOf(thread), undefined, w?.msgs).name || "메시지");
