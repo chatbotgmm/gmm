@@ -12,8 +12,8 @@ import { kwSegs, kwCut, kwFill, kwDict } from "./talkKeys.js";
 const TALK_CSS = `
 #talk { position: fixed; inset: 0; z-index: 35; display: flex; flex-direction: column; justify-content: flex-end; pointer-events: auto; touch-action: manipulation; }
 #talk[hidden], #talk [hidden] { display: none !important; }
-body.talking #info, body.talking .pkHint, body.talking #houseCard, body.talking #room, body.talking #peek, body.talking .peekTags, body.talking .roomBubbles, body.talking #gateBadge, body.talking #homeBtn, body.talking #sparkEdge, body.talking #editBtn, body.talking #phoneBtn, body.talking .camPill, body.talking #gridChip, body.talking #minimap { visibility: hidden; }   /* 이야기하는 동안 따라가기 카드·건물 카드·방 꾸미기 판·들여다보기 머리·이름표·기다리는 소식 표시는 숨김(대사 상자·정 알약과 겹치지 않게) */
-body.talking #goalLine { display: none !important; }   /* 위 카드를 마을 칩 두 줄로 줄여 그 밑에 정 알약(시안 m15) */
+body.talking:not(.talkcall) #info, body.talking:not(.talkcall) .pkHint, body.talking:not(.talkcall) #houseCard, body.talking:not(.talkcall) #room, body.talking:not(.talkcall) #peek, body.talking:not(.talkcall) .peekTags, body.talking:not(.talkcall) .roomBubbles, body.talking:not(.talkcall) #gateBadge, body.talking:not(.talkcall) #homeBtn, body.talking:not(.talkcall) #sparkEdge, body.talking:not(.talkcall) #editBtn, body.talking:not(.talkcall) #phoneBtn, body.talking:not(.talkcall) .camPill, body.talking:not(.talkcall) #gridChip, body.talking:not(.talkcall) #minimap { visibility: hidden; }   /* 이야기하는 동안 따라가기 카드·건물 카드·방 꾸미기 판·들여다보기 머리·이름표·기다리는 소식 표시는 숨김(대사 상자·정 알약과 겹치지 않게) */
+body.talking:not(.talkcall) #goalLine { display: none !important; }   /* 위 카드를 마을 칩 두 줄로 줄여 그 밑에 정 알약(시안 m15) */
 #talk .tk-dim { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(255,246,230,0) 62%, rgba(255,246,230,.22) 100%); transition: opacity .3s; }   /* 가장자리를 어둡게 덮지 않음(사용자: 공포게임 같다). 아래 대화창 뒤만 살짝 밝게 */
 #talk.call .tk-dim { background: linear-gradient(to bottom, rgba(232,244,255,0) 55%, rgba(232,244,255,.28) 100%); }
 #talk.frame .tk-dim { background: rgba(255,246,230,.55); }
@@ -101,7 +101,7 @@ export class TalkView {
     const day = w.petKey?.() ?? "", n = w.talkBegin?.(u) ?? 0, c = TK.talkCtx(w, u, { mode, day });
     const topic = TK.planTalk(w, u, c, n);                                        // 이번 이야기의 이야깃거리와 대본 하나(최근 대본은 피함): 여는 말 · 대꾸 둘 · 답하는 말 · 마무리가 모두 같은 얘기
     this.cur = { u, c, n, mode, cam, topic, picked: new Set(), q: TK.openLines(c, n, topic), t0: performance.now(), log: [] };
-    const L = this.el, card = mode === "call"; L.classList.toggle("call", card); L.classList.toggle("card", card); L.classList.toggle("frame", !cam && !card); L.hidden = false; document.body.classList.add("talking");
+    const L = this.el, card = mode === "call"; L.classList.toggle("call", card); L.classList.toggle("card", card); L.classList.toggle("frame", !cam && !card); L.hidden = false; document.body.classList.add("talking"); document.body.classList.toggle("talkcall", card);   // 📞 통화 카드는 걸려 온 전화처럼 섬 단추·카드를 숨기지 않음
     L.setAttribute("aria-modal", card ? "false" : "true"); L.setAttribute("aria-label", card ? `${josa(u.name, "과", "와")} 통화` : "갈매미와 이야기");
     this.cc.hidden = !card; this.text = this.boxText;
     if (card) { this.ccFace.textContent = c.asleep ? "💤" : c.jobIcon; this.ccName.textContent = u.name; this.ccLines.replaceChildren(); this.ccActs.replaceChildren(); this.ccWhere = where; }
@@ -131,13 +131,15 @@ export class TalkView {
     if (!line) { this.showChoices(); return; }
     k.log.push(line.t); k.choosing = false; this.ch.hidden = true; this.next.hidden = false;
     if (k.mode === "call") { this.text = tkEl("p"); this.ccLines.appendChild(this.text); while (this.ccLines.children.length > 6) this.ccLines.firstChild.remove(); }   // 통화 카드: 말 줄 카드가 하나씩 쌓임(최근 6줄)
-    this.text.classList.toggle("nar", !!line.nar); this.type(line.t);
+    this.text.classList.toggle("nar", !!line.nar); this.type(line.t, line);
     k.after = line.end ? "end" : null; this.next.textContent = line.end ? "▼ 눌러서 닫기" : "▼ 눌러서 다음";
     if (k.mode === "call") { this.ccActsFor(line.end ? "end" : "next"); this.ccLines.scrollTop = this.ccLines.scrollHeight; }
   }
   /** 한 글자씩. 핵심 낱말(갈매미 이름 · 건물 · 물건 · 🪙 금액 …)은 굵게 + 강조색(ui/talkKeys.js, 한 줄에 2개까지) */
-  type(s) {
-    clearInterval(this.typeT); const calm = matchMedia?.("(prefers-reduced-motion: reduce)").matches, segs = kwSegs(s, kwDict(this.getWorld())), n = segs.reduce((a, g) => a + [...g.t].length, 0);
+  //  흔한 낱말과 같은 이름(파도 · 바람)은 이름이 코드로 들어간 줄에서만 강조: 소문 · 설명 줄은 마을 이름 모두, 단짝 이야기는 단짝 이름(talkKeys kwDict sure)
+  type(s, line = null) {
+    const w = this.getWorld(), c = this.cur?.c, sure = line?.tag === "rumor" || line?.nar ? (w?.units || []).map(u => u.name) : line?.tag === "friend" && c?.friend ? [c.friend] : [];
+    clearInterval(this.typeT); const calm = matchMedia?.("(prefers-reduced-motion: reduce)").matches, segs = kwSegs(s, kwDict(w, { sure })), n = segs.reduce((a, g) => a + [...g.t].length, 0);
     this.full = segs;
     if (calm) { kwFill(this.text, segs); this.typing = false; return; }
     let i = 0; this.typing = true; this.text.textContent = "";
@@ -189,7 +191,7 @@ export class TalkView {
   close(quick = false) {
     const k = this.cur; if (!k) return; this.cur = null;
     clearInterval(this.typeT); clearInterval(this.tickT); this.typing = false;
-    this.el.hidden = true; this.cc.hidden = true; this.text = this.boxText; document.body.classList.remove("talking"); this.gate?.release("talk");
+    this.el.hidden = true; this.cc.hidden = true; this.text = this.boxText; document.body.classList.remove("talking", "talkcall"); this.gate?.release("talk");
     try { k.cam?.end?.(quick); } finally { this.onClose?.(k); }
   }
 }

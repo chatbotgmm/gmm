@@ -7,19 +7,22 @@
 import { BUILDINGS, FURNITURE, ITEMS, FISH, MATERIAL_ITEMS } from "../data/catalog.js";
 import { CROPS } from "../world/farmHand.js";
 import { STORY_CHAPTERS } from "../data/story.js";
+import { TOPIC_LINES as KW_TOPIC_LINES, SAY_LINES as KW_SAY_LINES } from "../world/talk.js";
 
 export const KW_MAX = 2;
 /** 흔한 말과 겹쳐 강조가 엉뚱해지는 사전 낱말(다리 = 몸의 다리 · 기본 가구 종류 이름) */
 const KW_STOP = new Set(["다리", "계단", "의자", "테이블", "침대", "소파", "책장", "옷장", "깔개", "화분", "스탠드", "오븐", "텐트", "랜턴"]);
 /** 낱말 바로 뒤에 붙어도 되는 조사·어미(긴 것 먼저 맞춤) */
-const KW_JOSA = ["이라고", "이에요", "에서는", "이랑", "이야", "이네", "이지", "이라", "이었", "에서", "에선", "에게", "에도", "한테", "까지", "부터", "처럼", "보다", "마다", "으로", "라고", "예요", "였", "랑", "야", "로", "을", "를", "이", "가", "은", "는", "에", "엔", "의", "와", "과", "도", "만", "요", "네", "지", "씨", "님", "들", "아"];
+const KW_JOSA = ["이라고", "이에요", "에서는", "이랑", "이야", "이네", "이지", "이라", "이었", "에서", "에선", "에게", "에도", "한테", "까지", "부터", "처럼", "보다", "마다", "으로", "라고", "예요", "였", "랑", "로", "을", "를", "이", "가", "은", "는", "에", "엔", "의", "와", "과", "도", "만", "들"];
+/** 한 글자 끝말(요·네·야·아 · 이름엔 씨·님): 뒤에 한글이 또 붙으면 다른 낱말(등대지기 · 진주요리)이라 그 뒤가 한글이 아닐 때만 */
+const KW_TAIL1 = ["요", "네", "야", "아"], KW_TAIL1_NAME = ["씨", "님"];
 const KW_HANGUL = /[가-힣ㄱ-ㆎ]/;
 
 let kwStatic = null;
 /** 늘 같은 사전(건물·가구·물건·물고기·작물·이야기). 처음 쓸 때 한 번만 만듦 */
 export function kwStaticWords() {
   if (kwStatic) return kwStatic;
-  const s = new Set(["보름 할머니", "보름", "등대", "메아리 굴", "반딧불호", "별씨"]);
+  const s = new Set(["보름 할머니", "등대", "메아리 굴", "반딧불호", "별씨"]);
   const add = n => { n = String(n || "").trim(); if ([...n].length >= 2 && !KW_STOP.has(n)) s.add(n); };
   for (const b of Object.values(BUILDINGS)) add(b.name);
   for (const f of Object.values(FURNITURE)) add(f.name);
@@ -28,10 +31,30 @@ export function kwStaticWords() {
   for (const ch of STORY_CHAPTERS || []) add(ch.restore?.title);
   return kwStatic = s;
 }
-/** 지금 마을의 사전: { names: 갈매미 이름(한 글자도 됨), words: 그 밖 낱말 } */
-export function kwDict(w) {
-  const names = new Set(); for (const u of w?.units || []) { const n = String(u?.name || "").trim(); if (n) names.add(n); }
-  return { names, words: kwStaticWords() };
+/**
+ * 지금 마을의 사전: { names: 갈매미 이름, words: 그 밖 낱말, sure: 이름이 확실한 것 }
+ * 이름 풀 대부분이 흔한 낱말(파도 · 바람 · 만두 …)이라, 써 둔 대사에 낱말로 나오는 이름(kwPlainWordName)과 한 글자 이름은 names에서 빼고
+ * 이름이 코드로 들어간 줄(소문 · 단짝)에서만 sure로 받아 강조함
+ */
+export function kwDict(w, { sure = [] } = {}) {
+  const names = new Set(), sureSet = new Set(), all = new Set();
+  for (const u of w?.units || []) { const n = String(u?.name || "").trim(); if (n) all.add(n); }
+  for (const n of all) if (!kwAmbigName(n)) names.add(n);
+  for (const x of sure || []) { const n = String(x || "").trim(); if (n && all.has(n)) sureSet.add(n); }
+  return { names, words: kwStaticWords(), sure: sureSet };
+}
+let kwCorpus = null;
+const kwAmbigCache = new Map();
+/** 이 이름이 흔한 낱말인가: 한 글자이거나, 미리 써 둔 대사(이름이 들어 있지 않은 글)에 낱말로 나옴 */
+export function kwAmbigName(n) {
+  n = String(n || "").trim(); if (!n) return true; if ([...n].length < 2) return true;
+  if (kwAmbigCache.has(n)) return kwAmbigCache.get(n);
+  if (!kwCorpus) { const out = []; const walk = v => { if (typeof v === "string") out.push(v); else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === "object") Object.values(v).forEach(walk); };
+    walk(KW_TOPIC_LINES); walk(KW_SAY_LINES); kwCorpus = out.join("\n"); }
+  let hit = false, i = -1;
+  while (!hit && (i = kwCorpus.indexOf(n, i + 1)) >= 0) hit = kwStartOk(kwCorpus, i) && kwEndOk(kwCorpus, i + n.length);
+  if (kwAmbigCache.size > 512) kwAmbigCache.clear(); kwAmbigCache.set(n, hit);
+  return hit;
 }
 
 const kwReEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -41,8 +64,9 @@ function kwWordRe(list) {
   if (!re) { re = list.length ? new RegExp(list.map(kwReEsc).join("|"), "g") : null; if (kwReCache.size > 32) kwReCache.clear(); kwReCache.set(key, re); }
   return re;
 }
-/** s[i..]가 조사로 시작하거나 한글이 아니면 낱말 끝으로 봐도 됨 */
-const kwEndOk = (s, i) => i >= s.length || !KW_HANGUL.test(s[i]) || KW_JOSA.some(j => s.startsWith(j, i));
+/** s[i..]가 조사로 시작하거나 한글이 아니면 낱말 끝으로 봐도 됨(한 글자 끝말은 그 뒤가 한글이 아닐 때만) */
+const kwEndOk = (s, i, name = false) => i >= s.length || !KW_HANGUL.test(s[i]) || KW_JOSA.some(j => s.startsWith(j, i))
+  || [...KW_TAIL1, ...(name ? KW_TAIL1_NAME : [])].some(j => s[i] === j && (i + 1 >= s.length || !KW_HANGUL.test(s[i + 1])));
 const kwStartOk = (s, i) => i === 0 || !KW_HANGUL.test(s[i - 1]);
 
 /**
@@ -64,8 +88,8 @@ export function kwSegs(text, dict = {}, { max = KW_MAX } = {}) {
   // ④ 이름 → ⑤ 그 밖 낱말(긴 낱말 먼저: 황금 도토리 > 도토리)
   const pick = (set, p) => { const list = [...(set || [])].filter(Boolean).map(String).sort((x, y) => y.length - x.length), re = kwWordRe(list); if (!re) return;
     re.lastIndex = 0; let m; while ((m = re.exec(s))) { const a = m.index, b = a + m[0].length;
-      if (kwStartOk(s, a) && kwEndOk(s, b)) cand.push({ a, b, p }); else re.lastIndex = a + 1; } };
-  pick(dict.names, 2); pick(dict.words, 3);
+      if (kwStartOk(s, a) && kwEndOk(s, b, p === 2)) cand.push({ a, b, p }); else re.lastIndex = a + 1; } };
+  pick(new Set([...(dict.names || []), ...(dict.sure || [])]), 2); pick(dict.words, 3);
   // 겹치면 먼저 고른 것(차례 → 앞 → 긴 것)만, 그중 max개
   cand.sort((x, y) => x.p - y.p || x.a - y.a || (y.b - y.a) - (x.b - x.a));
   const keep = [];

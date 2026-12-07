@@ -103,3 +103,14 @@ test("같은 CSS · main.js 전화 길", () => {
   assert.doesNotMatch(callPart, /islandCam|setFollow|leaveRoom|roomView\.open|openPeek/, "카메라 · 따라가기 · 방 열기를 안 함");
   assert.match(callPart, /if \(hud\.callCur\) hud\.callEnd\(true\)/, "걸려 온 전화 띠와 안 겹침");
 });
+
+test("방 · 들여다보기를 나가도 📞 통화 카드는 끊지 않음(장소와 상관없는 통화) · 통화 카드는 섬 단추를 숨기지 않음(talkcall)", () => {
+  const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+  const exits = main.split("\n").filter(l => /^(roomView|peekView)\.onExit = /.test(l));
+  assert.equal(exits.length, 2);
+  for (const l of exits) assert.match(l, /talkView\.cur\?\.mode !== "call" && talkView\.cur\?\.u\?\.insideBuildingId != null/);
+  const tv = readFileSync(new URL("../src/ui/talkView.js", import.meta.url), "utf8");
+  assert.match(tv, /body\.talking:not\(\.talkcall\) #editBtn/);
+  assert.match(tv, /classList\.toggle\("talkcall", card\)/);
+  assert.match(tv, /classList\.remove\("talking", "talkcall"\)/);
+});
