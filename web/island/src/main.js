@@ -628,27 +628,39 @@ function farmProj(gx, gz) {
   const x = r.left + (_fv.x * 0.5 + 0.5) * r.width, y = r.top + (-_fv.y * 0.5 + 0.5) * r.height;
   return { x, y, ok: _fv.z < 1 && x > -40 && x < innerWidth + 40 && y > -40 && y < innerHeight + 40 };
 }
-/** 밭이 화면에 들게 카메라 거리 맞추기: 칸 네 귀퉁이를 비춰 보고 가로 80% · 세로 50% 안에 들게 두 번 고쳐 잼. 폰 가로는 오른쪽 띠만큼 밭을 왼쪽으로 */
+/** 밭이 화면에 들게 카메라 맞추기(검토 반영 — 폰 가로에서 위 알림·안내가 위쪽 줄 칸을 덮지 않게):
+ *  쓸 수 있는 네모 = 위쪽 HUD(#chips · #top · 떠 있는 알림 #msg) 아래, 밭 띠(#farmBar, 폰 가로는 오른쪽 · 그 밖은 아래) 위·옆, 칸 단추 반 크기만큼 안쪽.
+ *  보던 방향 그대로 거리와 자리를 몇 번 고쳐 잼: 칸 네 귀퉁이가 네모의 가로 90% · 세로 85% 안에 들고, 밭 가운데가 네모 가운데에 오게(땅 위로만 옮김) */
+function farmFitBox() {
+  const W = innerWidth, H = innerHeight, rect = id => { const el = document.getElementById(id); if (!el || el.hidden) return null; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? r : null; };
+  let T = 8; for (const id of ["chips", "top", "msg"]) { const r = rect(id); if (r && r.top < H * 0.4) T = Math.max(T, r.bottom + 6); }
+  const bar = rect("farmBar"), side = bar && bar.left > W * 0.4;   // 폰 가로: 띠가 오른쪽 아래 → 밭은 그 왼쪽
+  const pad = 26, L = 8 + pad, R = (side ? bar.left - 8 : W - 8) - pad, B = (bar && !side ? bar.top - 6 : H - 64) - pad;
+  return { L, R, T: T + pad, B: Math.max(T + pad + 40, B) };
+}
 function fitFarmCam(b) {
   const xs = b.cells.map(q => q[0]), zs = b.cells.map(q => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs) + 1, z0 = Math.min(...zs), z1 = Math.max(...zs) + 1;
   const c = new THREE.Vector3(toWorldX((x0 + x1) / 2), world.standHeight((x0 + x1) / 2, (z0 + z1) / 2), toWorldZ((z0 + z1) / 2)), dir = camera.position.clone().sub(controls.target).normalize();
-  const side = innerWidth > innerHeight && innerHeight <= 500 ? Math.min(340, innerWidth * 0.44) + 16 : 0, W = innerWidth - side, H = innerHeight;
+  const box = farmFitBox(), bw = box.R - box.L, bh = box.B - box.T, bcx = (box.L + box.R) / 2, bcy = (box.T + box.B) / 2;
+  const fwd = new THREE.Vector3(-dir.x, 0, -dir.z).normalize(), sinE = Math.max(0.2, Math.abs(dir.y)), right = new THREE.Vector3(), t = c.clone();
   let dist = 10;
-  for (let k = 0; k < 3; k++) {
-    controls.target.copy(c); camera.position.copy(c).addScaledVector(dir, dist); camera.lookAt(c); camera.updateMatrixWorld();
-    let ax = Infinity, bx = -Infinity, ay = Infinity, by = -Infinity;
+  const place = () => { controls.target.copy(t); camera.position.copy(t).addScaledVector(dir, dist); camera.lookAt(t); camera.updateMatrixWorld(); };
+  const measure = () => { place(); let ax = Infinity, bx = -Infinity, ay = Infinity, by = -Infinity;
     for (const [gx, gz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { const q = farmProj(gx, gz); ax = Math.min(ax, q.x); bx = Math.max(bx, q.x); ay = Math.min(ay, q.y); by = Math.max(by, q.y); }
-    dist = Math.max(4, Math.min(40, dist * Math.max((bx - ax) / (W * 0.8), (by - ay) / (H * 0.5), 0.05)));
+    return { ax, bx, ay, by }; };
+  for (let k = 0; k < 8; k++) {                                                   // 옮기기와 거리 맞추기를 따로 재며 번갈아(한꺼번에 하면 출렁임)
+    let m = measure(); const mpp = 2 * dist * Math.tan(camera.fov * Math.PI / 360) / innerHeight; right.setFromMatrixColumn(camera.matrixWorld, 0); right.y = 0; right.normalize();
+    t.addScaledVector(right, ((m.ax + m.bx) / 2 - bcx) * mpp).addScaledVector(fwd, -((m.ay + m.by) / 2 - bcy) * mpp / sinE);   // 밭 가운데 → 네모 가운데
+    m = measure(); dist = Math.max(4, Math.min(40, dist * Math.max((m.bx - m.ax) / (bw * 0.9), (m.by - m.ay) / (bh * 0.85), 0.05)));
   }
-  controls.target.copy(c); camera.position.copy(c).addScaledVector(dir, dist); camera.lookAt(c); camera.updateMatrixWorld();
-  if (side) { const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), mpp = 2 * dist * Math.tan(camera.fov * Math.PI / 360) / H; controls.target.addScaledVector(right, side / 2 * mpp); camera.position.addScaledVector(right, side / 2 * mpp); }
+  controls.target.copy(t); camera.position.copy(t).addScaledVector(dir, dist); camera.lookAt(t); camera.updateMatrixWorld();
 }
 function startFarm(b) {
   if (!b || !world.canFarm(b) || inRoom() || tools.mode !== "view") return false;
   if (!world.farmStart(b)) return false;
   hud.houseCard(null); unitControl.setFollow(null, true);
   if (!farmCam) farmCam = { p: camera.position.clone(), t: controls.target.clone(), min: controls.minDistance };
-  controls.minDistance = Math.min(controls.minDistance, 4); fitFarmCam(b); farmPanel.open(world, b); return true;
+  controls.minDistance = Math.min(controls.minDistance, 4); farmPanel.open(world, b); fitFarmCam(b); return true;   // 띠를 먼저 띄워야 맞출 네모를 잼
 }
 function endFarm() {
   if (world.farmHand) world.farmEnd("stop"); farmPanel.close();
@@ -689,6 +701,7 @@ function shakeTreeAt(c, e) {
 const noPower = new NoPowerBadges({ camera, overlay, getWorld: () => world, getViews: () => buildingViews, card: document.getElementById("houseCard") });   // 전기 범위 밖 가로등·등불 건물 위 「전기 없음」 말풍선
 // 첫 탭 규칙(갈매미·땅보다 먼저): 💤 꿈방울을 누르면 터뜨려 잠꼬대 → ✨ 반짝이를 누르면 줍기. 아니면 unitControl이 하던 대로(갈매미 따라가기·땅 누르기)
 unitControl.onTapFirst = e => {
+  if (farmPanel.isOpen) { farmPanel.closePick(); return true; }   // 🌱 밭 가꾸기 중: 섬(갈매미·반짝이·땅)을 눌러도 따라가거나 카드를 열지 않음 — 카메라가 밭을 떠나 칸 단추가 사라지지 않게(손은 칸 단추로만)
   const dom = renderer.domElement, id = dreamView?.hit(e.clientX, e.clientY, camera, dom), u = id != null && world.units.find(o => o.unitId === id), r = u && dreams.pop(u);
   if (r) { dreamView.pop(id, r.talk, r.gain); hud.status(r.gain > 0 ? `${r.line}, 🫧 +${r.gain} 꿈방울 ${r.purse}개` : r.line, { kind: "info" }); sfx.chime([523, 659, 784], 0.12, 0.08); return true; }   // 🫧 꿈방울 +1(world/dreamShop.js): 방울 자리에 +1 🫧 말풍선 + 알림 줄 꼬리
   const s = sparkleView?.hit(e.clientX, e.clientY, camera, dom);

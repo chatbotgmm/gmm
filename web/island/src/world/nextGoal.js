@@ -104,13 +104,22 @@ function nextSpark(w, ctx) {
   if (dz) return { id: `dream:${dz.unitId}`, src: "dream", icon: "🫧", text: `${dz.name}의 꿈방울을 톡 눌러 봐요`, at: { u: dz.unitId } };
   return null;
 }
-/** 5) 🌱 밭: 가꿀 수 있는 밭(먼저 지은 차례) 가운데 목마른 칸이 있는 밭 → 다 자란 칸이 있는 밭. 지금 가꾸는 중이면 없음 */
+/** 5) 🌱 밭: 가꿀 수 있는 밭(먼저 지은 차례) 가운데 목마른 칸이 있는 밭 → 다 자란 칸이 있는 밭. 지금 가꾸는 중이면 없음.
+ *  다 자란 칸(검토 반영 — 농부가 곧 거둘 칸 하나로 목표 줄이 자꾸 바뀌어 부탁·쓰다듬기를 가리지 않게): 내가 심은 칸이 다 자랐거나,
+ *  농부가 맡지 않은(claimed 없음) 다 자란 칸이 FARM_RIPE_MIN개 이상이거나, 농부가 없는 섬의 다 자란 칸 */
+export const FARM_RIPE_MIN = 2;
+function ripeCalls(w, plots) {
+  const ripe = plots.filter(p => p.stage === "ripe"); if (!ripe.length) return false;
+  if (ripe.some(p => p.crop)) return true;
+  if (!(w.units || []).some(u => u.job === "farmer")) return true;
+  return ripe.filter(p => !p.claimed).length >= FARM_RIPE_MIN;
+}
 function nextFarm(w) {
   if (w.farmHand || !w.canFarm) return null;
   const fields = [...(w.buildings?.values?.() || [])].filter(b => w.canFarm(b));
   for (const b of fields) if (w.fieldPlots(b).some(p => p.stage === "growing" && (p.moisture ?? 1) < DRY_BELOW))
     return { id: `farmDry:${b.id}`, src: "farm", icon: "💧", text: "밭이 말랐어요. 물 주러 가요", at: { b: b.id, farm: true } };
-  for (const b of fields) if (w.fieldPlots(b).some(p => p.stage === "ripe"))
+  for (const b of fields) if (ripeCalls(w, w.fieldPlots(b)))
     return { id: `farmRipe:${b.id}`, src: "farm", icon: "🥕", text: "밭에 다 자란 작물이 있어요", at: { b: b.id, farm: true } };
   return null;
 }

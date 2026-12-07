@@ -40,7 +40,7 @@ function econ() {
 
 test("카탈로그: 반짝이 9 + 밤 반짝이 4 + 도장 선물 8은 플레이어 몫 선물거리, 기존 줄·도장 가구는 그대로, 갈매미마다 계절마다 좋아하는 반짝이가 있음", () => {
   const gifts = ITEMS.filter(i => i.gift);
-  assert.equal(gifts.length, 36, "반짝이 13 + 도장 선물 8 + 드문 반짝이 13 + 밭 가꾸기 꼬마 작물 2"); assert.deepEqual(ITEMS.slice(0, OLD_ITEM_IDS.length).map(i => i.id), OLD_ITEM_IDS, "앞부분 순서 그대로");
+  assert.equal(gifts.length, 37, "반짝이 13 + 도장 선물 8 + 드문 반짝이 13 + 밭 가꾸기 꼬마 작물 3"); assert.deepEqual(ITEMS.slice(0, OLD_ITEM_IDS.length).map(i => i.id), OLD_ITEM_IDS, "앞부분 순서 그대로");
   assert.ok(ITEMS.slice(OLD_ITEM_IDS.length).every(i => i.gift || i.medal || i.story || i.dream), "새 줄은 모두 맨 뒤(선물거리·금메달 기념 가구·이야기 엔딩 가구·꿈 가게 가구)");
   for (const i of gifts) {
     assert.ok(!i.furniture && !i.price && !("season" in i) && !("stamp" in i) && !i.sky && !i.fest, i.id);
