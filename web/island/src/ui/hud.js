@@ -224,7 +224,7 @@ export class Hud {
     this.wireApps();                                                                // 개편 R1: 📞 전화 나눔 · 💬 메시지 대화방 · 🎒 배낭 · 곧 열리는 앱 · ⚙️ 설정의 저장과 도움말
     // 알림: 버튼 안내(바로 바꿈) + 차례로 보여 주는 알림(최대 3개 대기) · 지난 알림 30개(이번에 켠 동안만, 저장 안 함)
     this.toastQ = []; this.toastCur = null; this.noteLog = [];
-    document.getElementById("logOpen").onclick = () => this.openApp("log", "msg");
+    // 🔔 지난 알림: 메시지 목록 머리 단추는 걷어 냄(폰 위 상태 막대의 종 단추 psBell이 같은 곳을 엶, ui/phoneShell.js)
     // 알림 눌러 그곳으로(편의성 점검 5번): 토스트 · 지난 알림 줄 → 그 갈매미 따라가기 / 그 건물로 + 카드
     this.msg.addEventListener("click", () => { const it = this.toastCur; if (!(it?.at || it?.act || it?.who) || this.msg.dataset.go == null) return; this.toastEnd(); if (it.act) it.act.run(); else if (it.who) this.openThread(it.who.room); else this.gotoAt(it.at); });   // 💬 얼굴 띠(개편 R2): 누르면 그 대화방   // act: 누르면 할 일(짓기 「↶ 되돌리기」 · 편의성 점검 8번)
     { const lb = document.getElementById("logBody"), go = e => { const li = e.target.closest?.("li[data-at]"); if (!li) return false; this.closePhone(); this.gotoAt(atParse(li.dataset.at)); return true; };
