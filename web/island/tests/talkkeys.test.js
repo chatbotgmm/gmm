@@ -72,7 +72,7 @@ test("쓰는 곳 연결: 이야기 말 줄 · 통화 카드 말 줄 · 강조색
   assert.match(tv, /kwFill\(this\.text, kwCut\(segs, i\)\)/); assert.match(tv, /\.tk-text \.kw \{ font-weight: 800; color: var\(--c-kw/);
   assert.match(hud, /kwFill\(p, kwSegs\(l, kwDict\(this\.world\)\)\)/);
   assert.match(html, /--c-kw: var\(--c-accent-press\)/); assert.match(html, /--c-kw-dark: var\(--c-accent-soft-2\)/);
-  assert.match(html, /#callBand \.cb-lines \.kw \{ color: var\(--c-kw-dark\); \}/);
+  assert.match(html, /:is\(#callBand, #talkCall\) \.cb-lines \.kw \{ color: var\(--c-kw-dark\); \}/);
 });
 
 test("강조색 대비 4.5:1 이상(밝은 말 상자 · 말풍선 · 어두운 통화 카드)", () => {

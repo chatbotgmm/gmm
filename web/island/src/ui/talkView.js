@@ -1,7 +1,7 @@
 // 💬 이야기 화면(개편 R11, 설계 3-10 · 시안 m15_vn): 섬(또는 방·들여다보기)은 그대로 그리고 카메라만 갈매미 앞으로, 둘레는 흐리게,
 //  아래에 대사 상자(이름표 + 한 글자씩 나오는 말 + 고르기 2~4개). 글과 규칙은 world/talk.js, 정·취향·소문은 World.talkReply·talkClue·talkRumor.
 //  · 카메라는 부르는 쪽(main.js)이 맡김: cam.start(u) · cam.end() — 끝나면 원래 시점으로 돌아감
-//  · 📞 전화로 걸면 같은 대화를 통화로(통화 중 띠). 갈매미가 건물 안이면 카메라 대신 얼굴 판(framing), 자고 있으면 안 받음
+//  · 📞 전화로 걸면 같은 대화를 통화 카드로(걸려 온 전화 #callBand와 같은 틀 · 같은 CSS → #talkCall). 카메라는 움직이지 않음(talkCamFor), 자고 있으면 안 받음
 //  · 읽는 판(overlayGate)을 붙잡아 그동안 마을 소식·전화 띠가 기다림
 //  · 글자: 대사 16px 이상(폰), 그 밖 13px 이상 · 누르는 곳 44px 이상 · 가운뎃점·괄호 없음
 import * as TK from "../world/talk.js";
@@ -39,7 +39,19 @@ body.talking #goalLine { display: none !important; }   /* 위 카드를 마을 �
 #talk .tk-ch button:focus-visible, #talk .tk-x:focus-visible, #talk .tk-box:focus-visible { outline: 3px solid var(--c-focus, #1b5fd1); outline-offset: 2px; }
 @media (min-width: 900px) and (min-height: 560px) { #talk .tk-ch { grid-template-columns: repeat(4, 1fr); } }
 @media (prefers-reduced-motion: reduce) { #talk .tk-dim { transition: none; } }
+#talk.card { pointer-events: none; }   /* 📞 통화 카드: 섬은 그대로 보고 만질 수 있음(걸려 온 전화 띠처럼). 카드만 누름 */
+#talk.card .tk-dim, #talk.card .tk-top, #talk.card .tk-face, #talk.card .tk-wrap { display: none !important; }
+#talkCall { pointer-events: auto; }
+#talkCall .cb-topic .tc-sub { display: block; }
+#talkCall .cb-lines { max-height: min(44vh, calc(320*var(--u))); overflow-y: auto; overscroll-behavior: contain; }
+#talkCall .cb-lines p { cursor: pointer; } #talkCall .cb-lines p.nar { background: rgba(255,255,255,.06); color: #e9e2d6; }
+#talkCall .cb-acts { flex-wrap: wrap; } #talkCall .cb-acts button { flex: 1 1 calc(50% - var(--s-2)); white-space: normal; word-break: keep-all; line-height: 1.3; }
+#talkCall .cb-acts button.cb-end { flex: 1 1 100%; } #talkCall .cb-acts:has(> :only-child) button.cb-end, #talkCall .cb-acts .tc-next + .cb-end { flex-basis: calc(50% - var(--s-2)); }
+#talkCall .cb-acts button.pri { background: #34a853; color: #fff; border: none; }
+#talkCall button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 `;
+/** 📞 내가 건 전화는 카메라를 맡기지 않음(통화 카드). 그 밖은 부르는 쪽이 준 카메라 그대로 */
+export const talkCamFor = (mode, cam) => (mode === "call" ? null : cam || null);
 const tkEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 /** 🎁·👂 뒤 하던 얘기로: 처음엔 여는 말을 한 번 더, 두 번째부터는 돌아오는 말만(같은 말 되풀이 안 함) */
@@ -58,23 +70,41 @@ export class TalkView {
     const wrap = tkEl("div", "tk-wrap"); this.box = tkEl("div", "tk-box"); this.box.tabIndex = 0; this.box.setAttribute("role", "button"); this.box.setAttribute("aria-label", "다음 말");
     this.nameEl = tkEl("div", "tk-name"); this.text = tkEl("p", "tk-text"); this.text.setAttribute("aria-live", "polite"); this.next = tkEl("span", "tk-next", "▼ 눌러서 다음");
     this.box.append(this.nameEl, this.text, this.next); this.ch = tkEl("div", "tk-ch"); this.ch.setAttribute("role", "group"); this.ch.setAttribute("aria-label", "대답 고르기");
-    wrap.append(this.box, this.ch); L.append(this.dim, top, this.face, wrap); document.body.appendChild(L);
+    wrap.append(this.box, this.ch);
+    // 📞 통화 카드(걸려 온 전화 #callBand와 같은 틀: 얼굴 · 이름 · 통화 중, 말 줄 카드, 아래 단추 줄)
+    const cc = this.cc = tkEl("div", "talk"); cc.id = "talkCall"; cc.setAttribute("role", "group");
+    const ccTop = tkEl("div", "cb-top"); this.ccFace = tkEl("span", "cb-face"); this.ccFace.setAttribute("aria-hidden", "true");
+    const ccTx = tkEl("span", "cb-tx"); this.ccName = tkEl("b", "cb-name"); this.ccTopic = tkEl("span", "cb-topic"); this.ccTime = tkEl("span", "tc-time"); this.ccSub = tkEl("span", "tc-sub");
+    this.ccTopic.append(this.ccTime, this.ccSub); ccTx.append(this.ccName, this.ccTopic); ccTop.append(this.ccFace, ccTx);
+    const ccTalk = tkEl("div", "cb-talk"); this.ccLines = tkEl("div", "cb-lines"); this.ccLines.setAttribute("role", "log"); this.ccLines.setAttribute("aria-live", "polite");
+    this.ccActs = tkEl("div", "cb-acts"); this.ccActs.setAttribute("role", "group"); this.ccActs.setAttribute("aria-label", "대답 고르기");
+    ccTalk.append(this.ccLines, this.ccActs); cc.append(ccTop, ccTalk); cc.hidden = true;
+    L.append(this.dim, top, this.face, wrap, cc); document.body.appendChild(L);
+    this.boxText = this.text;
+    this.ccLines.onclick = () => this.advance();
+    this.ccActs.onclick = e => { const b = e.target.closest?.("button"); if (!b) return; if (b.dataset.ch) this.choose(b.dataset.ch); else if (b.dataset.tc === "next") this.advance(); else if (b.dataset.tc === "end") this.close(); };
     this.x.onclick = () => this.close();
     this.box.onclick = () => this.advance(); this.dim.onclick = () => this.advance();
     this.ch.onclick = e => { const b = e.target.closest?.("button[data-ch]"); if (b) this.choose(b.dataset.ch); };
     addEventListener("keydown", e => { if (!this.cur) return;   // Esc·기기 뒤로는 keys.js가 「열린 창」 #talk로 받아 close()(같은 창에서 먼저 닫으면 Esc가 따라가기 그만·메뉴로 새므로 여기선 안 받음)
       if ((e.key === "Enter" || e.key === " ") && e.target === this.box) { e.preventDefault(); this.advance(); return; }   // 대사 상자에 초점: 다음 말(keys.js가 창 뒤로 키를 막기 전에 여기서)
-      const n = +e.key; if (n >= 1 && n <= 4 && this.ch.children[n - 1] && !this.ch.hidden) { e.preventDefault(); this.ch.children[n - 1].click(); } }, true);
+      const n = +e.key, list = this.choiceBtns(); if (n >= 1 && n <= 4 && list[n - 1]) { e.preventDefault(); list[n - 1].click(); } }, true);
   }
   get isOpen() { return !!this.cur; }
+  /** 지금 떠 있는 고르기 단추들(이야기 상자 아래 또는 통화 카드 단추 줄) */
+  choiceBtns() { const k = this.cur; if (!k?.choosing) return []; return k.mode === "call" ? [...this.ccActs.querySelectorAll("button[data-ch]")] : [...this.ch.children]; }
   /** 이야기 시작. mode: "face"(마주 보기) | "call"(📞 내가 건 전화) | "room"·"peek"(집 방·들여다보기 안). cam = { start(u), end() } 또는 null(얼굴 판), where = 얼굴 판 아래 글 */
   open(u, { mode = "face", cam = null, where = "" } = {}) {
     const w = this.getWorld(); if (!u || !w?.units?.includes(u)) return false;
     if (this.cur) this.close(true);
+    cam = talkCamFor(mode, cam);                                                  // 📞 전화는 카메라를 움직이지 않음
     const day = w.petKey?.() ?? "", n = w.talkBegin?.(u) ?? 0, c = TK.talkCtx(w, u, { mode, day });
     const topic = TK.planTalk(w, u, c, n);                                        // 이번 이야기의 이야깃거리와 대본 하나(최근 대본은 피함): 여는 말 · 대꾸 둘 · 답하는 말 · 마무리가 모두 같은 얘기
     this.cur = { u, c, n, mode, cam, topic, picked: new Set(), q: TK.openLines(c, n, topic), t0: performance.now(), log: [] };
-    const L = this.el; L.classList.toggle("call", mode === "call"); L.classList.toggle("frame", !cam); L.hidden = false; document.body.classList.add("talking");
+    const L = this.el, card = mode === "call"; L.classList.toggle("call", card); L.classList.toggle("card", card); L.classList.toggle("frame", !cam && !card); L.hidden = false; document.body.classList.add("talking");
+    L.setAttribute("aria-modal", card ? "false" : "true"); L.setAttribute("aria-label", card ? `${josa(u.name, "과", "와")} 통화` : "갈매미와 이야기");
+    this.cc.hidden = !card; this.text = this.boxText;
+    if (card) { this.ccFace.textContent = c.asleep ? "💤" : c.jobIcon; this.ccName.textContent = u.name; this.ccLines.replaceChildren(); this.ccActs.replaceChildren(); this.ccWhere = where; }
     { const nav = document.getElementById("topNav") || document.getElementById("chips"), r = nav && !nav.closest("[hidden]") && getComputedStyle(nav).display !== "none" ? nav.getBoundingClientRect() : null;   // 위 마을 칩 바로 밑에 정 알약과 닫기(칩과 겹치지 않게, 시안 m15 — R11 검토)
       if (r && r.height > 0 && r.bottom < innerHeight * 0.4) L.style.setProperty("--tk-top", `${Math.round(r.bottom + 8)}px`); else L.style.removeProperty("--tk-top"); }
     this.face.hidden = !!cam; this.faceIc.textContent = c.asleep ? "💤" : c.jobIcon; this.faceName.textContent = u.name; this.faceSub.textContent = where;
@@ -85,22 +115,25 @@ export class TalkView {
     this.sfx?.chime?.(mode === "call" ? [784, 988] : [660, 880], 0.09, 0.05);
     this.ch.hidden = true; this.nextLine();
     clearInterval(this.tickT); this.tickT = setInterval(() => this.drawTop(), 500);
-    setTimeout(() => { if (this.cur) this.box.focus({ preventScroll: true }); }, 30);
+    setTimeout(() => { if (this.cur) (card ? this.ccActs.querySelector("button") || this.ccLines : this.box).focus({ preventScroll: true }); }, 30);
     return true;
   }
   drawTop() {
     const k = this.cur; if (!k) return; const s = bondStage(k.u.bond);
     const t = `${bondHearts(k.u.bond)} ${BOND_STAGES[s].name}`; if (this.bondEl.textContent !== t) { this.bondEl.textContent = t; this.bondEl.setAttribute("aria-label", `정 ${BOND_STAGES[s].name}`); }
-    if (k.mode === "call") { const ct = `📞 통화 중 ${mmss((performance.now() - k.t0) / 1000)}`; if (this.callEl.textContent !== ct) this.callEl.textContent = ct; }
+    if (k.mode === "call") { const ct = `📞 통화 중 ${mmss((performance.now() - k.t0) / 1000)}`; if (this.callEl.textContent !== ct) this.callEl.textContent = ct; if (this.ccTime.textContent !== ct) this.ccTime.textContent = ct;
+      const sub = [t, this.ccWhere].filter(Boolean).join("  "); if (this.ccSub.textContent !== sub) this.ccSub.textContent = sub; }
   }
   /** 다음 줄(없으면 고르기). 한 글자씩: 누르면 바로 다 보임 */
   nextLine() {
     const k = this.cur; if (!k) return;
     const line = k.q.shift();
     if (!line) { this.showChoices(); return; }
-    k.log.push(line.t); this.ch.hidden = true; this.next.hidden = false;
+    k.log.push(line.t); k.choosing = false; this.ch.hidden = true; this.next.hidden = false;
+    if (k.mode === "call") { this.text = tkEl("p"); this.ccLines.appendChild(this.text); while (this.ccLines.children.length > 6) this.ccLines.firstChild.remove(); }   // 통화 카드: 말 줄 카드가 하나씩 쌓임(최근 6줄)
     this.text.classList.toggle("nar", !!line.nar); this.type(line.t);
     k.after = line.end ? "end" : null; this.next.textContent = line.end ? "▼ 눌러서 닫기" : "▼ 눌러서 다음";
+    if (k.mode === "call") { this.ccActsFor(line.end ? "end" : "next"); this.ccLines.scrollTop = this.ccLines.scrollHeight; }
   }
   /** 한 글자씩. 핵심 낱말(갈매미 이름 · 건물 · 물건 · 🪙 금액 …)은 굵게 + 강조색(ui/talkKeys.js, 한 줄에 2개까지) */
   type(s) {
@@ -114,15 +147,16 @@ export class TalkView {
     const k = this.cur; if (!k) return;
     if (this.typing) { clearInterval(this.typeT); this.typing = false; kwFill(this.text, this.full || []); return; }
     if (k.after === "end") { this.close(); return; }
-    if (!this.ch.hidden) return;                                                    // 고르기가 떠 있으면 고르기로만
+    if (k.choosing) return;                                                    // 고르기가 떠 있으면 고르기로만
     this.nextLine();
   }
   showChoices() {
     const k = this.cur; if (!k) return; const w = this.getWorld();
     const list = TK.choicesFor(k.c, w.talkFlags?.(k.u) || TK.talkDay(k.u, k.c.day), k.picked, { topic: k.topic });
-    if (!list.length) { if (k.c.asleep) { k.after = "end"; this.next.hidden = false; this.next.textContent = "▼ 눌러서 닫기"; return; } k.q.push({ t: TK.byeLine(k.c), end: true }); this.nextLine(); return; }
-    this.next.hidden = true; this.ch.hidden = false;
-    this.ch.replaceChildren(...list.map((o, i) => { const b = tkEl("button", i === 0 && !k.picked.size ? "pri" : "", `${o.icon} ${o.label}`); b.type = "button"; b.dataset.ch = o.id; return b; }));
+    if (!list.length) { if (k.c.asleep) { k.after = "end"; this.next.hidden = false; this.next.textContent = "▼ 눌러서 닫기"; if (k.mode === "call") this.ccActsFor("end"); return; } k.q.push({ t: TK.byeLine(k.c), end: true }); this.nextLine(); return; }
+    k.choosing = true; const btns = list.map((o, i) => { const b = tkEl("button", i === 0 && !k.picked.size ? "pri" : "", `${o.icon} ${o.label}`); b.type = "button"; b.dataset.ch = o.id; return b; });
+    if (k.mode === "call") { this.ccActsFor("choose", btns); requestAnimationFrame(() => btns[0]?.focus?.({ preventScroll: true })); return; }
+    this.next.hidden = true; this.ch.hidden = false; this.ch.replaceChildren(...btns);
     requestAnimationFrame(() => this.ch.firstChild?.focus?.({ preventScroll: true }));
   }
   choose(id) {
@@ -142,11 +176,20 @@ export class TalkView {
     this.sfx?.chime?.([523, 659], 0.06, 0.04);
     k.q.push(...out); this.nextLine(); this.drawTop();
   }
+  /** 통화 카드 아래 단추 줄: 말하는 중 [▼ 다음] [📵 끊기] · 고르기 [대답…] [📵 끊기] · 끝 [📵 끊기] */
+  ccActsFor(state, btns = []) {
+    const had = this.cc.contains?.(document.activeElement) && document.activeElement !== this.ccLines;
+    const end = tkEl("button", "cb-end", "📵 끊기"); end.type = "button"; end.dataset.tc = "end";
+    if (state === "next") { const nx = tkEl("button", "tc-next", "▼ 다음"); nx.type = "button"; nx.dataset.tc = "next"; btns = [nx]; }
+    else if (state === "end") btns = [];
+    this.ccActs.replaceChildren(...btns, end);
+    if (had && state !== "choose") (btns[0] || end).focus?.({ preventScroll: true });   // 키보드로 하던 사람: 초점이 사라진 단추에 남지 않게
+  }
   /** 끝내기: 카메라를 되돌리고 판을 놓음 */
   close(quick = false) {
     const k = this.cur; if (!k) return; this.cur = null;
     clearInterval(this.typeT); clearInterval(this.tickT); this.typing = false;
-    this.el.hidden = true; document.body.classList.remove("talking"); this.gate?.release("talk");
+    this.el.hidden = true; this.cc.hidden = true; this.text = this.boxText; document.body.classList.remove("talking"); this.gate?.release("talk");
     try { k.cam?.end?.(quick); } finally { this.onClose?.(k); }
   }
 }
