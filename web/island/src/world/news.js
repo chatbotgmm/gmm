@@ -129,7 +129,7 @@ const NEWS_MAKERS = {
   deflation: () => ({ icon: "🧊", text: "값이 계속 내려가요. 재료를 못 파는 갈매미가 생길지도 몰라요", weight: 5 }),
   priceStable: () => ({ icon: "📊", text: "사흘째 값이 그대로예요. 마을 점수가 올랐어요", weight: 5 }),
   capFull: () => ({ icon: "🏦", text: "은행이 오늘 살 만큼 다 샀어요. 남은 재료는 내일 팔아요", weight: 0 }),
-  monAuto: ({ from, to, up }) => ({ icon: "🏛️", text: `은행장이 ${up ? "값이 내려서" : "값이 올라서"} 재료를 '${stepName(to)}' 사기로 했어요`, weight: 0 }),
+  monAuto: ({ from, to, up, why }) => ({ icon: "🏛️", text: `은행장이 ${why === "idle" ? "금고에 돈이 남아서" : up ? "값이 내려서" : "값이 올라서"} 재료를 '${stepName(to)}' 사기로 했어요`, weight: 0 }),
   monPrint: ({ n }) => ({ icon: "🖨️", text: `은행이 긴급 발행으로 새 동전 🪙${n}을 찍어 금고에 넣었어요. 동전이 늘면 값도 올라요`, weight: 3 }),
   monStart: () => ({ icon: "🏛️", text: "은행에 중앙은행 창구가 열렸어요. 처음엔 은행장이 알아서 맡아요", weight: 5 }),
   // 🏛️ 기준금리(개편 R4, world/rate.js): 바뀐 날 · 금고가 남아돎

@@ -1339,7 +1339,7 @@ export class Hud {
   drawMoneyChips() {
     const w = this.world, bk = w.bank || {}, eco = !!w.economy, p = this.chipParts;
     const v = this.vaultChip(bk.vault ?? 0), c = this.chipVault;
-    const cell = vaultCellOf({ economy: eco, vault: bk.vault ?? 0, owed: bk.owed ?? 0, state: eco && w.vaultState ? w.vaultState() : "ok", coins: w.res?.coins ?? 0, keep: eco && w.vaultKeep ? w.vaultKeep() : 0 });
+    const cell = vaultCellOf({ economy: eco, vault: bk.vault ?? 0, owed: bk.owed ?? 0, state: eco && w.vaultState ? w.vaultState() : "ok", coins: w.res?.coins ?? 0, look: eco && w.vaultLook ? w.vaultLook() : null });   // 낱말은 은행 앱과 같은 판정(World.vaultLook)
     if (!(this.countEnd > performance.now())) cardPut(p.vv, cell.big);              // 줄어드는 숫자를 보이는 동안은 countVault가 씀
     cardPut(p.vt, this.cellWord(cell.word));
     const tone = eco ? cell.tone : null; if ((c.dataset.tone || null) !== tone) { if (tone) c.dataset.tone = tone; else delete c.dataset.tone; }

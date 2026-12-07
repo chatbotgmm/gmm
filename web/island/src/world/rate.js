@@ -63,6 +63,13 @@ export function vaultBand(outs = [], n = 1) {
 /** 금고 → 띠 낱말 "short" 모자람 | "ok" 알맞음 | "idle" 남아돎 */
 export const vaultWord = (vault, band) => (vault < band.lo ? "short" : vault > band.hi ? "idle" : "ok");
 export const VAULT_WORD = { short: "모자람", ok: "알맞음", idle: "남아돎" };
+/** 금고 한 낱말(판정은 이 하나): state = World.vaultState()(empty|low|ok) · word = vaultWord 결과(중앙은행이 없으면 null).
+ *  바닥(empty: 품삯 밀림·품삯 한 번 몫도 없음)만 띠보다 앞서고, 나머지는 띠 낱말 그대로 → { key, text } */
+export function vaultLook(state = "ok", word = null) {
+  if (state === "empty") return { key: "empty", text: "바닥" };
+  const key = VAULT_WORD[word] ? word : state === "low" ? "short" : "ok";
+  return { key, text: VAULT_WORD[key] };
+}
 
 /** 🖨️ 긴급 발행: 마지막으로 찍은 마을 날 emDay(0 = 한 번도 안 찍음) · 오늘 d → 다시 찍을 수 있기까지 남은 날(0 = 지금 됨) */
 export const emergWait = (emDay, d) => (!emDay ? 0 : Math.max(0, EMERG_GAP - (d - emDay)));

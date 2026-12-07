@@ -69,7 +69,7 @@ export function monHtml(w, { more = (k, t, h, o) => moreBox(k, t, h, o), pstep =
   const ratio = vault > 0 ? A / vault : null;
   const vTone = st === "empty" || st === "low" ? st : "ok";
   const kpis = `<div class="mon-kpis">` +
-    mvKpi("🏦 내 금고", `🪙${fmtNum(vault)}`, vTone !== "ok" ? `${TONE_ICON[vTone]} ${vTone === "empty" ? "바닥" : "얼마 안 남음"}` : "✅ 넉넉해요", vTone) +
+    mvKpi("🏦 내 금고", `🪙${fmtNum(vault)}`, `${vTone !== "ok" ? TONE_ICON[vTone] + " " : ""}${w.vaultLook().text}`, vTone) +   // 금고 낱말은 위 칸·은행 앱과 같은 판정(World.vaultLook)
     mvKpi("🪙 마을 돈", `🪙${fmtNum(A)}`, ratio === null ? "갈매미 주머니 · 금고가 비었어요" : `갈매미 주머니 · 금고의 ${ratio < 10 ? ratio.toFixed(1) : Math.round(ratio)}배`) +
     mvKpi("📈 물가", `${mi.index} <span class="mon-ar" data-dir="${ar.tone}">${ar.icon}</span>`, ar.text, ar.tone === "up" ? "warn" : "") +
     mvKpi("🏛️ 기준금리", rateText(mi.rateOn), mi.rauto ? "은행장 자동" : mi.rateOn > 2 ? "저금이 늘어요" : mi.rateOn < 2 ? "더 써요" : "보통") + `</div>`;

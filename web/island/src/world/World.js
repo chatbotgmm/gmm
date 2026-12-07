@@ -1034,10 +1034,11 @@ export class World {
     const adapting = mon.adapt > 0; if (adapting) mon.adapt--;
     mon.pi = adapting ? 0 : MON.piOf(mon.Pstar, mon.P); mon.P = MON.nextP(mon.P, mon.pi);
     if (!mon.started) { mon.started = 1; this.emit("monStart", {}); }
-    // 자동: 하루 한 칸
+    // 자동: 하루 한 칸. 금고가 남아돎이면(띠 vaultBand, 저녁 장보기를 넣은 뒤) 물가 대신 금고를 봄: 내리지 않고 한 칸 올림(출구인 원자재 매입을 엶).
+    //  손으로 고른 단계(setIssue → auto 꺼짐)는 이 블록을 안 거치므로 그대로 지킴
     if (mon.auto && !adapting) {
-      const i = Math.max(0, MON.STEPS.indexOf(mon.step)), k = MON.autoStep(i, mon.pi, mon.P, usedShare);
-      if (k !== i) { this.emit("monAuto", { from: mon.step, to: MON.STEPS[k], up: k > i }); mon.step = MON.STEPS[k]; }
+      const vw = this.vaultBand().word, i = Math.max(0, MON.STEPS.indexOf(mon.step)), k = MON.autoStep(i, mon.pi, mon.P, usedShare, vw);
+      if (k !== i) { this.emit("monAuto", { from: mon.step, to: MON.STEPS[k], up: k > i, why: vw === "idle" ? "idle" : null }); mon.step = MON.STEPS[k]; }
     }
     mon.cap = MON.capOf(mon.step, n); mon.left = mon.cap; mon.used = 0; mon.flags.cap = 0; mon.printed = 0;
     // 소식(사태마다 한 번)
@@ -1086,6 +1087,8 @@ export class World {
     const d = newsDay(this.time), outs = (this.bank?.ledger || []).filter(e => e.day < d).map(e => (e.fees || 0) + (e.wages || 0) + (e.interest || 0) + (e.grant || 0));
     const b = RT.vaultBand(outs, this.units.length); return { ...b, word: RT.vaultWord(Math.floor(this.bank?.vault || 0), b) };
   }
+  /** 금고 한 낱말(rate.js vaultLook): 위 칸·은행 앱 머리·띠 카드·자세히 보기가 모두 이것을 씀 → { key: empty|short|ok|idle, text } */
+  vaultLook() { return RT.vaultLook(this.economy ? this.vaultState() : "ok", this.monOn() ? this.vaultBand().word : null); }
   /** 금고가 띠 위(남아돎)로 처음 올라가면 vaultIdle 한 번(띠 안으로 돌아오면 다시 알림) */
   checkIdle() {
     const f = this.bank.mon.flags, b = this.vaultBand();

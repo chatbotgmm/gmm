@@ -83,19 +83,19 @@ export function bankFrontHtml(list) {
     `<button type="button" class="bk2-go" data-bkfront="go" aria-label="은행 보러 가기">보러 가기</button></div>`;
 }
 
-/** 잔액 카드 상태 글 */
-export const vaultToneText = st => st === "empty" ? "바닥났어요" : st === "low" ? "얼마 안 남았어요" : "넉넉해요";
+/** 잔액 카드 상태 글: 위 칸·띠 카드와 같은 판정(World.vaultLook → rate.js vaultLook)의 낱말 그대로(바닥 · 모자람 · 알맞음 · 남아돎) */
+export const vaultToneText = look => look?.text || "알맞음";
 /** 내 금고 칸 */
 function bankVaultHtml(w, { hint = false, more } = {}) {
-  const bk = w.bank, st = w.vaultState(), t = dayFlow(todayOf(w)), mi = w.monInfo?.(), vault = Math.floor(bk.vault || 0);
+  const bk = w.bank, st = w.vaultState(), look = w.vaultLook(), t = dayFlow(todayOf(w)), mi = w.monInfo?.(), vault = Math.floor(bk.vault || 0);
   const owedGulls = (w.units || []).filter(u => (u.wageOwed || 0) > 0), owed = Math.floor(bk.owed || 0);
   const tone = st === "empty" || st === "low" ? st : "ok", ei = mi ? w.emergInfo() : null;   // 🖨️ 긴급 발행(개편 R4): 마을 3일에 한 번, 금고가 모자랄 때만
   const mintBtn = !ei ? "" : ei.ready && ei.pay === false ? `<button type="button" class="bk2-mint" disabled>🫧 꿈방울 ${ei.cost.dream}개가 있어야 찍어요</button>`   // 🫧 꿈방울 비용(#47): 열어도 못 찍으니 막음
     : ei.ready
     ? `<button type="button" class="bk2-mint" data-mint="open">${tone === "empty" && owed > 0 ? "🖨️ 긴급 발행으로 품삯 주기" : "🖨️ 긴급 발행"}</button>`
     : ei.short ? `<button type="button" class="bk2-mint" disabled>🖨️ 긴급 발행은 ${ei.wait}일 뒤에</button>` : "";
-  const card = `<section class="bk2-card" data-tone="${tone}" aria-label="내 금고 ${fmtNum(vault)}, ${vaultToneText(st)}">` +
-    `<div class="bk2-top"><span>내 금고</span><span class="bk2-pill">${vaultToneText(st)}</span></div>` +
+  const card = `<section class="bk2-card" data-tone="${tone}" aria-label="내 금고 ${fmtNum(vault)}, ${vaultToneText(look)}">` +
+    `<div class="bk2-top"><span>내 금고</span><span class="bk2-pill">${vaultToneText(look)}</span></div>` +
     `<div class="bk2-bal"><span class="bk2-coin" aria-hidden="true">🪙</span><b class="bk2-num" data-v="${vault}">${fmtNum(vault)}</b></div>` +
     `<p class="bk2-line">오늘 들어온 돈 <b>${bkSum(t.inSum, "+")}</b> 나간 돈 <b>${bkSum(t.outSum, "−")}</b></p>` +
     (owed > 0 ? `<p class="bk2-line">밀린 품삯 <b>🪙${fmtNum(owed)}</b> 갈매미 ${owedGulls.length || 1}마리</p>` : "") + mintBtn + `</section>`;
@@ -108,7 +108,7 @@ function bankVaultHtml(w, { hint = false, more } = {}) {
     : `<p class="k-foot bk2-none">아직 오늘 오간 돈이 없어요.</p>`);
   const band = hint ? `<p class="bk2-band" role="note">🏦 은행 건물을 누르면 여기로 와요</p>` : "";
   const peek = `<p class="k-foot bk2-peek">🚪 섬에서 은행 문을 톡 누르면 안을 들여다볼 수 있어요</p>`;
-  const vb = mi ? vaultBandHtml(w.vaultBand(), vault) + `<div class="k-list rt-minil">${rateMiniHtml(mi)}</div>` : "";   // 🏛️ 금고 알맞음 띠 + 기준금리 한 줄(개편 R4)
+  const vb = mi ? vaultBandHtml(w.vaultBand(), vault, look, { auto: mi.auto !== false }) + `<div class="k-list rt-minil">${rateMiniHtml(mi)}</div>` : "";   // 🏛️ 금고 알맞음 띠 + 기준금리 한 줄(개편 R4)
   return band + card + vb + bankFrontHtml(bankFrontOf(w)) + peek + empty + ledger;
 }
 /** 내역 칸: 날짜별(오늘·어제·n일 전, 많아야 7일) 쉬운 말 줄 */

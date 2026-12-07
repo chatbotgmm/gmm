@@ -40,7 +40,7 @@ const sign = (n, cls) => `<b class="${cls}">${cls === "up" ? "+" : "−"}${fmtNu
 export function bankHtml(w, more = (k, t, h, o) => moreBox(k, t, h, o), { only = null } = {}) {   // only = 고른 접기만(머리 없이, 갈매폰 은행 앱의 「대출」 칸: ["loan", "town", "goods"], 자세히 보기 「내역」 칸: ["today"])
   if (!w.economy) return `<p class="dim">이 섬에는 공식은행이 없어요.</p>`;
   const bk = w.bank, state = w.vaultState(), owed = bk.owed || 0, t = dayFlow(todayOf(w)), pi = w.priceInfo();
-  const toneText = state === "empty" ? "바닥" : state === "low" ? "얼마 안 남음" : "넉넉해요";
+  const toneText = w.vaultLook().text;   // 위 칸·은행 앱과 같은 판정(World.vaultLook)
   const head = sumHead({ icon: "🏦", big: `🪙${fmtNum(bk.vault)}`, label: "내 금고", tone: state, toneText,
     lineHtml: `오늘 ${sign(t.inSum, "up")} · ${sign(t.outSum, "down")}${owed > 0 ? ` · 💸 밀린 품삯 🪙${fmtNum(owed)}` : ""}` });
   const mi = w.monInfo?.(), mpi = mi ? Math.round(mi.pi * 1000) / 10 : 0;

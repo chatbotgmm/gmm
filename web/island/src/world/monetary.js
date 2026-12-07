@@ -126,9 +126,10 @@ export const nextP = (P, pi) => monClamp(P * (1 + pi), P_MIN, P_MAX);
 export const scaleP = (base, P, lo = 1) => Math.max(lo, Math.round(base * P));
 /** 자동 모드: 단계 칸 i(STEPS 번호) → 내일 칸. 물가가 오르면 한 칸 내림, 내리면 한 칸 올림(예전 '일감 없음이 많으면 올림'은 상인 B안에서 없앰).
  *  올림은 어제 매입이 한도의 AUTO_USED 이상일 때만(한도가 남는데 값이 내리면 돈이 아니라 물건이 모자란 것 → 쓰지 않을 한도를 감아 두지 않음). 칸은 1(아주 적게) ~ 맨 위 */
-export function autoStep(i, pi, P, usedShare = 1) {
+export function autoStep(i, pi, P, usedShare = 1, vword = null) {
   const gap = Math.log(Math.max(1e-3, P)); let k = i;
-  if (pi > 0.008 || (gap > 0.05 && pi > -0.005)) k = i - 1;
+  if (vword === "idle") k = usedShare >= AUTO_USED ? i + 1 : i;   // 금고가 남아돎(rate.js vaultWord): 물가가 올라도 내리지 않음. 어제 한도를 거의 다 썼으면 한 칸 올림(출구를 엶), 덜 썼으면 그대로(와인드업 방지)
+  else if (pi > 0.008 || (gap > 0.05 && pi > -0.005)) k = i - 1;
   else if ((pi < -0.008 || (gap < -0.05 && pi < 0.005)) && usedShare >= AUTO_USED) k = i + 1;
   return monClamp(k, 1, STEPS.length - 1);
 }
