@@ -575,22 +575,29 @@ let talkWait = null;                                                            
 function startTalk(u, mode = "face") {
   if (!u || !world.units.includes(u) || !ready) return false;
   if (!hud.phone.hidden) hud.closePhone(); hud.houseCard?.(null);
+  if (talkView.isOpen) talkView.close(true);   // 앞 이야기를 먼저 닫음: 같은 갈매미에게 다시 걸 때 open() 안의 close가 새로 건 talkHold를 풀지 않게
   const b = u.insideBuildingId != null ? world.buildings.get(u.insideBuildingId) : null, asleep = isAsleep(u), bname = b ? BUILDINGS[b.defId]?.name || "건물" : "";
   const hold = () => { if (!asleep) { u.talkHold = true; } };
+  // 📞 내가 건 전화(사용자 요청): 카메라를 움직이지 않고 걸려 온 전화와 같은 통화 카드로(ui/talkView.js #talkCall). 대사·고르기·정·자는 갈매미 규칙은 같은 talkView
+  //  걸려 온 전화 띠가 떠 있으면 먼저 정리(받던 중이면 받은 전화로, 울리던 중이면 못 받은 전화로) → 같은 자리에 카드 두 장이 겹치지 않음. 그 뒤로는 talkView가 판(gate)을 잡아 새 전화가 기다림
+  if (mode === "call") {
+    if (hud.callCur) hud.callEnd(true);
+    const where = asleep ? (bname ? `💤 ${bname} 안에서 자는 중` : "💤 자는 중") : bname ? `${bname} 안에서 받았어요` : inRoom() ? "밖에서 받았어요" : "";
+    if (!asleep) u.talkHold = true;
+    const ok = talkView.open(u, { mode: "call", cam: null, where }); if (!ok) u.talkHold = false; return ok;
+  }
   const open = (cam, where = "") => { const prev = u.anim; hold(); if (cam === islandCam && !asleep && u.state !== "Sit") u.anim = "Idle";
-    const ok = talkView.open(u, { mode: mode === "call" ? "call" : "face", cam, where }); if (ok && talkView.cur) talkView.cur.anim = cam === islandCam && !asleep && u.state !== "Sit" ? prev : undefined; else u.talkHold = false; return ok; };
+    const ok = talkView.open(u, { mode: "face", cam, where }); if (ok && talkView.cur) talkView.cur.anim = cam === islandCam && !asleep && u.state !== "Sit" ? prev : undefined; else u.talkHold = false; return ok; };
   if (b) {
     const inThis = (roomView.isOpen && roomView.b === b) ? roomView : (peekView.isOpen && peekView.b === b) ? peekView : null;
     if (inThis) return open(viewCamOf(inThis));
-    if (mode === "call") return open(null, asleep ? `💤 ${bname} 안에서 자는 중` : `📞 ${bname} 안에서 받았어요`);
     // 마주 보러 가기: 그 건물 안으로 들어가 이야기(집 = 방, 공공 건물 = 들여다보기). 못 들어가는 건물이면 얼굴 판
     hud.leaveRoom(); if (tools.mode !== "view") tools.setMode("view");
     if (BUILDINGS[b.defId]?.house && world.isDone(b)) { unitControl.setFollow(null, true); roomView.open(world, b); talkWait = { u, rv: roomView, t: 0 }; return true; }
     if (canPeek(world, b) && openPeek(b)) { talkWait = { u, rv: peekView, t: 0 }; return true; }
     return open(null, `${bname} 안에 있어요`);
   }
-  if (mode === "call" && asleep) return open(null, "💤 자는 중");
-  if (inRoom()) { if (mode === "call") return open(null, "📞 밖에서 받았어요"); hud.leaveRoom(); }
+  if (inRoom()) hud.leaveRoom();
   if (tools.mode !== "view") tools.setMode("view");
   const prevFollow = unitControl.follow;                                          // 끝나면 따라가기도 전처럼(전화·만나러 가기 뒤 카메라가 그 갈매미 쪽으로 다시 끌려가지 않게 — R11 검토)
   if (prevFollow !== u) unitControl.setFollow(u, true);
@@ -603,14 +610,15 @@ function stepTalkWait(dt) {
   const v = w.rv.gulls.get(w.u.unitId); w.t += dt;
   if (v?.root?.parent) { talkWait = null; if (w.rv === roomView && roomView.life.get(w.u.unitId)?.li !== roomView.li) roomView.setLevel(roomView.life.get(w.u.unitId).li); startTalk(w.u, "face"); return; }
   if (w.rv === roomView && w.t > 0.3) { const G = roomView.life.get(w.u.unitId); if (G && G.li !== roomView.li) roomView.setLevel(G.li); }   // 다른 층에 있으면 그 층으로
-  if (w.t > 2) { talkWait = null; startTalk(w.u, "call"); }
+  if (w.t > 2) { talkWait = null; const u = w.u, bd = world.buildings.get(u.insideBuildingId); if (!isAsleep(u)) u.talkHold = true;   // 안 보이면 얼굴 판(만나러 가기라 통화 카드가 아님)
+    if (!talkView.open(u, { mode: "face", cam: null, where: bd ? `${BUILDINGS[bd.defId]?.name || "건물"} 안에 있어요` : "" })) u.talkHold = false; }
 }
 hud.onTalk = (u, mode) => startTalk(u, mode);
 roomView.onTalk = id => { const u = world.units.find(o => o.unitId === id); if (u) startTalk(u, "face"); };
 peekView.onTalk = id => { const u = world.units.find(o => o.unitId === id); if (u) startTalk(u, "face"); };
 const roomExit = roomView.onExit, peekExit = peekView.onExit;
-roomView.onExit = () => { talkWait = null; if (talkView.isOpen && talkView.cur?.u?.insideBuildingId != null) talkView.close(true); roomExit?.(); };
-peekView.onExit = () => { talkWait = null; if (talkView.isOpen && talkView.cur?.u?.insideBuildingId != null) talkView.close(true); if (world.shift && !SHIFT_KINDS[world.shift.kind]?.island) world.shiftEnd("leave"); peekExit?.(); };   // 🙋 나가기·Esc·문 = 거들기 판도 끝(결과 카드는 섬에서 보임). 섬 화면 판(📮)은 들여다보기와 상관없어 그대로 둠
+roomView.onExit = () => { talkWait = null; if (talkView.isOpen && talkView.cur?.mode !== "call" && talkView.cur?.u?.insideBuildingId != null) talkView.close(true); roomExit?.(); };
+peekView.onExit = () => { talkWait = null; if (talkView.isOpen && talkView.cur?.mode !== "call" && talkView.cur?.u?.insideBuildingId != null) talkView.close(true); if (world.shift && !SHIFT_KINDS[world.shift.kind]?.island) world.shiftEnd("leave"); peekExit?.(); };   // 🙋 나가기·Esc·문 = 거들기 판도 끝(결과 카드는 섬에서 보임). 섬 화면 판(📮)은 들여다보기와 상관없어 그대로 둠
 // 🙋 옆에서 거들기 한 판(world/shift.js · ui/shiftPanel.js): 입구 둘 = 들여다보기 머리 판 「🙋 내가 맡아 볼래요」 · 건물 카드 data-act="help". 판 동안 배속 ×1(frameBody shiftSteps)
 const shiftPanel = new ShiftPanel({ sfx });
 const shiftFx3d = new ShiftFx3d({ peek: peekView, renderer }), shiftFx = new ShiftFx({ panel: shiftPanel, sfx, hud: () => hud, faceOf: name => shiftFx3d.faceOf(name) });   // ✨ 거들기 효과 층(ui/shiftFxRules.js 머리 글): 판 효과(DOM) + 들여다보기 3D 효과

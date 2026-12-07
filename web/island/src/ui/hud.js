@@ -38,6 +38,7 @@ import { dreamShopHtml, dreamShopKey, dreamShopCan } from "./dreamShopView.js";
 import { stateLabelOf, giftPickHtml, giftSwaps, GIFT_IN_MIN, stampShopHtml, stampShopKey, stampBadge, FORM_ICONS, petButtonOf, gullCardOf, gullMiniLine, gullDetailParts } from "./gullView.js";
 import { mountUpgrade, hideUpgrade } from "./upgradeView.js";
 import { townAppHtml, marketAppHtml, priceCellHtml, dailyHead, wishListHtml, dexCounts, dexHeadHtml, toastHtml } from "./appViews.js";
+import { kwSegs, kwFill, kwDict } from "./talkKeys.js";
 import { phoneTopHtml, contactsEmptyHtml, callsHtml, msgListHtml, msgThreadHtml, msgTitleOf, roomIdOf, soonHtml } from "./homeApps.js";
 import { bagViewHtml, bagEntries, bagFresh, bagCounts, bagGive, giftFaces, BAG_SAY } from "./bagView.js";
 import { unreadRooms, markSeen, roomMeta, canCall, countCall, logCall, postMsg, CALL_RING_MS, CALL_WAIT_MS } from "../world/messages.js";
@@ -1460,7 +1461,7 @@ export class Hud {
     clearInterval(this.callRingT); clearTimeout(this.callT); this.callAnswered = true;
     el.classList.add("talk"); const talk = el.querySelector(".cb-talk"), box = talk.querySelector(".cb-lines"); talk.hidden = false;
     el.querySelector(".cb-topic").textContent = "📞 통화 중";
-    c.lines.forEach((l, i) => setTimeout(() => { if (this.callCur !== c) return; const p = document.createElement("p"); p.textContent = l; box.appendChild(p); }, i * 1300));
+    c.lines.forEach((l, i) => setTimeout(() => { if (this.callCur !== c) return; const p = document.createElement("p"); kwFill(p, kwSegs(l, kwDict(this.world))); box.appendChild(p); }, i * 1300));
     this.callT = setTimeout(() => { if (this.callCur === c) this.callEnd(true); }, c.lines.length * 1300 + 9000);   // 다 듣고 가만히 두면 저절로 끊김
   }
   /** 끊기. ok = 받은 전화(통화 기록 「받은 전화」, 대화방엔 읽은 것으로), 아니면 못 받은 전화(할 말이 메시지로 남아 안 읽은 수에 듦) */

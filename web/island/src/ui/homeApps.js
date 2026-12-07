@@ -3,11 +3,12 @@
 //  · 💬 메시지(R2, 메신저 관습으로 다시 짬): 대화방 목록(소제목 없는 한 목록, 오늘 아침 모임이 오면 은행장 방 📌 고정, 끝에 📰 소식 채널) · 대화방 안(프로필 소개 + 날짜 구분선 + 묶음 말풍선 + 통화는 가운데 작은 줄 + 아래 빠른 행동 칩, 자유 입력 칸 없음)
 //  · 🎒 배낭: ui/bagView.js로 옮김(그림 격자 + 누르면 🎁 건네기 · 🏚️ 저장고 · 🏠 집에 놓기)
 //  · 📸 끼룩, 📷 카메라: 아직 없는 기능이라 「곧 열려요」 쪽(꾸민 자료 없음)
-// 새로 쓰는 플레이어 글에는 가운뎃점과 괄호를 쓰지 않음(가독성 규칙). 이름은 모두 이스케이프.
+// 새로 쓰는 플레이어 글에는 가운뎃점과 괄호를 쓰지 않음(가독성 규칙). 이름은 모두 이스케이프(말풍선 글은 kwHtml이 이스케이프).
 import { kEsc, kSeg, kList, kEmpty, kCard } from "./phoneKit.js";
 import { newsDay } from "../world/news.js";
 import { roomMeta, visibleMsgs, unreadIn, isGullRoom, todayDigest, digestShown, realDayName, clockText, ROOM_CAP } from "../world/messages.js";
 import { atKey } from "./qolViews.js";
+import { kwHtml, kwDict } from "./talkKeys.js";
 
 // ---- 📞 전화
 export const PHONE_TABS = [{ v: "contacts", label: "연락처" }, { v: "calls", label: "최근 통화" }];
@@ -113,9 +114,10 @@ export function msgListHtml(w, { adv = false, jobIcon = () => "🐦", now = Date
   return `${none}<div class="m-rooms">${pinned.map(r => row(r, true)).join("")}${rest.map(r => row(r, false)).join("")}${newsRow}</div>`;
 }
 /** 말풍선 하나(받은 말). 전화 기록과 아침 모임 3줄은 모양이 조금 다름 */
-function bubbleHtml(m, adv) {
+//  핵심 낱말(갈매미 이름 · 건물 · 물건 · 🪙 금액 …)은 굵게 + 강조색(ui/talkKeys.js, 한 줄에 2개까지). 이미 굵은 아침 모임 제목은 그대로
+function bubbleHtml(m, adv, kd) {
   const lines = m.lines ? digestShown(m.lines, adv) : null;
-  const body = lines ? `<b class="m-btitle">${kEsc(m.text)}</b><ul class="m-lines">${lines.map(l => `<li>${kEsc(l.t)}</li>`).join("")}</ul>` : `<span>${kEsc(m.text)}</span>`;
+  const body = lines ? `<b class="m-btitle">${kEsc(m.text)}</b><ul class="m-lines">${lines.map(l => `<li>${kwHtml(l.t, kd)}</li>`).join("")}</ul>` : `<span>${kwHtml(m.text, kd)}</span>`;
   const act = m.act ? `<button type="button" class="m-act" data-mact="${kEsc(atKey(m.act.at))}">${kEsc(m.act.label)}</button>` : "";
   return `<div class="m-bub${m.call ? ` m-call ${m.call}` : ""}${lines ? " m-digest" : ""}"><span class="m-ic" aria-hidden="true">${kEsc(m.icon)}</span><div class="m-btx">${body}${act}</div></div>`;
 }
@@ -148,7 +150,7 @@ export function msgThreadHtml(w, thread, { adv = false, jobIcon = () => "🐦", 
   const intro = `<div class="m-intro">${avatarHtml(id, meta, "lg")}<b>${kEsc(name)}</b>${sub ? `<span>${kEsc(sub)}</span>` : ""}<span class="m-keep">최근 ${ROOM_CAP}개 메시지가 남아요</span></div>`;
   const list = visibleMsgs(box?.rooms?.[id], adv), compose = composeHtml(id, u);
   if (!list.length) return `<div class="m-chat">${intro}${kEmpty({ icon: "💬", title: u ? `아직 ${u.name}에게 온 메시지가 없어요` : "아직 온 메시지가 없어요", text: u ? "부탁하거나 고마울 때 메시지를 보내요." : "소식이 생기면 여기로 와요." })}${compose}</div>`;
-  const parts = []; let lastDay = null;
+  const parts = [], kd = kwDict(w); let lastDay = null;
   list.forEach((m, i) => {
     const d = realDayName(m.at, now), prev = list[i - 1], next = list[i + 1];
     if (d !== lastDay) { lastDay = d; parts.push(`<div class="m-day" role="separator">${d}</div>`); }
@@ -158,7 +160,7 @@ export function msgThreadHtml(w, thread, { adv = false, jobIcon = () => "🐦", 
     const shown = m.call ? { ...m, text: callBody(m.text).trim() } : m;
     if (m.call && !shown.text && !m.act) return;   // 남은 말도 단추도 없는 통화는 가운데 줄만   // 말풍선 글은 bubbleHtml이 그대로 그림(이름과 인자 그대로)
     parts.push(`<div class="m-row${first ? " first" : " cont"}">${first ? avatarHtml(id, meta, "sm") : `<span class="m-avgap" aria-hidden="true"></span>`}<div class="m-col">` +
-      `${first ? `<span class="m-name">${kEsc(name)}</span>` : ""}<div class="m-bline">${bubbleHtml(shown, adv)}${last ? `<time class="m-time">${kEsc(clockText(m.at))}</time>` : ""}</div></div></div>`);
+      `${first ? `<span class="m-name">${kEsc(name)}</span>` : ""}<div class="m-bline">${bubbleHtml(shown, adv, kd)}${last ? `<time class="m-time">${kEsc(clockText(m.at))}</time>` : ""}</div></div></div>`);
   });
   return `<div class="m-chat">${intro}<div class="m-thread" role="log" aria-label="${kEsc(meta.name)} 대화">${parts.join("")}</div>${compose}</div>`;
 }
