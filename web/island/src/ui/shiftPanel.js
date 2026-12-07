@@ -9,6 +9,9 @@
 import { SHIFT_KINDS, BATH_MIN, BATH_MAX, BATH_PREP_BAND, SHIFT_PAY_MIN, bathBand, inBand, payCap, DRINKS, DRINK_IDS, ORDER_SECS, BAKE_OK, BAKE_GOLD, BAKE_BURN, BAKE_LOST } from "../world/shift.js";
 import { formOf } from "../world/evolve.js";
 import { BOOKS, BOOK_IDS, BOOK_SECS, NOTE_FALL } from "../world/shift.js";
+// 🏦📮 3단계 놀이 칸(ui/shiftPanelTask.js) · 결과 카드 한 줄(shift.js TASK_ROW)
+import { TASK_PLAY, TASK_PRESS, TASK_TAP, taskShell, taskKey, taskCss, overlayUp } from "./shiftPanelTask.js";
+import { TASK_ROW } from "../world/shift.js";
 
 const SP_CSS = `
 #shiftPanel { position: fixed; left: calc(var(--safe-l, 0px) + 8px); right: calc(var(--safe-r, 0px) + 8px); bottom: calc(var(--safe-b, 0px) + 8px); margin: 0 auto; max-width: calc(560*var(--u, 1px)); z-index: calc(var(--z-room, 15) + 2);
@@ -81,13 +84,14 @@ export const shiftTitle = kind => SHIFT_KINDS[kind] ? `${SHIFT_KINDS[kind].icon}
 export const shiftGuide = (kind, n) => !SHIFT_KINDS[kind] ? "" : n ? SHIFT_KINDS[kind].how : SHIFT_KINDS[kind].prep;
 /** 목욕탕 손님 한 줄: 좋아하는 구간 안이면 하아, 차가우면 덜덜, 뜨거우면 후 */
 export const bathMood = (T, band) => T < band[0] ? "🥶 조금 미지근해요" : T > band[1] ? "😵 앗 뜨거워요" : "♨️ 하아~";
-/** 결과 카드 HTML. canAgain: 「한 판 더」를 보일지(들여다보기 안일 때) */
+/** 결과 카드 HTML. canAgain: 「한 판 더」를 보일지(들여다보기 판은 들여다보기 안일 때, 📮 섬 판은 섬 화면일 때) */
 export function resultHtml(r, { canAgain = false, P = 1 } = {}) {
   if (!r) return "";
   const k = SHIFT_KINDS[r.kind] || { icon: "🙋", name: "거들기", guest: "손님" }, rows = [];
   rows.push(r.guests ? `${k.guest} ${r.guests}마리를 거들었어요` : "손님이 없어서 준비를 해 뒀어요");
   if (r.made > 0) rows.push(r.kind === "bakery" ? `🥐 빵 ${r.made}판을 구웠어요` : `☕ 주문 ${r.made}잔을 맞게 냈어요`);
   if (r.count > 0 && COUNT_ROW3A[r.kind]) rows.push(COUNT_ROW3A[r.kind](r.count));   // 📚 · 🎭
+  if (r.tasks > 0 && TASK_ROW[r.kind]) rows.push(TASK_ROW[r.kind](r.tasks));
   if (r.short) rows.push(`${SHIFT_PAY_MIN}초 넘게 거들면 수고비를 받아요`);
   else if (r.economy) rows.push(r.coins > 0 ? `🪙 ${r.coins} 금고에 들어왔어요` : "오늘 수고비는 다 받았어요");
   if (r.economy && !r.short && r.coins > 0 && r.full) rows.push(`오늘 수고비는 🪙 ${payCap(P)}까지예요`);
@@ -107,6 +111,7 @@ export class ShiftPanel {
     // 숨결 톡·침대 정리는 누른 순간(pointerdown)에 판정 — click은 손을 뗄 때라 박자가 늦음. 그 뒤 오는 click(detail > 0)은 건너뜀, 키보드 Enter의 click(detail 0)은 받음
     const TAP = new Set(["beat", "prep", "cup", "bake"]);
     for (const a of SP3A_TAPS) TAP.add(a);   // 📚 칸 · 🎭 톡
+    for (const a of TASK_TAP) TAP.add(a); taskCss();
     el.addEventListener("click", e => { const t = e.target.closest?.("[data-sp]"); if (!t) return; t.blur?.(); if (TAP.has(t.dataset.sp) && e.detail > 0) return; this.press(t.dataset.sp, t.dataset.id, e); });   // 누른 단추에 포커스가 남으면 스페이스가 한 번 더 누름
     el.addEventListener("pointerdown", e => {
       const t = e.target.closest?.("[data-sp]"); if (!t || e.button > 0) return;
@@ -117,8 +122,9 @@ export class ShiftPanel {
     addEventListener("keydown", e => {
       if (this.el.hidden || e.target?.closest?.("input, textarea")) return;
       // stopImmediatePropagation: 같은 window의 keys.js(Esc → 폰 메뉴 · Space 단축키)가 함께 돌지 않게. 들여다보기 안의 Esc는 peek.js가 먼저 받아 여기까지 오지 않음(카드는 섬에 남음)
-      if (this.mode === "res" && e.code === "Escape" && !document.body.classList.contains("inpeek")) { e.preventDefault(); e.stopImmediatePropagation(); this.closeResult(); return; }
+      if (this.mode === "res" && e.code === "Escape" && !document.body.classList.contains("inpeek") && !overlayUp()) { e.preventDefault(); e.stopImmediatePropagation(); this.closeResult(); return; }
       if (sp3aKey(this, e)) return;   // 📚 1 2 3 · 🎭 스페이스
+      if (this.mode === "play" && taskKey(this, e)) return;   // 🏦📮 1 2 3 · 스페이스 · 섬 판 Esc
       const cupKey = /^Digit[1-3]$/.test(e.code) && this.world?.shift?.kind === "cafe";   // ☕ 1 2 3 = 잔 셋
       if (this.mode !== "play" || (e.code !== "Space" && !cupKey)) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return;
       const run = this.world?.shift; if (!run) return;
@@ -138,6 +144,7 @@ export class ShiftPanel {
     if (act === "close") { this.closeResult(); return; }
     if (act === "again") { this.onAgain?.(); return; }
     if (act === "pick") { this.sel = id; this.key = ""; return; }
+    if (TASK_PRESS[act]) { TASK_PRESS[act](this, w, id); return; }
     if (act === "beat") { const r = w.shiftAct("beat", id); if (r && r.judge !== "wait") { this.say(BEAT_SAY[r.judge]); this.sfx?.chime?.(r.judge === "good" ? [659, 880] : r.judge === "ok" ? [587] : [392], 0.06, 0.06); } return; }
     if (act === "prep") { if (w.shiftAct("prep")) { this.say(w.shift?.kind === "cafe" ? "🧽 뽀득, 컵이 반짝여요" : "🛏️ 톡톡, 침대가 반듯해졌어요"); this.sfx?.chime?.([523], 0.05, 0.05); } return; }
     if (act === "cup") { const r = w.shiftAct("cup", id); if (r && r.judge !== "lock") { this.say(CUP_SAY[r.judge]); this.sfx?.chime?.(r.judge === "good" ? [659, 880] : r.judge === "ok" ? [587] : [392], 0.06, 0.06); } return; }
@@ -153,8 +160,9 @@ export class ShiftPanel {
     const run = world?.shift;
     if (run) { if (this.mode !== "play" || this.runRef !== run) this.buildPlay(run); this.stepPlay(run, dt); return; }
     const r = world?.shiftResult;
-    if (r && r !== this.seen) { this.seen = r; this.res = r; this.mode = "res"; this.el.hidden = false; this.el.innerHTML = resultHtml(r, { canAgain: inPeek, P: world.monOn?.() ? world.bank.mon.P || 1 : 1 }); this.resPeek = inPeek; this.resAt = performance.now(); this.el.classList.toggle("sp-island", !inPeek); return; }
+    if (r && r !== this.seen) { this.seen = r; this.res = r; this.mode = "res"; this.el.hidden = false; this.el.innerHTML = resultHtml(r, { canAgain: SHIFT_KINDS[r.kind]?.island ? !inPeek : inPeek, P: world.monOn?.() ? world.bank.mon.P || 1 : 1 }); this.resPeek = inPeek; this.resAt = performance.now(); this.el.classList.toggle("sp-island", !inPeek); return; }
     if (this.mode === "play") { this.mode = null; this.el.hidden = true; this.el.textContent = ""; }
+    if (this.mode === "res" && !this.resPeek && inPeek && SHIFT_KINDS[this.res?.kind]?.island) { this.resPeek = true; this.el.querySelector("[data-sp=again]")?.remove(); this.el.classList.remove("sp-island"); }   // 📮 섬 판 카드가 떠 있는데 들여다보기에 들어가면 「한 판 더」는 뺌
     if (this.mode === "res" && this.resPeek && !inPeek) { this.resPeek = false; this.el.querySelector("[data-sp=again]")?.remove(); this.el.classList.add("sp-island"); this.resAt = performance.now(); }   // 들여다보기를 나왔으면 「한 판 더」는 뺌 · 🔨·📱 줄 위로
     if (this.mode === "res" && !inPeek && performance.now() - this.resAt >= SP_RES_AUTO * 1000) this.closeResult();   // 섬에 남은 결과 카드는 잠시 뒤 저절로 닫힘(섬을 가리지 않게, 실제 시간)
   }
@@ -178,10 +186,12 @@ export class ShiftPanel {
         + `<div class="sp-btns"><button type="button" class="sp-heat" data-sp="heat">🔥 불 지피기</button><button type="button" data-sp="cold">🪣 찬물</button></div>`
         : `<div class="sp-chips"></div><div class="sp-play"><button type="button" class="sp-bubble" data-sp="beat" aria-label="숨결 방울 누르기"><i></i><b></b></button></div>`)
       + `<div class="sp-say" aria-live="polite"></div>`;
+    if (TASK_PLAY[run.kind]) { this.el.innerHTML = taskShell(run); this.slotKey = null; this.el.classList.toggle("sp-island", !!SHIFT_KINDS[run.kind].island); }   // 📮 섬 판은 🔨·📱 줄 위로
     this.bar = this.el.querySelector(".sp-bar > i"); this.guide = this.el.querySelector(".sp-guide");
   }
   stepPlay(run, dt) {
     const w = this.world, gs = w.shiftGuests(run);
+    if (TASK_PLAY[run.kind]) { TASK_PLAY[run.kind](this, run, gs, dt); return; }
     this.bar.style.width = `${Math.max(0, 100 * (1 - run.t / run.secs)).toFixed(1)}%`;
     const g = shiftGuide(run.kind, gs.length); if (this.guide.textContent !== g) this.guide.textContent = g;
     if ((this.sayT -= dt) <= 0 && this.sayT > -1) { this.sayT = -1; const s = this.el.querySelector(".sp-say"); if (s) s.textContent = ""; }

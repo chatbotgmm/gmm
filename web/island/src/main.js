@@ -77,6 +77,7 @@ import { ShiftPanel } from "./ui/shiftPanel.js";
 import { ShiftFx } from "./ui/shiftFx.js";
 import { ShiftFx3d } from "./render/shiftFx3d.js";
 import { FarmPanel } from "./ui/farmPanel.js";
+import { shiftKindOf, SHIFT_KINDS } from "./world/shift.js";
 import { Sfx } from "./audio/sfx.js";
 import { stepSurface } from "./audio/steps.js";
 import { SparkleView } from "./render/sparkles.js";
@@ -609,19 +610,20 @@ roomView.onTalk = id => { const u = world.units.find(o => o.unitId === id); if (
 peekView.onTalk = id => { const u = world.units.find(o => o.unitId === id); if (u) startTalk(u, "face"); };
 const roomExit = roomView.onExit, peekExit = peekView.onExit;
 roomView.onExit = () => { talkWait = null; if (talkView.isOpen && talkView.cur?.u?.insideBuildingId != null) talkView.close(true); roomExit?.(); };
-peekView.onExit = () => { talkWait = null; if (talkView.isOpen && talkView.cur?.u?.insideBuildingId != null) talkView.close(true); if (world.shift) world.shiftEnd("leave"); peekExit?.(); };   // 🙋 나가기·Esc·문 = 거들기 판도 끝(결과 카드는 섬에서 보임)
+peekView.onExit = () => { talkWait = null; if (talkView.isOpen && talkView.cur?.u?.insideBuildingId != null) talkView.close(true); if (world.shift && !SHIFT_KINDS[world.shift.kind]?.island) world.shiftEnd("leave"); peekExit?.(); };   // 🙋 나가기·Esc·문 = 거들기 판도 끝(결과 카드는 섬에서 보임). 섬 화면 판(📮)은 들여다보기와 상관없어 그대로 둠
 // 🙋 옆에서 거들기 한 판(world/shift.js · ui/shiftPanel.js): 입구 둘 = 들여다보기 머리 판 「🙋 내가 맡아 볼래요」 · 건물 카드 data-act="help". 판 동안 배속 ×1(frameBody shiftSteps)
 const shiftPanel = new ShiftPanel({ sfx });
 const shiftFx3d = new ShiftFx3d({ peek: peekView, renderer }), shiftFx = new ShiftFx({ panel: shiftPanel, sfx, hud: () => hud, faceOf: name => shiftFx3d.faceOf(name) });   // ✨ 거들기 효과 층(ui/shiftFxRules.js 머리 글): 판 효과(DOM) + 들여다보기 3D 효과
 function startShift(b) {
-  if (!b || !world.canShift(b)) return false;
+  if (!b || !world.canShift(b) || world.shift) return false;   // 판이 도는 중엔 새 판을 열지 않음(앞 판이 결과 카드 없이 사라지지 않게 — 섬 판 도중 다른 건물 카드)
+  if (SHIFT_KINDS[shiftKindOf(b.defId)]?.island) { if (inRoom() || tools.mode !== "view") return false; return !!world.shiftStart(b); }   // 📮 들여다보기 방이 없는 건물: 섬 화면에서 판(나가기는 그만하기 · Esc)
   if (!(peekView.isOpen && peekView.b === b)) { if (inRoom() || tools.mode !== "view" || !openPeek(b)) return false; }
   const run = world.shiftStart(b); if (run) { peekView.head(); peekView.fitT = 0; } return !!run;
 }
 peekView.canHelp = b => world.canShift(b) && !world.shift && !shiftPanel.res;   // 결과 카드가 떠 있으면 카드의 「한 판 더」 하나만
 peekView.onHelp = b => startShift(b);
 peekView.extraRects = () => shiftPanel.rects();
-shiftPanel.onAgain = () => { if (peekView.isOpen) startShift(peekView.b); };
+shiftPanel.onAgain = () => { if (peekView.isOpen) { startShift(peekView.b); return; } const r = shiftPanel.res, b = r && SHIFT_KINDS[r.kind]?.island ? world.buildings.get(r.bId) : null; if (b) startShift(b); };   // 📮 섬 판은 섬에서 한 판 더
 hud.onHelp = b => startShift(b);
 // 🌱 밭 가꾸기(world/farmHand.js · ui/farmPanel.js): 밭 카드 「🙋 내가 가꿔 볼래요」 · 목표 줄 「밭」. 섬 위 칸마다 그림 단추, 가꾸는 동안 배속 ×1(frameBody)
 //  카메라: 보던 방향 그대로 밭이 화면 가운데에 들게 거리만 맞춤(가까운 비스듬히는 각도를 viewCam이 지킴). 가까이 볼 수 있게 가까운 한계만 잠깐 4 m로, 끝나면 처음 시점으로 되돌림
@@ -868,6 +870,7 @@ function frameBody() {
   const steps = shiftSteps(simSteps(simSpeed, edition.speed), world.shift || world.farmHand);   // 🌱 밭 가꾸기도 거들기 판처럼 ×1                                // ⏩ 배속(유료판 ×1·×2·×3) × 시간 배수(시험) — 프레임당 최대 12번, 한 번의 dt는 그대로(0.05초 이하)
   world.showNumbers = !!tools && tools.mode !== "view";                           // 건설 모드에서만 갈매미 말풍선에 자원·돈 숫자(나무+2 · 🪙+12)
   if (ready) for (let k = 0; k < steps; k++) world.update(dt);                    // 불러오는 동안은 멈춤(탭이 숨으면 프레임 자체가 멈춤 + dt 상한 0.05초)
+  if (world.shift && SHIFT_KINDS[world.shift.kind]?.island && (tools.mode !== "view" || inRoom())) world.shiftEnd("leave");   // 📮 섬 판 도중 건설 도구나 집 방으로 가면 판을 끝냄(결과 카드는 보임)
   shiftPanel.update(world, dt, peekView.isOpen);                                   // 🙋 거들기 판·결과 카드(판 동안 위 steps는 1 — 배속 ×1로 묶음, 일시정지 없음)
   shiftFx.update(world, dt, peekView.isOpen);                                      // ✨ 거들기 효과: 판정 팝·입자·콤보·별 막대·결과 카드 별·동전·하트(판 바깥에선 쉼)
   if (!peekView.isOpen) shiftFx3d.update(world, dt);                              // ✨ 들여다보기를 닫으면 3D 효과를 비우고 떼어냄(한 번만 일하고 그다음은 바로 돌아감)

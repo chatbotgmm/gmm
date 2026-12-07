@@ -38,6 +38,8 @@ export const SHIFT_SPOTS = [
   { kind: "bakery" },   // 2단계: 🥐 굽기 타이밍
   { kind: "library" },  // 3단계: 📚 책 제자리 꽂기
   { kind: "stage" },    // 3단계: 🎭 박자 맞추기
+  { kind: "bank" },     // 3단계: 🏦 동전 세기
+  { kind: "post" },     // 3단계: 📮 편지 나누기(들여다보기 방이 없어 섬에서 판 — island)
 ];
 
 /** 떠날 마음 갈매미에게 해 줄 일(짧은 말). 정이 멀어짐·적응은 이야기, 살기 힘듦은 가장 힘든 살림 */
@@ -77,8 +79,8 @@ function nextShift(w) {
   for (const spot of SHIFT_SPOTS) {
     let best = null, bn = 0;
     for (const b of all) {
-      if (SH.shiftKindOf(b.defId) !== spot.kind || !w.canShift(b) || !canPeek(w, b)) continue;
-      const n = w.shiftGuests({ bId: b.id, kind: spot.kind }).length;
+      if (SH.shiftKindOf(b.defId) !== spot.kind || !w.canShift(b) || !(canPeek(w, b) || SH.SHIFT_KINDS[spot.kind]?.island)) continue;
+      const n = SH.SHIFT_KINDS[spot.kind]?.island ? (w.postHouses?.().length || 0) : w.shiftGuests({ bId: b.id, kind: spot.kind }).length;   // 📮 섬 판 손님은 편지 받을 집 주민(우체국 안 갈매미가 아님)
       if (n > bn) { best = b; bn = n; }
     }
     if (!best) continue;

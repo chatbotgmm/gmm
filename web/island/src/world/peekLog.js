@@ -45,6 +45,9 @@ export const PEEK_EVENTS = {
   shiftBook: ({ u, book }) => ({ u, say: `${BOOKS[book]?.icon || "📚"} 다 읽었어요` }),
   shiftShelf: ({ u }) => ({ u, say: "📖 고마워요" }),
   shiftCheer: ({ u }) => ({ u, say: "🎶 신나요" }),
+  // 🏦 은행 거들기 판(3단계, World.stepShiftTask·shiftTask): 손님이 내민 금액 · 딱 맞게 셈(📮 편지는 받는 갈매미가 우체국 밖이라 이 버퍼에 남지 않음 — inside)
+  shiftTaskAsk: ({ u, kind, n }) => kind === "bank" ? { u, say: `🪙 ${n} 세어 주세요` } : null,
+  shiftTaskDone: ({ u, kind }) => kind === "bank" ? { u, say: "🪙 딱 맞아요 ♪" } : { u, say: "💌 편지 왔다 ♪", inside: true },
 };
 /** 들르는 곳에 들어올 때 말(그 건물에서 실제로 하는 일: catalog visit) */
 export const VISIT_SAY = { bakery: "🥐 빵 사러 왔어요", library: "📚 책 읽으러 왔어요", bathhouse: "♨️ 몸 담그러 왔어요", stage: "🎵 노래하러 왔어요", museum: "🖼️ 구경하러 왔어요", aquarium: "🐠 물고기 보러 왔어요" };
@@ -81,6 +84,8 @@ export function peekLine(e) {
     case "shiftBook": return `${josa(n, "이", "가")} 책을 반납했어요`;
     case "shiftShelf": return `${josa(n, "이", "가")} 책을 꽂아 줘서 고맙대요`;
     case "shiftCheer": return `${josa(n, "이", "가")} 신나게 노래했어요`;
+    case "shiftTaskAsk": return `${josa(n, "이", "가")} 동전을 내밀었어요`;
+    case "shiftTaskDone": return (e.say || "").startsWith("💌") ? `${josa(n, "이", "가")} 편지를 받았어요` : `${josa(n, "이", "가")} 동전을 맞게 받았어요`;
     default: return "";
   }
 }

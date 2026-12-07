@@ -35,9 +35,11 @@ export const SHIFT_KINDS = {
   bakery: { icon: "🥐", name: "굽기 타이밍", secs: 50, how: "오븐 막대가 노릇한 칸에 오면 꺼내기를 톡 눌러요", prep: "손님이 없어요. 빵 굽기를 연습해 둬요", guest: "손님" },
   library: { icon: "📚", name: "책 제자리 꽂기", secs: 50, how: "책 색을 보고 맞는 책장 칸을 톡 눌러요", prep: "손님이 없어요. 수레에 쌓인 책을 제자리에 꽂아 둬요", guest: "손님" },
   stage: { icon: "🎭", name: "박자 맞추기", secs: 50, how: "내려오는 음표가 줄에 닿을 때 톡 눌러요", prep: "노래하는 손님이 없어요. 무대에서 혼자 박자를 연습해 둬요", guest: "가수" },
+  bank: { icon: "🏦", name: "동전 세기", secs: 50, how: "손님이 내민 돈만큼 동전을 톡톡 모아요. 넘치면 처음부터 다시 세요", prep: "손님이 없어요. 동전 묶음을 세어 둬요", guest: "손님" },
+  post: { icon: "📮", name: "편지 나누기", secs: 45, how: "편지 받는 갈매미 이름을 보고 그 집 칸에 톡 넣어요", prep: "편지 칸을 나눌 집이 아직 모자라요. 편지에 우표를 톡톡 붙여 둬요", guest: "받는 갈매미", island: true },
 };
 /** 이 건물에서 할 수 있는 판 종류(없으면 null) */
-export const shiftKindOf = defId => BUILDINGS[defId]?.clinic ? "clinic" : defId === "bathhouse" ? "bath" : defId === "cafe" ? "cafe" : defId === "bakery" ? "bakery" : SHIFT_DEF_KIND[defId] ?? null;
+export const shiftKindOf = defId => BUILDINGS[defId]?.clinic ? "clinic" : defId === "bathhouse" ? "bath" : defId === "cafe" ? "cafe" : defId === "bakery" ? "bakery" : SHIFT_DEF_KIND[defId] ?? SHIFT_KIND_BY_DEF[defId] ?? null;
 /** 판 길이(초): 30~90 */
 export const shiftSecs = kind => Math.max(SHIFT_MIN_SECS, Math.min(SHIFT_MAX_SECS, SHIFT_KINDS[kind]?.secs ?? 60));
 /** 판 동안 마을 배속: 한 프레임 걸음 수를 1로 묶음 */
@@ -198,6 +200,7 @@ export function scoreRun(run) {
     const made = run.good + run.ok, tries = made + run.burnt + (run.early || 0); score = (tries ? (run.good + 0.5 * run.ok) / tries : 0) * Math.min(1, made / BAKE_GOAL);
   }
   else if (SCORE3A[run.kind]) score = SCORE3A[run.kind](run);   // 📚 도서관 · 🎭 공연장(3단계 갈래 가)
+  else if (TASK_KINDS.has(run.kind)) score = taskScore(run);   // 🏦📮 3단계(아래 블록)
   const stars = guests ? starsOf(score) : Math.min(PREP_STARS, starsOf(score));
   return { score: Math.max(0, Math.min(1, score)), stars, guests };
 }
@@ -227,3 +230,57 @@ export const bondLeft = (book, id) => Math.max(0, SHIFT_BOND_DAILY - (book?.bond
 
 /** 판 결과 한마디(별 수마다, 실패해도 다정하게). 글에 가운뎃점·괄호 없음 */
 export const RESULT_SAY = ["괜찮아요 ♪ 와 줘서 고마워요", "고마워요 ♪ 손이 따뜻했어요", "잘했어요 ♪ 다들 편안해 보여요", "최고예요 ♪ 오늘의 일등 일손이에요"];
+
+// ---- 🏦 동전 세기 · 📮 편지 나누기(3단계): 한 번에 일감 하나(run.task)가 뜨고 단추 몇 개 중에서 골라 맞추는 판. 둘 다 돈·물건 흐름은 건드리지 않음(점수·말풍선뿐).
+//  · 은행은 마을 돈의 한가운데라(monconserve 시험) 판은 창구 연출과 플레이어 수고비만: 손님 지갑 · 예금 · 은행 창고 · 창구 차례(stepCounters)는 그대로.
+//    은행원이 있으면 은행원은 예전처럼 창구에서 손님을 받고, 플레이어는 옆에서 그 손님이 내민 동전을 세어 줌(같은 손님을 둘이 나눠 맡는 연출). 은행원은 손님이 아님.
+//    손님이 차례를 마치고 나가도 세던 일감은 끝까지 셈(동전은 이미 창구에 내밀었으니) — 카페 주문처럼 지우지 않는 까닭. 정은 그 갈매미가 마을에 있을 때만.
+//    셀 금액은 손님 지갑을 읽지 않고 손님·차례로 정함(난수 없음). 지갑 숫자를 보여 주면 돈이 바뀌는 것처럼 보이고 큰 금액은 한 손으로 세기 힘듦.
+//    금액은 늘 5의 배수가 아님(6~29): 🔟나 5️⃣만 마구 눌러서는 딱 맞출 수 없고, 1️⃣만 마구 누르면 맞기는 해도 느려서 "괜찮아요"(ok)뿐.
+//  · 우체국은 손님이 들르는 건물이 아니라(몸 녹이러만 옴) 받는 갈매미가 손님: 마을 실제 집 칸(주민이 사는 집)과 실제 주민 이름으로 편지가 옴(가짜 갈매미 없음).
+//    처음 설계안 「택배 무게 재기」 대신 이것을 고른 까닭: 우체국의 실제 일(소원 편지 · 다녀온 사이 편지)이 갈매미 이름 앞으로 가는 편지라 그림이 바로 이어짐.
+//    집 칸은 늘 3개(주민 사는 집 셋, 둘뿐이면 「⛵ 다른 섬」 칸을 더함). 집이 둘보다 적으면 칸을 나눌 수 없어 준비하기(우표 붙이기, 별 1개까지).
+//    맞게 넣으면 받는 갈매미 머리 위에 💌 말풍선(보이기만). 우체국은 들여다보기 방이 없어서 섬 화면에서 판을 띄움(island: true).
+export const TASK_KINDS = new Set(["bank", "post"]);
+/** 건물 → 판 종류(3단계 표. shiftKindOf가 앞 갈래 다음에 봄) */
+export const SHIFT_KIND_BY_DEF = { bank: "bank", post: "post" };
+export const TASK_GAP = 0.6, TASK_LOCK = 0.6, TASK_MISS = 2;   // 다음 일감까지 쉬는 초 · 틀린 뒤 단추가 잠기는 초 · 틀린 톡이 분모에 드는 몫(카페 MISS_WEIGHT와 같음)
+// 🏦 동전
+export const COINS = [10, 5, 1];
+export const COIN_SECS = 9, COIN_GOOD = 5, COIN_SLACK = 1, COIN_OK = 0.4, COIN_GOAL = 8;   // 한 손님을 기다려 주는 초 · 이 안에 · 가장 적은 톡 + 이만큼까지면 good · 느리거나 톡이 많으면 ok 몫 · 한 판에 세면 좋은 수
+// 섞는 해시(FNV-1a + 마무리 섞기): 차례 n만 1씩 바뀌어도 칸·금액이 고르게 흩어짐. 단순 31배 해시는 n이 1 늘면 값도 1 늘어 칸이 0 1 2 차례로 돌아서 돌려 누르기에 딱 맞아 버림
+const taskHash = s => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; h = Math.imul(h, 3266489909); h ^= h >>> 16; return (h >>> 0) % 1000003; };
+/** n번째로 셀 금액(6~29, 5의 배수 아님): 같은 손님·같은 차례면 늘 같음 */
+export function coinTarget(id, n) { const h = taskHash(`${id}#${n}`), tens = h % 3, five = Math.floor(h / 3) % 2, ones = 1 + Math.floor(h / 6) % 4; return 10 * tens + 5 * (tens || five ? five : 1) + ones; }
+/** 가장 적은 톡 수(🔟 5️⃣ 1️⃣를 큰 것부터) */
+export const coinBest = v => { let n = 0; for (const c of COINS) { n += Math.floor(v / c); v %= c; } return n; };
+/** 딱 맞췄을 때의 판정: 빨리 · 적은 톡이면 "good", 아니면 "ok" */
+export const judgeCoins = (taps, target, waited) => waited <= COIN_GOOD && taps <= coinBest(target) + COIN_SLACK ? "good" : "ok";
+// 📮 편지
+export const LETTER_SECS = 6, LETTER_GOOD = 3, POST_GOAL = 10, POST_SLOTS = 3, POST_AWAY = "away";   // 한 통을 기다려 주는 초 · 이 안에 넣으면 good · 한 판에 넣으면 좋은 수 · 칸 수 · 다른 섬 칸 열쇠
+export const POST_PREP_GOAL = 8;
+/** 편지 칸: houses = [{ id, icon, names: [이름], ids: [unitId] }](주민이 사는 집). 날마다 다른 집 셋(난수 없음). 둘이면 ⛵ 다른 섬을 더함, 둘보다 적으면 [] */
+export function postSlots(houses, day) {
+  const hs = houses.filter(h => h.ids?.length).sort((a, b) => taskHash(`${day}|${a.id}`) - taskHash(`${day}|${b.id}`) || String(a.id).localeCompare(String(b.id)));
+  if (hs.length < 2) return [];
+  const slots = hs.slice(0, POST_SLOTS).map(h => ({ key: h.id, icon: h.icon, names: h.names, ids: h.ids }));
+  if (slots.length < POST_SLOTS) slots.push({ key: POST_AWAY, icon: "⛵", names: ["다른 섬"], ids: [] });
+  return slots;
+}
+/** n번째 편지: { slot 맞는 칸 번호, to 받는 갈매미 unitId(다른 섬이면 null), name } — 같은 판 · 같은 차례면 늘 같음 */
+export function letterOf(slots, seed, n) {
+  if (!slots.length) return null; const h = taskHash(`${seed}#${n}`), slot = h % slots.length, s = slots[slot];
+  if (!s.ids.length) return { slot, to: null, name: s.names[0] };
+  const i = Math.floor(h / slots.length) % s.ids.length; return { slot, to: s.ids[i], name: s.names[i] };
+}
+/** 편지를 넣은 판정: 맞는 칸이면 기다린 초에 따라 "good"|"ok", 틀리면 "wrong"(편지는 그대로 — 다시 고르면 됨) */
+export const judgeLetter = (want, got, waited) => want !== got ? "wrong" : waited <= LETTER_GOOD ? "good" : "ok";
+/** 일감 판 점수 0~1: 맞춘 몫(good 1 · ok COIN_OK 또는 0.5, 틀린 톡은 분모에 TASK_MISS, 놓친 일감은 분모에 1) × 맞춘 수가 목표에 얼마나 닿았나. 준비하기(우표)는 톡 수 */
+export function taskScore(run) {
+  if (run.kind === "post" && !run.slots?.length) return Math.min(1, (run.prep || 0) / POST_PREP_GOAL);
+  const okW = run.kind === "bank" ? COIN_OK : 0.5, goal = run.kind === "bank" ? COIN_GOAL : POST_GOAL;
+  const made = run.good + run.ok, tries = made + TASK_MISS * run.miss + run.late;
+  return (tries ? (run.good + okW * run.ok) / tries : 0) * Math.min(1, made / goal);
+}
+/** 결과 카드 「무엇을 몇 번」 한 줄(글에 가운뎃점·괄호 없음) */
+export const TASK_ROW = { bank: n => `🪙 동전 ${n}번을 딱 맞게 셌어요`, post: n => `💌 편지 ${n}통을 맞는 칸에 넣었어요` };
