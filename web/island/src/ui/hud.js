@@ -7,6 +7,7 @@ import * as E from "../world/economy.js";
 import { QUALITY, ORDER, QUALITY_NOTE } from "../render/quality.js";
 import { starNeedText } from "../world/fame.js";
 import { pickGoal, goalStatus, goalListHtml } from "./goalLine.js";
+import { nextOne, nextLineText, isWaitGoal, NEXT_EVERY } from "../world/nextGoal.js";
 import { vaultCellOf, priceCellOf, popCellOf, isleOf, starRow, nowLineText, nowCardHtml } from "./topNav.js";
 import { pierCardOf, guestCardOf } from "./guestView.js";
 import { SETTLE_TEXT } from "../data/guests.js";
@@ -295,7 +296,7 @@ export class Hud {
       // 뗌은 문서 전체에서 들음: 마우스를 누른 채 카드 밖으로 끌고 가 떼도 칸이 멈춘 채로 남지 않게
       hx.addEventListener("pointerdown", () => { this.cardPress = Infinity; }); for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, () => { if (this.cardPress === Infinity) this.cardPress = performance.now() + 300; }, true); }
     document.addEventListener("toggle", e => { const d = e.target; if (d instanceof HTMLDetailsElement && d.classList.contains("more") && d.dataset.more) this.moreOpen.set(d.dataset.more, d.open); }, true);
-    this.goalBtn = document.getElementById("goalLine"); this.goalBtn.onclick = () => { this.openPhone(); this.openApp("wish"); };   // 🎯 지금 할 일 하나(카드 3줄) → 할 일 앱 맨 위 같은 카드
+    this.goalBtn = document.getElementById("goalLine"); this.goalBtn.onclick = () => this.goalClick();   // 🎯 지금 할 일 하나(카드 3줄) → 할 일 앱 맨 위 같은 카드 · 기다림 대신 「다음 한 가지」를 보이는 중이면 그곳으로
     this.seasonBtn = document.getElementById("seasonMode");                       // 이제 라벨(고르기는 옆 #segSeason)
     addEventListener("resize", () => this.setForm());
     this.setWorld(world); this.showMode("view");
@@ -1284,16 +1285,26 @@ export class Hud {
    *  처음 안내 중·건설 중·폰이 열렸을 때는 숨김 */
   drawGoal(small) {
     const w = this.world, btn = this.goalBtn; if (!btn) return;
-    if (this.goalWorld !== w) { this.goalWorld = w; this.goal = null; this.goalAt = 0; this.goalFlash = false; this.goalText = ""; }
+    if (this.goalWorld !== w) { this.goalWorld = w; this.goal = null; this.goalAt = 0; this.goalFlash = false; this.goalText = ""; this.nextGoal = null; this.nextAt = 0; }
     const now = performance.now();
     if (now >= (this.goalAt || 0) || this.goalSmall !== small) {
       this.goalAt = now + 1000; this.goalSmall = small;
       if (this.goal && !this.goalFlash && goalStatus(w, this.goal) === "done") { this.goalFlash = true; this.goalAt = now + 1200; this.goalText = nowLineText(w, this.goal, { done: true }); }
       else { this.goalFlash = false; this.goal = pickGoal(w, this.goal); this.goalText = nowLineText(w, this.goal); }   // 고르는 차례는 pickGoal 그대로(famesim과 같음), 글만 할 일 말투(소원은 인용 대신 「시장 짓기」)
+      // 👉 기다림이면 「다음 한 가지」(world/nextGoal.js)로 바꿔 씀: NEXT_EVERY마다 다시 고름(사이에는 지난 것 그대로) · 없으면 기다림 글 그대로
+      if (!this.goalFlash && isWaitGoal(this.goal)) {
+        if (!this.nextGoal || now >= (this.nextAt || 0)) { this.nextAt = now + NEXT_EVERY; this.nextGoal = nextOne(w, { now: w.nowMs?.(), dreamers: this.dreamSleepers?.() || [] }) || false; }
+        if (this.nextGoal) this.goalText = nextLineText(this.nextGoal);
+      } else { this.nextGoal = null; this.nextAt = 0; }
     }
     const hide = !!this.coach?.step || document.body.dataset.mode === "edit" || !this.phone.hidden || !this.goalText;
     if (btn.hidden !== hide) btn.hidden = hide;
     if (!hide) cardPut(btn, this.goalText);
+  }
+  /** 🎯 목표 줄 누름: 「다음 한 가지」를 보이는 중이면 그곳으로(gotoAt: 갈매미 따라가기 · 건물 카드 · 칸 자리 · 앱), 아니면 할 일 앱 */
+  goalClick() {
+    const n = this.nextGoal; if (n?.at) { this.nextAt = 0; this.gotoAt(n.at); return n.at; }   // 누른 뒤엔 다음 1초 갱신에서 바로 다시 고름
+    this.openPhone(); this.openApp("wish"); return null;
   }
   /** 네 칸 작은 낱말: 좁은 세로 폰(data-tight, 380폭 아래)은 앞 그림 글자를 빼서 「배고파요」, 「품삯 밀림」, 「그저 그럼」이 잘리지 않게(낱말은 그대로 남음) */
   cellWord(t) { return document.documentElement.hasAttribute("data-tight") ? String(t).replace(/^\p{Extended_Pictographic}\uFE0F? /u, "") : t; }

@@ -1,0 +1,127 @@
+// 👉 목표 줄의 「다음 한 가지」(순수 계산: DOM·화면·난수를 모름 → node 시험 가능).
+//  언제: 목표 줄(ui/goalLine.js pickGoal)이 「기다리기」일 때만(지금 플레이어가 손쓸 평판 행동이 없음). 그때 빈 기다림 글 대신
+//   지금 바로 할 수 있는 일 하나를 보여 주고, 누르면 그곳으로 데려감(hud.gotoAt: 갈매미 따라가기 · 건물로 가서 카드 · 칸 자리 · 앱).
+//  보상 없음(안내만). pickGoal·famesim은 건드리지 않음 → famesim 결과가 그대로(famesim은 이 모듈을 부르지 않음).
+//  고르는 차례(NEXT_SOURCES 표 순서, 앞이 먼저). 같은 차례 안에서도 정해진 순서로 골라 같은 상황이면 늘 같은 답(난수 없음):
+//   1) 😟 떠날 마음 갈매미: 남은 시간이 가장 짧은 갈매미
+//      맨 앞에 둔 까닭: 떠나면 되돌릴 수 없고(갈매미·정·이야기를 잃음) 마음을 돌릴 시간이 마을 하루쯤뿐임.
+//      거들기·반짝이·부탁은 오늘 못 해도 내일 또 할 수 있지만 떠난 갈매미는 돌아오지 않음 → 가장 중요한 한 가지로 봄.
+//   2) 🙋 거들기 판: 다 지은 병원에 누운 환자 · 목욕탕에 든 손님(world.canShift · shiftGuests 판정 그대로). 오늘 수고비 상한이 찼으면 뺌
+//   3) 💭 들어줄 소원: 손님 바람 ②③ · 주민 소원(fame.js FAME_ACT wishes와 같은 판정: 소원이 있으면 손쓸 수 있음)
+//   4) ✨ 반짝이(지도에 있는 보통 반짝이, 이야기 조각은 숨은 재미라 빼고) → 🫧 꿈방울(밤, 자는 갈매미 위)
+//   5) 📝 오늘의 부탁 가운데 남은 것(지금 할 수 있는 것만, daily.js dailyCan)
+//   6) ♥ 쓰다듬기 쉬는 시간이 끝났고 오늘 정이 더 오를 수 있는 갈매미(정이 가장 낮은 갈매미부터)
+//   없으면 null → 목표 줄은 예전 기다림 글 그대로
+import { BUILDINGS } from "../data/catalog.js";
+import { josa } from "../util.js";
+import * as SH from "./shift.js";
+import { canPeek } from "./interiors.js";
+import { petCoolLeft, petBondsLeft } from "./bond.js";
+import { dailyCan } from "./daily.js";
+import { WISH_BY_ID } from "./wishes.js";
+
+/** 목표 줄이 「다음 한 가지」를 다시 고르는 간격(ms). 목표 줄은 1초마다 보지만 이 셈은 3초마다(가볍게 · 글이 자꾸 바뀌지 않게) */
+export const NEXT_EVERY = 3000;
+
+/** 거들기 판을 할 수 있는 건물 표(앞이 먼저). kind = shift.js SHIFT_KINDS 열쇠.
+ *  2단계(카페·빵집)가 들어오면 여기 한 줄씩 더하면 됨. 예: { kind: "cafe" }, { kind: "bakery" } (shiftKindOf가 그 건물을 그 kind로 알려 주면 됨) */
+export const SHIFT_SPOTS = [
+  { kind: "clinic" },
+  { kind: "bath" },
+];
+
+/** 떠날 마음 갈매미에게 해 줄 일(짧은 말). 정이 멀어짐·적응은 이야기, 살기 힘듦은 가장 힘든 살림 */
+//  목표 줄은 휴대폰 390폭에서 한 줄로 잘리므로(말줄임) 글을 짧게: 그림 글자 + 스무 자 안팎
+export const LEAVE_DO = { bond: "이야기해 봐요", adjust: "이야기해 봐요",
+  starve: "먹을 것을 챙겨요", sleepOut: "집을 지어 줘요", noHome: "빈 집을 지어요", owed: "품삯을 줘요",
+  hungry: "먹을 것을 늘려요", sick: "의원을 지어요", gloom: "마을을 꾸며요", hard: "살림을 챙겨요" };
+
+const live = u => !!u && !u.sailing;
+/** 1) 😟 떠날 마음 */
+function nextLeave(w) {
+  let best = null;
+  for (const u of w.units || []) { const warn = u.lv?.warn; if (!warn || !live(u)) continue; if (!best || (warn.left ?? 0) < (best.lv.warn.left ?? 0)) best = u; }
+  if (!best) return null; const warn = best.lv.warn, act = (warn.why === "hard" ? LEAVE_DO[warn.detail] : LEAVE_DO[warn.why]) || LEAVE_DO.hard;
+  return { id: `leave:${best.unitId}`, src: "leave", icon: "😟", text: `${josa(best.name, "이", "가")} 떠나려 해요. ${act}`, at: { u: best.unitId } };
+}
+/** 오늘 수고비 상한이 찼나(돈이 없는 섬은 수고비가 없으니 상한도 없음) */
+export function shiftCapped(w) {
+  if (!w.economy) return false;
+  const P = w.monOn?.() ? w.bank?.mon?.P || 1 : 1, day = w.petKey ? w.petKey() : null;
+  return SH.payLeft(SH.bookFor(w.shiftBook, day), P) <= 0;
+}
+/** 2) 🙋 거들기: 표 순서 → 손님이 많은 건물 → 먼저 지은 건물(id) */
+function nextShift(w) {
+  if (w.shift || shiftCapped(w)) return null;
+  const all = [...(w.buildings?.values?.() || [])];
+  for (const spot of SHIFT_SPOTS) {
+    let best = null, bn = 0;
+    for (const b of all) {
+      if (SH.shiftKindOf(b.defId) !== spot.kind || !w.canShift(b) || !canPeek(w, b)) continue;
+      const n = w.shiftGuests({ bId: b.id, kind: spot.kind }).length;
+      if (n > bn || (n === bn && n > 0 && b.id < best.id)) { best = b; bn = n; }
+    }
+    if (!best) continue;
+    const k = SH.SHIFT_KINDS[spot.kind], name = BUILDINGS[best.defId]?.name || "건물";
+    return { id: `shift:${best.id}`, src: "shift", icon: "🙋", text: `${name} ${josa(k.guest, "을", "를")} 거들어 볼까요?`, at: { b: best.id }, kind: spot.kind };
+  }
+  return null;
+}
+/** 3) 💭 소원: 떠날 때가 가까운 손님의 바람 → 먼저 빈 주민 소원 */
+function nextWish(w) {
+  const guests = (w.guests || []).filter(g => g.state !== "boat" && !g.ready && (g.wishes || []).some(x => !x.done && x.slot >= 2));
+  if (guests.length) { const g = guests[0];
+    return { id: `gwish:${g.gid}`, src: "wish", icon: "🧳", text: `손님 ${g.name}의 바람을 들어줘요`, at: { app: "town" } }; }
+  for (const x of w.wishes || []) {
+    const u = (w.units || []).find(o => o.unitId === x.unitId), d = WISH_BY_ID[x.id]; if (!u || !d) continue;
+    return { id: `wish:${u.unitId}:${x.id}`, src: "wish", icon: d.icon || "💭", text: `${u.name}의 소원을 들어줘요`, at: { app: "msg" } };
+  }
+  return null;
+}
+/** 4) ✨ 반짝이(먼저 생긴 것) → 🫧 꿈방울(갈매미 차례). ctx.dreamers = 꿈방울이 떠 있는 갈매미(main.js Dreams.sleepers) */
+function nextSpark(w, ctx) {
+  let s = null; for (const o of w.sparkles || []) if (!o.story && (!s || o.id < s.id)) s = o;
+  if (s) { const night = w.isNight === true;
+    return { id: `spark:${s.id}`, src: "spark", icon: night ? "🌙" : "✨", text: night ? "가로등 옆 반짝이를 주우러 가요" : "반짝이가 있어요. 주우러 가요", at: { x: s.x, z: s.z } }; }
+  const dz = (ctx.dreamers || []).filter(u => (w.units || []).includes(u))[0];
+  if (dz) return { id: `dream:${dz.unitId}`, src: "dream", icon: "🫧", text: `${dz.name}의 꿈방울을 톡 눌러 봐요`, at: { u: dz.unitId } };
+  return null;
+}
+/** 5) 📝 오늘의 부탁: 남은 것 가운데 지금 할 수 있는 첫 부탁 */
+function nextDaily(w) {
+  const r = (w.daily?.reqs || []).find(o => o.have < o.need && dailyCan(o.id, w)); if (!r) return null;
+  return { id: `daily:${r.id}`, src: "daily", icon: "📝", text: `부탁 ${r.have}/${r.need} ${r.text}`, at: { app: "wish" } };
+}
+/** 6) ♥ 쓰다듬기: 밖에 있는 갈매미 가운데 쉬는 시간이 끝났고 오늘 정이 더 오를 수 있는 갈매미(정이 낮은 순 → 먼저 온 순) */
+function nextPet(w, ctx) {
+  const now = ctx.now ?? (w.nowMs ? w.nowMs() : 0), day = w.petKey ? w.petKey() : null;
+  let best = null;
+  for (const u of w.units || []) {
+    if (!live(u) || u.insideBuildingId || u.state === "Held") continue;
+    if (petCoolLeft(u, now) > 0 || petBondsLeft(u, day) <= 0) continue;
+    if (!best || (u.bond || 0) < (best.bond || 0)) best = u;
+  }
+  if (!best) return null;
+  return { id: `pet:${best.unitId}`, src: "pet", icon: "♥", text: `${josa(best.name, "을", "를")} 쓰다듬어 줄까요?`, at: { u: best.unitId } };
+}
+
+/** 고르는 차례 표(앞이 먼저). 새 종류는 여기 한 줄 */
+export const NEXT_SOURCES = [
+  { id: "leave", pick: nextLeave },
+  { id: "shift", pick: nextShift },
+  { id: "wish", pick: nextWish },
+  { id: "spark", pick: nextSpark },
+  { id: "daily", pick: nextDaily },
+  { id: "pet", pick: nextPet },
+];
+
+/** 지금 할 수 있는 다음 한 가지 { id, src, icon, text, at } · 없으면 null. ctx: { now: 실제 ms(쓰다듬기 쉬는 시간), dreamers: 꿈방울 갈매미 } */
+export function nextOne(w, ctx = {}) {
+  if (!w) return null;
+  for (const s of NEXT_SOURCES) { const r = s.pick(w, ctx); if (r) return r; }
+  return null;
+}
+/** 목표 줄이 「다음 한 가지」로 바꿔 쓸 기다림인가: 기다림 줄 가운데 별이 막 오를 「준비됨」은 빼고 */
+export const isWaitGoal = g => !!g && g.kind === "wait" && g.id !== "ready";
+/** 목표 줄 글: 「🙋 일반병원 환자를 거들어 볼까요? ›」 */
+export const nextLineText = n => n ? `${n.icon} ${n.text} ›` : "";

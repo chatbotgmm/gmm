@@ -48,6 +48,8 @@ export const DAILY_POOL = [
     ok: w => w.isNight === true && !(Number.isFinite(w.hour) && w.hour < 12), hit: (ev, e) => ev === "sparkle" && e?.item?.sparkleTime === "night" ? 1 : 0 },
 ];
 const DAILY_BY_ID = Object.fromEntries(DAILY_POOL.map(d => [d.id, d]));
+/** 이 부탁을 지금 할 수 있나(고를 때 쓰는 ok 그대로 · 모르는 부탁은 할 수 있다고 봄). 목표 줄 「다음 한 가지」(nextGoal.js)가 씀 */
+export const dailyCan = (id, w) => { const d = DAILY_BY_ID[id]; return !d?.ok || !!d.ok(w); };
 /** 부탁 id → 묶음(같은 묶음은 하루에 하나만 — World.topUpDaily가 덧붙일 때도) */
 export const DAILY_GROUP = Object.fromEntries(DAILY_POOL.filter(d => d.group).map(d => [d.id, d.group]));
 
