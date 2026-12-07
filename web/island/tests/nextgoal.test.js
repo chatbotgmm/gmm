@@ -180,7 +180,7 @@ test("화면 연결: 목표 줄은 NEXT_EVERY마다 한 표에서 다음 한 가
   assert.doesNotMatch(hud, /if \(!this\.goalFlash && isWaitGoal\(this\.goal\)\)/, "기다림일 때만 다음 한 가지를 보는 옛 구조가 아님");
   assert.match(hud, /this\.goalText = !n \? "" : n\.src === "fame" \? nowLineText\(w, this\.goal\) : nextLineText\(n\)/, "없으면 빈 글 → 숨김");
   assert.match(hud, /\|\| !this\.goalText;\n\s+if \(btn\.hidden !== hide\) btn\.hidden = hide;/);
-  assert.match(hud, /nextPick\(\) \{ return nextOne\(this\.world, \{ now: this\.world\?\.nowMs\?\.\(\), dreamers: this\.dreamSleepers\?\.\(\) \|\| \[\], goal: this\.goal \}\) \|\| false; \}/);
+  assert.match(hud, /nextPick\(\) \{ this\.pickedGoalKey = this\.goalKeyOf\(this\.goal\); return nextOne\(this\.world, \{ now: this\.world\?\.nowMs\?\.\(\), dreamers: this\.dreamSleepers\?\.\(\) \|\| \[\], goal: this\.goal \}\) \|\| false; \}/);
   assert.match(hud, /this\.goalBtn\.onclick = \(\) => this\.goalClick\(\)/);
   assert.match(readFileSync(new URL("../src/main.js", import.meta.url), "utf8"), /hud\.dreamSleepers = \(\) => dreams\?\.sleepers \|\| \[\]/);
   // goalClick 몸통을 떼어 내 가짜 hud에서 돌려 봄
@@ -247,4 +247,26 @@ test("🎁 좋아하는 선물: 알려진 취향만 · 간직한 물건은 권�
   // 둘 다 좋아하면 정이 낮은 갈매미
   if (giftTier(u, it.id) === 2) { u.bondGifts = 1; u.bond = 0; v.bond = 9; assert.equal(nextOne(w, { now: NOW }).id, `gift:${u.unitId}:${it.id}`); }
   assert.match(readFileSync(new URL("../src/ui/hud.js", import.meta.url), "utf8"), /at\.app === "bag" && at\.item\) \{ this\.bagSel = at\.item/, "누르면 배낭이 그 물건을 고름");
+});
+
+test("화면 연결(동작): drawGoal을 가짜 hud에서 돌림 · 새로 손쓸 수 있게 된 평판 목표는 NEXT_EVERY를 기다리지 않고 다음 1초 갱신에서 뜸 · 이룸 ✓ 뒤 다음 목표 · 기다림이면 숨김", () => {
+  const src = readFileSync(new URL("../src/ui/hud.js", import.meta.url), "utf8");
+  const body = name => { const m = new RegExp(`\\n  ${name}\\(([^)]*)\\) \\{(.*)\\}\\n`).exec(src) || new RegExp(`\\n  ${name}\\(([^)]*)\\) \\{\\n([\\s\\S]*?)\\n  \\}\\n`).exec(src); assert.ok(m, name); return m; };   // 한 줄 몸통 먼저
+  const dg = body("drawGoal"), np = body("nextPick"), gk = body("goalKeyOf");
+  let T = 0, goals = [], status = {}, extra = null;
+  const stubNext = (w, ctx) => extra || (ctx.goal && !isWaitGoal(ctx.goal) ? { src: "fame", icon: "⭐", text: ctx.goal.label, goal: ctx.goal } : null);
+  const drawGoal = new Function("performance", "document", "pickGoal", "goalStatus", "nowLineText", "isWaitGoal", "nextLineText", "NEXT_EVERY", "cardPut",
+    `return function (small) {${dg[2]}\n}`)({ now: () => T }, { body: { dataset: { mode: "" } } }, () => goals[0], (w, g) => status[g.id] || "ok",
+    (w, g, o) => (o?.done ? "✓ " : "") + g.label, isWaitGoal, nextLineText, NEXT_EVERY, (b, t) => { b.text = t; });
+  const hud = { world: {}, goalBtn: { hidden: true }, phone: { hidden: true }, coach: null,
+    nextPick: new Function("nextOne", `return function () {${np[2]}}`)(stubNext), goalKeyOf: new Function("isWaitGoal", `return function (g) {${gk[2]}}`)(isWaitGoal) };
+  const run = () => { drawGoal.call(hud, false); return hud.goalBtn.hidden ? null : hud.goalText; };
+  goals = [{ id: "rep", kind: "wait", label: "기다리는 중" }]; assert.equal(run(), null, "기다림만이면 숨김(기다림 글 없음)");
+  T += 1000; goals = [{ id: "star:a", kind: "star", label: "A 짓기", act: true }]; assert.equal(run(), "A 짓기", "새로 생긴 평판 목표는 다음 1초 갱신에서 바로(NEXT_EVERY를 기다리지 않음)");
+  T += 1000; status["star:a"] = "done"; assert.equal(run(), "✓ A 짓기", "이루면 ✓");
+  T += 1200; goals = [{ id: "star:b", kind: "star", label: "B 짓기", act: true }]; assert.equal(run(), "B 짓기", "✓ 뒤 다음 목표로 바로");
+  T += 1000; goals = [{ id: "top", kind: "wait", label: "유명" }]; assert.equal(run(), null, "목표가 기다림이 되면 바로 숨김");
+  T += 1000; goals = [{ id: "wait:x", kind: "wait", label: "다른 기다림" }]; extra = { src: "pet", icon: "♥", text: "쓰다듬기", at: { u: 1 } };
+  assert.equal(run(), null, "기다림 글만 바뀐 것으로는 다시 고르지 않음(NEXT_EVERY 묶음 그대로)");
+  T += NEXT_EVERY; assert.equal(run(), "♥ 쓰다듬기 ›", "NEXT_EVERY 뒤 아래 칸");
 });

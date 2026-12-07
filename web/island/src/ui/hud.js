@@ -1308,7 +1308,7 @@ export class Hud {
    *  처음 안내 중·건설 중·폰이 열렸을 때는 숨김 */
   drawGoal(small) {
     const w = this.world, btn = this.goalBtn; if (!btn) return;
-    if (this.goalWorld !== w) { this.goalWorld = w; this.goal = null; this.goalAt = 0; this.goalFlash = false; this.goalText = ""; this.nextGoal = null; this.nextAt = 0; }
+    if (this.goalWorld !== w) { this.goalWorld = w; this.goal = null; this.goalAt = 0; this.goalFlash = false; this.goalText = ""; this.nextGoal = null; this.nextAt = 0; this.pickedGoalKey = null; }
     const now = performance.now();
     if (now >= (this.goalAt || 0) || this.goalSmall !== small) {
       this.goalAt = now + 1000; this.goalSmall = small;
@@ -1317,9 +1317,9 @@ export class Hud {
       else {
         this.goalFlash = false; this.goal = pickGoal(w, this.goal);                // 평판 목표 고르기는 pickGoal 그대로(famesim과 같음)
         // 👉 목표 줄은 「다음 한 가지」 하나(world/nextGoal.js NEXT_SOURCES 한 표: 🥚 → 떠날 마음 → 🙋 → 🔨 → 📌 → 🎮 → 평판 목표·소원·반짝이… → 🧹)
-        //  NEXT_EVERY마다 다시 고름(사이에는 지난 것 그대로). 평판 목표를 보이던 중 그 목표가 바뀌거나 기다림이 되면 바로 다시 고름
+        //  NEXT_EVERY마다 다시 고름(사이에는 지난 것 그대로). 평판 목표를 보이던 중 그 목표가 기다림이 되거나, 손쓸 수 있는 평판 목표가 지난번 고를 때와 달라지면(새로 생김·바뀜) 바로 다시 고름
         //  nextGoal: null = 아직 안 고름(바로 고름) · false = 골랐지만 없음(목표 줄 숨김, 이때도 NEXT_EVERY를 기다림) · 쓰다듬기·반짝이 줍기·판 시작/끝이면 main.js가 nextAt = 0
-        const stale = fame && (isWaitGoal(this.goal) || this.goal?.id !== this.nextGoal.goal?.id);
+        const stale = (fame && isWaitGoal(this.goal)) || this.goalKeyOf(this.goal) !== this.pickedGoalKey;
         if (this.nextGoal == null || now >= (this.nextAt || 0) || stale) { this.nextAt = now + NEXT_EVERY; this.nextGoal = this.nextPick(); }
         const n = this.nextGoal;
         this.goalText = !n ? "" : n.src === "fame" ? nowLineText(w, this.goal) : nextLineText(n);   // 평판 목표는 지금 값(have/need)으로 할 일 말투 · 없으면 빈 글 → 숨김(기다림 글 없음)
@@ -1337,8 +1337,10 @@ export class Hud {
     }
     this.openPhone(); this.openApp("wish"); return null;
   }
+  /** 평판 목표의 열쇠: 손쓸 수 있으면 id, 기다림·없음이면 null(기다림 글이 바뀌는 것으로는 다시 고르지 않음) */
+  goalKeyOf(g) { return g && !isWaitGoal(g) ? g.id : null; }
   /** 👉 지금의 「다음 한 가지」를 새로 고름(평판 목표 this.goal도 표의 한 줄 · 없으면 false) */
-  nextPick() { return nextOne(this.world, { now: this.world?.nowMs?.(), dreamers: this.dreamSleepers?.() || [], goal: this.goal }) || false; }
+  nextPick() { this.pickedGoalKey = this.goalKeyOf(this.goal); return nextOne(this.world, { now: this.world?.nowMs?.(), dreamers: this.dreamSleepers?.() || [], goal: this.goal }) || false; }
   /** 네 칸 작은 낱말: 좁은 세로 폰(data-tight, 380폭 아래)은 앞 그림 글자를 빼서 「배고파요」, 「품삯 밀림」, 「그저 그럼」이 잘리지 않게(낱말은 그대로 남음) */
   cellWord(t) { return document.documentElement.hasAttribute("data-tight") ? String(t).replace(/^\p{Extended_Pictographic}\uFE0F? /u, "") : t; }
   /** 🏦 칸 큰 값(줄어드는 숫자 연출도 같은 꼴) */
