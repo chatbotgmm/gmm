@@ -67,6 +67,7 @@ import * as ST from "./story.js";
 import * as NL from "./nightLight.js";
 import * as TK from "./talk.js";
 import * as TS from "./treeShake.js";
+import * as FH from "./farmHand.js";
 import * as LV from "./leaving.js";
 import { STORY_PIECES, STORY_CHAPTERS, STORY_CHAIR, STORY_WAVE_SECS } from "../data/story.js";
 import { SPARKLE_EVERY, SPARKLE_FIRST, SPARKLE_PICK_R, SPARKLE_WHERE, SPARKLE_FIRST_WHERE, sparkleNextWhere, sparkleSeed, sparkleCells, sparkleCellFree, rollSparkles, sparklesFromSave, sparkleRoom, sparkleLife, sparkleDusk, sparkleKinds, rareSparkleOf } from "./sparkles.js";
@@ -165,7 +166,7 @@ export class World {
     this.animateShape = false; this.shaping = new Map(); // 높이 바꾸기를 스르르(화면에서만 켬)
     this.spots = (extra.spots || []).map(s => ({ ...s, claimed: null }));
     this.zones = extra.zones || [];
-    this.plots = (extra.plots || []).map(p => ({ x: p.x, z: p.z, stage: p.stage || "empty", t: p.t || 0, grow: p.grow || 40, claimed: null, moisture: p.moisture ?? 1 }));   // moisture: 밭 촉촉함 0~1(farming.js, 예전 저장은 다 젖은 것으로)
+    this.plots = (extra.plots || []).map(p => ({ x: p.x, z: p.z, stage: p.stage || "empty", t: p.t || 0, grow: p.grow || 40, claimed: null, moisture: p.moisture ?? 1, ...(FH.CROPS[p.crop] ? { crop: p.crop } : {}) }));   // crop: 플레이어가 심은 작물(farmHand.js, 없으면 농부가 심은 칸) · moisture: 밭 촉촉함 0~1(farming.js, 예전 저장은 다 젖은 것으로)
     this.stall = extra.stall || null;
     this.trees = []; this.ores = []; this.seeds = []; this.seedId = 1;
     // 계절(화면이 기기 날짜로 정해 줌, 없으면 효과 없음)·날씨(따로 굴리는 난수라 다른 일의 순서를 바꾸지 않음)
@@ -211,6 +212,7 @@ export class World {
     // 🙋 옆에서 거들기(world/shift.js): 지금 판(저장 안 함 — 닫히면 그냥 끝) · 마지막 판 결과(저장 안 함, 결과 카드용) · 하루 상한 장부(저장, 예전 저장엔 없음 → 빈 장부)
     //  helper: 플레이어 표시 객체(careIn이 돌려줌). 이름·unitId가 갈매미와 겹치지 않게 — 기존 doctorIn·baristaIn은 그대로 두고 careIn만 이것을 씀
     this.shift = null; this.shiftResult = null; this.shiftBook = SH.bookFromSave(extra.shiftBook); this.helper = { unitId: "@me", name: "나", isPlayer: true };
+    this.farmHand = null; this.farmBook = FH.farmBookFromSave(extra.farmBook);   // 🌱 밭 가꾸기(farmHand.js): 지금 가꾸는 밭 { bId }(저장 안 함) · 하루 장부 { day, n, gifts }(저장)
     //  shiftHeld: 손님마다 붙잡아 둔 초(저장 안 함). 판 바깥에 두어 「한 판 더」를 이어 해도 손님마다 SHIFT_HOLD_MAX초까지만 — 그 건물을 나가면 지움
     this.shiftHeld = {};
     // 오늘의 첫 인사(greetToday): 마지막으로 인사받은 실제 날짜 열쇠(예전 저장엔 없음 → 다음 접속에 인사) · 다녀온 사이 문 앞에서 기다리는 갈매미 id(저장 안 함)
@@ -2576,8 +2578,48 @@ export class World {
   farmPlot(p, u) {
     if (p.stage !== "growing") this.noteGrowth(u, "green", 1, u?.job === "farmer" ? "job" : "free");
     if (p.stage === "empty") { p.stage = "growing"; p.grow = J.growSeconds(u); p.t = p.grow; this.emit("plot", p); return "plant"; }
-    if (p.stage === "ripe") { const n = J.harvestYield(u) + this.fx.harvest; this.gain(u, "food", n); p.stage = "empty"; p.t = 0; p.lastYield = n; this.emit("plot", p); return "harvest"; }
+    if (p.stage === "ripe") { const n = FH.yieldOf(J.harvestYield(u) + this.fx.harvest, p); this.gain(u, "food", n); p.stage = "empty"; p.t = 0; p.lastYield = n; delete p.crop; this.emit("plot", p); return "harvest"; }   // 플레이어가 고른 작물이면 덤(farmHand.js cropAdd, 농부가 심은 칸은 0)
     return null;
+  }
+  // ---- 🌱 밭 가꾸기(farmHand.js 머리 글): 플레이어가 칸마다 심기·물주기·거두기. 값은 농부와 같음, 돈 보상 없음
+  /** 가꿀 수 있는 밭인가: 다 지은 밭 건물이고 칸이 있음 */
+  canFarm(b) { return !!b && !!BUILDINGS[b.defId]?.field && this.buildings.get(b.id) === b && this.isDone(b) && this.fieldPlots(b).length > 0; }
+  /** 밭 건물의 칸들(칸 좌표로 찾음 — 저장에는 p.field가 없어서) */
+  fieldPlots(b) { if (!b) return []; const set = new Set(b.cells.map(([x, z]) => `${x},${z}`)); return this.plots.filter(p => set.has(`${p.x},${p.z}`)); }
+  /** 그 밭의 농부: 밭 가운데에서 가장 가까운 농부(떠나는 배에 탄 갈매미 빼고). 없으면 null */
+  fieldFarmer(b) {
+    if (!b) return null; const xs = b.cells.map(q => q[0]), zs = b.cells.map(q => q[1]), cx = (Math.min(...xs) + Math.max(...xs) + 1) / 2, cz = (Math.min(...zs) + Math.max(...zs) + 1) / 2;
+    let best = null, bd = Infinity; for (const u of this.units) { if (u.job !== "farmer" || u.sailing) continue; const d = Math.hypot(u.x - cx, u.z - cz); if (d < bd) { bd = d; best = u; } }
+    return best ? { u: best, d: bd } : null;
+  }
+  /** 가꾸기 시작(판 상태는 저장 안 함). 거들기 판이 열려 있으면 먼저 끝냄. { bId } 또는 null */
+  farmStart(b) { if (!this.canFarm(b)) return null; if (this.shift) this.shiftEnd("leave"); this.farmHand = { bId: b.id, n: 0 }; this.emit("farmStart", { b }); return this.farmHand; }
+  /** 가꾸기 끝: reason "stop" 그만하기 · "gone" 밭이 없어짐 */
+  farmEnd(reason = "stop") { const f = this.farmHand; if (!f) return null; this.farmHand = null; this.emit("farmEnd", { bId: f.bId, reason, n: f.n }); return f; }
+  /** 손 하나: act "plant"(crop 작물 id) · "water" · "harvest". 가꾸는 밭의 칸만.
+   *  돌려주는 값 { ok, act, why(안 될 때 까닭), crop, n 거둔 수, to 간 곳("farmer"|"granary"|"store"), farmer 이름, gift 선물거리 줄, bond 오른 정 } */
+  farmAct(p, act, crop = null) {
+    const f = this.farmHand, b = f && this.buildings.get(f.bId); if (!b || !p || !this.fieldPlots(b).includes(p)) return { ok: false, act, why: "가꾸는 밭이 아니에요" };
+    const why = FH.canHand(p, act, crop, this.season); if (why) return { ok: false, act, why };
+    const fm = this.fieldFarmer(b), r = { ok: true, act, crop: act === "plant" ? crop : FH.cropOf(p), n: 0, to: null, farmer: fm?.u.name ?? null, gift: null, bond: 0 };
+    if (act === "plant") { FH.plantPlot(p, crop); this.emit("plot", p); }
+    else if (act === "water") this.waterPlot(p, null);                             // 농부 물 한 번과 같음(촉촉함 1)
+    else {                                                                          // 거두기: 그 밭 농부의 거두는 양을 그 농부 가방으로(farmPlot과 같은 길) → 없으면 저장고 → 마을 창고
+      const n = r.n = FH.yieldOf(J.harvestYield(fm?.u || {}) + this.fx.harvest, p), gr = this.granaryB(), room = gr ? Math.max(0, this.granaryCap() - (this.granary || 0)) : 0;
+      if (fm) { this.gain(fm.u, "food", n); r.to = "farmer"; }
+      else if (room >= n) { this.granary += n; r.to = "granary"; }   // 돈은 오가지 않음(granary 알림은 동전 소리라 안 냄)
+      else { this.gain(null, "food", n); r.to = "store"; }
+      p.stage = "empty"; p.t = 0; p.lastYield = n; delete p.crop; this.emit("plot", p);
+      // 선물거리(결정적): 그날 내 손으로 거둔 FARM_GIFT_EVERY번째마다 그 작물의 꼬마 작물, 하루 FARM_GIFT_DAY개까지
+      const book = this.farmBook = FH.farmBookFor(this.farmBook, this.petKey()); book.n++;
+      if (FH.giftDue(book.n, book.gifts)) { const it = ITEMS.find(i => i.id === FH.CROPS[r.crop].gift); if (it) { book.gifts++; this.items[it.id] = (this.items[it.id] || 0) + 1; r.gift = it; this.emit("farmGift", { item: it, crop: r.crop, today: book.gifts, cap: FH.FARM_GIFT_DAY }); } }
+    }
+    // 정: 밭 근처(FARM_NEAR칸) 농부만, 거들기 판과 같은 하루 장부(shiftBook.bond)
+    if (fm && fm.d <= FH.FARM_NEAR) {
+      const sb = this.shiftBook = SH.bookFor(this.shiftBook, this.petKey()), id = fm.u.unitId, amt = Math.min(FH.FARM_BOND, SH.bondLeft(sb, id));
+      if (amt > 0) { sb.bond[id] = (sb.bond[id] || 0) + amt; careBond(fm.u, this.nowMs()); this.addBond(fm.u, amt); r.bond = amt; }
+    }
+    f.n++; this.emit("farmHand", { p, ...r }); return r;
   }
   /** 밭에 물을 줌(농부가 물가에서 떠 온 물): 촉촉함이 다 참 */
   waterPlot(p, u = null) { p.moisture = 1; this.noteGrowth(u, "green", 0.5, u?.job === "farmer" ? "job" : "free"); this.emit("plotWater", { p, u }); return true; }
@@ -3330,7 +3372,7 @@ export class World {
     for (const p of this.plots) { FM.stepMoisture(p, dt, this.season, this.weather.kind); if (p.stage === "growing" && (p.t -= dt * grow * FM.waterFactor(p.moisture)) <= 0) { p.stage = "ripe"; this.emit("plot", p); } }
     if ((this.priceClock += dt) >= 5) { this.priceClock = 0; this.matFix(); this.updatePrices(); this.payDueLoans(); }
     if ((this.histClock += dt) >= 20) { this.histClock = 0; this.priceHist.push({ t: Math.round(this.time), ...this.prices }); if (this.priceHist.length > 48) this.priceHist.shift(); }
-    this.stepWishes(dt); this.stepFestival(dt); this.stepBank(); this.stepLodging(); this.stepCafes(dt); this.stepCounters(dt); this.stepDuty(dt); if (this.shift) this.stepShift(dt);
+    this.stepWishes(dt); this.stepFestival(dt); this.stepBank(); this.stepLodging(); this.stepCafes(dt); this.stepCounters(dt); this.stepDuty(dt); if (this.shift) this.stepShift(dt); if (this.farmHand && !this.canFarm(this.buildings.get(this.farmHand.bId))) this.farmEnd("gone");
     (this.crowd ||= new Crowd()).rebuild(this);                                   // 🐦 비켜 가기(units/crowd.js): 보이는 몸을 칸마다 담음 — 손님·갈매미 걸음이 둘레만 봄
     this.stepBoats(dt); this.stepGuests(dt); this.stepLeavers(dt);
     if ((this.rankClock += dt) >= 2) { this.rankClock = 0; this.updateRoads(); if (this.guests.length) GU.assignBeds(this); this.stepRank(); }
@@ -3621,14 +3663,14 @@ export class World {
       spots: this.spots.map(({ x, z, dir, dock }) => dock ? { x, z, dir, dock } : { x, z, dir }), zones: this.zones,
       decor: CU.decorToSave(this.decor), dug: [...this.dug].map(k => k.split(",").map(Number)), res: this.resWithLoads(),
       treasures: this.treasures, collection: this.collection, items: this.items, stall: this.stall,
-      plots: this.plots.map(({ x, z, stage, t, grow, moisture }) => ({ x, z, stage, t, grow, moisture: Math.round((moisture ?? 1) * 1000) / 1000 })),
+      plots: this.plots.map(({ x, z, stage, t, grow, moisture, crop }) => ({ x, z, stage, t, grow, moisture: Math.round((moisture ?? 1) * 1000) / 1000, ...(crop ? { crop } : {}) })),
       gulls: 1, minClient: "gulls1", nextGullNo: this.nextGullNo, gullsMade: this.gullsMade, formsSeen: [...this.formsSeen], evoDay: this.evoDay,
       evoPending: [...new Set(this.evoPending.concat(this.units.filter(u => u.evoFx && !u.evo).map(u => u.unitId)))],   // 연출 첫 절반(모습이 바뀌기 전)에 저장해도 차례를 잃지 않게
       units: this.units.map(u => ({ id: u.unitId, name: u.name, form: EV.formOf(u), disp: u.disp || null, growth: Object.fromEntries(Object.entries(u.growth || {}).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])), ...(u.growthP && Object.values(u.growthP).some(v => v > 0) ? { gp: Object.fromEntries(Object.entries(u.growthP).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])) } : {}), born: u.bornDay ?? 0, evo: u.evo || null, job: u.job, rarity: u.rarity, tribe: u.tribe, ...(u.title ? { title: u.title } : {}), ...(u.guess ? { guess: u.guess } : {}), ...(u.guessHit ? { guessHit: 1 } : {}), ...(u.dreamPeek && !u.evo ? { dPeek: 1 } : {}), ...(u.dreamTilt && !u.evo ? { dTilt: u.dreamTilt } : {}), ...(dreamWishId(u, this.time) ? { dw: { id: u.dreamWish.id, t: Math.round(u.dreamWish.t) } } : {}), ...(u.came ? { came: u.came } : {}), x: Math.round(u.x * 100) / 100, z: Math.round(u.z * 100) / 100, coins: u.coins || 0, saved: u.saved || 0, inv: u.inv, home: u.home || null, raw: u.raw, goods: u.goods, friends: friendsToIds(u, this.units), bond: u.bond || 0, bondGifts: u.bondGifts || 0, petDay: u.petDay || 0, petN: u.petN || 0, ...(u.petAt ? { petAt: u.petAt } : {}), ...(u.careAt > 0 ? { careAt: u.careAt } : {}), ...(u.fadeN > 0 ? { fadeN: u.fadeN } : {}), ...(u.taste && Object.keys(u.taste).length ? { taste: u.taste } : {}), ...(u.talk?.d ? { talk: u.talk } : {}), ...(u.talkMem?.s?.length ? { tm: u.talkMem } : {}), lodgeNight: u.lodgeNight || null, cheer: Math.round(u.cheer || 0), stash: u.stash || {}, loan: u.loan || null, wageOwed: u.wageOwed || 0, ...(DU.dutyLogToSave(u.dutyLog) ? { dutyLog: DU.dutyLogToSave(u.dutyLog) } : {}), loanRefused: !!u.loanRefused, bodyT: Math.round((u.bodyT ?? CLIM.BODY_NORMAL) * 10) / 10, feltCold: u.feltCold || 0, clothes: u.clothes || [], wear: u.wear || CLO.emptyWear(), sick: u.sick ? { kind: u.sick.kind, left: Math.round(u.sick.left), med: !!u.sick.med } : null, immune: Math.round(u.immune || 0), wet: Math.round((u.wet || 0) * 100) / 100, ...(LV.lvToSave(u) ? { lv: LV.lvToSave(u) } : {}) })), healthStats: this.healthStats, leftLog: this.leftLog, keep: this.keep, bank: this.bank, wild: !!this.wild, weather: this.weather, wishDone: this.wishDone, rank: this.rank, fame: FA.fameToSave(this.fame), guests: this.guests.map(GU.guestToSave), granary: this.granary, granaryLog: { ...this.granaryLog }, shake: { ...this.shake }, ...(this.talkToday?.k?.length ? { talkToday: this.talkToday } : {}), granaryStab: this.granaryStab, wishes: this.wishes, priceHist: this.priceHist, time: this.time, snow: this.snow, newsLog: this.newsLog, newsSeason: this.newsSeason, savedAt, donated: this.donated, fishRecord: this.fishRecord, donateGifts: this.donateGifts, medalGifts: this.medalGifts,
       nightLight: NL.loveToSave(this.units),                                       // 🌙 갈매미마다 불빛 배움(nightLight.js, 0은 안 적음)
       skySeen: this.skySeen, firstSnowYear: this.firstSnowYear, beachSeen: this.beachSeen,
       festival: this.festival, festivals: this.festivals,
-      daily: this.daily, stamps: this.stamps, stampBought: this.stampBought, dreamPurse: this.dreamPurse, dreamBought: this.dreamBought, dreamBoat: this.dreamBoat, shiftBook: this.shiftBook, greetDay: this.greetDay, msgs: MSG.boxToSave(this.msgs),
+      daily: this.daily, stamps: this.stamps, stampBought: this.stampBought, dreamPurse: this.dreamPurse, dreamBought: this.dreamBought, dreamBoat: this.dreamBoat, shiftBook: this.shiftBook, farmBook: this.farmBook, greetDay: this.greetDay, msgs: MSG.boxToSave(this.msgs),
       sparkles: this.sparkles.filter(s => !s.story).map(({ k, x, z, t, rare }) => rare ? { k, x, z, t, r: 1 } : { k, x, z, t }), sparkClock: this.sparkClock, sparkNext: this.sparkNext, waveClock: this.waveClock, story: ST.storyToSave(this.story),
       buildings: [...this.buildings.values()].map(b => ({ id: b.id, defId: b.defId, x: b.x, z: b.z, rot: b.rot, hits: b.hits, interior: b.interior, owner: b.owner || null, ...(b.mates?.length ? { mates: b.mates } : {}), ...(b.bonus > 0 && !this.isDone(b) ? { bonus: b.bonus, bonusPaid: b.bonusPaid || 0 } : {}), order: b.order ? { by: b.order.by, left: b.order.left } : null, ...(b.doctor ? { doctor: b.doctor } : {}), ...(b.barista ? { barista: b.barista } : {}), ...(b.banker ? { banker: b.banker } : {}), ...(b.keeper ? { keeper: b.keeper } : {}), ...(b.dutyT > 0 ? { dutyT: Math.round(b.dutyT * 10) / 10 } : {}), ...(b.upFrom ? { up: b.upFrom } : {}), ...(b.small ? { small: 1 } : {}), ...(GR.matSum(b.mat) > 0 ? { mat: { ...b.mat } } : {}) })), fount: FSZ.FOUNT_SAVE };   // fount: 3×3 분수를 아는 저장(없으면 예전 2×2 → 불러올 때 넓혀 봄)
   }

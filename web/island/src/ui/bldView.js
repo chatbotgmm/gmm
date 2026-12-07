@@ -128,7 +128,12 @@ export function fieldCardOf(b, w, more = bdMore) {
     return `<tr><td>${i + 1}. ${PLOT_PHASE[ph]}</td><td><span class="bc-moist" data-tone="${tone}" style="--tick:${Math.round(MOIST_OK * 100)}%"><i style="width:${m}%"></i></span> 💧${VIEW.adv ? `${m}%` : { dry: "말랐어요", low: "목말라요", ok: "촉촉해요" }[tone]}</td><td>${ph === "empty" || ph === "ripe" ? "" : growLeft(left)}</td></tr>`;
   }).join("");
   const body = `<table class="tbl bc-tbl bc-plots">${rows}</table><p class="bc-note">💧 ${Math.round(MOIST_OK * 100)}%↓ 눈금 아래 → 🐢 천천히 자라요, 시들진 않아요</p>`;
-  return { title: "🌱 밭", sub: `${plots.length}칸`, parts: [head, who + dry, more("field.plots", "💧 칸마다 보기", body, { note: n.thirsty ? `목마름 ${n.thirsty}` : "" })] };
+  return { title: "🌱 밭", sub: `${plots.length}칸`, parts: [head, who + dry, farmBtn(b, w), more("field.plots", "💧 칸마다 보기", body, { note: n.thirsty ? `목마름 ${n.thirsty}` : "" })] };
+}
+/** 🙋 내가 가꿔 볼래요(world/farmHand.js): 다 지은 밭이면 늘(농부가 있어도 옆에서 거들기). 지금 가꾸는 중이면 안 보임 */
+export function farmBtn(b, w) {
+  if (!w.canFarm?.(b) || w.farmHand) return "";
+  return `<button type="button" class="bc-go bc-help" data-act="farm">🙋 내가 가꿔 볼래요</button>`;
 }
 
 // ---- 의원

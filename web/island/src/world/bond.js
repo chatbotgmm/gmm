@@ -33,7 +33,9 @@ const GIFT_CATS = { bottle: "letter", pearl: "shiny", petal: "plant", conch: "se
   // 도장 선물(갈래마다 하나 + 누구나 좋아하는 왕관 쿠키)
   goldLetter: "letter", starBrooch: "shiny", bouquet: "plant", rainbowShell: "sea", snowGlobe: "ice", fishTin: "fish", crownCookie: "best",
   // 손뜨개 목도리(옷 선물): 취향이 아니라 쓸모(누구에게나 보통 단계지만 정이 조금 오름, WARM_GIFT), 받으면 그 갈매미 옷이 됨
-  knitScarf: "warm" };
+  knitScarf: "warm",
+  // 🌱 밭 가꾸기 선물거리(world/farmHand.js): 꽃과 잎 갈래
+  babyCarrot: "plant", babyCabbage: "plant" };
 /** 도장 선물(ITEMS의 stampGift)을 받으면 오르는 정이 GIFT_TIERS의 이 배수(오를 때만 — giftReaction) */
 export const STAMP_GIFT_BOND = 2;
 // 반응 3단계: 꺼리는 것 · 보통(좋아하지 않는 것) · 좋아하는 것 → 말풍선, 정(더하는 값), 재미.

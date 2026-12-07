@@ -1457,6 +1457,7 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
     case US.GoFarm: {
       const pl = u.focus;
       if (followPath(u, dt, world, rnd)) {
+        if (pl.stage === "growing") { u.tool = null; done(u, 0.2, rnd, world); break; }   // 🌱 걸어오는 사이 플레이어가 이미 심음(farmHand.js): 할 일이 없으니 조용히 그만(플레이어 손이 없으면 이 길은 없음)
         u.state = US.Farm; const planting = pl.stage === "empty"; if (planting) u.tool = "hoe";   // 심을 땐 괭이질, 거둘 땐 쪼기
         doOnce(u, planting ? "Hoe" : "Attack", () => { const r = world.farmPlot(pl, u); u.lastReward = r === "harvest" ? 1.3 : r === "plant" ? 0.6 : 0;
             chatter(u, r === "plant" ? "🌱" : r === "harvest" ? (nums(world) ? `🌾+${pl.lastYield}` : "잘 익었다!") : "…", world); },

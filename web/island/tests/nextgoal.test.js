@@ -29,8 +29,9 @@ const tidy = (t, max = 22) => { assert.doesNotMatch(t, /[()·]/, t); assert.ok([
 const NIGHT_K = ITEMS.find(i => i.sparkle && i.sparkleTime === "night").id;
 const petDone = (w, u) => { u.petDay = w.petKey(); u.petN = PET_BOND_DAILY; };
 
-test("차례: 떠날 마음 → 거들기 → 소원 → 반짝이 → 오늘의 부탁 → 쓰다듬기 → 없음", () => {
+test("차례: 떠날 마음 → 거들기 → 소원 → 반짝이 → 밭 → 오늘의 부탁 → 쓰다듬기 → 없음", () => {
   const { w, u, v, cl } = town();
+  const field = placeNear(w, "field", u.x + 12, u.z - 10), plots = w.fieldPlots(field); for (const p of plots) { p.stage = "growing"; p.t = 999; p.moisture = 1; } plots[0].stage = "ripe";   // 🌱 밭: 다 자란 칸 하나
   // 다 갖춘 상황
   u.sick = HL.newSick(); putIn(w, u, cl, "sick");
   v.lv = { ...(v.lv || {}), warn: { why: "bond", detail: null, left: 300 } };
@@ -46,7 +47,8 @@ test("차례: 떠날 마음 → 거들기 → 소원 → 반짝이 → 오늘의
   u.sick = null; u.state = "Idle"; u.insideBuildingId = null; cl.occupants = [];
   n = nextOne(w, ctx); seen.push(n.src); assert.equal(n.src, "wish"); assert.deepEqual(n.at, { app: "msg" });
   w.wishes.length = 0; n = nextOne(w, ctx); seen.push(n.src); assert.equal(n.src, "spark"); assert.deepEqual(n.at, { x: 3, z: 4 });
-  w.sparkles.length = 0; n = nextOne(w, ctx); seen.push(n.src); assert.equal(n.src, "daily"); assert.deepEqual(n.at, { app: "wish" });
+  w.sparkles.length = 0; n = nextOne(w, ctx); seen.push(n.src); assert.equal(n.src, "farm"); assert.deepEqual(n.at, { b: field.id, farm: true });
+  plots[0].stage = "growing"; n = nextOne(w, ctx); seen.push(n.src); assert.equal(n.src, "daily"); assert.deepEqual(n.at, { app: "wish" });
   assert.equal(n.text, "부탁 1/5 돌길이나 나무 데크 5칸 깔기");
   w.daily.reqs[0].have = 5; n = nextOne(w, ctx); seen.push(n.src); assert.equal(n.src, "pet");
   for (const o of w.units) petDone(w, o); assert.equal(nextOne(w, ctx), null, "할 것이 없으면 null → 기다림 글 그대로");
