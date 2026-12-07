@@ -7,6 +7,7 @@
 import * as TK from "../world/talk.js";
 import { BOND_STAGES, bondHearts, bondStage } from "../world/bond.js";
 import { josa } from "../util.js";
+import { kwSegs, kwCut, kwFill, kwDict } from "./talkKeys.js";
 
 const TALK_CSS = `
 #talk { position: fixed; inset: 0; z-index: 35; display: flex; flex-direction: column; justify-content: flex-end; pointer-events: auto; touch-action: manipulation; }
@@ -30,6 +31,7 @@ body.talking #goalLine { display: none !important; }   /* 위 카드를 마을 �
 #talk .tk-name small { font-weight: 700; font-size: max(13px, var(--fs-sm)); opacity: .92; }
 #talk .tk-text { min-height: 3em; margin: 0; font-size: max(16px, calc(18*var(--u))); line-height: 1.6; color: #2f3a44; word-break: keep-all; overflow-wrap: anywhere; }
 #talk .tk-text.nar { color: #5c6772; font-size: max(16px, calc(16*var(--u))); }
+#talk .tk-text .kw { font-weight: 800; color: var(--c-kw, #8f450c); }   /* 핵심 낱말: 굵게 + 강조색(크림 바탕 대비 4.5:1 넘게) */
 #talk .tk-next { display: block; text-align: right; font-size: max(13px, var(--fs-sm)); color: #5c6772; margin-top: calc(2*var(--u)); }
 #talk .tk-ch { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
 #talk .tk-ch button { min-height: max(48px, calc(52*var(--u))); padding: calc(8*var(--u)) calc(12*var(--u)); border-radius: calc(18*var(--u)); border: 0; background: #fffaf2; color: #2f3a44; font-weight: 800; font-size: max(16px, var(--fs-title)); box-shadow: var(--e-2); white-space: normal; word-break: keep-all; line-height: 1.3; }
@@ -100,15 +102,17 @@ export class TalkView {
     this.text.classList.toggle("nar", !!line.nar); this.type(line.t);
     k.after = line.end ? "end" : null; this.next.textContent = line.end ? "▼ 눌러서 닫기" : "▼ 눌러서 다음";
   }
+  /** 한 글자씩. 핵심 낱말(갈매미 이름 · 건물 · 물건 · 🪙 금액 …)은 굵게 + 강조색(ui/talkKeys.js, 한 줄에 2개까지) */
   type(s) {
-    clearInterval(this.typeT); const calm = matchMedia?.("(prefers-reduced-motion: reduce)").matches, chars = [...s];
-    if (calm) { this.text.textContent = s; this.typing = false; return; }
-    let i = 0; this.typing = true; this.full = s; this.text.textContent = "";
-    this.typeT = setInterval(() => { i++; this.text.textContent = chars.slice(0, i).join(""); if (i >= chars.length) { clearInterval(this.typeT); this.typing = false; } }, TK.TYPE_MS);
+    clearInterval(this.typeT); const calm = matchMedia?.("(prefers-reduced-motion: reduce)").matches, segs = kwSegs(s, kwDict(this.getWorld())), n = segs.reduce((a, g) => a + [...g.t].length, 0);
+    this.full = segs;
+    if (calm) { kwFill(this.text, segs); this.typing = false; return; }
+    let i = 0; this.typing = true; this.text.textContent = "";
+    this.typeT = setInterval(() => { i++; kwFill(this.text, kwCut(segs, i)); if (i >= n) { clearInterval(this.typeT); this.typing = false; } }, TK.TYPE_MS);
   }
   advance() {
     const k = this.cur; if (!k) return;
-    if (this.typing) { clearInterval(this.typeT); this.typing = false; this.text.textContent = this.full; return; }
+    if (this.typing) { clearInterval(this.typeT); this.typing = false; kwFill(this.text, this.full || []); return; }
     if (k.after === "end") { this.close(); return; }
     if (!this.ch.hidden) return;                                                    // 고르기가 떠 있으면 고르기로만
     this.nextLine();

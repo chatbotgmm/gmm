@@ -3,11 +3,12 @@
 //  · 💬 메시지(R2): 대화방 목록(☀️ 아침 모임 띠 + 갈매미·은행장·우체국 대화방 + 📰 마을 소식지) · 대화방 안(날짜 띠 + 얼굴 + 말풍선 + 바로 가기 단추, 입력 칸 없음)
 //  · 🎒 배낭: ui/bagView.js로 옮김(그림 격자 + 누르면 🎁 건네기 · 🏚️ 저장고 · 🏠 집에 놓기)
 //  · 📸 끼룩, 📷 카메라: 아직 없는 기능이라 「곧 열려요」 쪽(꾸민 자료 없음)
-// 새로 쓰는 플레이어 글에는 가운뎃점과 괄호를 쓰지 않음(가독성 규칙). 이름은 모두 이스케이프.
+// 새로 쓰는 플레이어 글에는 가운뎃점과 괄호를 쓰지 않음(가독성 규칙). 이름은 모두 이스케이프(말풍선 글은 kwHtml이 이스케이프).
 import { kEsc, kSeg, kList, kEmpty, kCard } from "./phoneKit.js";
 import { newsDay } from "../world/news.js";
 import { roomMeta, visibleMsgs, unreadIn, isGullRoom, todayDigest, digestShown, realDayName, clockText, ROOM_CAP } from "../world/messages.js";
 import { atKey } from "./qolViews.js";
+import { kwHtml, kwDict } from "./talkKeys.js";
 
 // ---- 📞 전화
 export const PHONE_TABS = [{ v: "contacts", label: "연락처" }, { v: "calls", label: "최근 통화" }];
@@ -84,9 +85,10 @@ export function msgListHtml(w, { adv = false, jobIcon = () => "🐦", now = Date
   return top + talk + kList([{ icon: news.icon, title: news.name, sub: news.last, value: news.day != null ? dayName(news.day, today) : "", attrs: { "data-thread": "news" } }], { head: "마을" });
 }
 /** 말풍선 하나(받은 말). 전화 기록과 아침 모임 3줄은 모양이 조금 다름 */
-function bubbleHtml(m, adv) {
+//  핵심 낱말(갈매미 이름 · 건물 · 물건 · 🪙 금액 …)은 굵게 + 강조색(ui/talkKeys.js, 한 줄에 2개까지). 이미 굵은 아침 모임 제목은 그대로
+function bubbleHtml(m, adv, kd) {
   const lines = m.lines ? digestShown(m.lines, adv) : null;
-  const body = lines ? `<b class="m-btitle">${kEsc(m.text)}</b><ul class="m-lines">${lines.map(l => `<li>${kEsc(l.t)}</li>`).join("")}</ul>` : `<span>${kEsc(m.text)}</span>`;
+  const body = lines ? `<b class="m-btitle">${kEsc(m.text)}</b><ul class="m-lines">${lines.map(l => `<li>${kwHtml(l.t, kd)}</li>`).join("")}</ul>` : `<span>${kwHtml(m.text, kd)}</span>`;
   const act = m.act ? `<button type="button" class="m-act" data-mact="${kEsc(atKey(m.act.at))}">${kEsc(m.act.label)}</button>` : "";
   return `<div class="m-bub${m.call ? ` m-call ${m.call}` : ""}${lines ? " m-digest" : ""}"><span class="m-ic" aria-hidden="true">${kEsc(m.icon)}</span><div class="m-btx">${body}${act}</div></div>`;
 }
@@ -112,9 +114,9 @@ export function msgThreadHtml(w, thread, { adv = false, jobIcon = () => "🐦", 
       (id === "bank" ? `<div class="m-acts one"><button type="button" class="go" data-mact="a:bank">🏦 은행 열기</button></div>` : ""), { cls: "m-head" });
   const list = visibleMsgs(box?.rooms?.[id], adv);
   if (!list.length) return head + kEmpty({ icon: "💬", title: u ? `아직 ${u.name}에게 온 메시지가 없어요` : "아직 온 메시지가 없어요", text: u ? "부탁하거나 고마울 때 메시지를 보내요." : "소식이 생기면 여기로 와요." });
-  let lastDay = null; const parts = [];
+  let lastDay = null; const parts = [], kd = kwDict(w);
   for (const m of list) { const d = realDayName(m.at, now); if (d !== lastDay) { lastDay = d; parts.push(`<div class="m-day" role="separator">${d}</div>`); }
-    parts.push(`<div class="m-row">${faceHtml(meta.icon, "m-face sm")}${bubbleHtml(m, adv)}</div>`); }
+    parts.push(`<div class="m-row">${faceHtml(meta.icon, "m-face sm")}${bubbleHtml(m, adv, kd)}</div>`); }
   return head + `<div class="m-thread" role="log" aria-label="${kEsc(meta.name)} 대화">${parts.join("")}</div><p class="m-end">최근 ${ROOM_CAP}개 메시지가 남아요.</p>`;
 }
 /** 대화방 제목(머리 막대) */

@@ -713,6 +713,8 @@
     /* 상태 색(data-tone): 넉넉 ok · 얼마 안 남음 low(=warn) · 바닥 empty — 글자는 바탕 위에서 4.5:1 넘게. 기온: 추움 cold · 더움 hot */
     --c-ok-bg: #e4f3e8; --c-ok-ink: #24653f; --c-low-bg: var(--c-accent-soft); --c-low-ink: #8f450c; --c-empty-bg: var(--c-danger-soft); --c-empty-ink: var(--c-danger-ink);
     --c-cold: #245c99; --c-hot: #a8520f;
+    --c-kw: var(--c-accent-press);        /* 🔑 대사 핵심 낱말(밝은 바탕: 크림 6.7:1 · 흰 말풍선 6.9:1 · 연한 빨강 말풍선 6.1:1) */
+    --c-kw-dark: var(--c-accent-soft-2);  /* 🔑 어두운 통화 카드 위(말 줄 바탕 7.0:1 이상) */
     --lh-body: 1.5; --lh-tight: 1.25;
     /* 누르는 칸 크기(2단계부터 씀) */
     --hit: max(24px, calc(32*var(--u))); --hit-sm: max(24px, calc(28*var(--u))); --hit-gap: calc(6*var(--u));   /* 작게(75%) 해도 누르는 칸은 24px 밑으로 안 줄어듦 */
@@ -1325,6 +1327,7 @@
   #callBand .cb-acts { display: flex; gap: var(--s-2); margin-top: var(--s-3); } #callBand .cb-acts button { flex: 1; min-height: 48px; font-size: var(--fs-body); }
   #callBand .cb-go[hidden] { display: none; } #callBand .cb-end { background: #d9534a; color: #fff; border: none; }
   html[data-motion="reduce"] :is(#callBand, #callBand .cb-lines p) { animation: none; }
+  .m-btx .kw, #callBand .cb-lines .kw { font-weight: 800; color: var(--c-kw); } #callBand .cb-lines .kw { color: var(--c-kw-dark); }   /* 🔑 대사 핵심 낱말: 굵게 + 강조색(ui/talkKeys.js) */
   .m-row { display: flex; align-items: flex-end; gap: var(--s-2); max-width: 100%; } .m-row .m-bub { max-width: calc(100% - calc(44*var(--u))); }
   .m-face.sm { width: calc(36*var(--u)); height: calc(36*var(--u)); font-size: var(--fs-title); }
   .m-btx { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; } .m-btitle { font-size: var(--fs-body); }
