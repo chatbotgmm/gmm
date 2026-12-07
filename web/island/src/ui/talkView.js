@@ -51,6 +51,13 @@ body.talking:not(.talkcall) #goalLine { display: none !important; }   /* 위 카
 #talkCall button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 `;
 /** 📞 내가 건 전화는 카메라를 맡기지 않음(통화 카드). 그 밖은 부르는 쪽이 준 카메라 그대로 */
+/** 👂 소식 열쇠(sick:u3 · pair:u1+u2 · wish:u4 · guest:이름 …)에 나온 갈매미 이름들 → 강조 sure */
+export function rumorSure(w, key) {
+  const [kind, rest = ""] = String(key || "").split(/:(.*)/s); if (!rest) return [];
+  if (kind === "guest") return [rest];
+  if (kind === "site") return [];
+  return rest.split("+").map(id => (w?.units || []).find(u => String(u.unitId) === id)?.name).filter(Boolean);
+}
 export const talkCamFor = (mode, cam) => (mode === "call" ? null : cam || null);
 const tkEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -136,9 +143,9 @@ export class TalkView {
     if (k.mode === "call") { this.ccActsFor(line.end ? "end" : "next"); this.ccLines.scrollTop = this.ccLines.scrollHeight; }
   }
   /** 한 글자씩. 핵심 낱말(갈매미 이름 · 건물 · 물건 · 🪙 금액 …)은 굵게 + 강조색(ui/talkKeys.js, 한 줄에 2개까지) */
-  //  흔한 낱말과 같은 이름(파도 · 바람)은 이름이 코드로 들어간 줄에서만 강조: 소문 · 설명 줄은 마을 이름 모두, 단짝 이야기는 단짝 이름(talkKeys kwDict sure)
+  //  흔한 낱말과 같은 이름(파도 · 바람)은 이름이 코드로 들어간 줄에서만 강조(talkKeys kwDict sure): 소식 줄은 그 소식의 갈매미(rumorSure) · 설명 줄은 이야기 상대 · 단짝 이야기는 단짝
   type(s, line = null) {
-    const w = this.getWorld(), c = this.cur?.c, sure = line?.tag === "rumor" || line?.nar ? (w?.units || []).map(u => u.name) : line?.tag === "friend" && c?.friend ? [c.friend] : [];
+    const w = this.getWorld(), c = this.cur?.c, sure = line?.sure || (line?.nar && c?.name ? [c.name] : line?.tag === "friend" && c?.friend ? [c.friend] : []);
     clearInterval(this.typeT); const calm = matchMedia?.("(prefers-reduced-motion: reduce)").matches, segs = kwSegs(s, kwDict(w, { sure })), n = segs.reduce((a, g) => a + [...g.t].length, 0);
     this.full = segs;
     if (calm) { kwFill(this.text, segs); this.typing = false; return; }
@@ -172,7 +179,9 @@ export class TalkView {
       if (r?.clue) out.push({ t: `🎁 알게 된 취향: ${r.clue.name}, ${r.clue.tier === 2 ? "좋아해요" : r.clue.tier === 0 ? "별로래요" : "보통이에요"}. 선물 판에 보여요`, nar: true });
       if (!k.picked.has("bond")) out.push(...tkBack(k));                           // 아직 대꾸 전이면 하던 얘기로 돌아와 여는 말을 다시(두 번째부터는 돌아오는 말만)
     } else if (id === "rumor") {
-      k.picked.add("rumor"); const r = w.talkRumor?.(u); out.push(...TK.rumorLines(c, r?.fact));
+      k.picked.add("rumor"); const r = w.talkRumor?.(u), rl = TK.rumorLines(c, r?.fact), fl = r?.fact?.t && rl.find(l => l.t === r.fact.t);
+      if (fl) fl.sure = rumorSure(w, r.fact.key);                                   // 🔑 소식 줄만: 그 소식에 나온 갈매미 이름(이어 주는 말 · 조용하다는 말은 아님)
+      out.push(...rl);
       if (!k.picked.has("bond")) out.push(...tkBack(k));
     } else if (id === "bye") { out.push({ t: TK.byeLine(c), end: true }); }
     this.sfx?.chime?.([523, 659], 0.06, 0.04);

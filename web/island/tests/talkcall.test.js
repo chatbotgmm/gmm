@@ -114,3 +114,18 @@ test("방 · 들여다보기를 나가도 📞 통화 카드는 끊지 않음(�
   assert.match(tv, /classList\.toggle\("talkcall", card\)/);
   assert.match(tv, /classList\.remove\("talking", "talkcall"\)/);
 });
+
+test("👂 소식 줄만 그 소식의 갈매미 이름을 sure로(rumorSure) · 같은 갈매미에게 다시 걸어도 talkHold가 풀리지 않게 앞 이야기를 먼저 닫음", async () => {
+  const { rumorSure } = await import("../src/ui/talkView.js");
+  const w = { units: [{ unitId: "u1", name: "파도" }, { unitId: "u2", name: "바람" }, { unitId: "u3", name: "보리" }] };
+  assert.deepEqual(rumorSure(w, "sick:u1"), ["파도"]);
+  assert.deepEqual(rumorSure(w, "pair:u1+u2"), ["파도", "바람"]);
+  assert.deepEqual(rumorSure(w, "site:b7"), []);
+  assert.deepEqual(rumorSure(w, ""), []);
+  const tv = readFileSync(new URL("../src/ui/talkView.js", import.meta.url), "utf8");
+  assert.match(tv, /fl\.sure = rumorSure\(w, r\.fact\.key\)/);
+  assert.doesNotMatch(tv, /line\?\.tag === "rumor"/, "이어 주는 말 · 조용하다는 말에는 sure를 주지 않음");
+  const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+  const body = main.slice(main.indexOf("function startTalk("), main.indexOf("const hold = () =>", main.indexOf("function startTalk(")));
+  assert.match(body, /if \(talkView\.isOpen\) talkView\.close\(true\);/);
+});

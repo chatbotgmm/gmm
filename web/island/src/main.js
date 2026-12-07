@@ -574,6 +574,7 @@ let talkWait = null;                                                            
 function startTalk(u, mode = "face") {
   if (!u || !world.units.includes(u) || !ready) return false;
   if (!hud.phone.hidden) hud.closePhone(); hud.houseCard?.(null);
+  if (talkView.isOpen) talkView.close(true);   // 앞 이야기를 먼저 닫음: 같은 갈매미에게 다시 걸 때 open() 안의 close가 새로 건 talkHold를 풀지 않게
   const b = u.insideBuildingId != null ? world.buildings.get(u.insideBuildingId) : null, asleep = isAsleep(u), bname = b ? BUILDINGS[b.defId]?.name || "건물" : "";
   const hold = () => { if (!asleep) { u.talkHold = true; } };
   // 📞 내가 건 전화(사용자 요청): 카메라를 움직이지 않고 걸려 온 전화와 같은 통화 카드로(ui/talkView.js #talkCall). 대사·고르기·정·자는 갈매미 규칙은 같은 talkView
