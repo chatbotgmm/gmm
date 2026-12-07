@@ -25,7 +25,7 @@ test("홈 배치(개편 R1): 독은 전화, 메시지, 끼룩, 은행 · 격자�
   for (const a of [...APPS_ALWAYS, ...Object.keys(APP_WHEN)]) assert.ok(H.DOCK_APPS.includes(a) || H.GRID_APPS.includes(a), `${a}는 홈 어딘가에`);
   for (const gone of ["gulls", "news", "rel", "decor", "summon", "files", "help"]) assert.ok(![...H.DOCK_APPS, ...H.GRID_APPS].includes(gone), `${gone}는 홈에서 빠짐`);
   // index.html 홈 단추가 표와 같은 차례
-  const home = html.slice(html.indexOf('<div id="pageHome"'), html.indexOf('<div id="pageMenu"'));
+  const home = html.slice(html.indexOf('<div id="pageHome"'), html.indexOf('\n    <div id="page', html.indexOf('<div id="pageHome"')));
   const grid = [...home.slice(home.indexOf("phgrid"), home.indexOf('class="dock"')).matchAll(/data-app="(\w+)"/g)].map(m => m[1]).filter(a => a !== "build");
   const dock = [...home.slice(home.indexOf('class="dock"')).matchAll(/data-app="(\w+)"/g)].map(m => m[1]);
   assert.deepEqual(grid, H.GRID_APPS); assert.deepEqual(dock, H.DOCK_APPS);
@@ -34,13 +34,14 @@ test("홈 배치(개편 R1): 독은 전화, 메시지, 끼룩, 은행 · 격자�
 
 test("옛 앱 id → 새 앱: 갈매미와 관계도는 전화, 소식은 메시지, 꾸미기는 배낭 · 안쪽 화면(소환, 저장, 도움말, 지난 알림)은 그대로 열림", () => {
   assert.equal(H.appIdOf("gulls"), "phone"); assert.equal(H.appIdOf("rel"), "phone"); assert.equal(H.appIdOf("news"), "msg"); assert.equal(H.appIdOf("decor"), "bag");
-  for (const a of ["bank", "wish", "dex", "summon", "files", "help", "log", "menu", "story", "mon", null]) assert.equal(H.appIdOf(a), a, `${a}는 그대로`);
+  for (const a of ["bank", "wish", "dex", "summon", "files", "help", "log", "story", "mon", null]) assert.equal(H.appIdOf(a), a, `${a}는 그대로`);
+  assert.equal(H.appIdOf("menu"), "settings", "없앤 제어 센터가 예전 저장에 남아 있어도 설정으로"); assert.ok(!("menu" in H.APP_NAMES), "제어 센터 앱 없음");
   assert.deepEqual(H.INNER_APPS, { summon: "phone", files: "settings", help: "settings", log: "msg" });
   for (const [a, home] of Object.entries(H.INNER_APPS)) { assert.ok(H.APP_NAMES[a], a); assert.ok(H.DOCK_APPS.includes(home) || H.GRID_APPS.includes(home), `${a}는 ${home} 안에서`); }
   // hud: 모든 화면 id에 페이지가 있고 index.html에 그 페이지가 있음, 옛 페이지는 없음
   const pages = hud.match(/const HUD_PAGES = \{([^}]*)\}/)[1];
   for (const a of [...H.DOCK_APPS, ...H.GRID_APPS, ...Object.keys(H.INNER_APPS)]) { const m = pages.match(new RegExp(`\\b${a}: "(\\w+)"`)); assert.ok(m, `${a} 페이지`); assert.match(html, new RegExp(`id="${m[1]}"`), `${m[1]}가 index.html에`); }
-  for (const old of ["pageRel", "pageNews", "pageDecor"]) assert.ok(!html.includes(`id="${old}"`), `${old} 없음`);
+  for (const old of ["pageRel", "pageNews", "pageDecor", "pageMenu"]) assert.ok(!html.includes(`id="${old}"`), `${old} 없음`);
   assert.match(hud, /app = appIdOf\(app\); from = appIdOf\(from\);/, "openApp이 옛 id를 새 id로");
 });
 

@@ -760,7 +760,7 @@ rewards = new RewardView({ sfx, hud }); rewards.isBusy = () => juice.busy; rewar
 hud.onUnitClick = u => unitControl.setFollow(unitControl.follow === u ? null : u);   // 카드 ✕·키보드(Esc): 같은 갈매미면 그만(다가갔으면 원래 거리로)
 hud.dreamSleepers = () => dreams?.sleepers || [];                                   // 👉 목표 줄 「다음 한 가지」: 꿈방울이 떠 있는 갈매미(world/nextGoal.js)
 hud.onUnitFollow = u => unitControl.followClose(u);                                   // 목록 줄·건물 카드 「따라가기」·배고픔 칩: 늘 따라가기 + 10 m로 가까이(편의성 점검 1·2번)
-// 🏝️ 마을 전체 보기(편의성 점검 9번): 오른쪽 위 단추(가까이 보거나 따라갈 때만 보임) · ☰ 메뉴. 처음 시점의 높이·거리·중심으로(보던 방향은 그대로)
+// 🏝️ 마을 전체 보기(편의성 점검 9번): 오른쪽 위 단추(가까이 보거나 따라갈 때만 보임) · ⚙️ 설정 빠른 설정. 처음 시점의 높이·거리·중심으로(보던 방향은 그대로)
 hud.onOverview = () => { if (tools.mode !== "view" || inRoom()) { hud.status("🏝️ 전체 보기는 둘러보기에서 써요 · ✓ 완료를 누른 뒤 다시 눌러요", { kind: "info" }); return; }
   hud.houseCard(null); unitControl.overview(portrait(), viewCam.locked ? (off, p) => viewCam.overviewGoal(HOME_TARGET, p) : undefined); };   // 가까운 비스듬히: 55 m·58°(위에서 보는 쪽)
 const homeBtn = document.getElementById("homeBtn"); homeBtn.onclick = () => hud.onOverview();

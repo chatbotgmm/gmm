@@ -31,11 +31,11 @@ export class PhoneShell {
     this.phone.querySelector(".stabs")?.addEventListener("click", e => { const t = e.target.closest?.("[data-stab]"); if (t) this.openSub(t.dataset.stab); });
     this.initDrag();
   }
-  /** 화면 하나 고름(hud.openApp 끝에서): 홈 · 앱 · 제어 센터 */
+  /** 화면 하나 고름(hud.openApp 끝에서): 홈 · 앱 */
   onApp(app, from) {
     if (app !== "settings" || this.appWas !== "settings") this.closeSub();
     if (this.card.style.transform && this.phone.hidden === false) { clearTimeout(this.cT); this.card.style.transform = ""; this.card.style.transition = ""; this.phone.style.backgroundColor = ""; }   // 닫히는 중에 다시 열면 제자리
-    const scr = app == null ? "home" : app === "menu" ? "menu" : "app";
+    const scr = app == null ? "home" : "app";
     setData(this.card, "screen", scr); setData(this.card, "app", app ?? "home");
     this.el.homeBar.setAttribute("aria-label", scr === "home" ? "갈매폰 닫기" : "홈 화면으로");
     this.drawBar();
@@ -118,7 +118,7 @@ export class PhoneShell {
   // ---- 몸짓(규칙은 ui/phoneGesture.js): 위쪽(손잡이 둘레 · 상태 막대 · 머리 막대 · 다 보이는 홈의 빈 곳)을 끌어 내리면 닫기 ·
   //      홈 막대를 밀어 올리면 홈 · 왼쪽 가장자리에서 오른쪽으로 밀면 뒤로. 슬라이더·SVG·나눔 단추에서 시작한 끌기는 무시
   //      움직임 줄이기 · 효과 끄기: 손가락을 따라가지 않고 놓을 때 바로(닫기·화면 바꾸기는 CSS가 120 ms 투명도)
-  canBack() { const a = this.hud.app; return a != null && a !== "menu"; }
+  canBack() { return this.hud.app != null; }
   /** 뒤로 한 단계(‹ 단추 · 가장자리 밀기): hud.phoneBackStep + 돌아온 화면이 왼쪽에서 들어옴(움직임 줄이기면 투명도) */
   goBack() { this.hud.phoneBackStep(); if (!this.phone.hidden) this.playIn("pz-back"); }
   playIn(cls) { const s = this.sbody; s.classList.remove("pz-in", "pz-back"); clearTimeout(this.zT); void s.offsetWidth; s.classList.add(cls); this.zT = setTimeout(() => s.classList.remove(cls), 400); }

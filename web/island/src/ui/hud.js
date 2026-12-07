@@ -97,7 +97,7 @@ function faceStripHtml(it) {
   const html = `<span class="t-face" aria-hidden="true">${escHtml(w.face)}</span><span class="t-txt"><span class="t-who"><b>${escHtml(w.name)}</b> <span class="t-via">💬 메시지</span></span><span class="t-say">${escHtml(it.text)}${n}</span></span>`;
   return { html, len: it.text.length + w.name.length, label: `${w.name}: ${it.text}` };
 }
-const HUD_PAGES = { null: "pageHome", menu: "pageMenu", log: "pageLog", phone: "pageGulls", msg: "pageMsg", kiruk: "pageKiruk", bank: "pageBank", market: "pageMarket", bag: "pageBag", camera: "pageCamera",
+const HUD_PAGES = { null: "pageHome", log: "pageLog", phone: "pageGulls", msg: "pageMsg", kiruk: "pageKiruk", bank: "pageBank", market: "pageMarket", bag: "pageBag", camera: "pageCamera",
   summon: "pageSummon", files: "pageFiles", settings: "pageSettings", help: "pageHelp", wish: "pageWish", town: "pageTown", dex: "pageDex", story: "pageStory" };
 export class Hud {
   constructor({ tools, world, onSave, onLoad, onReset }) {
@@ -248,12 +248,14 @@ export class Hud {
       if (e.target.closest?.("[data-sletter]")) { this.closePhone(); this.showStoryLetter(); } });
     document.getElementById("townBody").addEventListener("click", e => { const bt = e.target.closest?.("[data-goto]"); if (!bt) return;
       const b = [...this.world.buildings.values()].find(x => String(x.id) === bt.dataset.goto); if (!b) return; this.closePhone(); this.gotoAt({ b: b.id }); });
-    // ☰ 메뉴 빠른 켜고 끄기: 🔊 소리 · ⏩ 배속(유료판일 때만)(편의성 점검 12번)
+    // ⚙️ 설정 맨 위 빠른 설정: 🔊 소리 · ⏩ 배속(유료판일 때만) · 💾 지금 저장 · 🏝️ 전체 보기(예전 ☰ 제어 센터)
     this.qSound = document.getElementById("qSound"); this.qSpeed = document.getElementById("qSpeed");
     this.qSound.onclick = () => { this.sfx?.setOn(!this.sfx.on); this.drawQuick(); this.soundLabel?.(); };
     this.qSpeed.onclick = () => { this.onSpeed?.("next"); this.drawQuick(); };
+    document.querySelector("#pageSettings .qset").addEventListener("click", e => { const q = e.target.closest?.("[data-quick]")?.dataset.quick;
+      if (q === "save") document.getElementById("save").click(); else if (q === "overview") { this.closePhone(); this.onOverview?.(); } });
     document.getElementById("coachAgain").onclick = () => { this.closePhone(); this.coach.start({ force: true }); };   // 도움말: 처음 안내 다시 보기
-    // ---- 갈매폰: 📱 → 홈(맨 아래 독 4개 + 묶음 셋), 같은 시트에 ☰ 메뉴·도감
+    // ---- 갈매폰: 📱 → 홈(맨 아래 독 4개 + 묶음 셋), 같은 시트에 도감
     this.phone = document.getElementById("phone"); this.phoneBtn = document.getElementById("phoneBtn");
     this.phoneBtn.onclick = () => this.openPhone();
     document.getElementById("phoneClose").onclick = () => this.closePhone();
@@ -269,10 +271,8 @@ export class Hud {
       this.openApp(app);
     };
     this.appBtns = Object.fromEntries([...document.querySelectorAll(".apps button")].map(b => [b.dataset.app, b]));
-    // ☰ 메뉴: 계속하기 · 설정 · 저장 · 도움말(메뉴에서 연 앱의 ‹ 뒤로는 메뉴로)
-    document.getElementById("menuBtn").onclick = () => this.openMenu();
-    document.getElementById("pageMenu").onclick = e => { const g = e.target.closest?.("[data-go]")?.dataset.go; if (!g) return;
-      if (g === "close") this.closePhone(); else if (g === "save") document.getElementById("save").click(); else if (g === "overview") { this.closePhone(); this.onOverview?.(); } else if (g === "home") this.openApp(null); else this.openApp(g, "menu"); };
+    // ☰ 메뉴 단추 = ⚙️ 설정(‹ 뒤로 · Esc는 폰을 닫음)
+    document.getElementById("menuBtn").onclick = () => this.openSettings();
     this.watchSizes();
     // 설정 갈래 탭 + 고르기 칸(누른 값으로 바로: main.js 콜백에 목표 값을 넘김)
     this.setTab = "screen";
@@ -281,7 +281,7 @@ export class Hud {
     // 배지: 처음 본 값을 기준으로(불러온 직후엔 점이 없음)
     this.seen = null;
     // 🧭 위 네비 카드(개편 R3, ui/topNav.js): 1줄 섬 이름·날·별 · 2줄 네 칸(시각과 날씨 · 금고 · 물가 · 주민) · 3줄 지금 할 일 하나
-    //  예전 ⏩ 시간 칩의 배속은 F 키와 ☰ 메뉴 빠른 단추로, 🪙 마을 돈 칩은 은행 앱으로, 배고픔 띠는 🐦 칸 낱말로 옮김
+    //  예전 ⏩ 시간 칩의 배속은 F 키와 설정의 빠른 설정으로, 🪙 마을 돈 칩은 은행 앱으로, 배고픔 띠는 🐦 칸 낱말로 옮김
     this.chipPop = document.getElementById("chipPop"); this.chipTime = document.getElementById("chipTime"); this.chipPrice = document.getElementById("chipPrice");
     this.chipTime.onclick = () => this.onWeatherInfo?.();                           // ☀️ 칸: 계절·날씨·기온 한 줄
     this.chipVault = document.getElementById("chipVault");
@@ -613,7 +613,7 @@ export class Hud {
     for (const b of $("segSpeed").children) { const lock = !paid && b.dataset.v !== "1"; b.classList.toggle("locked", lock); b.textContent = `×${b.dataset.v}${lock ? " 🔒" : ""}`; b.setAttribute("aria-label", lock ? `×${b.dataset.v}, 유료 이용권` : `×${b.dataset.v}`); }
     $("speedNote").textContent = paid ? SPEED_NOTE : "🔒 위에서 유료를 고르면 쓸 수 있어요";
     this.drawTimeChip();
-    this.chipTime.dataset.tip = sp > 1 ? `계절과 날씨 보기, 지금 배속 ×${sp} (F)` : "계절과 날씨 보기";   // 배속은 F 키와 ☰ 메뉴(개편 R3: 시각 칸은 날씨 칸과 하나)
+    this.chipTime.dataset.tip = sp > 1 ? `계절과 날씨 보기, 지금 배속 ×${sp} (F)` : "계절과 날씨 보기";   // 배속은 F 키와 설정 빠른 설정(개편 R3: 시각 칸은 날씨 칸과 하나)
     this.drawQuick(); this.syncSettings(); }
   /** ☀️ 칸 큰 값: 시각. ⏩ 배속은 칸 폭이 늘지 않게 오른쪽 위 작은 딱지(data-speed, CSS ::before) */
   drawTimeChip() {
@@ -644,25 +644,25 @@ export class Hud {
   // ---- 갈매폰
   openPhone() { this.phone.hidden = false; this.openApp(null); this.sfx?.play("phoneOpen", { vol: 1 }); }   // 열기 파일이 닫기보다 16 dB 작아서 1 · .2로 맞춤
   closePhone() { if (!this.phone.hidden) this.sfx?.play("phoneClose", { vol: 0.2 }); this.bankUI?.leave(); this.phone.hidden = true; this.app = null; this.appFrom = null; this.shell?.onClose(); }
-  /** ☰ 메뉴(같은 시트를 씀) */
-  openMenu() { if (this.phone.hidden) { this.phone.hidden = false; this.sfx?.play("phoneOpen", { vol: 1 }); } this.openApp("menu"); this.drawQuick(); }
-  /** ‹ 뒤로 · Esc 한 단계: 앱 → (메뉴·소식지에서 왔으면 그곳, 아니면 홈) → 닫기 */
+  /** ☰ 메뉴 단추 · 닫을 게 없을 때 Esc: ⚙️ 설정을 바로 엶. 여기서 연 설정의 ‹ 뒤로 · Esc는 폰을 닫음(from "island") */
+  openSettings() { if (this.phone.hidden) { this.phone.hidden = false; this.sfx?.play("phoneOpen", { vol: 1 }); } this.openApp("settings", "island"); }
+  /** ‹ 뒤로 · Esc 한 단계: 앱 → (설정·소식지에서 왔으면 그곳, 아니면 홈) → 닫기. 섬에서 바로 연 설정은 닫기 */
   phoneBackStep() {
     if (this.shell?.back() || this.bankUI?.back()) return;                          // 설정 갈래 쪽 → 설정 목록 · 🖨️ 찍기 판 → 닫기
     if (this.app === "phone" && this.gullSel != null) { this.gullSel = null; this.showGullPage(); return; }   // 갈매미 상세 → 연락처 목록
     if (this.app === "msg" && this.msgThread != null) { this.msgThread = null; this.msgKey = null; this.drawMsg(); this.shell?.drawBar(); return; }   // 대화방 → 대화방 목록
-    if (this.app == null || this.app === "menu") this.closePhone();
-    else this.openApp(this.appFrom || null);
+    if (this.app == null || this.appFrom === "island") this.closePhone();
+    else { const to = this.appFrom || null; this.openApp(to, to === "settings" ? this.settingsFrom : null); }   // 저장 · 도움말 → 설정: 설정을 섬에서 열었으면 그 뒤로도 닫기
   }
   initSound() {
     const b = document.getElementById("sfxBtn"), v = document.getElementById("sfxVol"), s = this.sfx, label = () => { b.textContent = `소리: ${s.on ? "켬" : "끔"}`; };
     label(); v.value = Math.round(s.volume * 100); b.onclick = () => { s.setOn(!s.on); label(); this.drawQuick(); }; v.oninput = () => s.setVolume(v.value / 100);
     this.soundLabel = label; this.drawQuick();
   }
-  /** ☰ 메뉴의 빠른 켜고 끄기 글자(소리 켬·끔 · 배속은 유료판에서만 보임) */
+  /** 설정 빠른 설정의 글자(소리 켬 끔, 배속은 유료판에서만 보임) */
   drawQuick() {
     if (!this.qSound) return; const q = quickLabels({ soundOn: !!this.sfx?.on, paid: !!this.edition?.isPaid, speed: this.edition?.speed });
-    const tile = (b, t) => { const i = t.indexOf(" "), ic = t.slice(0, i), tl = t.slice(i + 1);   // 제어 센터 타일: 아이콘 위, 이름 아래(다른 타일과 같은 꼴)
+    const tile = (b, t) => { const i = t.indexOf(" "), ic = t.slice(0, i), tl = t.slice(i + 1);   // 빠른 설정 타일: 아이콘 위, 이름 아래
       if (b.dataset.tl !== t) { b.dataset.tl = t; b.innerHTML = `<span class="k-tic" aria-hidden="true">${escHtml(ic)}</span><span class="k-tl">${escHtml(tl)}</span>`; } };
     tile(this.qSound, q.sound); this.qSound.setAttribute("aria-pressed", String(!!this.sfx?.on));
     this.qSpeed.hidden = !q.speed; if (q.speed) tile(this.qSpeed, q.speed);
@@ -671,7 +671,8 @@ export class Hud {
     app = appIdOf(app); from = appIdOf(from);                                       // 옛 id(갈매미 · 소식 · 관계도 · 꾸미기)는 새 앱으로(phoneHome.js APP_ALIAS)
     if (app !== this.app && this.sbody) this.sbody.scrollTop = 0;                    // 다른 페이지로 가면 맨 위부터
     if (app !== this.app) { this.bankUI?.leave(); this.bankHtmlNow = null; }        // 은행 앱을 떠나면 찍기 판·건물 띠를 접고, 돌아오면 새로 그림
-    this.app = app; this.appFrom = app == null || app === "menu" ? null : from;
+    this.app = app; this.appFrom = app == null ? null : from;
+    if (app === "settings") this.settingsFrom = from;                               // 저장 · 도움말에서 ‹ 뒤로 돌아와도 처음 연 곳을 기억
     if (app && this.appBtns?.[app]) this.appOpened(app);                           // 칩·카드로 먼저 열어도 그 뒤로 앱 칸에 늘 보임 · 「새 앱」 표시는 열면 사라짐
     const pages = HUD_PAGES;
     for (const [k, id] of Object.entries(pages)) document.getElementById(id).hidden = String(app) !== k;
@@ -679,7 +680,7 @@ export class Hud {
     this.msgThread = null; this.msgKey = null;                                       // 메시지 앱은 대화방 목록부터(대화방은 openThread가 이 뒤에 고름)
     if (app === "kiruk" || app === "camera") { const b = document.getElementById(app + "Body"); if (b && !b.firstChild) b.innerHTML = soonHtml(app); }   // 곧 열리는 앱: 바뀔 것이 없어 한 번만
     if (app === "dex") this.drawDex();                                              // 도감은 열 때 한 번만 그림(읽는 중에 튀지 않게)
-    if (app === "settings") { this.showSetTab(this.setTab); this.drawInstant?.(); this.syncEdition(); }
+    if (app === "settings") { this.showSetTab(this.setTab); this.drawInstant?.(); this.syncEdition(); }   // syncEdition이 빠른 설정 글자도(drawQuick)
     if (app === "bag" && this.appPrev !== "bag") this.bagOpen();                    // 🎒 새로 생긴 물건 ✨ 가르기(지난번 연 때의 개수와 비교)
     this.coach?.appHint(app, document.getElementById(pages[app]));                 // 처음 여는 앱이면 맨 위에 짧은 안내 한 번
     if (this.seen && (app === "msg" || app === "dex")) { const k = app === "msg" ? "news" : "dex"; this.seen[k] = this.badgeNow()[k]; }   // 열면 점 배지 해제
@@ -1291,7 +1292,7 @@ export class Hud {
       cardPut(p.ts, `${wx.icon} ${t.text} ${wx.name}`); if ((p.ts.dataset.tone || null) !== t.tone) { if (t.tone) p.ts.dataset.tone = t.tone; else delete p.ts.dataset.tone; } }
     this.drawGoal(small);
     if (this.app === "wish" || this.app === "market") { this.appT = (this.appT || 0) + 1; if (this.appT % 5 === 0) this.refreshApp(); }
-    if (!this.phone.hidden && this.app && this.app !== "phone" && this.app !== "dex" && this.app !== "menu") this.refreshApp();
+    if (!this.phone.hidden && this.app && this.app !== "phone" && this.app !== "dex") this.refreshApp();
     if (!this.phone.hidden && this.app === "phone" && this.gullSel == null) this.drawPhoneTop();   // 연락처 머리(🥚 부를 수 있는 수)
     if (!this.phone.hidden && this.app === "phone" && this.gullSel == null && this.phoneTab === "calls") this.drawCalls();   // 📞 최근 통화(받는 중에 온 전화도)
     if (!this.phone.hidden && this.app === "phone" && this.gullSel != null) { this.gdT = (this.gdT || 0) + 1; if (this.gdT % 5 === 0) this.drawGullDetail(); }   // 갈매미 상세: 1초에 한 번, 바뀐 때만
