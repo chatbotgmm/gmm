@@ -1049,6 +1049,31 @@
   .st-art { font-weight: 700; } .st-outro summary { cursor: pointer; color: var(--c-ink-2); }
   .st-cards { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s-1); } .st-cards li { padding: calc(8*var(--u)); background: #fffaf0; border-radius: var(--r-md); box-shadow: var(--e-1); line-height: 1.45; }
   .st-pic { font-size: calc(18*var(--u)); text-align: center; padding: var(--s-2); background: #fff4d8; border-radius: var(--r-md); }
+  /* 💌 다녀온 사이 그림 타일(ui/awayTiles.js · hud.showLetter): 한 일마다 큰 그림 + 숫자/짧은 말 하나. 누르면 그 자리로. 들어올 때 하나씩 톡톡(움직임 줄이기·효과 끄기면 없음) */
+  #letter .head { display: flex; align-items: baseline; gap: var(--s-2); flex-wrap: wrap; } #letterSub { color: var(--c-ink-2); font-size: var(--fs-cap); } #letterSub:empty { display: none; }
+  #letter.tiles .card { width: min(calc(480*var(--u)), 100%); max-height: 92vh; max-height: 92dvh; background: linear-gradient(180deg, #fffaf0, #fff4e0); }
+  #letter.tiles #letterTitle { font-size: calc(22*var(--u)); }
+  .lt-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(8*var(--u)); margin: calc(10*var(--u)) 0 calc(2*var(--u)); }
+  .lt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(2*var(--u)); min-width: 0; min-height: calc(92*var(--u)); padding: calc(8*var(--u)) calc(2*var(--u)); box-sizing: border-box;
+    background: #fff; border: calc(2*var(--u)) solid #f0d9b5; border-radius: var(--r-lg); box-shadow: 0 calc(2*var(--u)) 0 #f0d9b5; color: var(--c-ink); font: inherit; text-align: center;
+    animation: ltPop .42s cubic-bezier(.34, 1.56, .64, 1) both; animation-delay: calc(var(--i, 0) * 70ms + 120ms); }
+  button.lt { cursor: pointer; } button.lt:hover { border-color: var(--c-accent-strong); } button.lt:active { transform: translateY(calc(2*var(--u))); box-shadow: none; }
+  .lt-ic { font-size: calc(34*var(--u)); line-height: 1; font-family: var(--ff-emoji), system-ui, sans-serif; }
+  .lt-big { font-size: calc(18*var(--u)); font-weight: 800; line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .lt-sm { font-size: var(--fs-cap); color: var(--c-ink-2); line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lt-big.long { font-size: calc(14*var(--u)); letter-spacing: -.04em; } .lt-big.em { font-size: calc(14*var(--u)); letter-spacing: -.18em; }
+  .lt.gull { background: #fff8ec; }
+  .lt-face { position: relative; display: grid; place-items: center; width: calc(46*var(--u)); height: calc(46*var(--u)); border-radius: 50%; background: radial-gradient(circle at 50% 40%, #fffaf2, #f4ead9); box-shadow: 0 0 0 calc(2*var(--u)) #f0d9b5; font-size: calc(26*var(--u)); line-height: 1; }
+  .lt-bub { position: absolute; right: calc(-14*var(--u)); top: calc(-10*var(--u)); font-style: normal; font-size: calc(15*var(--u)); line-height: 1; padding: calc(3*var(--u)) calc(5*var(--u)); background: #fff; border-radius: 999px; box-shadow: var(--e-1, 0 1px 3px rgba(0,0,0,.2)); white-space: nowrap; }
+  .lt-name { margin-top: calc(4*var(--u)); font-size: var(--fs-sm); font-weight: 800; padding: calc(1*var(--u)) calc(8*var(--u)); border-radius: 999px; background: #ffe7b8; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-sizing: border-box; }
+  .lt.more { background: #fdf3e2; border-style: dashed; box-shadow: none; } .lt.more .lt-big { font-size: calc(24*var(--u)); color: var(--c-accent-strong); }
+  .lt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #letter.tiles .lbtns { justify-content: space-between; align-items: center; flex-wrap: nowrap; }
+  #letter.tiles #letterNews { min-height: var(--hit); padding: calc(6*var(--u)) calc(10*var(--u)); font-size: var(--fs-sm); background: transparent; border-color: transparent; color: var(--c-ink-2); box-shadow: none; }
+  #letter.tiles #letterClose { flex: 1; max-width: calc(260*var(--u)); min-height: max(calc(52*var(--u)), var(--hit)); font-size: calc(19*var(--u)); border-radius: 999px; }
+  @keyframes ltPop { from { opacity: 0; transform: translateY(calc(10*var(--u))) scale(.5); } to { opacity: 1; transform: none; } }
+  html[data-motion="reduce"] .lt, html[data-juice="off"] .lt { animation: none; } @media (prefers-reduced-motion: reduce) { html:not([data-motion="full"]) .lt { animation: none; } }
+  @media (orientation: landscape) and (max-height: 520px) { .lt-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } .lt-grid.open { grid-template-columns: repeat(auto-fill, minmax(calc(84*var(--u)), 1fr)); grid-auto-flow: row; } .lt { min-height: calc(76*var(--u)); padding: calc(5*var(--u)) calc(3*var(--u)); } .lt-ic { font-size: calc(28*var(--u)); } #letter.tiles .card { width: min(calc(760*var(--u)), 100%); padding-top: calc(10*var(--u)); padding-bottom: calc(10*var(--u)); } .lt-face { width: calc(38*var(--u)); height: calc(38*var(--u)); font-size: calc(22*var(--u)); } #letter.tiles #letterClose { min-height: var(--hit); } }
   #letter.story .card { background: linear-gradient(180deg, #fffaf0, #fff1d6); } #letter.story #letterBody p { line-height: 1.7; }
   /* 🗝️ 이야기 카드(조각·고칠 곳·엔딩): 밤바다 색 + 등불빛 테두리, 긴 글은 왼쪽 정렬 없이 넉넉한 줄 간격 */
   .rwCard.story { background: radial-gradient(circle at 50% 46%, rgba(255,214,120,.45), rgba(8,14,40,.55) 72%); }
@@ -1625,7 +1650,7 @@
     <div class="rlist"></div></div>
 </div>
 <div id="houseCard" hidden role="group" aria-label="집"><b></b><span class="dim"></span><div class="hcx" hidden></div><button class="go">🛋️ 들어가 꾸미기</button><button class="mv ghost" hidden data-tip="건설 모드에서 이 건물을 들어 다른 자리로 옮겨요. 공짜예요">↔ 옮기기</button><button class="hx ghost" aria-label="닫기">✕</button></div>
-<div id="letter" hidden role="dialog" aria-modal="true" aria-labelledby="letterTitle"><div class="card"><div class="head"><b id="letterTitle">💌 다녀온 사이에</b></div><div id="letterBody"></div><div class="lbtns"><button id="letterNews">💬 소식지 보기</button><button id="letterClose" class="go">다 읽었어요</button></div></div></div>
+<div id="letter" hidden role="dialog" aria-modal="true" aria-labelledby="letterTitle"><div class="card"><div class="head"><b id="letterTitle">💌 다녀온 사이에</b><small id="letterSub"></small></div><div id="letterBody"></div><div class="lbtns"><button id="letterNews">💬 소식지 보기</button><button id="letterClose" class="go"><span id="letterCloseT">다 읽었어요</span></button></div></div></div>
 <div id="cloudAsk" hidden role="dialog" aria-modal="true" aria-labelledby="cloudAskTitle"><div class="card"><b id="cloudAskTitle"></b><p id="cloudAskBody"></p><div class="ca-cards"></div><p class="ca-foot"></p><div class="lbtns"></div></div></div>
 <div id="ask" hidden role="dialog" aria-modal="true" aria-labelledby="askTitle"><div class="card"><b id="askTitle"></b><p id="askBody"></p><div class="lbtns"><button id="askNo" class="ghost">취소</button><button id="askYes" class="go">확인</button></div></div></div>
 <div id="loading"><div class="gull" aria-hidden="true">🐦</div><div class="title">갈매미맨 마을</div><div class="track"><div id="loadBar"></div></div><div id="loadText" role="status">불러오는 중…</div><div id="loadErr" hidden><p id="loadWhy" role="alert"></p><button id="loadRetry" class="go" type="button">↻ 다시 시도</button></div></div>

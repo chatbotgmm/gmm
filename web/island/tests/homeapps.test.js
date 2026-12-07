@@ -117,7 +117,7 @@ test("연결: 새 화면의 누르는 곳(data-*)마다 hud에 받는 곳이 있
   assert.match(set, /data-open="files" class="k-row"[^>]*><span class="k-ic" aria-hidden="true">💾<\/span><span class="k-tx"><b>저장<\/b>/);
   assert.match(set, /data-open="help" class="k-row"[^>]*><span class="k-ic" aria-hidden="true">❓<\/span><span class="k-tx"><b>도움말<\/b>/);
   clean(set.slice(set.indexOf("저장과 도움말")), "설정의 저장과 도움말");
-  assert.match(html, /<button id="letterNews">💬 소식지 보기<\/button>/); assert.match(hud, /alt = letter\.alt \|\| \{ label: "💬 소식지 보기", thread: "news" \}/);
+  assert.match(html, /<button id="letterNews">💬 소식지 보기<\/button>/); assert.match(hud, /alt = letter\.alt \|\| \{ label: tiled \? "💬 소식지" : "💬 소식지 보기", thread: "news" \}/);   // 그림 타일 편지(다녀온 사이)는 짧게 「💬 소식지」
   for (const k of KEY_LIST.filter(x => x.app)) assert.equal(appIdOf(k.app), k.app, `단축키 ${k.key}는 새 id(${k.app})`);
   for (const k of KEY_LIST.filter(x => x.app)) assert.ok([...DOCK_APPS, ...GRID_APPS, ...Object.keys(INNER_APPS)].includes(k.app), `단축키 ${k.key} 앱이 있음`);
   assert.ok(KEY_LIST.some(k => k.app === "msg") && KEY_LIST.some(k => k.app === "phone") && KEY_LIST.some(k => k.app === "bag"));

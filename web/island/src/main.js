@@ -29,7 +29,8 @@ import { PierDress } from "./render/pierDress.js";
 import { Fireworks } from "./render/fireworks.js";
 import { STAR_MOMENT } from "./data/guests.js";
 import { clockOf, MAX_GUESTS } from "./world/boats.js";
-import { awayGuestLines, takeMail } from "./world/guests.js";
+import { awayGuestLines, takeMail, findHarbor, postcardLine } from "./world/guests.js";
+import { awayLetterOf, awayCtxOf } from "./ui/awayTiles.js";
 import { LifeViews } from "./render/life.js";
 import { GullTags } from "./render/nameTags.js";
 import { Decor } from "./render/decor.js";
@@ -445,10 +446,12 @@ function welcomeBack(w) {
   const came = w.stepBoats(0, { away: true }), left = w.awayLeft; w.awayLeft = null;
   const mail = takeMail(w.fame, w.boatClock.key);                                 // 💌 손님 엽서: 다음 날 이후 편지에 한 장(밀린 것은 다음 편지로)
   saveNow();                                       // 쳐 준 것을 바로 저장: 저장 전에 다시 불러와도 편지·낚은 물고기를 또 받지 않게
-  const wishes = w.wishes.map(x => { const u = w.units.find(o => o.unitId === x.unitId), d = WISH_BY_ID[x.id]; return u && d ? { who: u.name, text: wishText(d, w, u, x) } : null; }).filter(Boolean);
+  const wishes = w.wishes.map(x => { const u = w.units.find(o => o.unitId === x.unitId), d = WISH_BY_ID[x.id]; return u && d ? { uid: u.unitId, who: u.name, icon: d.icon || "", text: wishText(d, w, u, x) } : null; }).filter(Boolean);
   const letter = awayLetter(r, { post: !!w.postB(), news, wishes }), extra = awayGuestLines(came, left, mail, w.fame.islandName);
   if (extra.length) { letter.lines = letter.lines.filter(l => !/^별일 없이/.test(l)); letter.lines.splice(1, 0, ...extra); }   // 손님 소식이 있으면 「조용했어요」 줄은 뺌
-  return { ...letter, onClose: greetSoon };                                       // 편지를 닫으면 오늘의 첫 인사
+  // 🖼️ 화면엔 글 대신 큰 그림 타일(ui/awayTiles.js) — 글 줄(lines)은 화면 읽기 프로그램용으로만 남김
+  const tiles = awayLetterOf(r, { ...awayCtxOf(w, { jobIcon: u => JOBS[u.job]?.icon ?? "🐦", harbor: findHarbor(w) }), wishes, came, left, mail, mailText: mail ? postcardLine(mail, w.fame.islandName) : "" });
+  return { ...letter, ...tiles, onClose: greetSoon };                             // 편지를 닫으면 오늘의 첫 인사
 }
 /** 💛 오늘의 첫 인사(World.greetToday): 실제 날짜마다 한 번, 갈매미가 은행 문 앞으로 와서 작은 물건을 줌. 보상 띠(rewardFx greet)가 알림을 맡음 */
 function greetSoon() { const w = world, hi = ready && w.doorHello?.(); setTimeout(() => { if (ready && world === w) { w.greetToday(dailyKey(new Date())); w.doorGull = null; } }, hi ? 3500 : 600); }   // 기다리던 갈매미가 먼저 한마디(doorHello) → 첫 인사

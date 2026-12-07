@@ -58,6 +58,12 @@ import { juHaptic } from "./haptics.js";
 export const SPEED_NOTE = "갈매미 걸음과 일, 공사, 밭 일이 빨라져요. 해와 날짜는 실제 시각을 따라요.";
 
 const escHtml = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);   // 글을 그대로 보여 주기(태그로 읽히지 않게)
+/** 💌 편지 그림 타일 하나(ui/awayTiles.js의 { icon, big, small, go, label, gull }) · i = 들어오는 차례(톡톡 튀어나오는 지연), at = 목록 속 번호 */
+function letterTileHtml(t, i, at = i) {
+  const tag = t.go ? "button" : "div", attr = t.go ? ` type="button" data-lt="${at}"` : "", lab = escHtml(t.label || `${t.big} ${t.small || ""}`);
+  if (t.gull) return `<${tag} class="lt gull${t.go ? " tap" : ""}"${attr} style="--i:${i}" aria-label="${lab}" title="${lab}"><span class="lt-face" aria-hidden="true">${escHtml(t.gull.face)}<i class="lt-bub">${escHtml(t.gull.bubble)}</i></span><b class="lt-name">${escHtml(t.big)}</b></${tag}>`;
+  return `<${tag} class="lt${t.go ? " tap" : ""}"${attr} style="--i:${i}" aria-label="${lab}" title="${lab}"><span class="lt-ic" aria-hidden="true">${escHtml(t.icon)}</span><b class="lt-big${t.key === "boat" ? " em" : [...String(t.big)].length > 3 ? " long" : ""}">${escHtml(t.big)}</b>${t.small ? `<small class="lt-sm">${escHtml(t.small)}</small>` : ""}</${tag}>`;
+}
 
 // 하늘 기록(도감): 드문 하늘마다 언제 볼 수 있는지 한 줄
 const SKY_HINT = { rainbow: "낮에 비가 갠 뒤 가끔 · 물건을 더 잘 찾아요", meteor: "맑은 밤에 아주 가끔 · 별조각이 떨어져요", firstSnow: "겨울마다 처음 내리는 눈" };
@@ -824,12 +830,24 @@ export class Hud {
   /** 💌 다녀온 사이 편지(없으면 아무것도 안 함) */
   showLetter(letter) {
     if (!letter) return;
-    const box = document.getElementById("letter");
+    const box = document.getElementById("letter"), body = document.getElementById("letterBody"), tiled = !!letter.tiles && !letter.alt;   // tiles: 다녀온 사이 그림 타일(ui/awayTiles.js) · 엔딩 편지(alt)는 예전처럼 글
     document.getElementById("letterTitle").textContent = letter.title;
-    document.getElementById("letterBody").innerHTML = letter.lines.map(l => `<p>${escHtml(l)}</p>`).join("") + `<p class="sign">${escHtml(letter.sign)}</p>`;
-    box.hidden = false; this.sfx?.play("phoneOpen", { vol: 1 }); box.classList.toggle("story", !!letter.alt);
-    const close = () => { if (box.hidden) return; box.hidden = true; letter.onClose?.(); }, alt = letter.alt || { label: "💬 소식지 보기", thread: "news" };   // alt: 두 번째 단추(엔딩 편지 = 🗝️ 비밀 수첩)
+    document.getElementById("letterSub").textContent = tiled ? letter.sub || "" : "";
+    if (tiled) body.innerHTML = `<div class="lt-grid">${letter.tiles.map((t, i) => letterTileHtml(t, i)).join("")}${letter.more?.length ? `<button type="button" class="lt more" data-more style="--i:${letter.tiles.length}" aria-label="${letter.more.length}개 더 보기"><b class="lt-big">+${letter.more.length}</b><small class="lt-sm">더 보기</small></button>` : ""}</div>` +
+      `<div class="lt-sr">${(letter.lines || []).map(l => `<p>${escHtml(l)}</p>`).join("")}</div>`;   // 글 줄은 화면 읽기 프로그램용(눈에는 안 보임)
+    else body.innerHTML = letter.lines.map(l => `<p>${escHtml(l)}</p>`).join("") + `<p class="sign">${escHtml(letter.sign)}</p>`;
+    box.hidden = false; this.sfx?.play("phoneOpen", { vol: 1 }); box.classList.toggle("story", !!letter.alt); box.classList.toggle("tiles", tiled);
+    const close = () => { if (box.hidden) return; box.hidden = true; letter.onClose?.(); }, alt = letter.alt || { label: tiled ? "💬 소식지" : "💬 소식지 보기", thread: "news" };   // alt: 두 번째 단추(엔딩 편지 = 🗝️ 비밀 수첩)
     const nb = document.getElementById("letterNews"); nb.textContent = alt.label;
+    document.getElementById("letterCloseT").textContent = tiled ? "마을로 ▶" : "다 읽었어요";
+    if (tiled) {                                                                     // 타일 누르면 그 자리로(hud.gotoAt) · 「+N」은 나머지를 펼침
+      const all = [...letter.tiles, ...(letter.more || [])];
+      body.onclick = e => {
+        if (e.target.closest?.("[data-more]")) { const m = e.target.closest("[data-more]"); m.insertAdjacentHTML("beforebegin", letter.more.map((t, i) => letterTileHtml(t, i, letter.tiles.length + i)).join("")); m.parentElement.classList.add("open"); m.remove(); return; }
+        const el = e.target.closest?.("[data-lt]"); if (!el) return; const t = all[+el.dataset.lt]; if (!t?.go) return;
+        close(); if (!t.go.app && !t.go.thread) this.closePhone?.(); this.gotoAt(t.go);
+      };
+    } else body.onclick = null;
     document.getElementById("letterClose").onclick = close; nb.onclick = () => { close(); if (alt.thread) { this.openThread(alt.thread); return; } this.openPhone(); this.openApp(alt.app); };
     let down = false; box.onpointerdown = e => { down = e.target === box; }; box.onclick = e => { if (e.target === box && down) close(); down = false; };   // 바깥 누르기: 뒤로 click이 새지 않게
   }
