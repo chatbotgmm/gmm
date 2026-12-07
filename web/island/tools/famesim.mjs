@@ -31,6 +31,7 @@
 //    🫧 긴급 발행 꿈방울 비용(#47): 시뮬 플레이어는 밤 꿈방울을 다 터뜨린다고 봄(gatherDreams, 난수 없음). FAMESIM_NODREAM=1 → 하나도 안 터뜨림(낮에만 하는 사람) · FAMESIM_DREAMFREE=1 → 찍을 때만 비용을 채워 줌
 //      🎓 전직(world/duty.js): 당번으로 마을 3일 근무하면 직업이 바뀜 → 씨앗 줄의 stat.jobUps에 「d날 초 이름 옛직업→새직업」
 //      FAMESIM_DUTY_RELEASE=1(FAMESIM_DUTY와 함께, 기본 꺼짐) → 전직이 일어나면 그날 끝에 그 당번을 풀고 다른 갈매미로 바꿈(fillDuty와 같은 후보, 없으면 비움).
+//        후보에서 그날 풀린 갈매미는 빼고, 그 역할 근무일이 찬 갈매미는 뒤로 미룸(fillDuty도 이때만): 풀고 다시 앉혀 바로 재전직하는 되풀이가 효과를 부풀리지 않게.
 //        풀린 전직 갈매미는 새 일을 찾음(World.freeDutyJobs) → stat.jobFound에 「d날 이름 옛직업→새직업」. 끄면 출력은 예전과 같음
 //    FAMESIM_NOFILL=1 → 접속마다 은행 창고를 나무·돌·철로 채우지 않음(fill 끔): 공사 재료가 진짜로 캐 오거나 은행이 사 들인 것뿐
 //    RATE=n → 접속마다 금리를 n%로 고정(World.setRate) · WORKX=x → 모든 건물 공사량(work) × x · FAMESIM_JSON=경로 → 모든 씨앗의 결과(날마다 줄)를 JSON으로
@@ -50,6 +51,7 @@ import { winterDaysOf } from "../src/world/granary.js";
 import * as MON from "../src/world/monetary.js";
 import { DREAM_DAILY } from "../src/world/dreams.js";
 import { newsDay } from "../src/world/news.js";
+import * as DU from "../src/world/duty.js";
 
 const NIGHT = !!process.env.FAME_NIGHT;
 import { createRequire } from "node:module";
@@ -71,19 +73,23 @@ function gatherDreams(w, memo) {
 /** FAMESIM_DUTY: 비어 있는 당번 자리를 채움(플레이어가 카드·은행 앱에서 고르는 것과 같은 world.setBarista·setBanker·setDoctor) */
 function fillDuty(w) {
   const busy = new Set([...w.buildings.values()].flatMap(b => [b.barista, b.banker, b.doctor, b.keeper]).filter(Boolean));
-  const pick = () => { const c = [...w.units].filter(u => !busy.has(u.unitId) && !u.sick && !["builder", "carpenter", "merchant"].includes(u.job)).sort((a, b) => String(a.unitId).localeCompare(String(b.unitId)))[0]; if (c) busy.add(c.unitId); return c; };
-  for (const b of w.cafes?.() || []) if (!b.barista) { const u = pick(); if (u) w.setBarista(b.id, u.unitId); }
-  for (const b of w.banks?.() || []) if (!b.banker) { const u = pick(); if (u) w.setBanker(b.id, u.unitId); }
-  for (const b of w.clinics?.() || []) if (!b.doctor) { const u = pick(); if (u) w.setDoctor(b.id, u.unitId); }
-  if (w.setKeeper) for (const b of w.markets?.() || []) if (!b.keeper) { const u = pick(); if (u) w.setKeeper(b.id, u.unitId); }   // 🛒 시장 당번(상인 B안). 예전 코드엔 없음
+  const pick = role => { const c = [...w.units].filter(u => !busy.has(u.unitId) && !u.sick && !["builder", "carpenter", "merchant"].includes(u.job)).sort((a, b) => releaseOrder(a, b, role))[0]; if (c) busy.add(c.unitId); return c; };
+  for (const b of w.cafes?.() || []) if (!b.barista) { const u = pick("barista"); if (u) w.setBarista(b.id, u.unitId); }
+  for (const b of w.banks?.() || []) if (!b.banker) { const u = pick("banker"); if (u) w.setBanker(b.id, u.unitId); }
+  for (const b of w.clinics?.() || []) if (!b.doctor) { const u = pick("doctor"); if (u) w.setDoctor(b.id, u.unitId); }
+  if (w.setKeeper) for (const b of w.markets?.() || []) if (!b.keeper) { const u = pick("keeper"); if (u) w.setKeeper(b.id, u.unitId); }   // 🛒 시장 당번(상인 B안). 예전 코드엔 없음
 }
+/** 당번 후보 차례: unitId 순. FAMESIM_DUTY_RELEASE일 때만 그 역할 근무일이 JOB_DAYS에 찬 갈매미를 뒤로(앉히면 다음 날 바로 다시 전직 → 풀고 앉히기가 되풀이되지 않게, 그런 갈매미뿐이면 그래도 앉힘) */
+const fullFor = (u, role) => DUTY_RELEASE && DU.dutyDays(u, role) >= DU.JOB_DAYS ? 1 : 0;
+const releaseOrder = (a, b, role) => fullFor(a, role) - fullFor(b, role) || String(a.unitId).localeCompare(String(b.unitId));
 /** FAMESIM_DUTY_RELEASE: 오늘 전직한 갈매미들(rel: [{ uid, role }])의 당번을 다른 갈매미로 바꿈(fillDuty와 같은 후보 규칙, 없으면 비움) */
 const SETTER = { barista: "setBarista", banker: "setBanker", doctor: "setDoctor", keeper: "setKeeper" };
 function releaseDuty(w, rel) {
+  const gone = new Set(rel.map(r => r.uid));                                     // 오늘 풀리는 갈매미는 다른 자리 후보로도 쓰지 않음(막 새 일을 찾은 갈매미를 곧바로 다시 앉히지 않게)
   for (const { uid, role } of rel.splice(0)) {
     const b = [...w.buildings.values()].find(x => x[role] === uid); if (!b) continue;
     const busy = new Set([...w.buildings.values()].flatMap(x => [x.barista, x.banker, x.doctor, x.keeper]).filter(Boolean));
-    const c = [...w.units].filter(u => u.unitId !== uid && !busy.has(u.unitId) && !u.sick && !["builder", "carpenter", "merchant"].includes(u.job)).sort((a, b2) => String(a.unitId).localeCompare(String(b2.unitId)))[0];
+    const c = [...w.units].filter(u => !gone.has(u.unitId) && !busy.has(u.unitId) && !u.sick && !["builder", "carpenter", "merchant"].includes(u.job)).sort((a, b2) => releaseOrder(a, b2, role))[0];
     w[SETTER[role]](b.id, c ? c.unitId : null);
   }
 }

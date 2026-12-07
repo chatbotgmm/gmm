@@ -276,6 +276,7 @@ test("플레이어가 풀면: 전직한 갈매미는 가장 모자란 생산 직
   assert.equal(found.length, 1); assert.deepEqual({ from: found[0].from, job: found[0].job }, { from: "barista", job: "farmer" });
   const n = w.newsLog.at(-1); assert.equal(n.text, `${g.name}${/[가-힣]/.test(g.name.at(-1)) && (g.name.at(-1).charCodeAt(0) - 0xac00) % 28 ? "이" : "가"} 당번을 마치고 🌾 농부 일을 찾았어요`);
   assert.ok(!/[·()]/.test(n.text), "쉬운 말");
+  assert.ok(!w.newsLog.some(x => /당번이 끝났어요$/.test(x.text)), "끝남 소식은 따로 안 냄(알림이 두 번 뜨지 않게)");
   assert.ok(ALERTS.jobFound);
   assert.equal(g.emoteText, "🌾 이제 농부 일을 할래!"); assert.equal(g.sayLater, "🌾 이제 농부 일을 할래!", "건물 안이면 나올 때 한 번 더");
   assert.equal(gullCardOf(g, w).job, "🌾 농부", "카드 직업 줄");
@@ -343,4 +344,15 @@ test("옛 저장: 전직했는데 자리가 없는 갈매미는 불러올 때 �
   assert.equal(g2.job, "miner"); assert.equal(w2.newsLog.length, news0, "불러오기는 소식 없이");
   const w3 = World.fromJSON(JSON.parse(JSON.stringify(j)), seededRandom(9)); assert.equal(w3.units.find(x => x.unitId === g.unitId).job, "miner", "난수와 상관없음");
   const w4 = World.fromJSON(JSON.parse(JSON.stringify(w2.serialize())), seededRandom(2)); assert.equal(w4.units.find(x => x.unitId === g.unitId).job, "miner", "한 번만");
+});
+
+test("풀 때 알림 하나: 전직한 갈매미는 새 일 소식만, 전직 전 갈매미는 지금처럼 끝남 소식 · 은행·시장·의원도 같음", () => {
+  const { w, g, cafe, cl } = proTown(30, ["carpenter", "builder", "lumberjack"]);
+  const ev = []; for (const k of ["barista", "banker", "keeper", "doctor", "jobFound"]) w.on(k, e => ev.push([k, e.u ? "u" : "end"]));
+  w.setDoctor(cl.id, g.unitId); g.job = "doctor"; ev.length = 0;
+  w.setDoctor(cl.id, null); assert.deepEqual(ev, [["jobFound", "u"]], "전직한 의사");
+  const o = w.units.find(x => x !== g && x.job === "lumberjack"); w.setBarista(cafe.id, o.unitId); ev.length = 0;
+  w.setBarista(cafe.id, null); assert.deepEqual(ev, [["barista", "end"]], "전직 전이면 끝남 소식 그대로"); assert.equal(o.job, "lumberjack");
+  const bk = [...w.buildings.values()].find(b => b.defId === "bank");
+  if (bk) { g.job = "banker"; w.setBanker(bk.id, g.unitId); ev.length = 0; w.setBanker(bk.id, null); assert.deepEqual(ev.map(e => e[0]), ["jobFound"], "전직한 은행원"); }
 });

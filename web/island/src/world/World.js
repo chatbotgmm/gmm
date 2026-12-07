@@ -1240,7 +1240,7 @@ export class World {
   /** 바리스타 정하기(플레이어가 카페 카드에서): unitId가 null이면 비움. 한 마리는 한 카페만, 당번 의사와 겸하지 않음(맡으면 의사 당번은 풀림). { ok, reason } */
   setBarista(cafeId, unitId) {
     const b = this.buildings.get(cafeId); if (!b || b.defId !== "cafe") return { ok: false, reason: "카페가 아니에요" };
-    if (unitId == null) { const was = this.baristaOf(b); b.barista = null; if (was) { this.cafeLeft(b); this.emit("barista", { b, u: null, was: was.name }); } this.freeDutyJobs(); return { ok: true, reason: "" }; }
+    if (unitId == null) { const was = this.baristaOf(b); b.barista = null; if (was) { this.cafeLeft(b); if (!DU.isDutyJob(was.job)) this.emit("barista", { b, u: null, was: was.name }); } this.freeDutyJobs(); return { ok: true, reason: "" }; }   // 전직한 갈매미면 끝남 소식 대신 새 일 소식 하나(jobFound)
     const u = this.units.find(o => o.unitId === unitId); if (!u) return { ok: false, reason: "그런 갈매미가 없어요" };
     for (const o of this.buildings.values()) { if (o !== b && o.barista === u.unitId) { o.barista = null; this.cafeLeft(o); } if (o.doctor === u.unitId) o.doctor = null; }
     this.dropBanker(u); this.dropKeeper(u); b.barista = u.unitId; emote(u, "☕ 오늘은 내가 바리스타!", 2.4); this.emit("barista", { b, u }); this.freeDutyJobs(); return { ok: true, reason: "" };
@@ -1286,7 +1286,7 @@ export class World {
   /** 은행원 정하기(플레이어가 은행 앱에서): unitId가 null이면 비움. 한 마리는 한 역할만(바리스타·당번 의사는 풀림). { ok, reason } */
   setBanker(bankId, unitId) {
     const b = this.buildings.get(bankId); if (!b || !BUILDINGS[b.defId]?.bank) return { ok: false, reason: "은행이 아니에요" };
-    if (unitId == null) { const was = this.bankerOf(b); b.banker = null; if (was) this.emit("banker", { b, u: null, was: was.name }); this.freeDutyJobs(); return { ok: true, reason: "" }; }
+    if (unitId == null) { const was = this.bankerOf(b); b.banker = null; if (was && !DU.isDutyJob(was.job)) this.emit("banker", { b, u: null, was: was.name }); this.freeDutyJobs(); return { ok: true, reason: "" }; }
     const u = this.units.find(o => o.unitId === unitId); if (!u) return { ok: false, reason: "그런 갈매미가 없어요" };
     for (const o of this.buildings.values()) { if (o !== b && o.banker === u.unitId) o.banker = null; if (o.doctor === u.unitId) o.doctor = null; if (o.barista === u.unitId) { o.barista = null; this.cafeLeft(o); } }
     this.dropKeeper(u); b.banker = u.unitId; emote(u, "🏦 오늘은 내가 은행원!", 2.4); this.emit("banker", { b, u }); this.freeDutyJobs(); return { ok: true, reason: "" };
@@ -1305,7 +1305,7 @@ export class World {
   /** 시장 당번 정하기(플레이어가 시장 카드에서): unitId가 null이면 비움. 한 마리는 한 역할만(바리스타·은행원·당번 의사는 풀림). { ok, reason } */
   setKeeper(marketId, unitId) {
     const b = this.buildings.get(marketId); if (!b || !BUILDINGS[b.defId]?.market) return { ok: false, reason: "시장이 아니에요" };
-    if (unitId == null) { const was = this.keeperOf(b); b.keeper = null; if (was) this.emit("keeper", { b, u: null, was: was.name }); this.freeDutyJobs(); return { ok: true, reason: "" }; }
+    if (unitId == null) { const was = this.keeperOf(b); b.keeper = null; if (was && !DU.isDutyJob(was.job)) this.emit("keeper", { b, u: null, was: was.name }); this.freeDutyJobs(); return { ok: true, reason: "" }; }
     const u = this.units.find(o => o.unitId === unitId); if (!u) return { ok: false, reason: "그런 갈매미가 없어요" };
     for (const o of this.buildings.values()) { if (o !== b && o.keeper === u.unitId) o.keeper = null; if (o.doctor === u.unitId) o.doctor = null; if (o.barista === u.unitId) { o.barista = null; this.cafeLeft(o); } }
     this.dropBanker(u); b.keeper = u.unitId; emote(u, "🛒 오늘은 내가 시장 당번!", 2.4); this.emit("keeper", { b, u }); this.freeDutyJobs(); return { ok: true, reason: "" };
@@ -1466,7 +1466,7 @@ export class World {
    *  돌려주는 값: { ok, reason } */
   setDoctor(clinicId, unitId) {
     const b = this.buildings.get(clinicId); if (!b || !BUILDINGS[b.defId].clinic) return { ok: false, reason: "병원이 아니에요" };
-    if (unitId == null) { const was = this.doctorOf(b)?.name; b.doctor = null; if (was) this.emit("doctor", { b, u: null, was }); this.freeDutyJobs(); return { ok: true, reason: "" }; }   // was = 이름(b.doctor는 unitId)
+    if (unitId == null) { const d = this.doctorOf(b); b.doctor = null; if (d && !DU.isDutyJob(d.job)) this.emit("doctor", { b, u: null, was: d.name }); this.freeDutyJobs(); return { ok: true, reason: "" }; }   // was = 이름(b.doctor는 unitId). 전직한 갈매미면 새 일 소식 하나(jobFound)
     const u = this.units.find(o => o.unitId === unitId); if (!u) return { ok: false, reason: "그런 갈매미가 없어요" };
     for (const o of this.buildings.values()) { if (o !== b && o.doctor === u.unitId) o.doctor = null; if (o.barista === u.unitId) { o.barista = null; this.cafeLeft(o); } } this.dropBanker(u); this.dropKeeper(u);   // 바리스타·은행원·시장 당번과 겸하지 않음
     b.doctor = u.unitId; emote(u, "🩺 오늘은 내가 당번!", 2.4); this.emit("doctor", { b, u }); this.freeDutyJobs(); return { ok: true, reason: "" };
