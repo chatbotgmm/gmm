@@ -210,7 +210,7 @@ test("🎁 좋아하는 선물: 알려진 취향만 · 간직한 물건은 권�
   assert.equal(nextOne(w, { now: NOW }), null, "취향을 아직 모르면 넘겨짚지 않음");
   v.bondGifts = 1;   // 하트 1개에 닿아 봤으면 취향을 다 앎(bond.js giftKnown)
   let n = nextOne(w, { now: NOW }); assert.equal(n.src, "gift"); assert.deepEqual(n.at, { app: "bag", item: it.id }); tidy(n.text.replace(it.name, "가나다"));
-  w.keep[it.id] = true; assert.equal(nextOne(w, { now: NOW }), null, "간직 표시한 물건은 권하지 않음"); delete w.keep[it.id];
+  w.keep[it.id] = true; assert.equal(nextOne(w, { now: NOW })?.src, "gift", "답례로 저절로 붙은 간직 표시가 있어도 권함(끄는 단추가 없음)"); delete w.keep[it.id];
   v.state = "Inside"; v.insideBuildingId = 1; assert.equal(nextOne(w, { now: NOW }), null, "안에 있으면 빼기"); v.state = "Idle"; v.insideBuildingId = null;
   // 둘 다 좋아하면 정이 낮은 갈매미
   if (giftTier(u, it.id) === 2) { u.bondGifts = 1; u.bond = 0; v.bond = 9; assert.equal(nextOne(w, { now: NOW }).id, `gift:${u.unitId}:${it.id}`); }

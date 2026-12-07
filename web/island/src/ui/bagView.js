@@ -83,7 +83,7 @@ export function bagGive(world, u, id, give = (x, k) => world.giveGift(x, k)) {
 }
 
 // ---- HTML
-const MARK = { 2: "♥", 0: "🙅", null: "❔", 1: "" };
+const MARK = { 2: "♥", 0: "🙅", null: "❔", 1: "−" };
 const KNOW_WORD = { 2: "좋아해요", 1: "그냥 그래요", 0: "싫어해요", null: "아직 몰라요" };
 /** 격자 칸 하나 */
 function tileHtml(e, { sel = null, isNew = false, likers = 0 } = {}) {
@@ -94,7 +94,7 @@ function tileHtml(e, { sel = null, isNew = false, likers = 0 } = {}) {
     `<span class="bag-ic" aria-hidden="true">${kEsc(e.icon)}</span>${e.n > 1 ? `<b class="bag-n" aria-hidden="true">${e.n > 99 ? "99+" : e.n}</b>` : ""}${use}${isNew ? `<i class="bag-new" aria-hidden="true">✨</i>` : ""}` +
     `<span class="bag-nm" aria-hidden="true">${kEsc(e.name)}</span></button>`;
 }
-/** 고른 물건의 행동 칸. ctx: { world, houses: [{ id, name, who }], wood: firewoodInfo(), jobIcon, confirm: 한 번 더 누르면 건넬 갈매미 id } */
+/** 고른 물건의 행동 칸. ctx: { world, houses: [{ id, name, who }], wood: firewoodInfo(), shake: shakeInfo(), jobIcon, confirm: 한 번 더 누르면 건넬 갈매미 id } */
 export function bagActHtml(e, ctx = {}) {
   if (!e) return `<div id="bagAct" class="bag-act idle"><span aria-hidden="true">👆</span> 물건을 톡 눌러요</div>`;
   const head = `<div class="bag-ah"><span class="bag-aic" aria-hidden="true">${kEsc(e.icon)}</span><b>${kEsc(e.name)}</b><span class="bag-an">${e.n}개</span></div>`;
@@ -106,11 +106,13 @@ export function bagActHtml(e, ctx = {}) {
       const tag = ask ? "한 번 더" : f.why === "inside" || f.why === "held" ? "🏠" : MARK[f.know];
       return `<button type="button" class="bag-f k${f.know ?? "u"}${away}${ask ? " ask" : ""}" data-bag-give="${kEsc(f.id)}" aria-label="${kEsc(`${f.name}, ${KNOW_WORD[f.know]}${f.why ? ", 안에 있어요" : ""}${ask ? ", 한 번 더 누르면 건네요" : ""}`)}">` +
         `<span class="bag-fic" aria-hidden="true">${kEsc(f.icon)}</span>${tag ? `<i class="bag-fm" aria-hidden="true">${kEsc(tag)}</i>` : ""}<span class="bag-fnm">${kEsc(f.name)}</span></button>`;
-    }).join("") + `</div><p class="bag-key" aria-hidden="true">♥ 좋아해요  ❔ 몰라요  🙅 싫어해요</p>`
+    }).join("") + `</div><p class="bag-key" aria-hidden="true">♥ 좋아해요  − 그냥  ❔ 몰라요  🙅 싫어해요</p><p class="bag-key">💔 좋아하는 게 아니면 정이 조금 줄어요</p>`
       : `<p class="bag-q">🥚 갈매미가 오면 건네요</p>`;
   } else if (e.kind === "mat") {
     const w = ctx.wood || { ok: false, have: e.n, room: 0, reason: "" }, n = w.ok ? Math.min(w.have, w.room) : w.have;
-    body = `<button type="button" class="go bag-big" data-wood="all"${w.ok ? "" : " disabled"}>🏚️ 저장고에 넣기 ${n}개</button>` + (w.ok ? "" : `<p class="bag-why">${kEsc(w.reason)}</p>`);
+    body = `<button type="button" class="go bag-big" data-wood="all"${w.ok ? "" : " disabled"}>🏚️ 저장고에 넣기 ${n}개</button>` + (w.ok ? "" : `<p class="bag-why">${kEsc(w.reason)}</p>`)
+      + (w.ok && w.room < w.have ? `<p class="bag-why">🏚️ 지금은 ${w.room}개까지 들어가요</p>` : "")
+      + (ctx.shake?.left > 0 ? `<p class="bag-key">🌲 오늘 나무를 흔들면 ${ctx.shake.left}개 더 모아요</p>` : "");
   } else if (e.kind === "furni") {
     const hs = ctx.houses || [], furn = ITEMS.find(i => i.id === e.id)?.furniture || e.id;
     body = hs.length ? `<p class="bag-q">🏠 어느 집에 놓을까요?</p><div class="bag-houses">` + hs.map(h => `<button type="button" class="bag-h" data-bag-house="${kEsc(h.id)}" data-furn="${kEsc(furn)}"><span aria-hidden="true">🏠</span><b>${kEsc(h.name)}</b><span class="bag-hw">${kEsc(h.who)}</span></button>`).join("") + `</div>`
@@ -128,7 +130,7 @@ export function bagViewHtml(world, opts = {}) {
   if (!list.length) return `<div class="k-empty" role="status"><div class="k-eic" aria-hidden="true">🎒</div><b>가방이 비었어요</b><p>✨ 반짝이 줍기, 🌲 나무 흔들기, 🏵️ 도장 가게</p></div>` + deco;
   const grid = `<div class="bag-grid" role="group" aria-label="가진 것 ${list.length}가지">` +
     list.map(e => tileHtml(e, { sel: sel?.id, isNew: fresh.has(e.id), likers: e.kind === "gift" ? likersKnown(world, e.id) : 0 })).join("") + `</div>`;
-  return grid + bagActHtml(sel, { world, houses, wood: opts.wood, jobIcon: opts.jobIcon, confirm: opts.confirm }) + deco;
+  return grid + bagActHtml(sel, { world, houses, wood: opts.wood, shake: opts.shake, jobIcon: opts.jobIcon, confirm: opts.confirm }) + deco;
 }
 /** 새로 생김: 지난번 본 개수(seen = { id: n })보다 늘어난 물건들. seen이 없으면(처음 여는 기기) 아무것도 새 것이 아님 */
 export function bagFresh(world, seen) {

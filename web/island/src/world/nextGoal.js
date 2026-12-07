@@ -111,7 +111,7 @@ function nextDaily(w) {
 /** 6) 🎁 좋아하는 선물: 밖에 있는 갈매미 가운데 정이 낮은 갈매미부터(같으면 온 차례), 그 갈매미가 좋아한다고 알려진 첫 선물(가방 차례).
  *  가볍게: 갈매미 수 × 가진 선물 가짓수만 봄(3초마다) */
 function nextGift(w) {
-  const have = giftables(w).filter(g => g.kind === "item" && !w.keep?.[g.id]); if (!have.length) return null;
+  const have = giftables(w).filter(g => g.kind === "item"); if (!have.length) return null;
   const us = (w.units || []).filter(u => live(u) && !u.insideBuildingId).map((u, i) => ({ u, i })).sort((a, b) => (a.u.bond || 0) - (b.u.bond || 0) || a.i - b.i);
   for (const { u } of us) { const g = have.find(o => giftKnown(u, o.id) === 2); if (!g) continue;
     return { id: `gift:${u.unitId}:${g.id}`, src: "gift", icon: "🎁", text: `${josa(u.name, "이", "가")} 좋아하는 ${josa(g.name, "이", "가")} 있어요`, at: { app: "bag", item: g.id } }; }

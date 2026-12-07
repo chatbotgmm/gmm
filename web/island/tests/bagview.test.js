@@ -9,6 +9,7 @@ import { ITEMS, FISH, MATERIAL_ITEMS } from "../src/data/catalog.js";
 import { BOND_MAX, giftTier, giftDef, learnTaste } from "../src/world/bond.js";
 import { donatable } from "../src/world/aquarium.js";
 import * as B from "../src/ui/bagView.js";
+import { atKey, atParse } from "../src/ui/qolViews.js";
 
 const hud = readFileSync(new URL("../src/ui/hud.js", import.meta.url), "utf8");
 const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
@@ -54,6 +55,9 @@ test("🎁 얼굴 줄: 아는 취향만(모르면 ❔) · ♥ → ❔ → 그냥
   const order = f.map(o => (o.know === 2 ? 0 : o.know == null ? 1 : o.know === 1 ? 2 : 3)); assert.deepEqual(order, [...order].sort((x, y) => x - y));
   const bad = dislikedBy(b); if (bad) { w.items[bad.id] = 1; const fb = B.giftFaces(w, bad.id); assert.equal(fb.at(-1).u, b); assert.equal(fb.at(-1).know, 0); assert.match(B.bagViewHtml(w, { sel: bad.id }), /🙅/);
     assert.match(B.bagViewHtml(w, { sel: bad.id, confirm: b.unitId }), /한 번 더/, "싫어하는 갈매미는 한 번 더 눌러야"); }
+  { const plain = ITEMS.find(i => i.gift && !i.stampGift && giftTier(b, i.id) === 1); if (plain) { w.items[plain.id] = 1; const hp = B.bagViewHtml(w, { sel: plain.id });
+    assert.match(hp, /class="bag-f k1[^"]*"[^>]*>[^]*?<i class="bag-fm" aria-hidden="true">−<\/i>/, "그냥인 얼굴에도 − 표시"); } }
+  { const hk = B.bagViewHtml(w, { sel: it.id }); assert.match(hk, /− 그냥/); assert.match(hk, /💔 좋아하는 게 아니면 정이 조금 줄어요/, "정이 줄 수 있다고 알려 줌"); clean(hk, "얼굴 줄"); }
   b.sailing = true; assert.ok(!B.giftFaces(w, it.id).some(o => o.u === b), "배 타고 나간 갈매미는 줄에 없음");
 });
 
@@ -82,6 +86,10 @@ test("행동 칸: 재료는 🏚️ 저장고에 넣기 한 번에 · 가구는 
   const w = town(); w.items = { firewood: 4, chair: 1, shell: 2 };
   assert.match(B.bagViewHtml(w), /id="bagAct" class="bag-act idle"><span aria-hidden="true">👆<\/span> 물건을 톡 눌러요/);
   let h = B.bagViewHtml(w, { sel: "firewood", wood: { ok: true, have: 4, room: 3, reason: "" } }); assert.match(h, /data-wood="all">🏚️ 저장고에 넣기 3개</); clean(h, "장작");
+  assert.match(h, /🏚️ 지금은 3개까지 들어가요/, "다 안 들어가면 까닭");
+  assert.ok(!/지금은/.test(B.bagViewHtml(w, { sel: "firewood", wood: { ok: true, have: 4, room: 9, reason: "" } })), "다 들어가면 줄 없음");
+  h = B.bagViewHtml(w, { sel: "firewood", wood: { ok: true, have: 4, room: 9, reason: "" }, shake: { wood: 2, gave: 0, left: 4 } }); assert.match(h, /🌲 오늘 나무를 흔들면 4개 더 모아요/); clean(h, "장작 힌트");
+  assert.ok(!/🌲 오늘/.test(B.bagViewHtml(w, { sel: "firewood", wood: { ok: true, have: 4, room: 9, reason: "" }, shake: { left: 0 } })));
   h = B.bagViewHtml(w, { sel: "firewood", wood: { ok: false, have: 4, room: 0, reason: "🏚️ 저장고를 지으면 넣을 수 있어요" } }); assert.match(h, /disabled/); assert.match(h, /저장고를 지으면/);
   const houses = [{ id: 7, name: "작은 집", who: "미니", comfort: 3 }, { id: 8, name: "2층집", who: "솔", comfort: 5 }];
   h = B.bagViewHtml(w, { sel: "chair", houses }); assert.match(h, /🏠 어느 집에 놓을까요\?/); assert.match(h, /data-bag-house="7" data-furn="driftChair"/); assert.match(h, /data-bag-house="8" data-furn="driftChair"/);
@@ -109,4 +117,12 @@ test("연결과 글: hud가 누름을 받음 · 바로 건넬 때 카메라가 �
   const hint = /bag: "([^"]+)"/.exec(coach)[1]; assert.ok([...hint].length <= 40, hint); assert.ok(!/[·()]/.test(hint));
   for (const [k, f] of Object.entries(B.BAG_SAY)) { const t = f("솔"); assert.ok(!/[·()]/.test(t), k); assert.ok(!/undefined/.test(t)); }
   assert.equal(B.BAG_SAY.inside("솔"), "🏠 솔은 안에 있어요. 나오면 카드의 🎁로 건네요");
+});
+
+test("할 일 앱의 「가 볼래요」: 배낭 열쇠에 고를 물건까지 담김 · 다른 앱 열쇠는 그대로 · 건넨 뒤 남은 물고기는 고름 유지", () => {
+  const at = { app: "bag", item: "seaglass" }; assert.equal(atKey(at), "a:bag:seaglass"); assert.deepEqual(atParse(atKey(at)), at);
+  for (const a of [{ app: "bank" }, { app: "wish" }, { app: "bag" }]) assert.deepEqual(atParse(atKey(a)), a);
+  assert.match(hud, /const at = atParse\(g\.dataset\.ngo\)[^\n]*this\.gotoAt\(at\)/, "할 일 앱 단추도 gotoAt으로 → at.item으로 고름");
+  assert.ok(!/r\.ok && !\(w\.items\[id\] > 0\)\) this\.bagSel = null/.test(hud), "고름 풀기는 bagEntries로(보물 물고기도 셈)");
+  assert.match(hud, /if \(at\.app === "wish"\) this\.moreOpen\.set\("wish\.list", true\);\s*\/\/ 소원 메시지/, "소원 주석은 소원 줄에");
 });

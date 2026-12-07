@@ -704,7 +704,7 @@ export class Hud {
     } else if (this.app === "bag") {
       const houses = [...w.buildings.values()].filter(b => BUILDINGS[b.defId].house && w.isDone(b)).map(b => ({ id: b.id, name: BUILDINGS[b.defId].name, who: residentsText(b, w.units), comfort: Fu.comfort(b) }));
       if (this.bagSel && !bagEntries(w).some(e => e.id === this.bagSel)) { this.bagSel = null; this.bagAsk = null; }   // 다 건넸거나 넣은 물건은 고름을 풂
-      const html = bagViewHtml(w, { sel: this.bagSel, fresh: this.bagNew, houses, wood: w.firewoodInfo?.(), jobIcon: u => JOBS[u.job]?.icon ?? "🐦", confirm: this.bagAsk }), body = document.getElementById("bagBody");
+      const html = bagViewHtml(w, { sel: this.bagSel, fresh: this.bagNew, houses, wood: w.firewoodInfo?.(), shake: w.shakeInfo?.(), jobIcon: u => JOBS[u.job]?.icon ?? "🐦", confirm: this.bagAsk }), body = document.getElementById("bagBody");
       if (this.bagHtmlNow !== html) { this.bagHtmlNow = html; body.innerHTML = html; }   // 바뀐 때만(누름이 끊기지 않게) — 🎒 그림 격자 + 고른 물건의 행동 칸(ui/bagView.js)
     } else if (this.app === "town") {
       const html = townAppHtml(w, { today: this.today?.() || new Date(), more: (k, t, h, o) => this.more(k, t, h, o) }), body = document.getElementById("townBody");
@@ -1221,8 +1221,8 @@ export class Hud {
   gotoAt(at) {
     const w = this.world; if (!at) return false;
     if (at.thread) { this.leaveRoom?.(); this.openThread(at.thread); return true; }   // 💬 대화방(개편 R2)
-    if (at.app === "wish") this.moreOpen.set("wish.list", true);
-    if (at.app === "bag" && at.item) { this.bagSel = at.item; this.bagAsk = null; this.bagHtmlNow = null; }   // 👉 「🎁 ○○가 좋아하는 …」: 배낭을 그 물건을 고른 채로                    // 소원 메시지의 🎯 할 일 보기: 접어 둔 소원 모두 보기를 펼친 채로(개편 R3)
+    if (at.app === "wish") this.moreOpen.set("wish.list", true);                    // 소원 메시지의 🎯 할 일 보기: 접어 둔 소원 모두 보기를 펼친 채로(개편 R3)
+    if (at.app === "bag" && at.item) { this.bagSel = at.item; this.bagAsk = null; this.bagHtmlNow = null; }   // 👉 「🎁 ○○가 좋아하는 …」: 배낭을 그 물건을 고른 채로
     if (at.app) { this.leaveRoom?.(); const bank = at.app === "bank" || at.app === "mon" || at.app === "rate"; if (bank) this.bankTab = at.app === "rate" && this.world.monInfo?.() ? "rate" : at.app === "mon" && VIEW.adv ? "mon" : "vault"; this.openPhone(); this.openApp(bank ? "bank" : at.app); return true; }   // 📱 앱(금고·물가 경보 → 은행 앱의 그 탭)
     if (at.x != null && at.z != null) { this.leaveRoom?.(); if (this.tools.mode !== "view") this.tools.setMode("view"); this.onGotoXZ?.(at.x, at.z); return true; }   // 🗝️ 칸 자리(이야기 반짝이·등대·동굴)
     const u = at.u != null ? w.units.find(o => o.unitId === at.u) : null, b = at.b != null ? w.buildings.get(at.b) : null;
@@ -1488,7 +1488,6 @@ export class Hud {
     this.bagAsk = null; this.closePhone(); this.leaveRoom?.(); if (this.tools.mode !== "view") this.tools.setMode("view"); this.onUnitFollow?.(u);
     if (f.why) { this.status(BAG_SAY[f.why]?.(u.name) || "", { kind: "info" }); return; }
     const r = bagGive(w, u, id, (x, k) => this.onGift ? this.onGift(x, k) : w.giveGift(x, k)); this.coach?.moment("gift");
-    if (r.ok && !(w.items[id] > 0)) this.bagSel = null;
     this.bagHtmlNow = null;
   }
   /** 연락처 머리(나눔 + 🥚 새 갈매미 부르기): 글이 같으면 안 씀 */
