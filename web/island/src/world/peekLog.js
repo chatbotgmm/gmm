@@ -7,6 +7,7 @@ import { josa } from "../util.js";
 import { BUILDINGS } from "../data/catalog.js";
 import { dealLook } from "./counter.js";
 import { DRINKS } from "./shift.js";
+import { BOOKS } from "./shift.js";
 
 export const PEEK_KEEP = 8;
 /** 듣는 알림 → 사건 하나(누가 u, 상대 to, 말 say, 그 건물에서만). null이면 버림 */
@@ -40,6 +41,10 @@ export const PEEK_EVENTS = {
   shiftOrder: ({ u, drink }) => ({ u, say: `💭 ${DRINKS[drink]?.icon || "☕"}` }),
   shiftCup: ({ u, drink }) => ({ u, say: `${DRINKS[drink]?.icon || "☕"} 고마워요` }),
   shiftPass: ({ u }) => ({ u, say: "괜찮아요 ♪" }),
+  // 📚 도서관 · 🎭 공연장 거들기 판(3단계 갈래 가, 판이 있을 때만 알림): 반납한 책 · 제자리에 꽂힌 책 · 연속 박자에 신난 손님
+  shiftBook: ({ u, book }) => ({ u, say: `${BOOKS[book]?.icon || "📚"} 다 읽었어요` }),
+  shiftShelf: ({ u }) => ({ u, say: "📖 고마워요" }),
+  shiftCheer: ({ u }) => ({ u, say: "🎶 신나요" }),
 };
 /** 들르는 곳에 들어올 때 말(그 건물에서 실제로 하는 일: catalog visit) */
 export const VISIT_SAY = { bakery: "🥐 빵 사러 왔어요", library: "📚 책 읽으러 왔어요", bathhouse: "♨️ 몸 담그러 왔어요", stage: "🎵 노래하러 왔어요", museum: "🖼️ 구경하러 왔어요", aquarium: "🐠 물고기 보러 왔어요" };
@@ -73,6 +78,9 @@ export function peekLine(e) {
     case "shiftOrder": return `${josa(n, "이", "가")} 주문했어요`;
     case "shiftCup": return `${josa(n, "이", "가")} 잔을 받았어요`;
     case "shiftPass": return `${josa(n, "이", "가")} 주문을 넘겼어요`;
+    case "shiftBook": return `${josa(n, "이", "가")} 책을 반납했어요`;
+    case "shiftShelf": return `${josa(n, "이", "가")} 책을 꽂아 줘서 고맙대요`;
+    case "shiftCheer": return `${josa(n, "이", "가")} 신나게 노래했어요`;
     default: return "";
   }
 }

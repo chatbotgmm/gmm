@@ -1936,6 +1936,7 @@ export class World {
   shiftStart(b) {
     if (!this.canShift(b)) return null; if (this.shift) this.shiftEnd("leave");
     const kind = SH.shiftKindOf(b.defId), run = this.shift = SH.newRun(kind, b.id); this.shiftResult = null;
+    Object.assign(run, SH.runExtra3a(kind, run.secs));   // 📚 도서관 · 🎭 공연장 칸(그 밖의 판은 그대로)
     this.pruneShiftHeld(b.id);
     this.emit("shiftStart", { b, kind }); return run;
   }
@@ -1983,6 +1984,28 @@ export class World {
       run[judge]++; for (const u of this.shiftGuests(run)) { const g = run.guests[u.unitId] ||= { good: 0 }; if (judge === "good") g.good++; }   // 그때 안에 있던 손님 = 갓 구운 냄새를 맡은 손님
       run.tray++; run.oven = 0; run.ovenGap = SH.BAKE_GAP; return { judge };
     }
+    // 📚 책 제자리 꽂기: "shelf"(arg = 책장 칸 id). 당번 자리가 없어 늘 플레이어 혼자. 꽂은 책은 점수뿐(마을 값 그대로)
+    if (run.kind === "library") {
+      if (type !== "shelf" || !run.book) return null;
+      if (run.t < (run.shelfLock || 0)) return { judge: "lock" };   // 틀린 뒤 잠깐 잠김: 셈 안 함
+      const bk = run.book, judge = SH.judgeShelf(bk.kind, arg, run.t - bk.t0);
+      if (judge === "wrong") { run.miss++; run.shelfLock = run.t + SH.SHELF_LOCK; return { judge }; }
+      run[judge]++; if (bk.id) (run.guests[bk.id] ||= { good: 0 }).good++;
+      const u = bk.id && this.units.find(x => x.unitId === bk.id && x.insideBuildingId === run.bId);
+      if (u) { emote(u, "📖 고마워요", 2); this.emit("shiftShelf", { u, b: this.buildings.get(run.bId), book: bk.kind }); }
+      run.book = null; run.bookGap = SH.BOOK_GAP; return { judge, book: bk.kind };
+    }
+    // 🎭 박자 맞추기: "note"(톡). 다음 음표와의 어긋남으로 판정. 노래하던 손님(그때 안에 있던 손님)은 good 음표에 정 셈. 연속 STAGE_CHEER번마다 손님 🎶 신나요(보이기만)
+    if (run.kind === "stage") {
+      if (type !== "note") return null;
+      const n = SH.notesPassed(run.notes, run.ni, run.t); if (n) { run.pass += n; run.ni += n; run.combo = 0; }
+      const judge = SH.judgeNote(run.notes[run.ni], run.t);
+      if (judge === "empty") { run.empty++; run.combo = 0; return { judge }; }
+      run.ni++; run[judge]++; run.combo++; const gs = this.shiftGuests(run);
+      for (const u of gs) { const g = run.guests[u.unitId] ||= { good: 0 }; if (judge === "good") g.good++; }
+      if (run.combo % SH.STAGE_CHEER === 0) { for (const u of gs) emote(u, "🎶 신나요", 1.5); if (gs.length) this.emit("shiftCheer", { u: gs[0], b: this.buildings.get(run.bId), combo: run.combo }); }
+      return { judge, combo: run.combo };
+    }
     return null;
   }
   /** 숨결 방울 크기(화면용): 이 환자의 지금 방울 0~1 */
@@ -2016,6 +2039,17 @@ export class World {
       if (run.ovenGap > 0) run.ovenGap = Math.max(0, run.ovenGap - dt);
       else if ((run.oven += dt / SH.trayPeriod(run.tray)) >= SH.BAKE_LOST) { run.burnt++; run.tray++; run.oven = 0; run.ovenGap = SH.BAKE_GAP; run.lost = (run.lost || 0) + 1; }
     }
+    if (run.kind === "library") {
+      // 수레: 쉬는 틈 뒤 다음 책. 손님이 있으면 차례로 돌며 그 손님이 다 읽은 책(머리 위 책 그림), 없으면 수레에 쌓인 책. BOOK_SECS 안에 못 꽂으면 나중에 꽂을 책(late, 벌 없음)
+      const bk = run.book;
+      if (bk && run.t - bk.t0 >= SH.BOOK_SECS) { run.late++; run.book = null; run.bookGap = SH.BOOK_GAP; }
+      else if (!bk && (run.bookGap -= dt) <= 0) {
+        const id = gs.length ? SH.nextGuest(gs.map(u => u.unitId), run.bookN) : null, u = id && gs.find(x => x.unitId === id);
+        run.book = { id, kind: SH.bookOf(id ?? "@cart", run.bookN, u ? EV.formOf(u) : null), t0: run.t }; run.bookN++;
+        if (u) { run.guests[id] ||= { good: 0 }; emote(u, `${SH.BOOKS[run.book.kind].icon} 다 읽었어요`, 2); this.emit("shiftBook", { u, b, book: run.book.kind }); }
+      }
+    }
+    if (run.kind === "stage") { const n = SH.notesPassed(run.notes, run.ni, run.t); if (n) { run.pass += n; run.ni += n; run.combo = 0; } }   // 줄을 지나간 음표 = 놓친 음표
     if (run.t >= run.secs) this.shiftEnd("time");
   }
   /** 손님을 붙잡아 두나(unitBrain keepInside): 판 건물 안 손님이 SHIFT_HOLD_MAX초 안이고 배고프지 않을 때 */
@@ -2038,6 +2072,7 @@ export class World {
       book.bond[id] = (book.bond[id] || 0) + amt; careBond(u, this.nowMs()); const thanks = this.addBond(u, amt); bonds.push({ name: u.name, amt, thanks });
     }
     const res = this.shiftResult = { kind: run.kind, bId: run.bId, reason, stars: sc.stars, score: sc.score, guests: sc.guests, played: run.t, short: !played, coins, full: this.economy && played && coins < SH.payFor(sc.stars, P), economy: !!this.economy, bonds, say: SH.RESULT_SAY[sc.stars], made: run.kind === "cafe" || run.kind === "bakery" ? run.good + run.ok : 0 };
+    res.count = SH.count3a(run);   // 📚 꽂은 책 · 🎭 맞힌 음표(그 밖의 판은 0)
     this.emit("shiftEnd", res); return res;
   }
 

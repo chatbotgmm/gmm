@@ -8,6 +8,7 @@
 //  · 값은 바꾸지 않음: 손은 world.shiftAct로만 넘기고, 화면은 world.shift를 읽기만 함. 글에 가운뎃점·괄호 없음(아래 순수 함수는 시험이 확인).
 import { SHIFT_KINDS, BATH_MIN, BATH_MAX, BATH_PREP_BAND, SHIFT_PAY_MIN, bathBand, inBand, payCap, DRINKS, DRINK_IDS, ORDER_SECS, BAKE_OK, BAKE_GOLD, BAKE_BURN, BAKE_LOST } from "../world/shift.js";
 import { formOf } from "../world/evolve.js";
+import { BOOKS, BOOK_IDS, BOOK_SECS, NOTE_FALL } from "../world/shift.js";
 
 const SP_CSS = `
 #shiftPanel { position: fixed; left: calc(var(--safe-l, 0px) + 8px); right: calc(var(--safe-r, 0px) + 8px); bottom: calc(var(--safe-b, 0px) + 8px); margin: 0 auto; max-width: calc(560*var(--u, 1px)); z-index: calc(var(--z-room, 15) + 2);
@@ -86,6 +87,7 @@ export function resultHtml(r, { canAgain = false, P = 1 } = {}) {
   const k = SHIFT_KINDS[r.kind] || { icon: "🙋", name: "거들기", guest: "손님" }, rows = [];
   rows.push(r.guests ? `${k.guest} ${r.guests}마리를 거들었어요` : "손님이 없어서 준비를 해 뒀어요");
   if (r.made > 0) rows.push(r.kind === "bakery" ? `🥐 빵 ${r.made}판을 구웠어요` : `☕ 주문 ${r.made}잔을 맞게 냈어요`);
+  if (r.count > 0 && COUNT_ROW3A[r.kind]) rows.push(COUNT_ROW3A[r.kind](r.count));   // 📚 · 🎭
   if (r.short) rows.push(`${SHIFT_PAY_MIN}초 넘게 거들면 수고비를 받아요`);
   else if (r.economy) rows.push(r.coins > 0 ? `🪙 ${r.coins} 금고에 들어왔어요` : "오늘 수고비는 다 받았어요");
   if (r.economy && !r.short && r.coins > 0 && r.full) rows.push(`오늘 수고비는 🪙 ${payCap(P)}까지예요`);
@@ -99,10 +101,12 @@ export class ShiftPanel {
   constructor({ sfx = null } = {}) {
     this.sfx = sfx; this.mode = null; this.res = null; this.sel = null; this.key = ""; this.sayT = 0;
     if (!document.getElementById("shiftCss")) { const st = document.createElement("style"); st.id = "shiftCss"; st.textContent = SP_CSS; document.head.appendChild(st); }
+    if (!document.getElementById("shiftCss3a")) { const st = document.createElement("style"); st.id = "shiftCss3a"; st.textContent = SP3A_CSS; document.head.appendChild(st); }
     const el = this.el = document.createElement("div"); el.id = "shiftPanel"; el.hidden = true; el.setAttribute("role", "region"); el.setAttribute("aria-label", "옆에서 거들기");
     document.body.appendChild(el);
     // 숨결 톡·침대 정리는 누른 순간(pointerdown)에 판정 — click은 손을 뗄 때라 박자가 늦음. 그 뒤 오는 click(detail > 0)은 건너뜀, 키보드 Enter의 click(detail 0)은 받음
     const TAP = new Set(["beat", "prep", "cup", "bake"]);
+    for (const a of SP3A_TAPS) TAP.add(a);   // 📚 칸 · 🎭 톡
     el.addEventListener("click", e => { const t = e.target.closest?.("[data-sp]"); if (!t) return; t.blur?.(); if (TAP.has(t.dataset.sp) && e.detail > 0) return; this.press(t.dataset.sp, t.dataset.id, e); });   // 누른 단추에 포커스가 남으면 스페이스가 한 번 더 누름
     el.addEventListener("pointerdown", e => {
       const t = e.target.closest?.("[data-sp]"); if (!t || e.button > 0) return;
@@ -114,6 +118,7 @@ export class ShiftPanel {
       if (this.el.hidden || e.target?.closest?.("input, textarea")) return;
       // stopImmediatePropagation: 같은 window의 keys.js(Esc → 폰 메뉴 · Space 단축키)가 함께 돌지 않게. 들여다보기 안의 Esc는 peek.js가 먼저 받아 여기까지 오지 않음(카드는 섬에 남음)
       if (this.mode === "res" && e.code === "Escape" && !document.body.classList.contains("inpeek")) { e.preventDefault(); e.stopImmediatePropagation(); this.closeResult(); return; }
+      if (sp3aKey(this, e)) return;   // 📚 1 2 3 · 🎭 스페이스
       const cupKey = /^Digit[1-3]$/.test(e.code) && this.world?.shift?.kind === "cafe";   // ☕ 1 2 3 = 잔 셋
       if (this.mode !== "play" || (e.code !== "Space" && !cupKey)) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return;
       const run = this.world?.shift; if (!run) return;
@@ -128,6 +133,7 @@ export class ShiftPanel {
   heat(on) { if (this.world?.shift?.kind === "bath") { this.world.shiftAct("heat", on); this.el.querySelector(".sp-heat")?.classList.toggle("on", !!on); } }
   press(act, id) {
     const w = this.world; if (!w) return;
+    if (sp3aPress(this, act, id)) return;   // 📚 칸 · 🎭 톡
     if (act === "stop") { this.heat(false); w.shiftEnd("stop"); return; }
     if (act === "close") { this.closeResult(); return; }
     if (act === "again") { this.onAgain?.(); return; }
@@ -156,6 +162,11 @@ export class ShiftPanel {
     this.el.classList.remove("sp-island"); this.mode = "play"; this.runRef = run; this.sel = null; this.key = ""; this.lost = run.lost || 0; this.el.hidden = false;
     const bath = run.kind === "bath";
     const ovenSeg = (a, b, bg, t) => `<span style="left:${(100 * a / BAKE_LOST).toFixed(1)}%;width:${(100 * (b - a) / BAKE_LOST).toFixed(1)}%;background:${bg}">${t}</span>`;
+    if (SP3A[run.kind]) {   // 📚 · 🎭: 공통 머리 줄 · 안내 · 한마디는 1·2단계와 같은 모양
+      this.el.innerHTML = `<div class="sp-top"><b class="sp-title">${spEsc(shiftTitle(run.kind))}</b><div class="sp-bar" aria-hidden="true"><i></i></div><button type="button" data-sp="stop">그만하기</button></div>`
+        + `<div class="sp-guide"></div>${SP3A[run.kind].html()}<div class="sp-say" aria-live="polite"></div>`;
+      this.bar = this.el.querySelector(".sp-bar > i"); this.guide = this.el.querySelector(".sp-guide"); this.late3a = run.late || 0; this.hitT3a = 0; return;
+    }
     this.el.innerHTML = `<div class="sp-top"><b class="sp-title">${spEsc(shiftTitle(run.kind))}</b><div class="sp-bar" aria-hidden="true"><i></i></div><button type="button" data-sp="stop">그만하기</button></div>`
       + `<div class="sp-guide"></div>`
       + (run.kind === "cafe" ? `<div class="sp-order"><span class="sp-cup" aria-hidden="true">💭</span><b class="sp-who"></b></div><div class="sp-wait" aria-hidden="true"><i></i></div>`
@@ -174,6 +185,7 @@ export class ShiftPanel {
     this.bar.style.width = `${Math.max(0, 100 * (1 - run.t / run.secs)).toFixed(1)}%`;
     const g = shiftGuide(run.kind, gs.length); if (this.guide.textContent !== g) this.guide.textContent = g;
     if ((this.sayT -= dt) <= 0 && this.sayT > -1) { this.sayT = -1; const s = this.el.querySelector(".sp-say"); if (s) s.textContent = ""; }
+    if (SP3A[run.kind]) { SP3A[run.kind].step(this, run, gs, dt); return; }   // 📚 · 🎭
     if (run.kind === "clinic") this.stepClinic(run, gs); else if (run.kind === "cafe") this.stepCafe(run, gs); else if (run.kind === "bakery") this.stepBakery(run, gs); else this.stepBath(run, gs);
   }
   stepCafe(run, gs) {
@@ -219,3 +231,91 @@ export class ShiftPanel {
 }
 const SP_RES_AUTO = 12;   // 섬 화면 결과 카드가 저절로 닫히기까지(초)
 const spClamp = x => Math.max(0, Math.min(1, x || 0));
+
+// ---- 3단계 갈래 가: 📚 책 제자리 꽂기 · 🎭 박자 맞추기(world/shift.js 3단계 갈래 가). 판 클래스에는 들머리 한 줄씩만 두고 여기 모아 둠
+//  · 📚: 수레 위 책 한 권(책 색 그림 + 무늬 + 누가 반납했나) + 기다림 줄, 아래 책장 칸 단추 셋 톡. PC 1 2 3 = 칸 셋.
+//  · 🎭: 세로 음표 줄 하나(음표가 위에서 내려와 아래 판정 줄에 닿음) + 큰 「🎵 톡」 단추. 줄을 눌러도 톡. PC 스페이스 = 톡.
+//  · 폰 가로: 판이 오른쪽 칸으로 줄어드는 1·2단계 규칙 그대로(아래 SP3A_CSS의 가로 칸은 줄 높이·단추만 줄임).
+const SP3A_CSS = `
+#shiftPanel .sp-cart { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 64px; }
+#shiftPanel .sp-book { font-size: 34px; line-height: 1; padding: 6px 12px; border-radius: 14px; background: #fff; box-shadow: var(--e-1, 0 2px 6px rgba(0,0,0,.15)); white-space: nowrap; }
+#shiftPanel .sp-book small { font-size: 20px; margin-left: 2px; }
+#shiftPanel .sp-shelves { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#shiftPanel .sp-shelves button { min-height: 64px; font-size: 15px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px; }
+#shiftPanel .sp-shelves button b { font-size: 24px; line-height: 1; white-space: nowrap; }
+#shiftPanel .sp-shelves.lock button { opacity: 0.45; }
+#shiftPanel .sp-lane { position: relative; width: 100%; height: 130px; border-radius: 12px; overflow: hidden; background: linear-gradient(#3b3350, #6a4f7a); padding: 0; box-shadow: none; }
+#shiftPanel .sp-lane > i { position: absolute; left: 0; right: 0; bottom: 18px; height: 4px; background: #ffd89a; border-radius: 2px; }
+#shiftPanel .sp-lane > b { position: absolute; left: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; display: flex; align-items: center; justify-content: center; font-size: 26px; line-height: 1; pointer-events: none; }
+#shiftPanel .sp-lane > em { position: absolute; right: 8px; top: 6px; font-style: normal; font-size: 13px; font-weight: 800; color: #ffd89a; }
+#shiftPanel .sp-lane.hit > i { background: #fff; box-shadow: 0 0 10px #ffd89a; }
+@media (orientation: landscape) and (max-height: 500px) {
+  #shiftPanel .sp-lane { height: 90px; }
+  #shiftPanel .sp-shelves button { min-height: 48px; }
+  #shiftPanel .sp-cart { min-height: 44px; }
+  #shiftPanel .sp-book { font-size: 26px; }
+}
+`;
+/** 📚 칸을 고른 뒤 한마디(판정마다) */
+export const SHELF_SAY = { good: "📖 쏙, 제자리에 꽂았어요", ok: "📚 조금 늦었지만 제자리예요", wrong: "🤫 쉿, 다른 칸이에요. 다시 골라 줘요", late: "📚 이 책은 나중에 꽂아요" };
+/** 📚 수레 한 줄: 누가 반납한 무슨 책. 손님이 없으면 수레에 쌓인 책 */
+export const bookLine = (name, book) => !BOOKS[book] ? "다음 책을 기다려요" : name ? `${name} ${BOOKS[book].name} 다 읽었어요` : `수레에 쌓인 ${BOOKS[book].name}`;
+/** 🎭 톡 한마디(판정마다) */
+export const NOTE_SAY = { good: "🎵 딱 맞았어요", ok: "🎶 조금 어긋났어요", empty: "🎼 음표가 줄에 닿을 때 눌러요" };
+/** 🎭 무대 한 줄: 노래하는 손님이 있으면 이름, 없으면 혼자 연습 */
+export const stageLine = names => names.length ? `🎤 ${names.slice(0, 4).join(" ")} 노래하고 있어요` : "🎤 혼자 박자를 연습해요";
+/** 결과 카드 셈 한 줄(판마다) */
+export const COUNT_ROW3A = { library: n => `📚 책 ${n}권을 제자리에 꽂았어요`, stage: n => `🎵 음표 ${n}개를 맞혔어요` };
+/** 단추 이름(pointerdown에 판정 — 1·2단계 TAP과 같음) */
+const SP3A_TAPS = ["shelf", "note"];
+
+const SP3A = {
+  library: {
+    html: () => `<div class="sp-cart"><span class="sp-book" aria-hidden="true">🛒</span><b class="sp-who"></b></div><div class="sp-wait" aria-hidden="true"><i></i></div>`
+      + `<div class="sp-shelves">${BOOK_IDS.map(k => `<button type="button" data-sp="shelf" data-id="${k}" aria-label="${BOOKS[k].name} 칸"><b>${BOOKS[k].icon}${BOOKS[k].mark}</b>${BOOKS[k].name}</button>`).join("")}</div>`,
+    step(p, run, gs) {
+      if (p.late3a != null && run.late > p.late3a) p.say(SHELF_SAY.late); p.late3a = run.late;   // 기다림이 끝난 책 = 나중에 꽂을 책
+      const bk = run.book, u = bk?.id && gs.find(x => x.unitId === bk.id), key = `${bk?.id}|${bk?.kind}|${bk?.t0}`;
+      if (key !== p.key) {
+        p.key = key;
+        p.el.querySelector(".sp-book").innerHTML = bk ? `${BOOKS[bk.kind].icon}<small>${BOOKS[bk.kind].mark}</small>` : "🛒";
+        p.el.querySelector(".sp-cart .sp-who").textContent = bk ? bookLine(bk.id ? (u?.name || p.world.units.find(x => x.unitId === bk.id)?.name || "") : "", bk.kind) : "다음 책을 기다려요";
+      }
+      p.el.querySelector(".sp-shelves").classList.toggle("lock", run.t < (run.shelfLock || 0));
+      p.el.querySelector(".sp-wait > i").style.width = `${bk ? Math.max(0, 100 * (1 - (run.t - bk.t0) / BOOK_SECS)).toFixed(1) : 0}%`;
+    },
+  },
+  stage: {
+    html: () => `<div class="sp-who"></div><button type="button" class="sp-lane" data-sp="note" aria-label="음표 줄 톡"><i></i><em></em></button><button type="button" class="sp-big" data-sp="note">🎵 톡</button>`,
+    step(p, run, gs, dt) {
+      const lane = p.el.querySelector(".sp-lane"), H = lane.clientHeight || 130, lineY = H - 20;
+      // 보이는 음표: 다음 음표부터 NOTE_FALL초 안에 줄에 닿을 것들. 위(y 0)에서 줄(lineY)까지 내려옴
+      const want = []; for (let i = run.ni; i < run.notes.length && run.notes[i] - run.t <= NOTE_FALL; i++) want.push(run.notes[i]);
+      while (lane.querySelectorAll("b").length < want.length) { const b = document.createElement("b"); b.textContent = "🎵"; lane.appendChild(b); }
+      lane.querySelectorAll("b").forEach((b, i) => { const at = want[i]; b.hidden = at == null; if (at != null) b.style.top = `${(lineY * (1 - (at - run.t) / NOTE_FALL)).toFixed(1)}px`; });
+      const combo = run.combo >= 2 ? `연속 ${run.combo}` : ""; const em = lane.querySelector("em"); if (em.textContent !== combo) em.textContent = combo;
+      if ((p.hitT3a -= dt || 0) <= 0) lane.classList.remove("hit");
+      const who = stageLine(gs.map(u => spEsc(u.name))), box = p.el.querySelector(".sp-who"); if (box.dataset.h !== who) { box.dataset.h = who; box.innerHTML = who; }
+    },
+  },
+};
+/** 판 클래스 press의 들머리: 3단계 갈래 가 손이면 처리하고 true */
+function sp3aPress(p, act, id) {
+  const w = p.world;
+  if (act === "shelf") { const r = w.shiftAct("shelf", id); if (r && r.judge !== "lock") { p.say(SHELF_SAY[r.judge]); p.sfx?.chime?.(r.judge === "good" ? [659, 880] : r.judge === "ok" ? [587] : [392], 0.06, 0.06); } return true; }
+  if (act === "note") {
+    const r = w.shiftAct("note"); if (!r) return true; p.say(NOTE_SAY[r.judge]);
+    if (r.judge !== "empty") { p.el.querySelector(".sp-lane")?.classList.add("hit"); p.hitT3a = 0.12; p.sfx?.chime?.(r.judge === "good" ? [784] : [659], 0.05, 0.05); }
+    return true;
+  }
+  return false;
+}
+/** 판 클래스 keydown의 들머리: 📚 1 2 3 = 칸 셋 · 🎭 스페이스 = 톡. 처리했으면 true */
+function sp3aKey(p, e) {
+  const run = p.world?.shift; if (p.mode !== "play" || !run || !SP3A[run.kind]) return false;
+  const shelf = run.kind === "library" && /^Digit[1-3]$/.test(e.code), note = run.kind === "stage" && e.code === "Space";
+  if (!shelf && !note) return false;
+  e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return true;
+  if (shelf) sp3aPress(p, "shelf", BOOK_IDS[+e.code.slice(5) - 1]); else sp3aPress(p, "note");
+  return true;
+}

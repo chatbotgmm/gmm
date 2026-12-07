@@ -33,9 +33,11 @@ export const SHIFT_KINDS = {
   bath: { icon: "♨️", name: "탕 온도 맞추기", secs: 60, how: "불 지피기를 꾹 누르면 물이 데워지고 떼면 식어요", prep: "손님이 없어요. 물을 알맞게 데워 둬요", guest: "손님" },
   cafe: { icon: "☕", name: "주문 맞추기", secs: 50, how: "주문 그림을 보고 맞는 잔을 톡 눌러요", prep: "손님이 없어요. 컵을 톡톡 닦아 둬요", guest: "손님" },
   bakery: { icon: "🥐", name: "굽기 타이밍", secs: 50, how: "오븐 막대가 노릇한 칸에 오면 꺼내기를 톡 눌러요", prep: "손님이 없어요. 빵 굽기를 연습해 둬요", guest: "손님" },
+  library: { icon: "📚", name: "책 제자리 꽂기", secs: 50, how: "책 색을 보고 맞는 책장 칸을 톡 눌러요", prep: "손님이 없어요. 수레에 쌓인 책을 제자리에 꽂아 둬요", guest: "손님" },
+  stage: { icon: "🎭", name: "박자 맞추기", secs: 50, how: "내려오는 음표가 줄에 닿을 때 톡 눌러요", prep: "노래하는 손님이 없어요. 무대에서 혼자 박자를 연습해 둬요", guest: "가수" },
 };
 /** 이 건물에서 할 수 있는 판 종류(없으면 null) */
-export const shiftKindOf = defId => BUILDINGS[defId]?.clinic ? "clinic" : defId === "bathhouse" ? "bath" : defId === "cafe" ? "cafe" : defId === "bakery" ? "bakery" : null;
+export const shiftKindOf = defId => BUILDINGS[defId]?.clinic ? "clinic" : defId === "bathhouse" ? "bath" : defId === "cafe" ? "cafe" : defId === "bakery" ? "bakery" : SHIFT_DEF_KIND[defId] ?? null;
 /** 판 길이(초): 30~90 */
 export const shiftSecs = kind => Math.max(SHIFT_MIN_SECS, Math.min(SHIFT_MAX_SECS, SHIFT_KINDS[kind]?.secs ?? 60));
 /** 판 동안 마을 배속: 한 프레임 걸음 수를 1로 묶음 */
@@ -116,6 +118,60 @@ export const trayPeriod = tray => Math.max(BAKE_MIN, BAKE_PERIOD - BAKE_FAST * (
 /** 꺼낸 때의 판정: "wait"(너무 일찍, 셈 안 함) | "ok"(덜 익음) | "good"(노릇) | "burnt" */
 export const judgeBake = f => f < BAKE_OK ? "wait" : f < BAKE_GOLD ? "ok" : f <= BAKE_BURN ? "good" : "burnt";
 
+// ---- 3단계 갈래 가: 📚 도서관 「책 제자리 꽂기」 · 🎭 야외공연장 「박자 맞추기」
+//  두 건물 모두 들르는 곳(catalog visit: 도서관 재미 1 · 혼자 크기, 공연장 재미 2 · 친구 1.5 · 어울려 크기)이고 당번 자리가 없음 → 늘 플레이어 혼자 거듦.
+//  마을 값은 바꾸지 않음(카페·빵집처럼): 책·노래는 점수일 뿐, 재미·친구·돈은 그대로. 판 동안 붙잡기(shiftHolds)로 손님이 조금 더 머무는 것만 1단계와 같음 →
+//  머문 만큼 들르는 곳 값(visit)이 그대로 조금 더 쌓일 수 있음(판이 없으면 영향 0). 공연장 손님 재미를 따로 올리는 안은 쓰지 않음: 당번이 없는 건물이라
+//  "당번 있음의 값"이라는 기준이 없고, 이미 visit 재미 2가 붙잡기로 더 쌓이므로 새 마을 수치를 만들지 않음(사용자 결정 — 플레이어 결과·보상 위주).
+/** 이 건물 → 판 종류(3단계 갈래 가). shiftKindOf가 마지막에 읽음 */
+export const SHIFT_DEF_KIND = { library: "library", stage: "stage" };
+
+// 📚 책 제자리 꽂기: 손님이 다 읽은 책을 수레에 반납 → 책 색과 그림을 보고 맞는 책장 칸 셋 중 하나를 톡. 손님이 없으면 수레에 쌓인 책을 꽂아 둠(준비하기, 별 1개까지).
+//  카페 「주문 맞추기」와 같은 보고 고르기 틀이지만, 도서관은 "조용히 책 읽는 곳"이라 기다림이 끝나도 손님이 실망하지 않고 책은 "나중에 꽂을 책"으로 넘어감.
+//  손님이 나가도 반납한 책은 수레에 남음(다 읽고 돌려준 책이니까). 마구 누르기 막기는 카페와 같음: 틀린 칸은 분모에 MISS_WEIGHT, 틀린 뒤 SHELF_LOCK초 잠김.
+export const BOOKS = { sea: { icon: "📘", mark: "🐚", name: "바다 책" }, forest: { icon: "📗", mark: "🌿", name: "숲 책" }, star: { icon: "📙", mark: "⭐", name: "별 책" } };
+export const BOOK_IDS = Object.keys(BOOKS);
+export const LIB_FAV = { "그림자": "star", "물방울": "sea", "미니": "forest", "자이언트": "forest" };   // 체질마다 자주 읽는 책(없으면 골고루)
+export const BOOK_SECS = 6, BOOK_GOOD = 3, BOOK_GAP = 0.7;   // 한 권을 수레에 두는 초 · 이 안에 꽂으면 good · 다음 책까지 쉬는 초
+export const LIB_GOAL = 10, SHELF_LOCK = 0.6;               // 한 판에 꽂으면 좋은 책 수 · 틀린 뒤 칸 단추가 잠기는 초
+/** n번째 반납 책: 같은 손님·같은 차례면 늘 같음(난수 안 씀). 취향이 있으면 반쯤 그 책. 손님이 없으면 id "@cart" */
+export function bookOf(id, n, form) { const h = hashOf(`책${id}#${n}`), fav = LIB_FAV[form]; return fav && h % 2 === 0 ? fav : BOOK_IDS[Math.floor(h / 2) % BOOK_IDS.length]; }
+/** 칸을 고른 판정: 맞으면 기다린 초에 따라 "good"|"ok", 틀리면 "wrong"(책은 그대로 — 다시 고르면 됨) */
+export const judgeShelf = (want, got, waited) => want !== got ? "wrong" : waited <= BOOK_GOOD ? "good" : "ok";
+
+// 🎭 박자 맞추기: 무대 위에서 노래하는 손님 갈매미(들여다보기의 🎵 노래하는 중)의 노래에 맞춰 반주하듯 음표 줄 하나로 음표가 내려옴 → 판정 줄에 닿을 때 톡(한 손 한 단추).
+//  노래는 마디(STAGE_HALF초 반 박자 8칸)마다 음표 4개 — 정박 둘과 엇박 둘, 쉬는 정박 둘. 그래서 한 박마다 똑같이 누르기 · 반 박마다 누르기 · 마구 누르기는
+//  빈 톡(분모에 EMPTY_WEIGHT)과 놓친 음표(분모에 PASS_WEIGHT)가 쌓여 별 1개 이하(시험이 증명). 음표 사이가 반 박(0.45초) > 판정 폭 두 배라 한 톡은 음표 하나에만 닿음.
+export const STAGE_HALF = 0.45, STAGE_LEAD = 2.0, NOTE_FALL = 1.6;   // 반 박자 초 · 첫 음표가 줄에 닿는 판 시각 · 음표가 보이기 시작해 줄까지 내려오는 초
+export const NOTE_GOOD = 0.12, NOTE_OK = 0.2;                        // 줄과의 어긋남(초): 이 안이면 good · ok, 그 밖의 톡은 빈 톡
+export const EMPTY_WEIGHT = 2, PASS_WEIGHT = 0.5, STAGE_GOAL = 30;   // 빈 톡 · 놓친 음표가 분모에 드는 몫 · 한 판에 맞히면 좋은 음표 수
+export const STAGE_CHEER = 8;                                        // 연속으로 이만큼 맞히면 노래하던 손님이 🎶 신나요(보이기만)
+export const STAGE_BARS = [[0, 3, 4, 7], [0, 2, 5, 7], [1, 2, 4, 7], [0, 3, 5, 6], [0, 1, 4, 5], [2, 3, 6, 7]];   // 마디 무늬(반 박 칸 0~7) — 모두 정박 둘 · 엇박 둘
+const STAGE_ORDER = [0, 2, 1, 4, 3, 5];   // 마디 무늬 차례(같은 무늬가 붙어 나오지 않게)
+/** 노래의 음표 시각들(판 초, 오름차순): 마디마다 무늬 하나(마디 번호로 정해짐). 판 끝 0.3초 전까지 */
+export function songNotes(secs, bars = STAGE_BARS) {
+  const out = [], bar = 8 * STAGE_HALF;
+  for (let k = 0; STAGE_LEAD + k * bar < secs; k++) for (const s of bars[STAGE_ORDER[k % STAGE_ORDER.length] % bars.length]) { const t = STAGE_LEAD + k * bar + s * STAGE_HALF; if (t <= secs - 0.3) out.push(+t.toFixed(3)); }
+  return out;
+}
+/** 줄을 지나 판정 폭 밖으로 간(놓친) 음표 수: ni부터 */
+export function notesPassed(notes, ni, t) { let n = 0; while (ni + n < notes.length && t - notes[ni + n] > NOTE_OK) n++; return n; }
+/** 톡 판정: 다음 음표 시각 at과 지금 t의 어긋남 → "good"|"ok"|"empty"(음표가 없거나 멀면 빈 톡) */
+export const judgeNote = (at, t) => at == null ? "empty" : Math.abs(t - at) <= NOTE_GOOD ? "good" : Math.abs(t - at) <= NOTE_OK ? "ok" : "empty";
+
+/** 판 시작 때 더할 칸(3단계 갈래 가 · World.shiftStart가 newRun 뒤에 붙임). 그 밖의 판은 null */
+export const runExtra3a = (kind, secs) => kind === "library" ? { book: null, bookN: 0, bookGap: BOOK_GAP, shelfLock: 0 }
+  : kind === "stage" ? { notes: songNotes(secs), ni: 0, empty: 0, pass: 0, combo: 0 } : null;
+/** 판 점수(0~1) — scoreRun이 읽음. 손님이 없어도 같은 셈(별은 scoreRun이 PREP_STARS까지로 묶음) */
+export const SCORE3A = {
+  // 꽂은 몫(빨리 1 · 늦게 0.5, 틀린 칸은 분모에 MISS_WEIGHT, 넘긴 책은 분모에 1) × 꽂은 책이 LIB_GOAL에 얼마나 닿았나
+  library: run => { const made = run.good + run.ok, tries = made + MISS_WEIGHT * run.miss + run.late; return (tries ? (run.good + 0.5 * run.ok) / tries : 0) * Math.min(1, made / LIB_GOAL); },
+  // 맞힌 몫(good 1 · ok 0.5, 빈 톡은 분모에 EMPTY_WEIGHT, 놓친 음표는 PASS_WEIGHT) × 맞힌 음표가 STAGE_GOAL에 얼마나 닿았나
+  stage: run => { const made = run.good + run.ok, tries = made + EMPTY_WEIGHT * (run.empty || 0) + PASS_WEIGHT * (run.pass || 0); return (tries ? (run.good + 0.5 * run.ok) / tries : 0) * Math.min(1, made / STAGE_GOAL); },
+};
+/** 결과 카드에 쓸 셈: 꽂은 책 · 맞힌 음표(그 밖의 판은 0) */
+export const count3a = run => SCORE3A[run.kind] ? run.good + run.ok : 0;
+
 // ---- 붙잡기
 /** 손님을 더 붙잡아도 되나: 배고프지 않고 SHIFT_HOLD_MAX초 안 */
 export const holdOk = (heldSecs, full) => (full ?? 80) >= HUNGRY && (heldSecs || 0) < SHIFT_HOLD_MAX;
@@ -138,6 +194,7 @@ export function scoreRun(run) {
     // 노릇 1, 덜 익음 0.5, 탄 판·일찍 누른 톡은 분모에만 × 구운 빵 수가 BAKE_GOAL에 얼마나 닿았나. 손님이 없어도 같은 셈(별은 아래에서 PREP_STARS까지)
     const made = run.good + run.ok, tries = made + run.burnt + (run.early || 0); score = (tries ? (run.good + 0.5 * run.ok) / tries : 0) * Math.min(1, made / BAKE_GOAL);
   }
+  else if (SCORE3A[run.kind]) score = SCORE3A[run.kind](run);   // 📚 도서관 · 🎭 공연장(3단계 갈래 가)
   const stars = guests ? starsOf(score) : Math.min(PREP_STARS, starsOf(score));
   return { score: Math.max(0, Math.min(1, score)), stars, guests };
 }
