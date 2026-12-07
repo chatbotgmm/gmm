@@ -1240,10 +1240,10 @@ export class World {
   /** 바리스타 정하기(플레이어가 카페 카드에서): unitId가 null이면 비움. 한 마리는 한 카페만, 당번 의사와 겸하지 않음(맡으면 의사 당번은 풀림). { ok, reason } */
   setBarista(cafeId, unitId) {
     const b = this.buildings.get(cafeId); if (!b || b.defId !== "cafe") return { ok: false, reason: "카페가 아니에요" };
-    if (unitId == null) { const was = this.baristaOf(b); b.barista = null; if (was) { this.cafeLeft(b); this.emit("barista", { b, u: null, was: was.name }); } return { ok: true, reason: "" }; }
+    if (unitId == null) { const was = this.baristaOf(b); b.barista = null; if (was) { this.cafeLeft(b); this.emit("barista", { b, u: null, was: was.name }); } this.freeDutyJobs(); return { ok: true, reason: "" }; }
     const u = this.units.find(o => o.unitId === unitId); if (!u) return { ok: false, reason: "그런 갈매미가 없어요" };
     for (const o of this.buildings.values()) { if (o !== b && o.barista === u.unitId) { o.barista = null; this.cafeLeft(o); } if (o.doctor === u.unitId) o.doctor = null; }
-    this.dropBanker(u); this.dropKeeper(u); b.barista = u.unitId; emote(u, "☕ 오늘은 내가 바리스타!", 2.4); this.emit("barista", { b, u }); return { ok: true, reason: "" };
+    this.dropBanker(u); this.dropKeeper(u); b.barista = u.unitId; emote(u, "☕ 오늘은 내가 바리스타!", 2.4); this.emit("barista", { b, u }); this.freeDutyJobs(); return { ok: true, reason: "" };
   }
   /** 코코아 손님이 카페에 들어옴: 바리스타가 정해져 있고 아프지 않으면 카운터 줄에 섬(바리스타가 내려 줌), 아니면 예전처럼 바로 삼 */
   cafeArrive(u, b) {
@@ -1286,10 +1286,10 @@ export class World {
   /** 은행원 정하기(플레이어가 은행 앱에서): unitId가 null이면 비움. 한 마리는 한 역할만(바리스타·당번 의사는 풀림). { ok, reason } */
   setBanker(bankId, unitId) {
     const b = this.buildings.get(bankId); if (!b || !BUILDINGS[b.defId]?.bank) return { ok: false, reason: "은행이 아니에요" };
-    if (unitId == null) { const was = this.bankerOf(b); b.banker = null; if (was) this.emit("banker", { b, u: null, was: was.name }); return { ok: true, reason: "" }; }
+    if (unitId == null) { const was = this.bankerOf(b); b.banker = null; if (was) this.emit("banker", { b, u: null, was: was.name }); this.freeDutyJobs(); return { ok: true, reason: "" }; }
     const u = this.units.find(o => o.unitId === unitId); if (!u) return { ok: false, reason: "그런 갈매미가 없어요" };
     for (const o of this.buildings.values()) { if (o !== b && o.banker === u.unitId) o.banker = null; if (o.doctor === u.unitId) o.doctor = null; if (o.barista === u.unitId) { o.barista = null; this.cafeLeft(o); } }
-    this.dropKeeper(u); b.banker = u.unitId; emote(u, "🏦 오늘은 내가 은행원!", 2.4); this.emit("banker", { b, u }); return { ok: true, reason: "" };
+    this.dropKeeper(u); b.banker = u.unitId; emote(u, "🏦 오늘은 내가 은행원!", 2.4); this.emit("banker", { b, u }); this.freeDutyJobs(); return { ok: true, reason: "" };
   }
   /** 다른 역할(바리스타·당번 의사)을 맡으면 은행원은 풀림 */
   dropBanker(u) { for (const o of this.buildings.values()) if (o.banker === u.unitId) o.banker = null; }
@@ -1305,10 +1305,10 @@ export class World {
   /** 시장 당번 정하기(플레이어가 시장 카드에서): unitId가 null이면 비움. 한 마리는 한 역할만(바리스타·은행원·당번 의사는 풀림). { ok, reason } */
   setKeeper(marketId, unitId) {
     const b = this.buildings.get(marketId); if (!b || !BUILDINGS[b.defId]?.market) return { ok: false, reason: "시장이 아니에요" };
-    if (unitId == null) { const was = this.keeperOf(b); b.keeper = null; if (was) this.emit("keeper", { b, u: null, was: was.name }); return { ok: true, reason: "" }; }
+    if (unitId == null) { const was = this.keeperOf(b); b.keeper = null; if (was) this.emit("keeper", { b, u: null, was: was.name }); this.freeDutyJobs(); return { ok: true, reason: "" }; }
     const u = this.units.find(o => o.unitId === unitId); if (!u) return { ok: false, reason: "그런 갈매미가 없어요" };
     for (const o of this.buildings.values()) { if (o !== b && o.keeper === u.unitId) o.keeper = null; if (o.doctor === u.unitId) o.doctor = null; if (o.barista === u.unitId) { o.barista = null; this.cafeLeft(o); } }
-    this.dropBanker(u); b.keeper = u.unitId; emote(u, "🛒 오늘은 내가 시장 당번!", 2.4); this.emit("keeper", { b, u }); return { ok: true, reason: "" };
+    this.dropBanker(u); b.keeper = u.unitId; emote(u, "🛒 오늘은 내가 시장 당번!", 2.4); this.emit("keeper", { b, u }); this.freeDutyJobs(); return { ok: true, reason: "" };
   }
   /** 다른 역할을 맡으면 시장 당번은 풀림 */
   dropKeeper(u) { for (const o of this.buildings.values()) if (o.keeper === u.unitId) o.keeper = null; }
@@ -1390,6 +1390,7 @@ export class World {
   /** 매 걸음: 자리에 있는 당번마다 근무일을 세고(전직, duty.js) 품삯 시계(b.dutyT)를 돌려 DUTY_PAY_SECS초마다 금고에서 품삯(payWage, 모자라면 밀림).
    *  그 역할로 전직한 갈매미는 PRO_PAY_SECS(60초)마다 → 같은 시간에 1.25배. 근무일은 경제가 없는 섬에서도 셈(품삯만 경제 섬) */
   stepDuty(dt) {
+    this.freeDutyJobs();                                                         // 🔄 자리를 잃은 전직 갈매미는 새 일을 찾음(철거 등 어느 길로 풀렸든)
     for (const b of this.buildings.values()) {
       const id = b.barista || b.banker || b.doctor || b.keeper; if (!id) continue;
       for (const role of ["barista", "banker", "doctor", "keeper"]) {
@@ -1421,6 +1422,23 @@ export class World {
     if (u.insideBuildingId) u.sayLater = DU.jobUpSay(job);                       // 섬 화면은 건물 안 말풍선을 안 그림(render/life.js) → 나올 때 한 번 더(unitBrain stepOut)
     this.emit("jobUp", { u, role, from, job }); return true;
   }
+  /** 🔄 당번 자리를 모두 잃은 전직 갈매미(duty.js): 마을에 가장 모자란 생산 직업을 새로 찾음. 자리는 건물의 당번 칸만 봄(duty.js heldDutyIds).
+   *  매 걸음(stepDuty) · 당번 정하기 직후 · 불러오기(quiet: 소식·말풍선 없이)에서 부름. 바꾼 갈매미 목록 */
+  freeDutyJobs({ quiet = false } = {}) {
+    if (!this.units.some(u => DU.isDutyJob(u.job))) return [];
+    const held = DU.heldDutyIds(this.buildings.values()), out = [];
+    for (const u of this.units) if (DU.isDutyJob(u.job) && !held.has(u.unitId)) { this.findJobAfterDuty(u, quiet); out.push(u); }
+    return out;
+  }
+  /** 🔄 새 일 찾기(population.js jobAfterDuty, 난수 없음): 직업만 바꿈. 이제 그 직업처럼 일을 고름(품삯 없음). 굶음·밀린 품삯·근무 기록은 그대로 */
+  findJobAfterDuty(u, quiet = false) {
+    const done = [...this.buildings.values()].filter(b => this.isDone(b)), from = u.job, job = P.jobAfterDuty(u, this.units, P.placesOf(done));
+    u.job = job; u.batch = null;
+    if (quiet) return job;
+    emote(u, DU.jobFoundSay(job), 3);
+    if (u.insideBuildingId) u.sayLater = DU.jobFoundSay(job);                    // 건물 안이면 나올 때 섬 화면에 한 번 더(unitBrain stepOut)
+    this.emit("jobFound", { u, from, job }); return job;
+  }
   // ---- 병과 갈매미 의원(health.js)
   clinics() { return [...this.buildings.values()].filter(b => BUILDINGS[b.defId].clinic && this.isDone(b)); }
   /** 의원에 누워 있는 환자 수 */
@@ -1448,10 +1466,10 @@ export class World {
    *  돌려주는 값: { ok, reason } */
   setDoctor(clinicId, unitId) {
     const b = this.buildings.get(clinicId); if (!b || !BUILDINGS[b.defId].clinic) return { ok: false, reason: "병원이 아니에요" };
-    if (unitId == null) { const was = this.doctorOf(b)?.name; b.doctor = null; if (was) this.emit("doctor", { b, u: null, was }); return { ok: true, reason: "" }; }   // was = 이름(b.doctor는 unitId)
+    if (unitId == null) { const was = this.doctorOf(b)?.name; b.doctor = null; if (was) this.emit("doctor", { b, u: null, was }); this.freeDutyJobs(); return { ok: true, reason: "" }; }   // was = 이름(b.doctor는 unitId)
     const u = this.units.find(o => o.unitId === unitId); if (!u) return { ok: false, reason: "그런 갈매미가 없어요" };
     for (const o of this.buildings.values()) { if (o !== b && o.doctor === u.unitId) o.doctor = null; if (o.barista === u.unitId) { o.barista = null; this.cafeLeft(o); } } this.dropBanker(u); this.dropKeeper(u);   // 바리스타·은행원·시장 당번과 겸하지 않음
-    b.doctor = u.unitId; emote(u, "🩺 오늘은 내가 당번!", 2.4); this.emit("doctor", { b, u }); return { ok: true, reason: "" };
+    b.doctor = u.unitId; emote(u, "🩺 오늘은 내가 당번!", 2.4); this.emit("doctor", { b, u }); this.freeDutyJobs(); return { ok: true, reason: "" };
   }
   /** 병에 걸림(한 번에 하나). from: 옮긴 갈매미(전염) · why: 까닭("freeze" 꽁꽁 · "wet" 젖음 · "overwork" 과로 · "spread" 옮음) */
   makeSick(u, kind = "cold", from = null, why = from ? "spread" : null) {
@@ -3621,6 +3639,7 @@ export class World {
     GU.assignBeds(w);                                                             // 손님 숙소(b.guest는 저장 안 함 → 손님 목록에서 다시)
     w.heldFeesFromSave(held);                                                    // 예전 저장의 맡아 둔 설계비: 갈매미를 다시 만든 뒤에
     w.retireMerchants();                                                         // 🪵 상인 B안: 옛 저장의 상인 갈매미는 가장 적은 직업으로(갈매미는 그대로, 가방의 재료는 창구에서 팖)
+    w.freeDutyJobs({ quiet: true });                                             // 🔄 옛 저장: 이미 전직했는데 당번 자리가 없는 갈매미는 새 일을 찾음(난수 없음, 한 번만: 바뀌면 더는 당번 직업이 아님)
     w.daily = dailyFromSave(j.daily);                                             // 오늘의 부탁은 다 만든 뒤에(불러오며 다시 놓는 건물을 세지 않게. 예전 저장엔 없음 → 화면이 날짜를 넣어 줄 때 새로 고름)
     // 반짝이: 아는 것만, 그사이 못 쓰게 된 칸은 버림(id는 새로 매김 · 예전 저장의 낮 6·밤 3은 새 상한 2·1로 — sparklesFromSave). 시계가 없으면(아주 예전 저장) 첫 반짝이는 SPARKLE_FIRST초 뒤
     //  이야기 차례 시계(waveClock)가 없는 예전 저장: 그때의 sparkClock이 곧 이야기 차례 시계(200초) → 그 값 그대로(이야기가 같은 때 이어짐), 반짝이 회차도 그 시각부터 셈

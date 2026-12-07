@@ -10,7 +10,7 @@ import { ITEM_ICON, ITEM_NAME, RAW, GRANARY_BUY, GRANARY_MAX, MAT_CAP, RATION_FU
 import { scaleP } from "../world/monetary.js";
 import { HUNGER_PER_SEC } from "../world/jobs.js";
 import { COCOA_PRICE } from "../world/climate.js";
-import { DUTY_PAY_SECS, PRO_PAY, pickNote, jobUpRow, isProFor } from "../world/duty.js";
+import { DUTY_PAY_SECS, PRO_PAY, pickNote, jobUpRow, isProFor, RELEASE_ROW } from "../world/duty.js";
 import { granaryToday, winterDaysOf, winterMealsPerDay, daysToWinter, dateOfKey, WINTER_HINT_DAYS, MATS, STAB_MODES, STAB_MIN, STAB_FLOOR } from "../world/granary.js";
 import { DONATE_KINDS, DONATE_GIFTS, donatedCount } from "../world/aquarium.js";
 import { WISH_REWARD } from "../world/wishes.js";
@@ -150,8 +150,8 @@ const bdJobOf = u => JOBS[u.job] || { icon: "🐦", name: "갈매미" };
 const dutyWage = w => w.wage?.() ?? 2;
 const dutyMinText = () => { const m = Math.floor(DUTY_PAY_SECS / 60), sec = Math.round(DUTY_PAY_SECS % 60); return `${m ? `${m}분` : ""}${m && sec ? " " : ""}${sec ? `${sec}초` : ""}에`; };   // 75초 → 「1분 15초에」(예전 반올림은 「1분에」로 틀리게 보임)
 const dutyPayText = w => `${dutyMinText()} 🪙${fmtNum(dutyWage(w))}`;
-/** 🎓 전직 두 줄(world/duty.js): 3일 일하면 그 직업 · 된 뒤 품삯 1.25배 */
-const proRows = role => [jobUpRow(role), { icon: "🪙", label: "직업이 바뀐 뒤 품삯", value: `${PRO_PAY}배` }];
+/** 🎓 전직 세 줄(world/duty.js): 3일 일하면 그 직업 · 된 뒤 품삯 1.25배 · 된 뒤 당번을 풀면 새 일을 찾음 */
+const proRows = role => [jobUpRow(role), { icon: "🪙", label: "직업이 바뀐 뒤 품삯", value: `${PRO_PAY}배` }, RELEASE_ROW];
 /** 당번 고르기 단추 밑 한 줄(하던 일 · 쌓인 근무일 · 이미 그 직업이면 품삯 더) */
 const dutyNote = (u, role, rest, w) => pickNote(u, role, `${bdJobOf(u).icon} ${bdJobOf(u).name}`, rest, w?.units || []);
 /** "🔨 하던 일 그동안 쉬어요" 줄: 맡은 갈매미가 이미 그 직업이면(하던 일이 없음) 뺌 */

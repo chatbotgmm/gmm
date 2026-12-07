@@ -25,7 +25,14 @@
 //  · 하나뿐인 건축가·목수는 전직을 미룸(KEEP_JOBS · holdJob): 집·계단은 건축가, 시설은 목수만 지을 수 있는데 마을이 꽉 차면 새로 부를 수 없어 영영 못 짓게 됨.
 //    날은 계속 쌓이고(3/3에서 멈춤) 카드에 "하나뿐인 건축가라 기다려요". 같은 직업이 또 생기면 다음 근무일에 바뀜.
 //  · 예전 역할로 돌아가면 쌓인 날(3/3)이 그대로라 다음 근무일에 다시 바뀜. 카드는 그때 "다음 근무에 ☕ 바리스타가 돼요"(2/3으로 속이지 않음).
-//  · 당번에서 풀려도 직업은 그대로. 같은 역할 건물 당번으로 다시 정할 수도, 다른 역할로 정할 수도 있음(그 역할 날수를 새로 셈).
+//  · 🔄 전직한 갈매미가 당번 자리를 모두 잃으면(사용자 결정: "당번에서 벗어나오면 원래 새로운 직업을 찾게") 마을에 가장 모자란 생산 직업을 새로 찾음
+//    (population.js jobAfterDuty = 소환과 같은 jobForSummon 차례, 난수 없음: 목수 → 건축가 → 먹을 것 → 나무꾼·광부 → 가장 적은 직업. 상인·당번 직업은 안 고름).
+//    자리를 잃는 길: 플레이어가 풀기 · 다른 갈매미로 바꾸기 · 건물 철거. 모두 건물의 당번 칸(barista·banker·doctor·keeper)에서 그 갈매미가 빠지는 것이라
+//    World.freeDutyJobs가 그 칸만 보고 정함(stepDuty 매 걸음 + 당번 정하기 직후 + 불러오기). 다른 역할 자리로 옮겨 앉으면 자리가 있으니 그대로(여기선 품삯 그대로).
+//    건물 옮기기·업그레이드 공사 중(당번 의사를 이어받음)은 칸이 남아 풀림이 아님. 근무 시간 밖도 풀림이 아님. 떠난 갈매미는 마을에서 빠지니 상관없음.
+//    전직 전 갈매미(원래 직업 그대로)가 풀리면 지금처럼 원래 직업 그대로. 쌓인 날(dutyLog)은 남아 같은 역할로 다시 앉히면 다음 근무일에 바로 다시 바뀜.
+//    옛 저장(이 규칙 전): 불러올 때 자리가 없는 전직 갈매미는 같은 규칙으로 한 번 직업을 찾음(소식 없이). 굶음·밀린 품삯은 건드리지 않음.
+//  · 같은 역할 건물 당번으로 다시 정할 수도, 다른 역할로 정할 수도 있음(그 역할 날수를 새로 셈).
 //  · 저장: 갈매미의 dutyLog { d: 오늘 마을 날, s: { 역할: 오늘 자리 초 }, n: { 역할: 근무일 } }. 옛 저장엔 없음 → 빈 기록. 잘못된 값은 버림(dutyLogFromSave)
 import { offHours, SLEEP_BELOW } from "../units/chrono.js";
 import { HUNGRY } from "./jobs.js";
@@ -101,6 +108,16 @@ export function careerLine(u, role, hold = "") {
 }
 /** 전직 축하 말풍선 · 알림 글 */
 export const jobUpSay = job => `${JOBS[job]?.icon ?? "🎓"} 이제 나는 ${JOBS[job]?.name ?? "당번"}!`;
+/** 🔄 당번을 풀려 새 일을 찾았을 때 말풍선 */
+export const jobFoundSay = job => `${JOBS[job]?.icon ?? "🔨"} 이제 ${JOBS[job]?.name ?? "새"} 일을 할래!`;
+/** 건물 카드 안내 줄: 직업이 바뀐 뒤 당번을 풀면 새 일을 찾음 */
+export const RELEASE_ROW = { icon: "🔄", label: "직업이 바뀐 뒤 풀면", value: "새 일을 찾아요" };
+/** 건물들에서 당번 칸에 적힌 갈매미 id(다 지었는지는 안 봄: 업그레이드 공사 중인 의원의 당번 의사도 자리가 있는 셈) */
+export function heldDutyIds(buildings) {
+  const out = new Set();
+  for (const b of buildings) for (const r of Object.keys(DUTY_ROLES)) if (b?.[r]) out.add(b[r]);
+  return out;
+}
 export const jobUpRow = role => { const j = JOBS[DUTY_JOB[role]]; return j ? { icon: "🎓", label: `${JOB_DAYS}일 일하면`, value: `${j.icon} ${josa(j.name, "이", "가")} 돼요` } : null; };
 /** 저장된 근무 기록 → 깨끗한 기록(옛 저장 · 잘못된 값 방어) */
 export function dutyLogFromSave(j) {

@@ -92,8 +92,9 @@ test("역할마다 따로: 풀어도 쌓인 날은 남음 · 다른 역할은 �
   w.setDoctor(cl.id, g.unitId); sit(g, cl, "doctor");
   for (let i = 0; i < 2; i++) { nextDay(w); w.stepDuty(DU.POST_DAY_SECS); }
   assert.equal(g.job, "doctor");
-  // 풀어도 직업은 그대로
-  w.setDoctor(cl.id, null); assert.equal(g.job, "doctor"); assert.equal(w.dutyOf(g), null);
+  // 🔄 전직한 갈매미가 자리를 모두 잃으면 새 일을 찾음(바리스타 자리는 의사를 맡을 때 이미 풀림 → 의사 자리만 남아 있었음)
+  w.setDoctor(cl.id, null); assert.ok(!DU.isDutyJob(g.job), `새 일 ${g.job}`); assert.equal(w.dutyOf(g), null);
+  assert.equal(DU.dutyDays(g, "doctor"), 3, "쌓인 날은 그대로");
 });
 
 test("품삯 1.25배: 같은 자리 시간에 전직한 갈매미가 받는 돈 = 1.25 × 전직 전 · 금고 → 주머니(돈의 합 그대로)", () => {
@@ -240,4 +241,106 @@ test("글 다듬기: 당번 맡기와 끝 소식 · 다른 역할 후보 · 하�
   assert.equal(whenOk({ jobId: "farmer" }, "tooljob"), true); assert.equal(whenOk({ jobId: "doctor" }, "tooljob"), false); assert.equal(whenOk({ jobId: "merchant" }, "tooljob"), false);
   g.job = "farmer"; g.dutyLog = { d: 0, s: {}, n: { barista: 1 } }; w.setBarista(cafe.id, g.unitId);
   const h = gullDetailHtml(g, w); assert.ok(h.includes(">전직</span> ☕ 바리스타까지 1/3일"), "자세히 보기 라벨은 낱말");
+});
+
+// ---- 🔄 당번에서 풀리면 새 일 찾기(사용자 결정: "당번에서 벗어나오면 원래 새로운 직업을 찾게")
+/** 전직한 바리스타 g를 카페에 앉힌 마을(다른 갈매미 직업을 정해 둠: 모자란 직업이 분명하게) */
+function proTown(seed, jobs) {
+  const t = town(seed); const { w, g, cafe } = t;
+  while (w.units.length < jobs.length + 1) { const o = w.addGullOfForm("기본"); o.full = 90; o.needs.energy = 90; }
+  const others = w.units.filter(o => o !== g); others.forEach((o, i) => { o.job = jobs[i % jobs.length]; });
+  w.setBarista(cafe.id, g.unitId); sit(g, cafe, "barista"); g.job = "barista"; g.dutyLog = { d: 0, s: {}, n: { barista: 3 } };
+  return t;
+}
+test("새 일 고르기(순수): 소환과 같은 차례 · 그 갈매미는 빼고 셈 · 상인·당번 직업은 안 고름 · 밭 없으면 농부는 먹을 것이 없을 때만", () => {
+  const g = { job: "barista" };
+  assert.equal(P.jobAfterDuty(g, [g, { job: "builder" }]), "carpenter");
+  assert.equal(P.jobAfterDuty(g, [g, { job: "carpenter" }]), "builder");
+  assert.equal(P.jobAfterDuty(g, [g, { job: "carpenter" }, { job: "builder" }]), "farmer", "먹을 것을 만드는 갈매미가 없으면 농부");
+  assert.equal(P.jobAfterDuty(g, [g, { job: "carpenter" }, { job: "builder" }], { dock: true }), "fisher", "낚시터만 있으면 낚시꾼");
+  assert.equal(P.jobAfterDuty(g, [g, { job: "carpenter" }, { job: "builder" }, { job: "farmer" }], { dock: true, field: true }), "fisher");
+  assert.equal(P.jobAfterDuty(g, [g, { job: "carpenter" }, { job: "builder" }, { job: "farmer" }, { job: "fisher" }, { job: "lumberjack" }], { field: true, dock: true }), "miner");
+  const all = ["carpenter", "builder", "farmer", "fisher", "lumberjack", "miner", "keeper", "doctor", "merchant"].map(job => ({ job }));
+  for (let k = 0; k < 6; k++) { const j = P.jobAfterDuty(g, [g, ...all, ...all.slice(0, k)], { field: true, dock: true }); assert.ok(["builder", "carpenter", "miner", "lumberjack", "fisher", "farmer"].includes(j), j); }
+  assert.equal(P.jobAfterDuty(g, [g, ...all, { job: "carpenter" }, { job: "builder" }, { job: "lumberjack" }, { job: "miner" }, { job: "fisher" }]), "builder", "밭이 없으면 가장 적은 직업에서 농부는 뺌");
+  assert.equal(P.jobAfterDuty(g, [g, { job: "carpenter" }]), P.jobAfterDuty(g, [g, { job: "carpenter" }]), "난수 없음");
+  assert.deepEqual([...DU.heldDutyIds([{ barista: "a" }, { doctor: "b", keeper: null }, {}])].sort(), ["a", "b"]);
+});
+
+test("플레이어가 풀면: 전직한 갈매미는 가장 모자란 생산 직업 · 소식·알림·말풍선 · 카드 직업 줄 · 굶음·밀린 품삯·근무 기록 그대로", () => {
+  const { w, g, cafe } = proTown(20, ["carpenter", "builder", "lumberjack"]);
+  const found = []; w.on("jobFound", e => found.push(e));
+  g.wageOwed = 7; g.full = 10;
+  w.setBarista(cafe.id, null);
+  assert.equal(g.job, "farmer", "먹을 것을 만드는 갈매미가 없으니 농부");
+  assert.equal(found.length, 1); assert.deepEqual({ from: found[0].from, job: found[0].job }, { from: "barista", job: "farmer" });
+  const n = w.newsLog.at(-1); assert.equal(n.text, `${g.name}${/[가-힣]/.test(g.name.at(-1)) && (g.name.at(-1).charCodeAt(0) - 0xac00) % 28 ? "이" : "가"} 당번을 마치고 🌾 농부 일을 찾았어요`);
+  assert.ok(!/[·()]/.test(n.text), "쉬운 말");
+  assert.ok(ALERTS.jobFound);
+  assert.equal(g.emoteText, "🌾 이제 농부 일을 할래!"); assert.equal(g.sayLater, "🌾 이제 농부 일을 할래!", "건물 안이면 나올 때 한 번 더");
+  assert.equal(gullCardOf(g, w).job, "🌾 농부", "카드 직업 줄");
+  assert.equal(g.wageOwed, 7); assert.equal(g.full, 10); assert.equal(DU.dutyDays(g, "barista"), 3);
+  // 이제 그 직업처럼 일을 고름
+  assert.ok(Object.fromEntries(J.activityWeights(g)).farm > 0, "농사 일을 다시 고름");
+  assert.ok(J.helpJobs(g, { wood: 0, stone: 0 }).length > 0, "일손 돕기도 다시 함");
+  // 한 번만
+  w.setBarista(cafe.id, null); w.stepDuty(1); assert.equal(found.length, 1);
+});
+
+test("다른 갈매미로 바꾸기 · 건물 철거도 풀림 · 다른 역할 자리로 옮기기·근무 시간 밖·건물 옮기기·업그레이드 공사는 풀림이 아님", () => {
+  { // 다른 갈매미로 바꿈
+    const { w, g, cafe } = proTown(21, ["carpenter", "builder", "farmer"]); const o = w.units.find(x => x !== g && x.job === "farmer");
+    w.setBarista(cafe.id, o.unitId); assert.equal(g.job, "lumberjack"); assert.equal(o.job, "farmer", "새로 맡은 갈매미는 그대로");
+  }
+  { // 철거: 매 걸음(stepDuty)에서 찾음
+    const { w, g, cafe } = proTown(22, ["carpenter", "builder", "farmer", "lumberjack"]);
+    w.removeBuilding(cafe.id); assert.equal(g.job, "barista", "철거 그 자리에선 아직");
+    w.stepDuty(0.1); assert.equal(g.job, "miner");
+  }
+  { // 다른 역할 자리로 옮김: 자리가 있으니 그대로
+    const { w, g, cl } = proTown(23, ["carpenter", "builder", "farmer"]);
+    w.setDoctor(cl.id, g.unitId); assert.equal(g.job, "barista"); assert.equal(w.dutyOf(g).role, "doctor");
+  }
+  { // 근무 시간 밖(밤의 아침형): 자리에 앉혀져 있으면 그대로
+    const { w, g } = proTown(24, ["carpenter", "builder", "farmer"]); w.isNight = true; g.insideBuildingId = null; g.insideAct = null; g.state = "Idle";
+    for (let t = 0; t < 30; t += 0.5) w.update(0.5); assert.equal(g.job, "barista");
+  }
+  { // 건물 옮기기: 같은 건물이라 자리 그대로
+    const { w, g, cafe } = proTown(25, ["carpenter", "builder", "farmer"]); exitAll(w);
+    let moved = false; for (let r = 4; r < 30 && !moved; r++) for (const [dx, dz] of [[r, 0], [-r, 0], [0, r], [0, -r]]) if (w.moveBuilding(cafe.id, cafe.x + dx, cafe.z + dz, cafe.rot).ok) { moved = true; break; }
+    assert.ok(moved, "옮길 자리"); w.stepDuty(0.1); assert.equal(g.job, "barista"); assert.equal(w.baristaOf(cafe), g);
+  }
+  { // 업그레이드 공사 중인 의원의 의사: 당번 칸이 이어져 풀림이 아님
+    const { w, g, cl } = proTown(26, ["carpenter", "builder", "farmer"]); w.rank = 9; exitAll(w);
+    let c = cl; for (let r = 8; r < 40 && !w.upgradeCheck(c).ok; r += 3) { w.removeBuilding(c.id); c = placeNear(w, "clinic", g.x + r, g.z - r) || c; }
+    assert.ok(w.upgradeCheck(c).ok, "업그레이드할 의원");
+    w.setDoctor(c.id, g.unitId); g.job = "doctor"; w.instantBuild = false;
+    const r = w.startUpgrade(c.id); assert.ok(r.ok, r.reason); assert.ok(!w.isDone(r.building), "공사 중");
+    w.stepDuty(0.1); assert.equal(g.job, "doctor", "공사 중에도 그대로"); assert.equal(r.building.doctor, g.unitId);
+  }
+});
+const exitAll = w => { for (const o of w.units) { o.insideBuildingId = null; o.insideAct = null; o.state = "Idle"; } };
+
+test("전직 전 당번이 풀리면 원래 직업 그대로 · 같은 역할로 다시 앉히면 다음 근무일에 바로 다시 전직", () => {
+  const { w, g, cafe } = town(27); const job0 = g.job; w.setBarista(cafe.id, g.unitId); sit(g, cafe, "barista"); w.time = 1;
+  w.stepDuty(DU.POST_DAY_SECS); w.setBarista(cafe.id, null); w.stepDuty(1); assert.equal(g.job, job0, "전직 전이면 그대로");
+  // 전직 → 풀림 → 새 일 → 같은 역할로 다시
+  const p = proTown(28, ["carpenter", "builder", "farmer", "lumberjack"]); const W = p.w, G = p.g; W.time = 1;
+  W.setBarista(p.cafe.id, null); const mid = G.job; assert.ok(!DU.isDutyJob(mid));
+  W.setBarista(p.cafe.id, G.unitId); sit(G, p.cafe, "barista");
+  assert.equal(gullCardOf(G, W).career, "다음 근무에 ☕ 바리스타가 돼요", "카드 글");
+  assert.ok(V.cafeCardOf(p.cafe, W).parts.join("").includes("새 일을 찾아요"), "카페 카드: 풀면 새 일을 찾는다는 줄");
+  W.stepDuty(DU.POST_DAY_SECS); assert.equal(G.job, "barista", "다음 근무일에 바로 다시");
+});
+
+test("옛 저장: 전직했는데 자리가 없는 갈매미는 불러올 때 같은 규칙으로 한 번 새 일(소식 없이) · 자리가 있으면 그대로", () => {
+  const { w, g, cafe } = proTown(29, ["carpenter", "builder", "farmer", "lumberjack"]);
+  let j = JSON.parse(JSON.stringify(w.serialize()));
+  let w2 = World.fromJSON(j, seededRandom(1)); assert.equal(w2.units.find(x => x.unitId === g.unitId).job, "barista", "자리가 있으면 그대로");
+  j.buildings.find(b => b.id === cafe.id).barista = undefined; delete j.buildings.find(b => b.id === cafe.id).barista;
+  const news0 = j.newsLog.length;
+  w2 = World.fromJSON(j, seededRandom(1)); const g2 = w2.units.find(x => x.unitId === g.unitId);
+  assert.equal(g2.job, "miner"); assert.equal(w2.newsLog.length, news0, "불러오기는 소식 없이");
+  const w3 = World.fromJSON(JSON.parse(JSON.stringify(j)), seededRandom(9)); assert.equal(w3.units.find(x => x.unitId === g.unitId).job, "miner", "난수와 상관없음");
+  const w4 = World.fromJSON(JSON.parse(JSON.stringify(w2.serialize())), seededRandom(2)); assert.equal(w4.units.find(x => x.unitId === g.unitId).job, "miner", "한 번만");
 });

@@ -45,6 +45,8 @@ export function jobForSummon(units, has = {}) {
   const all = ["builder", "carpenter", "lumberjack", "miner", "fisher", "farmer"].filter(j => j !== "farmer" || has.field);   // 상인은 없음(상인 B안: 원자재는 은행·시장 창구가 바로 삼)
   return all.reduce((best, j) => n(j) < n(best) ? j : best, "builder");
 }
+/** 🔄 당번에서 풀린 전직 갈매미(world/duty.js)가 새로 맡을 직업(순수, 난수 없음): 그 갈매미를 뺀 마을로 소환과 같은 차례(jobForSummon) */
+export const jobAfterDuty = (u, units, has = {}) => jobForSummon(units.filter(o => o !== u), has);
 /** 예전 저장의 상인 갈매미가 바꿔 맡을 직업(상인 B안, 순수): 상인을 뺀 갈매미 중 가장 적은 직업(건축가·목수는 빼고 — 이미 공사가 돌고 있으면 건축가가 모자라지 않음,
  *  다만 건축가나 목수가 하나도 없으면 그것부터). calling = 그 갈매미 모습의 천직(evolve.js formJob)이 일꾼 직업이면 그것. 같으면 나무꾼 → 광부 → 어부 → 농부 차례. has.field가 없으면 농부는 고르지 않음 */
 export function jobForMerchant(units, has = {}, calling = null) {

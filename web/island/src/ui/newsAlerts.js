@@ -35,6 +35,7 @@ export const ALERTS = {
   banker: { kind: "good" },
   keeper: { kind: "good" },
   jobUp: { kind: "good", snd: "bell" },        // 🎓 전직 축하(world/duty.js)
+  jobFound: { kind: "good" },                  // 🔄 당번을 마치고 새 일을 찾음(world/duty.js)
   faint: { kind: "warn", via: "msg", from: "u" },
   upgradeStart: { kind: "info", snd: "bell" },
   upgraded: { kind: "good", snd: "bell" },

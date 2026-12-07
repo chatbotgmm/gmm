@@ -102,6 +102,7 @@ const NEWS_MAKERS = {
   barista: ({ b, u, was }) => { const n = BUILDINGS[b?.defId]?.name || "카페"; return { icon: "☕", text: u ? `${josa(u.name, "이", "가")} ${n} 바리스타 당번을 맡았어요` : `${was}의 ${n} 당번이 끝났어요`, weight: u ? 2 : 0 }; },
   banker: ({ b, u, was }) => { const n = BUILDINGS[b?.defId]?.name || "은행"; return { icon: "🏦", text: u ? `${josa(u.name, "이", "가")} ${n} 은행원 당번을 맡았어요` : `${was}의 ${n} 당번이 끝났어요`, weight: u ? 2 : 0 }; },
   jobUp: ({ u, job, from }) => ({ icon: JOBS[job]?.icon || "🎓", text: `${josa(u.name, "이", "가")} 당번으로 ${DUTY_JOB_DAYS}일 일해 ${josa(JOBS[job]?.name || "당번", "이", "가")} 됐어요${JOBS[from]?.name ? `. 이제 ${JOBS[from].name} 일은 안 해요` : ""}`, weight: 4 }),   // 🎓 전직(duty.js)
+  jobFound: ({ u, job }) => ({ icon: JOBS[job]?.icon || "🔨", text: `${josa(u.name, "이", "가")} 당번을 마치고 ${JOBS[job]?.icon || ""} ${JOBS[job]?.name || "새"} 일을 찾았어요`, weight: 3 }),   // 🔄 전직한 갈매미가 당번에서 풀려 새 일(duty.js)
   keeper: ({ u, was }) => ({ icon: "🛒", text: u ? `${josa(u.name, "이", "가")} 시장 당번을 맡았어요` : `${was}의 시장 당번이 끝났어요`, weight: u ? 2 : 0 }),
   // 옷(clothes.js): 갈아입기(알림 줄에만) · 잡화점에서 삼 · 선물로 받아 바로 두름
   dress: ({ u, put, gift }) => put?.length ? { icon: CLOTHES[put[0]]?.icon || "🧣", text: `${josa(u.name, "이", "가")} ${gift ? "선물 받은 " : ""}${josa(CLOTHES[put[0]]?.name || "옷", "을", "를")} ${CLOTHES[put[0]]?.slot === "neck" ? "둘렀어요" : "입었어요"}`, weight: 0 } : null,

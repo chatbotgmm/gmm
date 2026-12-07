@@ -30,6 +30,8 @@
 //      당번 칸: 당번이 된 뒤의 번 돈 · 깨어 있던 초로 셈(그 전은 나머지와 같이 보지 않음)
 //    🫧 긴급 발행 꿈방울 비용(#47): 시뮬 플레이어는 밤 꿈방울을 다 터뜨린다고 봄(gatherDreams, 난수 없음). FAMESIM_NODREAM=1 → 하나도 안 터뜨림(낮에만 하는 사람) · FAMESIM_DREAMFREE=1 → 찍을 때만 비용을 채워 줌
 //      🎓 전직(world/duty.js): 당번으로 마을 3일 근무하면 직업이 바뀜 → 씨앗 줄의 stat.jobUps에 「d날 초 이름 옛직업→새직업」
+//      FAMESIM_DUTY_RELEASE=1(FAMESIM_DUTY와 함께, 기본 꺼짐) → 전직이 일어나면 그날 끝에 그 당번을 풀고 다른 갈매미로 바꿈(fillDuty와 같은 후보, 없으면 비움).
+//        풀린 전직 갈매미는 새 일을 찾음(World.freeDutyJobs) → stat.jobFound에 「d날 이름 옛직업→새직업」. 끄면 출력은 예전과 같음
 //    FAMESIM_NOFILL=1 → 접속마다 은행 창고를 나무·돌·철로 채우지 않음(fill 끔): 공사 재료가 진짜로 캐 오거나 은행이 사 들인 것뿐
 //    RATE=n → 접속마다 금리를 n%로 고정(World.setRate) · WORKX=x → 모든 건물 공사량(work) × x · FAMESIM_JSON=경로 → 모든 씨앗의 결과(날마다 줄)를 JSON으로
 import { World } from "../src/world/World.js";
@@ -58,6 +60,7 @@ const clockNight = (w, ms) => { const t = new Date(ms); w.isNight = (2 - sunPosi
 if (process.env.WORKX) for (const d of Object.values(BUILDINGS)) if (d.work) d.work = Math.round(d.work * +process.env.WORKX);
 const ECON = !!process.env.FAMESIM_ECON;
 const DUTY = !!process.env.FAMESIM_DUTY;
+const DUTY_RELEASE = DUTY && !!process.env.FAMESIM_DUTY_RELEASE;                   // 🔄 전직하면 그날 끝에 당번을 다른 갈매미로 바꿈(시험 흐름, 기본 꺼짐)
 const DREAMFREE = !!process.env.FAMESIM_DREAMFREE;                                // 🫧 긴급 발행 꿈방울 비용(#47)을 시뮬에서 늘 낼 수 있게(꿈방울 비용이 생기기 전 판과 견주기)
 const NODREAM = !!process.env.FAMESIM_NODREAM;                                    // 🫧 꿈방울을 하나도 안 터뜨리는 플레이어(낮에만 하는 사람: 지갑이 늘 0 → 긴급 발행이 막힘)
 /** 🫧 시뮬 플레이어의 꿈방울(#47): 밤마다 자는 갈매미 꿈방울을 다 터뜨린다고 보고, 찍기 전에 지난 마을 날 수 × 갈매미 수 × DREAM_DAILY를 지갑에 넣음(난수 없음, dreams.js 상한과 같음) */
@@ -73,6 +76,16 @@ function fillDuty(w) {
   for (const b of w.banks?.() || []) if (!b.banker) { const u = pick(); if (u) w.setBanker(b.id, u.unitId); }
   for (const b of w.clinics?.() || []) if (!b.doctor) { const u = pick(); if (u) w.setDoctor(b.id, u.unitId); }
   if (w.setKeeper) for (const b of w.markets?.() || []) if (!b.keeper) { const u = pick(); if (u) w.setKeeper(b.id, u.unitId); }   // 🛒 시장 당번(상인 B안). 예전 코드엔 없음
+}
+/** FAMESIM_DUTY_RELEASE: 오늘 전직한 갈매미들(rel: [{ uid, role }])의 당번을 다른 갈매미로 바꿈(fillDuty와 같은 후보 규칙, 없으면 비움) */
+const SETTER = { barista: "setBarista", banker: "setBanker", doctor: "setDoctor", keeper: "setKeeper" };
+function releaseDuty(w, rel) {
+  for (const { uid, role } of rel.splice(0)) {
+    const b = [...w.buildings.values()].find(x => x[role] === uid); if (!b) continue;
+    const busy = new Set([...w.buildings.values()].flatMap(x => [x.barista, x.banker, x.doctor, x.keeper]).filter(Boolean));
+    const c = [...w.units].filter(u => u.unitId !== uid && !busy.has(u.unitId) && !u.sick && !["builder", "carpenter", "merchant"].includes(u.job)).sort((a, b2) => String(a.unitId).localeCompare(String(b2.unitId)))[0];
+    w[SETTER[role]](b.id, c ? c.unitId : null);
+  }
 }
 /** 이 갈매미가 맡은 당번 이름(없으면 "") */
 const roleOf = (w, u) => w.dutyCafe?.(u) ? "barista" : w.dutyBank?.(u) ? "banker" : w.dutyClinic?.(u) ? "doctor" : w.dutyMarket?.(u) ? "keeper" : "";
@@ -136,6 +149,7 @@ const dateOf = key => { const [y, m, d] = key.split("-").map(Number); return new
 export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null) {
   const P = PROFILES[profileName], prng = seededRandom(seed * 977 + 13);
   let w = World.create(seed * 131, seededRandom(seed), { wild: true }); fill(w);
+  const rel = [];                                                                // FAMESIM_DUTY_RELEASE: 오늘 전직한 갈매미 { uid, role }
   const at = {}, rows = [], stat = { arrive: 0, leave: 0, guestRep: 0, settle: 0, mail: 0, greet: 0, meet: 0, printed: 0, left: [], worry: 0, worryWhy: {}, stay: 0 }, bond = { h2: null, h3: null, s1: null, s2: null, lamp: null, gift: [0, 0, 0] };
   const petAt = new Map(), tried = new Map();                                    // 시뮬이 기억하는 것(규칙과 상관없음): 마지막으로 쓰다듬은 시뮬 시각 · 건네 본 갈래의 반응
   const dreamMemo = {};
@@ -149,7 +163,8 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
       ww.on("market", e => { if (e.kind === "sell") { stat.rawSold = (stat.rawSold || 0) + n(e.items); stat.rawPaid = (stat.rawPaid || 0) + (e.coins || 0); if (e.wh) stat.whIn = (stat.whIn || 0) + n(e.items); } });
       ww.on("bank", e => { if (e.u?.job === "merchant") stat.whIn = (stat.whIn || 0) + n(e.items); }); }
     if (ECON) { ww.on("loanPaid", () => { stat.loansPaid = (stat.loansPaid || 0) + 1; }); ww.on("market", e => { if (e.kind === "house" && e.loan > 0) stat.loansNew = (stat.loansNew || 0) + 1; }); }
-    ww.on("jobUp", e => { (stat.jobUps ||= []).push(`d${day + 1} ${Math.round(sessT)}초 ${e.u.name} ${e.from}→${e.job}`); });   // 🎓 전직(world/duty.js): 언제 누가(예전 코드엔 없음 → 칸 없음)
+    ww.on("jobUp", e => { (stat.jobUps ||= []).push(`d${day + 1} ${Math.round(sessT)}초 ${e.u.name} ${e.from}→${e.job}`); });
+    if (DUTY_RELEASE) { ww.on("jobUp", e => { rel.push({ uid: e.u.unitId, role: e.role }); }); ww.on("jobFound", e => { (stat.jobFound ||= []).push(`d${day + 1} ${e.u.name} ${e.from}→${e.job}`); }); }   // 🎓 전직(world/duty.js): 언제 누가(예전 코드엔 없음 → 칸 없음)
     ww.on("granary", e => { sto.gr[e.kind] = (sto.gr[e.kind] || 0) + (e.n || 1); });   // 저장고 맡김·사 먹음·나눔 수(검토: 풀기가 진짜 일어나나)
     ww.on("gullLeft", e => { stat.left.push({ day: day + 1, why: e.why, detail: e.detail || null, name: e.u.name, away: !!e.away }); });   // 🧳 떠난 갈매미(world/leaving.js)
     ww.on("leaveWorry", e => { stat.worry++; stat.worryWhy[e.why] = (stat.worryWhy[e.why] || 0) + 1; }); ww.on("leaveStay", () => { stat.stay++; });
@@ -288,6 +303,7 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
       }
       totalOpen += secs;
     }
+    if (DUTY_RELEASE) releaseDuty(w, rel);                                         // 🔄 그날 끝에 전직한 당번을 다른 갈매미로 바꿈 → 풀린 갈매미는 새 일
     const info = nextStarInfo(w);
     rows.push({ day: day + 1, stars: w.fame.stars, rep: w.fame.rep, gulls: w.units.length, guests: w.guests.length, forms: new Set([...w.formsSeen, ...Object.keys(w.fame.forms || {})]).size,
       chapter: w.story?.chapter ?? 0, vault: Math.round(w.bank?.vault ?? 0), sites: [...w.buildings.values()].filter(b => !w.isDone(b)).length, houses: [...w.buildings.values()].filter(b => b.defId === "house").length, kinds: info ? info.rows.map(r => `${r.kind}${r.done ? "✓" : `${r.have}/${r.need}`}`).join(" ") : "끝" });
