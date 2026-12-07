@@ -26,6 +26,7 @@ test("항상: 훨씬 멀리서도 보임 · 끄기: 따라가는 갈매미도 �
 test("따라가는 갈매미는 멀어도 늘 보임 · 건설 모드는 지우지 않고 옅게", () => {
   assert.equal(tagAlpha(200, "near", true), 1);
   assert.equal(tagAlpha(10, "near", false, true), TAG_BUILD_DIM); assert.equal(tagAlpha(200, "near", true, true), TAG_BUILD_DIM);
+  for (const d of [NEAR_VIEW.dist.portrait, NEAR_VIEW.dist.wide]) assert.equal(tagAlpha(d, "near", false, true), TAG_BUILD_DIM, `건설 모드 기본 거리(${d} m)에서도 옅게 보임(어느 갈매미가 어디 있는지)`);
   assert.ok(TAG_BUILD_DIM > 0.3 && TAG_BUILD_DIM < 0.8);
 });
 

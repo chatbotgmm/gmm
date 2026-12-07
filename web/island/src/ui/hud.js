@@ -60,7 +60,7 @@ import { juHaptic } from "./haptics.js";
 export const SPEED_NOTE = "갈매미 걸음과 일, 공사, 밭 일이 빨라져요. 해와 날짜는 실제 시각을 따라요.";
 
 /** 마을 소식 알림 줄: 아이콘 + 머리 낱말만(「 · 」·「 (」 뒤 꼬리는 지난 알림에서 다 봄) — 글 대신 그림으로(정신없음 정리) */
-export const toastShort = text => { const p = toastParts(text, { keepTail: false }); return `${p.icon ? p.icon + " " : ""}${p.head}`; };
+export const toastShort = text => { const p = toastParts(text, { keepTail: false }); return `${p.icon ? p.icon + " " : ""}${p.head}${p.tail || p.cutTail ? " …" : ""}`; };   // 뒤가 더 있으면 「…」(지난 알림에서 다 봄)
 export const TOAST_NEWS_MS = [3000, 3800];
 const escHtml = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);   // 글을 그대로 보여 주기(태그로 읽히지 않게)
 /** 💌 편지 그림 타일 하나(ui/awayTiles.js의 { icon, big, small, go, label, gull }) · i = 들어오는 차례(톡톡 튀어나오는 지연), at = 목록 속 번호 */
@@ -98,6 +98,9 @@ const bigPut = (node, t) => { if (node._big === t) return; node._big = t; const 
 /** 칸 오른쪽 위 작은 표시(.tn-m, 읽어 주지 않음 — 낱말은 aria-label에) */
 const markPut = (chip, t) => { let m = chip._m; if (!m) { m = chip._m = document.createElement("i"); m.className = "tn-m"; m.setAttribute("aria-hidden", "true"); chip.appendChild(m); }
   if (m.textContent !== t) m.textContent = t; m.hidden = !t; };
+/** ☀️ 칸 기온 숫자(.tn-t): 춥거나 더울 때만 「−6°」 — 빈 글이면 숨김 */
+const tempPut = (chip, t) => { let e = chip._t; if (!e) { if (!t) return; e = chip._t = document.createElement("span"); e.className = "tn-t"; chip.appendChild(e); }
+  if (e.textContent !== t) e.textContent = t; e.hidden = !t; };
 const labelPut = (node, t) => { if (node.getAttribute("aria-label") !== t) node.setAttribute("aria-label", t); };
 const toneSet = (node, t) => { if ((node.dataset.tone || null) !== (t || null)) { if (t) node.dataset.tone = t; else delete node.dataset.tone; } };   // 위 네비 칸 색(data-tone)   // 바뀐 글자만 고침(따라가기 카드)
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -1227,10 +1230,11 @@ export class Hud {
     if (!spot) { bd.hidden = true; return; }
     bd.style.left = `${Math.round(spot.left)}px`; bd.style.top = `${Math.round(spot.top)}px`;
   }
-  /** 머무는 시간: 마을 소식(차례 알림)은 아이콘 + 짧은 낱말만이라 빨리(정신없음 정리: 3~3.8초) · 버튼·도구의 대답과 꼭 읽을 안내(full)는 예전대로 */
-  toastMs(it) { if (it.q && !it.full && !it.who) return toastShort(it.text).length > 16 ? TOAST_NEWS_MS[1] : TOAST_NEWS_MS[0]; return toastHtml(it.text, { keepTail: !it.q || it.full }).len > 40 ? 6500 : 4500; }
+  /** 머무는 시간: 마을 소식(차례 알림)은 아이콘 + 짧은 낱말만이라 빨리(정신없음 정리: 3~3.8초) · 버튼·도구의 대답, 꼭 읽을 안내(full), 누를 곳이 있는 소식은 예전대로 */
+  toastMs(it) { if (it.q && !it.full && !it.who && !it.at && !it.act) { const n = toastShort(it.text).length; if (n <= 24) return n > 14 ? TOAST_NEWS_MS[1] : TOAST_NEWS_MS[0]; }   // 짧은 소식만 빨리 · 누를 곳이 있거나(at·act) 보이는 글이 긴 것은 예전대로
+    return toastHtml(it.text, { keepTail: !it.q || it.full }).len > 40 ? 6500 : 4500; }
   toastShow(it, ms) {
-    this.toastCur = it; const t = it.who ? faceStripHtml(it) : toastHtml(it.q && !it.full ? toastShort(it.text) : it.text, { keepTail: !it.q || it.full, count: it.n });   // 마을 소식: 아이콘 + 굵은 머리 낱말만(꼬리말은 지난 알림에서)   // 💬 메시지: 보낸 이 얼굴 + 이름 + 한 줄(설계 m06)   // 아이콘 + 핵심 낱말 굵게 · 마을 소식의 긴 꼬리말은 지난 알림에서만
+    this.toastCur = it; const t = it.who ? faceStripHtml(it) : toastHtml(it.q && !it.full && !it.at && !it.act ? toastShort(it.text) : it.text, { keepTail: !it.q || it.full, count: it.n });   // 마을 소식: 아이콘 + 굵은 머리 낱말만(꼬리말은 지난 알림에서)   // 💬 메시지: 보낸 이 얼굴 + 이름 + 한 줄(설계 m06)   // 아이콘 + 핵심 낱말 굵게 · 마을 소식의 긴 꼬리말은 지난 알림에서만
     if (this.msgHtml !== t.html) { this.msgHtml = t.html; this.msg.innerHTML = t.html; } this.msg.dataset.kind = it.kind; this.msg.hidden = false;
     if (!!it.who !== this.msg.classList.contains("face")) this.msg.classList.toggle("face", !!it.who);
     const go = it.act?.label || (it.who ? "💬 대화방 열기" : it.at && atLabel(this.world, it.at));   // 누르면 그곳으로(따라가기 · 건물): 그때만 손가락을 받음(CSS #msg[data-go])
@@ -1302,7 +1306,8 @@ export class Hud {
     if (this.timeLabel) this.drawTimeChip();
     if (this.weatherNow) { const wx = this.weatherNow(), t = tempChipOf(w.air, "portrait");   // ☀️ 칸 작은 줄: 「❄️ −4° 눈」(기온 색: 4° 이하 파랑, 24° 이상 주황)
       cardPut(p.ts, `${wx.icon} ${t.text} ${wx.name}`); if ((p.ts.dataset.tone || null) !== t.tone) { if (t.tone) p.ts.dataset.tone = t.tone; else delete p.ts.dataset.tone; }
-      markPut(this.chipTime, wx.icon); toneSet(this.chipTime, t.tone);              // 낱말(폭풍) 대신 날씨 그림 · 기온은 표시 테두리 색(춥다 파랑 · 덥다 주황)
+      markPut(this.chipTime, wx.kind === "clear" ? "" : wx.icon); toneSet(this.chipTime, t.tone);   // 낱말(폭풍) 대신 날씨 그림 — 맑음은 비움(큰 🌙/☀️가 낮밤·맑음을 이미 말함: 밤에 ☀️가 붙지 않게)
+      tempPut(this.chipTime, t.tone ? t.text : "");                                  // 춥거나 더울 때만 기온 숫자(「−6°」 — 색만으로 알리지 않게) · 보통 기온은 아무것도 없음
       labelPut(this.chipTime, `${this.timeLabel ? this.timeLabel().replace(/^\S+\s+/u, "") : ""} ${wx.name} ${t.text}`.trim()); }
     this.drawGoal(small);
     if (this.app === "wish" || this.app === "market") { this.appT = (this.appT || 0) + 1; if (this.appT % 5 === 0) this.refreshApp(); }

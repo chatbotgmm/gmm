@@ -915,6 +915,7 @@ function frameBody() {
       setPlazas(plazaSlots(fs, { x: fx * 8, z: fz * 8 })); } }
   tickFountains(dt, renderer.domElement.height);                                 // 분수 물·물방울 시간(셰이더가 움직임) · 물방울 크기는 그리는 화면 높이로
   evolveFx.update(world, dt);
+  unitViews.setNight(daylight.night ?? 0);                                      // 🌙 밤 발밑 빛(이름표를 숨겨도 갈매미 자리가 보이게 · 정신없음 정리)
   gullTags.update(dt, world, unitViews, camera, innerWidth, innerHeight, { mode: hud.uiPrefs?.tags, build: tools.mode !== "view", follow: unitControl.follow, form: document.documentElement.dataset.form, night: (daylight.night ?? 0) > 0.5 });   // 말풍선보다 먼저(말풍선이 이름표 위로)
   lifeViews.update(dt, camera, innerWidth, innerHeight);
   sparkleView.update(dt, world, camera, innerHeight);
@@ -967,7 +968,7 @@ hud.onToon = to => applyStyle(STYLES.some(x => x[0] === to) ? to : STYLES[(STYLE
 hud.savedLabel = () => lastSaved ? `마지막 저장 ${new Date(lastSaved).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}` : "아직 저장 안 함";
 hud.timeLabel = () => daylight.label(); hud.today = () => daylight.now();
 hud.weatherLabel = () => `${SEASONS[world.season]?.icon ?? ""} ${SEASONS[world.season]?.name ?? ""} · ${WEATHER[world.weather.kind].icon} ${WEATHER[world.weather.kind].name}${world.sky ? ` · ${SKY_EVENTS[world.sky.kind].icon} ${SKY_EVENTS[world.sky.kind].name}` : ""}`;
-hud.weatherNow = () => ({ icon: WEATHER[world.weather.kind].icon, name: WEATHER[world.weather.kind].name });   // 🧭 위 네비 ☀️ 칸 작은 줄(개편 R3)
+hud.weatherNow = () => ({ kind: world.weather.kind, icon: WEATHER[world.weather.kind].icon, name: WEATHER[world.weather.kind].name });   // 🧭 위 네비 ☀️ 칸 작은 줄(개편 R3)
 hud.onWeatherInfo = () => hud.status(`${hud.weatherLabel()} · ${[SEASON_NOTE[world.season], WEATHER_NOTE[world.weather.kind]].filter(Boolean).join(" · ")} · ${tempNote(world.air, indoorTemp(world.air), world.units)}`);
 const SEASON_PICKS = [null, "spring", "summer", "autumn", "winter"];
 const seasonText = () => seasonPick ? SEASONS[seasonPick].name : `${SEASONS[seasonOf(daylight.now())].name}, 실제 날짜대로`;

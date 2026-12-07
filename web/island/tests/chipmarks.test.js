@@ -58,3 +58,29 @@ test("알림 줄: 마을 소식은 아이콘 + 머리 낱말만 짧게(3~3.8초)
   assert.ok(!/잠깐 문제가 있었지만 계속할게요/.test(main), "프레임 오류는 콘솔에만");
   assert.ok(!/status\([^)]*e\.message/.test(main), "오류 글(e.message)을 알림에 넣지 않음");
 });
+
+test("검토 고침: 기온은 색만이 아니라 숫자(춥거나 더울 때만) · 맑음은 날씨 표시를 비움(밤에 ☀️가 붙지 않게)", () => {
+  const hud = src("src/ui/hud.js"), html = src("index.html"), main = src("src/main.js");
+  assert.match(hud, /markPut\(this\.chipTime, wx\.kind === "clear" \? "" : wx\.icon\)/);
+  assert.match(hud, /tempPut\(this\.chipTime, t\.tone \? t\.text : ""\)/, "춥다·덥다일 때 「−6°」 숫자");
+  assert.match(main, /hud\.weatherNow = \(\) => \(\{ kind: world\.weather\.kind,/);
+  assert.match(html, /#stat \.tn-t \{/); assert.match(html, /#chipTime\[data-tone="cold"\] \.tn-t \{ color: var\(--c-cold\); \}/);
+});
+
+test("검토 고침: 위 카드 칸은 줄지 않고(겹침 없음) 지금 할 일 줄만 줄어듦 · 표시는 칸 안쪽", () => {
+  const html = src("index.html");
+  assert.match(html, /:where\(html\[data-form="landscape"\]\) body:not\(\[data-mode="edit"\]\) #stat \{ flex: 0 0 auto; min-width: min-content; \}/);
+  assert.match(html, /:where\(html\[data-form="medium"\], html\[data-form="wide"\]\) #stat \{ flex: 0 0 auto; min-width: min-content; \}/);
+  assert.match(html, /:where\(html\[data-form="portrait"\]\) #stat \{[^}]*min-width: min-content; \}/);
+  assert.match(html, /#stat \.tn-m \{ position: absolute; top: calc\(-6\*var\(--u\)\); right: 0;/);
+  assert.match(html, /#topNav #chipRank \{ display: flex;[^}]*letter-spacing: 0; \}/, "별이 뭉치지 않게(뒤 규칙이 옛 -0.06em을 덮음)");
+});
+
+test("검토 고침: 밤 발밑 빛(갈매미 자리) · 알림 「…」 · 누를 곳이 있는 소식은 예전 시간", async () => {
+  const views = src("src/render/views.js"), main = src("src/main.js"), hud = src("src/ui/hud.js");
+  assert.match(views, /setNight\(k\) \{/); assert.match(views, /const glow = new THREE\.Mesh\(FOOT_GLOW_GEO, footGlowMat\(\)\)/);
+  assert.match(main, /unitViews\.setNight\(daylight\.night \?\? 0\);/);
+  assert.match(hud, /\$\{p\.tail \|\| p\.cutTail \? " …" : ""\}/, "뒤를 자르면 「…」");
+  assert.match(hud, /toastMs\(it\) \{ if \(it\.q && !it\.full && !it\.who && !it\.at && !it\.act\)/, "누를 곳(at·act)이 있으면 빨리 사라지지 않음");
+  assert.match(views, /far \? "🪧" : `🪧 🪙\$\{this\.world\.housePrice\(b\)\}`/, "매물 값은 가까이만");
+});
