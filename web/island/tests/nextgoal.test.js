@@ -79,9 +79,9 @@ test("거들기: 손님이 없는 건물·짓는 중인 건물·판이 이미 �
   putIn(w, u, bath, "bath"); let n = nextOne(w, { now: NOW });
   assert.equal(n.src, "shift"); assert.deepEqual(n.at, { b: bath.id }); assert.equal(nextLineText(n), "🙋 목욕탕 손님을 거들어 볼까요? ›");
   w.shiftStart(bath); assert.equal(nextOne(w, { now: NOW }), null, "판 중에는 안내 안 함"); w.shiftEnd("leave"); w.shiftBook = SH.emptyBook(null);
-  assert.deepEqual(SHIFT_SPOTS.map(s => s.kind), ["clinic", "bath"]);
+  assert.deepEqual(SHIFT_SPOTS.map(s => s.kind), ["clinic", "bath", "cafe", "bakery"]);
   for (const s of SHIFT_SPOTS) assert.ok(SH.SHIFT_KINDS[s.kind], s.kind);
-  assert.match(readFileSync(new URL("../src/world/nextGoal.js", import.meta.url), "utf8"), /2단계[^\n]*한 줄/, "2단계 건물을 더하는 길이 주석에 있음");
+  assert.match(readFileSync(new URL("../src/world/nextGoal.js", import.meta.url), "utf8"), /새 거들기 건물은[^\n]*한 줄/, "새 거들기 건물을 더하는 길이 주석에 있음");
   void cl;
 });
 
