@@ -134,8 +134,11 @@ export const BOOK_IDS = Object.keys(BOOKS);
 export const LIB_FAV = { "그림자": "star", "물방울": "sea", "미니": "forest", "자이언트": "forest" };   // 체질마다 자주 읽는 책(없으면 골고루)
 export const BOOK_SECS = 6, BOOK_GOOD = 3, BOOK_GAP = 0.7;   // 한 권을 수레에 두는 초 · 이 안에 꽂으면 good · 다음 책까지 쉬는 초
 export const LIB_GOAL = 10, SHELF_LOCK = 0.6;               // 한 판에 꽂으면 좋은 책 수 · 틀린 뒤 칸 단추가 잠기는 초
-/** n번째 반납 책: 같은 손님·같은 차례면 늘 같음(난수 안 씀). 취향이 있으면 반쯤 그 책. 손님이 없으면 id "@cart" */
-export function bookOf(id, n, form) { const h = hashOf(`책${id}#${n}`), fav = LIB_FAV[form]; return fav && h % 2 === 0 ? fav : BOOK_IDS[Math.floor(h / 2) % BOOK_IDS.length]; }
+/** n번째 반납 책: 같은 손님·같은 차례면 늘 같음(난수 안 씀). 취향이 있으면 셋에 하나는 그 책(나머지는 골고루라 모두 합쳐 반쯤). 손님이 없으면 id "@cart"
+ *  취향 몫을 반에서 셋에 하나로 낮춘 까닭(검토 2번): 책을 보지 않고 "손님 체질 취향 칸부터 누르기"만 해도 점수가 별 2개 문턱(0.5)에 걸쳤음.
+ *  셋에 하나면 그 꾀의 가장 높은 점수가 0.46쯤(id 2000가지 탐침, 시험이 지킴). 카페 CAFE_FAV는 2단계 그대로 둠 */
+export const LIB_FAV_EVERY = 3;
+export function bookOf(id, n, form) { const h = hashOf(`책${id}#${n}`), fav = LIB_FAV[form]; return fav && h % LIB_FAV_EVERY === 0 ? fav : BOOK_IDS[Math.floor(h / LIB_FAV_EVERY) % BOOK_IDS.length]; }
 /** 칸을 고른 판정: 맞으면 기다린 초에 따라 "good"|"ok", 틀리면 "wrong"(책은 그대로 — 다시 고르면 됨) */
 export const judgeShelf = (want, got, waited) => want !== got ? "wrong" : waited <= BOOK_GOOD ? "good" : "ok";
 

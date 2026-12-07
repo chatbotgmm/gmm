@@ -255,6 +255,11 @@ const SP3A_CSS = `
   #shiftPanel .sp-cart { min-height: 44px; }
   #shiftPanel .sp-book { font-size: 26px; }
 }
+/* 폰 세로: 공연장 판이 문 「🚪 밖으로」 글씨를 가리지 않게 음표 줄을 낮춤(검토 3번). 음표 위치는 줄 높이(clientHeight)에 맞춰 셈 */
+@media (orientation: portrait) and (max-width: 600px) {
+  #shiftPanel .sp-lane { height: 96px; }
+  #shiftPanel .sp-lane + .sp-big { min-height: 52px; }
+}
 `;
 /** 📚 칸을 고른 뒤 한마디(판정마다) */
 export const SHELF_SAY = { good: "📖 쏙, 제자리에 꽂았어요", ok: "📚 조금 늦었지만 제자리예요", wrong: "🤫 쉿, 다른 칸이에요. 다시 골라 줘요", late: "📚 이 책은 나중에 꽂아요" };

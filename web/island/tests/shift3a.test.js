@@ -50,7 +50,7 @@ test("순수 규칙: 건물 → 판 · 판 길이 · 반납 책은 늘 같음 ·
   for (const k of ["library", "stage"]) { const s = SH.shiftSecs(k); assert.ok(s >= 30 && s <= 90); assert.equal(SH.newRun(k, 1).secs, s); }
   assert.equal(SH.bookOf("a", 3, "기본"), SH.bookOf("a", 3, "기본"));
   for (let n = 0; n < 20; n++) assert.ok(SH.BOOK_IDS.includes(SH.bookOf("u" + n, n, null)));
-  const fav = Array.from({ length: 40 }, (_, n) => SH.bookOf("x", n, "그림자")).filter(b => b === "star").length; assert.ok(fav >= 20, `그림자는 별 책을 자주 ${fav}`);
+  const fav = Array.from({ length: 40 }, (_, n) => SH.bookOf("x", n, "그림자")).filter(b => b === "star").length; assert.ok(fav >= 17, `그림자는 별 책을 골고루보다 자주 ${fav}`);   // 골고루면 40권 중 13권쯤
   assert.equal(SH.judgeShelf("sea", "sea", 1), "good"); assert.equal(SH.judgeShelf("sea", "sea", SH.BOOK_GOOD + 1), "ok"); assert.equal(SH.judgeShelf("sea", "star", 1), "wrong");
   // 노래: 마디마다 정박 둘 · 엇박 둘 · 쉬는 정박 둘(한 박마다 같은 톡이 다 맞지 않게) · 음표 사이는 반 박 이상 · 판 안
   for (const bar of SH.STAGE_BARS) { assert.equal(bar.length, 4); assert.equal(bar.filter(s => s % 2 === 0).length, 2, `${bar}`); }
@@ -120,6 +120,27 @@ test("마구 누르기는 별 1개 이하: 도서관 칸 셋 돌려 누르기 ·
   assert.equal(lib3(goodLib, 1 / 60), 3, "도서관 제대로"); assert.equal(st3(goodStage, 1 / 60), 3, "공연장 제대로");
   // 조금 서툴러도: 음표마다 0.08초 늦게 · 열 개 중 하나는 놓침 → 별 2개 이상
   assert.ok(st3(w => { const r = w.shift, at = r.notes[r.ni]; if (at != null && r.t >= at + 0.08 && r.ni % 10 !== 9) w.shiftAct("note"); }, 1 / 60) >= 2, "조금 서툴러도 별 2개 이상");
+});
+
+test("책을 보지 않고 손님 체질 취향 칸부터 누르기는 별 1개 이하: 순수 탐침 id 2000가지 · 마을 판", () => {
+  // 꾀: 새 책이 오면 그 손님 체질의 취향 칸을 먼저 톡, 틀리면 잠김이 풀리자마자 나머지 칸을 차례로(책 색은 안 봄). 빨리 반응할수록 책이 많이 와서 꾀에 유리 → 0.25초
+  const cheat = (id, form, react = 0.25) => {
+    const fav = SH.LIB_FAV[form], order = [fav, ...SH.BOOK_IDS.filter(k => k !== fav)], run = { good: 0, ok: 0, miss: 0, late: 0 }, secs = SH.shiftSecs("library");
+    for (let t = SH.BOOK_GAP, n = 0; ; n++) {
+      const want = SH.bookOf(id, n, form); let tt = t + react;
+      for (const k of order) { if (tt >= secs) break; if (k === want) { run[SH.judgeShelf(want, k, tt - t)]++; break; } run.miss++; tt += SH.SHELF_LOCK + 0.01; }
+      if (tt >= secs) break; t = tt + SH.BOOK_GAP;
+    }
+    return SH.SCORE3A.library(run);
+  };
+  let max = 0; for (let i = 0; i < 500; i++) for (const f of Object.keys(SH.LIB_FAV)) max = Math.max(max, cheat("u" + i, f));
+  assert.ok(max < 0.5, `취향 칸부터 누르기 가장 높은 점수 ${max.toFixed(3)}`);
+  // 마을 판(World): 손님 체질을 바꿔 가며
+  for (const f of Object.keys(SH.LIB_FAV)) {
+    const { w, u, lib } = town(3); u.form = f; putIn(w, u, lib); const fav = SH.LIB_FAV[f], order = [fav, ...SH.BOOK_IDS.filter(k => k !== fav)]; let seen = null, k = 0;
+    const r = play(w, lib, w => { const bk = w.shift.book; if (!bk) return; if (bk !== seen) { seen = bk; k = 0; } if (w.shift.t - bk.t0 < 0.25 || w.shift.t < (w.shift.shelfLock || 0)) return; w.shiftAct("shelf", order[k++ % 3]); }, 0.05, [u]);
+    assert.ok(r.stars <= 1, `${f} 취향 칸부터 별 ${r.stars} 점수 ${r.score.toFixed(3)}`);
+  }
 });
 
 test("보상: 별 3개 도서관·공연장 8 · 카페와 합쳐 하루 36까지 · 짧은 판 0 · 수고비는 금고로", () => {
