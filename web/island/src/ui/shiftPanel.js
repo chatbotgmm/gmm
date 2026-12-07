@@ -57,6 +57,7 @@ const SP_CSS = `
 #shiftPanel .sp-cups { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 #shiftPanel .sp-cups button { min-height: 64px; font-size: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px; }
 #shiftPanel .sp-cups button b { font-size: 26px; line-height: 1; }
+#shiftPanel .sp-cups.lock button { opacity: 0.45; }
 #shiftPanel .sp-big { width: 100%; min-height: 64px; font-size: 18px; background: #ffcf9a; }
 #shiftPanel .sp-oven { position: relative; width: 100%; height: 34px; border-radius: 10px; overflow: hidden; background: #efe6d8; }
 #shiftPanel .sp-oven > span { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #3a2e24; white-space: nowrap; overflow: hidden; }
@@ -72,7 +73,7 @@ export const CUP_SAY = { good: "😊 이거예요, 고마워요 ♪", ok: "🙂 
 /** ☕ 주문 한 줄: 누가 무엇을. 주문이 없으면 다음 손님을 기다림 */
 export const orderLine = (name, drink) => drink && DRINKS[drink] ? `${name} ${DRINKS[drink].name} 주세요` : "다음 주문을 기다려요";
 /** 🥐 꺼낸 뒤 한마디(판정마다). lost = 그냥 두어 탄 판 */
-export const BAKE_SAY = { good: "🥐 노릇노릇 잘 구워졌어요", ok: "🍞 조금 하얗지만 맛있어요", burnt: "💨 앗 조금 탔어요. 다음 판은 잘 될 거예요", wait: "⏳ 아직 반죽이에요", lost: "💨 깜빡 탔어요. 새 판을 넣었어요" };
+export const BAKE_SAY = { good: "🥐 노릇노릇 잘 구워졌어요", ok: "🍞 조금 하얗지만 맛있어요", burnt: "💨 앗 조금 탔어요. 다음 판은 잘 될 거예요", wait: "⏳ 아직 반죽이에요. 노릇할 때 꺼내요", lost: "💨 깜빡 탔어요. 새 판을 넣었어요" };
 export const starText = n => "⭐".repeat(Math.max(0, Math.min(3, n | 0))) + "☆".repeat(3 - Math.max(0, Math.min(3, n | 0)));
 export const shiftTitle = kind => SHIFT_KINDS[kind] ? `${SHIFT_KINDS[kind].icon} ${SHIFT_KINDS[kind].name}` : "";
 /** 안내 한 줄: 손님이 있으면 하는 법, 없으면 준비하기 */
@@ -133,7 +134,7 @@ export class ShiftPanel {
     if (act === "pick") { this.sel = id; this.key = ""; return; }
     if (act === "beat") { const r = w.shiftAct("beat", id); if (r && r.judge !== "wait") { this.say(BEAT_SAY[r.judge]); this.sfx?.chime?.(r.judge === "good" ? [659, 880] : r.judge === "ok" ? [587] : [392], 0.06, 0.06); } return; }
     if (act === "prep") { if (w.shiftAct("prep")) { this.say(w.shift?.kind === "cafe" ? "🧽 뽀득, 컵이 반짝여요" : "🛏️ 톡톡, 침대가 반듯해졌어요"); this.sfx?.chime?.([523], 0.05, 0.05); } return; }
-    if (act === "cup") { const r = w.shiftAct("cup", id); if (r) { this.say(CUP_SAY[r.judge]); this.sfx?.chime?.(r.judge === "good" ? [659, 880] : r.judge === "ok" ? [587] : [392], 0.06, 0.06); } return; }
+    if (act === "cup") { const r = w.shiftAct("cup", id); if (r && r.judge !== "lock") { this.say(CUP_SAY[r.judge]); this.sfx?.chime?.(r.judge === "good" ? [659, 880] : r.judge === "ok" ? [587] : [392], 0.06, 0.06); } return; }
     if (act === "bake") { const r = w.shiftAct("bake"); if (r && !(r.judge === "wait" && w.shift?.ovenGap > 0)) { this.say(BAKE_SAY[r.judge]); if (r.judge !== "wait") this.sfx?.chime?.(r.judge === "good" ? [659, 880] : r.judge === "ok" ? [587] : [392, 330], 0.06, 0.06); } return; }
     if (act === "cold") { if (w.shiftAct("cold")) this.sfx?.chime?.([440, 392], 0.05, 0.05); }
   }
@@ -184,6 +185,7 @@ export class ShiftPanel {
       this.el.querySelector(".sp-cup").textContent = none ? "🧽" : u ? DRINKS[o.drink].icon : "💭";
       this.el.querySelector(".sp-order .sp-who").textContent = none ? "반짝반짝 컵 닦기" : orderLine(u?.name, u && o.drink);
     }
+    this.el.querySelector(".sp-cups").classList.toggle("lock", run.t < (run.cupLock || 0));   // 틀린 뒤 잠깐 잠김
     this.el.querySelector(".sp-wait > i").style.width = `${o ? Math.max(0, 100 * (1 - (run.t - o.t0) / ORDER_SECS)).toFixed(1) : 0}%`;
   }
   stepBakery(run, gs) {

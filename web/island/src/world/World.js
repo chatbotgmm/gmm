@@ -1963,22 +1963,23 @@ export class World {
       if (type === "heat") { run.heat = !!arg; return true; }
       if (type === "cold") { run.water = Math.max(SH.BATH_MIN, run.water - SH.BATH_COLD_TAP); return true; }
     }
-    // ☕ 주문 맞추기: "cup"(arg = 잔 id) · "prep"(손님이 없을 때 컵 닦기). 마을 값은 바꾸지 않음 — 손님 말풍선(emote, 보이기만)과 판 점수뿐
+    // ☕ 주문 맞추기: "cup"(arg = 잔 id) · "prep"(손님이 없을 때 컵 닦기). 돈과 체온은 바꾸지 않음 — 손님 말풍선(emote, 보이기만)과 판 점수뿐
     //  당번 바리스타가 있어도 그대로: 바리스타는 코코아 줄(stepCafes·serveCocoa)을 예전처럼 받고, 이 주문은 쉬러 온 손님 대접이라 겹치지 않음
     if (run.kind === "cafe") {
       if (type === "prep") { if (this.shiftGuests(run).length) return null; run.prep++; return true; }
       if (type !== "cup" || !run.order) return null;
+      if (run.t < (run.cupLock || 0)) return { judge: "lock" };   // 틀린 뒤 잠깐 잠김: 셈 안 함
       const o = run.order, judge = SH.judgeCup(o.drink, arg, run.t - o.t0);
-      if (judge === "wrong") { run.miss++; return { judge }; }
+      if (judge === "wrong") { run.miss++; run.cupLock = run.t + SH.CUP_LOCK; return { judge }; }
       const u = this.units.find(x => x.unitId === o.id); run[judge]++; (run.guests[o.id] ||= { good: 0 }).good++;
-      if (u) emote(u, `${SH.DRINKS[o.drink].icon} 고마워요`, 2);
+      if (u) { emote(u, `${SH.DRINKS[o.drink].icon} 고마워요`, 2); this.emit("shiftCup", { u, b: this.buildings.get(run.bId), drink: o.drink }); }
       run.order = null; run.orderGap = SH.ORDER_GAP; return { judge, drink: o.drink };
     }
     // 🥐 굽기 타이밍: "bake"(꺼내기). 빵집엔 당번 자리가 없어 늘 플레이어 혼자. 구운 빵은 점수뿐(진열대·지갑·저장고 그대로)
     if (run.kind === "bakery") {
       if (type !== "bake") return null;
       if (run.ovenGap > 0) return { judge: "wait" };
-      const judge = SH.judgeBake(run.oven); if (judge === "wait") return { judge };
+      const judge = SH.judgeBake(run.oven); if (judge === "wait") { run.early = (run.early || 0) + 1; return { judge }; }   // 반죽일 때 일찍: 분모에만
       run[judge]++; for (const u of this.shiftGuests(run)) { const g = run.guests[u.unitId] ||= { good: 0 }; if (judge === "good") g.good++; }   // 그때 안에 있던 손님 = 갓 구운 냄새를 맡은 손님
       run.tray++; run.oven = 0; run.ovenGap = SH.BAKE_GAP; return { judge };
     }
@@ -2003,10 +2004,11 @@ export class World {
       // 주문: 손님이 나가면 그 주문은 셈 없이 지움 · ORDER_SECS 안에 못 맞추면 "괜찮아요 ♪"로 넘김(late, 벌 없음) · 쉬는 틈 뒤 다음 손님 차례로 새 주문
       const o = run.order;
       if (o && !gs.some(u => u.unitId === o.id)) { run.order = null; run.orderGap = SH.ORDER_GAP; }
-      else if (o && run.t - o.t0 >= SH.ORDER_SECS) { run.late++; const u = gs.find(x => x.unitId === o.id); if (u) emote(u, "괜찮아요 ♪", 2); run.order = null; run.orderGap = SH.ORDER_GAP; }
+      else if (o && run.t - o.t0 >= SH.ORDER_SECS) { run.late++; const u = gs.find(x => x.unitId === o.id); if (u) { emote(u, "괜찮아요 ♪", 2); this.emit("shiftPass", { u, b }); } run.order = null; run.orderGap = SH.ORDER_GAP; }
       else if (!o && gs.length && (run.orderGap -= dt) <= 0) {
         const id = SH.nextGuest(gs.map(u => u.unitId), run.orderN), u = gs.find(x => x.unitId === id);
         run.order = { id, drink: SH.orderOf(id, run.orderN, EV.formOf(u)), t0: run.t }; run.orderN++; run.guests[id] ||= { good: 0 };
+        emote(u, `💭 ${SH.DRINKS[run.order.drink].icon}`, SH.ORDER_SECS); this.emit("shiftOrder", { u, b, drink: run.order.drink });   // 손님 머리 위 주문 그림(보이기만 — 판이 있을 때만 돎 · 들여다보기 말풍선은 peekLog가 이 알림으로 띄움)
       }
     }
     if (run.kind === "bakery") {

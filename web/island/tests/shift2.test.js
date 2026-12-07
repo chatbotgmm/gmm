@@ -8,6 +8,7 @@ import * as SH from "../src/world/shift.js";
 import * as HL from "../src/world/health.js";
 import { resultHtml, shiftGuide, shiftTitle, CUP_SAY, BAKE_SAY, orderLine } from "../src/ui/shiftPanel.js";
 import { helpBtn, cafeCardOf, roleCardOf } from "../src/ui/bldView.js";
+import { PeekLog, peekLine } from "../src/world/peekLog.js";
 
 const placeNear = (w, defId, x0, z0) => { for (let r = 3; r < 40; r++) for (let k = 0; k < 64; k++) { const a = k / 64 * 6.28, x = Math.floor(x0 + Math.cos(a) * r), z = Math.floor(z0 + Math.sin(a) * r); const q = w.placeBuilding(defId, x, z, 0, null, 1e9); if (q.ok) return q.building; } return null; };
 function town(seed = 5) {
@@ -43,7 +44,7 @@ test("순수 규칙: 주문은 같은 손님 같은 차례면 늘 같음 · 취�
   assert.deepEqual([0.2, 0.5, 0.8, 1.0].map(SH.judgeBake), ["wait", "ok", "good", "burnt"]);
   assert.ok(SH.trayPeriod(5) < SH.trayPeriod(0)); assert.equal(SH.trayPeriod(999), SH.BAKE_MIN);
   const c = SH.newRun("cafe", 1); c.guests = { a: { good: 8 } }; c.good = 8; assert.equal(SH.scoreRun(c).stars, 3);
-  c.miss = 8; assert.equal(SH.scoreRun(c).stars, 2, "틀린 톡이 많으면 별이 줆");
+  c.miss = 2; assert.equal(SH.scoreRun(c).stars, 2, "틀린 톡이 많으면 별이 줆"); c.miss = 1; assert.equal(SH.scoreRun(c).stars, 3, "한 번 틀린 정도는 별 3개 그대로");
   const p = SH.newRun("cafe", 1); p.prep = 99; assert.equal(SH.scoreRun(p).stars, SH.PREP_STARS, "손님이 없으면 컵 닦기 별 1개까지");
   const b = SH.newRun("bakery", 1); b.good = SH.BAKE_GOAL; assert.equal(SH.scoreRun(b).stars, SH.PREP_STARS, "손님이 없으면 빵집도 별 1개까지");
   b.guests = { a: { good: 1 } }; assert.equal(SH.scoreRun(b).stars, 3);
@@ -144,4 +145,46 @@ test("글 관례: 판 이름 · 안내 · 잔 · 대사 · 결과 카드 · 카�
   assert.ok(cafeCardOf(cafe, w).parts.some(p => /data-act="help"/.test(p)), "카페 카드");
   w.setBarista(cafe.id, v.unitId); assert.ok(cafeCardOf(cafe, w).parts.some(p => /data-act="help"/.test(p)), "바리스타가 있어도 단추");
   assert.ok(roleCardOf(bakery, w).parts.some(p => /data-act="help"/.test(p)), "빵집 카드"); assert.match(helpBtn(bakery, w), /내가 맡아 볼래요/);
+});
+
+test("마구 누르기는 별 1개 이하: 빵집 꺼내기 연타 · 카페 잔 단추 셋 돌려 누르기 · 제대로 하면 별 3개", () => {
+  const keep = (w, u) => { u.timer = 100; u.full = 90; };
+  { const { w, u, bakery } = town(4); putIn(w, u, bakery, "enter"); w.shiftStart(bakery);
+    while (w.shift) { w.shiftAct("bake"); keep(w, u); w.stepShift(0.05); }
+    assert.ok(w.shiftResult.stars <= 1, `빵집 연타 별 ${w.shiftResult.stars}`); }
+  { const { w, u, cafe } = town(3); putIn(w, u, cafe, "enter"); w.shiftStart(cafe); let i = 0;
+    while (w.shift) { if (w.shift.order) w.shiftAct("cup", SH.DRINK_IDS[i++ % 3]); keep(w, u); w.stepShift(0.1); }
+    assert.ok(w.shiftResult.stars <= 1, `카페 돌려 누르기 별 ${w.shiftResult.stars}`); }
+  { const { w, u, cafe } = town(3); putIn(w, u, cafe, "enter"); w.shiftStart(cafe); let i = 0, next = 0;   // 잠김이 풀리길 기다렸다 돌려 누르기
+    while (w.shift) { if (w.shift.order && w.shift.t >= next) { w.shiftAct("cup", SH.DRINK_IDS[i++ % 3]); next = w.shift.t + SH.CUP_LOCK + 0.01; } keep(w, u); w.stepShift(0.05); }
+    assert.ok(w.shiftResult.stars <= 1, `카페 잠김 기다려 돌려 누르기 별 ${w.shiftResult.stars}`); }
+  { const { w, u, bakery } = town(4); putIn(w, u, bakery, "enter"); w.shiftStart(bakery);
+    while (w.shift) { if (w.shift.ovenGap === 0 && w.shift.oven >= SH.BAKE_GOLD + 0.02) w.shiftAct("bake"); keep(w, u); w.stepShift(1 / 60); }
+    assert.equal(w.shiftResult.stars, 3, "빵집 제대로"); }
+  { const { w, u, cafe } = town(3); putIn(w, u, cafe, "enter"); w.shiftStart(cafe);
+    while (w.shift) { if (w.shift.order && w.shift.t - w.shift.order.t0 > 0.6) w.shiftAct("cup", w.shift.order.drink); keep(w, u); w.stepShift(1 / 60); }
+    assert.equal(w.shiftResult.stars, 3, "카페 제대로"); }
+});
+
+test("카페: 틀리면 잔 단추가 잠깐 잠김 · 주문이 뜨면 손님 머리 위에 주문 그림 · 빵집: 반죽일 때 누르면 분모에만 듦", () => {
+  const { w, u, cafe, bakery } = town(3); putIn(w, u, cafe, "enter"); w.shiftStart(cafe);
+  const o = waitOrder(w); assert.equal(u.emoteText, `💭 ${SH.DRINKS[o.drink].icon}`, "머리 위 주문 그림"); assert.equal(u.emoteT, SH.ORDER_SECS);
+  const other = SH.DRINK_IDS.find(d => d !== o.drink);
+  assert.equal(w.shiftAct("cup", other).judge, "wrong"); assert.equal(w.shiftAct("cup", o.drink).judge, "lock", "잠김"); assert.equal(w.shift.miss, 1, "잠김은 셈 안 함"); assert.equal(w.shift.order, o);
+  w.stepShift(SH.CUP_LOCK + 0.01); assert.equal(w.shiftAct("cup", o.drink).judge, "good", "풀리면 다시 고름");
+  w.shiftEnd("leave"); u.state = "Idle"; u.insideBuildingId = null; cafe.occupants = [];
+  putIn(w, u, bakery, "enter"); w.shiftStart(bakery);
+  w.shift.oven = 0.2; assert.equal(w.shiftAct("bake").judge, "wait"); assert.equal(w.shift.early, 1); assert.equal(w.shift.tray, 0);
+  w.shift.oven = 0.6; w.shiftAct("bake"); assert.equal(w.shiftAct("bake").judge, "wait"); assert.equal(w.shift.early, 1, "꺼낸 뒤 쉬는 틈의 톡은 셈 안 함");
+  const r = SH.newRun("bakery", 1); r.guests = { a: { good: 1 } }; r.good = SH.BAKE_GOAL; r.early = SH.BAKE_GOAL; assert.ok(SH.scoreRun(r).stars < 3, "일찍 누른 톡이 많으면 별이 줆");
+});
+
+test("들여다보기: 카페 판의 주문 그림 · 받은 잔 · 넘김이 그 손님 말풍선 사건으로 쌓임(판이 없으면 이 알림은 안 남)", () => {
+  const { w, u, cafe } = town(3); const log = new PeekLog(); log.attach(w); putIn(w, u, cafe, "enter");
+  for (let i = 0; i < 40; i++) w.stepShift?.(0.05); assert.equal(log.of(cafe.id).filter(e => e.ev.startsWith("shift")).length, 0, "판이 없으면 없음");
+  w.shiftStart(cafe); const o = waitOrder(w);
+  const ev = log.of(cafe.id).at(-1); assert.equal(ev.ev, "shiftOrder"); assert.equal(ev.uId, u.unitId); assert.equal(ev.say, `💭 ${SH.DRINKS[o.drink].icon}`);
+  w.shiftAct("cup", o.drink); assert.equal(log.of(cafe.id).at(-1).ev, "shiftCup");
+  const o2 = waitOrder(w); w.shift.t = o2.t0 + SH.ORDER_SECS; w.stepShift(0.01); assert.equal(log.of(cafe.id).at(-1).ev, "shiftPass");
+  for (const e of log.of(cafe.id)) { const line = peekLine(e); assert.ok(line && !/[·()]/.test(line + e.say), line); }
 });

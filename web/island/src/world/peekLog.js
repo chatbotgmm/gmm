@@ -6,6 +6,7 @@
 import { josa } from "../util.js";
 import { BUILDINGS } from "../data/catalog.js";
 import { dealLook } from "./counter.js";
+import { DRINKS } from "./shift.js";
 
 export const PEEK_KEEP = 8;
 /** 듣는 알림 → 사건 하나(누가 u, 상대 to, 말 say, 그 건물에서만). null이면 버림 */
@@ -35,6 +36,10 @@ export const PEEK_EVENTS = {
   // 🥐📚♨️🎵🖼️🐠 들르는 곳·수족관(3단계): 들어옴(enterBuilding의 visitIn) · 빵 한 조각(World.buyBread의 bread)
   visitIn: ({ u, b, act, bread }) => bread ? null : { u, say: act === "warm" ? "🥶 몸 녹이러 왔어요" : act === "sick" ? "🤧 따뜻한 데서 쉴래요" : VISIT_SAY[b?.defId] || "😊 들렀어요" },
   bread: ({ u, price }) => ({ u, say: `🥐 빵 한 조각 🪙${price}` }),
+  // 🙋 카페 거들기 판(World.stepShift·shiftAct, 판이 있을 때만 알림): 주문 그림 · 받은 잔 · 늦어서 넘김
+  shiftOrder: ({ u, drink }) => ({ u, say: `💭 ${DRINKS[drink]?.icon || "☕"}` }),
+  shiftCup: ({ u, drink }) => ({ u, say: `${DRINKS[drink]?.icon || "☕"} 고마워요` }),
+  shiftPass: ({ u }) => ({ u, say: "괜찮아요 ♪" }),
 };
 /** 들르는 곳에 들어올 때 말(그 건물에서 실제로 하는 일: catalog visit) */
 export const VISIT_SAY = { bakery: "🥐 빵 사러 왔어요", library: "📚 책 읽으러 왔어요", bathhouse: "♨️ 몸 담그러 왔어요", stage: "🎵 노래하러 왔어요", museum: "🖼️ 구경하러 왔어요", aquarium: "🐠 물고기 보러 왔어요" };
@@ -65,6 +70,9 @@ export function peekLine(e) {
     case "bankerIn": return `${josa(n, "이", "가")} 창구에 섰어요`;
     case "visitIn": return `${josa(n, "이", "가")} 들어왔어요`;
     case "bread": return `${josa(n, "이", "가")} 빵을 한 조각 샀어요`;
+    case "shiftOrder": return `${josa(n, "이", "가")} 주문했어요`;
+    case "shiftCup": return `${josa(n, "이", "가")} 잔을 받았어요`;
+    case "shiftPass": return `${josa(n, "이", "가")} 주문을 넘겼어요`;
     default: return "";
   }
 }
