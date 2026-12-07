@@ -262,6 +262,7 @@ function mount(w) {
   gullTags = new GullTags(overlay); lifeViews.tagTop = i => gullTags.topOf(i); lifeViews.tagBlock = (i, x0, y0, x1, y1) => gullTags.block(i, x0, y0, x1, y1);   // 🏷️ 갈매미 이름표(render/nameTags.js) · 말풍선·🤧은 이름표 위로   // 물 줄 때 물방울은 손의 물뿌리개 끝에서
   sparkleView?.dispose(); sparkleView = new SparkleView(worldRoot);             // ✨ 반짝이(world.sparkles) · 주운 것은 위로 떠오르며 사라짐
   world.on("sparkleGone", s => { if (s.picked) sparkleView?.pop(s.id); });
+  for (const ev of ["pet", "sparkleGone", "shiftStart", "shiftEnd", "dailyDone"]) world.on(ev, () => { if (hud) hud.nextAt = 0; });   // 👉 목표 줄 「다음 한 가지」: 한 일이 끝나면 다음 1초 갱신에서 바로 다시 고름(묵은 안내가 3초 남지 않게)
   storyFx.mount(world, worldRoot);
   dreams = new Dreams(world); poke = new Poke(world, 77); fuss = makeFuss(world);   // 👉 톡톡 콕 찌르기(units/poke.js: 성격별 반응·연타·삐침, 저장 안 함) · 🆘 깜짝 소동·착지 반응(units/fuss.js)
   dreamView?.dispose(); dreamView = new DreamView(worldRoot, overlay, () => buildingViews);   // 💤 꿈방울(밤에 자는 갈매미 위 · 톡 터뜨리면 잠꼬대, world/dreams.js)

@@ -92,6 +92,6 @@ test("화면 연결: 카드 세 줄 마크업 · 마을 돈 칩·배고픔 띠·
   assert.ok(!/id="(chipTown|chipWeather|alert)"/.test(html), "옛 칩과 띠 없음");
   assert.match(html, /<div id="pageWish" class="page" hidden><div id="nowBody"><\/div><div id="dailyBody"><\/div><div id="goalBody"><\/div><div id="wishBody"><\/div><\/div>/);
   assert.match(hud, /this\.goalText = nowLineText\(w, this\.goal\)/, "위 줄은 pickGoal 그대로 + 할 일 말투");
-  assert.match(hud, /nowCardHtml\(w, this\.goal \|\| pickGoal\(w\)/, "할 일 앱 맨 위는 위 줄과 같은 것");
+  assert.match(hud, /const g = this\.goal \|\| pickGoal\(w\), html = nowCardHtml\(w, g,/, "할 일 앱 맨 위는 위 줄과 같은 것");
   assert.match(html, /#stat > \.tn-c \{[^}]*min-height: calc\(52\*var\(--u\)\);/); assert.match(html, /\.nowCard \.nw-acts button \{[^}]*min-height: max\(44px, var\(--hit\)\);/, "큰 단추 44px 이상");
 });

@@ -95,8 +95,12 @@ export function nowLineText(w, g, { done = false } = {}) {
   return `${done ? "✓ " : ""}${t.icon} ${t.title}${prog} ›`;
 }
 /** 할 일 앱 맨 위 카드(큰 글 + 큰 단추 둘). 단추: data-ngo(바로 가기 at 열쇠) 또는 data-nbuild(건설 모드, 빈 값이면 갤러리만) · data-nthread(대화방) */
-export function nowCardHtml(w, g, { atKey = () => "" } = {}) {
+export function nowCardHtml(w, g, { atKey = () => "", next = null } = {}) {
   const t = nowTaskOf(w, g); if (!t) return "";
+  // 👉 기다림인데 「다음 한 가지」(world/nextGoal.js, hud가 고른 것)가 있으면 위 목표 줄과 같은 것을 크게: 기다림 글은 아래 작은 글로 남김
+  if (next?.at) return `<section class="nowCard" aria-label="지금 할 일 하나"><p class="nw-k">지금 할 일 하나</p>` +
+    `<h3 class="nw-t"><span class="nw-ic" aria-hidden="true">${tnEsc(next.icon)}</span><span>${tnEsc(next.text)}</span></h3>` +
+    `<p class="nw-s">${tnEsc(t.title)}</p>` + (next.at.app === "wish" ? "" : `<div class="nw-acts"><button class="nw-go" type="button" data-ngo="${tnEsc(atKey(next.at))}">가 볼래요</button></div>`) + `</section>`;   // 부탁은 바로 아래 목록에 있으니(이 앱) 단추 없음
   const bar = t.need ? `<div class="rbar" aria-hidden="true"><i style="width:${Math.round(Math.min(1, (t.have || 0) / t.need) * 100)}%"></i></div>` : "";
   const prog = t.need ? ` <em class="nw-prog">${t.have}/${t.need}</em>` : "";
   const go = t.go ? `<button class="nw-go" type="button"${t.go.build != null ? ` data-nbuild="${tnEsc(t.go.build)}"` : ` data-ngo="${tnEsc(atKey(t.go.at))}"`}>${tnEsc(t.go.label)}</button>` : "";

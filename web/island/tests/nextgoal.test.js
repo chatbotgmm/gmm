@@ -9,6 +9,10 @@ import * as HL from "../src/world/health.js";
 import { PET_BOND_DAILY, PET_COOL_MS } from "../src/world/bond.js";
 import { nextOne, nextLineText, isWaitGoal, shiftCapped, NEXT_SOURCES, SHIFT_SPOTS, NEXT_EVERY } from "../src/world/nextGoal.js";
 import { pickGoal } from "../src/ui/goalLine.js";
+import { nowCardHtml } from "../src/ui/topNav.js";
+import { atKey } from "../src/ui/qolViews.js";
+import { ITEMS } from "../src/data/catalog.js";
+import { isNightSparkle } from "../src/world/sparkles.js";
 
 const NOW = 1_800_000_000_000;
 const placeNear = (w, defId, x0, z0) => { for (let r = 3; r < 40; r++) for (let k = 0; k < 64; k++) { const a = k / 64 * 6.28, x = Math.floor(x0 + Math.cos(a) * r), z = Math.floor(z0 + Math.sin(a) * r); const q = w.placeBuilding(defId, x, z, 0, null, 1e9); if (q.ok) return q.building; } return null; };
@@ -22,6 +26,7 @@ function town(seed = 5) {
 function putIn(w, u, b, act) { u.state = "Inside"; u.insideBuildingId = b.id; u.insideAct = act; u.timer = 100; u.path = null; if (!b.occupants.includes(u.unitId)) b.occupants.push(u.unitId); }
 /** 글 규칙: 괄호·가운뎃점 없음 · 휴대폰 한 줄에 들어가게 22자 안(부탁 글은 부탁 이름이 길어 뺌) */
 const tidy = (t, max = 22) => { assert.doesNotMatch(t, /[()·]/, t); assert.ok([...t].length <= max, `${t} ${[...t].length}`); };
+const NIGHT_K = ITEMS.find(i => i.sparkle && i.sparkleTime === "night").id;
 const petDone = (w, u) => { u.petDay = w.petKey(); u.petN = PET_BOND_DAILY; };
 
 test("차례: 떠날 마음 → 거들기 → 소원 → 반짝이 → 오늘의 부탁 → 쓰다듬기 → 없음", () => {
@@ -129,7 +134,7 @@ test("글 규칙: 짧고 쉬운 말 · 괄호와 가운뎃점 없음", () => {
   w.wishes.push({ id: "market", unitId: v.unitId, base: 0, age: 0 }); texts.push(nextOne(w, { now: NOW }).text); w.wishes.length = 0;
   texts.push(nextOne(w, { now: NOW, dreamers: [v] }).text.replace(/^.*?(의 꿈)/, "가나다라$1"));
   w.sparkles.push({ id: 5, k: "shell", x: 1, z: 1, t: 0 }); texts.push(nextOne(w, { now: NOW }).text);
-  w.isNight = true; texts.push(nextOne(w, { now: NOW }).text); w.sparkles.length = 0; w.isNight = false;
+  w.sparkles.length = 0; w.sparkles.push({ id: 6, k: NIGHT_K, x: 1, z: 1, t: 0 }); texts.push(nextOne(w, { now: NOW }).text); w.sparkles.length = 0;
   texts.push(nextOne(w, { now: NOW }).text);
   for (const t of texts) tidy(t);
 });
@@ -138,13 +143,57 @@ test("화면 연결: 목표 줄이 기다림이면 NEXT_EVERY마다 다음 한 �
   const hud = readFileSync(new URL("../src/ui/hud.js", import.meta.url), "utf8");
   assert.ok(NEXT_EVERY >= 2000, "매 프레임이 아니라 몇 초마다");
   assert.match(hud, /import \{ nextOne, nextLineText, isWaitGoal, NEXT_EVERY \} from "\.\.\/world\/nextGoal\.js"/);
-  assert.match(hud, /isWaitGoal\(this\.goal\)[\s\S]{0,200}this\.nextAt = now \+ NEXT_EVERY; this\.nextGoal = nextOne\(w, \{ now: w\.nowMs\?\.\(\), dreamers: this\.dreamSleepers\?\.\(\) \|\| \[\] \}\)/);
+  assert.match(hud, /isWaitGoal\(this\.goal\)[\s\S]{0,200}this\.nextAt = now \+ NEXT_EVERY; this\.nextGoal = this\.nextPick\(\)/);
+  assert.match(hud, /nextPick\(\) \{ return nextOne\(this\.world, \{ now: this\.world\?\.nowMs\?\.\(\), dreamers: this\.dreamSleepers\?\.\(\) \|\| \[\] \}\) \|\| false; \}/);
   assert.match(hud, /this\.goalBtn\.onclick = \(\) => this\.goalClick\(\)/);
   assert.match(readFileSync(new URL("../src/main.js", import.meta.url), "utf8"), /hud\.dreamSleepers = \(\) => dreams\?\.sleepers \|\| \[\]/);
   // goalClick 몸통을 떼어 내 가짜 hud에서 돌려 봄
   const m = /\n  goalClick\(\) \{([\s\S]*?)\n  \}\n/.exec(hud); assert.ok(m, "goalClick");
-  const goalClick = new Function(m[1]);
-  const calls = [], fake = { nextGoal: { at: { b: 7 } }, nextAt: 99, gotoAt: at => calls.push(["go", at]), openPhone: () => calls.push(["phone"]), openApp: a => calls.push(["app", a]) };
-  assert.deepEqual(goalClick.call(fake), { b: 7 }); assert.deepEqual(calls, [["go", { b: 7 }]]); assert.equal(fake.nextAt, 0, "누른 뒤 바로 다시 고름");
-  calls.length = 0; fake.nextGoal = false; assert.equal(goalClick.call(fake), null); assert.deepEqual(calls, [["phone"], ["app", "wish"]]);
+  const nextLineText = n => `${n.icon} ${n.text} ›`;   // goalClick 몸통이 쓰는 이름(hud.js가 가져온 것과 같은 꼴)
+  const run = new Function("nextLineText", `return function () {${m[1]}\n}`)(nextLineText);
+  let fresh = { icon: "🙋", text: "새 것", at: { b: 7 } };
+  const calls = [], fake = { nextGoal: { icon: "✨", text: "묵은 것", at: { x: 1, z: 1 } }, nextAt: 99, nextPick: () => fresh, gotoAt: at => calls.push(["go", at]), openPhone: () => calls.push(["phone"]), openApp: a => calls.push(["app", a]) };
+  assert.deepEqual(run.call(fake), { b: 7 }, "누를 때 다시 골라 지금 맞는 곳으로(그새 주운 반짝이 칸으로 가지 않음)");
+  assert.deepEqual(calls, [["go", { b: 7 }]]); assert.equal(fake.nextAt, 0, "누른 뒤 바로 다시 고름"); assert.equal(fake.goalText, "🙋 새 것 ›");
+  calls.length = 0; fresh = false; fake.nextGoal = { at: { u: 3 } }; assert.equal(run.call(fake), null, "다시 고르니 없으면 할 일 앱"); assert.deepEqual(calls, [["phone"], ["app", "wish"]]);
+  calls.length = 0; fake.nextGoal = false; assert.equal(run.call(fake), null); assert.deepEqual(calls, [["phone"], ["app", "wish"]]);
+  // 없음(false)은 null(아직 안 고름)과 달리 NEXT_EVERY를 기다림 · 한 일이 끝나면 main.js가 nextAt = 0
+  assert.match(hud, /this\.nextGoal == null \|\| now >= \(this\.nextAt \|\| 0\)/);
+  assert.match(readFileSync(new URL("../src/main.js", import.meta.url), "utf8"), /\["pet", "sparkleGone", "shiftStart", "shiftEnd", "dailyDone"\]\) world\.on\(ev, \(\) => \{ if \(hud\) hud\.nextAt = 0; \}\)/);
+  // 할 일 앱 맨 위 카드도 같은 「다음 한 가지」
+  assert.match(hud, /nowCardHtml\(w, g, \{ atKey, next: isWaitGoal\(g\) && this\.nextGoal \|\| null \}\)/);
+});
+
+test("검토 반영: 같은 손님 수면 먼저 지은 건물 · 밤 반짝이는 종류로 · 병원이 있으면 아픈 갈매미에게 쉬게 · 부탁 글은 「:」 앞까지", () => {
+  // 거들기: 손님 수가 같으면 buildings에 먼저 들어간 건물(id 글자 순 "b10" < "b9"가 아님)
+  const { w, u, v, cl } = town(14); for (const o of w.units) petDone(w, o);
+  const cl2 = placeNear(w, "clinic", u.x + 12, u.z - 10); assert.ok(cl2);
+  const fakeBs = new Map([["b9", { ...cl, id: "b9" }], ["b10", { ...cl2, id: "b10" }]]);
+  const fw = Object.create(w); fw.buildings = fakeBs; fw.canShift = () => true; fw.shiftGuests = () => [1]; fw.shift = null;
+  assert.deepEqual(nextOne(fw, { now: NOW }).at, { b: "b9" }, "먼저 지은 b9");
+  // 반짝이: 밤이어도 낮 반짝이는 「반짝이가 있어요」 · 밤 반짝이는 자리를 말하지 않음
+  w.isNight = true; w.sparkles.push({ id: 1, k: "shell", x: 1, z: 1, t: 0 });
+  assert.equal(isNightSparkle({ k: "shell" }), false); let n = nextOne(w, { now: NOW }); assert.equal(n.icon, "✨"); assert.match(n.text, /^반짝이가 있어요/);
+  w.sparkles.length = 0; w.isNight = false; w.sparkles.push({ id: 2, k: NIGHT_K, x: 1, z: 1, t: 0 });
+  n = nextOne(w, { now: NOW }); assert.equal(n.icon, "🌙"); assert.equal(n.text, "밤 반짝이를 주우러 가요"); assert.doesNotMatch(n.text, /가로등/); w.sparkles.length = 0;
+  // 떠날 마음 sick: 다 지은 병원이 있으면 「병원을 지어요」 대신 쉬게
+  v.lv = { ...(v.lv || {}), warn: { why: "hard", detail: "sick", left: 100 } };
+  n = nextOne(w, { now: NOW }); assert.match(n.text, /푹 쉬게 해 줘요$/); tidy(n.text);
+  const bare = town(15); for (const b of [...bare.w.buildings.values()]) if (b.defId === "clinic") bare.w.buildings.delete(b.id);
+  bare.v.lv = { ...(bare.v.lv || {}), warn: { why: "hard", detail: "sick", left: 100 } };
+  assert.match(nextOne(bare.w, { now: NOW }).text, /병원을 지어요$/); v.lv.warn = null;
+  // 부탁 글: 첫 「:」 앞까지
+  w.daily.reqs = [{ id: "road", icon: "🖌️", text: "길 깔기: 돌길, 나무 데크, 모래길 아무거나", need: 5, have: 0 }];
+  assert.equal(nextOne(w, { now: NOW }).text, "부탁 0/5 길 깔기");
+});
+
+test("할 일 앱 맨 위 카드: 기다림인데 다음 한 가지가 있으면 그것을 크게 + 가 볼래요 단추 · 기다림 글은 작게 남김 · 없으면 예전 카드", () => {
+  const { w } = town(16), g = { kind: "wait", id: "wait:x", icon: "🌱", label: "변신을 기다리는 중", star: 2, left: 1 };
+  const nx = { id: "pet:1", src: "pet", icon: "♥", text: "물방울을 쓰다듬어 줄까요?", at: { u: 1 } };
+  const h = nowCardHtml(w, g, { atKey, next: nx });
+  assert.match(h, /class="nw-t">.*물방울을 쓰다듬어 줄까요\?/); assert.match(h, /data-ngo="u:1">가 볼래요</); assert.match(h, /class="nw-s">/);
+  assert.doesNotMatch(h.replace(/<[^>]*>/g, ""), /[()·]/);
+  assert.equal(nowCardHtml(w, g, { atKey, next: null }), nowCardHtml(w, g, { atKey }), "다음 한 가지가 없으면 예전 그대로");
+  const d = nowCardHtml(w, g, { atKey, next: { icon: "📝", text: "부탁 0/5 길 깔기", at: { app: "wish" } } });
+  assert.match(d, /부탁 0\/5 길 깔기/); assert.doesNotMatch(d, /data-ngo/, "부탁은 이 앱 바로 아래 목록에 있으니 가는 단추 없음");
 });

@@ -19,6 +19,7 @@ import { canPeek } from "./interiors.js";
 import { petCoolLeft, petBondsLeft } from "./bond.js";
 import { dailyCan } from "./daily.js";
 import { WISH_BY_ID } from "./wishes.js";
+import { isNightSparkle } from "./sparkles.js";
 
 /** 목표 줄이 「다음 한 가지」를 다시 고르는 간격(ms). 목표 줄은 1초마다 보지만 이 셈은 3초마다(가볍게 · 글이 자꾸 바뀌지 않게) */
 export const NEXT_EVERY = 3000;
@@ -34,15 +35,24 @@ export const SHIFT_SPOTS = [
 //  목표 줄은 휴대폰 390폭에서 한 줄로 잘리므로(말줄임) 글을 짧게: 그림 글자 + 스무 자 안팎
 export const LEAVE_DO = { bond: "이야기해 봐요", adjust: "이야기해 봐요",
   starve: "먹을 것을 챙겨요", sleepOut: "집을 지어 줘요", noHome: "빈 집을 지어요", owed: "품삯을 줘요",
-  hungry: "먹을 것을 늘려요", sick: "의원을 지어요", gloom: "마을을 꾸며요", hard: "살림을 챙겨요" };
+  hungry: "먹을 것을 늘려요", sick: "병원을 지어요", sickCare: "푹 쉬게 해 줘요", gloom: "마을을 꾸며요", hard: "살림을 챙겨요" };
+//  sick(아파서 힘듦): 다 지은 병원이 이미 있으면 「병원을 지어요」는 맞지 않으니 sickCare로 바꿔 씀
 
 const live = u => !!u && !u.sailing;
 /** 1) 😟 떠날 마음 */
 function nextLeave(w) {
   let best = null;
   for (const u of w.units || []) { const warn = u.lv?.warn; if (!warn || !live(u)) continue; if (!best || (warn.left ?? 0) < (best.lv.warn.left ?? 0)) best = u; }
-  if (!best) return null; const warn = best.lv.warn, act = (warn.why === "hard" ? LEAVE_DO[warn.detail] : LEAVE_DO[warn.why]) || LEAVE_DO.hard;
+  if (!best) return null; const warn = best.lv.warn;
+  let key = warn.why === "hard" ? warn.detail : warn.why;
+  if (key === "sick" && hasClinic(w)) key = "sickCare";
+  const act = LEAVE_DO[key] || LEAVE_DO.hard;
   return { id: `leave:${best.unitId}`, src: "leave", icon: "😟", text: `${josa(best.name, "이", "가")} 떠나려 해요. ${act}`, at: { u: best.unitId } };
+}
+/** 다 지은 병원(침대가 있는 건물)이 있나 */
+function hasClinic(w) {
+  for (const b of w.buildings?.values?.() || []) if (BUILDINGS[b.defId]?.clinic && (w.isDone ? w.isDone(b) : true)) return true;
+  return false;
 }
 /** 오늘 수고비 상한이 찼나(돈이 없는 섬은 수고비가 없으니 상한도 없음) */
 export function shiftCapped(w) {
@@ -50,7 +60,8 @@ export function shiftCapped(w) {
   const P = w.monOn?.() ? w.bank?.mon?.P || 1 : 1, day = w.petKey ? w.petKey() : null;
   return SH.payLeft(SH.bookFor(w.shiftBook, day), P) <= 0;
 }
-/** 2) 🙋 거들기: 표 순서 → 손님이 많은 건물 → 먼저 지은 건물(id) */
+/** 2) 🙋 거들기: 표 순서 → 손님이 많은 건물 → 손님 수가 같으면 먼저 지은 건물(buildings Map에 넣은 차례에서 앞선 것을 그대로 둠).
+ *  id 글자 비교는 쓰지 않음: 건물 id가 "b9", "b10" 같은 글이라 글자 순이면 "b10"이 앞서 버림 */
 function nextShift(w) {
   if (w.shift || shiftCapped(w)) return null;
   const all = [...(w.buildings?.values?.() || [])];
@@ -59,7 +70,7 @@ function nextShift(w) {
     for (const b of all) {
       if (SH.shiftKindOf(b.defId) !== spot.kind || !w.canShift(b) || !canPeek(w, b)) continue;
       const n = w.shiftGuests({ bId: b.id, kind: spot.kind }).length;
-      if (n > bn || (n === bn && n > 0 && b.id < best.id)) { best = b; bn = n; }
+      if (n > bn) { best = b; bn = n; }
     }
     if (!best) continue;
     const k = SH.SHIFT_KINDS[spot.kind], name = BUILDINGS[best.defId]?.name || "건물";
@@ -78,19 +89,20 @@ function nextWish(w) {
   }
   return null;
 }
-/** 4) ✨ 반짝이(먼저 생긴 것) → 🫧 꿈방울(갈매미 차례). ctx.dreamers = 꿈방울이 떠 있는 갈매미(main.js Dreams.sleepers) */
+/** 4) ✨ 반짝이(먼저 생긴 것) → 🫧 꿈방울. 글·그림 글자는 반짝이 자신의 종류로(isNightSparkle): 밤이어도 해 질 녘에 남은 낮 반짝이가 있고,
+ *  밤 반짝이도 불 켜진 가로등이 없으면 바닷가·마을 칸에 생기니 자리는 말하지 않음(갈매미 차례). ctx.dreamers = 꿈방울이 떠 있는 갈매미(main.js Dreams.sleepers) */
 function nextSpark(w, ctx) {
   let s = null; for (const o of w.sparkles || []) if (!o.story && (!s || o.id < s.id)) s = o;
-  if (s) { const night = w.isNight === true;
-    return { id: `spark:${s.id}`, src: "spark", icon: night ? "🌙" : "✨", text: night ? "가로등 옆 반짝이를 주우러 가요" : "반짝이가 있어요. 주우러 가요", at: { x: s.x, z: s.z } }; }
+  if (s) { const night = isNightSparkle(s);
+    return { id: `spark:${s.id}`, src: "spark", icon: night ? "🌙" : "✨", text: night ? "밤 반짝이를 주우러 가요" : "반짝이가 있어요. 주우러 가요", at: { x: s.x, z: s.z } }; }
   const dz = (ctx.dreamers || []).filter(u => (w.units || []).includes(u))[0];
   if (dz) return { id: `dream:${dz.unitId}`, src: "dream", icon: "🫧", text: `${dz.name}의 꿈방울을 톡 눌러 봐요`, at: { u: dz.unitId } };
   return null;
 }
-/** 5) 📝 오늘의 부탁: 남은 것 가운데 지금 할 수 있는 첫 부탁 */
+/** 5) 📝 오늘의 부탁: 남은 것 가운데 지금 할 수 있는 첫 부탁. 글은 첫 「:」 앞까지만(「장식 하나 짓기: 화단, 벤치…」 → 「장식 하나 짓기」, 폰 세로 한 줄에 들게) */
 function nextDaily(w) {
   const r = (w.daily?.reqs || []).find(o => o.have < o.need && dailyCan(o.id, w)); if (!r) return null;
-  return { id: `daily:${r.id}`, src: "daily", icon: "📝", text: `부탁 ${r.have}/${r.need} ${r.text}`, at: { app: "wish" } };
+  return { id: `daily:${r.id}`, src: "daily", icon: "📝", text: `부탁 ${r.have}/${r.need} ${String(r.text).split(":")[0].trim()}`, at: { app: "wish" } };
 }
 /** 6) ♥ 쓰다듬기: 밖에 있는 갈매미 가운데 쉬는 시간이 끝났고 오늘 정이 더 오를 수 있는 갈매미(정이 낮은 순 → 먼저 온 순) */
 function nextPet(w, ctx) {
@@ -121,7 +133,9 @@ export function nextOne(w, ctx = {}) {
   for (const s of NEXT_SOURCES) { const r = s.pick(w, ctx); if (r) return r; }
   return null;
 }
-/** 목표 줄이 「다음 한 가지」로 바꿔 쓸 기다림인가: 기다림 줄 가운데 별이 막 오를 「준비됨」은 빼고 */
+/** 목표 줄이 「다음 한 가지」로 바꿔 쓸 기다림인가: 기다림 줄 가운데 별이 막 오를 「준비됨」은 빼고.
+ *  ★5 「유명한 마을이 됐어요」(id "top")도 바꿔 씀(일부러): 축하는 별이 오를 때 보상 화면·불꽃·소식으로 따로 보이고,
+ *  ★5 뒤에는 목표 줄이 늘 같은 축하 글이면 들어와서 할 거리가 안 보임 → 사용자가 바란 「들어와서 할 만한 것」을 보이는 쪽을 고름 */
 export const isWaitGoal = g => !!g && g.kind === "wait" && g.id !== "ready";
 /** 목표 줄 글: 「🙋 일반병원 환자를 거들어 볼까요? ›」 */
 export const nextLineText = n => n ? `${n.icon} ${n.text} ›` : "";

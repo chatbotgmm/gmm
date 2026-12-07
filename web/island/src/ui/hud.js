@@ -707,7 +707,7 @@ export class Hud {
       const html = townAppHtml(w, { today: this.today?.() || new Date(), more: (k, t, h, o) => this.more(k, t, h, o) }), body = document.getElementById("townBody");
       if (this.townHtmlNow !== html) { this.townHtmlNow = html; body.innerHTML = html; }   // 핵심 요약 + 접기(appViews.js) · 바뀐 때만
     } else if (this.app === "wish") {
-      { const html = nowCardHtml(w, this.goal || pickGoal(w), { atKey }), nb = document.getElementById("nowBody"); if (nb && this.nowCardNow !== html) { this.nowCardNow = html; nb.innerHTML = html; } }   // 🎯 지금 할 일 하나(위 카드 3줄과 같은 것)
+      { const g = this.goal || pickGoal(w), html = nowCardHtml(w, g, { atKey, next: isWaitGoal(g) && this.nextGoal || null }), nb = document.getElementById("nowBody"); if (nb && this.nowCardNow !== html) { this.nowCardNow = html; nb.innerHTML = html; } }   // 🎯 지금 할 일 하나(위 카드 3줄과 같은 것)
       { const html = goalListHtml(w), gb = document.getElementById("goalBody"); if (gb && this.goalListNow !== html) { this.goalListNow = html; gb.innerHTML = html; } }
       this.drawDaily();
       const html = wishListHtml(w, { more: (k, t, h, o) => this.more(k, t, h, o) }), body = document.getElementById("wishBody");
@@ -1292,8 +1292,9 @@ export class Hud {
       if (this.goal && !this.goalFlash && goalStatus(w, this.goal) === "done") { this.goalFlash = true; this.goalAt = now + 1200; this.goalText = nowLineText(w, this.goal, { done: true }); }
       else { this.goalFlash = false; this.goal = pickGoal(w, this.goal); this.goalText = nowLineText(w, this.goal); }   // 고르는 차례는 pickGoal 그대로(famesim과 같음), 글만 할 일 말투(소원은 인용 대신 「시장 짓기」)
       // 👉 기다림이면 「다음 한 가지」(world/nextGoal.js)로 바꿔 씀: NEXT_EVERY마다 다시 고름(사이에는 지난 것 그대로) · 없으면 기다림 글 그대로
+      //  nextGoal: null = 아직 안 고름(바로 고름) · false = 골랐지만 없음(이때도 NEXT_EVERY를 기다림) · 쓰다듬기·반짝이 줍기·판 시작/끝이면 main.js가 nextAt = 0
       if (!this.goalFlash && isWaitGoal(this.goal)) {
-        if (!this.nextGoal || now >= (this.nextAt || 0)) { this.nextAt = now + NEXT_EVERY; this.nextGoal = nextOne(w, { now: w.nowMs?.(), dreamers: this.dreamSleepers?.() || [] }) || false; }
+        if (this.nextGoal == null || now >= (this.nextAt || 0)) { this.nextAt = now + NEXT_EVERY; this.nextGoal = this.nextPick(); }
         if (this.nextGoal) this.goalText = nextLineText(this.nextGoal);
       } else { this.nextGoal = null; this.nextAt = 0; }
     }
@@ -1303,9 +1304,14 @@ export class Hud {
   }
   /** 🎯 목표 줄 누름: 「다음 한 가지」를 보이는 중이면 그곳으로(gotoAt: 갈매미 따라가기 · 건물 카드 · 칸 자리 · 앱), 아니면 할 일 앱 */
   goalClick() {
-    const n = this.nextGoal; if (n?.at) { this.nextAt = 0; this.gotoAt(n.at); return n.at; }   // 누른 뒤엔 다음 1초 갱신에서 바로 다시 고름
+    if (this.nextGoal) {   // 보이던 글은 최대 NEXT_EVERY 묵었을 수 있음(그새 주운 반짝이 · 이미 쓰다듬은 갈매미) → 누를 때 한 번 다시 골라 그곳으로
+      const n = this.nextGoal = this.nextPick(); this.nextAt = 0;   // 누른 뒤엔 다음 1초 갱신에서도 바로 다시 고름
+      if (n?.at) { this.goalText = nextLineText(n); this.gotoAt(n.at); return n.at; }
+    }
     this.openPhone(); this.openApp("wish"); return null;
   }
+  /** 👉 지금의 「다음 한 가지」를 새로 고름(없으면 false) */
+  nextPick() { return nextOne(this.world, { now: this.world?.nowMs?.(), dreamers: this.dreamSleepers?.() || [] }) || false; }
   /** 네 칸 작은 낱말: 좁은 세로 폰(data-tight, 380폭 아래)은 앞 그림 글자를 빼서 「배고파요」, 「품삯 밀림」, 「그저 그럼」이 잘리지 않게(낱말은 그대로 남음) */
   cellWord(t) { return document.documentElement.hasAttribute("data-tight") ? String(t).replace(/^\p{Extended_Pictographic}\uFE0F? /u, "") : t; }
   /** 🏦 칸 큰 값(줄어드는 숫자 연출도 같은 꼴) */
