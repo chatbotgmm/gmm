@@ -49,7 +49,7 @@ import { dailyKey } from "./world/daily.js";
 import { stampBuyText } from "./ui/gullView.js";
 import { dreamActText } from "./ui/dreamShopView.js";
 import { SEARCH_TIP } from "./ui/summonView.js";
-import { PROPS, JOBS, BUILDINGS, MODULES, ITEMS } from "./data/catalog.js";
+import { PROPS, JOBS, BUILDINGS, MODULES, ITEMS, FURNITURE } from "./data/catalog.js";
 import { Tools } from "./systems/tools.js";
 import { UnitControl } from "./systems/unitControl.js";
 import { josa } from "./util.js";
@@ -541,7 +541,7 @@ sfx.speedOf = () => edition.speed;                                              
 hud.edition = edition; hud.syncEdition();
 edition.onChange(() => hud.syncEdition());
 roomView.chars = charPool; peekView.chars = charPool;                                                      // 방 안 갈매미 모델(같은 메모리 캐시를 복제해 씀)
-hud.onDecorate = b => { unitControl.setFollow(null, true); roomView.open(world, b); };
+hud.onDecorate = (b, furn = null) => { unitControl.setFollow(null, true); roomView.open(world, b); if (furn && FURNITURE[furn] && roomView.isOpen) roomView.startPlace(furn); };   // 🎒 배낭에서 가구를 골라 왔으면 그 가구를 놓을 자리 고르기부터
 // 💬 이야기(개편 R11, 설계 3-10): 카드 💬 이야기 · 대화방 👋 만나러 가기 · 📞 전화 걸기 · 집 방과 들여다보기 안에서 갈매미 누르기 → 같은 대화 화면(ui/talkView.js).
 //  섬은 그대로 그리고 카메라만 갈매미 앞으로(render/talkFocus.js), 끝나면 보던 시점으로. 이야기하는 갈매미만 제자리에 서서 카메라를 봄(u.talkHold, 저장 안 함)
 const islandTalk = new TalkFocus(camera, controls.target, { roots: () => (worldRoot ? [worldRoot] : []) });   // 가림 살피기: 땅·건물·나무·소품·다른 갈매미(이야기하는 갈매미만 self로 뺌)

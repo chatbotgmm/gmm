@@ -96,16 +96,6 @@ test("📞 최근 통화(개편 R2): 실제로 울린 전화만 · 받은 전화
   assert.match(h, /data-thread="post"/); assert.match(h, /하루 2통까지/); assert.match(h, /📵 못 받으면 → 💬 메시지/); clean(h, "최근 통화");
 });
 
-test("🎒 배낭: 가진 것(가구 → 선물 → 보물, 개수) + 집에 놓기(다 지은 집 → 그 집 안) · 빈 상태", () => {
-  const cat = { ITEMS, FURNITURE };
-  const empty = A.bagHtml({}, [], cat); assert.match(empty, /가방이 비었어요/); assert.match(empty, /다 지은 집이 없어요/); clean(empty, "빈 배낭");
-  const furn = ITEMS.find(i => i.furniture), plain = ITEMS.find(i => !i.furniture && !i.gift && !i.rareOf && !i.stampGift);
-  const h = A.bagHtml({ [plain.id]: 2, [furn.id]: 1, gone: 0 }, [{ id: 7, name: "작은 집", who: "미니", comfort: 3 }], cat);
-  assert.ok(h.indexOf(furn.name) < h.indexOf(plain.name), "가구가 먼저"); assert.match(h, /가진 것 2가지/); assert.match(h, /2개/);
-  assert.match(h, /data-bag-house="7"/); assert.match(h, /미니, 아늑함 3/); assert.ok(!/gone/.test(h)); clean(h, "배낭");
-  assert.equal(A.bagKindOf(furn.id, cat).kind, "가구"); assert.equal(A.bagKindOf(plain.id, cat).kind, "보물");
-});
-
 test("📸 끼룩 · 📷 카메라: 꾸민 자료 없이 「곧 열려요」만 · 끼룩은 마을 소식지로 가는 단추", () => {
   for (const a of ["kiruk", "camera"]) { const h = A.soonHtml(a); assert.match(h, /곧 열려요/); assert.match(h, /다음 업데이트에 열려요/); clean(h, a); }
   assert.match(A.soonHtml("kiruk"), /data-soon="msg"/); assert.ok(!/data-/.test(A.soonHtml("camera")));

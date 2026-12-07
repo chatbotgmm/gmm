@@ -18,6 +18,7 @@ import { newsDay } from "../world/news.js";
 const housemate = (u, b, world) => { const o = residentsOf(b).filter(id => id !== u.unitId).map(id => world.units?.find(x => x.unitId === id)?.name).filter(Boolean); return o.length ? `, 같이 사는 ${o.join(", ")}` : ""; };
 import { SICK, secsLeft } from "../world/health.js";
 import { bodyState, COLD_AT, HOT_AT } from "../world/climate.js";
+import { bagIcon } from "./bagView.js";
 import { GIFT_CAT_NAME, giftables, pocketCount, bondStage, bondReached, giftKnown, missesYou, giftDef, STAMP_GIFT_BOND, petCoolLeft, petCoolDone } from "../world/bond.js";
 import { stashList } from "../world/belongings.js";
 import { ITEMS_ORDER, ITEM_ICON } from "../world/economy.js";
@@ -298,7 +299,7 @@ export function giftPickHtml(u, world) {
   const hint = factRow(!know ? [{ icon: "❔", text: "취향 아직 몰라요" }, { icon: "💔", text: "안 좋아하는 건 정 ↓" }]
     : p.likes?.length ? [{ icon: "♥", text: names(p.likes), tone: "ok" }, p.dislikes?.length ? { icon: "👎", text: names(p.dislikes), tone: "low" } : null, { icon: "💔", text: "그 밖은 정 조금 ↓" }]
     : [{ icon: "🤲", text: "선물보다 쓰다듬기 ♥" }]);
-  const icon = g => g.clothes ? "🧣" : g.stampGift ? "⭐" : g.kind === "fish" ? "🐟" : "🎁";
+  const icon = g => g.clothes ? "🧣" : bagIcon(g.id);   // 배낭과 같은 그림(물건마다 다름)
   const btn = g => { const k = key(g), up = g.stampGift && (k === 2 || k === "u");
     return `<button data-gift="${gvEsc(g.id)}" data-x="${k}">${k === 2 ? "♥ " : ""}${icon(g)} ${gvEsc(g.name)} ×${g.n} <small>${GIFT_TAG[k]}${up ? `, 정 ×${STAMP_GIFT_BOND}` : ""}</small></button>`; };
   return `<p class="gp-head"><b>🎁 내 주머니 ${n}개</b></p>${hint}` + (list.length ? `<div class="gifts">${list.map(btn).join("")}</div>`

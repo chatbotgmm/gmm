@@ -38,7 +38,8 @@ import { dreamShopHtml, dreamShopKey, dreamShopCan } from "./dreamShopView.js";
 import { stateLabelOf, giftPickHtml, giftSwaps, GIFT_IN_MIN, stampShopHtml, stampShopKey, stampBadge, FORM_ICONS, petButtonOf, gullCardOf, gullMiniLine, gullDetailParts } from "./gullView.js";
 import { mountUpgrade, hideUpgrade } from "./upgradeView.js";
 import { townAppHtml, marketAppHtml, priceCellHtml, dailyHead, wishListHtml, dexCounts, dexHeadHtml, toastHtml } from "./appViews.js";
-import { phoneTopHtml, contactsEmptyHtml, callsHtml, msgListHtml, msgThreadHtml, msgTitleOf, roomIdOf, bagHtml, soonHtml } from "./homeApps.js";
+import { phoneTopHtml, contactsEmptyHtml, callsHtml, msgListHtml, msgThreadHtml, msgTitleOf, roomIdOf, soonHtml } from "./homeApps.js";
+import { bagViewHtml, bagEntries, bagFresh, bagCounts, bagGive, giftFaces, BAG_SAY } from "./bagView.js";
 import { unreadRooms, markSeen, roomMeta, canCall, countCall, logCall, postMsg, CALL_RING_MS, CALL_WAIT_MS } from "../world/messages.js";
 import { dailyKey } from "../world/daily.js";
 import { readGridPref, saveGridPref } from "./gridView.js";
@@ -678,6 +679,7 @@ export class Hud {
     if (app === "kiruk" || app === "camera") { const b = document.getElementById(app + "Body"); if (b && !b.firstChild) b.innerHTML = soonHtml(app); }   // 곧 열리는 앱: 바뀔 것이 없어 한 번만
     if (app === "dex") this.drawDex();                                              // 도감은 열 때 한 번만 그림(읽는 중에 튀지 않게)
     if (app === "settings") { this.showSetTab(this.setTab); this.drawInstant?.(); this.syncEdition(); }
+    if (app === "bag" && this.appPrev !== "bag") this.bagOpen();                    // 🎒 새로 생긴 물건 ✨ 가르기(지난번 연 때의 개수와 비교)
     this.coach?.appHint(app, document.getElementById(pages[app]));                 // 처음 여는 앱이면 맨 위에 짧은 안내 한 번
     if (this.seen && (app === "msg" || app === "dex")) { const k = app === "msg" ? "news" : "dex"; this.seen[k] = this.badgeNow()[k]; }   // 열면 점 배지 해제
     if (app === "story" && this.appPrev !== "story") this.phoneOpenSeq = (this.phoneOpenSeq || 0) + 1;   // 🗝️ 수첩을 새로 열 때마다 「새 쪽」 표시를 다시 셈
@@ -707,8 +709,9 @@ export class Hud {
       if (this.marketHtmlNow !== html) { this.marketHtmlNow = html; body.innerHTML = html; }   // 그릴 값이 같으면 안 씀(펼침·누름이 끊기지 않게)
     } else if (this.app === "bag") {
       const houses = [...w.buildings.values()].filter(b => BUILDINGS[b.defId].house && w.isDone(b)).map(b => ({ id: b.id, name: BUILDINGS[b.defId].name, who: residentsText(b, w.units), comfort: Fu.comfort(b) }));
-      const html = bagHtml(w.items, houses, { ITEMS, FURNITURE, MATERIALS: MATERIAL_ITEMS }, w.firewoodInfo ? { wood: w.firewoodInfo(), today: w.shakeInfo() } : null), body = document.getElementById("bagBody");
-      if (this.bagHtmlNow !== html) { this.bagHtmlNow = html; body.innerHTML = html; }   // 바뀐 때만(누름이 끊기지 않게)
+      if (this.bagSel && !bagEntries(w).some(e => e.id === this.bagSel)) { this.bagSel = null; this.bagAsk = null; }   // 다 건넸거나 넣은 물건은 고름을 풂
+      const html = bagViewHtml(w, { sel: this.bagSel, fresh: this.bagNew, houses, wood: w.firewoodInfo?.(), shake: w.shakeInfo?.(), jobIcon: u => JOBS[u.job]?.icon ?? "🐦", confirm: this.bagAsk }), body = document.getElementById("bagBody");
+      if (this.bagHtmlNow !== html) { this.bagHtmlNow = html; body.innerHTML = html; }   // 바뀐 때만(누름이 끊기지 않게) — 🎒 그림 격자 + 고른 물건의 행동 칸(ui/bagView.js)
     } else if (this.app === "town") {
       const html = townAppHtml(w, { today: this.today?.() || new Date(), more: (k, t, h, o) => this.more(k, t, h, o) }), body = document.getElementById("townBody");
       if (this.townHtmlNow !== html) { this.townHtmlNow = html; body.innerHTML = html; }   // 핵심 요약 + 접기(appViews.js) · 바뀐 때만
@@ -1236,6 +1239,7 @@ export class Hud {
     const w = this.world; if (!at) return false;
     if (at.thread) { this.leaveRoom?.(); this.openThread(at.thread); return true; }   // 💬 대화방(개편 R2)
     if (at.app === "wish") this.moreOpen.set("wish.list", true);                    // 소원 메시지의 🎯 할 일 보기: 접어 둔 소원 모두 보기를 펼친 채로(개편 R3)
+    if (at.app === "bag" && at.item) { this.bagSel = at.item; this.bagAsk = null; this.bagHtmlNow = null; }   // 👉 「🎁 ○○가 좋아하는 …」: 배낭을 그 물건을 고른 채로
     if (at.app) { this.leaveRoom?.(); const bank = at.app === "bank" || at.app === "mon" || at.app === "rate"; if (bank) this.bankTab = at.app === "rate" && this.world.monInfo?.() ? "rate" : at.app === "mon" && VIEW.adv ? "mon" : "vault"; this.openPhone(); this.openApp(bank ? "bank" : at.app); return true; }   // 📱 앱(금고·물가 경보 → 은행 앱의 그 탭)
     if (at.x != null && at.z != null) { this.leaveRoom?.(); if (this.tools.mode !== "view") this.tools.setMode("view"); this.onGotoXZ?.(at.x, at.z); return true; }   // 🗝️ 칸 자리(이야기 반짝이·등대·동굴)
     const u = at.u != null ? w.units.find(o => o.unitId === at.u) : null, b = at.b != null ? w.buildings.get(at.b) : null;
@@ -1472,11 +1476,36 @@ export class Hud {
       else if (g.dataset.mgo === "meet" || g.dataset.mgo === "call") this.onTalk?.(u, g.dataset.mgo === "call" ? "call" : "face");   // 개편 R11: 👋 만나러 가기 · 📞 전화
       else { this.closePhone(); if (this.tools.mode !== "view") this.tools.setMode("view"); this.onUnitFollow?.(u); } });
     document.getElementById("pageBag").addEventListener("click", e => {
-      const wb = e.target.closest?.("[data-wood]"); if (wb) { const r = this.world.depositFirewood?.(wb.dataset.wood === "one" ? 1 : Infinity); if (r) this.status(r.ok ? `🏚️ 장작 ${r.n}개를 저장고에 넣었어요 · 공사 재료 나무 +${r.n}` : r.reason, { kind: r.ok ? "good" : "info" }); this.bagHtmlNow = null; this.refreshApp(); return; }   // 🪵 장작 → 저장고 공사 재료(world/treeShake.js, 돈은 안 받음)
+      const ti = e.target.closest?.("[data-bag-item]"); if (ti) { const id = ti.dataset.bagItem; this.bagSel = this.bagSel === id ? null : id; this.bagAsk = null; this.bagNew?.delete(id); this.bagHtmlNow = null; this.refreshApp();   // 🎒 물건 톡 → 아래에 행동 칸(한 번 더 누르면 닫음)
+        if (this.bagSel) requestAnimationFrame(() => document.getElementById("bagAct")?.scrollIntoView?.({ block: "nearest", behavior: "smooth" })); return; }
+      const gv = e.target.closest?.("[data-bag-give]"); if (gv) { this.bagGiveTo(gv.dataset.bagGive); return; }   // 🎁 얼굴 톡 → 그 갈매미에게 바로 건넴
+      const dn = e.target.closest?.("[data-bag-donate]"); if (dn) { const g = this.world.donateTreasure?.(dn.dataset.bagDonate); if (!g) this.status("🏛️ 지금은 기증할 수 없어요", { kind: "info" }); this.bagHtmlNow = null; this.refreshApp(); return; }   // 🏛️ 기증(알림은 World donate)
+      const wb = e.target.closest?.("[data-wood]"); if (wb) { const r = this.world.depositFirewood?.(wb.dataset.wood === "one" ? 1 : Infinity); if (r) this.status(r.ok ? `🏚️ 장작 ${r.n}개를 저장고에 넣었어요, 공사 재료 나무 +${r.n}` : r.reason, { kind: r.ok ? "good" : "info" }); this.bagHtmlNow = null; this.refreshApp(); return; }   // 🪵 장작 → 저장고 공사 재료(world/treeShake.js, 돈은 안 받음)
       const t = e.target.closest?.("[data-bag-house]"), b = t && this.world.buildings.get(isNaN(+t.dataset.bagHouse) ? t.dataset.bagHouse : +t.dataset.bagHouse); if (!b) return;
-      this.closePhone(); this.onDecorate?.(b); this.coach?.moment("room"); });     // 집에 놓기 → 그 집 안(옛 🛋️ 꾸미기 줄)
+      const furn = t.dataset.furn || null; if (furn) this.bagSel = null;
+      this.closePhone(); this.onDecorate?.(b, furn); this.coach?.moment("room"); });     // 🏠 집 고르기 → 그 집 안(가구를 골랐으면 놓을 자리 고르기로 바로)
     document.getElementById("pageKiruk").addEventListener("click", e => { if (e.target.closest?.('[data-soon="msg"]')) this.openThread("news"); });
     document.getElementById("pageSettings").addEventListener("click", e => { const t = e.target.closest?.("[data-open]"); if (t) this.openApp(t.dataset.open, "settings"); });   // 💾 저장 · ❓ 도움말
+  }
+  /** 🎒 배낭을 새로 열 때: 지난번 개수(이 기기 저장, 없으면 처음이라 새 것 없음)와 비교해 ✨ 새로 생긴 물건을 가르고, 지금 개수를 적어 둠 */
+  bagOpen() {
+    const w = this.world; let seen = null;
+    try { seen = JSON.parse(localStorage.getItem("galmaemiman-bagseen") || "null"); } catch { /* 저장을 못 쓰는 곳: 새 것 표시 없이 */ }
+    this.bagNew = bagFresh(w, seen); this.bagAsk = null;
+    try { localStorage.setItem("galmaemiman-bagseen", JSON.stringify(bagCounts(w))); } catch { /* 무시 */ }
+    this.bagHtmlNow = null;
+  }
+  /** 🎁 배낭 얼굴 줄을 톡: 그 갈매미에게 바로 건넴(onGift = main.js의 world.giveGift + 고개 젓기 연출 — 카드 선물 판과 같은 길).
+   *  싫어한다고 아는 갈매미는 한 번 더 눌러야 건넴 · 안에 있거나 들어 올린 중이면 따라가기만 · 건네면 폰을 닫고 카메라가 그 갈매미로 가서 반응을 봄 */
+  bagGiveTo(uid) {
+    const w = this.world, id = this.bagSel, u = w.units.find(o => String(o.unitId) === String(uid)); if (!u || !id) return;
+    const f = giftFaces(w, id).find(o => o.u === u); if (!f) return;
+    if (f.why === "sail") { this.status(BAG_SAY.sail(u.name), { kind: "info" }); return; }
+    if (f.know === 0 && String(this.bagAsk) !== String(uid)) { this.bagAsk = uid; this.status(BAG_SAY.ask(u.name), { kind: "warn" }); this.bagHtmlNow = null; this.refreshApp(); return; }
+    this.bagAsk = null; this.closePhone(); this.leaveRoom?.(); if (this.tools.mode !== "view") this.tools.setMode("view"); this.onUnitFollow?.(u);
+    if (f.why) { this.status(BAG_SAY[f.why]?.(u.name) || "", { kind: "info" }); return; }
+    const r = bagGive(w, u, id, (x, k) => this.onGift ? this.onGift(x, k) : w.giveGift(x, k)); this.coach?.moment("gift");
+    this.bagHtmlNow = null;
   }
   /** 연락처 머리(나눔 + 🥚 새 갈매미 부르기): 글이 같으면 안 씀 */
   drawPhoneTop() {

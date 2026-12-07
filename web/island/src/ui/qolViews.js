@@ -27,10 +27,10 @@ export function noteTarget(arg) {
   return null;
 }
 /** 알림 대상 → 글자 열쇠("u:3" · "b:12")와 그 반대(지난 알림 줄의 data-at) */
-export const atKey = at => at ? (at.u != null ? `u:${at.u}` : at.b != null ? `b:${at.b}` : at.x != null ? `p:${at.x},${at.z}` : at.app ? `a:${at.app}` : at.thread ? `t:${at.thread}` : "") : "";
+export const atKey = at => at ? (at.u != null ? `u:${at.u}` : at.b != null ? `b:${at.b}` : at.x != null ? `p:${at.x},${at.z}` : at.app ? `a:${at.app}${at.item != null ? `:${at.item}` : ""}` : at.thread ? `t:${at.thread}` : "") : "";
 export function atParse(s) {
   const p = /^p:(-?\d+),(-?\d+)$/.exec(String(s || "")); if (p) return { x: +p[1], z: +p[2] };   // 칸 자리(이야기 반짝이)
-  const a = /^a:(\w+)$/.exec(String(s || "")); if (a) return { app: a[1] };   // 📱 앱(은행 경보 → 은행 앱)
+  const a = /^a:(\w+)(?::(.+))?$/.exec(String(s || "")); if (a) return a[2] ? { app: a[1], item: a[2] } : { app: a[1] };   // 📱 앱(은행 경보 → 은행 앱) · 배낭은 고를 물건까지("a:bag:seaglass")
   const t = /^t:(.+)$/.exec(String(s || "")); if (t) return { thread: t[1] };   // 💬 대화방(개편 R2 얼굴 띠 → 그 대화방)
   const m = /^([ub]):(.+)$/.exec(String(s || "")); if (!m) return null;
   const v = /^\d+$/.test(m[2]) ? +m[2] : m[2]; return m[1] === "u" ? { u: v } : { b: v };

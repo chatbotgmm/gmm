@@ -10,7 +10,7 @@ import * as S from "../src/world/sparkles.js";
 import * as GR from "../src/world/granary.js";
 import { NEWS_DAY_SECS } from "../src/world/news.js";
 import { rewardOf, REWARD_EVENTS } from "../src/ui/rewardFx.js";
-import { bagHtml, bagWoodHtml, bagKindOf } from "../src/ui/homeApps.js";
+import { bagViewHtml, bagKind } from "../src/ui/bagView.js";
 
 const fresh = () => { const w = World.create(7, seededRandom(3), { wild: true }); w.summon(); return w; };
 const placeNear = (w, defId, x0, z0, hits = 1e9) => { for (let r = 3; r < 40; r++) for (let k = 0; k < 64; k++) { const a = k / 64 * 6.28, x = Math.floor(x0 + Math.cos(a) * r), z = Math.floor(z0 + Math.sin(a) * r); const q = w.placeBuilding(defId, x, z, 0, null, hits); if (q.ok) return q.building; } return null; };
@@ -92,7 +92,7 @@ test("장작 → 저장고 공사 재료: 저장고가 있어야 · 1개 = 나�
   w.items.firewood = 5;
   let f = w.firewoodInfo(); assert.equal(f.ok, false); assert.match(f.reason, /저장고를 지으면/);
   assert.equal(w.depositFirewood().ok, false); assert.equal(w.items.firewood, 5, "저장고가 없으면 그대로");
-  assert.match(bagWoodHtml(f), /disabled/); assert.match(bagWoodHtml(f), /저장고를 지으면/);
+  { const h0 = bagViewHtml(w, { sel: "firewood", wood: f }); assert.match(h0, /data-wood="all" disabled/); assert.match(h0, /저장고를 지으면/); }
   const sh = placeNear(w, "storehouse", u.x, u.z); assert.ok(sh && w.isDone(sh));
   const wood0 = w.res.wood || 0, vault0 = w.bank.vault, coins0 = w.units.reduce((s, o) => s + (o.coins || 0), 0);
   const gives = []; w.on("firewoodGive", e => gives.push(e));
@@ -108,10 +108,10 @@ test("장작 → 저장고 공사 재료: 저장고가 있어야 · 1개 = 나�
   f = w.firewoodInfo(); assert.equal(f.ok, false); assert.match(f.reason, /꽉 찼어요/);
   // 배낭 화면
   w.items.firewood = 3; sh.mat.stone -= 10; w.res.stone -= 10;
-  const h = bagHtml(w.items, [], { ITEMS, MATERIALS: MATERIAL_ITEMS }, { wood: w.firewoodInfo(), today: w.shakeInfo() });
-  assert.match(h, /장작 3개/); assert.match(h, /data-wood="all"/); assert.match(h, /저장고에 넣기/); assert.match(h, /하나만/); assert.ok(!/undefined|NaN/.test(h));
-  assert.equal(bagKindOf("firewood", { ITEMS, MATERIALS: MATERIAL_ITEMS }).kind, "재료");
-  assert.equal(bagWoodHtml({ have: 0 }), "", "장작이 없으면 판도 없음");
+  const h = bagViewHtml(w, { sel: "firewood", wood: w.firewoodInfo() });
+  assert.match(h, /장작 3개/); assert.match(h, /data-wood="all">🏚️ 저장고에 넣기 3개</); assert.ok(!/undefined|NaN/.test(h));
+  assert.equal(bagKind("firewood", w), "mat");
+  delete w.items.firewood; assert.ok(!/data-wood/.test(bagViewHtml(w, { sel: "firewood", wood: w.firewoodInfo() })), "장작이 없으면 단추도 없음");
 });
 
 test("저장·불러오기: 장작 수와 오늘 흔들기 기록이 남음 · 예전 저장(기록 없음)은 0부터", () => {

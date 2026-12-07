@@ -1,7 +1,7 @@
 // 개편 R1 앱 화면(순수 HTML: DOM을 모름 → tests/homeapps.test.js).
 //  · 📞 전화: 「연락처」 「최근 통화」 나눔 + 🥚 새 갈매미 부르기 줄(옛 🐦 갈매미 앱 + 🥚 소환 입구) · 최근 통화는 실제로 울린 전화만(R2)
 //  · 💬 메시지(R2): 대화방 목록(☀️ 아침 모임 띠 + 갈매미·은행장·우체국 대화방 + 📰 마을 소식지) · 대화방 안(날짜 띠 + 얼굴 + 말풍선 + 바로 가기 단추, 입력 칸 없음)
-//  · 🎒 배낭: 가진 것(내 가방) + 집에 놓기(옛 🛋️ 꾸미기)
+//  · 🎒 배낭: ui/bagView.js로 옮김(그림 격자 + 누르면 🎁 건네기 · 🏚️ 저장고 · 🏠 집에 놓기)
 //  · 📸 끼룩, 📷 카메라: 아직 없는 기능이라 「곧 열려요」 쪽(꾸민 자료 없음)
 // 새로 쓰는 플레이어 글에는 가운뎃점과 괄호를 쓰지 않음(가독성 규칙). 이름은 모두 이스케이프.
 import { kEsc, kSeg, kList, kEmpty, kCard } from "./phoneKit.js";
@@ -120,36 +120,7 @@ export function msgThreadHtml(w, thread, { adv = false, jobIcon = () => "🐦", 
 /** 대화방 제목(머리 막대) */
 export const msgTitleOf = (w, thread) => (thread === "news" ? "마을 소식지" : roomMeta(w, roomIdOf(thread), undefined, w?.msgs).name || "메시지");
 
-// ---- 🎒 배낭
-/** 가진 것 한 줄의 종류 */
-export function bagKindOf(id, { ITEMS = [], FURNITURE = {}, MATERIALS = [] } = {}) {
-  const mat = MATERIALS.find(i => i.id === id); if (mat) return { icon: "🪵", kind: "재료", sub: "저장고에 넣어 공사에 써요" };
-  const it = ITEMS.find(i => i.id === id);
-  if (it?.furniture || (!it && FURNITURE[id])) return { icon: "🛋️", kind: "가구", sub: "집에 들어가 놓을 수 있어요" };
-  if (it?.gift || it?.rareOf || it?.stampGift) return { icon: "🎁", kind: "선물", sub: "갈매미를 따라가며 건네요" };
-  return { icon: "💎", kind: "보물", sub: "모아 두는 물건이에요" };
-}
-/** 🪵 장작을 저장고에 넣는 판(장작이 있을 때만). wood = world.firewoodInfo() { ok, have, room, reason } · today = world.shakeInfo() { wood, gave, left } */
-export function bagWoodHtml(wood, today = null) {
-  if (!wood || !(wood.have > 0)) return "";
-  const dis = wood.ok ? "" : " disabled", one = Math.min(wood.have, wood.room);
-  const btns = `<div class="bag-wood" role="group" aria-label="장작을 저장고에 넣기"><button type="button" class="go" data-wood="all"${dis}>🏚️ 저장고에 넣기 · ${wood.ok ? one : wood.have}개</button><button type="button" data-wood="one"${dis}>하나만</button></div>`;
-  const note = wood.ok ? `<p class="m-none">🧱 저장고 공사 재료(나무)로 맡겨요. 마을에 주는 거라 돈은 안 받아요${wood.room < wood.have ? ` · 지금은 ${wood.room}개까지 들어가요` : ""}</p>` : `<p class="m-none">${kEsc(wood.reason)}</p>`;
-  const t = today ? `<p class="m-none">🌲 오늘 흔들어 모은 장작 ${today.wood}개${today.left ? ` · ${today.left}개 더 모을 수 있어요` : " · 오늘은 넉넉히 모았어요"}${today.gave ? ` · 저장고에 ${today.gave}개 넣음` : ""}</p>` : "";
-  return `<h4 class="k-h">🪵 장작 ${wood.have}개</h4>` + kCard(note + btns + t, { cls: "bag-woodc" });
-}
-/** 배낭 HTML. items = world.items, houses = [{ id, name, who, comfort }] (다 지은 집), cat = { ITEMS, FURNITURE, MATERIALS }, wood = bagWoodHtml 재료 { wood, today } */
-export function bagHtml(items, houses, cat = {}, wood = null) {
-  const nameOf = id => cat.ITEMS?.find(i => i.id === id)?.name || cat.MATERIALS?.find(i => i.id === id)?.name || cat.FURNITURE?.[id]?.name || id;
-  const have = Object.entries(items || {}).filter(([, n]) => n > 0).map(([id, n]) => ({ id, n, ...bagKindOf(id, cat) }));
-  const order = { 재료: -1, 가구: 0, 선물: 1, 보물: 2 }; have.sort((a, b) => order[a.kind] - order[b.kind] || nameOf(a.id).localeCompare(nameOf(b.id), "ko"));
-  const mine = have.length ? kList(have.map(h => ({ icon: h.icon, title: nameOf(h.id), sub: `${h.kind}, ${h.sub}`, value: `${h.n}개` })), { head: `가진 것 ${have.length}가지` })
-    : `<h4 class="k-h">가진 것</h4>` + kCard(`<p class="m-none">가방이 비었어요</p><p class="m-none">✨ 반짝이 줍기, 🌲 나무 흔들기, 🏵️ 도장 가게에서 바꾸기</p>`);
-  const hs = (houses || []).map(h => ({ icon: "🏠", title: h.name, sub: `${h.who}, 아늑함 ${h.comfort}`, attrs: { "data-bag-house": h.id } }));
-  const place = hs.length ? kList(hs, { head: "집에 놓기", foot: "🏠 집을 고르면 🛋️ 가구, 바닥, 벽지 꾸미기" })
-    : `<h4 class="k-h">집에 놓기</h4>` + kCard(`<p class="m-none">🏠 다 지은 집이 없어요 → 지으면 꾸며요</p>`);
-  return mine + (wood ? bagWoodHtml(wood.wood, wood.today) : "") + place;
-}
+// ---- 🎒 배낭: 그림 격자와 바로 쓰기 판은 ui/bagView.js(목록을 읽기만 하던 옛 줄 목록은 걷어 냄)
 
 // ---- 곧 열리는 앱
 export const SOON_TEXT = {
