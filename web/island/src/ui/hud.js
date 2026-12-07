@@ -625,7 +625,7 @@ export class Hud {
   async speedLocked() {
     const flash = () => { const box = document.getElementById("edBox"); box?.scrollIntoView?.({ block: "nearest" }); box?.classList.remove("flash"); void box?.offsetWidth; box?.classList.add("flash"); return box; };
     if (!this.phone.hidden && this.app === "settings") { flash(); this.status("🔒 🎟️ 이용권에서 유료를 고르면 배속을 쓸 수 있어요", { kind: "warn" }); return; }   // 설정 안에서 누르면 창 없이 판 줄만 반짝
-    const go = await this.confirm({ title: "🔒 유료 이용권이 필요해요", body: "⏩ 배속 ×2, ×3은 유료 이용권으로 쓸 수 있어요. 설정 맨 위 🎟️ 이용권에서 고를 수 있어요.", ok: "🎟️ 이용권 고르러 가기", cancel: "닫기" });
+    const go = await this.confirm({ title: "🔒 유료 이용권이 필요해요", body: "⏩ 배속 ×2, ×3은 유료 이용권으로 쓸 수 있어요. ⚙️ 설정의 🎟️ 이용권에서 고를 수 있어요.", ok: "🎟️ 이용권 고르러 가기", cancel: "닫기" });
     if (!go) return;
     if (this.phone.hidden) this.openPhone(); this.openApp("settings");
     flash()?.querySelector('#segEdition [data-v="paid"]')?.focus({ preventScroll: true });
@@ -643,7 +643,7 @@ export class Hud {
   }
   // ---- 갈매폰
   openPhone() { this.phone.hidden = false; this.openApp(null); this.sfx?.play("phoneOpen", { vol: 1 }); }   // 열기 파일이 닫기보다 16 dB 작아서 1 · .2로 맞춤
-  closePhone() { if (!this.phone.hidden) this.sfx?.play("phoneClose", { vol: 0.2 }); this.bankUI?.leave(); this.phone.hidden = true; this.app = null; this.appFrom = null; this.shell?.onClose(); }
+  closePhone() { if (!this.phone.hidden) this.sfx?.play("phoneClose", { vol: 0.2 }); this.bankUI?.leave(); this.phone.hidden = true; this.app = null; this.appFrom = null; this.settingsFrom = null; this.shell?.onClose(); }
   /** ☰ 메뉴 단추 · 닫을 게 없을 때 Esc: ⚙️ 설정을 바로 엶. 여기서 연 설정의 ‹ 뒤로 · Esc는 폰을 닫음(from "island") */
   openSettings() { if (this.phone.hidden) { this.phone.hidden = false; this.sfx?.play("phoneOpen", { vol: 1 }); } this.openApp("settings", "island"); }
   /** ‹ 뒤로 · Esc 한 단계: 앱 → (설정·소식지에서 왔으면 그곳, 아니면 홈) → 닫기. 섬에서 바로 연 설정은 닫기 */

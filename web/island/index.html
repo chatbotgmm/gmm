@@ -516,7 +516,7 @@
   button.sw2 { display: flex; justify-content: space-between; align-items: center; gap: var(--s-2); }
   button.sw2::after { content: "켬"; flex: none; min-width: calc(44*var(--u)); padding: calc(2*var(--u)) calc(8*var(--u)); border-radius: var(--r-pill); background: var(--c-accent-strong); color: #fff; font-size: var(--fs-cap); font-weight: 700; text-align: center; }
   button.sw2.off::after { content: "끔"; background: var(--c-surface-2); color: var(--c-ink-2); box-shadow: inset 0 0 0 1px var(--c-line-strong); }
-  /* 🎟️ 판 상자(설정 맨 위): 지금 판을 크게 + 무료/유료 고르기 + ⏩ 배속(유료판 전용, 무료면 🔒) */
+  /* 🎟️ 판 상자(설정 빠른 설정 바로 아래): 지금 판을 크게 + 무료/유료 고르기 + ⏩ 배속(유료판 전용, 무료면 🔒) */
   .edbox { margin: 0 0 var(--s-3); padding: var(--s-2) calc(10*var(--u)) var(--s-2); border-radius: var(--r-md); background: var(--c-surface-2); box-shadow: inset 0 0 0 1px var(--c-line); display: flex; flex-direction: column; gap: var(--s-1); }
   .edbox[data-edition="paid"] { box-shadow: inset 0 0 0 calc(2*var(--u)) var(--c-accent-strong); }
   .edhead { display: flex; align-items: baseline; gap: var(--s-2); flex-wrap: wrap; } .edhead .slab { font-size: var(--fs-sm); font-weight: 600; }
@@ -1649,7 +1649,7 @@
         <p>🛣️ 돌길이나 나무 데크로 집과 🛒 시장, 🏦 은행을 이어 주면 그 집 갈매미가 기뻐해요. 포장된 길에서는 걸음도 빨라져요. 흙길은 포장으로 치지 않아요.</p></details>
       <details class="hsec"><summary>🐦 갈매미</summary><p>👆 누르면 따라가기, 꾹 끌면 옮기기</p><p>🪵🎣🔨 일터 가까이 놓으면 → 바로 그 일</p><p>💭 소원 들어주기 → 😊 기쁨 + 🎁 축하금</p><p>📋 부탁 3개 다 → 🏵️ 도장 → 🏪 귀한 선물, 한정 가구</p><p>🌙 밤엔 집에서 자요. 🌑 그림자, 🔥 불씨는 밤에 일해요</p><p>😩 지치면 벤치나 침대에서 쉬어요</p><p>🔧 불편하면 스스로 마당, 돌길, 벤치를 주문해요</p><p>🛋️ 집 누르기 → 가구 놓기. 집주인도 🪙 모이면 사 와요</p></details>
       <details class="hsec"><summary>🏘️ 마을 살림</summary><p class="hflow">🏦 → 품삯 → 🐦 → 🍗 장보기, 🏠 집값 → 🏦</p><p class="hflow">🪓⛏️ → 💼 상인 → 🧱 다듬기 → 🏦</p><p>🔁 동전이 없으면 물건끼리 바꿔요</p><p>⭐ 소문 → 별 ↑ → ☕🏪✉️🏠 새 건물. 🎯 목표 줄을 누르면 남은 일</p><p>🌷 벤치, 화단, 분수, ⛄ 눈사람이 집 가까이 → 😊</p><p>⚡ 풍차 둘레만 전기 → 밤에 불이 켜져요. 풍차를 누르면 범위</p><p>☕ 카페 가까이 → 재미, 친구 ↑. ✉️ 우체국 → 소원 자주, 축하금 ×2</p><p>📱 아래 줄: 📞 전화, 💬 메시지, 📸 끼룩, 🏦 은행. 다른 앱은 쓸 일이 생기면 나와요</p><p>🥚 새 갈매미는 📞 연락처에서. 저장과 도움말은 ⚙️ 설정에</p><p>🔧 세금, 물가, 대출은 ⚙️ 🌤️ 게임의 자세히 보기에서</p><p>🗺️ 작은 섬 다섯: 숲섬, 바위섬, 들판섬은 🌉 다리, 야자섬, 조개섬은 ⛵ 배</p></details>
-      <details class="hsec"><summary>⏩ 배속과 이용권</summary><p>⏩ 위쪽 시간 칩을 누르거나 F 키를 누르면 ×1, ×2, ×3으로 바뀌어요.</p><p id="speedHelp"></p><p>🎟️ ⚙️ 설정 맨 위에서 무료와 유료 가운데 골라요. 무료로 바꾸면 배속이 ×1로 돌아가요.</p></details>
+      <details class="hsec"><summary>⏩ 배속과 이용권</summary><p>⏩ 위쪽 시간 칩을 누르거나 F 키를 누르면 ×1, ×2, ×3으로 바뀌어요.</p><p id="speedHelp"></p><p>🎟️ ⚙️ 설정의 이용권 칸에서 무료와 유료 가운데 골라요. 무료로 바꾸면 배속이 ×1로 돌아가요.</p></details>
       <details class="hsec"><summary>🗝️ 갈매미섬의 비밀</summary><p>둘째 날, 섬 끝 등대 발치에 🗝️ 이야기 반짝이가 생겨요. 주우면 📱 <b>🗝️ 비밀</b> 수첩이 생겨요. 장마다 조각 세 개를 모아 고칠 곳을 고치면 다음 이야기가 열려요.</p><p>조각은 반짝이, 갈매미가 털어놓는 말, 하늘, 편지, 수족관, 작은 섬에서 나와요. 이야기 반짝이는 줍기 전까지 사라지지 않아요. 막히면 이틀 뒤 수첩의 힌트가 더 자세해져요.</p></details>
       <details class="hsec"><summary>🍂 계절과 수집</summary><p>계절은 기기 날짜를 따라요. 봄엔 밭이 빨리 자라고 가을엔 더 많이 거둬요. 겨울엔 밭이 느리고 갈매미가 쉽게 배고파져요. 비는 밭과 낚시에 좋고, 폭풍이 치면 낚시를 못 해요.</p><p>❄️ 겨울에 눈이 오면 지붕과 나무 위까지 쌓였다가 봄비에 녹아요. 눈과 모래 위에는 발자국이 남아요.</p><p>🏚️ 저장고를 지으면 남는 음식이 쌓여서 겨울에 배고픈 갈매미를 먹여요. 📖 도감에는 그 계절에만 나오는 물고기와 물건이 있어요.</p></details>
       <details class="hsec" id="keySec"><summary>⌨️ 단축키</summary><div id="keyHelp"></div></details></div></div>
