@@ -16,6 +16,8 @@
 //       judge · combo · star · happy를 저절로 냄. 손님 id는 run.guests[id].good이 오른 손님, 또는 run.order.id(주문형)로 찾음.
 //    2) 셈 칸으로 안 되는 일만 한 줄:  import { shiftFxBus } from "./shiftFxRules.js";  shiftFxBus.emit("judge", { kind, grade: "good", src: "page", id });
 //       (같은 판정을 셈 칸과 emit 둘 다로 내면 두 번 보임 — 하나만)
+//       주의: taps 칸은 "판정받는 누름"에만 올릴 것: taps가 good+ok+miss보다 많이 오르면 그 차이를 miss(🩺 박자 놓침)로 봄 → 판정 없는 누름에 올리면 거짓 💦
+//       출처 이름(src)을 판마다 달리 하고 싶으면 SFX_SRC[kind] = { good, ok, miss }에 한 줄(없으면 "beat" · "miss")
 //    3) 그림을 바꾸고 싶으면 SFX_POP_KIND[kind]에 한 줄(판정 그림·글), 3D는 render/shiftFx3d.js의 FX3D_KINDS[kind]에 한 줄(없으면 기본: 손님 머리 위 반짝·물방울·하트).
 //
 //  ■ 성능 상한: SFX_CAP(판 입자 · 팝 · 동전 · 하트 · 3D 입자 · 3D 그림 수). 넘치면 새 것을 건너뜀(오래된 것을 끊지 않음). 끝난 것은 FxPool이 돌려받음.
@@ -33,11 +35,13 @@ export const SFX_POP_KIND = {
   cafe: { good: { icon: "😋", text: "이거예요", col: "gold" }, wrong: { icon: "🤔", text: "다른 잔", col: "sky" }, late: { icon: "⌛", text: "넘겼어요", col: "dust" } },
   bakery: { good: { icon: "🥐", text: "노릇노릇", col: "gold" }, ok: { icon: "🍞", text: "하얘요", col: "sage" }, burnt: { icon: "💨", text: "탔어요", col: "dust" }, lost: { icon: "💨", text: "깜빡 탔어요", col: "dust" } },
 };
+/** 판마다 셈 칸 판정의 출처 이름(그림·3D 고르기용). 없으면 good·ok = "beat", miss = "miss" */
+export const SFX_SRC = { cafe: { good: "cup", ok: "cup", miss: "wrong" }, bakery: { good: "bake", ok: "bake" } };
 /** 판정 그림 고르기: 판·출처 > 판·판정 > 공통 판정 */
 export const popOf = (kind, grade, src) => SFX_POP_KIND[kind]?.[src] || SFX_POP_KIND[kind]?.[grade] || SFX_POP[grade] || SFX_POP.ok;
 /** 콤보 단계 0~3(2~3 · 4~5 · 6~8 · 9 넘게) */
 export const comboTier = n => n >= 9 ? 3 : n >= 6 ? 2 : n >= 4 ? 1 : 0;
-export const COMBO_COL = ["cream", "ochre", "coral", "rose"];
+export const COMBO_COL = ["ochre", "coral", "rose", "lilac"];   // 배지 바탕색(글자는 진한 갈색) — 크림 바탕에 크림 글자는 안 보였음
 /** 시간 막대 맥박: 남은 초가 이만큼 아래면 0~1(끝에 가까울수록 1) */
 export const hurryOf = (t, secs) => { const left = (secs || 0) - (t || 0), lim = Math.max(8, (secs || 0) * 0.15); return left > lim || !(secs > 0) ? 0 : Math.max(0, Math.min(1, 1 - left / lim)); };
 
@@ -99,19 +103,21 @@ export function sfxJudges(kind, a, b) {
   for (const [id, g] of Object.entries(b.guests)) { const p = a.guests[id]; if ((g.good || 0) > (p?.good || 0) || (g.last != null && g.last !== (p?.last ?? null))) { who = id; break; } }
   if (who == null && a.order != null) who = a.order;
   const push = (n, grade, src) => { for (let i = 0; i < n; i++) out.push({ kind, grade, src, id: who }); };
-  push(dm, "miss", kind === "cafe" ? "wrong" : "miss"); push(tapMiss, "miss", "beat"); push(dl, "miss", "late");
+  const src = SFX_SRC[kind] || {};
+  push(dm, "miss", src.miss || "miss"); push(tapMiss, "miss", "beat"); push(dl, "miss", "late");
   push(dlost, "miss", "lost"); push(Math.max(0, db - dlost), "miss", "burnt"); push(de, "early", "early");
-  push(dok, "ok", kind === "cafe" ? "cup" : kind === "bakery" ? "bake" : "beat"); push(dg, "good", kind === "cafe" ? "cup" : kind === "bakery" ? "bake" : "beat");
+  push(dok, "ok", src.ok || "beat"); push(dg, "good", src.good || "beat");
   return out;
 }
 /** ♨️ 구간 상태: "in" | "cold" | "hot" */
 export const zoneOf = (T, band) => T < band[0] ? "cold" : T > band[1] ? "hot" : "in";
 export const BATH_KEEP = 2;   // ♨️ 모두 구간 안에 이만큼(초) 더 있을 때마다 콤보 하나
+export const BATH_GOOD_GAP = 2;   // ♨️ 같은 손님의 「구간 들어옴」 good은 이만큼(초)에 한 번만(불을 꾹 눌러 구간을 지나칠 때 good·miss가 깜박이지 않게)
 
 /** 판 지켜보기. step(world, dt)를 프레임마다(판 효과 층이 부름). world는 { shift, shiftResult, shiftGuests(run) }만 씀(읽기만) */
 export class ShiftFxWatch {
   constructor(bus = shiftFxBus, { bandOf = u => bathBand(formOf(u)) } = {}) { this.bus = bus; this.bandOf = bandOf; this.reset(); this.seenRes = undefined; }
-  reset() { this.run = null; this.snap = null; this.combo = 0; this.best = 0; this.stars = 0; this.happy = new Set(); this.zone = {}; this.keepT = 0; }
+  reset() { this.run = null; this.snap = null; this.combo = 0; this.best = 0; this.stars = 0; this.happy = new Set(); this.zone = {}; this.keepT = 0; this.clock = 0; this.goodAt = {}; }
   emit(type, data) { this.bus.emit(type, data); }
   step(world, dt = 0) {
     const run = world?.shift || null;
@@ -140,13 +146,14 @@ export class ShiftFxWatch {
     if (j.grade === "good" && this.combo >= 2) this.emit("combo", { kind: j.kind, n: this.combo, tier: comboTier(this.combo) });
   }
   stepBath(world, run, dt) {
+    this.clock += dt;
     const gs = world.shiftGuests?.(run) || [], list = gs.length ? gs.map(u => ({ id: u.unitId, band: this.bandOf(u) })) : [{ id: "@prep", band: BATH_PREP_BAND }];
     let all = true;
     for (const { id, band } of list) {
       const z = zoneOf(run.water, band), was = this.zone[id]; if (z !== "in") all = false;
       if (z === was) continue; this.zone[id] = z; this.emit("zone", { kind: "bath", id, state: z });
       if (was === undefined) continue;                                               // 판 처음 상태는 판정 아님
-      if (z === "in") this.judge({ kind: "bath", grade: "good", src: "zone", id });
+      if (z === "in") { if (this.clock - (this.goodAt[id] ?? -1e9) >= BATH_GOOD_GAP) { this.goodAt[id] = this.clock; this.judge({ kind: "bath", grade: "good", src: "zone", id }); } }
       else if (z === "hot") this.judge({ kind: "bath", grade: "miss", src: "hot", id });
     }
     for (const id of Object.keys(this.zone)) if (!list.some(o => o.id === id)) delete this.zone[id];

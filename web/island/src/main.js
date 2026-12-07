@@ -813,6 +813,7 @@ function frameBody() {
   if (ready) for (let k = 0; k < steps; k++) world.update(dt);                    // 불러오는 동안은 멈춤(탭이 숨으면 프레임 자체가 멈춤 + dt 상한 0.05초)
   shiftPanel.update(world, dt, peekView.isOpen);                                   // 🙋 거들기 판·결과 카드(판 동안 위 steps는 1 — 배속 ×1로 묶음, 일시정지 없음)
   shiftFx.update(world, dt, peekView.isOpen);                                      // ✨ 거들기 효과: 판정 팝·입자·콤보·별 막대·결과 카드 별·동전·하트(판 바깥에선 쉼)
+  if (!peekView.isOpen) shiftFx3d.update(world, dt);                              // ✨ 들여다보기를 닫으면 3D 효과를 비우고 떼어냄(한 번만 일하고 그다음은 바로 돌아감)
   stepGridLines(dt, gridShown({ mode: tools?.mode, on: hud?.gridOn, room: inRoom() }));   // 건설 모드 격자선(▦, 땅 셰이더 세기만)
   peekLog.attach(world); if (peekView.isOpen && peekView.world !== world) peekView.close();                                                          // 들여다보기 사건 버퍼(안 볼 때도 카페·병원 사건만 쌓음 · 저장 안 함)
   if (talkView.isOpen && !world.units.includes(talkView.cur.u)) talkView.close(true);   // 💬 이야기하던 갈매미가 섬을 떠났거나 다른 섬을 불러옴: 이야기를 닫고 카메라를 되돌림(R11 검토)

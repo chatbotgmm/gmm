@@ -22,8 +22,8 @@ const SFX_CSS = `
 #shiftFx .sfx-pop b { font-size: 46px; line-height: 1; filter: drop-shadow(0 2px 2px rgba(60,40,20,.25)); }
 #shiftFx .sfx-pop span { margin-top: 2px; padding: 2px 10px; border-radius: 999px; font-weight: 800; font-size: 15px; color: #3a2e24; background: var(--sfx-c, #fff3d6); box-shadow: 0 1px 3px rgba(40,30,20,.25); }
 #shiftFx .sfx-p { font-size: 18px; line-height: 1; font-weight: 900; text-shadow: 0 1px 1px rgba(60,40,20,.25); }
-#shiftFx .sfx-combo { display: flex; align-items: baseline; gap: 3px; padding: 2px 10px 3px; border-radius: 999px; background: #fffaf2; box-shadow: 0 2px 6px rgba(40,30,20,.25); color: #3a2e24; transform-origin: 100% 100%; white-space: nowrap; }
-#shiftFx .sfx-combo b { font-size: var(--sfx-fs, 20px); font-weight: 900; line-height: 1; color: var(--sfx-c, #e8b86b); -webkit-text-stroke: 1px rgba(60,40,20,.35); }
+#shiftFx .sfx-combo { display: flex; align-items: baseline; gap: 3px; padding: 2px 10px 3px; border-radius: 999px; background: var(--sfx-c, #e8b86b); border: 2px solid #fffaf2; box-shadow: 0 2px 6px rgba(40,30,20,.3); color: #4a2e18; transform-origin: 100% 100%; white-space: nowrap; }
+#shiftFx .sfx-combo b { font-size: var(--sfx-fs, 20px); font-weight: 900; line-height: 1; color: #4a2e18; text-shadow: 0 1px 0 rgba(255,250,242,.6); }
 #shiftFx .sfx-combo span { font-size: 12px; font-weight: 800; }
 #shiftFx .sfx-coin, #shiftFx .sfx-heart, #shiftFx .sfx-st { font-size: 26px; line-height: 1; }
 #shiftFx .sfx-heart { color: #f2a7b5; text-shadow: 0 1px 2px rgba(120,40,60,.35); }
@@ -39,7 +39,11 @@ const SFX_CSS = `
 #shiftPanel .sp-stars .sfx-st { display: inline-block; }
 #shiftPanel .sp-stars .sfx-st.off { filter: grayscale(1); opacity: .4; }
 `;
-const SFX_PCOL = { gold: JU_PAL.gold, sage: JU_PAL.sage, sky: JU_PAL.sky, dust: JU_PAL.dust, coral: JU_PAL.coral, cream: JU_PAL.cream, ochre: JU_PAL.ochre, rose: JU_PAL.rose };
+const SFX_PCOL = { gold: JU_PAL.gold, sage: JU_PAL.sage, sky: JU_PAL.sky, dust: JU_PAL.dust, coral: JU_PAL.coral, cream: JU_PAL.cream, ochre: JU_PAL.ochre, rose: JU_PAL.rose, lilac: JU_PAL.lilac };
+const SFX_POP_MS = 620;   // 판정 팝 머무는 시간(뒤 절반은 옅게 — 다음 판정 정보를 오래 가리지 않게)
+/** 움직임 줄이기 기기 설정(한 번만 만들어 두고 .matches만 읽음) */
+let sfxMql = null;
+const sfxOsReduce = () => { try { sfxMql ||= globalThis.matchMedia?.("(prefers-reduced-motion: reduce)") || null; return !!sfxMql?.matches; } catch { return false; } };
 const SFX_PART = { good: { ch: ["✦", "★", "✦"], col: ["gold", "ochre", "coral"], n: 9 }, ok: { ch: ["•", "✦"], col: ["sage", "cream"], n: 5 }, miss: { ch: ["💧"], col: ["sky"], n: 4, fall: true }, early: { ch: ["•"], col: ["dust"], n: 2 } };
 const SFX_STAR_NOTES = [784, 988, 1319];
 const SFX_COMBO_SND = new Set([3, 5, 8, 10, 15, 20, 30]);
@@ -68,7 +72,7 @@ export class ShiftFx {
     bus.on((type, d) => this.on(type, d));
   }
   get calm() { return this.mode.calm; }
-  readMode() { let os = false; try { os = !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches; } catch { /* 무시 */ } this.mode = sfxMode(document.documentElement.dataset, os); this.strong = document.documentElement.dataset.juice === "strong"; }
+  readMode() { this.mode = sfxMode(document.documentElement.dataset, sfxOsReduce()); this.strong = document.documentElement.dataset.juice === "strong"; }
   sound(name, o = {}) { try { this.sfx?.play?.(name, { bus: "ui", pri: 2, rateVar: 0, volVar: 0.05, ...o }); } catch { /* 무시 */ } }
   chime(notes, gap = 0.07, vol = 0.12, family = "glass") { try { this.sfx?.chime?.(notes, gap, vol, { family, pri: 3 }); } catch { /* 무시 */ } }
 
@@ -86,7 +90,7 @@ export class ShiftFx {
   judge(d) {
     const at = this.anchor(d), pop = popOf(d.kind, d.grade, d.src);
     if (at.el && !(this.press && performance.now() - this.press.at < 250 && this.press.el === at.el) && d.src !== "zone" && d.src !== "hot" && d.src !== "late" && d.src !== "lost") this.squash(at.el);
-    this.popAt(at.x, at.y, pop);
+    this.popAt(at.x, this.popY(at.y), pop);
     this.burst(at.x, at.y, d.grade);
     if (d.grade === "good") { this.sound("pop", { rate: juRamp(Math.min(7, this.watch.combo)), vol: 0.8 }); try { juHaptic("pop", { hand: true }); } catch { /* 무시 */ } }
     else if (d.grade === "ok") this.sound("plink", { vol: 0.7, f: 988 });
@@ -105,6 +109,8 @@ export class ShiftFx {
     t ||= el; const r = t.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + Math.min(r.height * 0.35, 30), el: t === el ? null : t };
   }
+  /** 팝 높이: 판 윗변 바로 위(판 바깥, 3D 쪽). 판이 없으면 판정 자리 */
+  popY(y) { const r = this.panel?.el?.getBoundingClientRect?.(); return r && r.height > 0 && !this.panel.el.hidden ? Math.max(70, r.top - 4) : y; }
   squash(t) {
     if (this.calm || !t?.animate) return;
     t.animate([{ transform: "scale(1)" }, { transform: "scale(1.08, .84)", offset: 0.3 }, { transform: "scale(.95, 1.07)", offset: 0.62 }, { transform: "scale(1)" }], { duration: 280, easing: "ease-out" });
@@ -112,12 +118,14 @@ export class ShiftFx {
   popAt(x, y, pop) {
     const i = this.popPool.alloc(); if (i < 0) return; const e = this.pops[i];
     e.querySelector("b").textContent = pop.icon; const s = e.querySelector("span"); s.textContent = pop.text; e.style.setProperty("--sfx-c", SFX_PCOL[pop.col] || JU_PAL.cream);
-    x = Math.max(60, Math.min(innerWidth - 60, x)); e.hidden = false;
+    // 오른쪽 위 콤보 배지와 겹치지 않게 판 오른쪽 끝에서 130px 안쪽까지만
+    const pr = this.panel?.el?.getBoundingClientRect?.(), xr = pr && pr.width > 0 ? Math.min(innerWidth - 60, pr.right - 130) : innerWidth - 60;
+    x = Math.max(60, Math.min(Math.max(60, xr), x)); e.hidden = false;
     const base = `translate(${x.toFixed(0)}px, ${(y - 6).toFixed(0)}px) translate(-50%, -100%)`;
-    const kf = this.calm ? [{ transform: base, opacity: 0 }, { transform: base, opacity: 1, offset: 0.15 }, { transform: base, opacity: 1, offset: 0.7 }, { transform: base, opacity: 0 }]
-      : [{ transform: `${base} scale(.3)`, opacity: 0 }, { transform: `${base} scale(1.28)`, opacity: 1, offset: 0.16 }, { transform: `${base} scale(.94)`, opacity: 1, offset: 0.3 }, { transform: `${base} scale(1)`, opacity: 1, offset: 0.62 }, { transform: `${base} translateY(-34px) scale(1)`, opacity: 0 }];
+    const kf = this.calm ? [{ transform: base, opacity: 0 }, { transform: base, opacity: 1, offset: 0.12 }, { transform: base, opacity: 1, offset: 0.5 }, { transform: base, opacity: 0.5, offset: 0.75 }, { transform: base, opacity: 0 }]
+      : [{ transform: `${base} scale(.3)`, opacity: 0 }, { transform: `${base} scale(1.28)`, opacity: 1, offset: 0.16 }, { transform: `${base} scale(.94)`, opacity: 1, offset: 0.3 }, { transform: `${base} scale(1)`, opacity: 1, offset: 0.5 }, { transform: `${base} translateY(-14px) scale(1)`, opacity: 0.5, offset: 0.75 }, { transform: `${base} translateY(-30px) scale(1)`, opacity: 0 }];
     const done = () => { e.hidden = true; this.popPool.free(i); };
-    if (!e.animate) { done(); return; } const a = e.animate(kf, { duration: 950, easing: "ease-out", fill: "both" }); a.onfinish = done; a.oncancel = done;
+    if (!e.animate) { done(); return; } const a = e.animate(kf, { duration: SFX_POP_MS, easing: "ease-out", fill: "both" }); a.onfinish = done; a.oncancel = done;
   }
   /** 입자 n개를 (x, y)에서: good = 금빛 별 사방으로, ok = 연두 점 조금, miss = 물방울이 떨어짐. 움직임 줄이기면 없음 */
   burst(x, y, grade, n0 = null) {
@@ -135,7 +143,7 @@ export class ShiftFx {
   showCombo(n) {
     this.combo = n; this.comboT = 2.6; const e = this.comboEl, tier = comboTier(n);
     e.querySelector("b").textContent = `×${n}`; e.style.setProperty("--sfx-c", SFX_PCOL[COMBO_COL[tier]]); e.style.setProperty("--sfx-fs", `${18 + tier * 5}px`); e.hidden = false; this.placeCombo();
-    if (!this.calm) e.animate?.([{ scale: "1" }, { scale: `${1.35 + tier * 0.1}` }, { scale: "1" }], { duration: 300, easing: "ease-out" });
+    if (!this.calm) { const p0 = e.style.transform; e.animate?.([{ transform: `${p0} scale(1)` }, { transform: `${p0} scale(${1.35 + tier * 0.1})` }, { transform: `${p0} scale(1)` }], { duration: 300, easing: "ease-out" }); }
     if (SFX_COMBO_SND.has(n)) { this.sound("twinkle", { vol: 0.55, rate: juRamp(Math.min(7, tier + 1)) }); const r = e.getBoundingClientRect(); this.burst(r.left + r.width / 2, r.top + r.height / 2, "good", 4 + tier * 2); }
   }
   comboBreak() { const e = this.comboEl; this.combo = 0; this.comboT = 0; if (this.calm || !e.animate) { e.hidden = true; return; } const a = e.animate([{ opacity: 1, transform: e.style.transform }, { opacity: 0, transform: `${e.style.transform} translateY(14px) rotate(-12deg)` }], { duration: 380, easing: "ease-in" }); a.onfinish = () => { e.hidden = true; }; }
@@ -148,6 +156,7 @@ export class ShiftFx {
     const p = this.panel, run = world?.shift, el = p?.el;
     const busy = !!(run || (p?.mode === "res" && !el.hidden) || this.popPool.alive || this.pPool.alive || this.coinPool.alive || this.heartPool.alive || this.vaultT > 0);
     if (this.root.hidden === busy) this.root.hidden = !busy;
+    if (!busy && !this.res && !this.resQ) { el?.classList.remove("sfx-hurry", "sfx-calm"); this.comboEl.hidden = true; return; }   // 쉬는 중: 할 일 없음
     if (run && p.mode === "play") this.stepPlay(world, run, dt, el);
     else { el?.classList.remove("sfx-hurry", "sfx-calm"); if (!run) { this.comboEl.hidden = true; } }
     if (this.res && p?.mode === "res" && p.res === this.res && !el.hidden) this.stepResult(world, inPeek);
@@ -202,7 +211,7 @@ export class ShiftFx {
     const k = this.calm ? 0 : Math.min(SFX_CAP.coins, juCoinCount(amount, { tier: "medium", level: this.strong ? 1.5 : 1 }));
     const hit = (last) => {
       if (useChip) { try { this.hud?.()?.bumpVault?.(); } catch { /* 무시 */ } }
-      else { const v = this.vaultEl, t0 = performance.now(), b = v.querySelector("b"); const tick = () => { const f = Math.min(1, (performance.now() - t0) / VF_COUNT_MS); b.textContent = `+${countAt(0, amount, f)}`; if (f < 1 && !v.hidden) requestAnimationFrame(tick); }; tick(); if (!this.calm) v.animate?.([{ scale: "1" }, { scale: "1.25" }, { scale: "1" }], { duration: 260 }); }
+      else { const v = this.vaultEl, t0 = performance.now(), b = v.querySelector("b"); const tick = () => { const f = Math.min(1, (performance.now() - t0) / VF_COUNT_MS); b.textContent = `+${countAt(0, amount, f)}`; if (f < 1 && !v.hidden) requestAnimationFrame(tick); }; tick(); if (!this.calm) { const p0 = v.style.transform; v.animate?.([{ transform: `${p0} scale(1)` }, { transform: `${p0} scale(1.25)` }, { transform: `${p0} scale(1)` }], { duration: 260 }); } }
       if (last) this.sound("coins", { vol: 0.8, bus: "ui", pri: 3 });
     };
     if (!k) { hit(true); return; }

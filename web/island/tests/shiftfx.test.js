@@ -142,3 +142,23 @@ test("글 관례: 판정 그림 글에 가운뎃점·괄호 없음 · 효과 모
     assert.ok(!/\.shiftAct\(|\.shiftEnd\(|\.shiftStart\(|world\.emit\(|w\.emit\(/.test(s), `${f}: 월드를 고치지 않음`);
   }
 });
+
+test("♨️ 구간을 빨리 넘나들어도 같은 손님 good은 BATH_GOOD_GAP초에 한 번(miss는 그대로) · 지나면 다시 good", async () => {
+  const { BATH_GOOD_GAP } = await import("../src/ui/shiftFxRules.js");
+  const { w, u, bath } = town(); putIn(w, u, bath, "soak"); const R = rec();
+  w.shiftStart(bath); w.shift.water = 30; R.watch.step(w, 0);
+  const band = SH.bathBand("기본"), mid = (band[0] + band[1]) / 2, go = (T, dt = 0.1) => { w.shift.water = T; R.watch.step(w, dt); };
+  go(mid); go(SH.BATH_MAX); go(mid); go(SH.BATH_MAX); go(mid);          // 0.5초 안에 들어옴·뜨거움을 세 번
+  assert.deepEqual(R.of("judge").map(e => e.grade), ["good", "miss", "miss"]);
+  go(SH.BATH_MAX, BATH_GOOD_GAP); go(mid);
+  assert.deepEqual(R.of("judge").map(e => e.grade), ["good", "miss", "miss", "miss", "good"]);
+});
+
+test("출처 이름 표 SFX_SRC: 표에 없는 새 판은 beat · miss, 표에 한 줄 더하면 그 이름", async () => {
+  const { SFX_SRC } = await import("../src/ui/shiftFxRules.js");
+  const a = sfxSnap({ good: 0, ok: 0, miss: 0 }), b = sfxSnap({ good: 1, ok: 1, miss: 1 });
+  assert.deepEqual(sfxJudges("library", a, b).map(j => [j.grade, j.src]), [["miss", "miss"], ["ok", "beat"], ["good", "beat"]]);
+  assert.deepEqual(sfxJudges("cafe", a, b).map(j => j.src), ["wrong", "cup", "cup"]);
+  SFX_SRC.library = { good: "page", miss: "drop" };
+  try { assert.deepEqual(sfxJudges("library", a, b).map(j => j.src), ["drop", "beat", "page"]); } finally { delete SFX_SRC.library; }
+});
