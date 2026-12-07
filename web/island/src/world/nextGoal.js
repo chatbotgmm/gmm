@@ -33,6 +33,8 @@ export const SHIFT_SPOTS = [
   { kind: "bath" },
   { kind: "cafe" },     // 2단계: ☕ 주문 맞추기
   { kind: "bakery" },   // 2단계: 🥐 굽기 타이밍
+  { kind: "library" },  // 3단계: 📚 책 제자리 꽂기
+  { kind: "stage" },    // 3단계: 🎭 박자 맞추기
 ];
 
 /** 떠날 마음 갈매미에게 해 줄 일(짧은 말). 정이 멀어짐·적응은 이야기, 살기 힘듦은 가장 힘든 살림 */

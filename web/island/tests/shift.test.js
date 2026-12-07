@@ -32,7 +32,7 @@ function perfectClinic(w, u, cl) {
 
 test("순수 규칙: 판 길이 30~90초 · 배속 묶음 · 숨결 박자 · 판정 · 별", () => {
   for (const k of Object.keys(SH.SHIFT_KINDS)) { const s = SH.shiftSecs(k); assert.ok(s >= 30 && s <= 90, `${k} ${s}`); assert.equal(SH.newRun(k, 1).secs, s); }
-  assert.equal(SH.shiftKindOf("clinic"), "clinic"); assert.equal(SH.shiftKindOf("hospital"), "clinic"); assert.equal(SH.shiftKindOf("bathhouse"), "bath"); assert.equal(SH.shiftKindOf("cafe"), "cafe"); assert.equal(SH.shiftKindOf("bakery"), "bakery"); assert.equal(SH.shiftKindOf("library"), null);
+  assert.equal(SH.shiftKindOf("clinic"), "clinic"); assert.equal(SH.shiftKindOf("hospital"), "clinic"); assert.equal(SH.shiftKindOf("bathhouse"), "bath"); assert.equal(SH.shiftKindOf("cafe"), "cafe"); assert.equal(SH.shiftKindOf("bakery"), "bakery"); assert.equal(SH.shiftKindOf("weatherStation"), null);
   assert.equal(SH.shiftSteps(3, { kind: "bath" }), 1, "판 동안 ×3 → ×1"); assert.equal(SH.shiftSteps(2, null), 2, "판이 없으면 그대로");
   assert.ok(SH.breathPeriod(300) < SH.breathPeriod(100) && SH.breathPeriod(100) < SH.breathPeriod(0), "아플수록 숨이 빠름");
   assert.equal(SH.breathPeriod(300), SH.BREATH_FAST); assert.equal(SH.breathPeriod(0), SH.BREATH_SLOW);
