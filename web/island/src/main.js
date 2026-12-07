@@ -76,6 +76,7 @@ import { shiftSteps } from "./world/shift.js";
 import { ShiftPanel } from "./ui/shiftPanel.js";
 import { ShiftFx } from "./ui/shiftFx.js";
 import { ShiftFx3d } from "./render/shiftFx3d.js";
+import { FarmPanel } from "./ui/farmPanel.js";
 import { Sfx } from "./audio/sfx.js";
 import { stepSurface } from "./audio/steps.js";
 import { SparkleView } from "./render/sparkles.js";
@@ -622,6 +623,57 @@ peekView.onHelp = b => startShift(b);
 peekView.extraRects = () => shiftPanel.rects();
 shiftPanel.onAgain = () => { if (peekView.isOpen) startShift(peekView.b); };
 hud.onHelp = b => startShift(b);
+// 🌱 밭 가꾸기(world/farmHand.js · ui/farmPanel.js): 밭 카드 「🙋 내가 가꿔 볼래요」 · 목표 줄 「밭」. 섬 위 칸마다 그림 단추, 가꾸는 동안 배속 ×1(frameBody)
+//  카메라: 보던 방향 그대로 밭이 화면 가운데에 들게 거리만 맞춤(가까운 비스듬히는 각도를 viewCam이 지킴). 가까이 볼 수 있게 가까운 한계만 잠깐 4 m로, 끝나면 처음 시점으로 되돌림
+const farmPanel = new FarmPanel({ sfx });
+let farmCam = null;
+const _fv = new THREE.Vector3();
+/** 격자 (gx, gz) → 화면 자리 { x, y, ok } (밭 칸 단추용) */
+function farmProj(gx, gz) {
+  const r = renderer.domElement.getBoundingClientRect(); _fv.set(toWorldX(gx), world.standHeight(gx, gz) + 0.2, toWorldZ(gz)).project(camera);
+  const x = r.left + (_fv.x * 0.5 + 0.5) * r.width, y = r.top + (-_fv.y * 0.5 + 0.5) * r.height;
+  return { x, y, ok: _fv.z < 1 && x > -40 && x < innerWidth + 40 && y > -40 && y < innerHeight + 40 };
+}
+/** 밭이 화면에 들게 카메라 맞추기(검토 반영 — 폰 가로에서 위 알림·안내가 위쪽 줄 칸을 덮지 않게):
+ *  쓸 수 있는 네모 = 위쪽 HUD(#chips · #top · 떠 있는 알림 #msg) 아래, 밭 띠(#farmBar, 폰 가로는 오른쪽 · 그 밖은 아래) 위·옆, 칸 단추 반 크기만큼 안쪽.
+ *  보던 방향 그대로 거리와 자리를 몇 번 고쳐 잼: 칸 네 귀퉁이가 네모의 가로 90% · 세로 85% 안에 들고, 밭 가운데가 네모 가운데에 오게(땅 위로만 옮김) */
+function farmFitBox() {
+  const W = innerWidth, H = innerHeight, rect = id => { const el = document.getElementById(id); if (!el || el.hidden) return null; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? r : null; };
+  let T = 8; for (const id of ["chips", "top", "msg"]) { const r = rect(id); if (r && r.top < H * 0.4) T = Math.max(T, r.bottom + 6); }
+  const bar = rect("farmBar"), side = bar && bar.left > W * 0.4;   // 폰 가로: 띠가 오른쪽 아래 → 밭은 그 왼쪽
+  const pad = 26, L = 8 + pad, R = (side ? bar.left - 8 : W - 8) - pad, B = (bar && !side ? bar.top - 6 : H - 64) - pad;
+  return { L, R, T: T + pad, B: Math.max(T + pad + 40, B) };
+}
+function fitFarmCam(b) {
+  const xs = b.cells.map(q => q[0]), zs = b.cells.map(q => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs) + 1, z0 = Math.min(...zs), z1 = Math.max(...zs) + 1;
+  const c = new THREE.Vector3(toWorldX((x0 + x1) / 2), world.standHeight((x0 + x1) / 2, (z0 + z1) / 2), toWorldZ((z0 + z1) / 2)), dir = camera.position.clone().sub(controls.target).normalize();
+  const box = farmFitBox(), bw = box.R - box.L, bh = box.B - box.T, bcx = (box.L + box.R) / 2, bcy = (box.T + box.B) / 2;
+  const fwd = new THREE.Vector3(-dir.x, 0, -dir.z).normalize(), sinE = Math.max(0.2, Math.abs(dir.y)), right = new THREE.Vector3(), t = c.clone();
+  let dist = 10;
+  const place = () => { controls.target.copy(t); camera.position.copy(t).addScaledVector(dir, dist); camera.lookAt(t); camera.updateMatrixWorld(); };
+  const measure = () => { place(); let ax = Infinity, bx = -Infinity, ay = Infinity, by = -Infinity;
+    for (const [gx, gz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { const q = farmProj(gx, gz); ax = Math.min(ax, q.x); bx = Math.max(bx, q.x); ay = Math.min(ay, q.y); by = Math.max(by, q.y); }
+    return { ax, bx, ay, by }; };
+  for (let k = 0; k < 8; k++) {                                                   // 옮기기와 거리 맞추기를 따로 재며 번갈아(한꺼번에 하면 출렁임)
+    let m = measure(); const mpp = 2 * dist * Math.tan(camera.fov * Math.PI / 360) / innerHeight; right.setFromMatrixColumn(camera.matrixWorld, 0); right.y = 0; right.normalize();
+    t.addScaledVector(right, ((m.ax + m.bx) / 2 - bcx) * mpp).addScaledVector(fwd, -((m.ay + m.by) / 2 - bcy) * mpp / sinE);   // 밭 가운데 → 네모 가운데
+    m = measure(); dist = Math.max(4, Math.min(40, dist * Math.max((m.bx - m.ax) / (bw * 0.9), (m.by - m.ay) / (bh * 0.85), 0.05)));
+  }
+  controls.target.copy(t); camera.position.copy(t).addScaledVector(dir, dist); camera.lookAt(t); camera.updateMatrixWorld();
+}
+function startFarm(b) {
+  if (!b || !world.canFarm(b) || inRoom() || tools.mode !== "view") return false;
+  if (!world.farmStart(b)) return false;
+  hud.houseCard(null); unitControl.setFollow(null, true);
+  if (!farmCam) farmCam = { p: camera.position.clone(), t: controls.target.clone(), min: controls.minDistance };
+  controls.minDistance = Math.min(controls.minDistance, 4); farmPanel.open(world, b); fitFarmCam(b); return true;   // 띠를 먼저 띄워야 맞출 네모를 잼
+}
+function endFarm() {
+  if (world.farmHand) world.farmEnd("stop"); farmPanel.close();
+  if (farmCam) { controls.minDistance = farmCam.min; if (!inRoom()) { controls.target.copy(farmCam.t); camera.position.copy(farmCam.p); } farmCam = null; }
+}
+farmPanel.onExit = endFarm;
+hud.onFarm = b => startFarm(b);
 installKeys({ hud, tools, roomView: { get isOpen() { return inRoom(); } } });   // 💬 이야기 판(#talk)이 생긴 뒤에 — Esc·뒤로·단축키 막기가 이야기도 「열린 창」으로 봄(R11 검토). 집 방·들여다보기 둘 다 「방」(Esc는 각자 닫음)
 
 const powerRange = new PowerRange({ scene, camera, controls, getWorld: () => world, card: document.getElementById("houseCard") });   // 풍차 전기 범위 고리(풍차를 누르거나 풍차·가로등 자리를 고를 때)
@@ -629,6 +681,7 @@ const powerRange = new PowerRange({ scene, camera, controls, getWorld: () => wor
 // 건물이면 카드: 집·공사장·밭·의원·잡화점은 hud(bldView.js), 풍차는 powerRange, 전기 없는 가로등·가게는 noPower(열린 카드면 까닭만 덧붙임)
 // 🗼 등대(모델이나 문 앞 🗝️ 열쇠 표)를 누르면: 왜 꺼져 있고 무엇을 하면 켜지는지 한 줄(world/story.js lighthouseNote), 비밀 수첩이 생긴 뒤면 알림을 눌러 수첩으로
 unitControl.onTapGround = (c, e) => {
+  if (farmPanel.isOpen) { farmPanel.closePick(); hud.houseCard(null); return; }   // 🌱 밭 가꾸기 중: 땅을 누르면 작물 고르기 줄만 닫음(카드·흔들기 없음 — 칸 단추로만 손을 씀)
   const s = (e && sparkleView?.hit(e.clientX, e.clientY, camera, renderer.domElement)) || world.sparkleNear(c.gx, c.gz);
   if (s && world.pickSparkle(s.id)) { hud.houseCard(null); powerRange.tap(null); noPower.tap(null); return; }   // 빈 땅을 누른 것처럼 열린 카드는 닫음
   const id = world.grid.get(c.x, c.z)?.occupiedId, b = id && world.buildings.get(id), hb = !b && world.harbor?.();
@@ -654,6 +707,7 @@ function shakeTreeAt(c, e) {
 const noPower = new NoPowerBadges({ camera, overlay, getWorld: () => world, getViews: () => buildingViews, card: document.getElementById("houseCard") });   // 전기 범위 밖 가로등·등불 건물 위 「전기 없음」 말풍선
 // 첫 탭 규칙(갈매미·땅보다 먼저): 💤 꿈방울을 누르면 터뜨려 잠꼬대 → ✨ 반짝이를 누르면 줍기. 아니면 unitControl이 하던 대로(갈매미 따라가기·땅 누르기)
 unitControl.onTapFirst = e => {
+  if (farmPanel.isOpen) { farmPanel.closePick(); return true; }   // 🌱 밭 가꾸기 중: 섬(갈매미·반짝이·땅)을 눌러도 따라가거나 카드를 열지 않음 — 카메라가 밭을 떠나 칸 단추가 사라지지 않게(손은 칸 단추로만)
   const dom = renderer.domElement, id = dreamView?.hit(e.clientX, e.clientY, camera, dom), u = id != null && world.units.find(o => o.unitId === id), r = u && dreams.pop(u);
   if (r) { dreamView.pop(id, r.talk, r.gain); hud.status(r.gain > 0 ? `${r.line}, 🫧 +${r.gain} 꿈방울 ${r.purse}개` : r.line, { kind: "info" }); sfx.chime([523, 659, 784], 0.12, 0.08); return true; }   // 🫧 꿈방울 +1(world/dreamShop.js): 방울 자리에 +1 🫧 말풍선 + 알림 줄 꼬리
   const s = sparkleView?.hit(e.clientX, e.clientY, camera, dom);
@@ -811,12 +865,14 @@ function tickClock() {
 function frameBody() {
   if (quality.skip(performance.now())) { requestAnimationFrame(frame); return; }   // 성능 우선: 30fps 상한
   const dt = Math.min(clock.getDelta(), 0.05); simT += dt;
-  const steps = shiftSteps(simSteps(simSpeed, edition.speed), world.shift);                                // ⏩ 배속(유료판 ×1·×2·×3) × 시간 배수(시험) — 프레임당 최대 12번, 한 번의 dt는 그대로(0.05초 이하)
+  const steps = shiftSteps(simSteps(simSpeed, edition.speed), world.shift || world.farmHand);   // 🌱 밭 가꾸기도 거들기 판처럼 ×1                                // ⏩ 배속(유료판 ×1·×2·×3) × 시간 배수(시험) — 프레임당 최대 12번, 한 번의 dt는 그대로(0.05초 이하)
   world.showNumbers = !!tools && tools.mode !== "view";                           // 건설 모드에서만 갈매미 말풍선에 자원·돈 숫자(나무+2 · 🪙+12)
   if (ready) for (let k = 0; k < steps; k++) world.update(dt);                    // 불러오는 동안은 멈춤(탭이 숨으면 프레임 자체가 멈춤 + dt 상한 0.05초)
   shiftPanel.update(world, dt, peekView.isOpen);                                   // 🙋 거들기 판·결과 카드(판 동안 위 steps는 1 — 배속 ×1로 묶음, 일시정지 없음)
   shiftFx.update(world, dt, peekView.isOpen);                                      // ✨ 거들기 효과: 판정 팝·입자·콤보·별 막대·결과 카드 별·동전·하트(판 바깥에선 쉼)
   if (!peekView.isOpen) shiftFx3d.update(world, dt);                              // ✨ 들여다보기를 닫으면 3D 효과를 비우고 떼어냄(한 번만 일하고 그다음은 바로 돌아감)
+  if (farmPanel.isOpen && (inRoom() || tools.mode !== "view" || !world.farmHand)) endFarm();   // 🌱 방·건설 모드로 가거나 다른 섬을 불러오면 가꾸기 끝
+  else if (farmPanel.isOpen) farmPanel.update(world, dt, farmProj);                                   // 🌱 밭 가꾸기 띠·칸 단추
   stepGridLines(dt, gridShown({ mode: tools?.mode, on: hud?.gridOn, room: inRoom() }));   // 건설 모드 격자선(▦, 땅 셰이더 세기만)
   peekLog.attach(world); if (peekView.isOpen && peekView.world !== world) peekView.close();                                                          // 들여다보기 사건 버퍼(안 볼 때도 카페·병원 사건만 쌓음 · 저장 안 함)
   if (talkView.isOpen && !world.units.includes(talkView.cur.u)) talkView.close(true);   // 💬 이야기하던 갈매미가 섬을 떠났거나 다른 섬을 불러옴: 이야기를 닫고 카메라를 되돌림(R11 검토)

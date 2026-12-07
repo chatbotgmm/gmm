@@ -16,6 +16,7 @@ import { josa } from "../util.js";
 /** 배낭 그림: 물건마다 서로 다른 그림 하나(같은 🎁를 돌려쓰지 않음 — tests/bagview.test.js가 겹침을 봄).
  *  드문 반짝이는 바탕 반짝이와 닮았지만 다른 그림 */
 export const BAG_ICON = {
+  babyCarrot: "🥕", babyCabbage: "🥬", babyOnion: "🧅",   // 🌱 밭 가꾸기 선물거리(farmHand.js gift)
   bottle: "🍾", pearl: "🦪", chair: "🪑", table: "🪸", bookshelf: "📚", bed: "🛏️", petal: "🔖", conch: "🐌", maple: "🍁", iceshell: "❄️", stardust: "🌠",
   festSpring: "💮", festSummer: "🌊", festAutumn: "🏮", festWinter: "🛋️", stampRug: "🧶", stampLamp: "🪔", stampShelf: "🗄️", stampBed: "🌌",
   shell: "🐚", seaglass: "💎", goby: "🐟", postcard: "📮", blossom: "🌸", clover: "🍀", acorn: "🌰", pinecone: "🌲", icicle: "🧊",

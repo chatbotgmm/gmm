@@ -496,6 +496,10 @@ export const ITEMS = [
   { id: "cloudSofa", name: "구름 소파",     rarity: "epic",   furniture: "cloudSofa", dream: 7 },
   { id: "starShelf", name: "별자리 책장",   rarity: "epic",   furniture: "starShelf", dream: 9 },
   { id: "dreamBed",  name: "꿈방울 침대",   rarity: "legend", furniture: "dreamBed",  dream: 12 },
+  // 🌱 밭 가꾸기 선물거리(farm = 작물 id: 내 손으로 거두면 그날 세 번째마다 하나, world/farmHand.js). 맨 뒤에 붙여 기존 줄 순서가 그대로
+  { id: "babyCarrot",  name: "꼬마 당근",   rarity: "common", gift: true, farm: "carrot" },
+  { id: "babyCabbage", name: "아기 양배추", rarity: "common", gift: true, farm: "cabbage" },
+  { id: "babyOnion",   name: "꼬마 쪽파",   rarity: "common", gift: true, farm: "onion" },
 ];
 // 🪵 공사 재료로 쓰는 내 물건(ITEMS와 따로: 낚시·선물·상인 팔기·도감에 섞이지 않게). 내 주머니(world.items)에 같이 담김.
 //  mat = 저장고에 넣으면 되는 공사 재료(world/treeShake.js FIREWOOD_WOOD개씩)

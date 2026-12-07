@@ -8,6 +8,10 @@ import { terrainHeight } from "../world/terrain.js";
 import { poolFor } from "./instances.js";
 import { placeEl, showEl } from "../util.js";
 import { DRY_BELOW } from "../world/farming.js";
+import { cropOf } from "../world/farmHand.js";
+/** 칸 작물 → 모델 번호: 당근 0 · 양배추 1 · 쪽파 2(쪽파는 모델 파일이 없어 가는 원기둥 몇 개로 만듦). 농부가 심은 칸은 계절에 쉬는 작물 대신 다른 하나(farmHand.js cropOf) */
+export const cropModelK = (p, season) => ({ carrot: 0, cabbage: 1, onion: 2 })[cropOf(p, season)] ?? 0;
+export const PULL_SECS = 0.45;   // 🌱 거둔 칸 작물이 쏙 뽑혀 올라가는 시간(화면만, 값과 무관)
 /** 화면에 이름표를 띄울 구역: 건물 자리(은행·시장)만. 연못·숲·고지대·동굴·낚시터·밭·작은 섬 같은 자연·지형 이름표는 띄우지 않음(사용자 요청) */
 export const ZONE_LABELED = new Set(["bank", "market"]);
 
@@ -54,8 +58,17 @@ export class LifeViews {
       scene.add(g); const c = { p, g }; this.crops.push(c); this.swapCrop?.(c);
     };
     // 작물 모델(사용자 제공 당근·양배추): 받으면 싹 4개 대신 칸마다 하나(칸 위치로 번갈아)
-    const swap = c => { if (!this.cropModels || c.g.userData.model) return; c.g.clear(); const k = (c.p.x + c.p.z) % 2, src = this.cropModels[k], m = src.clone(true); m.scale.setScalar(k ? 0.6 : 0.62); c.g.add(m); c.g.userData.model = true; poolFor(scene).add(m); };
-    Promise.all(["assets/props/carrot_{T}.glb", "assets/props/cabbage_{T}.glb"].map(u => rawModel(u))).then(ms => { this.cropModels = ms; this.crops.forEach(swap); }).catch(() => {});
+    //  🌱 플레이어가 심은 칸은 고른 작물 모델로(world/farmHand.js cropOf — 안 고른 칸은 예전처럼 칸 위치로). 작물이 바뀌면 update에서 다시 바꿔 끼움
+    const swap = c => { const k = cropModelK(c.p, world.season); if (!this.cropModels || (c.g.userData.model && c.k === k)) return;
+      if (c.m) poolFor(scene).remove(c.m); c.g.clear(); const src = this.cropModels[k], m = src.clone(true); m.scale.setScalar(k === 2 ? 1 : k ? 0.6 : 0.62); c.g.add(m); c.g.userData.model = true; c.k = k; c.m = m; poolFor(scene).add(m); };
+    const onion = () => { const g = new THREE.Group(), leaf = new THREE.MeshStandardMaterial({ color: 0x5fae3e, roughness: 0.8 }), bulb = new THREE.MeshStandardMaterial({ color: 0xf4f1e4, roughness: 0.7 }),
+        lg = new THREE.CylinderGeometry(0.018, 0.03, 0.42, 5).translate(0, 0.21, 0), bg = new THREE.SphereGeometry(0.055, 7, 5).scale(1, 0.8, 1).translate(0, 0.03, 0);
+      for (const [dx, dz, tilt] of [[-0.08, -0.05, 0.12], [0.07, -0.06, -0.1], [0, 0.08, 0.06], [-0.1, 0.09, -0.14], [0.11, 0.07, 0.15]]) {
+        const s = new THREE.Group(); s.position.set(dx, 0, dz); s.rotation.set(tilt, 0, -tilt);
+        const l = new THREE.Mesh(lg, leaf), b = new THREE.Mesh(bg, bulb); l.castShadow = true; s.add(b, l); g.add(s); }
+      return g; };
+    Promise.all(["assets/props/carrot_{T}.glb", "assets/props/cabbage_{T}.glb"].map(u => rawModel(u))).then(ms => { this.cropModels = [...ms, onion()]; this.crops.forEach(swap); }).catch(() => {});
+    world.on("plotPulled", e => { const c = this.crops.find(o => o.p === e.p); if (c) c.pull = PULL_SECS; });   // 🌱 내 손으로 거둠: 작물이 쏙 뽑혀 올라갔다 사라짐
     this.swapCrop = swap;
     world.plots.forEach(addCrop);
     world.on("plotAdded", p => { addCrop(p); this.soilDirty = true; });              // 목수가 지은 밭
@@ -201,10 +214,15 @@ export class LifeViews {
     const phone = SOIL_ICON_NEAR[document.documentElement.dataset.form], iconNear = phone ?? SOIL_ICON_FAR; let nIcon = 0;
     for (const c of this.crops) {
       const { p, g } = c, grow = p.stage === "growing" ? 1 - Math.max(0, p.t) / (p.grow || 40) : p.stage === "ripe" ? 1 : 0, sc = p.stage === "ripe" ? 1 : cropStageScale(grow);   // 자라는 단계 3가지(새싹·반쯤·다 자람)
+      if (c.pull > 0) {                                                            // 🌱 쏙 뽑힘: 위로 튀어 오르며 작아짐(PULL_SECS) — 끝나면 빈 칸
+        if ((c.pull -= dt) > 0 && p.stage === "empty") { const f = 1 - c.pull / PULL_SECS; g.visible = true; g.position.y = this.world.standHeight(p.x + 0.5, p.z + 0.5) + 0.06 + Math.sin(f * Math.PI * 0.5) * 0.7; g.scale.setScalar(1 + 0.35 * Math.sin(f * Math.PI) - 0.6 * f * f); g.rotation.y = f * 2.5; c.sc = -1; continue; }
+        c.pull = 0; g.rotation.y = 0;
+      }
       g.visible = p.stage !== "empty"; if (c.sc !== sc) { c.sc = sc; g.scale.setScalar(sc); }
+      if (g.userData.model && p.stage !== "empty" && c.k !== cropModelK(p, this.world.season)) this.swapCrop(c);   // 🌱 고른 작물(계절에 쉬는 작물이면 다른 하나)이 칸 모델과 다르면 바꿔 끼움
       if (!g.userData.model) for (const m of g.children) m.material = p.stage === "ripe" ? this.cropRipe : this.cropGreen;
       else g.position.y = this.world.standHeight(p.x + 0.5, p.z + 0.5) + 0.06 - (p.stage === "ripe" ? 0 : 0.05 * (1 - sc));   // 모델: 단계마다 커지고 땅 위로
-      if ((p.moisture ?? 1) >= DRY_BELOW || p.stage === "ripe") continue;          // 목마른 칸(거둘 것은 빼고): 칸 위 💧(가까울 때만)
+      if ((p.moisture ?? 1) >= DRY_BELOW || p.stage === "ripe" || this.world.farmHand) continue;          // 🌱 밭 가꾸기 중엔 칸 단추(ui/farmPanel.js)가 💧를 보여 줌 · 목마른 칸(거둘 것은 빼고): 칸 위 💧(가까울 때만)
       tmp.set(toWorldX(p.x + 0.5), this.world.standHeight(p.x + 0.5, p.z + 0.5) + 0.35, toWorldZ(p.z + 0.5));
       if (camera.position.distanceTo(tmp) > iconNear) continue; tmp.project(camera); if (tmp.z > 1 || Math.abs(tmp.x) > 1.1 || Math.abs(tmp.y) > 1.1) continue;
       const e = this.soilIcons[nIcon] ||= (() => { const d = document.createElement("div"); d.className = "soilw"; d.textContent = "💧"; d.hidden = true; this.overlay.appendChild(d); return d; })();

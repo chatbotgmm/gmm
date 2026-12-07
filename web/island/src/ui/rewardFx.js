@@ -37,7 +37,7 @@ export const REWARD_ITEM_ICON = {
   fireflyJar: "✨", starNote: "⭐", moonShell: "🌙", glowWeed: "🌿",
   pinkShell: "🐚", heartGlass: "💗", rainbowGoby: "🐠", farPostcard: "💌", doubleBlossom: "🌸", fiveClover: "🍀", goldAcorn: "🌰", snowCone: "❄️", starIcicle: "🌟",
   blueFirefly: "💫", wishNote: "🌠", crescentShell: "🌙", rainbowWeed: "🌈",
-  goldLetter: "💌", starBrooch: "⭐", bouquet: "💐", rainbowShell: "🌈", snowGlobe: "❄️", fishTin: "🥫", crownCookie: "👑", knitScarf: "🧣",
+  goldLetter: "💌", starBrooch: "⭐", bouquet: "💐", rainbowShell: "🌈", snowGlobe: "❄️", fishTin: "🥫", crownCookie: "👑", knitScarf: "🧣", babyCarrot: "🥕", babyCabbage: "🥬", babyOnion: "🧅",
   firewood: "🪵",
   medalRug: "🏅", medalLamp: "🎣", medalShelf: "🏆", plant: "🪴", bormChair: "🪑",
   dreamRug: "🧶", moonLamp: "🌙", starPot: "🪴", cloudSofa: "☁️", starShelf: "📚", dreamBed: "🛏️",
@@ -58,6 +58,8 @@ export function rewardOf(ev, a, world) {
     case "treeDrop": { const it = a.item; if (!it) return null;   // 🌲 나무를 흔들어 떨어진 것 → 내 주머니(장작은 오늘 몇 개째인지)
       const line = a.kind === "wood" ? `🪵 오늘 ${a.today ?? 1}/${a.cap ?? 8} · 🎒 배낭에서 저장고에 넣어요` : a.kind === "cone" ? `🌲 나무에서 툭! 아주 드물게 떨어져요` : "🌳 나무에서 떨어졌어요 · 🎁 내 주머니에 쏙!";
       return { tier: "medium", ...(it.rareOf ? { rare: true, ms: RF_RARE_MS } : {}), icon: itemIcon(it), title: got(nameOf(it)), line, to: "bag", snd: "glint", key: `tree:${it.id}` }; }
+    case "farmGift": { const it = a.item; if (!it) return null;   // 🌱 내 손으로 거둔 밭에서 가끔 나온 꼬마 작물 → 내 주머니(오늘 몇 개째인지)
+      return { tier: "medium", icon: itemIcon(it), title: got(nameOf(it)), line: `🌱 밭에서 쏙 오늘 ${a.today ?? 1}/${a.cap ?? 2}개 내 주머니로`, to: "bag", snd: "glint", key: `farm:${it.id}`, gift: { id: it.id, name: nameOf(it) } }; }
     case "greet": { const it = a.item, u = a.u; if (!it || !u) return null;   // 오늘의 첫 인사: 실제 날짜마다 한 번 갈매미가 문 앞으로 달려와 준 작은 물건
       const n = a.meet?.length || 0;   // ☀️ 아침 모임(World.morningMeet): 모인 수
       return { tier: "medium", icon: itemIcon(it), title: got(nameOf(it)), line: n > 1 ? `💛 오늘의 첫 인사 ☀️ 은행 앞에 ${n}마리가 모였어요` : `💛 ${u.name}의 오늘의 첫 인사 🎁 내 주머니로`, to: "bag", snd: "glint", key: "greet" }; }
@@ -128,7 +130,7 @@ export function rewardOf(ev, a, world) {
   }
 }
 /** 이 이벤트들은 보상 화면이 알림을 맡음(알림 줄에는 안 띄우고 지난 알림에만 남김). small(세금·숙박비)은 알림 줄 한 줄도 그대로 */
-export const REWARD_EVENTS = ["greet", "storyPiece", "storyRestore", "storyEnd", "storySeed", "storyPostcard", "sparkle", "stampBuy", "medalGift", "donateGift", "festivalEnd", "starUp", "dailyDone", "bondStage", "wishDone", "fussSolved", "donate", "fishRecord", "tax", "lodging", "evolve", "giantMove", "guestPay", "guestWish", "guestDelight", "guestLeave", "guestSettle", "guestMeet", "treeDrop"];
+export const REWARD_EVENTS = ["greet", "storyPiece", "storyRestore", "storyEnd", "storySeed", "storyPostcard", "sparkle", "stampBuy", "medalGift", "donateGift", "festivalEnd", "starUp", "dailyDone", "bondStage", "wishDone", "fussSolved", "donate", "fishRecord", "tax", "lodging", "evolve", "giantMove", "guestPay", "guestWish", "guestDelight", "guestLeave", "guestSettle", "guestMeet", "treeDrop", "farmGift"];
 
 /** small 합치기: add(r, now) → 새로 띄울 것인지 합친 것인지. due(now) → 합치기가 끝나 날릴 것들 [{ to, n, icon, line }] */
 export function makeSmallSum(win = RF_SUM_MS) {

@@ -524,6 +524,7 @@ export class Hud {
     if (act === "stab") { const v = +t.dataset.v;                                 // 🏚️ 저장고 물가 안정 세기: 알림은 카드 단추 밑 글과 같은 말(bldView.js stabSubOf)
       if (w.setGranaryStab?.(v)) this.status(stabToastOf(v, `🪙${w.monOn?.() ? scaleP(E.FOOD_PRICE, w.bank.mon.P) : E.FOOD_PRICE}`), { kind: "info" }); this.syncBldCard(); return; }
     if (act === "peek") { document.getElementById("houseCard").hidden = true; this.onPeek?.(b); return; }
+    if (act === "farm") { document.getElementById("houseCard").hidden = true; this.onFarm?.(b); return; }   // 🌱 내가 가꿔 볼래요: 밭 가꾸기(main.js startFarm)
     if (act === "help") { document.getElementById("houseCard").hidden = true; this.onHelp?.(b); return; }   // 🙋 내가 맡아 볼래요: 들여다보기 + 거들기 한 판(main.js startShift)   // 🚪 안 들여다보기(main.js openPeek)
     if (act === "settings") { document.getElementById("houseCard").hidden = true; this.openPhone(); this.openApp("settings"); return; }   // 🔧 자세히 보기 켜기(설정)
     if (act === "stamp") { document.getElementById("houseCard").hidden = true; this.openStampShop(); return; }
@@ -1243,6 +1244,7 @@ export class Hud {
     if (at.app) { this.leaveRoom?.(); const bank = at.app === "bank" || at.app === "mon" || at.app === "rate"; if (bank) this.bankTab = at.app === "rate" && this.world.monInfo?.() ? "rate" : at.app === "mon" && VIEW.adv ? "mon" : "vault"; this.openPhone(); this.openApp(bank ? "bank" : at.app); return true; }   // 📱 앱(금고·물가 경보 → 은행 앱의 그 탭)
     if (at.x != null && at.z != null) { this.leaveRoom?.(); if (this.tools.mode !== "view") this.tools.setMode("view"); this.onGotoXZ?.(at.x, at.z); return true; }   // 🗝️ 칸 자리(이야기 반짝이·등대·동굴)
     const u = at.u != null ? w.units.find(o => o.unitId === at.u) : null, b = at.b != null ? w.buildings.get(at.b) : null;
+    if (b && at.farm && this.onFarm && w.canFarm?.(b)) { this.leaveRoom?.(); if (this.tools.mode !== "view") this.tools.setMode("view"); this.onFarm(b); return true; }   // 🌱 목표 줄 「밭」: 바로 밭 가꾸기로
     if (!u && !b) { this.status("그 갈매미·건물은 이제 없어요", { kind: "info" }); return false; }
     this.leaveRoom?.(); if (this.tools.mode !== "view") this.tools.setMode("view");
     if (u) this.onUnitFollow?.(u); else { this.onGoto?.(b); if (document.getElementById("houseCard").hidden) this.status(`📍 ${atLabel(w, at).replace(/ 가기$/, "")} 왔어요`, { kind: "info" }); }   // 카드가 없는 건물(시장·은행·장식…): 어느 건물로 왔는지 한 줄

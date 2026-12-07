@@ -40,7 +40,7 @@ test("값은 한 곳: 긴급 발행 3개 · 손님 부르기 8개 · 꿈 가구 
 });
 
 test("꿈 가구는 낚시로 안 나옴(맨 뒤에 붙여 기존 낚시 결과 그대로)", () => {
-  const dreamIdx = ITEMS.findIndex(i => i.dream > 0); assert.ok(ITEMS.slice(dreamIdx).every(i => i.dream > 0), "ITEMS 맨 뒤에");
+  const dreamIdx = ITEMS.findIndex(i => i.dream > 0); assert.ok(ITEMS.slice(dreamIdx).every(i => i.dream > 0 || i.gift), "ITEMS 맨 뒤에(그 뒤로는 낚시로 안 나오는 선물거리만 — 밭 가꾸기 꼬마 작물)");
   const rnd = seededRandom(9); for (let i = 0; i < 3000; i++) assert.ok(!rollItem({ skills: {} }, rnd, "summer", 3).dream);
 });
 
