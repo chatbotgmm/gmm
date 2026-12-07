@@ -3,22 +3,29 @@
 //  · 차례(중요도): 기다리는 갈매미 → 떠날까 고민 → 떠난 갈매미 → 금고 → 공사 멈춤 → 공사 → 밭 → 배 손님 → 선물 → 소원 → 비밀 수첩 → 물고기 → 보고 싶대 → 떠난 손님 → 엽서
 //  · 한 화면에 TILE_CAP(8)개까지. 넘치면 앞 7개 + 「+N」 타일(누르면 나머지를 펼침)
 //  · 갈매미가 하는 말(문 앞 부탁·소원)은 글 대신 갈매미 얼굴 + 이름표 + 💭 그림 하나(gull 타일)
+//    얼굴은 모두 같은 🐦(밭 🌾·물고기 🎣·공사 🔨 타일과 헷갈리지 않게) + 직업 그림은 얼굴 아래 작은 배지(badge)
+//  · 📮 우체국 특전은 그대로: 우체국이 없으면(ctx.post === false) 소원 갈매미 타일 대신 📮🔒 타일 하나(소원 수만). 기다리는 갈매미는 우체국과 상관없이 나옴(예전 편지와 같음)
 //  · 「떠나기 전 마을 소식」 같은 글 목록은 넣지 않음(💬 소식지에 이미 있음)
-// 타일 하나: { key, icon, big, small, go, label, gull? = { face, name, bubble } }
+// 타일 하나: { key, icon, big, small, go, label, gull? = { face, name, bubble, badge } }
 //  go = hud.gotoAt가 받는 곳({ app } · { u } · { b } · { x, z } · { thread }) 또는 null(누를 곳 없음)
 //  label = 화면 읽기 프로그램·툴팁용 짧은 문장(눈에는 안 보임)
-import { awaySpan, AWAY_CAP_HOURS } from "../world/news.js";
+import { awaySpan, AWAY_CAP_HOURS, countNames } from "../world/news.js";
+import { itemIcon } from "./rewardFx.js";
 
 export const TILE_CAP = 8;
 const NEWS = { thread: "news" };
 const cut = (s, n = 5) => { const t = [...String(s ?? "")]; return t.length > n ? t.slice(0, n - 1).join("") + "…" : t.join(""); };   // 한 타일 큰 글자는 짧게
 const many = (list, name = x => x) => list.length === 1 ? cut(name(list[0])) : `×${list.length}`;
+const FACE = "🐦";
+/** 돈 숫자를 짧게: 12345 → "1.2만"(타일 글자 6자 안에 들게) */
+export const coin = n => { n = Math.round(Math.abs(n || 0)); return n >= 10000 ? `${(n / 10000).toFixed(n >= 100000 ? 0 : 1).replace(/\.0$/, "")}만` : String(n); };
 
 /** 다녀온 사이 보고(world.applyAway) → 중요도 차례의 타일 목록(자르지 않음).
- *  ctx: { wishes: [{ uid, who, icon }], came: [{ name }](배로 온 손님), left: [{ g: { name } }](떠난 손님), mail(엽서 | null),
- *         faceOf(uid) → 그림 글자, uidOf(name) → unitId | null, at: { plot, door, dock }(각 { x, z } | null) } */
+ *  ctx: { wishes: [{ uid, who, icon }], came: [{ name }](배로 온 손님), left: [{ g: { name } }](떠난 손님), mail(엽서 | null), post(우체국 있음, 기본 true),
+ *         badgeOf(uid) → 직업 그림 글자(얼굴 배지), uidOf(name) → unitId | null, at: { plot, door, dock }(각 { x, z } | null) } */
 export function awayTiles(report, ctx = {}) {
-  const r = report || {}, at = ctx.at || {}, faceOf = ctx.faceOf || (() => "🐦"), uidOf = ctx.uidOf || (() => null);
+  const r = report || {}, at = ctx.at || {}, badgeOf = ctx.badgeOf || (() => ""), uidOf = ctx.uidOf || (() => null);
+  const gull = (id, name, bubble) => ({ face: FACE, name, bubble, badge: badgeOf(id) || "" });
   const follow = name => { const id = uidOf(name); return id != null ? { u: id } : null; };
   const out = [], put = t => out.push({ go: null, small: "", ...t });
   const money = r.money || {}, built = r.built || [], gifts = r.gifts || [], catches = r.catches || [];
@@ -27,13 +34,13 @@ export function awayTiles(report, ctx = {}) {
   if (waiter) {                                                                    // 🏦 은행 앞에서 기다리는 갈매미: 얼굴 + 이름 + 무슨 일인지 그림 하나
     const say = String(waiter.say || ""), wish = wishes.find(x => x.uid === waiter.id);
     const bubble = say.startsWith("💭") ? `💭${wish?.icon || say.replace(/^💭\s*/, "").split(" ")[0] || ""}` : /지었어/.test(say) ? "🔨" : "♥";
-    put({ key: "waiter", icon: faceOf(waiter.id), big: cut(waiter.who, 6), small: "", go: { u: waiter.id }, label: `은행 앞에서 ${waiter.who} 기다려요: ${say}`,
-      gull: { face: faceOf(waiter.id), name: waiter.who, bubble } });
+    put({ key: "waiter", icon: FACE, big: cut(waiter.who, 6), small: "", go: { u: waiter.id }, label: `은행 앞에서 ${waiter.who} 기다려요: ${say}`,
+      gull: gull(waiter.id, waiter.who, bubble) });
   }
   if (worry.length) put({ key: "worry", icon: "😟", big: many(worry, g => g.name), small: "떠날까…", go: follow(worry[0].name), label: `${worry.map(g => g.name).join(", ")} 떠날까 고민 중` });
   if (left.length) put({ key: "left", icon: "🧳", big: many(left, g => g.name || "×1"), small: "떠났어요", go: NEWS, label: left.map(g => g.text).join(" · ") || "떠난 갈매미" });
   const inc = (money.tax || 0) + (money.repay || 0) + (money.lodging || 0), wages = money.wages || 0;
-  if (inc || wages) put({ key: "money", icon: "🪙", big: inc ? `+${inc}` : `−${wages}`, small: inc && wages ? `품삯 −${wages}` : inc ? "금고" : "품삯", go: { app: "bank" },
+  if (inc || wages) put({ key: "money", icon: "🪙", big: inc ? `+${coin(inc)}` : `−${coin(wages)}`, small: inc && wages ? `🔨−${coin(wages)}` : inc ? "금고" : "품삯", go: { app: "bank" },   // 품삯은 🔨 + 숫자만(좁은 화면에서 안 잘리게)
     label: `금고 ${inc ? `+${inc}` : ""}${wages ? ` 품삯 −${wages}` : ""}`.trim() });
   if (r.buildStop) put({ key: "stop", icon: "🏦", big: "부족", small: "공사 쉼", go: { app: "bank" }, label: "금고가 모자라 공사가 쉬어요" });
   if (built.length) {
@@ -45,15 +52,16 @@ export function awayTiles(report, ctx = {}) {
   if (came.length) put({ key: "boat", icon: "⛵", big: "🐦".repeat(Math.min(3, came.length)) + (came.length > 3 ? `+${came.length - 3}` : ""), small: "부두", go: at.dock || null,
     label: `배 손님: ${came.map(g => g.name).join(", ")}` });
   if (gifts.length) {
-    const door = gifts.filter(g => !g.pocket);
-    put({ key: "gift", icon: "🎁", big: many(gifts, g => g.name), small: door.length ? "문 앞" : "주머니", go: door.length ? at.door || null : { app: "bag" },
-      label: `선물: ${gifts.map(g => g.name).join(", ")}` });
+    const door = gifts.filter(g => !g.pocket);   // 그림은 첫 선물의 물건 그림(모르면 🎁) · 하나면 이름, 여럿이면 ×N(이름은 읽기용 label에 묶어서)
+    put({ key: "gift", icon: gifts[0].k ? itemIcon(gifts[0].k) : "🎁", big: many(gifts, g => g.name),
+      small: door.length ? "문 앞" : "주머니", go: door.length ? at.door || null : { app: "bag" }, label: `선물: ${countNames(gifts.map(g => g.name))}` });
   }
-  for (const x of wishes) {                                                         // 💭 소원: 갈매미 얼굴 + 이름 + 소원 그림(기다리는 갈매미와 같으면 한 번만)
-    if (waiter && x.uid === waiter.id) continue;
-    put({ key: `wish:${x.uid}`, icon: faceOf(x.uid), big: cut(x.who, 6), go: x.uid != null ? { u: x.uid } : null, label: `${x.who}의 소원${x.text ? `: ${x.text}` : ""}`,
-      gull: { face: faceOf(x.uid), name: x.who, bubble: `💭${x.icon || ""}` } });
-  }
+  const wishOthers = wishes.filter(x => !(waiter && x.uid === waiter.id));          // 기다리는 갈매미의 소원은 그 타일에 이미 있음
+  if (ctx.post === false) {                                                         // 📮 우체국이 없으면 소원은 자물쇠 타일 하나(우체국을 지을 까닭)
+    if (wishOthers.length) put({ key: "post", icon: "📮", big: "🔒", small: `💭×${wishOthers.length}`, go: null, label: `우체국이 생기면 소원 ${wishOthers.length}개를 편지로 알려 줘요` });
+  } else for (const x of wishOthers)                                                // 💭 소원: 갈매미 얼굴 + 이름 + 소원 그림
+    put({ key: `wish:${x.uid}`, icon: FACE, big: cut(x.who, 6), go: x.uid != null ? { u: x.uid } : null, label: `${x.who}의 소원${x.text ? `: ${x.text}` : ""}`,
+      gull: gull(x.uid, x.who, `💭${x.icon || ""}`) });
   if (story.length) put({ key: "story", icon: "🔑", big: "새 쪽", small: "비밀", go: { app: "story" }, label: story.join(" ") });
   if (catches.length) { const rare = catches.some(c => c.fish?.rarity && c.fish.rarity !== "common");
     put({ key: "fish", icon: "🎣", big: `×${catches.length}`, small: rare ? "귀한 것!" : "물고기", go: { app: "dex" }, label: `물고기 ${catches.length}마리` }); }
@@ -70,10 +78,10 @@ export function tileCut(tiles, cap = TILE_CAP) {
   return { shown: tiles.slice(0, cap - 1), more: tiles.slice(cap - 1) };
 }
 
-/** 월드에서 타일이 쓸 자리·얼굴 찾기(읽기만). jobIcon(u) → 그림 글자, harbor = findHarbor 결과 */
-export function awayCtxOf(w, { jobIcon = () => "🐦", harbor = null } = {}) {
+/** 월드에서 타일이 쓸 자리·얼굴 배지 찾기(읽기만). jobIcon(u) → 직업 그림 글자(없으면 ""), harbor = findHarbor 결과 */
+export function awayCtxOf(w, { jobIcon = () => "", harbor = null } = {}) {
   const unit = id => w.units.find(o => o.unitId === id), ripe = (w.plots || []).find(p => p.stage === "ripe");
-  return { faceOf: id => { const u = unit(id); return u ? jobIcon(u) : "🐦"; },
+  return { badgeOf: id => { const u = unit(id); return u ? jobIcon(u) || "" : ""; }, post: !!w.postB?.(),
     uidOf: name => w.units.find(o => o.name === name)?.unitId ?? null,
     at: { plot: ripe ? { x: ripe.x, z: ripe.z } : null, door: w.doorSpot ? w.doorSpot() : null, dock: harbor ? { x: harbor.x, z: harbor.z } : null } };
 }

@@ -61,7 +61,7 @@ const escHtml = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&l
 /** 💌 편지 그림 타일 하나(ui/awayTiles.js의 { icon, big, small, go, label, gull }) · i = 들어오는 차례(톡톡 튀어나오는 지연), at = 목록 속 번호 */
 function letterTileHtml(t, i, at = i) {
   const tag = t.go ? "button" : "div", attr = t.go ? ` type="button" data-lt="${at}"` : "", lab = escHtml(t.label || `${t.big} ${t.small || ""}`);
-  if (t.gull) return `<${tag} class="lt gull${t.go ? " tap" : ""}"${attr} style="--i:${i}" aria-label="${lab}" title="${lab}"><span class="lt-face" aria-hidden="true">${escHtml(t.gull.face)}<i class="lt-bub">${escHtml(t.gull.bubble)}</i></span><b class="lt-name">${escHtml(t.big)}</b></${tag}>`;
+  if (t.gull) return `<${tag} class="lt gull${t.go ? " tap" : ""}"${attr} style="--i:${i}" aria-label="${lab}" title="${lab}"><span class="lt-face" aria-hidden="true">${escHtml(t.gull.face)}<i class="lt-bub">${escHtml(t.gull.bubble)}</i>${t.gull.badge ? `<i class="lt-badge">${escHtml(t.gull.badge)}</i>` : ""}</span><b class="lt-name${[...String(t.big)].length > 3 ? " long" : ""}">${escHtml(t.big)}</b></${tag}>`;
   return `<${tag} class="lt${t.go ? " tap" : ""}"${attr} style="--i:${i}" aria-label="${lab}" title="${lab}"><span class="lt-ic" aria-hidden="true">${escHtml(t.icon)}</span><b class="lt-big${t.key === "boat" ? " em" : [...String(t.big)].length > 3 ? " long" : ""}">${escHtml(t.big)}</b>${t.small ? `<small class="lt-sm">${escHtml(t.small)}</small>` : ""}</${tag}>`;
 }
 
@@ -833,8 +833,7 @@ export class Hud {
     const box = document.getElementById("letter"), body = document.getElementById("letterBody"), tiled = !!letter.tiles && !letter.alt;   // tiles: 다녀온 사이 그림 타일(ui/awayTiles.js) · 엔딩 편지(alt)는 예전처럼 글
     document.getElementById("letterTitle").textContent = letter.title;
     document.getElementById("letterSub").textContent = tiled ? letter.sub || "" : "";
-    if (tiled) body.innerHTML = `<div class="lt-grid">${letter.tiles.map((t, i) => letterTileHtml(t, i)).join("")}${letter.more?.length ? `<button type="button" class="lt more" data-more style="--i:${letter.tiles.length}" aria-label="${letter.more.length}개 더 보기"><b class="lt-big">+${letter.more.length}</b><small class="lt-sm">더 보기</small></button>` : ""}</div>` +
-      `<div class="lt-sr">${(letter.lines || []).map(l => `<p>${escHtml(l)}</p>`).join("")}</div>`;   // 글 줄은 화면 읽기 프로그램용(눈에는 안 보임)
+    if (tiled) body.innerHTML = `<div class="lt-grid">${letter.tiles.map((t, i) => letterTileHtml(t, i)).join("")}${letter.more?.length ? `<button type="button" class="lt more" data-more style="--i:${letter.tiles.length}" aria-label="${letter.more.length}개 더 보기"><b class="lt-big">+${letter.more.length}</b><small class="lt-sm">더 보기</small></button>` : ""}</div>` ;   // 화면 읽기 프로그램은 타일마다 붙은 aria-label 문장을 읽음(같은 소식을 글 줄로 또 읽지 않게 글 줄은 넣지 않음)
     else body.innerHTML = letter.lines.map(l => `<p>${escHtml(l)}</p>`).join("") + `<p class="sign">${escHtml(letter.sign)}</p>`;
     box.hidden = false; this.sfx?.play("phoneOpen", { vol: 1 }); box.classList.toggle("story", !!letter.alt); box.classList.toggle("tiles", tiled);
     const close = () => { if (box.hidden) return; box.hidden = true; letter.onClose?.(); }, alt = letter.alt || { label: tiled ? "💬 소식지" : "💬 소식지 보기", thread: "news" };   // alt: 두 번째 단추(엔딩 편지 = 🗝️ 비밀 수첩)

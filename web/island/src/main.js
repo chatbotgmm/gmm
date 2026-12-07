@@ -450,7 +450,7 @@ function welcomeBack(w) {
   const letter = awayLetter(r, { post: !!w.postB(), news, wishes }), extra = awayGuestLines(came, left, mail, w.fame.islandName);
   if (extra.length) { letter.lines = letter.lines.filter(l => !/^별일 없이/.test(l)); letter.lines.splice(1, 0, ...extra); }   // 손님 소식이 있으면 「조용했어요」 줄은 뺌
   // 🖼️ 화면엔 글 대신 큰 그림 타일(ui/awayTiles.js) — 글 줄(lines)은 화면 읽기 프로그램용으로만 남김
-  const tiles = awayLetterOf(r, { ...awayCtxOf(w, { jobIcon: u => JOBS[u.job]?.icon ?? "🐦", harbor: findHarbor(w) }), wishes, came, left, mail, mailText: mail ? postcardLine(mail, w.fame.islandName) : "" });
+  const tiles = awayLetterOf(r, { ...awayCtxOf(w, { jobIcon: u => JOBS[u.job]?.icon ?? "", harbor: findHarbor(w) }), wishes, came, left, mail, mailText: mail ? postcardLine(mail, w.fame.islandName) : "" });
   return { ...letter, ...tiles, onClose: greetSoon };                             // 편지를 닫으면 오늘의 첫 인사
 }
 /** 💛 오늘의 첫 인사(World.greetToday): 실제 날짜마다 한 번, 갈매미가 은행 문 앞으로 와서 작은 물건을 줌. 보상 띠(rewardFx greet)가 알림을 맡음 */
