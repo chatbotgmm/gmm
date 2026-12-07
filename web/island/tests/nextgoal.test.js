@@ -6,7 +6,8 @@ import { World } from "../src/world/World.js";
 import { seededRandom } from "../src/util.js";
 import * as SH from "../src/world/shift.js";
 import * as HL from "../src/world/health.js";
-import { PET_BOND_DAILY, PET_COOL_MS } from "../src/world/bond.js";
+import { PET_BOND_DAILY, PET_COOL_MS, giftKnown, giftTier } from "../src/world/bond.js";
+import { josa } from "../src/util.js";
 import { nextOne, nextLineText, isWaitGoal, shiftCapped, NEXT_SOURCES, SHIFT_SPOTS, NEXT_EVERY } from "../src/world/nextGoal.js";
 import { pickGoal } from "../src/ui/goalLine.js";
 import { nowCardHtml } from "../src/ui/topNav.js";
@@ -29,7 +30,7 @@ const tidy = (t, max = 22) => { assert.doesNotMatch(t, /[()·]/, t); assert.ok([
 const NIGHT_K = ITEMS.find(i => i.sparkle && i.sparkleTime === "night").id;
 const petDone = (w, u) => { u.petDay = w.petKey(); u.petN = PET_BOND_DAILY; };
 
-test("차례: 떠날 마음 → 거들기 → 소원 → 반짝이 → 오늘의 부탁 → 쓰다듬기 → 없음", () => {
+test("차례: 떠날 마음 → 거들기 → 소원 → 반짝이 → 오늘의 부탁 → 좋아하는 선물 → 쓰다듬기 → 없음", () => {
   const { w, u, v, cl } = town();
   // 다 갖춘 상황
   u.sick = HL.newSick(); putIn(w, u, cl, "sick");
@@ -48,7 +49,11 @@ test("차례: 떠날 마음 → 거들기 → 소원 → 반짝이 → 오늘의
   w.wishes.length = 0; n = nextOne(w, ctx); seen.push(n.src); assert.equal(n.src, "spark"); assert.deepEqual(n.at, { x: 3, z: 4 });
   w.sparkles.length = 0; n = nextOne(w, ctx); seen.push(n.src); assert.equal(n.src, "daily"); assert.deepEqual(n.at, { app: "wish" });
   assert.equal(n.text, "부탁 1/5 돌길이나 나무 데크 5칸 깔기");
-  w.daily.reqs[0].have = 5; n = nextOne(w, ctx); seen.push(n.src); assert.equal(n.src, "pet");
+  w.daily.reqs[0].have = 5;
+  v.bondGifts = 1; const liked = ITEMS.find(i => i.gift && !i.stampGift && giftKnown(v, i.id) === 2); w.items[liked.id] = 2;
+  n = nextOne(w, ctx); seen.push(n.src); assert.equal(n.src, "gift"); assert.deepEqual(n.at, { app: "bag", item: liked.id });
+  assert.equal(n.text, `${josa(v.name, "이", "가")} 좋아하는 ${josa(liked.name, "이", "가")} 있어요`);
+  delete w.items[liked.id]; n = nextOne(w, ctx); seen.push(n.src); assert.equal(n.src, "pet");
   for (const o of w.units) petDone(w, o); assert.equal(nextOne(w, ctx), null, "할 것이 없으면 null → 기다림 글 그대로");
   assert.deepEqual(seen, NEXT_SOURCES.map(s => s.id));
 });
@@ -196,4 +201,18 @@ test("할 일 앱 맨 위 카드: 기다림인데 다음 한 가지가 있으면
   assert.equal(nowCardHtml(w, g, { atKey, next: null }), nowCardHtml(w, g, { atKey }), "다음 한 가지가 없으면 예전 그대로");
   const d = nowCardHtml(w, g, { atKey, next: { icon: "📝", text: "부탁 0/5 길 깔기", at: { app: "wish" } } });
   assert.match(d, /부탁 0\/5 길 깔기/); assert.doesNotMatch(d, /data-ngo/, "부탁은 이 앱 바로 아래 목록에 있으니 가는 단추 없음");
+});
+
+test("🎁 좋아하는 선물: 알려진 취향만 · 간직한 물건은 권하지 않음 · 안에 있는 갈매미는 빼고 정이 낮은 갈매미부터 · 누르면 배낭을 그 물건을 고른 채로", () => {
+  const { w, u, v } = town(14); for (const o of w.units) petDone(w, o);
+  const likedBy = g => ITEMS.find(i => i.gift && !i.stampGift && giftTier(g, i.id) === 2);
+  const it = likedBy(v); w.items[it.id] = 1;
+  assert.equal(nextOne(w, { now: NOW }), null, "취향을 아직 모르면 넘겨짚지 않음");
+  v.bondGifts = 1;   // 하트 1개에 닿아 봤으면 취향을 다 앎(bond.js giftKnown)
+  let n = nextOne(w, { now: NOW }); assert.equal(n.src, "gift"); assert.deepEqual(n.at, { app: "bag", item: it.id }); tidy(n.text.replace(it.name, "가나다"));
+  w.keep[it.id] = true; assert.equal(nextOne(w, { now: NOW }), null, "간직 표시한 물건은 권하지 않음"); delete w.keep[it.id];
+  v.state = "Inside"; v.insideBuildingId = 1; assert.equal(nextOne(w, { now: NOW }), null, "안에 있으면 빼기"); v.state = "Idle"; v.insideBuildingId = null;
+  // 둘 다 좋아하면 정이 낮은 갈매미
+  if (giftTier(u, it.id) === 2) { u.bondGifts = 1; u.bond = 0; v.bond = 9; assert.equal(nextOne(w, { now: NOW }).id, `gift:${u.unitId}:${it.id}`); }
+  assert.match(readFileSync(new URL("../src/ui/hud.js", import.meta.url), "utf8"), /at\.app === "bag" && at\.item\) \{ this\.bagSel = at\.item/, "누르면 배낭이 그 물건을 고름");
 });

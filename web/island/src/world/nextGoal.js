@@ -10,13 +10,15 @@
 //   3) 💭 들어줄 소원: 손님 바람 ②③ · 주민 소원(fame.js FAME_ACT wishes와 같은 판정: 소원이 있으면 손쓸 수 있음)
 //   4) ✨ 반짝이(지도에 있는 보통 반짝이, 이야기 조각은 숨은 재미라 빼고) → 🫧 꿈방울(밤, 자는 갈매미 위)
 //   5) 📝 오늘의 부탁 가운데 남은 것(지금 할 수 있는 것만, daily.js dailyCan)
-//   6) ♥ 쓰다듬기 쉬는 시간이 끝났고 오늘 정이 더 오를 수 있는 갈매미(정이 가장 낮은 갈매미부터)
+//   6) 🎁 내 주머니에 어떤 갈매미가 좋아한다고 알려진 선물이 있음(bond.js giftKnown이 2 — 모르는 취향은 넘겨짚지 않음) → 🎒 배낭을 그 물건을 고른 채로.
+//      쓰다듬기보다 앞: 쓰다듬기는 늘 할 수 있지만 선물은 쌓아만 두면 쓸 데가 안 보임(사용자 말 「구경이 전부」). 간직 표시(keep)한 물건은 권하지 않음
+//   7) ♥ 쓰다듬기 쉬는 시간이 끝났고 오늘 정이 더 오를 수 있는 갈매미(정이 가장 낮은 갈매미부터)
 //   없으면 null → 목표 줄은 예전 기다림 글 그대로
 import { BUILDINGS } from "../data/catalog.js";
 import { josa } from "../util.js";
 import * as SH from "./shift.js";
 import { canPeek } from "./interiors.js";
-import { petCoolLeft, petBondsLeft } from "./bond.js";
+import { petCoolLeft, petBondsLeft, giftables, giftKnown } from "./bond.js";
 import { dailyCan } from "./daily.js";
 import { WISH_BY_ID } from "./wishes.js";
 import { isNightSparkle } from "./sparkles.js";
@@ -106,7 +108,16 @@ function nextDaily(w) {
   const r = (w.daily?.reqs || []).find(o => o.have < o.need && dailyCan(o.id, w)); if (!r) return null;
   return { id: `daily:${r.id}`, src: "daily", icon: "📝", text: `부탁 ${r.have}/${r.need} ${String(r.text).split(":")[0].trim()}`, at: { app: "wish" } };
 }
-/** 6) ♥ 쓰다듬기: 밖에 있는 갈매미 가운데 쉬는 시간이 끝났고 오늘 정이 더 오를 수 있는 갈매미(정이 낮은 순 → 먼저 온 순) */
+/** 6) 🎁 좋아하는 선물: 밖에 있는 갈매미 가운데 정이 낮은 갈매미부터(같으면 온 차례), 그 갈매미가 좋아한다고 알려진 첫 선물(가방 차례).
+ *  가볍게: 갈매미 수 × 가진 선물 가짓수만 봄(3초마다) */
+function nextGift(w) {
+  const have = giftables(w).filter(g => g.kind === "item" && !w.keep?.[g.id]); if (!have.length) return null;
+  const us = (w.units || []).filter(u => live(u) && !u.insideBuildingId).map((u, i) => ({ u, i })).sort((a, b) => (a.u.bond || 0) - (b.u.bond || 0) || a.i - b.i);
+  for (const { u } of us) { const g = have.find(o => giftKnown(u, o.id) === 2); if (!g) continue;
+    return { id: `gift:${u.unitId}:${g.id}`, src: "gift", icon: "🎁", text: `${josa(u.name, "이", "가")} 좋아하는 ${josa(g.name, "이", "가")} 있어요`, at: { app: "bag", item: g.id } }; }
+  return null;
+}
+/** 7) ♥ 쓰다듬기: 밖에 있는 갈매미 가운데 쉬는 시간이 끝났고 오늘 정이 더 오를 수 있는 갈매미(정이 낮은 순 → 먼저 온 순) */
 function nextPet(w, ctx) {
   const now = ctx.now ?? (w.nowMs ? w.nowMs() : 0), day = w.petKey ? w.petKey() : null;
   let best = null;
@@ -126,6 +137,7 @@ export const NEXT_SOURCES = [
   { id: "wish", pick: nextWish },
   { id: "spark", pick: nextSpark },
   { id: "daily", pick: nextDaily },
+  { id: "gift", pick: nextGift },
   { id: "pet", pick: nextPet },
 ];
 

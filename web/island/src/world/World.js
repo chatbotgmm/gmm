@@ -1684,6 +1684,14 @@ export class World {
     }
     return gifts;
   }
+  /** 🎒 배낭의 이 물건을 수족관에 기증할 수 있나: 예전 저장에 남은 보물 물고기(world.treasures) 가운데 donateFish와 같은 규칙(희귀 이상 · 아직 안 한 종류 · 다 지은 수족관) */
+  canDonate(id) { const f = FISH.find(o => o.id === id); return !!f && (this.treasures[id] || 0) > 0 && donatable(f) && !this.donated[id] && !!this.aquariumB(); }
+  /** 🎒 배낭에서 기증(canDonate일 때): 한 마리를 donateFish로 기증하고 알림(tellDonation). 받은 기념 선물들을 돌려줌, 못 하면 null */
+  donateTreasure(id) {
+    if (!this.canDonate(id)) return null; const f = FISH.find(o => o.id === id), gifts = this.donateFish(f); if (!gifts) return null;
+    if (!--this.treasures[id]) { delete this.treasures[id]; delete this.keep[id]; }
+    this.tellDonation(null, f, gifts); return gifts;
+  }
   /** 기증 알림(알림 줄·소식지): 기증 한 줄 + 선물마다 한 줄. kept: 갈매미가 아껴 둔(소지품의) 물고기를 기증 */
   tellDonation(u, fish, gifts, size = null, kept = false) { this.emit("donate", { u, fish, size, kept }); for (const g of gifts) this.emit("donateGift", { ...g, count: Object.keys(this.donated).length }); }
   /** 이 갈매미가 아껴 둔(소지품의) 아직 기증 안 한 희귀 이상 물고기를 종류마다 한 마리씩 기증(수족관이 있을 때). 기증한 물고기들을 돌려줌 */
