@@ -55,12 +55,13 @@ export function msgAgoText(at, now) {
 }
 /** 통화 기록 말풍선의 옛 머리말(「통화했어요.」 「못 받은 전화예요.」)을 뗀 본문. 예전 저장 글에도 그대로 씀(world 글은 안 바꿈) */
 export const callBody = t => String(t ?? "").replace(/^(통화했어요|못 받은 전화예요)\.\s*/, "");
+
 /** 메신저식 통화 표시: 받은 전화 📞 음성 통화, 못 받은 전화 📵 부재중 전화 */
 export const callLabel = call => (call === "ok" ? "📞 음성 통화" : "📵 부재중 전화");
 /** 목록 미리보기 한 줄: 마지막 말. 통화면 📞 + 그 말, 못 받은 전화는 부재중 전화, 아침 모임은 ☀️ */
 export function msgPreview(m) {
   if (!m) return "";
-  if (m.call) return m.call === "ok" ? `📞 ${callBody(m.text)}` : callLabel(m.call);
+  if (m.call) { const b = callBody(m.text).trim(); return m.call === "ok" && b ? `📞 ${b}` : callLabel(m.call); }
   return m.ev === "digest" ? `☀️ ${m.text}` : m.text;
 }
 /** 대화방 목록 값(최근 순): [{ id, icon, name, last, at, unread }] — 📰 소식지는 따로 */
@@ -91,7 +92,7 @@ const ORG_AV = { bank: { bg: "#2e6b5e", icon: "🏦" }, post: { bg: "#b5473a", i
 export function avatarHtml(id, meta = {}, size = "") {
   const cls = `m-av${size ? ` ${size}` : ""}`, org = ORG_AV[id];
   if (org) return `<span class="${cls} org" style="background:${org.bg}" aria-hidden="true"><span class="m-avi">${kEsc(org.icon)}</span></span>`;
-  const seed = meta.u?.unitId ?? id;
+  const seed = meta.u?.unitId ?? String(id ?? "").replace(/^u:/, "");   // 떠난 뒤에도 같은 바탕색
   return `<span class="${cls}" style="background:${avTone(seed)}" aria-hidden="true">${GULL_SVG}${meta.gone ? "" : `<span class="m-avb">${kEsc(meta.icon || "🐦")}</span>`}</span>`;
 }
 /** 대화방 목록 HTML(메신저 관습: 소제목 없이 한 목록, 위에 📌 고정, 이름 줄 오른쪽 시각, 미리보기 줄 오른쪽 안 읽은 수). now = 실제 시각(ms), dayKey = 오늘 날짜 열쇠(오늘 아침 모임이 오면 은행장 방을 📌 고정) */
@@ -99,11 +100,13 @@ export function msgListHtml(w, { adv = false, jobIcon = () => "🐦", now = Date
   const rooms = msgRoomsOf(w, { adv, jobIcon }), today = newsDay(w?.time || 0), news = newsRowOf(w, adv);
   const dig = dayKey && w?.msgs ? todayDigest(w.msgs, dayKey) : null;
   const pinned = dig ? rooms.filter(r => r.id === "bank") : [], rest = rooms.filter(r => !pinned.includes(r));
+  const digNew = !!dig && dig.at > (w.msgs.seen?.bank || 0);   // 아직 안 읽은 오늘 아침 모임: 뒤에 다른 말이 와도 고정 줄 미리보기는 ☀️
   const row = (r, pin) => { const meta = roomMeta(w, r.id, jobIcon, w?.msgs);
-    const side = r.unread ? `<b class="k-pill m-unread" aria-label="안 읽은 메시지 ${r.unread}개">${r.unread > 99 ? "99+" : r.unread}</b>` : pin ? `<span class="m-pin" aria-label="고정한 대화">📌</span>` : "";
+    const side = r.unread ? `<b class="k-pill m-unread" aria-label="안 읽은 메시지 ${r.unread}개">${r.unread > 99 ? "99+" : r.unread}</b>` : "";
+    const prev = pin && digNew ? msgPreview(dig) : r.last;
     return `<button type="button" class="m-room${r.unread ? " new" : ""}${pin ? " pin" : ""}" data-thread="${kEsc(r.id)}">${avatarHtml(r.id, meta)}` +
-      `<span class="m-rmain"><span class="m-rtop"><b class="m-rname">${kEsc(r.name)}</b><span class="m-rtime">${kEsc(msgAgoText(r.at, now))}</span></span>` +
-      `<span class="m-rbot"><span class="m-rprev">${kEsc(r.last)}</span>${side}</span></span></button>`; };
+      `<span class="m-rmain"><span class="m-rtop"><b class="m-rname">${kEsc(r.name)}</b>${pin ? `<span class="m-pin" aria-label="고정한 대화">📌</span>` : ""}<span class="m-rtime">${kEsc(msgAgoText(r.at, now))}</span></span>` +
+      `<span class="m-rbot"><span class="m-rprev">${kEsc(prev)}</span>${side}</span></span></button>`; };
   const newsRow = `<button type="button" class="m-room chan" data-thread="news">${avatarHtml("news")}<span class="m-rmain"><span class="m-rtop"><b class="m-rname">${kEsc(news.name)}</b><span class="m-tag">소식</span><span class="m-rtime">${news.day != null ? dayName(news.day, today) : ""}</span></span>` +
     `<span class="m-rbot"><span class="m-rprev">${kEsc(news.last)}</span></span></span></button>`;
   const none = rooms.length ? "" : `<div class="m-empty"><p class="m-none">아직 메시지가 없어요</p><p class="m-none">🐦 부탁과 고마움, 🏦 금고 소식이 와요</p></div>`;
@@ -152,7 +155,8 @@ export function msgThreadHtml(w, thread, { adv = false, jobIcon = () => "🐦", 
     if (m.call) parts.push(`<div class="m-sys ${m.call}"><span>${callLabel(m.call)}</span><time>${kEsc(clockText(m.at))}</time></div>`);   // 통화 기록: 가운데 작은 줄
     const first = !prev || !!m.call || !!prev.call || realDayName(prev.at, now) !== d || m.at - prev.at > GROUP_GAP_MS;
     const last = !next || !!next.call || realDayName(next.at, now) !== d || next.at - m.at > GROUP_GAP_MS;
-    const shown = m.call ? { ...m, text: callBody(m.text) } : m;   // 말풍선 글은 bubbleHtml이 그대로 그림(이름과 인자 그대로)
+    const shown = m.call ? { ...m, text: callBody(m.text).trim() } : m;
+    if (m.call && !shown.text && !m.act) return;   // 남은 말도 단추도 없는 통화는 가운데 줄만   // 말풍선 글은 bubbleHtml이 그대로 그림(이름과 인자 그대로)
     parts.push(`<div class="m-row${first ? " first" : " cont"}">${first ? avatarHtml(id, meta, "sm") : `<span class="m-avgap" aria-hidden="true"></span>`}<div class="m-col">` +
       `${first ? `<span class="m-name">${kEsc(name)}</span>` : ""}<div class="m-bline">${bubbleHtml(shown, adv)}${last ? `<time class="m-time">${kEsc(clockText(m.at))}</time>` : ""}</div></div></div>`);
   });

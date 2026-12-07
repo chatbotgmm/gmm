@@ -1335,7 +1335,7 @@
   .m-av > svg { width: 82%; height: 82%; margin-top: 12%; border-radius: 0 0 50% 50%; overflow: hidden; }
   .m-av .m-avi { font-size: calc(26*var(--u)); line-height: 1; }
   .m-av .m-avb { position: absolute; right: calc(-3*var(--u)); bottom: calc(-3*var(--u)); width: calc(22*var(--u)); height: calc(22*var(--u)); border-radius: 50%; display: grid; place-items: center; background: #fff; box-shadow: 0 0 0 2px var(--c-surface); font-size: calc(13*var(--u)); line-height: 1; }
-  .m-av.sm { width: calc(36*var(--u)); height: calc(36*var(--u)); } .m-av.sm .m-avb { display: none; } .m-av.sm .m-avi { font-size: calc(18*var(--u)); }
+  .m-av.sm { width: calc(36*var(--u)); height: calc(36*var(--u)); } .m-av.sm .m-avb { transform: scale(.72); transform-origin: 100% 100%; }   /* 작은 얼굴에도 직업 표(글자 토큰은 그대로 두고 크기만 줄임) */ .m-av.sm .m-avi { font-size: calc(18*var(--u)); }
   .m-av.lg { width: calc(76*var(--u)); height: calc(76*var(--u)); } .m-av.lg .m-avi { font-size: calc(38*var(--u)); } .m-av.lg .m-avb { width: calc(30*var(--u)); height: calc(30*var(--u)); font-size: calc(17*var(--u)); }
   .m-rooms { display: flex; flex-direction: column; margin: 0 calc(-1*var(--s-4)); }
   .m-room { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: max(var(--hit), calc(72*var(--u))); box-sizing: border-box; padding: var(--s-2) var(--s-4); border-radius: 0; background: none; box-shadow: none; color: var(--c-ink); text-align: left; white-space: normal; font-weight: 400; }
@@ -1350,7 +1350,11 @@
   .m-pin { flex: none; font-size: var(--fs-cap); }
   .m-tag { flex: none; padding: 0 calc(6*var(--u)); border-radius: var(--r-pill); background: #e3ebf5; color: #2c4a72; font-size: var(--fs-cap); font-weight: 700; line-height: 1.6; }
   .m-empty { padding: var(--s-4) var(--s-2) var(--s-2); text-align: center; }
-  .m-chat { display: flex; flex-direction: column; min-height: 100%; }
+  .m-chat { display: flex; flex-direction: column; }
+  /* 대화방이 열리면 스크롤 칸 끝까지 늘려, 말이 적어도 빠른 행동 칩이 맨 아래에 붙음 */
+  #phone .sbody:has(> #pageMsg:not([hidden]) > #msgThread:not([hidden])) { display: flex; flex-direction: column; }
+  #pageMsg:has(> #msgThread:not([hidden])) { flex: 1 0 auto; display: flex; flex-direction: column; }
+  #msgThread:not([hidden]) { flex: 1 0 auto; display: flex; flex-direction: column; } #msgThread > .m-chat { flex: 1 0 auto; }
   .m-intro { display: flex; flex-direction: column; align-items: center; gap: calc(4*var(--u)); padding: var(--s-3) var(--s-2) var(--s-2); text-align: center; color: var(--c-ink-2); font-size: var(--fs-sm); line-height: var(--lh-body); word-break: keep-all; }
   .m-intro > b { margin-top: var(--s-1); color: var(--c-ink); font-size: var(--fs-title); } .m-intro .m-keep { font-size: var(--fs-cap); }
   .m-chat .m-thread { gap: calc(4*var(--u)); align-items: stretch; padding-bottom: var(--s-3); }
@@ -1365,7 +1369,7 @@
   .m-bline { display: flex; align-items: flex-end; gap: calc(6*var(--u)); max-width: 100%; min-width: 0; }
   .m-chat .m-row .m-bub { max-width: calc(100% - calc(56*var(--u))); min-width: 0; border-radius: calc(4*var(--u)) calc(18*var(--u)) calc(18*var(--u)) calc(18*var(--u)); box-shadow: 0 1px 1px rgba(40,30,10,.08); }
   .m-chat .m-row.cont .m-bub { border-radius: calc(18*var(--u)); }
-  .m-chat .m-bub:not(.m-digest) > .m-ic { display: none; }   /* 메신저 말풍선엔 앞머리 그림이 없음(그림은 aria-hidden이라 읽는 글은 같음) */
+  .m-chat:not(.chan) .m-bub:not(.m-digest) > .m-ic { display: none; }   /* 메신저 말풍선엔 앞머리 그림이 없음(그림은 aria-hidden이라 읽는 글은 같음) */
   .m-chat .m-bub.m-call { background: #fff; }
   .m-time { flex: none; font-size: var(--fs-cap); color: var(--c-ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .m-chat .m-act { align-self: stretch; margin: calc(2*var(--u)) calc(-1*var(--s-3)) calc(-10*var(--u)); padding: 0 var(--s-3); border-radius: 0 0 calc(18*var(--u)) calc(18*var(--u)); background: none; box-shadow: inset 0 1px 0 var(--c-line); color: var(--c-accent-strong); text-align: left; }

@@ -40,7 +40,7 @@ test("💬 이름 찾기: 낱말로 나온 이름만(「꽃」이 「벚꽃이�
   assert.equal(A.mentions("🎉 김밥!", "김밥"), true); assert.equal(A.mentions("김밥에게 선물", "김밥"), true); assert.equal(A.mentions("", "김밥"), false); assert.equal(A.mentions("김밥", ""), false);
 });
 
-test("💬 메시지 목록(개편 R2): 대화방은 실제로 온 메시지만, 최근 순 · 안 읽은 수 · 📰 마을 소식지는 아래 마을 칸 · 쉬운 보기는 살림 속사정을 거름 · ☀️ 아침 모임 띠", () => {
+test("💬 메시지 목록(메신저 관습): 대화방은 실제로 온 메시지만, 최근 순 · 안 읽은 수 · 📰 소식 채널은 목록 끝 · 쉬운 보기는 살림 속사정을 거름 · 📌 아침 모임 고정 방", () => {
   const w = fresh(); w.summon(); w.summon(); const [a, b] = w.units; w.newsLog = []; w.time = NEWS_DAY_SECS * 2 + 5; const T = 1_700_000_000_000;
   assert.deepEqual(A.msgRoomsOf(w), [], "메시지가 없으면 대화방 없음(가짜 대화 없음)");
   const empty = A.msgListHtml(w, { now: T }); assert.match(empty, /아직 메시지가 없어요/); assert.match(empty, /🐦 부탁과 고마움, 🏦 금고 소식/); assert.match(empty, /data-thread="news"/); clean(empty, "빈 메시지 목록");
@@ -53,7 +53,7 @@ test("💬 메시지 목록(개편 R2): 대화방은 실제로 온 메시지만,
   assert.deepEqual(A.msgRoomsOf(w, { adv: true }).map(r => r.id), ["bank", `u:${b.unitId}`, `u:${a.unitId}`]);
   const list = A.msgListHtml(w, { now: T + 5 * 60000 });
   assert.match(list, /data-thread="bank"/); assert.match(list, new RegExp(`data-thread="u:${a.unitId}"`)); assert.match(list, /5분 전/); assert.match(list, /안 읽은 메시지 1개/);
-  assert.ok(list.indexOf('data-thread="bank"') < list.indexOf('data-thread="news"'), "소식지는 아래 마을 칸"); clean(list, "메시지 목록");
+  assert.ok(list.indexOf('data-thread="bank"') < list.indexOf('data-thread="news"'), "소식 채널은 목록 끝"); clean(list, "메시지 목록");
   markSeen(w.msgs, "bank"); assert.ok(!/안 읽은 메시지 1개<\/b>.*data-thread="u:/.test(A.msgListHtml(w, { now: T }).split('data-thread="bank"')[1]?.split("</button>")[0] || ""), "읽은 방은 숫자 없음");
   assert.equal(A.msgRoomsOf(w).find(r => r.id === "bank").unread, 0);
   // 메신저 관습으로 바꾼 계약: 목록 머리의 ☀️ 아침 모임 띠와 「대화」 「마을」 소제목을 없애고, 오늘 아침 모임이 오면 은행장 방을 📌 고정(맨 위) + 미리보기 ☀️
@@ -63,18 +63,27 @@ test("💬 메시지 목록(개편 R2): 대화방은 실제로 온 메시지만,
   const dl = A.msgListHtml(w, { now: T + 9600, dayKey: "2026-12-05" });
   assert.ok(dl.indexOf('class="m-room new pin" data-thread="bank"') >= 0 && dl.indexOf('data-thread="bank"') < dl.indexOf(`data-thread="u:${a.unitId}"`), "더 최근 갈매미 방보다 위에 📌 은행장");
   assert.match(dl.split('data-thread="bank"')[1].split("</button>")[0], /☀️ 아침 모임 소식이에요/); clean(dl, "고정한 은행장 방");
-  markSeen(w.msgs, "bank"); assert.match(A.msgListHtml(w, { now: T + 9600, dayKey: "2026-12-05" }).split('data-thread="bank"')[1].split("</button>")[0], /aria-label="고정한 대화">📌/, "다 읽으면 숫자 자리에 📌");
+  assert.match(dl.split('data-thread="bank"')[1].split("</button>")[0], /aria-label="고정한 대화">📌/, "안 읽음이 있어도 이름 줄에 📌");
+  // 아침 모임 뒤에 금고 소식이 더 와도, 아침 모임을 안 읽었으면 고정 줄 미리보기는 ☀️(왜 맨 위인지 보이게)
+  postMsg(w.msgs, "bank", { icon: "🪙", text: "금고에 동전이 늘고 있어요", who: "은행장" }, T + 9550);
+  const dl2 = A.msgListHtml(w, { now: T + 9600, dayKey: "2026-12-05" }).split('data-thread="bank"')[1].split("</button>")[0];
+  assert.match(dl2, /☀️ 아침 모임 소식이에요/); assert.match(dl2, /aria-label="고정한 대화">📌/); assert.match(dl2, /안 읽은 메시지 \d+개/);
+  markSeen(w.msgs, "bank"); const seenRow = A.msgListHtml(w, { now: T + 9600, dayKey: "2026-12-05" }).split('data-thread="bank"')[1].split("</button>")[0];
+  assert.match(seenRow, /aria-label="고정한 대화">📌/, "다 읽어도 📌"); assert.doesNotMatch(seenRow, /☀️/, "다 읽으면 미리보기는 마지막 말");
   assert.match(dl, /class="m-room chan" data-thread="news">.*<span class="m-tag">소식<\/span>/, "📰 소식지는 같은 목록 끝의 소식 채널");
   // 통화 기록 미리보기: 「통화했어요.」 같은 시스템 머리말 없이 📞 + 마지막 말 · 못 받은 전화는 📵 부재중 전화
   logCall(w.msgs, { room: `u:${b.unitId}`, icon: "⭐", name: b.name, topic: "별", lines: ["나야", "별이 늘었대"], ev: "starUp" }, true, T + 9700);
   const cl = A.msgRoomsOf(w).find(r => r.id === `u:${b.unitId}`); assert.equal(cl.last, "📞 별이 늘었대");
   logCall(w.msgs, { room: "post", icon: "👵", name: "보름 할머니", topic: "등대", lines: ["여보세요", "등대 문을 고쳤다며?"], ev: "storyRestore" }, false, T + 9800);
-  assert.equal(A.msgRoomsOf(w).find(r => r.id === "post").last, "📵 부재중 전화"); assert.doesNotMatch(A.msgListHtml(w, { now: T + 9900 }), /통화했어요|못 받은 전화예요/);
+  assert.equal(A.msgRoomsOf(w).find(r => r.id === "post").last, "📵 부재중 전화");
+  logCall(w.msgs, { room: "post", icon: "👵", name: "보름 할머니", topic: "인사", lines: ["여보세요"], ev: "storyRestore" }, true, T + 9850);
+  assert.equal(A.msgRoomsOf(w).find(r => r.id === "post").last, "📞 음성 통화", "남은 말이 없는 통화는 빈 📞 대신 음성 통화");
+  assert.doesNotMatch(A.msgThreadHtml(w, "post", { now: T + 9900 }).split('class="m-sys ok"').pop(), /class="m-row/, "남은 말 없는 통화는 빈 말풍선 없이 가운데 줄만"); assert.doesNotMatch(A.msgListHtml(w, { now: T + 9900 }), /통화했어요|못 받은 전화예요/);
   // 프로필: 갈매미는 갈매기 얼굴 + 직업 표, 은행장과 우체국은 계정 그림
   assert.match(dl, new RegExp(`data-thread="u:${a.unitId}"><span class="m-av" style="background:#[0-9a-f]{6}" aria-hidden="true"><svg`)); assert.match(dl, /data-thread="bank"><span class="m-av org"[^>]*><span class="m-avi">🏦/);
 });
 
-test("💬 대화방 안(개편 R2): 얼굴 + 말풍선 + 바로 가기 단추 · 아침 모임 3줄 · 전화 기록 · 입력 칸 없음 · 소식지는 날짜 띠 그대로 · 이스케이프", () => {
+test("💬 대화방 안(메신저 관습): 묶음 말풍선 · 아침 모임 3줄 · 가운데 통화 줄 · 아래 빠른 행동 칩(자유 입력 칸 없음) · 소식지는 날짜 구분선 · 이스케이프", () => {
   const w = fresh(); w.summon(); const u = w.units[0]; w.newsLog = []; w.time = NEWS_DAY_SECS * 2 + 5; const T = 1_700_000_000_000;
   assert.match(A.msgThreadHtml(w, "news"), /아직 온 소식이 없어요/);
   addNews(w.newsLog, 5, { icon: "📰", text: "1일 작은 소식", weight: 1 }); addNews(w.newsLog, 6, { icon: "⭐", text: "1일 큰 소식", weight: 5 });
