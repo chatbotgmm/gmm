@@ -1930,7 +1930,7 @@ export class World {
   }
 
   // ---- 🙋 옆에서 거들기 한 판(world/shift.js 머리 글): 시작 · 손 하나 · 한 걸음 · 끝(보상). 판 상태는 저장 안 함
-  /** 이 건물에서 거들 수 있나(다 지은 병원·목욕탕) */
+  /** 이 건물에서 거들 수 있나(다 지은 병원·목욕탕·카페·빵집). 당번이 있어도 됨(옆에서 거들기, 사용자 결정) */
   canShift(b) { return !!b && !!SH.shiftKindOf(b.defId) && this.buildings.get(b.id) === b && this.isDone(b); }
   /** 판 시작(약은 여기서 주지 않음 — stepShift가 SHIFT_PAY_MIN초를 넘긴 뒤에 줌). 판(없으면 null) */
   shiftStart(b) {
@@ -1939,7 +1939,7 @@ export class World {
     this.pruneShiftHeld(b.id);
     this.emit("shiftStart", { b, kind }); return run;
   }
-  /** 판 손님: 그 건물 안의 실제 갈매미(병원은 누운 환자, 목욕탕은 들른 갈매미). 당번은 손님이 아님 */
+  /** 판 손님: 그 건물 안의 실제 갈매미(병원은 누운 환자, 목욕탕·카페·빵집은 들른 갈매미). 당번(바리스타 등)은 손님이 아님 */
   shiftGuests(run = this.shift) {
     if (!run) return []; const duty = new Set(Object.values(DU.DUTY_ROLES).map(r => r.act));
     return this.units.filter(u => u.insideBuildingId === run.bId && !duty.has(u.insideAct) && (run.kind !== "clinic" || !!u.sick));
@@ -1963,6 +1963,25 @@ export class World {
       if (type === "heat") { run.heat = !!arg; return true; }
       if (type === "cold") { run.water = Math.max(SH.BATH_MIN, run.water - SH.BATH_COLD_TAP); return true; }
     }
+    // ☕ 주문 맞추기: "cup"(arg = 잔 id) · "prep"(손님이 없을 때 컵 닦기). 마을 값은 바꾸지 않음 — 손님 말풍선(emote, 보이기만)과 판 점수뿐
+    //  당번 바리스타가 있어도 그대로: 바리스타는 코코아 줄(stepCafes·serveCocoa)을 예전처럼 받고, 이 주문은 쉬러 온 손님 대접이라 겹치지 않음
+    if (run.kind === "cafe") {
+      if (type === "prep") { if (this.shiftGuests(run).length) return null; run.prep++; return true; }
+      if (type !== "cup" || !run.order) return null;
+      const o = run.order, judge = SH.judgeCup(o.drink, arg, run.t - o.t0);
+      if (judge === "wrong") { run.miss++; return { judge }; }
+      const u = this.units.find(x => x.unitId === o.id); run[judge]++; (run.guests[o.id] ||= { good: 0 }).good++;
+      if (u) emote(u, `${SH.DRINKS[o.drink].icon} 고마워요`, 2);
+      run.order = null; run.orderGap = SH.ORDER_GAP; return { judge, drink: o.drink };
+    }
+    // 🥐 굽기 타이밍: "bake"(꺼내기). 빵집엔 당번 자리가 없어 늘 플레이어 혼자. 구운 빵은 점수뿐(진열대·지갑·저장고 그대로)
+    if (run.kind === "bakery") {
+      if (type !== "bake") return null;
+      if (run.ovenGap > 0) return { judge: "wait" };
+      const judge = SH.judgeBake(run.oven); if (judge === "wait") return { judge };
+      run[judge]++; for (const u of this.shiftGuests(run)) { const g = run.guests[u.unitId] ||= { good: 0 }; if (judge === "good") g.good++; }   // 그때 안에 있던 손님 = 갓 구운 냄새를 맡은 손님
+      run.tray++; run.oven = 0; run.ovenGap = SH.BAKE_GAP; return { judge };
+    }
     return null;
   }
   /** 숨결 방울 크기(화면용): 이 환자의 지금 방울 0~1 */
@@ -1979,6 +1998,21 @@ export class World {
       run.water = SH.stepWater(run.water, run.heat, dt, this.air);
       if (gs.length) for (const u of gs) { const g = run.guests[u.unitId] ||= { inT: 0 }; run.guestT += dt; if (SH.inBand(run.water, SH.bathBand(EV.formOf(u)))) { g.inT += dt; run.bandT += dt; } }
       else if (SH.inBand(run.water, SH.BATH_PREP_BAND)) run.prepT += dt;
+    }
+    if (run.kind === "cafe") {
+      // 주문: 손님이 나가면 그 주문은 셈 없이 지움 · ORDER_SECS 안에 못 맞추면 "괜찮아요 ♪"로 넘김(late, 벌 없음) · 쉬는 틈 뒤 다음 손님 차례로 새 주문
+      const o = run.order;
+      if (o && !gs.some(u => u.unitId === o.id)) { run.order = null; run.orderGap = SH.ORDER_GAP; }
+      else if (o && run.t - o.t0 >= SH.ORDER_SECS) { run.late++; const u = gs.find(x => x.unitId === o.id); if (u) emote(u, "괜찮아요 ♪", 2); run.order = null; run.orderGap = SH.ORDER_GAP; }
+      else if (!o && gs.length && (run.orderGap -= dt) <= 0) {
+        const id = SH.nextGuest(gs.map(u => u.unitId), run.orderN), u = gs.find(x => x.unitId === id);
+        run.order = { id, drink: SH.orderOf(id, run.orderN, EV.formOf(u)), t0: run.t }; run.orderN++; run.guests[id] ||= { good: 0 };
+      }
+    }
+    if (run.kind === "bakery") {
+      // 오븐: 쉬는 틈 뒤 막대가 trayPeriod초에 1까지 참. BAKE_LOST까지 그냥 두면 타서 버림(burnt) → 다음 판
+      if (run.ovenGap > 0) run.ovenGap = Math.max(0, run.ovenGap - dt);
+      else if ((run.oven += dt / SH.trayPeriod(run.tray)) >= SH.BAKE_LOST) { run.burnt++; run.tray++; run.oven = 0; run.ovenGap = SH.BAKE_GAP; run.lost = (run.lost || 0) + 1; }
     }
     if (run.t >= run.secs) this.shiftEnd("time");
   }
@@ -1997,11 +2031,11 @@ export class World {
     const want = this.economy ? SH.shiftPay(sc.stars, run.t, book, P) : 0, coins = want ? this.vaultBonus(want) : 0; book.coins += coins;
     const bonds = [], played = run.t >= SH.SHIFT_PAY_MIN;
     if (played) for (const [id, g] of Object.entries(run.guests)) {
-      if (run.kind === "clinic" ? !(g.good > 0) : !(g.inT >= SH.BATH_HELPED)) continue;
+      if (run.kind === "bath" ? !(g.inT >= SH.BATH_HELPED) : !(g.good > 0)) continue;   // 병원 좋은 숨 · 카페 맞게 낸 잔 · 빵집 노릇한 빵 냄새 · 목욕탕 구간 안 3초
       const u = this.units.find(o => o.unitId === id), amt = u ? Math.min(SH.SHIFT_BOND, SH.bondLeft(book, id)) : 0; if (!(amt > 0)) { if (u) bonds.push({ name: u.name, amt: 0 }); continue; }
       book.bond[id] = (book.bond[id] || 0) + amt; careBond(u, this.nowMs()); const thanks = this.addBond(u, amt); bonds.push({ name: u.name, amt, thanks });
     }
-    const res = this.shiftResult = { kind: run.kind, bId: run.bId, reason, stars: sc.stars, score: sc.score, guests: sc.guests, played: run.t, short: !played, coins, full: this.economy && played && coins < SH.payFor(sc.stars, P), economy: !!this.economy, bonds, say: SH.RESULT_SAY[sc.stars] };
+    const res = this.shiftResult = { kind: run.kind, bId: run.bId, reason, stars: sc.stars, score: sc.score, guests: sc.guests, played: run.t, short: !played, coins, full: this.economy && played && coins < SH.payFor(sc.stars, P), economy: !!this.economy, bonds, say: SH.RESULT_SAY[sc.stars], made: run.kind === "cafe" || run.kind === "bakery" ? run.good + run.ok : 0 };
     this.emit("shiftEnd", res); return res;
   }
 

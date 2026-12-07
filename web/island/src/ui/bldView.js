@@ -341,12 +341,12 @@ export function cafeCardOf(b, w, more = bdMore) {
   const pick = rowList([{ icon: "☕", label: "일하는 시간 내내", value: "카운터에서 내려요" }, { icon: "🙋", label: "쉬러 온 갈매미도", value: "한 잔 주문" },
     { icon: "🪙", label: "있는 동안 품삯", value: dutyPayText(w) }, restRow(bar, "barista"), { icon: "🩺", label: "당번 의사와", value: "같이 못 맡아요" }, ...proRows("barista")]) +
     pickerHtml(list, "barista", bar ? bar.unitId : "");
-  return { title: "☕ 카페", sub: "", parts: [head, chips, peekBtn(b, w),
+  return { title: "☕ 카페", sub: "", parts: [head, chips, peekBtn(b, w) + helpBtn(b, w),
     more("cafe.bar", "☕ 바리스타 정하기", pick, { note: bar ? bar.name : "없음" }), more("cafe.more", "자세히", body)] };
 }
 /** 🚪 안 들여다보기 단추(render/peek.js): 들여다볼 수 있는 다 지은 건물만. 예전엔 「문을 톡 누르면 …」 안내 글이 카드마다 늘 보였음 */
 export const peekBtn = (b, w) => canPeek(w, b) ? `<button type="button" class="bc-go bc-peek" data-act="peek">🚪 안 들여다보기</button>` : "";
-/** 🙋 옆에서 거들기 단추(world/shift.js): 들여다볼 수 있고 판이 있는 건물만(병원 · 목욕탕). 누르면 들여다보기를 열고 바로 한 판 */
+/** 🙋 옆에서 거들기 단추(world/shift.js): 들여다볼 수 있고 판이 있는 건물만(병원 · 목욕탕 · 카페 · 빵집). 바리스타가 있어도 보임(옆에서 거들기). 누르면 들여다보기를 열고 바로 한 판 */
 export const helpBtn = (b, w) => canPeek(w, b) && shiftKindOf(b.defId) ? `<button type="button" class="bc-go bc-help" data-act="help">🙋 내가 맡아 볼래요</button>` : "";
 
 /** 📮 우체국: 소원이 더 자주 · 축하금 두 배 · 지금 소원 수 · 이룬 소원 · 기다리는 손님 엽서 */

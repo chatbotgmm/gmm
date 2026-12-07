@@ -2,15 +2,18 @@
 //  · 공통: 이름 · 남은 시간 줄(찌 당기기 --tug 줄처럼 줄어듦) · 그만하기. 가운데 "놀이 칸"만 판마다 다름.
 //  · 🩺 숨결 맞추기: 누운 환자 고르기(이름 단추) + 숨결 방울(커졌다 작아짐) — 가장 클 때 톡. 환자가 없으면 침대 정리 톡.
 //  · ♨️ 탕 온도 맞추기: 물 온도 줄 + 손님마다 좋아하는 구간 + 「🔥 불 지피기」 꾹 누르기 · 「🪣 찬물」 톡.
-//  · PC: 스페이스 = 톡 또는 꾹 누르기. 결과 카드는 Esc로 닫힘.
+//  · ☕ 주문 맞추기: 주문한 손님 이름 + 말풍선 잔 그림 + 기다림 줄, 아래 잔 단추 셋(🍫 🍵 🥛) 톡. 손님이 없으면 「🧽 컵 닦기」 톡.
+//  · 🥐 굽기 타이밍: 오븐 막대(아직 · 덜 익음 · 노릇 · 탐 칸) + 큰 「🥐 꺼내기」 단추 톡.
+//  · PC: 스페이스 = 톡 또는 꾹 누르기(카페는 1 2 3 = 잔 셋, 스페이스 = 컵 닦기). 결과 카드는 Esc로 닫힘.
 //  · 값은 바꾸지 않음: 손은 world.shiftAct로만 넘기고, 화면은 world.shift를 읽기만 함. 글에 가운뎃점·괄호 없음(아래 순수 함수는 시험이 확인).
-import { SHIFT_KINDS, BATH_MIN, BATH_MAX, BATH_PREP_BAND, SHIFT_PAY_MIN, bathBand, inBand, payCap } from "../world/shift.js";
+import { SHIFT_KINDS, BATH_MIN, BATH_MAX, BATH_PREP_BAND, SHIFT_PAY_MIN, bathBand, inBand, payCap, DRINKS, DRINK_IDS, ORDER_SECS, BAKE_OK, BAKE_GOLD, BAKE_BURN, BAKE_LOST } from "../world/shift.js";
 import { formOf } from "../world/evolve.js";
 
 const SP_CSS = `
 #shiftPanel { position: fixed; left: calc(var(--safe-l, 0px) + 8px); right: calc(var(--safe-r, 0px) + 8px); bottom: calc(var(--safe-b, 0px) + 8px); margin: 0 auto; max-width: calc(560*var(--u, 1px)); z-index: calc(var(--z-room, 15) + 2);
   display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 16px; background: color-mix(in srgb, var(--c-surface, #fffaf2) 96%, transparent); color: var(--c-ink, #3a2e24); box-shadow: var(--e-1, 0 2px 8px rgba(0,0,0,.2)); touch-action: none; user-select: none; -webkit-user-select: none; }
 #shiftPanel[hidden] { display: none !important; }
+#shiftPanel [hidden] { display: none !important; }
 #shiftPanel .sp-top { display: flex; align-items: center; gap: 8px; }
 #shiftPanel .sp-title { flex: none; font-weight: 800; font-size: var(--fs-title, 18px); white-space: nowrap; }
 #shiftPanel .sp-bar { flex: 1 1 auto; height: 10px; border-radius: 999px; background: var(--c-surface-2, #efe6d8); overflow: hidden; }
@@ -42,15 +45,34 @@ const SP_CSS = `
   #shiftPanel .sp-play { min-height: 80px; }
   #shiftPanel .sp-bubble { width: 80px; height: 80px; }
   #shiftPanel .sp-heat { min-width: 120px; min-height: 48px; }
+  #shiftPanel .sp-cups button, #shiftPanel .sp-big { min-height: 48px; }
+  #shiftPanel .sp-order { min-height: 44px; }
   body.shifting #peek .pkhead { max-width: calc(100% - min(340px, 44vw) - 24px); }
   body.shifting #peek .pkwho { display: none; }
 }
+#shiftPanel .sp-order { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 64px; }
+#shiftPanel .sp-cup { font-size: 34px; line-height: 1; padding: 8px 14px; border-radius: 18px; background: #fff; box-shadow: var(--e-1, 0 2px 6px rgba(0,0,0,.15)); }
+#shiftPanel .sp-wait { width: 100%; height: 6px; border-radius: 999px; background: var(--c-surface-2, #efe6d8); overflow: hidden; }
+#shiftPanel .sp-wait > i { display: block; height: 100%; width: 100%; background: #8cc6f0; border-radius: inherit; }
+#shiftPanel .sp-cups { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#shiftPanel .sp-cups button { min-height: 64px; font-size: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px; }
+#shiftPanel .sp-cups button b { font-size: 26px; line-height: 1; }
+#shiftPanel .sp-big { width: 100%; min-height: 64px; font-size: 18px; background: #ffcf9a; }
+#shiftPanel .sp-oven { position: relative; width: 100%; height: 34px; border-radius: 10px; overflow: hidden; background: #efe6d8; }
+#shiftPanel .sp-oven > span { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #3a2e24; white-space: nowrap; overflow: hidden; }
+#shiftPanel .sp-oven > i { position: absolute; top: -2px; bottom: -2px; width: 6px; margin-left: -3px; border-radius: 3px; background: #3a2e24; }
 #shiftPanel .sp-res ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm, 14px); }
 `;
 const spEsc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 // ---- 순수 글(시험: 가운뎃점·괄호 없음)
 export const BEAT_SAY = { good: "😌 후우, 숨이 편안해졌어요", ok: "🙂 음, 조금 편해요", miss: "😪 음냐, 괜찮아요 ♪", wait: "" };
+/** ☕ 잔을 낸 뒤 손님 한마디(판정마다) */
+export const CUP_SAY = { good: "😊 이거예요, 고마워요 ♪", ok: "🙂 기다린 보람이 있어요", wrong: "🤔 음, 다른 잔이에요. 다시 골라 줘요" };
+/** ☕ 주문 한 줄: 누가 무엇을. 주문이 없으면 다음 손님을 기다림 */
+export const orderLine = (name, drink) => drink && DRINKS[drink] ? `${name} ${DRINKS[drink].name} 주세요` : "다음 주문을 기다려요";
+/** 🥐 꺼낸 뒤 한마디(판정마다). lost = 그냥 두어 탄 판 */
+export const BAKE_SAY = { good: "🥐 노릇노릇 잘 구워졌어요", ok: "🍞 조금 하얗지만 맛있어요", burnt: "💨 앗 조금 탔어요. 다음 판은 잘 될 거예요", wait: "⏳ 아직 반죽이에요", lost: "💨 깜빡 탔어요. 새 판을 넣었어요" };
 export const starText = n => "⭐".repeat(Math.max(0, Math.min(3, n | 0))) + "☆".repeat(3 - Math.max(0, Math.min(3, n | 0)));
 export const shiftTitle = kind => SHIFT_KINDS[kind] ? `${SHIFT_KINDS[kind].icon} ${SHIFT_KINDS[kind].name}` : "";
 /** 안내 한 줄: 손님이 있으면 하는 법, 없으면 준비하기 */
@@ -62,6 +84,7 @@ export function resultHtml(r, { canAgain = false, P = 1 } = {}) {
   if (!r) return "";
   const k = SHIFT_KINDS[r.kind] || { icon: "🙋", name: "거들기", guest: "손님" }, rows = [];
   rows.push(r.guests ? `${k.guest} ${r.guests}마리를 거들었어요` : "손님이 없어서 준비를 해 뒀어요");
+  if (r.made > 0) rows.push(r.kind === "bakery" ? `🥐 빵 ${r.made}판을 구웠어요` : `☕ 주문 ${r.made}잔을 맞게 냈어요`);
   if (r.short) rows.push(`${SHIFT_PAY_MIN}초 넘게 거들면 수고비를 받아요`);
   else if (r.economy) rows.push(r.coins > 0 ? `🪙 ${r.coins} 금고에 들어왔어요` : "오늘 수고비는 다 받았어요");
   if (r.economy && !r.short && r.coins > 0 && r.full) rows.push(`오늘 수고비는 🪙 ${payCap(P)}까지예요`);
@@ -78,7 +101,7 @@ export class ShiftPanel {
     const el = this.el = document.createElement("div"); el.id = "shiftPanel"; el.hidden = true; el.setAttribute("role", "region"); el.setAttribute("aria-label", "옆에서 거들기");
     document.body.appendChild(el);
     // 숨결 톡·침대 정리는 누른 순간(pointerdown)에 판정 — click은 손을 뗄 때라 박자가 늦음. 그 뒤 오는 click(detail > 0)은 건너뜀, 키보드 Enter의 click(detail 0)은 받음
-    const TAP = new Set(["beat", "prep"]);
+    const TAP = new Set(["beat", "prep", "cup", "bake"]);
     el.addEventListener("click", e => { const t = e.target.closest?.("[data-sp]"); if (!t) return; t.blur?.(); if (TAP.has(t.dataset.sp) && e.detail > 0) return; this.press(t.dataset.sp, t.dataset.id, e); });   // 누른 단추에 포커스가 남으면 스페이스가 한 번 더 누름
     el.addEventListener("pointerdown", e => {
       const t = e.target.closest?.("[data-sp]"); if (!t || e.button > 0) return;
@@ -90,9 +113,12 @@ export class ShiftPanel {
       if (this.el.hidden || e.target?.closest?.("input, textarea")) return;
       // stopImmediatePropagation: 같은 window의 keys.js(Esc → 폰 메뉴 · Space 단축키)가 함께 돌지 않게. 들여다보기 안의 Esc는 peek.js가 먼저 받아 여기까지 오지 않음(카드는 섬에 남음)
       if (this.mode === "res" && e.code === "Escape" && !document.body.classList.contains("inpeek")) { e.preventDefault(); e.stopImmediatePropagation(); this.closeResult(); return; }
-      if (this.mode !== "play" || e.code !== "Space") return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return;
+      const cupKey = /^Digit[1-3]$/.test(e.code) && this.world?.shift?.kind === "cafe";   // ☕ 1 2 3 = 잔 셋
+      if (this.mode !== "play" || (e.code !== "Space" && !cupKey)) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return;
       const run = this.world?.shift; if (!run) return;
-      if (run.kind === "bath") this.heat(true); else this.press(this.sel ? "beat" : "prep", this.sel);
+      if (cupKey) this.press("cup", DRINK_IDS[+e.code.slice(5) - 1]);
+      else if (run.kind === "bath") this.heat(true); else if (run.kind === "bakery") this.press("bake"); else if (run.kind === "cafe") this.press("prep");
+      else this.press(this.sel ? "beat" : "prep", this.sel);
     }, true);
     addEventListener("keyup", e => { if (e.code === "Space" && this.mode === "play" && this.world?.shift?.kind === "bath") this.heat(false); }, true);
   }
@@ -106,7 +132,9 @@ export class ShiftPanel {
     if (act === "again") { this.onAgain?.(); return; }
     if (act === "pick") { this.sel = id; this.key = ""; return; }
     if (act === "beat") { const r = w.shiftAct("beat", id); if (r && r.judge !== "wait") { this.say(BEAT_SAY[r.judge]); this.sfx?.chime?.(r.judge === "good" ? [659, 880] : r.judge === "ok" ? [587] : [392], 0.06, 0.06); } return; }
-    if (act === "prep") { if (w.shiftAct("prep")) { this.say("🛏️ 톡톡, 침대가 반듯해졌어요"); this.sfx?.chime?.([523], 0.05, 0.05); } return; }
+    if (act === "prep") { if (w.shiftAct("prep")) { this.say(w.shift?.kind === "cafe" ? "🧽 뽀득, 컵이 반짝여요" : "🛏️ 톡톡, 침대가 반듯해졌어요"); this.sfx?.chime?.([523], 0.05, 0.05); } return; }
+    if (act === "cup") { const r = w.shiftAct("cup", id); if (r) { this.say(CUP_SAY[r.judge]); this.sfx?.chime?.(r.judge === "good" ? [659, 880] : r.judge === "ok" ? [587] : [392], 0.06, 0.06); } return; }
+    if (act === "bake") { const r = w.shiftAct("bake"); if (r && !(r.judge === "wait" && w.shift?.ovenGap > 0)) { this.say(BAKE_SAY[r.judge]); if (r.judge !== "wait") this.sfx?.chime?.(r.judge === "good" ? [659, 880] : r.judge === "ok" ? [587] : [392, 330], 0.06, 0.06); } return; }
     if (act === "cold") { if (w.shiftAct("cold")) this.sfx?.chime?.([440, 392], 0.05, 0.05); }
   }
   say(t) { const s = this.el.querySelector(".sp-say"); if (s) s.textContent = t; this.sayT = 1.6; }
@@ -124,11 +152,17 @@ export class ShiftPanel {
     if (this.mode === "res" && !inPeek && performance.now() - this.resAt >= SP_RES_AUTO * 1000) this.closeResult();   // 섬에 남은 결과 카드는 잠시 뒤 저절로 닫힘(섬을 가리지 않게, 실제 시간)
   }
   buildPlay(run) {
-    this.el.classList.remove("sp-island"); this.mode = "play"; this.runRef = run; this.sel = null; this.key = ""; this.el.hidden = false;
+    this.el.classList.remove("sp-island"); this.mode = "play"; this.runRef = run; this.sel = null; this.key = ""; this.lost = run.lost || 0; this.el.hidden = false;
     const bath = run.kind === "bath";
+    const ovenSeg = (a, b, bg, t) => `<span style="left:${(100 * a / BAKE_LOST).toFixed(1)}%;width:${(100 * (b - a) / BAKE_LOST).toFixed(1)}%;background:${bg}">${t}</span>`;
     this.el.innerHTML = `<div class="sp-top"><b class="sp-title">${spEsc(shiftTitle(run.kind))}</b><div class="sp-bar" aria-hidden="true"><i></i></div><button type="button" data-sp="stop">그만하기</button></div>`
       + `<div class="sp-guide"></div>`
-      + (bath ? `<div class="sp-thermo" aria-hidden="true"><div class="sp-bands"></div><i class="sp-water"></i></div><div class="sp-who"></div>`
+      + (run.kind === "cafe" ? `<div class="sp-order"><span class="sp-cup" aria-hidden="true">💭</span><b class="sp-who"></b></div><div class="sp-wait" aria-hidden="true"><i></i></div>`
+        + `<div class="sp-cups">${DRINK_IDS.map(d => `<button type="button" data-sp="cup" data-id="${d}" aria-label="${DRINKS[d].name}"><b>${DRINKS[d].icon}</b>${DRINKS[d].name}</button>`).join("")}</div>`
+        + `<button type="button" class="sp-big" data-sp="prep" hidden>🧽 컵 닦기</button>`
+      : run.kind === "bakery" ? `<div class="sp-oven" aria-hidden="true">${ovenSeg(0, BAKE_OK, "#f3ead8", "반죽")}${ovenSeg(BAKE_OK, BAKE_GOLD, "#f6dcaa", "덜 익음")}${ovenSeg(BAKE_GOLD, BAKE_BURN, "#e9a94f", "노릇")}${ovenSeg(BAKE_BURN, BAKE_LOST, "#8a5a36", "탐")}<i></i></div>`
+        + `<div class="sp-who"></div><button type="button" class="sp-big" data-sp="bake">🥐 꺼내기</button>`
+      : bath ? `<div class="sp-thermo" aria-hidden="true"><div class="sp-bands"></div><i class="sp-water"></i></div><div class="sp-who"></div>`
         + `<div class="sp-btns"><button type="button" class="sp-heat" data-sp="heat">🔥 불 지피기</button><button type="button" data-sp="cold">🪣 찬물</button></div>`
         : `<div class="sp-chips"></div><div class="sp-play"><button type="button" class="sp-bubble" data-sp="beat" aria-label="숨결 방울 누르기"><i></i><b></b></button></div>`)
       + `<div class="sp-say" aria-live="polite"></div>`;
@@ -139,7 +173,24 @@ export class ShiftPanel {
     this.bar.style.width = `${Math.max(0, 100 * (1 - run.t / run.secs)).toFixed(1)}%`;
     const g = shiftGuide(run.kind, gs.length); if (this.guide.textContent !== g) this.guide.textContent = g;
     if ((this.sayT -= dt) <= 0 && this.sayT > -1) { this.sayT = -1; const s = this.el.querySelector(".sp-say"); if (s) s.textContent = ""; }
-    if (run.kind === "clinic") this.stepClinic(run, gs); else this.stepBath(run, gs);
+    if (run.kind === "clinic") this.stepClinic(run, gs); else if (run.kind === "cafe") this.stepCafe(run, gs); else if (run.kind === "bakery") this.stepBakery(run, gs); else this.stepBath(run, gs);
+  }
+  stepCafe(run, gs) {
+    const o = run.order, u = o && gs.find(x => x.unitId === o.id), none = !gs.length;
+    const key = `${none}|${o?.id}|${o?.drink}`;
+    if (key !== this.key) {
+      this.key = key;
+      this.el.querySelector(".sp-cups").hidden = none; this.el.querySelector(".sp-big").hidden = !none; this.el.querySelector(".sp-wait").hidden = none;
+      this.el.querySelector(".sp-cup").textContent = none ? "🧽" : u ? DRINKS[o.drink].icon : "💭";
+      this.el.querySelector(".sp-order .sp-who").textContent = none ? "반짝반짝 컵 닦기" : orderLine(u?.name, u && o.drink);
+    }
+    this.el.querySelector(".sp-wait > i").style.width = `${o ? Math.max(0, 100 * (1 - (run.t - o.t0) / ORDER_SECS)).toFixed(1) : 0}%`;
+  }
+  stepBakery(run, gs) {
+    if ((run.lost || 0) !== (this.lost || 0)) { this.lost = run.lost; this.say(BAKE_SAY.lost); }
+    this.el.querySelector(".sp-oven > i").style.left = `${(100 * Math.min(run.oven, BAKE_LOST) / BAKE_LOST).toFixed(1)}%`;
+    const who = gs.length ? `${gs.slice(0, 4).map(u => spEsc(u.name)).join(" ")} 빵 냄새를 맡고 있어요` : `🥐 ${run.good + run.ok}판 구웠어요`;
+    const box = this.el.querySelector(".sp-who"); if (box.dataset.h !== who) { box.dataset.h = who; box.innerHTML = who; }
   }
   stepClinic(run, gs) {
     if (!gs.some(u => u.unitId === this.sel)) this.sel = gs[0]?.unitId ?? null;

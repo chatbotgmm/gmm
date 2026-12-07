@@ -1,4 +1,4 @@
-// 🙋 옆에서 거들기 한 판(미니게임 1단계: 🩺 병원 「숨결 맞추기」 · ♨️ 목욕탕 「탕 온도 맞추기」). 순수 계산만(숫자·판단). 굴림 없음.
+// 🙋 옆에서 거들기 한 판(미니게임 1단계: 🩺 병원 「숨결 맞추기」 · ♨️ 목욕탕 「탕 온도 맞추기」, 2단계: ☕ 카페 「주문 맞추기」 · 🥐 빵집 「굽기 타이밍」). 순수 계산만(숫자·판단). 굴림 없음.
 //  설계: 미니게임 설계 검토 문서 3장(공통 뼈대)·4장(1단계) + 사용자 결정(2026-12-06).
 //  · 들어가기: 들여다보기 머리 판 「🙋 내가 맡아 볼래요」 · 건물 카드 data-act="help". 나가기: 그만하기 · Esc · 문 · 시간 끝.
 //    당번이 있어도 옆에서 거들 수 있음(사용자 결정). 그래서 "당번이 오면 교대"로 끝나는 길은 없음.
@@ -31,9 +31,11 @@ export const PREP_STARS = 1;                    // 손님 없이 준비만 한 �
 export const SHIFT_KINDS = {
   clinic: { icon: "🩺", name: "숨결 맞추기", secs: 45, how: "숨결 방울이 가장 클 때 톡 눌러요", prep: "누운 환자가 없어요. 침대를 톡톡 정리해 둬요", guest: "환자" },
   bath: { icon: "♨️", name: "탕 온도 맞추기", secs: 60, how: "불 지피기를 꾹 누르면 물이 데워지고 떼면 식어요", prep: "손님이 없어요. 물을 알맞게 데워 둬요", guest: "손님" },
+  cafe: { icon: "☕", name: "주문 맞추기", secs: 50, how: "손님 말풍선을 보고 맞는 잔을 톡 눌러요", prep: "손님이 없어요. 컵을 톡톡 닦아 둬요", guest: "손님" },
+  bakery: { icon: "🥐", name: "굽기 타이밍", secs: 50, how: "오븐 막대가 노릇한 칸에 오면 꺼내기를 톡 눌러요", prep: "손님이 없어요. 진열대에 빵을 구워 채워 둬요", guest: "손님" },
 };
 /** 이 건물에서 할 수 있는 판 종류(없으면 null) */
-export const shiftKindOf = defId => BUILDINGS[defId]?.clinic ? "clinic" : defId === "bathhouse" ? "bath" : null;
+export const shiftKindOf = defId => BUILDINGS[defId]?.clinic ? "clinic" : defId === "bathhouse" ? "bath" : defId === "cafe" ? "cafe" : defId === "bakery" ? "bakery" : null;
 /** 판 길이(초): 30~90 */
 export const shiftSecs = kind => Math.max(SHIFT_MIN_SECS, Math.min(SHIFT_MAX_SECS, SHIFT_KINDS[kind]?.secs ?? 60));
 /** 판 동안 마을 배속: 한 프레임 걸음 수를 1로 묶음 */
@@ -41,7 +43,10 @@ export const shiftSteps = (steps, run) => run ? 1 : steps;
 
 /** 새 판(저장 안 함) */
 export function newRun(kind, bId) {
-  return { kind, bId, t: 0, secs: shiftSecs(kind), guests: {}, prep: 0, taps: 0, good: 0, ok: 0, water: BATH_START, heat: false, bandT: 0, guestT: 0, prepT: 0, done: false };
+  return { kind, bId, t: 0, secs: shiftSecs(kind), guests: {}, prep: 0, taps: 0, good: 0, ok: 0, water: BATH_START, heat: false, bandT: 0, guestT: 0, prepT: 0,
+    miss: 0, late: 0, order: null, orderN: 0, orderGap: ORDER_GAP,   // ☕ 지금 주문(없으면 null) · 낸 주문 수 · 다음 주문까지 남은 초
+    oven: 0, tray: 0, burnt: 0, ovenGap: 0,                         // 🥐 오븐 막대 0~ · 꺼낸 판 수 · 탄 판 · 다음 판까지 남은 초
+    done: false };
 }
 
 // ---- 🩺 숨결 맞추기: 남은 회복 점수(sick.left)가 클수록 숨이 빠름 → 나아 갈수록 느긋해짐(숫자 없이 손끝으로)
@@ -75,6 +80,37 @@ export const inBand = (T, band) => T >= band[0] && T <= band[1];
 /** 몸 녹는 배수: 판 동안 구간 안에 있고 체온이 아직 보통 아래일 때만(그 밖엔 1 — 판이 없으면 늘 1) */
 export const warmMul = (T, band, bodyT) => inBand(T, band) && (bodyT ?? BODY_NORMAL) < BODY_NORMAL ? BATH_WARM_MUL : 1;
 
+// ---- ☕ 주문 맞추기(2단계): 손님 머리 위 주문 그림을 보고 아래 잔 단추 셋 중 맞는 것을 톡.
+//  장르 메커닉(보고 고르기)만 빌림. 처음 설계안 「체온 맞춤 잔」 대신 이것을 고른 까닭: 바리스타가 없으면 코코아 손님은 문에서 바로 사서
+//  줄이 안 생기고(World.cafeArrive), 판이 코코아 값·체온을 바꾸면 바리스타 있음보다 마을 값이 커짐. 그래서 이 판은 쉬러 온 손님에게 내는
+//  "한 잔 대접"이고 돈과 체온은 그대로 둠(마을 수치 0 — 보람은 별·수고비·정). 주문 그림은 손님 체질 취향(CAFE_FAV)을 다시 씀.
+//  · 당번 바리스타가 있을 때: 바리스타는 예전처럼 코코아 줄을 받고(serveCocoa 그대로), 플레이어는 옆에서 쉬러 온 손님 주문만 받음. 바리스타는 손님이 아님.
+//  · 바리스타가 없을 때: 코코아 손님은 예전처럼 바로 사 마시고, 플레이어 주문 판만 따로 돎. 둘 다 마을 값은 같음.
+export const DRINKS = { cocoa: { icon: "🍫", name: "코코아" }, tea: { icon: "🍵", name: "보리차" }, milk: { icon: "🥛", name: "따끈 우유" } };
+export const DRINK_IDS = Object.keys(DRINKS);
+export const CAFE_FAV = { "불씨": "cocoa", "자이언트": "cocoa", "그림자": "tea", "물방울": "milk", "미니": "milk" };   // 체질마다 자주 고르는 잔(없으면 골고루)
+export const ORDER_SECS = 6, ORDER_GOOD = 3, ORDER_GAP = 0.8;   // 한 주문을 기다려 주는 초 · 이 안에 맞추면 good · 다음 주문까지 쉬는 초
+export const CAFE_GOAL = 8;                                       // 한 판에 맞추면 좋은 잔 수
+const hashOf = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 100003; return h; };
+/** n번째 주문 잔: 같은 손님·같은 차례면 늘 같음(난수 안 씀). 취향이 있으면 반쯤 그 잔 */
+export function orderOf(id, n, form) { const h = hashOf(`${id}#${n}`), fav = CAFE_FAV[form]; return fav && h % 2 === 0 ? fav : DRINK_IDS[Math.floor(h / 2) % DRINK_IDS.length]; }
+/** 다음 주문을 받을 손님: 손님 목록(unitId 순)을 차례로 돎 */
+export const nextGuest = (ids, n) => ids.length ? [...ids].sort()[n % ids.length] : null;
+/** 잔을 낸 판정: 맞으면 기다린 초에 따라 "good"|"ok", 틀리면 "wrong"(주문은 그대로 — 다시 고르면 됨) */
+export const judgeCup = (want, got, waited) => want !== got ? "wrong" : waited <= ORDER_GOOD ? "good" : "ok";
+
+// ---- 🥐 굽기 타이밍(2단계): 오븐 막대가 차오르다 노릇한 칸에서 톡. 타면 실패, 덜 익으면 ok, 너무 일찍이면 아직(셈 안 함).
+//  빵집은 당번 자리가 없음(catalog bakery는 들르는 곳 visit) → 당번 있음·없음 갈래가 없고 늘 플레이어 혼자.
+//  구운 빵은 점수일 뿐 진열대·저장고·지갑에 넣지 않음(마을 수치 0). 까닭: buyBread는 밥값 확인이 없어서(검토 7번) 빵을 늘리거나 손님을 더 끌면
+//  가난한 갈매미 끼니 돈이 빠질 수 있음. 빵 사 먹기는 예전 그대로(문에서 한 번, World.buyBread).
+export const BAKE_OK = 0.45, BAKE_GOLD = 0.75, BAKE_BURN = 0.95, BAKE_LOST = 1.15;   // 막대 0~: 이 아래는 아직 · ok · 노릇 · 탐 · 그냥 두면 타서 버림
+export const BAKE_PERIOD = 3.2, BAKE_FAST = 0.12, BAKE_MIN = 2.0, BAKE_GAP = 0.6;     // 막대가 1까지 차는 초(첫 판) · 판마다 빨라짐 · 가장 빠름 · 다음 판까지
+export const BAKE_GOAL = 10;                                                       // 한 판에 노릇하게 구우면 좋은 빵 수
+/** 이번 판 막대가 1까지 차는 초: 꺼낸 판이 늘수록 조금씩 빨라짐(바닥 BAKE_MIN) */
+export const trayPeriod = tray => Math.max(BAKE_MIN, BAKE_PERIOD - BAKE_FAST * (tray || 0));
+/** 꺼낸 때의 판정: "wait"(너무 일찍, 셈 안 함) | "ok"(덜 익음) | "good"(노릇) | "burnt" */
+export const judgeBake = f => f < BAKE_OK ? "wait" : f < BAKE_GOLD ? "ok" : f <= BAKE_BURN ? "good" : "burnt";
+
 // ---- 붙잡기
 /** 손님을 더 붙잡아도 되나: 배고프지 않고 SHIFT_HOLD_MAX초 안 */
 export const holdOk = (heldSecs, full) => (full ?? 80) >= HUNGRY && (heldSecs || 0) < SHIFT_HOLD_MAX;
@@ -89,6 +125,14 @@ export function scoreRun(run) {
     if (guests) { const hit = run.good + 0.5 * run.ok; score = (run.taps ? hit / run.taps : 0) * Math.min(1, (run.good + run.ok) / CLINIC_GOAL); }
     else score = Math.min(1, run.prep / 6);
   } else if (run.kind === "bath") score = run.guestT > 0 ? run.bandT / run.guestT : run.t > 0 ? run.prepT / run.t : 0;
+  else if (run.kind === "cafe") {
+    // 맞춘 몫(빨리 맞춘 잔 1, 늦게 맞춘 잔 0.5, 틀린 톡·놓친 주문은 분모에만) × 잔 수가 CAFE_GOAL에 얼마나 닿았나. 손님이 없으면 컵 닦기 톡 수
+    if (guests) { const made = run.good + run.ok, tries = made + run.miss + run.late; score = (tries ? (run.good + 0.5 * run.ok) / tries : 0) * Math.min(1, made / CAFE_GOAL); }
+    else score = Math.min(1, run.prep / 8);
+  } else if (run.kind === "bakery") {
+    // 노릇 1, 덜 익음 0.5, 탄 판은 분모에만 × 구운 빵 수가 BAKE_GOAL에 얼마나 닿았나. 손님이 없어도 같은 셈(별은 아래에서 PREP_STARS까지)
+    const made = run.good + run.ok, tries = made + run.burnt; score = (tries ? (run.good + 0.5 * run.ok) / tries : 0) * Math.min(1, made / BAKE_GOAL);
+  }
   const stars = guests ? starsOf(score) : Math.min(PREP_STARS, starsOf(score));
   return { score: Math.max(0, Math.min(1, score)), stars, guests };
 }
