@@ -2022,8 +2022,8 @@ export class World {
     if (run.t >= run.secs) this.shiftEnd("time");
   }
   /** 손님을 붙잡아 두나(unitBrain keepInside): 판 건물 안 손님이 SHIFT_HOLD_MAX초 안이고 배고프지 않을 때 */
-  //  판 손님(shiftGuests와 같은 기준)만: 병원의 아프지 않은 갈매미는 붙잡지 않음
-  shiftHolds(u) { const run = this.shift; if (!run || u.insideBuildingId !== run.bId || u.insideAct === "sleep" || (run.kind === "clinic" && !u.sick)) return false; if (Object.values(DU.DUTY_ROLES).some(r => r.act === u.insideAct)) return false; return SH.holdOk(this.shiftHeld[u.unitId], u.full); }
+  //  판 손님(shiftGuests와 같은 기준)만: 병원의 아프지 않은 갈매미는 붙잡지 않음. 📮 섬 판은 손님이 집 주민이라 우체국 안 갈매미를 붙잡지 않음
+  shiftHolds(u) { const run = this.shift; if (!run || SH.SHIFT_KINDS[run.kind]?.island || u.insideBuildingId !== run.bId || u.insideAct === "sleep" || (run.kind === "clinic" && !u.sick)) return false; if (Object.values(DU.DUTY_ROLES).some(r => r.act === u.insideAct)) return false; return SH.holdOk(this.shiftHeld[u.unitId], u.full); }
   /** 붙잡은 초 장부에서 그 건물을 나간 갈매미를 지움(다시 들어오면 0부터) */
   pruneShiftHeld(bId) { for (const id of Object.keys(this.shiftHeld)) { const u = this.units.find(o => o.unitId === id); if (!u || u.insideBuildingId !== bId) delete this.shiftHeld[id]; } }
   /** 몸 녹는 배수(unitBrain visitTick): 목욕탕 판 동안 좋아하는 구간 안 손님만 BATH_WARM_MUL, 그 밖엔 1 */
@@ -2032,6 +2032,9 @@ export class World {
    *  reason: "time" 시간 끝 | "stop" 그만하기 | "leave" 나가기·Esc·문 | "gone" 건물이 없어짐. 결과(없으면 null) */
   shiftEnd(reason = "stop") {
     const run = this.shift; if (!run) return null; this.shift = null; run.done = true;
+    // 판이 끝나면 손님 머리 위에 남은 주문·금액 말풍선을 지움(그만하기·Esc 뒤 9초씩 남지 않게) — 그 말풍선 그대로일 때만
+    const ask = run.kind === "bank" && run.task?.id != null ? [run.task.id, `🪙 ${run.task.target}`] : run.kind === "cafe" && run.order ? [run.order.id, `💭 ${SH.DRINKS[run.order.drink].icon}`] : null;
+    if (ask) { const u = this.units.find(o => o.unitId === ask[0]); if (u && u.emoteText === ask[1]) u.emoteT = 0; }
     const sc = SH.scoreRun(run), book = this.shiftBook = SH.bookFor(this.shiftBook, this.petKey()), P = this.monOn() ? this.bank.mon.P || 1 : 1;
     const want = this.economy ? SH.shiftPay(sc.stars, run.t, book, P) : 0, coins = want ? this.vaultBonus(want) : 0; book.coins += coins;
     const bonds = [], played = run.t >= SH.SHIFT_PAY_MIN;
@@ -2096,7 +2099,7 @@ export class World {
       if (u) { run.guests[id] ||= { good: 0 }; emote(u, `🪙 ${run.task.target}`, SH.COIN_SECS); this.emit("shiftTaskAsk", { u, b, kind: "bank", n: run.task.target }); }   // 손님 머리 위 셀 금액(보이기만)
     } else if (run.slots.length) {
       const L = SH.letterOf(run.slots, run.seed, n); run.task = { id: L.to, slot: L.slot, name: L.name, t0: run.t };
-      if (L.to != null) run.guests[L.to] ||= { good: 0 };
+      // 받는 이는 맞는 칸에 넣었을 때 shiftTask가 손님으로 셈(놓치거나 틀린 편지의 받는 이는 「거든 갈매미」가 아님)
     }
   }
 

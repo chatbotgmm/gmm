@@ -73,7 +73,7 @@ function nextShift(w) {
     let best = null, bn = 0;
     for (const b of all) {
       if (SH.shiftKindOf(b.defId) !== spot.kind || !w.canShift(b) || !(canPeek(w, b) || SH.SHIFT_KINDS[spot.kind]?.island)) continue;
-      const n = w.shiftGuests({ bId: b.id, kind: spot.kind }).length;
+      const n = SH.SHIFT_KINDS[spot.kind]?.island ? (w.postHouses?.().length || 0) : w.shiftGuests({ bId: b.id, kind: spot.kind }).length;   // 📮 섬 판 손님은 편지 받을 집 주민(우체국 안 갈매미가 아님)
       if (n > bn) { best = b; bn = n; }
     }
     if (!best) continue;

@@ -198,3 +198,16 @@ test("들여다보기: 은행 판의 금액과 맞게 센 일이 그 손님 말�
   countRight(w); assert.equal(log.of(bank.id).at(-1).ev, "shiftTaskDone");
   for (const e of log.of(bank.id)) { const line = peekLine(e); assert.ok(line && !/[·()]/.test(line + e.say), line); }
 });
+
+test("검토 고침: 우체국 받는 이는 맞게 넣어야 손님 · 우체국 안 갈매미는 안 붙잡음 · 집이 있으면 우체국 안이 비어도 후보 · 판 동안 거들기 단추 숨김 · 끝나면 금액 말풍선 지움", () => {
+  const t = town(7); const { w, post, bank, u } = t; w.wishes = []; w.sparkles = [];
+  assert.ok(w.shiftStart(post)); const o = waitTask(w); const wrong = (o.slot + 1) % w.shift.slots.length;
+  assert.equal(w.shiftAct("slot", wrong).judge, "wrong"); assert.equal(Object.keys(w.shift.guests).length, 0, "틀린 편지의 받는 이는 손님이 아님");
+  w.shift.t = o.t0 + SH.LETTER_SECS; w.stepShift(0.01); assert.equal(Object.keys(w.shift.guests).length, 0, "놓친 편지의 받는 이도 손님이 아님");
+  putIn(w, u, post, "warm"); assert.equal(w.shiftHolds(u), false, "섬 판은 우체국 안 갈매미를 붙잡지 않음");
+  assert.equal(helpBtn(bank, w), "", "판 동안 은행 카드 단추 숨김"); assert.equal(islandHelpBtn(post, w), "");
+  w.shift.t = 40; const r = w.shiftEnd("stop"); assert.equal(r.guests, 0); assert.ok(r.stars <= 1, "맞게 넣은 편지가 없으면 별 상한");
+  out(w, u, post); w.shiftResult = null; const n = nextOne(w, {}); assert.equal(n?.src, "shift"); assert.deepEqual(n.at, { b: post.id }, "집이 있으면 우체국 안이 비어도 후보");
+  putIn(w, u, bank, "deal"); assert.ok(w.shiftStart(bank)); const k = waitTask(w); assert.equal(u.emoteText, `🪙 ${k.target}`); assert.ok(u.emoteT > 0);
+  w.shiftEnd("stop"); assert.ok(!(u.emoteT > 0), "그만두면 금액 말풍선이 사라짐");
+});

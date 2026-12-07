@@ -346,11 +346,11 @@ export function cafeCardOf(b, w, more = bdMore) {
 }
 /** 🚪 안 들여다보기 단추(render/peek.js): 들여다볼 수 있는 다 지은 건물만. 예전엔 「문을 톡 누르면 …」 안내 글이 카드마다 늘 보였음 */
 export const peekBtn = (b, w) => canPeek(w, b) ? `<button type="button" class="bc-go bc-peek" data-act="peek">🚪 안 들여다보기</button>` : "";
-/** 🙋 옆에서 거들기 단추(world/shift.js): 들여다볼 수 있고 판이 있는 건물만(병원 · 목욕탕 · 카페 · 빵집). 바리스타가 있어도 보임(옆에서 거들기). 누르면 들여다보기를 열고 바로 한 판 */
-export const helpBtn = (b, w) => canPeek(w, b) && shiftKindOf(b.defId) ? `<button type="button" class="bc-go bc-help" data-act="help">🙋 내가 맡아 볼래요</button>` : "";
+/** 🙋 옆에서 거들기 단추(world/shift.js): 들여다볼 수 있고 판이 있는 건물만(병원 · 목욕탕 · 카페 · 빵집). 바리스타가 있어도 보임(옆에서 거들기). 누르면 들여다보기를 열고 바로 한 판. 다른 판이 도는 중엔 숨김 */
+export const helpBtn = (b, w) => canPeek(w, b) && shiftKindOf(b.defId) && !w.shift ? `<button type="button" class="bc-go bc-help" data-act="help">🙋 내가 맡아 볼래요</button>` : "";
 
 /** 🙋 들여다보기 방이 없는 거들기 건물(shift.js SHIFT_KINDS island — 📮 우체국): 섬 화면에서 바로 한 판(main.js startShift) */
-export const islandHelpBtn = (b, w) => SHIFT_KINDS[shiftKindOf(b.defId)]?.island && w.canShift?.(b) ? `<button type="button" class="bc-go bc-help" data-act="help">🙋 내가 맡아 볼래요</button>` : "";
+export const islandHelpBtn = (b, w) => SHIFT_KINDS[shiftKindOf(b.defId)]?.island && w.canShift?.(b) && !w.shift ? `<button type="button" class="bc-go bc-help" data-act="help">🙋 내가 맡아 볼래요</button>` : "";
 /** 📮 우체국: 소원이 더 자주 · 축하금 두 배 · 지금 소원 수 · 이룬 소원 · 기다리는 손님 엽서 */
 export function postCardOf(b, w, more = bdMore) {
   const wishes = w.wishes?.length || 0;

@@ -604,11 +604,11 @@ roomView.onTalk = id => { const u = world.units.find(o => o.unitId === id); if (
 peekView.onTalk = id => { const u = world.units.find(o => o.unitId === id); if (u) startTalk(u, "face"); };
 const roomExit = roomView.onExit, peekExit = peekView.onExit;
 roomView.onExit = () => { talkWait = null; if (talkView.isOpen && talkView.cur?.u?.insideBuildingId != null) talkView.close(true); roomExit?.(); };
-peekView.onExit = () => { talkWait = null; if (talkView.isOpen && talkView.cur?.u?.insideBuildingId != null) talkView.close(true); if (world.shift) world.shiftEnd("leave"); peekExit?.(); };   // 🙋 나가기·Esc·문 = 거들기 판도 끝(결과 카드는 섬에서 보임)
+peekView.onExit = () => { talkWait = null; if (talkView.isOpen && talkView.cur?.u?.insideBuildingId != null) talkView.close(true); if (world.shift && !SHIFT_KINDS[world.shift.kind]?.island) world.shiftEnd("leave"); peekExit?.(); };   // 🙋 나가기·Esc·문 = 거들기 판도 끝(결과 카드는 섬에서 보임). 섬 화면 판(📮)은 들여다보기와 상관없어 그대로 둠
 // 🙋 옆에서 거들기 한 판(world/shift.js · ui/shiftPanel.js): 입구 둘 = 들여다보기 머리 판 「🙋 내가 맡아 볼래요」 · 건물 카드 data-act="help". 판 동안 배속 ×1(frameBody shiftSteps)
 const shiftPanel = new ShiftPanel({ sfx });
 function startShift(b) {
-  if (!b || !world.canShift(b)) return false;
+  if (!b || !world.canShift(b) || world.shift) return false;   // 판이 도는 중엔 새 판을 열지 않음(앞 판이 결과 카드 없이 사라지지 않게 — 섬 판 도중 다른 건물 카드)
   if (SHIFT_KINDS[shiftKindOf(b.defId)]?.island) { if (inRoom() || tools.mode !== "view") return false; return !!world.shiftStart(b); }   // 📮 들여다보기 방이 없는 건물: 섬 화면에서 판(나가기는 그만하기 · Esc)
   if (!(peekView.isOpen && peekView.b === b)) { if (inRoom() || tools.mode !== "view" || !openPeek(b)) return false; }
   const run = world.shiftStart(b); if (run) { peekView.head(); peekView.fitT = 0; } return !!run;
@@ -616,7 +616,7 @@ function startShift(b) {
 peekView.canHelp = b => world.canShift(b) && !world.shift && !shiftPanel.res;   // 결과 카드가 떠 있으면 카드의 「한 판 더」 하나만
 peekView.onHelp = b => startShift(b);
 peekView.extraRects = () => shiftPanel.rects();
-shiftPanel.onAgain = () => { if (peekView.isOpen) startShift(peekView.b); };
+shiftPanel.onAgain = () => { if (peekView.isOpen) { startShift(peekView.b); return; } const r = shiftPanel.res, b = r && SHIFT_KINDS[r.kind]?.island ? world.buildings.get(r.bId) : null; if (b) startShift(b); };   // 📮 섬 판은 섬에서 한 판 더
 hud.onHelp = b => startShift(b);
 installKeys({ hud, tools, roomView: { get isOpen() { return inRoom(); } } });   // 💬 이야기 판(#talk)이 생긴 뒤에 — Esc·뒤로·단축키 막기가 이야기도 「열린 창」으로 봄(R11 검토). 집 방·들여다보기 둘 다 「방」(Esc는 각자 닫음)
 
@@ -810,6 +810,7 @@ function frameBody() {
   const steps = shiftSteps(simSteps(simSpeed, edition.speed), world.shift);                                // ⏩ 배속(유료판 ×1·×2·×3) × 시간 배수(시험) — 프레임당 최대 12번, 한 번의 dt는 그대로(0.05초 이하)
   world.showNumbers = !!tools && tools.mode !== "view";                           // 건설 모드에서만 갈매미 말풍선에 자원·돈 숫자(나무+2 · 🪙+12)
   if (ready) for (let k = 0; k < steps; k++) world.update(dt);                    // 불러오는 동안은 멈춤(탭이 숨으면 프레임 자체가 멈춤 + dt 상한 0.05초)
+  if (world.shift && SHIFT_KINDS[world.shift.kind]?.island && (tools.mode !== "view" || inRoom())) world.shiftEnd("leave");   // 📮 섬 판 도중 건설 도구나 집 방으로 가면 판을 끝냄(결과 카드는 보임)
   shiftPanel.update(world, dt, peekView.isOpen);                                   // 🙋 거들기 판·결과 카드(판 동안 위 steps는 1 — 배속 ×1로 묶음, 일시정지 없음)
   stepGridLines(dt, gridShown({ mode: tools?.mode, on: hud?.gridOn, room: inRoom() }));   // 건설 모드 격자선(▦, 땅 셰이더 세기만)
   peekLog.attach(world); if (peekView.isOpen && peekView.world !== world) peekView.close();                                                          // 들여다보기 사건 버퍼(안 볼 때도 카페·병원 사건만 쌓음 · 저장 안 함)

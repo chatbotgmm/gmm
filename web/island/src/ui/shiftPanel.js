@@ -9,7 +9,7 @@
 import { SHIFT_KINDS, BATH_MIN, BATH_MAX, BATH_PREP_BAND, SHIFT_PAY_MIN, bathBand, inBand, payCap, DRINKS, DRINK_IDS, ORDER_SECS, BAKE_OK, BAKE_GOLD, BAKE_BURN, BAKE_LOST } from "../world/shift.js";
 import { formOf } from "../world/evolve.js";
 // 🏦📮 3단계 놀이 칸(ui/shiftPanelTask.js) · 결과 카드 한 줄(shift.js TASK_ROW)
-import { TASK_PLAY, TASK_PRESS, TASK_TAP, taskShell, taskKey, taskCss } from "./shiftPanelTask.js";
+import { TASK_PLAY, TASK_PRESS, TASK_TAP, taskShell, taskKey, taskCss, overlayUp } from "./shiftPanelTask.js";
 import { TASK_ROW } from "../world/shift.js";
 
 const SP_CSS = `
@@ -83,7 +83,7 @@ export const shiftTitle = kind => SHIFT_KINDS[kind] ? `${SHIFT_KINDS[kind].icon}
 export const shiftGuide = (kind, n) => !SHIFT_KINDS[kind] ? "" : n ? SHIFT_KINDS[kind].how : SHIFT_KINDS[kind].prep;
 /** 목욕탕 손님 한 줄: 좋아하는 구간 안이면 하아, 차가우면 덜덜, 뜨거우면 후 */
 export const bathMood = (T, band) => T < band[0] ? "🥶 조금 미지근해요" : T > band[1] ? "😵 앗 뜨거워요" : "♨️ 하아~";
-/** 결과 카드 HTML. canAgain: 「한 판 더」를 보일지(들여다보기 안일 때) */
+/** 결과 카드 HTML. canAgain: 「한 판 더」를 보일지(들여다보기 판은 들여다보기 안일 때, 📮 섬 판은 섬 화면일 때) */
 export function resultHtml(r, { canAgain = false, P = 1 } = {}) {
   if (!r) return "";
   const k = SHIFT_KINDS[r.kind] || { icon: "🙋", name: "거들기", guest: "손님" }, rows = [];
@@ -118,7 +118,7 @@ export class ShiftPanel {
     addEventListener("keydown", e => {
       if (this.el.hidden || e.target?.closest?.("input, textarea")) return;
       // stopImmediatePropagation: 같은 window의 keys.js(Esc → 폰 메뉴 · Space 단축키)가 함께 돌지 않게. 들여다보기 안의 Esc는 peek.js가 먼저 받아 여기까지 오지 않음(카드는 섬에 남음)
-      if (this.mode === "res" && e.code === "Escape" && !document.body.classList.contains("inpeek")) { e.preventDefault(); e.stopImmediatePropagation(); this.closeResult(); return; }
+      if (this.mode === "res" && e.code === "Escape" && !document.body.classList.contains("inpeek") && !overlayUp()) { e.preventDefault(); e.stopImmediatePropagation(); this.closeResult(); return; }
       if (this.mode === "play" && taskKey(this, e)) return;   // 🏦📮 1 2 3 · 스페이스 · 섬 판 Esc
       const cupKey = /^Digit[1-3]$/.test(e.code) && this.world?.shift?.kind === "cafe";   // ☕ 1 2 3 = 잔 셋
       if (this.mode !== "play" || (e.code !== "Space" && !cupKey)) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return;
@@ -154,8 +154,9 @@ export class ShiftPanel {
     const run = world?.shift;
     if (run) { if (this.mode !== "play" || this.runRef !== run) this.buildPlay(run); this.stepPlay(run, dt); return; }
     const r = world?.shiftResult;
-    if (r && r !== this.seen) { this.seen = r; this.res = r; this.mode = "res"; this.el.hidden = false; this.el.innerHTML = resultHtml(r, { canAgain: inPeek, P: world.monOn?.() ? world.bank.mon.P || 1 : 1 }); this.resPeek = inPeek; this.resAt = performance.now(); this.el.classList.toggle("sp-island", !inPeek); return; }
+    if (r && r !== this.seen) { this.seen = r; this.res = r; this.mode = "res"; this.el.hidden = false; this.el.innerHTML = resultHtml(r, { canAgain: SHIFT_KINDS[r.kind]?.island ? !inPeek : inPeek, P: world.monOn?.() ? world.bank.mon.P || 1 : 1 }); this.resPeek = inPeek; this.resAt = performance.now(); this.el.classList.toggle("sp-island", !inPeek); return; }
     if (this.mode === "play") { this.mode = null; this.el.hidden = true; this.el.textContent = ""; }
+    if (this.mode === "res" && !this.resPeek && inPeek && SHIFT_KINDS[this.res?.kind]?.island) { this.resPeek = true; this.el.querySelector("[data-sp=again]")?.remove(); this.el.classList.remove("sp-island"); }   // 📮 섬 판 카드가 떠 있는데 들여다보기에 들어가면 「한 판 더」는 뺌
     if (this.mode === "res" && this.resPeek && !inPeek) { this.resPeek = false; this.el.querySelector("[data-sp=again]")?.remove(); this.el.classList.add("sp-island"); this.resAt = performance.now(); }   // 들여다보기를 나왔으면 「한 판 더」는 뺌 · 🔨·📱 줄 위로
     if (this.mode === "res" && !inPeek && performance.now() - this.resAt >= SP_RES_AUTO * 1000) this.closeResult();   // 섬에 남은 결과 카드는 잠시 뒤 저절로 닫힘(섬을 가리지 않게, 실제 시간)
   }
