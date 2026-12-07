@@ -20,6 +20,10 @@ import { WallLanterns } from "./wallLanterns.js";
 import { SipSteam, setSip, steamOf } from "./sip.js";
 
 const _badgeP = new THREE.Vector3(), _badgeQ = new THREE.Vector3(), _lineP = new THREE.Vector3(), _tipP = new THREE.Vector3();
+/** 건물 위 「안의 갈매미 수」를 숫자로 보이는 거리(m): 이보다 멀면 작은 점만(기본 시점 폰 30 m에서는 점) */
+export const OCC_NEAR = 20;
+/** 안의 갈매미 수 → 작은 점(셋까지, 넘으면 +) */
+export const occDots = n => "●".repeat(Math.min(3, Math.max(0, n | 0))) + (n > 3 ? "+" : "");
 const SITE_NEAR = 34;                                                            // 공사장 배지 둘째 줄은 카메라에서 이 거리(m) 안에서만(전기 없음 배지와 같은 거리)
 
 export class BuildingViews {
@@ -129,8 +133,11 @@ export class BuildingViews {
       if (n === 0 && !building && !forSale) { showEl(v.badge, false); continue; }
       tmp.set(v.holder.position.x, v.holder.position.y + v.height, v.holder.position.z).project(camera);
       if (tmp.z > 1 || Math.abs(tmp.x) > 1.2 || Math.abs(tmp.y) > 1.2) { showEl(v.badge, false); continue; }   // 카메라 뒤·화면 밖은 숨기고 건드리지 않음
-      textEl(v.badge.b1, building ? `🔨 ${Math.round(b.hits / b.need * 100)}%` : n ? `🐦 ${n}` : `🪧 🪙${this.world.housePrice(b)}`);   // 매물 값은 물가를 따름(시장 앱과 같은 값)
-      const near = building && camera.position.distanceTo(_badgeQ.set(v.holder.position.x, v.holder.position.y + v.height, v.holder.position.z)) < SITE_NEAR;
+      const camD = camera.position.distanceTo(_badgeQ.set(v.holder.position.x, v.holder.position.y + v.height, v.holder.position.z));
+      const dots = !building && !!n && camD >= OCC_NEAR;                              // 안의 갈매미 수: 멀면 작은 점 몇 개(●●●+), 가까이 확대했을 때만 「🐦 3」(정신없음 정리)
+      textEl(v.badge.b1, building ? `🔨 ${Math.round(b.hits / b.need * 100)}%` : n ? (dots ? occDots(n) : `🐦 ${n}`) : `🪧 🪙${this.world.housePrice(b)}`);   // 매물 값은 물가를 따름(시장 앱과 같은 값)
+      if (v.badge._dots !== dots) { v.badge._dots = dots; v.badge.classList.toggle("dots", dots); }
+      const near = building && camD < SITE_NEAR;
       if (near) textEl(v.badge.b2, siteStepOf(b, this.world).text); showEl(v.badge.b2, near);   // 공사장 둘째 줄: 🪵 3/5 · 🪨 0/5 모으는 중 · 🏦 재료 가지러 가는 중 · 🔨 짓는 중 · 2바퀴 남음 · ⏳ 일꾼을 기다려요
       showEl(v.badge, true);
       const key = v.badge.b1._txt + "|" + (near ? v.badge.b2._txt : ""); if (v.badge._key !== key || !v.badge._w) { v.badge._key = key; v.badge._w = v.badge.offsetWidth; }   // 폭은 글이 바뀔 때만 잼(방 안이라 겹이 숨어 0으로 쟀으면 다음에 다시)

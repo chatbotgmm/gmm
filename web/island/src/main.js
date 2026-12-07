@@ -433,7 +433,7 @@ charPool.start(); drawLoading();
 let lastSaved = 0, resumed = false, cloud = null;   // cloud: 계정 저장(ui/cloudView.js · systems/cloudClient.js)
 function saveNow(quiet = true) {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(world.serialize(Date.now()))); lastSaved = Date.now(); cloud?.touch(); if (!quiet) hud?.status("💾 이 브라우저에 저장했어요"); return true; }
-  catch (e) { if (!quiet) hud?.status("저장하지 못했어요: " + e.message); return false; }
+  catch (e) { console.warn("저장 실패", e); if (!quiet) hud?.status("💾 저장하지 못했어요", { kind: "warn" }); return false; }   // 오류 글(e.message)은 콘솔에만(개발용 글이 알림에 보이지 않게)
 }
 let oldMap = false;
 /** 갈매미 이름·모습을 나누기 전(gulls 표시 없음) 저장을 한 번만 따로 둠(<saveKey>.preGulls) — 옛 코드 기기와 섞여 잘못되면 되살릴 수 있게 */
@@ -473,7 +473,7 @@ const buildingThumbs = new BuildingThumbs(renderer);                            
 tools.stream = stream; lockView();                                         // 처음부터 조작 배치 적용(터치: 한 손가락 = 옮기기, 두 손가락 = 돌리기·확대 · 가까운 비스듬히는 왼쪽 끌기도 옮기기)
 hud = new Hud({ tools, world,
   onSave: () => saveNow(false),
-  onLoad: () => { try { const s = localStorage.getItem(SAVE_KEY); if (!s) return hud.status("저장한 섬이 없어요"); mount(World.fromJSON(JSON.parse(s))); hud.status("불러왔어요"); const L = welcomeBack(world); hud.showLetter(L); if (!L) greetSoon(); } catch (e) { hud.status("불러오지 못했어요: " + e.message); } },
+  onLoad: () => { try { const s = localStorage.getItem(SAVE_KEY); if (!s) return hud.status("저장한 섬이 없어요"); mount(World.fromJSON(JSON.parse(s))); hud.status("불러왔어요"); const L = welcomeBack(world); hud.showLetter(L); if (!L) greetSoon(); } catch (e) { console.warn("불러오기 실패", e); hud.status("💾 불러오지 못했어요", { kind: "warn" }); } },
   onReset: () => { mount(World.create(Math.floor(Math.random() * 1e6), Math.random, { wild: true })); cloud?.markReplace(); saveNow(); hud.setSummon(world); hud.status("새 섬을 만들었어요. 📞 전화에서 🥚 새 갈매미를 불러 보세요"); },
 });
 hud.onCallSkip = c => callSkip?.(c);   // 📞 개편 R2
@@ -793,7 +793,7 @@ Promise.all([assetsLoad, charPool.ready]).then(() => {
   else if (!world.units.length) hud.status("🥚 아직 갈매미가 없어요. 📱 → 📞 전화에서 불러 주세요", { queue: true, full: true });
   else if (world.wild) hud.status(`🏦 은행 앞에 첫 갈매미 ${josa(world.units[0].name, "이", "가")} 왔어요. ${world.units.some(u => u.job === "builder") ? "아래 🔨 건설에서 집을 지어 주세요" : "집은 🔨 건축가가 지어요. 📞 전화에서 🥚 새 갈매미를 불러 주세요"}`, { queue: true, full: true });   // 첫 갈매미는 목수(population.js): 건축가가 없으면 소환부터
   if (world.renamed?.length) hud.status(`🏷️ 갈매미들이 이름을 갖게 됐어요. ${world.renamed.map(r => `${josa(r.form, "은", "는")} ${r.to}`).join(", ")}. 카드에서 이름을 누르면 바꿀 수 있어요`, { kind: "good", queue: true, full: true });
-  if (loadProgress.failed) hud.status(`모델 ${loadProgress.failed}개를 못 불러와 임시 모양으로 보여요`, { kind: "warn", queue: true, full: true });
+  if (loadProgress.failed) console.warn(`모델 ${loadProgress.failed}개를 못 불러와 임시 모양으로 보여요`);   // 개발용 안내: 콘솔에만(사용자 알림 줄에 띄우지 않음 · 정신없음 정리)
   else if (loadProgress.done < loadProgress.total) hud.status("아직 그림을 받고 있어요. 받는 대로 바뀌어요", { queue: true, full: true });
   hud.showLetter(backLetter); if (!backLetter && resumed) greetSoon();          // 편지가 없으면 바로 오늘의 첫 인사(편지가 있으면 닫은 뒤)
   cloud.start();                                   // 계정 확인(같은 출처 /village3d/에서만 · 아니면 요청 없이 꺼짐)
@@ -849,7 +849,7 @@ function frame() {
   try { frameBody(); }
   catch (e) {
     const now = performance.now(), msg = String(e?.message || e);
-    if (msg !== frameErrMsg || now - frameErrAt > 5000) { frameErrMsg = msg; frameErrAt = now; console.error("프레임 오류(계속 진행):", e); try { hud?.status("⚠️ 잠깐 문제가 있었지만 계속할게요", { kind: "warn" }); } catch { /* 알림도 못 띄우면 넘어감 */ } }
+    if (msg !== frameErrMsg || now - frameErrAt > 5000) { frameErrMsg = msg; frameErrAt = now; console.error("프레임 오류(계속 진행):", e); }   // 콘솔에만(사용자 알림에 개발용 오류를 띄우지 않음)
     requestAnimationFrame(frame);
   }
 }
