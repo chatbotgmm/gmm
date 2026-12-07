@@ -30,7 +30,7 @@ const tidy = (t, max = 22) => { assert.doesNotMatch(t, /[()·]/, t); assert.ok([
 const NIGHT_K = ITEMS.find(i => i.sparkle && i.sparkleTime === "night").id;
 const petDone = (w, u) => { u.petDay = w.petKey(); u.petN = PET_BOND_DAILY; };
 
-test("차례: 떠날 마음 → 거들기 → 소원 → 반짝이 → 밭 → 오늘의 부탁 → 좋아하는 선물 → 쓰다듬기 → 없음", () => {
+test("차례(한 표): 🥚 → 떠날 마음 → 거들기 → 🔨 → 📌 → 🎮 → 평판 목표 → 소원 → 반짝이 → 밭 → 오늘의 부탁 → 좋아하는 선물 → 쓰다듬기 → 🧹 → 없음", () => {
   const { w, u, v, cl } = town();
   const field = placeNear(w, "field", u.x + 12, u.z - 10), plots = w.fieldPlots(field); for (const p of plots) { p.stage = "growing"; p.t = 999; p.moisture = 1; } plots[0].stage = "ripe";   // 🌱 밭: 다 자란 칸 하나
   // 다 갖춘 상황
@@ -39,13 +39,16 @@ test("차례: 떠날 마음 → 거들기 → 소원 → 반짝이 → 밭 → �
   w.wishes.push({ id: "market", unitId: v.unitId, base: 0, age: 0 });
   w.sparkles.push({ id: 900, k: "shell", x: 3, z: 4, t: 0 });
   w.daily.reqs = [{ id: "road", icon: "🖌️", text: "돌길이나 나무 데크 5칸 깔기", need: 5, have: 1 }];
-  const ctx = { now: NOW };
+  const star = { id: "star:s1.deco", kind: "star", icon: "🌷", label: "장식 짓기", have: 0, need: 1, act: true };   // pickGoal이 고른 평판 목표(손쓸 수 있음)
+  const ctx = { now: NOW, goal: star };
   const seen = [];
   let n = nextOne(w, ctx); seen.push(n.src); assert.equal(n.src, "leave"); assert.deepEqual(n.at, { u: v.unitId });
   assert.match(n.text, /떠나려 해요\. 이야기해 봐요$/);
   v.lv.warn = null; n = nextOne(w, ctx); seen.push(n.src); assert.equal(n.src, "shift"); assert.deepEqual(n.at, { b: cl.id });
   assert.equal(nextLineText(n), "🙋 일반병원 환자를 거들어 볼까요? ›");
   u.sick = null; u.state = "Idle"; u.insideBuildingId = null; cl.occupants = [];
+  n = nextOne(w, ctx); seen.push(n.src); assert.equal(n.src, "fame", "평판 목표는 떠날 마음·거들기 뒤, 소원·반짝이 앞"); assert.equal(n.goal, star); assert.equal(n.at, undefined, "at 없음 → 누르면 할 일 앱");
+  ctx.goal = { id: "wait:s2.forms", kind: "wait", icon: "🌱", label: "변신을 기다리는 중", star: 2, left: 1 };   // 기다림이면 평판 줄은 건너뜀
   n = nextOne(w, ctx); seen.push(n.src); assert.equal(n.src, "wish"); assert.deepEqual(n.at, { app: "msg" });
   w.wishes.length = 0; n = nextOne(w, ctx); seen.push(n.src); assert.equal(n.src, "spark"); assert.deepEqual(n.at, { x: 3, z: 4 });
   w.sparkles.length = 0; n = nextOne(w, ctx); seen.push(n.src); assert.equal(n.src, "farm"); assert.deepEqual(n.at, { b: field.id, farm: true });
@@ -56,8 +59,29 @@ test("차례: 떠날 마음 → 거들기 → 소원 → 반짝이 → 밭 → �
   n = nextOne(w, ctx); seen.push(n.src); assert.equal(n.src, "gift"); assert.deepEqual(n.at, { app: "bag", item: liked.id });
   assert.equal(n.text, `${josa(v.name, "이", "가")} 좋아하는 ${josa(liked.name, "이", "가")} 있어요`);
   delete w.items[liked.id]; n = nextOne(w, ctx); seen.push(n.src); assert.equal(n.src, "pet");
-  for (const o of w.units) petDone(w, o); assert.equal(nextOne(w, ctx), null, "할 것이 없으면 null → 기다림 글 그대로");
-  assert.deepEqual(seen, NEXT_SOURCES.map(s => s.id));
+  for (const o of w.units) petDone(w, o); assert.equal(nextOne(w, ctx), null, "할 것이 없으면 null → 목표 줄 숨김");
+  assert.deepEqual(seen, NEXT_SOURCES.filter(s => !s.stage).map(s => s.id), "자리만 있는 원천을 뺀 나머지가 표 순서대로 나옴");
+  assert.deepEqual(NEXT_SOURCES.map(s => s.id), ["nest", "leave", "shift", "rush", "slot", "pilot", "fame", "wish", "spark", "farm", "daily", "gift", "pet", "prep"], "plan.md 1-1의 차례");
+});
+
+test("자리만 있는 원천(🥚 A1 · 🔨 C8 · 📌 B4 · 🎮 A7 · 🧹 C6)은 늘 null · 어느 단계가 채울지 표에 적혀 있음", () => {
+  const holes = NEXT_SOURCES.filter(s => s.stage);
+  assert.deepEqual(holes.map(s => [s.id, s.icon, s.stage]), [["nest", "🥚", "A1"], ["rush", "🔨", "C8"], ["slot", "📌", "B4"], ["pilot", "🎮", "A7"], ["prep", "🧹", "C6"]]);
+  const { w, u, v, cl } = town(21); u.sick = HL.newSick(); putIn(w, u, cl, "sick"); v.lv = { ...(v.lv || {}), warn: { why: "bond", detail: null, left: 300 } };
+  w.sparkles.push({ id: 1, k: "shell", x: 1, z: 1, t: 0 });
+  const g = { id: "star:x", kind: "star", icon: "⭐", label: "x", act: true };
+  for (const s of holes) for (const [ww, c] of [[w, { now: NOW, goal: g }], [town(22).w, { now: NOW }], [{}, {}]]) assert.equal(s.pick(ww, c), null, s.id);
+});
+
+test("아무것도 없으면 숨김: 기다림 평판 목표만 남은 섬은 null(빈 글이 아니라 줄이 없음) · 기다림 글을 대신 내지 않음", () => {
+  const { w } = town(23); for (const o of w.units) petDone(w, o);
+  for (const goal of [null, { id: "wait:s3.chapter", kind: "wait", icon: "🗝️", label: "비밀 수첩 조각을 찾는 중", star: 3, left: 1 },
+    { id: "rep", kind: "wait", icon: "⭐", label: "손님을 더 맞이해요", star: 2 }, { id: "top", kind: "wait", icon: "⭐", label: "유명한 마을이 됐어요" },
+    { id: "story:wait:2", kind: "story", icon: "🗝️", label: "비밀 수첩 조각을 찾는 중", act: false }])
+    assert.equal(nextOne(w, { now: NOW, goal }), null, JSON.stringify(goal));
+  const ready = { id: "ready", kind: "wait", icon: "⭐", label: "★2 준비됐어요", star: 2 };
+  assert.equal(nextOne(w, { now: NOW, goal: ready })?.src, "fame", "별이 막 오를 「준비됨」은 기다림이 아님");
+  assert.equal(nextOne(null), null);
 });
 
 test("떠날 마음은 거들기보다 앞(맨 앞) · 살기 힘듦은 까닭에 맞는 말 · 남은 시간이 짧은 갈매미 먼저", () => {
@@ -128,6 +152,8 @@ test("기다림 판정: 기다림 줄만(별이 막 오를 「준비됨」은 �
   assert.equal(isWaitGoal({ kind: "wait", id: "ready" }), false);
   assert.equal(isWaitGoal({ kind: "star", id: "star:s1.deco" }), false);
   assert.equal(isWaitGoal(null), false);
+  assert.equal(isWaitGoal({ kind: "story", id: "story:wait:2", act: false }), true, "고칠 수 없는 이야기(조각 찾는 중)도 기다림");
+  assert.equal(isWaitGoal({ kind: "story", id: "story:door", act: true }), false);
   const { w } = town(12); assert.equal(isWaitGoal(pickGoal(w)), false);
 });
 
@@ -146,12 +172,15 @@ test("글 규칙: 짧고 쉬운 말 · 괄호와 가운뎃점 없음", () => {
   for (const t of texts) tidy(t);
 });
 
-test("화면 연결: 목표 줄이 기다림이면 NEXT_EVERY마다 다음 한 가지를 고르고, 누르면 그곳으로(gotoAt) · 아니면 할 일 앱", () => {
+test("화면 연결: 목표 줄은 NEXT_EVERY마다 한 표에서 다음 한 가지를 고르고(평판 목표도 ctx.goal로) · 없으면 숨김 · 누르면 그곳으로(gotoAt) · 평판 목표면 할 일 앱", () => {
   const hud = readFileSync(new URL("../src/ui/hud.js", import.meta.url), "utf8");
   assert.ok(NEXT_EVERY >= 2000, "매 프레임이 아니라 몇 초마다");
   assert.match(hud, /import \{ nextOne, nextLineText, isWaitGoal, NEXT_EVERY \} from "\.\.\/world\/nextGoal\.js"/);
-  assert.match(hud, /isWaitGoal\(this\.goal\)[\s\S]{0,200}this\.nextAt = now \+ NEXT_EVERY; this\.nextGoal = this\.nextPick\(\)/);
-  assert.match(hud, /nextPick\(\) \{ return nextOne\(this\.world, \{ now: this\.world\?\.nowMs\?\.\(\), dreamers: this\.dreamSleepers\?\.\(\) \|\| \[\] \}\) \|\| false; \}/);
+  assert.match(hud, /this\.goal = pickGoal\(w, this\.goal\);[\s\S]{0,800}this\.nextAt = now \+ NEXT_EVERY; this\.nextGoal = this\.nextPick\(\)/);
+  assert.doesNotMatch(hud, /if \(!this\.goalFlash && isWaitGoal\(this\.goal\)\)/, "기다림일 때만 다음 한 가지를 보는 옛 구조가 아님");
+  assert.match(hud, /this\.goalText = !n \? "" : n\.src === "fame" \? nowLineText\(w, this\.goal\) : nextLineText\(n\)/, "없으면 빈 글 → 숨김");
+  assert.match(hud, /\|\| !this\.goalText;\n\s+if \(btn\.hidden !== hide\) btn\.hidden = hide;/);
+  assert.match(hud, /nextPick\(\) \{ return nextOne\(this\.world, \{ now: this\.world\?\.nowMs\?\.\(\), dreamers: this\.dreamSleepers\?\.\(\) \|\| \[\], goal: this\.goal \}\) \|\| false; \}/);
   assert.match(hud, /this\.goalBtn\.onclick = \(\) => this\.goalClick\(\)/);
   assert.match(readFileSync(new URL("../src/main.js", import.meta.url), "utf8"), /hud\.dreamSleepers = \(\) => dreams\?\.sleepers \|\| \[\]/);
   // goalClick 몸통을 떼어 내 가짜 hud에서 돌려 봄
@@ -164,11 +193,12 @@ test("화면 연결: 목표 줄이 기다림이면 NEXT_EVERY마다 다음 한 �
   assert.deepEqual(calls, [["go", { b: 7 }]]); assert.equal(fake.nextAt, 0, "누른 뒤 바로 다시 고름"); assert.equal(fake.goalText, "🙋 새 것 ›");
   calls.length = 0; fresh = false; fake.nextGoal = { at: { u: 3 } }; assert.equal(run.call(fake), null, "다시 고르니 없으면 할 일 앱"); assert.deepEqual(calls, [["phone"], ["app", "wish"]]);
   calls.length = 0; fake.nextGoal = false; assert.equal(run.call(fake), null); assert.deepEqual(calls, [["phone"], ["app", "wish"]]);
+  calls.length = 0; fresh = { src: "fame", icon: "🌷", text: "장식 짓기", goal: {} }; fake.nextGoal = fresh; assert.equal(run.call(fake), null, "평판 목표(at 없음)는 할 일 앱"); assert.deepEqual(calls, [["phone"], ["app", "wish"]]);
   // 없음(false)은 null(아직 안 고름)과 달리 NEXT_EVERY를 기다림 · 한 일이 끝나면 main.js가 nextAt = 0
   assert.match(hud, /this\.nextGoal == null \|\| now >= \(this\.nextAt \|\| 0\)/);
   assert.match(readFileSync(new URL("../src/main.js", import.meta.url), "utf8"), /\["pet", "sparkleGone", "shiftStart", "shiftEnd", "dailyDone"\]\) world\.on\(ev, \(\) => \{ if \(hud\) hud\.nextAt = 0; \}\)/);
   // 할 일 앱 맨 위 카드도 같은 「다음 한 가지」
-  assert.match(hud, /nowCardHtml\(w, g, \{ atKey, next: isWaitGoal\(g\) && this\.nextGoal \|\| null \}\)/);
+  assert.match(hud, /nowCardHtml\(w, g, \{ atKey, next: this\.nextGoal\?\.at \? this\.nextGoal : null \}\)/);
 });
 
 test("검토 반영: 같은 손님 수면 먼저 지은 건물 · 밤 반짝이는 종류로 · 병원이 있으면 아픈 갈매미에게 쉬게 · 부탁 글은 「:」 앞까지", () => {
