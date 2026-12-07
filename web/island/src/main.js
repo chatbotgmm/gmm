@@ -73,6 +73,7 @@ import { installKeys } from "./ui/keys.js";
 import { createEdition, simSteps } from "./systems/edition.js";
 import { shiftSteps } from "./world/shift.js";
 import { ShiftPanel } from "./ui/shiftPanel.js";
+import { shiftKindOf, SHIFT_KINDS } from "./world/shift.js";
 import { Sfx } from "./audio/sfx.js";
 import { stepSurface } from "./audio/steps.js";
 import { SparkleView } from "./render/sparkles.js";
@@ -608,6 +609,7 @@ peekView.onExit = () => { talkWait = null; if (talkView.isOpen && talkView.cur?.
 const shiftPanel = new ShiftPanel({ sfx });
 function startShift(b) {
   if (!b || !world.canShift(b)) return false;
+  if (SHIFT_KINDS[shiftKindOf(b.defId)]?.island) { if (inRoom() || tools.mode !== "view") return false; return !!world.shiftStart(b); }   // 📮 들여다보기 방이 없는 건물: 섬 화면에서 판(나가기는 그만하기 · Esc)
   if (!(peekView.isOpen && peekView.b === b)) { if (inRoom() || tools.mode !== "view" || !openPeek(b)) return false; }
   const run = world.shiftStart(b); if (run) { peekView.head(); peekView.fitT = 0; } return !!run;
 }

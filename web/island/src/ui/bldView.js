@@ -19,7 +19,7 @@ import { siteNeed } from "../units/unitBrain.js";
 import { waterFactor, waterEdges, DRY_BELOW, MOIST_OK } from "../world/farming.js";
 import { SICK, RECOVER, MED_BOOST } from "../world/health.js";
 import { canPeek } from "../world/interiors.js";
-import { shiftKindOf } from "../world/shift.js";
+import { shiftKindOf, SHIFT_KINDS } from "../world/shift.js";
 import { owns } from "../world/furniture.js";
 import { newsDay } from "../world/news.js";
 import { fmtLeft, sickLeftOf, stateLabelOf, sickLeftText } from "./gullView.js";
@@ -349,13 +349,15 @@ export const peekBtn = (b, w) => canPeek(w, b) ? `<button type="button" class="b
 /** 🙋 옆에서 거들기 단추(world/shift.js): 들여다볼 수 있고 판이 있는 건물만(병원 · 목욕탕 · 카페 · 빵집). 바리스타가 있어도 보임(옆에서 거들기). 누르면 들여다보기를 열고 바로 한 판 */
 export const helpBtn = (b, w) => canPeek(w, b) && shiftKindOf(b.defId) ? `<button type="button" class="bc-go bc-help" data-act="help">🙋 내가 맡아 볼래요</button>` : "";
 
+/** 🙋 들여다보기 방이 없는 거들기 건물(shift.js SHIFT_KINDS island — 📮 우체국): 섬 화면에서 바로 한 판(main.js startShift) */
+export const islandHelpBtn = (b, w) => SHIFT_KINDS[shiftKindOf(b.defId)]?.island && w.canShift?.(b) ? `<button type="button" class="bc-go bc-help" data-act="help">🙋 내가 맡아 볼래요</button>` : "";
 /** 📮 우체국: 소원이 더 자주 · 축하금 두 배 · 지금 소원 수 · 이룬 소원 · 기다리는 손님 엽서 */
 export function postCardOf(b, w, more = bdMore) {
   const wishes = w.wishes?.length || 0;
   const head = sumHead({ icon: "💭", big: `${wishes}개`, label: "지금 소원", line: `이룬 소원 ${fmtNum(w.wishDone || 0)}개` });
   const chips = factRow([{ icon: "💭", text: "소원 더 자주" }, w.economy ? { icon: "🎁", text: `축하금 ×2 = 🪙${WISH_REWARD * 2}` } : null]);
   const body = rowList([{ icon: "⏱️", label: "소원 사이 시간", value: "우체국 없을 때의 60%" }]);
-  return { title: "📮 우체국", sub: "소원과 편지", parts: [head, chips, bdGo("wish", "💭 소원 보러 가기"), more("post.more", "자세히", body)] };
+  return { title: "📮 우체국", sub: "소원과 편지", parts: [head, chips, bdGo("wish", "💭 소원 보러 가기") + islandHelpBtn(b, w), more("post.more", "자세히", body)] };
 }
 
 /** 🛒 시장(상인 B안, B + C): 머리 = 오늘 산 재료 → 「이름 …… 숫자」 줄(남은 예산 · 팔리는 집) → 🪵 흐름 줄 → 시장 당번 정하기 · 자세히(판 갈매미 · 사는 값) */
@@ -420,7 +422,7 @@ export function bankCardOf(b, w) {
   const rows = rowList([{ icon: "🏦", label: "일하는 시간 내내", value: "은행 창구에" }, { icon: "🪵", label: "재료", value: "사 줘요" },
     { icon: "🪙", label: "있는 동안 품삯", value: dutyPayText(w) }, restRow(bar, "banker"), { icon: "🩺", label: "다른 당번과", value: "같이 못 맡아요" }, ...proRows("banker")]);
   const list = [{ id: "", name: "은행원 없음", note: "🙋 손님이 스스로" }, ...w.units.filter(u => !u.sick || u.unitId === b.banker).map(u => ({ id: u.unitId, name: u.name, note: dutyNote(u, "banker", "", w) }))];
-  return { title: `🏦 ${BUILDINGS[b.defId].name}`, sub: "은행원 정하기", parts: [head, pickerHtml(list, "banker", bar ? bar.unitId : ""), rows, bdGo("bank", "🏦 은행 앱 열기"), peekBtn(b, w)] };
+  return { title: `🏦 ${BUILDINGS[b.defId].name}`, sub: "은행원 정하기", parts: [head, pickerHtml(list, "banker", bar ? bar.unitId : ""), rows, bdGo("bank", "🏦 은행 앱 열기"), peekBtn(b, w) + helpBtn(b, w)] };   // 🙋 동전 세기(3단계): 은행 앱이 아니라 건물 카드와 들여다보기에만
 }
 /** 종류 → 카드(hud.bldCardOf가 부름) */
 export const PLAIN_CARD = { bank: bankCardOf, store: storeCardOf, cafe: cafeCardOf, post: postCardOf, market: marketCardOf, dock: dockCardOf, aquarium: aquariumCardOf, path: pathCardOf };

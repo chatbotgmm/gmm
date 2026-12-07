@@ -63,6 +63,7 @@ import * as CF from "./cafe.js";
 import * as CT from "./counter.js";
 import * as DU from "./duty.js";
 import * as SH from "./shift.js";
+const SH_HOUSE_ICON = { house: "🏠", cottage: "🏡", manor: "🏘️", giantHouse: "🏛️" };   // 📮 편지 칸 집 그림
 import * as ST from "./story.js";
 import * as NL from "./nightLight.js";
 import * as TK from "./talk.js";
@@ -1983,6 +1984,7 @@ export class World {
       run[judge]++; for (const u of this.shiftGuests(run)) { const g = run.guests[u.unitId] ||= { good: 0 }; if (judge === "good") g.good++; }   // 그때 안에 있던 손님 = 갓 구운 냄새를 맡은 손님
       run.tray++; run.oven = 0; run.ovenGap = SH.BAKE_GAP; return { judge };
     }
+    if (SH.TASK_KINDS.has(run.kind)) return this.shiftTask(run, type, arg);   // 🏦📮 3단계(아래 shiftTask)
     return null;
   }
   /** 숨결 방울 크기(화면용): 이 환자의 지금 방울 0~1 */
@@ -2016,6 +2018,7 @@ export class World {
       if (run.ovenGap > 0) run.ovenGap = Math.max(0, run.ovenGap - dt);
       else if ((run.oven += dt / SH.trayPeriod(run.tray)) >= SH.BAKE_LOST) { run.burnt++; run.tray++; run.oven = 0; run.ovenGap = SH.BAKE_GAP; run.lost = (run.lost || 0) + 1; }
     }
+    if (SH.TASK_KINDS.has(run.kind)) this.stepShiftTask(run, gs, b, run.t - t0);
     if (run.t >= run.secs) this.shiftEnd("time");
   }
   /** 손님을 붙잡아 두나(unitBrain keepInside): 판 건물 안 손님이 SHIFT_HOLD_MAX초 안이고 배고프지 않을 때 */
@@ -2038,7 +2041,63 @@ export class World {
       book.bond[id] = (book.bond[id] || 0) + amt; careBond(u, this.nowMs()); const thanks = this.addBond(u, amt); bonds.push({ name: u.name, amt, thanks });
     }
     const res = this.shiftResult = { kind: run.kind, bId: run.bId, reason, stars: sc.stars, score: sc.score, guests: sc.guests, played: run.t, short: !played, coins, full: this.economy && played && coins < SH.payFor(sc.stars, P), economy: !!this.economy, bonds, say: SH.RESULT_SAY[sc.stars], made: run.kind === "cafe" || run.kind === "bakery" ? run.good + run.ok : 0 };
+    if (SH.TASK_KINDS.has(run.kind)) res.tasks = run.good + run.ok;   // 🏦📮 결과 카드 「동전 n번 · 편지 n통」(SH.TASK_ROW)
     this.emit("shiftEnd", res); return res;
+  }
+  // ---- 🏦 동전 세기 · 📮 편지 나누기(3단계, world/shift.js 아래 블록): 일감 하나씩. 돈·예금·은행 창고·창구 차례·편지함은 건드리지 않음(점수 · 말풍선 · 알림뿐)
+  /** 편지 칸에 쓸 집: 다 지은 집 중 주민이 사는 집(마을에 있는 주민만) → [{ id, icon, names, ids }] */
+  postHouses() {
+    const out = [];
+    for (const b of this.buildings.values()) {
+      if (!BUILDINGS[b.defId]?.house || !this.isDone(b)) continue;
+      const us = HM.residentsOf(b).map(id => this.units.find(o => o.unitId === id)).filter(Boolean); if (!us.length) continue;
+      out.push({ id: b.id, icon: SH_HOUSE_ICON[b.defId] || "🏠", names: us.map(u => u.name), ids: us.map(u => u.unitId) });
+    }
+    return out;
+  }
+  /** 일감 판 첫 준비(판마다 한 번): 일감 · 차례 · 잠김 · 📮 오늘의 편지 칸 */
+  taskInit(run) {
+    if (run.taskReady) return; run.taskReady = true; run.task = null; run.taskN = 0; run.taskGap = SH.ORDER_GAP; run.lock = 0;
+    if (run.kind === "post") { run.slots = SH.postSlots(this.postHouses(), this.petKey()); run.seed = `${this.petKey()}|${run.bId}|${Math.round(this.time)}`; }
+  }
+  /** 손 하나. bank: "coin"(arg = 10 · 5 · 1). post: "slot"(arg = 칸 번호) · "prep"(칸이 없을 때 우표 붙이기).
+   *  돌려주는 값: { judge: "add"|"over"|"good"|"ok"|"wrong"|"lock", sum? } · prep → true · 못 함 → null */
+  shiftTask(run, type, arg) {
+    this.taskInit(run);
+    if (run.kind === "post" && type === "prep") { if (run.slots.length) return null; run.prep++; return true; }
+    const o = run.task; if (!o) return null;
+    if (run.t < run.lock) return { judge: "lock" };   // 틀린 뒤 잠깐 잠김: 셈 안 함
+    let judge;
+    if (run.kind === "bank") {
+      if (type !== "coin" || !SH.COINS.includes(arg)) return null;
+      o.sum += arg; o.taps++;
+      if (o.sum < o.target) return { judge: "add", sum: o.sum };
+      if (o.sum > o.target) { run.miss++; o.sum = 0; o.taps = 0; run.lock = run.t + SH.TASK_LOCK; return { judge: "over", sum: 0 }; }   // 넘치면 처음부터 다시
+      judge = SH.judgeCoins(o.taps, o.target, run.t - o.t0);
+    } else {
+      if (type !== "slot") return null;
+      judge = SH.judgeLetter(o.slot, arg, run.t - o.t0);
+      if (judge === "wrong") { run.miss++; run.lock = run.t + SH.TASK_LOCK; return { judge }; }
+    }
+    run[judge]++; const u = o.id != null ? this.units.find(x => x.unitId === o.id) : null;
+    if (o.id != null) (run.guests[o.id] ||= { good: 0 }).good++;
+    if (u) { emote(u, run.kind === "bank" ? "🪙 딱 맞아요 ♪" : "💌 편지 왔다 ♪", 2); this.emit("shiftTaskDone", { u, b: this.buildings.get(run.bId), kind: run.kind }); }
+    run.task = null; run.taskGap = SH.TASK_GAP; return { judge, sum: o.sum };
+  }
+  /** 한 걸음: 일감이 오래되면 "괜찮아요 ♪"로 넘김(late, 벌 없음) · 쉬는 틈 뒤 새 일감. 🏦 손님은 안에 있는 갈매미 차례(없으면 준비 묶음) · 📮 오늘의 칸 주민 앞 편지 */
+  stepShiftTask(run, gs, b, dt) {
+    this.taskInit(run); const o = run.task, limit = run.kind === "bank" ? SH.COIN_SECS : SH.LETTER_SECS;
+    if (o && run.t - o.t0 >= limit) { run.late++; const u = run.kind === "bank" && o.id != null ? gs.find(x => x.unitId === o.id) : null; if (u) emote(u, "괜찮아요 ♪", 2); run.task = null; run.taskGap = SH.TASK_GAP; return; }
+    if (o || (run.taskGap -= dt) > 0) return;
+    const n = run.taskN++;
+    if (run.kind === "bank") {
+      const id = gs.length ? SH.nextGuest(gs.map(u => u.unitId), n) : null, u = id != null ? gs.find(x => x.unitId === id) : null;
+      run.task = { id, target: SH.coinTarget(id ?? `prep|${run.bId}`, n), sum: 0, taps: 0, t0: run.t };
+      if (u) { run.guests[id] ||= { good: 0 }; emote(u, `🪙 ${run.task.target}`, SH.COIN_SECS); this.emit("shiftTaskAsk", { u, b, kind: "bank", n: run.task.target }); }   // 손님 머리 위 셀 금액(보이기만)
+    } else if (run.slots.length) {
+      const L = SH.letterOf(run.slots, run.seed, n); run.task = { id: L.to, slot: L.slot, name: L.name, t0: run.t };
+      if (L.to != null) run.guests[L.to] ||= { good: 0 };
+    }
   }
 
   // ---- 나와의 정: 간직하기 · 선물 · 쓰다듬기 · 답례(bond.js)
