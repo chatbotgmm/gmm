@@ -30,6 +30,8 @@ test("영리함: 섬 씨앗·id 해시로 늘 같음 · 섬마다 다름 · 대�
   assert.equal(CK.witOf(u, 131), CK.witOf({ unitId: "u3" }, 131));
   let smart = 0, same = 0; for (let s = 1; s <= 100; s++) for (let i = 1; i <= 10; i++) { if (CK.isSmart({ unitId: `u${i}` }, s * 131)) smart++; if (CK.isSmart({ unitId: `u${i}` }, s) === CK.isSmart({ unitId: `u${i}` }, s + 1)) same++; }
   assert.ok(smart > 300 && smart < 500, `똑똑함 ${smart}/1000`); assert.ok(same < 900, "섬마다 다름");
+  // 열 마리씩 묶어도 고르게(예전 FNV 윗자리만 쓰면 u10~u19가 섬마다 통째로 같은 쪽이었음)
+  for (const sd of [131, 262, 393, 7]) for (let d = 0; d < 4; d++) { let n = 0; for (let i = 0; i < 10; i++) if (CK.isSmart({ unitId: `u${d * 10 + i}` }, sd)) n++; assert.ok(n > 0 && n < 10, `씨앗 ${sd} u${d}x: ${n}/10`); }
   const dull = Array.from({ length: 30 }, (_, i) => ({ unitId: `u${i}` })).find(o => !CK.isSmart(o, 7));
   assert.equal(CK.knowsCook(dull, 7), false); dull.cookKnow = 1; assert.equal(CK.knowsCook(dull, 7), true);
 });
@@ -75,11 +77,33 @@ test("내 집에 오븐이 있으면 집에 들어가 오븐 앞에서 조리 ·
 });
 
 test("배우기: 조리를 마칠 때 곁의 모르는 갈매미가 가끔 배움(해시 굴림, 월드 난수 안 씀) · 저장 · 옛 저장은 모름", () => {
-  let hit = 0; for (let i = 0; i < 2000; i++) if (CK.learnRoll({ unitId: "u" + i }, 0)) hit++;
+  let hit = 0; for (let i = 0; i < 2000; i++) if (CK.learnRoll({ unitId: "u" + i }, 0, 131)) hit++;
   assert.ok(hit > 50 && hit < 160, `배움 ${hit}/2000`);
-  const a = { unitId: "u1" }, same = new Set(); for (let t = 0; t < 600; t += 7) same.add(CK.learnRoll(a, 1200 + t)); assert.equal(same.size, 1, "같은 날엔 몇 번을 봐도 한 번의 기회");
+  const a = { unitId: "u1" }, same = new Set(); for (let t = 0; t < 600; t += 7) same.add(CK.learnRoll(a, 1200 + t, 131)); assert.equal(same.size, 1, "같은 날엔 몇 번을 봐도 한 번의 기회");
   const { w, u } = town(); u.cookKnow = 1;
   const s = JSON.parse(JSON.stringify(w.serialize(Date.now()))); assert.equal(s.units[0].cookKnow, 1);
   const w2 = World.fromJSON(JSON.parse(JSON.stringify(s)), seededRandom(3)); assert.equal(w2.units[0].cookKnow, 1);
   delete s.units[0].cookKnow; const w3 = World.fromJSON(s, seededRandom(3)); assert.equal(w3.units[0].cookKnow, 0);
+});
+
+test("집 오븐 조리는 밖에서 보고 배우지 않음 · 같은 집 안에 있으면 배울 수 있음", () => {
+  const run = inside => {
+    const { w, u } = town(); const h = [...w.buildings.values()].find(b => BUILDINGS[b.defId].house); h.owner = u.unitId; u.home = h.id;
+    w.buildings.forEach(b => { if (b !== h && !BUILDINGS[b.defId].house && !BUILDINGS[b.defId].bank) w.buildings.delete(b.id); });
+    F.room(h).levels[0].furniture.push({ id: "oven", x: 0, z: 0, rot: 0 });
+    const v = ["기본", "미니", "꽃"].map(n => w.addUnitByName(n)).find(Boolean); assert.ok(v && v !== u, "구경꾼");
+    for (let s = 1; s < 500 && CK.isSmart(v, w.seed); s++) w.seed = s;            // 구경꾼은 모르게(씨앗을 고름)
+    let day = 1; while (!CK.learnRoll(v, day * CK.LEARN_DAY_SECS + 1, w.seed)) day++;   // 오늘 배우기 굴림이 맞는 날로
+    w.time = day * CK.LEARN_DAY_SECS + 1; v.cookKnow = 0;
+    u.cookKnow = 1; u.inv.food = 0; u.inv.fish = 2; u.coins = 0; hungry(u);
+    const ev = []; w.on("cooked", e => ev.push(e));
+    for (let t = 0; t < 90 && !ev.length; t += 0.1) {
+      v.full = 90; v.needs.energy = 90; v.once = null; v.path = null; v.state = inside ? "Inside" : "Sit"; v.timer = 9;
+      v.insideBuildingId = inside ? h.id : null; v.insideAct = inside ? "visit" : null; v.x = u.x; v.z = u.z;   // 늘 요리하는 갈매미 바로 곁
+      w.update(0.1);
+    }
+    assert.equal(ev.length, 1, "집 오븐 조리를 마침"); return v.cookKnow;
+  };
+  assert.equal(run(false), 0, "밖에서는 집 안 요리를 못 봄");
+  assert.equal(run(true), 1, "같은 집 안이면 배움");
 });

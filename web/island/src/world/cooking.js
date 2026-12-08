@@ -20,8 +20,10 @@ export const DISHES = Object.freeze({
 /** 공용 부엌이 되는 건물 */
 export const KITCHEN_DEFS = new Set(["cafe", "bakery"]);
 
+/** strHash(FNV-1a)의 윗자리는 끝 글자에 둔해서(u10~u19가 한꺼번에 같은 쪽) 섞어서 씀(murmur3 fmix32) → 0~1 */
+const mix01 = h => { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
 /** 숨은 영리함 0~1(섬마다 다르게, 같은 갈매미는 늘 같은 값) */
-export const witOf = (u, seed = 7) => strHash(`wit:${seed | 0}:${u?.unitId ?? u?.name ?? ""}`) / 4294967296;
+export const witOf = (u, seed = 7) => mix01(strHash(`wit:${seed | 0}:${u?.unitId ?? u?.name ?? ""}`));
 export const isSmart = (u, seed = 7) => witOf(u, seed) >= SMART_AT;
 /** 요리를 아는가(타고난 영리함 또는 배움) */
 export const knowsCook = (u, seed = 7) => !!u && (!!u.cookKnow || isSmart(u, seed));
@@ -29,8 +31,8 @@ export const knowsCook = (u, seed = 7) => !!u && (!!u.cookKnow || isSmart(u, see
 export const rawPick = u => (u?.inv?.food > 0 ? "food" : u?.inv?.fish > 0 ? "fish" : null);
 /** 지금 조리하면 너무 부르지 않은가(게으름 문턱 OVERFULL 안) */
 export const cookFits = (u, k = rawPick(u)) => !!k && (u.full ?? 80) + DISHES[k].full <= OVERFULL;
-/** 배우기 굴림(월드 난수 안 씀): 배우는 갈매미 id·마을 날짜 해시 → 갈매미마다 하루 한 번의 기회(그날 몇 번을 봐도 같은 결과) */
-export const learnRoll = (learner, t = 0) => strHash(`learn:${learner?.unitId}:${Math.floor(t / LEARN_DAY_SECS)}`) / 4294967296 < LEARN_P;
+/** 배우기 굴림(월드 난수 안 씀): 섬 씨앗·배우는 갈매미 id·마을 날짜 해시 → 갈매미마다 하루 한 번의 기회(그날 몇 번을 봐도 같은 결과) */
+export const learnRoll = (learner, t = 0, seed = 7) => mix01(strHash(`learn:${seed | 0}:${learner?.unitId}:${Math.floor(t / LEARN_DAY_SECS)}`)) < LEARN_P;
 /** 길 길이(칸): 다듬은 길 점 사이 거리 합 */
 export function pathCells(u) {
   const p = u?.path; if (!p?.length) return 0;

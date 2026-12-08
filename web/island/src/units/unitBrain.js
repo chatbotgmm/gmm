@@ -615,7 +615,7 @@ function finishCook(u, world) {
   const dish = world.cookMeal(u); u.cookCool = 0; if (!dish) return null;
   const here = u.insideBuildingId || null;                                       // 집 오븐 조리는 그 집 안에 있는 갈매미만 봄(밖에서는 안 보임)
   for (const o of world.units) {
-    if (o === u || o.cookKnow || o.state === US.Held || (o.insideBuildingId || null) !== here || CK.isSmart(o, world.seed ?? 7) || Math.hypot(o.x - u.x, o.z - u.z) > CK.LEARN_R || !CK.learnRoll(o, world.time || 0)) continue;
+    if (o === u || o.cookKnow || o.state === US.Held || (o.insideBuildingId || null) !== here || CK.isSmart(o, world.seed ?? 7) || Math.hypot(o.x - u.x, o.z - u.z) > CK.LEARN_R || !CK.learnRoll(o, world.time || 0, world.seed ?? 7)) continue;
     o.cookKnow = 1; emote(o, "💡", 2); world.emit("cookLearn", { u: o, from: u });
   }
   return dish;
