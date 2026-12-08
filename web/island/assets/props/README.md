@@ -10,6 +10,7 @@
 | bench | 9,070 | wooden_bench_3d_model.glb |
 | ornate_bench (장식 벤치) | 19,472 | 사용자 제공 ornate_wooden_bench_3d_model.glb (2026-12-08 · 원본 x ±0.31 · y 0~0.61 · z ±0.5, 등받이 +x → modelYaw +π/2) |
 | chair (방 의자, FURNITURE.chair) | 7,386 | Tripo 생성 (2026-12-08 · 원본 높이 1.0 · 앞 +x → modelYaw −π/2, 방에서 높이 0.9 m로 맞춤 · 원본 텍스처 2048px라 chair_2k·4k 같은 파일 크기) |
+| sofa (방 소파, FURNITURE.sofa) | 7,880 | Tripo 생성 (2026-12-08 · 원본 x ±0.29 · y 0~0.53 · z ±0.5, 앞 +x(등받이 −x) → modelYaw −π/2, 방에서 높이 0.8 m로 맞춤(1.5배) · 좌판 쿠션 원본 0.246 → seatY 0.37 · 원본 텍스처 2048px라 sofa_2k·4k 같은 파일) |
 | cafe (카페) | 14,246 (+등불 발광 마스크 512px, 등불 2) | coffee_shop_3d_model.glb (2026-11-25, 아래) |
 | cabbage | 9,234 | tripo_convert_037c8b53… |
 | carrot | 9,910 | tripo_convert_b251bc0d… |
