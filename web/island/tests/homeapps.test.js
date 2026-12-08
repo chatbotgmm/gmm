@@ -165,7 +165,7 @@ test("🕘 최근 통화: 실제로 울린 전화와 내가 건 전화만 · 들
   const h = A.callsHtml(w.msgs, T + 120000, { w, jobIcon: () => "🔨" });
   assert.ok(h.indexOf("보름 할머니") < h.indexOf("은행장"), "새 것부터");
   assert.match(h, /<div class="cl-row missed" role="listitem"><button type="button" class="cl-main" data-thread="post" aria-label="보름 할머니, 부재중 전화, /);
-  assert.match(h, new RegExp(`<div class="cl-row out" role="listitem"><button type="button" class="cl-main" data-thread="${room}" aria-label="${u.name}, 건 전화 3번, [^"]*">.*?<b class="cl-n" aria-hidden="true">3</b><span class="cl-dir out"`));
+  assert.match(h, new RegExp(`<div class="cl-row out" role="listitem"><button type="button" class="cl-main" data-thread="${room}" aria-label="${u.name}, 건 전화 3번, [^"]*">.*?<span class="cl-top"><span class="cl-name">${u.name}</span><b class="cl-n" aria-hidden="true">3</b></span><span class="cl-sub"><span class="cl-dir out"`));
   assert.equal((h.match(new RegExp(`data-dial="${u.unitId}"`, "g")) || []).length, 2, "마을에 있는 갈매미 줄만 📞 다시 걸기");
   assert.ok(!/data-dial="(bank|post)"/.test(h), "은행장·우체국은 다시 걸기 없음(누르면 대화방)");
   assert.match(h, /data-thread="bank"/); clean(h, "최근 통화"); assert.ok(!/[()]/.test(text(h)), "묶음 수는 괄호 대신 알약");

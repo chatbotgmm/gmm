@@ -85,7 +85,7 @@ export function callGroups(log) {
     if (last && last.c.room === c.room && last.kind === k) last.n++; else out.push({ c, kind: k, n: 1 }); }
   return out;
 }
-/** 「최근 통화」: 실제로 울린 전화와 내가 건 전화만(world.msgs.calls.log). 줄을 누르면 그 대화방, 아직 마을에 있는 갈매미면 오른쪽 📞 다시 걸기.
+/** 「최근 통화」: 실제로 울린 전화와 내가 건 전화만(world.msgs.calls.log). 줄 = 얼굴 + 이름(묶음 수 알약) 위, 화살표 + 시각 아래(390px 폰에서 긴 이름이 잘리지 않게). 줄을 누르면 그 대화방, 아직 마을에 있는 갈매미면 오른쪽 📞 다시 걸기.
  *  w(있으면) = 얼굴과 다시 걸 갈매미를 찾을 세계, jobIcon = 직업 그림 */
 export function callsHtml(box, now = Date.now(), { w = null, jobIcon = () => "🐦" } = {}) {
   const groups = callGroups(box?.calls?.log); if (!groups.length) return callsEmptyHtml();
@@ -95,7 +95,8 @@ export function callsHtml(box, now = Date.now(), { w = null, jobIcon = () => "�
     const label = `${c.name}, ${KIND_WORD[kind]}${n > 1 ? ` ${n}번` : ""}, ${day === "오늘" ? "" : day + " "}${clockText(c.at)}`;
     const av = w ? avatarHtml(c.room, meta, "sm") : `<span class="m-av sm cl-ic" aria-hidden="true">${kEsc(c.icon || "📞")}</span>`;
     return `<div class="cl-row ${kind}" role="listitem"><button type="button" class="cl-main" data-thread="${kEsc(c.room)}" aria-label="${kEsc(label)}">${av}` +
-      `<span class="cl-name">${kEsc(c.name)}</span>${n > 1 ? `<b class="cl-n" aria-hidden="true">${n}</b>` : ""}<span class="cl-dir ${kind}" aria-hidden="true">${ARROW[kind === "out" ? "out" : "in"]}</span><time class="cl-time">${kEsc(when)}</time></button>` +
+      `<span class="cl-tx"><span class="cl-top"><span class="cl-name">${kEsc(c.name)}</span>${n > 1 ? `<b class="cl-n" aria-hidden="true">${n}</b>` : ""}</span>` +
+      `<span class="cl-sub"><span class="cl-dir ${kind}" aria-hidden="true">${ARROW[kind === "out" ? "out" : "in"]}</span><time class="cl-time">${kEsc(when)}</time></span></span></button>` +
       `${u ? dialBtn(u.unitId, u.name) : `<span class="c-dialgap" aria-hidden="true"></span>`}</div>`;
   });
   return `<div class="cl-list" role="list" aria-label="최근 통화">${rows.join("")}</div>`;

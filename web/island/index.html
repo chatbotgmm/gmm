@@ -1311,7 +1311,8 @@
   .cl-main .m-av.sm { width: calc(40*var(--u)); height: calc(40*var(--u)); } .cl-ic { background: var(--c-surface-2); font-size: calc(20*var(--u)); }
   .cl-row.missed .cl-name { color: var(--c-danger); }
   .cl-n { flex: none; min-width: 1.6em; padding: 0 calc(5*var(--u)); border-radius: var(--r-pill); background: var(--c-surface-2); color: var(--c-ink-2); font-size: var(--fs-sm); text-align: center; line-height: 1.5; }
-  .cl-dir { flex: none; margin-left: auto; width: calc(16*var(--u)); height: calc(16*var(--u)); color: var(--c-ink-2); } .cl-dir svg { width: 100%; height: 100%; display: block; }
+  .cl-tx { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: calc(2*var(--u)); } .cl-top, .cl-sub { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+  .cl-dir { flex: none; width: calc(16*var(--u)); height: calc(16*var(--u)); color: var(--c-ink-2); } .cl-dir svg { width: 100%; height: 100%; display: block; }
   .cl-dir.in { color: #2f8f4e; } .cl-dir.missed { color: var(--c-danger); }
   .cl-time { flex: none; color: var(--c-ink-2); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .fv-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3) var(--s-2); padding: var(--s-3) 0 var(--s-2); }
