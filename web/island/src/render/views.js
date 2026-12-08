@@ -454,7 +454,7 @@ export class UnitViews {
       const blob = new THREE.Mesh(BLOB_GEO, BLOB_MAT); blob.rotation.x = -Math.PI / 2; blob.position.y = 0.02; blob.renderOrder = 1;
       blob.scale.setScalar(0.32 * (u.scale || 1) + 0.08); g.add(blob);
       const glow = new THREE.Mesh(FOOT_GLOW_GEO, footGlowMat()); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03; glow.renderOrder = 2; glow.visible = (this.night || 0) > 0.05;   // 🌙 밤 발밑 빛
-      glow.scale.setScalar(FOOT_GLOW_R * (0.7 + 0.3 * (u.scale || 1))); g.add(glow);
+      glow.scale.setScalar(FOOT_GLOW_R * (0.7 + 0.3 * (u.scale || 1))); glow.raycast = () => {}; g.add(glow);   // 누르기 광선에 안 잡힘(옆 문·땅을 가리지 않게)
       const v = { g, ch: null, pick, blob, glow }; this.views.push(v);
     this.attach(v, u);
     return v;
