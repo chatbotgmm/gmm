@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { kwSegs, kwHtml, kwPlain, kwCut, kwDict, kwStaticWords, kwAmbigName, KW_MAX } from "../src/ui/talkKeys.js";
+import { kwSegs, kwHtml, kwPlain, kwCut, kwDict, kwStaticWords, kwAmbigName, kwCommonWord, KW_MAX } from "../src/ui/talkKeys.js";
 import { GULL_NAMES } from "../src/data/gullNames.js";
 import { TOPIC_LINES, SAY_LINES } from "../src/world/talk.js";
 import { BUILDINGS, ITEMS } from "../src/data/catalog.js";
@@ -94,7 +94,7 @@ test("흔한 낱말과 같은 이름(파도 · 바람 · 만두)은 써 둔 대�
   assert.ok(!kwAmbigName("보리") && !kwAmbigName("<i>&"), "대사에 낱말로 안 나오는 이름은 그대로 강조");
   const all = kwDict({ units: GULL_NAMES.map(name => ({ name })) });
   assert.deepEqual(keys("목이 따끔해… 파도 소리가 듣고 싶어.", all), []);
-  assert.deepEqual(keys("축제 날엔 바다도 들떠서 파도가 높아.", all), []);
+  assert.deepEqual(keys("축제 날엔 바다도 들떠서 파도가 높아.", all), ["축제"], "축제(게임 낱말)만, 파도는 이름으로 안 잡힘");
   // 써 둔 대사 전체: 이름 60개를 다 넣어도 이름 없이 셀 때와 강조 줄 수가 같음(이름이 낱말을 가로채지 않음)
   const lines = []; const walk = v => { if (typeof v === "string") lines.push(v); else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === "object") Object.values(v).forEach(walk); };
   walk(TOPIC_LINES); walk(SAY_LINES);
@@ -113,4 +113,51 @@ test("한 글자 끝말(요 · 네 · 야 · 아)은 뒤가 한글이 아닐 때
   assert.deepEqual(keys("보름이 지나면"), [], "보름(15일)은 사전에서 빠짐 · 보름 할머니는 그대로");
   assert.deepEqual(keys("보름 할머니가 그러셨어"), ["보름 할머니"]);
   assert.deepEqual(keys("보리씨, 안녕"), ["보리"], "씨 · 님은 이름 뒤에서만");
+});
+
+test("사전은 데이터에서: 직업 · 계절 축제 · 고향 섬 · 옷 · 배낭 품목 · 게임 낱말이 들어 있음", async () => {
+  const { JOBS, CLOTHES } = await import("../src/data/catalog.js"), { FESTIVALS } = await import("../src/world/festival.js");
+  const { HOMETOWNS } = await import("../src/data/guests.js"), { BAG_ICON, bagName } = await import("../src/ui/bagView.js");
+  const W = kwStaticWords();
+  for (const j of Object.values(JOBS)) assert.ok(W.has(j.name), j.name);
+  for (const f of Object.values(FESTIVALS)) assert.ok(W.has(f.name), f.name);
+  for (const h of HOMETOWNS) assert.ok(W.has(h), h);
+  for (const c of Object.values(CLOTHES)) assert.ok(W.has(c.name), c.name);
+  for (const id of Object.keys(BAG_ICON)) assert.ok(W.has(bagName(id)), bagName(id));
+  for (const n of ["반짝이", "꿈방울", "축제", "소원", "갈매미섬"]) assert.ok(W.has(n), n);
+});
+
+test("흔한 일반어는 사전에 안 들어감(한 글자 · 두 글자 일반어)", () => {
+  const W = kwStaticWords();
+  for (const n of ["물", "집", "돈", "돌", "철", "나무", "바다", "마을", "하늘", "봄", "보름", "다리", "밭"]) { assert.ok(!W.has(n), n); assert.ok(kwCommonWord(n), n); }
+  assert.ok(!kwCommonWord("카페") && !kwCommonWord("낚시꾼"));
+});
+
+test("반짝이: 물건 이름은 강조, 움직씨(반짝이는 · 반짝이네)는 안 함", () => {
+  assert.deepEqual(keys("오늘 바닷가에서 반짝이 봤어!"), ["반짝이"]);
+  assert.deepEqual(keys("반짝이를 하나씩 닦으면 마음이 차분해져."), ["반짝이"]);
+  assert.deepEqual(keys("제일 반짝이는 데 같이 가 보자!"), []);
+  assert.deepEqual(keys("물방울도 반짝이네!"), []);
+  assert.deepEqual(keys("젖은 깃털도 반짝이거든!"), []);
+  assert.deepEqual(keys("반짝반짝이야"), [], "앞이 한글이면 조각");
+  assert.deepEqual(keys("숟가락도 문고리도 다 반짝이야!"), [], "빗대는 말");
+});
+
+test("꿈방울 금액과 직업 · 축제 이름", () => {
+  assert.deepEqual(keys("🫧 꿈방울 3개가 있어야 찍어요"), ["🫧 꿈방울 3개"]);
+  assert.deepEqual(keys("꿈방울 12개 모았어"), ["꿈방울 12개"]);
+  assert.deepEqual(keys("꿈방울이 반짝여"), ["꿈방울"]);
+  assert.deepEqual(keys("낚시꾼 일에도 밀물 썰물이 있어."), ["낚시꾼"]);
+  assert.deepEqual(keys("봄꽃 축제 밤엔 불빛이 예뻐."), ["봄꽃 축제"], "긴 낱말 먼저: 봄꽃 축제 > 축제");
+  assert.deepEqual(keys("조개섬에서 온 엽서야"), ["조개섬"]);
+});
+
+test("사전을 넓혀도 한 줄에 많아야 2개(써 둔 대사 전체를 채워 넣어 셈)", async () => {
+  const { fill, TALK_SAMPLE } = await import("../src/world/talk.js");
+  const lines = []; const walk = v => { if (typeof v === "string") lines.push(v); else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === "object") Object.values(v).forEach(walk); };
+  walk(TOPIC_LINES); walk(SAY_LINES);
+  const all = kwDict({ units: GULL_NAMES.map(name => ({ name })) });
+  let hit = 0;
+  for (const l of lines) { const f = fill(l, TALK_SAMPLE); if (f == null) continue; for (const x of f.split("|")) { const n = keys(x, all).length; assert.ok(n <= KW_MAX, x); if (n) hit++; } }
+  assert.ok(hit >= 200, `강조 붙은 말 줄 ${hit}`);
 });
