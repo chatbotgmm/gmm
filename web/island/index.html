@@ -296,6 +296,24 @@
   html[data-form="landscape"] #room .rbtns button { flex-direction: column; gap: 0; padding: 0 var(--s-1); line-height: 1.1; } html[data-form="landscape"] #room .rbtns .rl { font-size: var(--fs-cap); } html[data-form="landscape"] #room .rbtns .ri { font-size: var(--fs-body); }
   html[data-form="landscape"] #room .rpill { min-height: calc(28*var(--u)); } html[data-form="landscape"] #room .rpill.res { display: none; }   /* 가로 폰(좁은 판): 주민 알약은 이름 줄에 양보 */
   html[data-form="landscape"] #room .rexit { padding: 0; min-width: var(--hit); } html[data-form="landscape"] #room .rexit .rxl { display: none; }   /* 가로 폰: 나가기는 문 그림만(읽어 주기 이름은 「집에서 나가기」) */
+  /* 2026-12-08 「UI가 화면을 너무 가림」(세로 폰): 위 판은 한 줄(🚪 · 이름 · 🛋️ 아늑함 · 층 그림 탭), 아래 판은 접힌 한 줄(🛋️ 🟫 🎨 · 🪄 · ⌃)이 기본 → 펼치면 가구 그림 띠 한 줄. 방 그림이 주인공 */
+  html:not([data-form="portrait"]) #room .rmore { display: none; }
+  html[data-form="portrait"] #room .rhead { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--s-1); padding: var(--s-1); }
+  html[data-form="portrait"] #room .rtop { flex: 1 1 0; min-width: calc(120*var(--u)); } html[data-form="portrait"] #room .rexit { padding: 0; min-width: var(--hit); } html[data-form="portrait"] #room .rexit .rxl { display: none; }
+  html[data-form="portrait"] #room :is(.rsub, .rwho) { display: none; } html[data-form="portrait"] #room .rlevels, html[data-form="portrait"] #room .rlevels.many { display: flex; flex: none; }
+  html[data-form="portrait"] #room .rlevels .k-segb { min-width: var(--hit-sm); padding: 0 calc(4*var(--u)); font-size: var(--fs-body); } html[data-form="portrait"] #room .rlevels .rfl { font-size: var(--fs-cap); font-weight: 700; margin-left: calc(1*var(--u)); }
+  html[data-form="portrait"] #room .rpow { flex: none; padding: 0 var(--s-1); font-size: var(--fs-body); }
+  html[data-form="portrait"] #room .rbottom { height: auto; max-height: min(34dvh, calc(300*var(--u))); flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--s-1); padding: var(--s-1); }
+  html[data-form="portrait"] #room .rtabs { flex: 1 1 auto; } html[data-form="portrait"] #room .rtabs .k-segb { font-size: var(--fs-body); }
+  html[data-form="portrait"] #room :is(.rtabs, .racts) .rl { position: absolute; width: 0; height: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* 낱말은 읽어 주기로만 */
+  html[data-form="portrait"] #room:not(.picking) .racts { order: 2; flex: none; padding: 0; background: none; box-shadow: none; } html[data-form="portrait"] #room:not(.picking) .racts .rbtns button { min-width: var(--hit); padding: 0; }
+  html[data-form="portrait"] #room.picking .racts { order: -1; flex: 1 0 100%; } html[data-form="portrait"] #room .rmsg { order: -2; flex: 1 0 100%; }
+  html[data-form="portrait"] #room .rmore { order: 3; flex: none; min-width: var(--hit); min-height: var(--hit); padding: 0; } html[data-form="portrait"] #room .rmore svg { display: block; margin: auto; transition: transform var(--t-med) var(--ease); }
+  html[data-form="portrait"] #room .rbottom.open .rmore svg { transform: rotate(180deg); }
+  html[data-form="portrait"] #room .rlist { display: none; order: 4; flex: 1 0 100%; } html[data-form="portrait"] #room.picking .rlist { display: none; }
+  html[data-form="portrait"] #room .rbottom.open .rlist:not(.empty) { display: flex; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x proximity; }
+  html[data-form="portrait"] #room .rbottom.open .rlist.empty { display: flex; } html[data-form="portrait"] #room .rlist .fcard { flex: 0 0 auto; width: calc(128*var(--u)); scroll-snap-align: start; }
+  html[data-form="portrait"] #room .rlist .fcard :is(.fsz, .fbag) { display: none; }
   body.inroom #top, body.inroom #msg, body.inroom #editBtn, body.inroom #chips, body.inroom #phoneBtn, body.inroom #info, body.inroom #overlay, body.inroom #confirm, body.inroom #houseCard { display: none !important; }
   /* 집 카드: 화면 폭을 넘지 않게(좁으면 줄바꿈), 저절로 닫히지 않음(✕ · 빈 땅 누르기 · 도구 바꾸기로 닫힘) */
   #houseCard { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--row-b) + calc(66*var(--u))); z-index: var(--z-context); background: var(--c-hud); border-radius: var(--r-md); padding: calc(8*var(--u)) calc(10*var(--u));
@@ -1818,7 +1836,7 @@
   <div class="rhead"><div class="rtop"><button type="button" class="rexit" aria-label="집에서 나가기"><span aria-hidden="true">🚪</span><span class="rxl"> 나가기</span></button><div class="rname"><b class="rtitle"></b><span class="rsub"></span></div><div class="rpills"></div></div>
     <div class="rlevels k-seg" role="tablist" aria-label="방 고르기"></div><div class="rwho"></div><div class="rpow" role="status" hidden></div></div>
   <div class="rbottom"><div class="racts"></div><div class="rmsg" role="status"></div>
-    <div class="rtabs k-seg" role="tablist" aria-label="꾸밀 것"><button type="button" class="k-segb" role="tab" data-tab="furniture">🛋️ 가구</button><button type="button" class="k-segb" role="tab" data-tab="floor">🟫 바닥</button><button type="button" class="k-segb" role="tab" data-tab="wall">🎨 벽지</button></div>
+    <div class="rtabs k-seg" role="tablist" aria-label="꾸밀 것"><button type="button" class="k-segb" role="tab" data-tab="furniture">🛋️<span class="rl"> 가구</span></button><button type="button" class="k-segb" role="tab" data-tab="floor">🟫<span class="rl"> 바닥</span></button><button type="button" class="k-segb" role="tab" data-tab="wall">🎨<span class="rl"> 벽지</span></button></div><button type="button" class="rmore ghost" aria-expanded="false" aria-label="목록 펼치기"><svg viewBox="0 0 24 24" width="1.1em" height="1.1em" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="rlist"></div></div>
 </div>
 <div id="houseCard" hidden role="group" aria-label="집"><b></b><span class="dim"></span><div class="hcx" hidden></div><button class="go">🛋️ 들어가 꾸미기</button><button class="mv ghost" hidden data-tip="건설 모드에서 이 건물을 들어 다른 자리로 옮겨요. 공짜예요">↔ 옮기기</button><button class="hx ghost" aria-label="닫기">✕</button></div>

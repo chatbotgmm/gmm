@@ -10,7 +10,7 @@ import { FURNITURE, FLOORS, WALLPAPERS, BUILDINGS, ITEMS } from "../data/catalog
 import { DONATE_GIFTS } from "../world/aquarium.js";
 import * as F from "../world/furniture.js";
 import { homeCap, residentsOf } from "../world/homes.js";
-import { roomHeadOf, roomActsOf, furniCardOf, roomSelLine, roomFreeRect, roomFitStep } from "../ui/roomUi.js";
+import { roomHeadOf, roomActsOf, furniCardOf, roomFreeRect, roomFitStep, levelIcon, levelFloor } from "../ui/roomUi.js";
 import { furnitureModel } from "./furniture.js";
 import { UI_FONT_FAMILY } from "../ui/fontStack.js";
 import { Toon } from "./toon.js";
@@ -69,13 +69,16 @@ function measureAt(v, ws) {
   for (let i = 0; i < pts.length; i += 3) { if (pts[i + 2] >= zSh) { xM = Math.max(xM, Math.abs(pts[i])); yM = Math.max(yM, pts[i + 1]); } else headY = Math.max(headY, pts[i + 1]); }
   return { xM, yM, zMin, zMax, headY, wingZ };
 }
-/** 문 위 글씨(스프라이트) */
-function label(text) {
-  const c = document.createElement("canvas"), x = c.getContext("2d"), f = 30; x.font = `bold ${f}px ${UI_FONT_FAMILY}`; const w = Math.ceil(x.measureText(text).width) + 24;
-  c.width = w; c.height = f + 18; x.font = `bold ${f}px ${UI_FONT_FAMILY}`; x.fillStyle = "rgba(255,255,255,0.92)"; x.beginPath(); x.roundRect(0, 0, w, c.height, 14); x.fill();
-  x.fillStyle = "#4a3a2a"; x.textBaseline = "middle"; x.fillText(text, 12, c.height / 2 + 1);
+/** 문·계단 위 그림 동그라미(2026-12-08 「UI가 화면을 너무 가림」: 「🚪 밖으로」 「🚪 1층 부엌」 「⬆ 위층」 글씨 대신). 빛나는 테 + 그림 하나, update에서 숨 쉬듯 커졌다 작아짐 */
+function glyph(icon, ring = "#ffb347") {
+  const c = document.createElement("canvas"), S = 96, x = c.getContext("2d"); c.width = c.height = S;
+  const g = x.createRadialGradient(S / 2, S / 2, S * 0.28, S / 2, S / 2, S / 2); g.addColorStop(0, ring + "cc"); g.addColorStop(1, ring + "00");
+  x.fillStyle = g; x.beginPath(); x.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2); x.fill();                       // 바깥 빛
+  x.fillStyle = "rgba(255,255,255,0.95)"; x.beginPath(); x.arc(S / 2, S / 2, S * 0.33, 0, Math.PI * 2); x.fill();
+  x.lineWidth = 4; x.strokeStyle = ring; x.stroke();
+  x.font = `${Math.round(S * 0.36)}px ${UI_FONT_FAMILY}`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#4a3a2a"; x.fillText(icon, S / 2, S / 2 + 2);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); sp.scale.set(w / c.height * 0.32, 0.32, 1); sp.userData.base = sp.scale.clone(); sp.renderOrder = 5; sp.userData.noToon = true; return sp;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); sp.scale.set(0.5, 0.5, 1); sp.userData.base = sp.scale.clone(); sp.userData.glyph = true; sp.renderOrder = 5; sp.userData.noToon = true; return sp;
 }
 const rel = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
@@ -106,19 +109,20 @@ export class RoomView {
     this.touch.addEventListener("pointerleave", e => { const g = this.ghost; if (e.pointerType !== "mouse" || !g?.pin || (g.x === g.pin.x && g.z === g.pin.z)) return; g.x = g.pin.x; g.z = g.pin.z; this.drawGhost(); this.syncGo(); });
     addEventListener("keydown", e => { if (!this.isOpen) return; if (e.code === "KeyR") this.rotate(); if (e.code === "Escape") this.ghost || this.sel != null ? this.cancel() : this.close(); if (e.code === "Delete") this.stow(); });
     for (const b of this.ui.querySelectorAll(".rexit")) b.onclick = () => this.close();   // 위 머리줄 + (세로 폰) 아래 탭 줄
-    for (const b of this.ui.querySelectorAll(".rtabs button[data-tab]")) b.onclick = () => { this.tab = b.dataset.tab; this.refreshUI(); };
+    for (const b of this.ui.querySelectorAll(".rtabs button[data-tab]")) b.onclick = () => { const same = this.tab === b.dataset.tab && this.listOpen; this.tab = b.dataset.tab; this.listOpen = !same; this.refreshUI(); };   // 탭을 누르면 가구 띠가 펼쳐짐(같은 탭을 또 누르면 접힘)
+    const mo = this.ui.querySelector(".rmore"); if (mo) mo.onclick = () => { this.listOpen = !this.listOpen; this.refreshUI(); };   // 2026-12-08: 아래 판은 접힌 한 줄이 기본
   }
   get L() { return F.levels(this.b)[this.li] || F.levels(this.b)[0]; }
   /** 층 바꾸기(2층집·큰 집) */
-  setLevel(i) { this.li = i; this.sel = null; this.ghost = null; this.build(); this.refreshUI(); this.fit(); this.status(`${this.L.name}`); }
+  setLevel(i) { this.li = i; this.sel = null; this.ghost = null; this.build(); this.refreshUI(); this.fit(); this.status(""); }   // 방 이름 알림 없음: 층 탭이 바뀌고 방 그림이 바뀜
   open(world, b) {
-    this.world = world; this.b = b; this.sel = null; this.ghost = null; this.isOpen = true; this.li = 0; this.life.clear();   // 방을 열 때 이미 안에 있던 갈매미는 하던 자리에서 시작
+    this.world = world; this.b = b; this.sel = null; this.ghost = null; this.isOpen = true; this.li = 0; this.life.clear(); this.listOpen = false;   // 방을 열 때 이미 안에 있던 갈매미는 하던 자리에서 시작
     this.pw = this.gl = null; F.room(b); this.build();                            // pw·gl: 전기·어둠(부드럽게 따라감) — 들어올 땐 바로 지금 값
     const it = this.L, span = Math.max(it.w, it.d);
     this.controls.target.set(0, 0.4, 0); this.camera.position.set(span * 0.55, span * 0.95, span * 1.15);
     this.onSound?.("doorIn"); this.touch.hidden = false; this.ui.hidden = false; this.bubbleBox.hidden = false; document.body.classList.add("inroom"); this.refreshUI();
     this.fit(); this.controls.update();                                           // 판이 보인 뒤 그 크기를 빼고 맞춤
-    this.offFurn = () => {}; this.status(Object.keys(F.available(world, b)).length ? `${BUILDINGS[b.defId].name}에 들어왔어요. 가구를 골라 방에 놓아요` : `${BUILDINGS[b.defId].name}에 들어왔어요. 바닥과 벽지를 바꿀 수 있어요`);
+    this.offFurn = () => {}; this.status("");                                    // 들어왔다는 안내 글 없음(2026-12-08): 문 소리 + 방 그림 + 놓을 가구가 있으면 아래 판 손잡이가 통통
   }
   /** 화면 모양에 맞춰 방 전체가 보이게: 판(머리 줄·아래 판·옆 판)이 덮지 않는 빈 네모(roomFreeRect) 안에 방 바닥·벽 꼭대기·문과 계단 글씨까지 들어가게
    *  거리(크기)와 화면 밀기(setViewOffset)를 맞춤. 세로 화면은 렌즈를 넓힘. 방향(돌려 본 각도)은 그대로 */
@@ -136,7 +140,7 @@ export class RoomView {
       if (off.x || off.y) cam.setViewOffset(W, H, -off.x, -off.y, W, H); else cam.clearViewOffset();
       rt.setFromMatrixColumn(cam.matrixWorld, 0); up.setFromMatrixColumn(cam.matrixWorld, 1);
       const pxU = H / (2 * dist * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2))), k = Math.max(1, minPx / (0.32 * pxU));   // 글씨가 화면에서 minPx보다 작으면(좁은 폰) 그만큼 키움
-      for (const o of signs) if (o.userData.base) o.scale.copy(o.userData.base).multiplyScalar(k);
+      for (const o of signs) if (o.userData.base) { o.scale.copy(o.userData.base).multiplyScalar(k); o.userData.k = k; }
       const all = pts.slice(); for (const o of signs) { const p = o.getWorldPosition(new THREE.Vector3()), hw = o.scale.x / 2 + 0.05, hh = o.scale.y / 2 + 0.05; for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) all.push(p.clone().addScaledVector(rt, sx * hw).addScaledVector(up, sy * hh)); }
       const box = { left: 1e9, top: 1e9, right: -1e9, bottom: -1e9 };
       for (const p of all) { v.copy(p).project(cam); const sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H; box.left = Math.min(box.left, sx); box.right = Math.max(box.right, sx); box.top = Math.min(box.top, sy); box.bottom = Math.max(box.bottom, sy); }
@@ -194,7 +198,7 @@ export class RoomView {
         const fr = new THREE.Mesh(new THREE.BoxGeometry(1.04, 2.0, 0.03), m(0xf3ead8)); fr.position.set(ax, 1.0, T / 2 + 0.012);
         const knob = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), m(0xe0b84a)); knob.position.set(0.3, -0.05, 0.04); panel.add(knob);
         const mat = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.02, 0.5), m(exit ? 0xb5523b : 0x7f9a6a)); mat.position.set(ax, 0.012, T / 2 + 0.3);   // 문 앞 깔개(벽이 잘려도 보이고 눌림)
-        const sign = label(exit ? "🚪 밖으로" : `🚪 ${this.levelsNow[d.to]?.name ?? "방"}`); sign.position.set(ax, 2.25, T / 2 + 0.08);
+        const to = this.levelsNow[d.to]?.name ?? "방", sign = glyph(exit ? "🌳" : levelIcon(to), exit ? "#7fcf6a" : "#ffb347"); sign.userData.tip = exit ? "밖으로" : to; sign.position.set(ax, 2.25, T / 2 + 0.08);
         for (const o of [panel, mat, sign]) { o.userData.go = d.to; this.doorHits.push(o); }
         g.add(panel, fr, mat, sign); tall.push(panel, fr); this.walls.push({ g, full, stub, tall, sign, side, signY: [2.25, 0.75] });
       }
@@ -217,7 +221,7 @@ export class RoomView {
       const c = this.cellCenter(st.x, st.z, { w: st.w, d: st.d }), long = st.w >= st.d, n = 6, len = long ? st.w : st.d;
       const ld = F.landing(st);
       if (ld) { const mk = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.01, 0.9), new THREE.MeshStandardMaterial({ color: 0x000000, transparent: true, opacity: 0.12 })); mk.position.copy(this.cellCenter(ld[0], ld[1], { w: 1, d: 1 })).y = 0.006; r.add(mk); }   // 계단 앞(비워 둠)
-      if (st.to != null) { const sg = label(st.dir === "up" ? "⬆ 위층" : "⬇ 아래층"); sg.position.set(c.x, st.dir === "up" ? WH * 0.9 + 0.35 : 0.9, c.z); sg.userData.go = st.to; this.doorHits.push(sg); r.add(sg); }
+      if (st.to != null) { const sg = glyph(st.dir === "up" ? "⬆" : "⬇"); sg.userData.tip = st.dir === "up" ? "위층" : "아래층"; sg.position.set(c.x, st.dir === "up" ? WH * 0.9 + 0.35 : 0.9, c.z); sg.userData.go = st.to; this.doorHits.push(sg); r.add(sg); }
       if (st.dir === "up") for (let k = 0; k < n; k++) {
         const h = (k + 1) / n * WH * 0.9, step = new THREE.Mesh(new THREE.BoxGeometry(long ? len / n : (long ? 1 : st.w), h, long ? st.d : len / n), m(k % 2 ? 0xa8774a : 0xb98352));
         const t = -len / 2 + (k + 0.5) * len / n; step.position.set(c.x + (long ? -t : 0), h / 2, c.z + (long ? 0 : -t)); step.castShadow = step.receiveShadow = true; step.userData.go = st.to; this.doorHits.push(step); r.add(step);   // 벽 쪽(왼쪽·뒤)으로 올라감
@@ -271,7 +275,7 @@ export class RoomView {
     const hit = this.ray.intersectObjects(this.items, true)[0];
     let o = hit?.object; while (o && o.userData.index === undefined) o = o.parent;
     this.sel = o ? o.userData.index : null; this.drawSel(); this.refreshUI();
-    if (this.sel != null) this.status(roomSelLine(FURNITURE[this.L.furniture[this.sel].id].name, false));
+    if (this.sel != null) this.status("");                                      // 고른 가구 이름은 아래 행동 줄(rsh)과 노란 빛이 알려 줌
   }
   // ---- 💬 이야기(개편 R11): 누르면 이야기, 그동안 카메라가 그 갈매미 앞으로(talkFocus.js), 끝나면 보던 시점으로
   /** 누른 곳에서 가장 가까운 이 층 갈매미 id(화면 거리, 몸 가운데·누우면 머리). 없으면 null */
@@ -303,7 +307,7 @@ export class RoomView {
   hover(e) { const c = this.cellAt(e); if (!c) return; Object.assign(this.ghost, this.anchor(c, this.ghost.id, this.ghost.rot)); this.drawGhost(); this.syncGo(); }
   /** ✅ 놓기 단추 색만 지금 자리에 맞춤(마우스로 움직일 때 판 전체를 다시 그리지 않게) */
   syncGo() { const b = this.ui.querySelector(".racts .commit"); if (b && b.classList.contains("go") !== !!this.ghostOk) b.classList.toggle("go", !!this.ghostOk); }
-  startPlace(id) { const it = this.L; this.sel = null; this.ghost = { id, rot: 0, x: Math.floor(it.w / 2), z: Math.floor(it.d / 2), moving: null }; this.ghost.pin = { x: this.ghost.x, z: this.ghost.z }; this.drawSel(); this.drawGhost(); this.refreshUI(); this.status(roomSelLine(FURNITURE[id].name, true)); }
+  startPlace(id) { const it = this.L; this.sel = null; this.ghost = { id, rot: 0, x: Math.floor(it.w / 2), z: Math.floor(it.d / 2), moving: null }; this.ghost.pin = { x: this.ghost.x, z: this.ghost.z }; this.drawSel(); this.drawGhost(); this.refreshUI(); this.status(""); }
   startMove() { const o = this.L.furniture[this.sel]; if (!o) return; this.ghost = { id: o.id, rot: o.rot, x: o.x, z: o.z, moving: this.sel, pin: { x: o.x, z: o.z } }; this.items[this.sel].visible = false; this.sel = null; this.drawSel(); this.drawGhost(); this.refreshUI(); this.status("옮길 칸을 누르세요"); }
   rotate() {
     if (this.ghost) { this.ghost.rot = (this.ghost.rot + 1) % 4; this.drawGhost(); this.refreshUI(); return; }
@@ -313,8 +317,8 @@ export class RoomView {
   }
   commit() {
     const g = this.ghost, ok = g.moving != null ? F.move(this.world, this.b, g.moving, g.x, g.z, g.rot, this.li) : F.place(this.world, this.b, g.id, g.x, g.z, g.rot, this.li);
-    if (!ok) { this.onSound?.("no"); return this.status("여기엔 놓을 수 없어요. 벽 밖이거나 다른 가구와 겹쳐요"); }
-    this.onSound?.("furniture"); this.status(`${FURNITURE[g.id].name}을 놓았어요`); this.ghost = null; this.build(); this.refreshUI();
+    if (!ok) { this.onSound?.("no"); return this.status("여기엔 놓을 수 없어요"); }   // 까닭은 빨간 미리 보기가 보여 줌
+    this.onSound?.("furniture"); this.status(""); this.ghost = null; this.build(); this.refreshUI();
   }
   /** 🪄 정리하기: 갈매미가 알아서 놓은 가구만 벽·앞면·길을 보고 다시 놓음(world/furniture.js relayout) */
   tidy() {
@@ -340,13 +344,14 @@ export class RoomView {
     const w = this.world, b = this.b, it = this.L, list = this.ui.querySelector(".rlist"), act = this.ui.querySelector(".racts"); list.innerHTML = ""; act.innerHTML = ""; list.classList.remove("empty");
     const nm = id => w.units.find(u => u.unitId === id)?.name, mates = (b.mates || []).map(nm).filter(Boolean);
     const head = roomHeadOf(BUILDINGS[b.defId].name, { owner: nm(b.owner) || null, mates, count: residentsOf(b).length, cap: homeCap(b) }, F.comfort(b));   // 머리 줄(roomUi.js)
-    this.ui.querySelector(".rtitle").textContent = head.title; this.ui.querySelector(".rsub").textContent = head.sub;
+    this.ui.querySelector(".rtitle").textContent = head.title; this.ui.querySelector(".rsub").textContent = head.sub; this.ui.querySelector(".rname").title = head.sub;   // 세로 폰은 주인 줄을 숨기고 누르면(툴팁) 보임
     const pills = this.ui.querySelector(".rpills"); pills.innerHTML = "";
     for (const p of head.pills) { const e = rel("span", "rpill " + p.key); e.setAttribute("aria-label", p.label); e.title = p.label; const i = rel("span", "", p.icon); i.setAttribute("aria-hidden", "true"); e.append(i, rel("b", "", p.text)); pills.appendChild(e); }
     this.ui.querySelector(".rwho").textContent = this.whoLine();
     for (const t of this.ui.querySelectorAll(".rtabs button[data-tab]")) { const on = t.dataset.tab === this.tab; t.classList.toggle("on", on); t.setAttribute("aria-selected", String(on)); }
     const lvBox = this.ui.querySelector(".rlevels"), ls = F.levels(b); lvBox.innerHTML = ""; lvBox.hidden = ls.length < 2; lvBox.classList.toggle("many", ls.length > 3);   // 층(방)이 하나면 나눔 단추 없음
-    if (ls.length > 1) ls.forEach((L, i) => { const bt = rel("button", "k-segb" + (i === this.li ? " on" : ""), L.name); bt.type = "button"; bt.setAttribute("role", "tab"); bt.setAttribute("aria-selected", String(i === this.li)); bt.onclick = () => this.setLevel(i); lvBox.appendChild(bt); });
+    if (ls.length > 1) ls.forEach((L, i) => { const bt = rel("button", "k-segb" + (i === this.li ? " on" : ""), levelIcon(L.name)); bt.type = "button"; bt.setAttribute("aria-label", L.name); bt.dataset.tip = L.name;   // 층 탭은 그림 + 층 숫자(이름은 읽어 주기·툴팁)
+      const fl = levelFloor(L.name); if (fl) { const sp = rel("sup", "rfl", String(fl)); sp.setAttribute("aria-hidden", "true"); bt.appendChild(sp); } bt.setAttribute("role", "tab"); bt.setAttribute("aria-selected", String(i === this.li)); bt.onclick = () => this.setLevel(i); lvBox.appendChild(bt); });
     if (this.tab === "furniture") {
       const av = F.available(w, b), ids = Object.keys(av);
       for (const id of ids) {                                                        // 가구 카드: 색 · 이름 · 개수 · 크기 · 아늑함(글자로 — 툴팁에 기대지 않음)
@@ -358,7 +363,7 @@ export class RoomView {
         if (bag) bt.dataset.tip = `${roomFurniSource(av[id].item)}, 마을 가방에 있어요`;
         bt.onclick = () => this.startPlace(id); list.appendChild(bt); }
       if (!ids.length) { list.classList.add("empty");                                                             // 가구가 없으면: 어디서 얻는지 + 🏵️ 도장 가게 바로가기(편의성 점검 10번) · 바닥·벽지는 탭에서 바꿀 수 있음
-        list.appendChild(rel("span", "dim", `놓을 가구가 없어요. ${w.shopB() ? "집주인이 돈이 모이면 잡화점에서 사 와요." : "별 2개 마을이 되어 잡화점이 생기면 집주인이 가구를 사 와요."} 도장 가게나 낚시, 축제에서 얻은 가구도 놓을 수 있어요.`));
+        { const e = rel("span", "dim", "놓을 가구가 없어요"); e.title = `${w.shopB() ? "집주인이 돈이 모이면 잡화점에서 사 와요." : "별 2개 마을이 되어 잡화점이 생기면 집주인이 가구를 사 와요."} 도장 가게나 낚시, 축제에서 얻은 가구도 놓을 수 있어요.`; list.appendChild(e); }   // 어디서 얻는지 긴 글은 툴팁으로만(2026-12-08)
         if (this.onShop) { const sb = rel("button", "go", "🏵️ 도장 가게 보기"); sb.onclick = () => { this.close(); this.onShop(); }; list.appendChild(sb); } }
     } else {
       const table = this.tab === "floor" ? FLOORS : WALLPAPERS, key = this.tab === "floor" ? "floor" : "wallpaper";
@@ -369,6 +374,8 @@ export class RoomView {
     // 고른 가구·놓는 가구 줄: 이름 + 아늑함, 그 아래 행동 단추(그림 + 낱말). 주요 행동(옮기기·놓기)은 맨 앞, 치우기는 빨간 테
     const cur = this.ghost ? FURNITURE[this.ghost.id] : this.sel != null ? FURNITURE[this.L.furniture[this.sel]?.id] : null;
     this.ui.classList.toggle("picking", !!cur);
+    const rb = this.ui.querySelector(".rbottom"), mo = this.ui.querySelector(".rmore"), open = !!this.listOpen;
+    if (rb) rb.classList.toggle("open", open); if (mo) { mo.setAttribute("aria-expanded", String(open)); mo.setAttribute("aria-label", open ? "목록 접기" : "목록 펼치기"); }
     if (cur) { const h = rel("div", "rsh"); h.append(rel("b", "", cur.name), rel("span", "fcf", `🛋️ +${cur.comfort || 0}`)); act.appendChild(h); }
     const row = rel("div", "rbtns"), run = { cancel: () => this.cancel(), rotate: () => this.rotate(), commit: () => this.commit(), move: () => this.startMove(), stow: () => this.stow(), tidy: () => this.tidy() };
     const addRot = () => { const bt = rel("button", "rotObj"); bt.type = "button"; bt.innerHTML = `${objTurnSvg()}<span class="rl">돌리기</span>`; bt.setAttribute("aria-label", "가구 방향 돌리기"); bt.dataset.tip = "가구를 시계 방향으로 90° 돌려요. R 키로도 돼요"; bt.onclick = run.rotate; row.appendChild(bt); };   // 섬의 건물 돌리기와 같은 주황 고리 그림
@@ -489,7 +496,7 @@ export class RoomView {
     for (const l of this.lamps || []) l.intensity = 2.5 * o.lamp;
     for (const sh of this.shades || []) for (const m of [sh.material, sh.material.userData.src]) if (m) m.emissiveIntensity = 0.6 * o.lamp;
     for (const w of this.wins || []) for (const m of [w.material, w.material.userData.src]) if (m) { m.color.setRGB(...o.win); m.emissive.setRGB(...o.winE); m.emissiveIntensity = o.winI; }
-    const el = this.ui.querySelector(".rpow"); if (el && el.hidden === o.dark) { el.textContent = ROOM_DARK_WHY; el.hidden = !o.dark; }
+    const el = this.ui.querySelector(".rpow"); if (el && el.hidden === o.dark) { el.textContent = "💡"; el.title = ROOM_DARK_WHY; el.setAttribute("aria-label", ROOM_DARK_WHY); el.hidden = !o.dark; }   // 전기 없음: 글 줄 대신 꺼진 전구 그림(어두운 방 자체가 알려 줌, 까닭은 툴팁·읽어 주기)
   }
   get calm() { try { return (this.calmQ ??= matchMedia("(prefers-reduced-motion: reduce)")).matches; } catch { return false; } }
   bubbleFor(id) { let e = this.bubbles.get(id); if (!e) { e = document.createElement("div"); e.className = "emote"; e.hidden = true; this.bubbleBox.appendChild(e); this.bubbles.set(id, e); } return e; }
@@ -511,4 +518,3 @@ export class RoomView {
 const selCache = new Map();
 function selMat(m) { if (!selCache.has(m)) { const s = m.clone(); s.emissive = new THREE.Color(0xffd36b); s.emissiveIntensity = 0.45; selCache.set(m, s); } return selCache.get(m); }
 // 들여다보기(render/peek.js)가 같은 누운 자세·이불을 씀
-export const roomLabel = label;                                                    // 들여다보기(peek.js)도 같은 문 글씨

@@ -52,10 +52,9 @@ test("옛 저장(LAYOUT_V 2, 예전 계단 자리): 처음 열 때 계단을 옮
 test("방 판 머리 줄: 집 이름 + 주인과 같이 사는 갈매미 + 알약(주민, 아늑함) · 가운뎃점과 괄호 없음", () => {
   const h = roomHeadOf("2층집", { owner: "뽀득", mates: ["김밥"], count: 2, cap: 2 }, 2);
   assert.equal(h.title, "2층집"); assert.equal(h.sub, "주인 뽀득, 같이 사는 김밥");
-  assert.deepEqual(h.pills.map(p => [p.key, p.icon, p.text]), [["res", "👥", "2/2"], ["comfort", "🛋️", "2"]]);
-  assert.equal(h.pills[0].label, "주민 2명 중 2명");
+  assert.deepEqual(h.pills.map(p => [p.key, p.icon, p.text]), [["comfort", "🛋️", "2"]], "👥 주민 알약은 없앰(2026-12-08 화면 가림): 방 안 갈매미가 보임");
   const one = roomHeadOf("작은 집", { owner: null, mates: [], count: 0, cap: 1 }, 0);
-  assert.equal(one.sub, "주인 없음"); assert.deepEqual(one.pills.map(p => p.key), ["comfort"], "혼자 사는 집은 주민 알약 없음");
+  assert.equal(one.sub, "주인 없음"); assert.deepEqual(one.pills.map(p => p.key), ["comfort"]);
   for (const t of [h.sub, one.sub, ...h.pills.map(p => p.label), roomSelLine("표류목 의자", false), roomSelLine("의자", true)]) assert.ok(!/[·()]/.test(t), t);
 });
 
@@ -98,4 +97,15 @@ test("방 판 CSS·HTML: 누르는 칸 44px(--hit) · 글자 토큰 · 층·탭�
   assert.match(html, /#room \.rlevels\.many \{[^}]*grid-template-columns: 1fr 1fr/, "방이 넷 이상이면 층 단추 두 줄(잘리지 않게)"); assert.match(room, /lvBox\.classList\.toggle\("many", ls\.length > 3\)/);
   assert.ok(!/옮기기·돌리기·치우기/.test(room), "가운뎃점 안내 줄 없앰");
   assert.ok(!/class="rexit rx2/.test(html), "나가기는 머리 카드 하나");
+  // 2026-12-08 「UI가 화면을 너무 가림」: 문·계단 위 글씨 대신 그림 동그라미, 들어올 때 안내 글 없음, 세로 폰 아래 판은 접힌 한 줄이 기본
+  assert.ok(!/밖으로"|위층"\)|아래층"\)|에 들어왔어요/.test(room.replace(/userData\.tip = [^;]*;/g, "")), "문 글씨 「🚪 밖으로」 「⬆ 위층」·들어온 안내 글 없음");
+  assert.match(room, /glyph\(exit \? "🌳" : levelIcon\(to\)/); assert.match(room, /glyph\(st\.dir === "up" \? "⬆" : "⬇"\)/);
+  assert.match(html, /html\[data-form="portrait"\] #room \.rlist \{ display: none;/, "세로 폰: 가구 목록은 접힘이 기본");
+  assert.match(html, /html\[data-form="portrait"\] #room \.rbottom\.open \.rlist:not\(\.empty\) \{ display: flex; flex-wrap: nowrap; overflow-x: auto;/, "펼치면 한 줄 가구 띠");
+  assert.match(html, /<button type="button" class="rmore ghost" aria-expanded="false"/);
+});
+test("방 이름 → 그림 · 층 숫자(층 탭 · 문 위 그림)", async () => {
+  const { levelIcon, levelFloor } = await import("../src/ui/roomUi.js");
+  assert.equal(levelIcon("1층 부엌"), "🍳"); assert.equal(levelIcon("2층 큰 침실"), "🛏️"); assert.equal(levelIcon("1층 거실"), "🛋️"); assert.equal(levelIcon("원룸"), "🏠"); assert.equal(levelIcon("작은 방"), "🧸"); assert.equal(levelIcon("천장 높은 큰 방"), "🏠");
+  assert.equal(levelFloor("2층 침실"), 2); assert.equal(levelFloor("원룸"), 0);
 });
