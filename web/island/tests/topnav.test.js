@@ -15,11 +15,12 @@ const tidy = t => { assert.doesNotMatch(t, /[()·]/, t); };
 const src = p => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
 test("🏦 칸: 금고 값 + 모자람·알맞음·남아돎 낱말(색만으로 알리지 않게 바닥·모자람엔 그림 글자) · 은행 없는 옛 섬은 동전", () => {
-  assert.deepEqual(T.vaultCellOf({ vault: 1240 }), { big: "🏦 1,240", word: "남아돎", tone: "plenty" });
-  assert.deepEqual(T.vaultCellOf({ vault: 261 }), { big: "🏦 261", word: "알맞음", tone: "ok" });
+  assert.deepEqual(T.vaultCellOf({ vault: 1240, look: { key: "idle" } }), { big: "🏦 1,240", word: "남아돎", tone: "plenty" });
+  assert.deepEqual(T.vaultCellOf({ vault: 1240 }), { big: "🏦 1,240", word: "알맞음", tone: "ok" }, "큰 금고라도 띠가 남아돎이라고 해야 남아돎(예전 1,000 문턱 없앰)");
+  assert.deepEqual(T.vaultCellOf({ vault: 261, look: { key: "ok" } }), { big: "🏦 261", word: "알맞음", tone: "ok" });
   assert.equal(T.vaultCellOf({ vault: 30, state: "low" }).word, "⚠️ 모자람");
-  assert.deepEqual(T.vaultCellOf({ vault: 46, keep: 44.4 }), { big: "🏦 46", word: "알맞음", tone: "ok" }, "품삯 몫보다 많으면 알맞음");
-  assert.deepEqual(T.vaultCellOf({ vault: 40, keep: 44.4 }), { big: "🏦 40", word: "빠듯함", tone: "low" }, "품삯 몫보다 적으면 빠듯함");
+  assert.equal(T.vaultCellOf({ vault: 300, look: { key: "short" } }).word, "⚠️ 모자람");
+  assert.equal(T.vaultCellOf({ vault: 40, keep: 44.4 }).word, "알맞음", "빠듯함 낱말은 없앰(띠 낱말 셋만)");
   assert.equal(T.vaultCellOf({ vault: 0, state: "empty" }).word, "🚨 바닥");
   assert.equal(T.vaultCellOf({ vault: 0, state: "empty", owed: 12 }).word, "💸 품삯 밀림");
   assert.equal(T.vaultCellOf({ vault: 123456 }).big, "🏦 12.3만", "큰 수는 줄여서 칸 폭을 지킴");

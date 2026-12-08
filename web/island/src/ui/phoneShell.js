@@ -5,6 +5,7 @@ import { zonesOf, inEdge, gestureOf, velocityOf, followOf, releaseDoes, CLOSE_MS
 import { appBarOf } from "./phoneKit.js";
 import { tempChipOf, fmtNum } from "./hudParts.js";
 import { BUILDINGS } from "../data/catalog.js";
+import { vaultToneOf } from "../world/rate.js";
 
 const put = (el, t) => { if (el && el.textContent !== t) el.textContent = t; };
 const setData = (el, k, v) => { if (!el) return; if (v == null || v === "") { if (k in el.dataset) delete el.dataset[k]; } else if (el.dataset[k] !== String(v)) el.dataset[k] = v; };
@@ -85,9 +86,9 @@ export class PhoneShell {
     this.el.bell.setAttribute("aria-label", dot ? "지난 알림, 새 알림 있음" : "지난 알림");
     put(this.el.time, phoneClock(h.timeLabel?.()));
     put(this.el.wx, `${weatherShort(h.weatherLabel?.(), !!w.isNight)} ${tempChipOf(w.air, "portrait").text}`.trim());
-    const eco = !!w.economy, tone = eco && w.vaultState ? w.vaultState() : null;
+    const eco = !!w.economy, look = eco && w.vaultLook ? w.vaultLook() : null, tone = look ? vaultToneOf(look.key) : null;   // 낱말·색은 위 칸·은행 앱과 같은 판정(World.vaultLook)
     put(this.el.vault, eco ? `🏦 ${fmtNum(w.bank?.vault ?? 0)}` : `🪙 ${fmtNum(w.res?.coins ?? 0)}`); setData(this.el.vault, "tone", tone === "ok" ? null : tone);
-    this.el.vault.setAttribute("aria-label", `내 금고 ${fmtNum(eco ? w.bank?.vault ?? 0 : w.res?.coins ?? 0)}${tone === "empty" ? ", 바닥" : tone === "low" ? ", 얼마 안 남음" : ""}, 누르면 은행`);
+    this.el.vault.setAttribute("aria-label", `내 금고 ${fmtNum(eco ? w.bank?.vault ?? 0 : w.res?.coins ?? 0)}${look ? `, ${look.text}` : ""}, 누르면 은행`);
     const now = performance.now();
     if (force || now - this.wpAt > 60000) { this.wpAt = now; this.drawWall(); }
     if (h.app == null) { const html = widgetHtml(widgetOf(w, h.goal, { isHouse: b => !!BUILDINGS[b.defId]?.house, isDone: b => (w.isDone ? w.isDone(b) : true) }));

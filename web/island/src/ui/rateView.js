@@ -48,7 +48,7 @@ export function priceSpark(hist = [], next = null, now = null) {
 /** 🖨️ 긴급 발행 카드(기준금리 칸 아래) */
 export function emergCardHtml(ei) {
   if (!ei) return "";
-  const why = ei.ready && ei.pay === false ? mintLackText(ei.cost.dream) : ei.ready ? "금고가 모자라서 쓸 수 있어요" : ei.wait > 0 ? `${ei.wait}일 뒤에 다시 쓸 수 있어요` : "지금은 금고가 넉넉해서 꺼져 있어요";
+  const why = ei.ready && ei.pay === false ? mintLackText(ei.cost.dream) : ei.ready ? "금고가 모자라서 쓸 수 있어요" : ei.wait > 0 ? `${ei.wait}일 뒤에 다시 쓸 수 있어요` : "금고가 모자랄 때만 쓸 수 있어요";
   const cost = ei.cost?.dream > 0 ? ` 🫧 꿈방울 ${ei.cost.dream}개, 가진 것 ${ei.have ?? 0}개` : "", can = ei.ready && ei.pay !== false;
   return `<section class="rt-emerg k-card"><div class="rt-eh"><b>🖨️ 긴급 발행</b><span class="rt-dim">마을 ${RT.EMERG_GAP}일에 한 번 🪙${ei.max}까지${cost}</span></div>` +
     `<p class="rt-dim">${kEsc(why)}. 찍으면 다음 날 물가가 조금 올라요.</p>` +
@@ -76,13 +76,15 @@ export function rateBoardHtml(w) {
   return `<div class="rt">` + knob + price + fcH + emergCardHtml(w.emergInfo?.()) + `</div>`;
 }
 
-/** 금고 알맞음 띠 카드(내 금고 칸). b = World.vaultBand(), vault = 금고 */
-export function vaultBandHtml(b, vault) {
+/** 금고 알맞음 띠 카드(내 금고 칸). b = World.vaultBand(), vault = 금고, look = World.vaultLook()(머리 낱말, 없으면 띠 낱말 그대로) */
+export function vaultBandHtml(b, vault, look = null, { auto = true, mode = auto ? "auto" : "hand" } = {}) {   // mode = World.idleMode()(rate.js idleTip 갈래)
   if (!b) return "";
   const top = Math.max(b.hi * 1.4, vault * 1.1, 1), pct = v => Math.max(0, Math.min(100, Math.round(v / top * 100)));
-  const word = RT.VAULT_WORD[b.word], tip = b.word === "idle" ? "금고에 돈이 놀아요. 새 건물을 짓거나 섬을 꾸며 보세요. 금리를 올리면 예금 이자로 갈매미들에게 돌아가요."
-    : b.word === "short" ? "공사가 많으면 금고가 빠듯해요. 바닥나면 긴급 발행을 쓸 수 있어요." : "하루 쓰는 돈의 사흘에서 닷새치가 들어 있어요.";
-  return `<section class="rt-vband k-card" data-word="${b.word}" aria-label="금고 ${word}">` +
+  const lk = look || RT.vaultLook("ok", b.word), word = lk.text;
+  const tip = lk.key === "idle" ? `금고에 돈이 남아요. ${RT.idleTip(mode)}.`   // 실제로 듣는 길만(rate.js idleTip, 은행장 메시지와 같은 글): 자동이면 매입 단계를 올림(monetary.js autoStep), 손으로 정했으면 올리는 길을 알려 줌. 짓기·꾸미기·금리는 남는 돈을 거의 못 뺌(금고 진단)
+    : lk.key === "empty" ? "금고가 바닥났어요. 긴급 발행을 쓸 수 있어요."
+    : lk.key === "short" ? "공사가 많으면 금고가 빠듯해요. 바닥나면 긴급 발행을 쓸 수 있어요." : "하루 쓰는 돈의 사흘에서 닷새치가 들어 있어요.";
+  return `<section class="rt-vband k-card" data-word="${lk.key}" aria-label="금고 ${word}">` +
     `<div class="rt-kh"><b>금고 ${kEsc(word)}</b><span class="rt-dim">알맞음 🪙${fmtNum(b.lo)}에서 ${fmtNum(b.hi)}</span></div>` +
     `<div class="rt-bar" aria-hidden="true"><i class="rt-ok" style="left:${pct(b.lo)}%;width:${Math.max(2, pct(b.hi) - pct(b.lo))}%"></i><i class="rt-me" style="left:${pct(vault)}%"></i></div>` +
     `<div class="rt-barx" aria-hidden="true"><span>모자람</span><span>알맞음</span><span>남아돎</span></div>` +

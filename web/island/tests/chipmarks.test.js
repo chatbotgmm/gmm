@@ -17,7 +17,7 @@ test("큰 값은 아이콘과 숫자 두 조각(세로 폰은 시각·물가 숫
 
 test("금고: 막대 칸 수(바닥 0 · 모자람 1 · 알맞음 2 · 남아돎 3) + 바닥·모자람엔 「!」 — 색이 안 보여도 칸 수와 모양으로", () => {
   assert.deepEqual(VAULT_LV, { empty: 0, low: 1, ok: 2, plenty: 3 });
-  assert.deepEqual(vaultMark(vaultCellOf({ vault: 1240 }).tone), { lv: 3, alert: "" });
+  assert.deepEqual(vaultMark(vaultCellOf({ vault: 1240, look: { key: "idle" } }).tone), { lv: 3, alert: "" });
   assert.deepEqual(vaultMark(vaultCellOf({ vault: 261 }).tone), { lv: 2, alert: "" });
   assert.deepEqual(vaultMark(vaultCellOf({ vault: 30, state: "low" }).tone), { lv: 1, alert: "!" });
   assert.deepEqual(vaultMark(vaultCellOf({ vault: 0, state: "empty" }).tone), { lv: 0, alert: "!!" });
