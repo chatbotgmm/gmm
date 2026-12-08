@@ -1,5 +1,5 @@
 // 방 화면(집 꾸미기) 판의 글·단추·자리 계산(순수: DOM·three를 모름 → tests/roomui.test.js). 그리는 쪽은 render/room.js.
-//  · 머리 줄: 집 이름 + 주인·같이 사는 갈매미 한 줄 + 알약(주민 수, 아늑함). 글에 가운뎃점·괄호를 쓰지 않음(가독성 규칙)
+//  · 머리 줄: 집 이름 + 주인·같이 사는 갈매미 한 줄(세로 폰은 툴팁으로만) + 알약(아늑함). 글에 가운뎃점·괄호를 쓰지 않음(가독성 규칙)
 //  · 행동: 고른 가구 = 옮기기(주요) · 돌리기 · 치우기(위험), 놓는 중 = 놓기(주요) · 돌리기 · 취소. 그림 + 낱말
 //  · 가구 카드: 이름, 개수, 크기, 아늑함 값을 따로 칸에
 //  · 빈 화면 칸: 판(머리·아래 판·옆 판)이 덮지 않는 가장 큰 네모 — 카메라가 방을 그 안에 맞춤(문·계단 글씨가 판 뒤로 숨지 않게)
@@ -7,9 +7,7 @@
 /** 머리 줄. who = { owner: 이름|null, mates: [이름], count, cap }, comfort = 아늑함 합 */
 export function roomHeadOf(name, who, comfort) {
   const sub = [who.owner ? `주인 ${who.owner}` : "주인 없음", ...(who.mates?.length ? [`같이 사는 ${who.mates.join(", ")}`] : [])].join(", ");
-  const pills = [];
-  if ((who.cap || 1) > 1) pills.push({ key: "res", icon: "👥", text: `${who.count}/${who.cap}`, label: `주민 ${who.cap}명 중 ${who.count}명` });
-  pills.push({ key: "comfort", icon: "🛋️", text: String(comfort), label: `아늑함 ${comfort}` });
+  const pills = [{ key: "comfort", icon: "🛋️", text: String(comfort), label: `아늑함 ${comfort}` }];   // 👥 주민 n/m 알약은 없앰(2026-12-08): 방 안 갈매미가 보임
   return { title: name, sub, pills };
 }
 
@@ -53,3 +51,11 @@ export function roomFitStep(box, free, pad) {
   const bw = Math.max(1, box.right - box.left), bh = Math.max(1, box.bottom - box.top);
   return { scale: Math.max(bw / fw, bh / fh), dx: (free.left + free.right) / 2 - (box.left + box.right) / 2, dy: (free.top + free.bottom) / 2 - (box.top + box.bottom) / 2 };
 }
+
+/** 방 이름 → 그림(2026-12-08 「UI가 화면을 너무 가림」: 층 탭과 문 위 글씨 「1층 부엌」 「⬆ 위층」 대신). 이름은 읽어 주기·툴팁으로만 */
+export function levelIcon(name = "") {   // 거실은 📺: 🛋️는 아늑함 알약이라 같은 머리 줄에서 두 뜻이 되지 않게
+  const s = String(name);
+  return /부엌/.test(s) ? "🍳" : /침실/.test(s) ? "🛏️" : /거실/.test(s) ? "📺" : /욕실|목욕/.test(s) ? "🛁" : /큰 방|원룸/.test(s) ? "🏠" : /작은 방/.test(s) ? "🧸" : "🚪";
+}
+/** 방 이름의 층 번호(「2층 침실」 → 2, 없으면 0) */
+export const levelFloor = name => { const m = /(\d+)층/.exec(String(name || "")); return m ? +m[1] : 0; };

@@ -34,7 +34,7 @@
 //        후보에서 그날 풀린 갈매미는 빼고, 그 역할 근무일이 찬 갈매미는 뒤로 미룸(fillDuty도 이때만): 풀고 다시 앉혀 바로 재전직하는 되풀이가 효과를 부풀리지 않게.
 //        풀린 전직 갈매미는 새 일을 찾음(World.freeDutyJobs) → stat.jobFound에 「d날 이름 옛직업→새직업」. 끄면 출력은 예전과 같음
 //    FAMESIM_NOFILL=1 → 접속마다 은행 창고를 나무·돌·철로 채우지 않음(fill 끔): 공사 재료가 진짜로 캐 오거나 은행이 사 들인 것뿐
-//    RATE=n → 접속마다 금리를 n%로 고정(World.setRate) · WORKX=x → 모든 건물 공사량(work) × x · FAMESIM_JSON=경로 → 모든 씨앗의 결과(날마다 줄)를 JSON으로
+//    RATE=n → 접속마다 금리를 n%로 고정(World.setRate) · RATE=auto(기본) → 은행장 귀띔(rateAdvice)을 바로 따르는 플레이어(옛 은행장 자동과 같음) · RATE=hand → 귀띔 무시 · WORKX=x → 모든 건물 공사량(work) × x · FAMESIM_JSON=경로 → 모든 씨앗의 결과(날마다 줄)를 JSON으로
 //  · 남는 돈 쓰기(보상 1단계 경제 코어, 플레이어 행동 모형 — 켜지 않으면 출력은 예전과 같음):
 //    FAMESIM_SPEND=biz,feast → 접속을 열 때와 접속 한가운데에 플레이어가 남는 돈을 씀(진짜 World.openFeast · World.pourProject를 부름, 규칙을 다시 짜지 않음).
 //      biz: 금고가 남아돎(띠 윗선 위)이면 윗선을 넘은 몫만 사업에 부음 → feast: 그래도 잔치를 열 수 있으면(금고 > 멈춤선, 마을 하루 한 번, 긴급 발행한 날 아님) 엶
@@ -61,6 +61,7 @@ import { newsDay } from "../src/world/news.js";
 import * as DU from "../src/world/duty.js";
 
 const NIGHT = !!process.env.FAME_NIGHT;
+const RATE = process.env.RATE || "auto";                                          // 🏛️ 시뮬 쪽 금리 플레이어 모형: auto(기본) · hand · 숫자
 import { createRequire } from "node:module";
 const await_fs = () => createRequire(import.meta.url)("node:fs");                // 시험용 덤프(FAMESIM_DUMP)
 /** FAME_NIGHT: 시뮬 시계(ms) → 밤인가·몇 시인가(main.js tickClock: 해 높이 2°→−6° 중간 넘으면 밤) */
@@ -184,6 +185,7 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
   const mint = () => { if (w.vaultState?.() !== "empty") return; gatherDreams(w, dreamMemo); if (DREAMFREE && w.mintPurse) w.dreamPurse = Math.max(w.dreamPurse, MON.mintCost(100, w).dream); stat.printed += w.print?.(100) || 0; };   // 금고가 바닥이면 100 찍기(🫧 꿈방울 3개가 있어야 찍힘 #47 — 시뮬 플레이어는 밤 꿈방울을 다 터뜨린다고 봄 gatherDreams, FAMESIM_NODREAM=1이면 0개, FAMESIM_DREAMFREE=1이면 찍을 때만 채워 줌)
   let day = 0, sessT = 0, totalOpen = 0, plazaN = 0, decoN = 0, festDone = {}, clockMs = dateOf(START).getTime() - 12 * 3600e3; const kindFail = new Set();
   const hook = ww => {
+    if (RATE === "auto") ww.on?.("rateAdvice", e => ww.setRate(e.to));           // 🏛️ 게임 규칙엔 은행장 자동이 없음(2026-12-08: 은행장은 귀띔만). auto(기본) = 귀띔을 듣자마자 고르는 플레이어 → 예전 자동과 같은 날 바뀜(다녀온 사이 귀띔도 들음) · hand = 무시
     ww.realNow = () => clockMs;                                                   // 쓰다듬기 쉬는 시간(실제 90초)은 시뮬 시계로: 기기 시계면 하루 접속이 몇 초에 끝나 첫 번째 말고는 늘 「쉬는 중」
     if (ECON) { ww.on("wage", e => { incOf(e.u).wage += e.n; }); ww.on("wagePaid", e => { if (e.u) incOf(e.u).wage += e.n || 0; }); }
     if (ECON) {                                                                   // 원자재: 갈매미가 판 개수(상인에게 · 은행·시장 창구에) · 은행 창고에 들어간 개수(상인 가공품 매입 · 창구 원자재 매입)
@@ -270,7 +272,7 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
         else w.stepBoats(0);
       } else { w.boatClock = { key, hour }; w.festKey = festivalKey(date); w.setSeason?.(seasonOf(date)); w.setDay?.(key); w.boatHold = true; w.summon(); w.greetDay = key; }
       if (NIGHT) clockNight(w, date.getTime() + (hour - 12) * 3600e3);              // 첫 인사가 이 접속 시각의 밤낮을 보게(밤이면 아침 모임 없이 한 마리 인사)
-      if (process.env.RATE) w.setRate?.(+process.env.RATE);
+      if (RATE !== "auto" && RATE !== "hand") w.setRate?.(+RATE);                  // 🏛️ RATE=n: 금리 n%로 고정(auto·hand는 hook에서)
       if (process.env.FAMESIM_STAB) w.granaryStab = +process.env.FAMESIM_STAB;    // 저장고 물가 안정 세기 고정(0 끄기 · 1 보통 · 2 강하게)
       const gr = w.greetToday?.(key); if (gr) { stat.greet++; stat.meet += gr.meet?.length || 1; }   // 오늘의 첫 인사(모임이면 모인 수, 예전 코드면 1)
       if (INJECT && day + 1 === INJECT[0] && si === 0) { for (const u of w.units) u.coins = (u.coins || 0) + INJECT[1]; stat.injected = (stat.injected || 0) + INJECT[1] * w.units.length; }   // 넘친 판 받침

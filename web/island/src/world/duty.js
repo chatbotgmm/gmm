@@ -110,15 +110,12 @@ export function careerLine(u, role, hold = "") {
 export const jobUpSay = job => `${JOBS[job]?.icon ?? "🎓"} 이제 나는 ${JOBS[job]?.name ?? "당번"}!`;
 /** 🔄 당번을 풀려 새 일을 찾았을 때 말풍선 */
 export const jobFoundSay = job => `${JOBS[job]?.icon ?? "🔨"} 이제 ${JOBS[job]?.name ?? "새"} 일을 할래!`;
-/** 건물 카드 안내 줄: 직업이 바뀐 뒤 당번을 풀면 새 일을 찾음 */
-export const RELEASE_ROW = { icon: "🔄", label: "직업이 바뀐 뒤 풀면", value: "새 일을 찾아요" };
 /** 건물들에서 당번 칸에 적힌 갈매미 id(다 지었는지는 안 봄: 업그레이드 공사 중인 의원의 당번 의사도 자리가 있는 셈) */
 export function heldDutyIds(buildings) {
   const out = new Set();
   for (const b of buildings) for (const r of Object.keys(DUTY_ROLES)) if (b?.[r]) out.add(b[r]);
   return out;
 }
-export const jobUpRow = role => { const j = JOBS[DUTY_JOB[role]]; return j ? { icon: "🎓", label: `${JOB_DAYS}일 일하면`, value: `${j.icon} ${josa(j.name, "이", "가")} 돼요` } : null; };
 /** 저장된 근무 기록 → 깨끗한 기록(옛 저장 · 잘못된 값 방어) */
 export function dutyLogFromSave(j) {
   const out = newDutyLog(); if (!j || typeof j !== "object") return out;
@@ -150,4 +147,13 @@ export function pickNote(u, role, jobLine, rest = " 쉼", units = []) {
   const n = dutyDays(u, role), r = DUTY_ROLES[role], only = holdJob(u, units);
   const base = isDutyJob(u?.job) ? `${jobLine}, 여기선 품삯 그대로` : `${jobLine}${rest}`;
   return `${base}${n > 0 && r ? `, ${r.icon} ${Math.min(n, JOB_DAYS)}/${JOB_DAYS}일` : ""}${only ? `, 하나뿐인 ${josa(only, "이에요", "예요")}` : ""}`;
+}
+/** 당번 고르기 단추에 붙는 작은 표시(글 대신 그림, 2026-12-08 「UI가 화면을 너무 가림」): 규칙 목록 대신 단추 하나에 다 녹임.
+ *  · job: 하던 직업 아이콘 · pro: 이미 그 직업(품삯 더 → ✨) · dots: 쌓인 근무일 ●●○(0일이면 "", 이미 그 직업이면 "")
+ *  · other: 지금 다른 당번을 맡고 있으면 그 역할 아이콘(누르면 이쪽으로 옮겨 옴 → 단추를 흐리게) · only: 섬에 하나뿐인 건축가·목수(⏳ 전직을 미룸)
+ *  heldRole: 이 갈매미가 지금 맡은 당번 역할(없으면 null) */
+export function pickMarks(u, role, units = [], heldRole = null) {
+  const pro = isProFor(u, role), n = pro ? 0 : Math.min(dutyDays(u, role), JOB_DAYS);
+  return { job: JOBS[u?.job]?.icon ?? "🐦", pro, dots: n > 0 ? "●".repeat(n) + "○".repeat(JOB_DAYS - n) : "",
+    other: heldRole && heldRole !== role ? DUTY_ROLES[heldRole]?.icon ?? "" : "", only: !!holdJob(u, units) };
 }

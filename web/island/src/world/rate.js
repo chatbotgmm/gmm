@@ -6,8 +6,8 @@
 //       저녁 장보기 몫(SHOP × V) · 갈매미 장식 주문·가구 사기 문턱(÷ V) · 목표 물가 P* = A × V ÷ (RREF × Yeff) (MV = PY)
 //    ③ 공사 수요(집 사기): 대출로 집을 살 때 계약금 비율 downShareOf = 0.3 + 5r(최대 0.6) — 2%에서 예전 40%. 금리가 높으면 집 사기를 미룸
 //    ④ 예금 이자(금고에서, 금고의 남는 돈 소모처) · 대출 이자 = 금리 + 1%p(bank.js loanDay) — 예전 그대로
-//  · 은행장 자동(새 섬·옛 저장 기본 켬): 마을 날이 바뀔 때 물가 띠 90~110을 보고 0.5%p씩(띠에서 멀면 1%p). 띠 안 가장자리에서 빨리 움직이면 미리 0.5%p,
-//    띠 안에서 거꾸로 움직이지 않으면 2%로 0.5%p씩 돌아감
+//  · 은행장 귀띔(autoRate, 2026-12-08부터 금리는 플레이어만 바꿈): 마을 날이 바뀔 때 물가 띠 90~110을 보고 0.5%p씩(띠에서 멀면 1%p) 올리자·내리자고 말함.
+//    띠 안 가장자리에서 빨리 움직이면 미리 0.5%p, 띠 안에서 거꾸로 움직이지 않으면 2%로 0.5%p씩 돌아가자고 함(World.applyRate)
 //  · 🖨️ 긴급 발행(사용자 결정 5, 예전 하루 300 찍기를 바꿈): 마을 3일에 한 번, 100까지, 금고가 「모자람」일 때만. 찍으면 다음 날 목표 물가 +3%.
 //    꿈방울 비용 훅: 월드에 꿈방울 지갑(mintPurse)이 생기면 3개(#47). 지금은 지갑이 없어 0
 //  · 금고 알맞음 띠: 최근 3일 금고가 낸 공사·이자 돈(설계비 + 품삯 + 예금 이자 + 축하금)의 하루 평균 × 3 ~ × 5. 바닥은 마릿수 × 4
@@ -19,6 +19,8 @@ export const BAND_LO = 0.9, BAND_HI = 1.1;       // 물가 띠(물가 지수 90~
 export const AUTO_FAR = 0.2;                     // 띠에서 이만큼(물가 지수 20) 넘게 벗어나면 1%p씩
 export const AUTO_TREND = 0.008;                 // 띠 안 가장자리에서 하루 0.8% 넘게 움직이면 미리 0.5%p
 export const AUTO_CALM = 0.002;
+/** 같은 은행장 조언을 다시 하기까지 마을 날(무시해도 날마다 조르지 않게, World.applyRate) */
+export const ADVICE_GAP = 3;
 export const AUTO_HOLD = 2;                      // 띠 안 움직임(미리·잔잔)은 금리를 바꾼 뒤 마을 이틀이 지나야(하루 물가 흔들림에 금리가 오락가락하지 않게). 띠 밖은 날마다                  // 띠 안: 금리가 2%보다 높은데 물가가 하루 0.2% 넘게 오르지 않으면(낮으면 거꾸로) 2%로 0.5%p 돌아감
 export const DEMAND_HI = 1.15, DEMAND_LO = 0.7, DEMAND_SLOPE = 7.5;
 export const SAVE_BASE = 0.1, SAVE_SLOPE = 8, SAVE_MAX = 0.6;
@@ -41,7 +43,7 @@ export const downShareOf = pct => Math.min(DOWN_MAX, DOWN_BASE + DOWN_SLOPE * (p
 
 /** 물가 P → 띠 낱말 "low" | "ok" | "high" */
 export const priceBandOf = P => (P < BAND_LO - 1e-9 ? "low" : P > BAND_HI + 1e-9 ? "high" : "ok");
-/** 은행장 자동: 지금 금리 rate(%) · 물가 P · 오늘 물가 변화 pi · held 금리를 마지막으로 바꾼 뒤 지난 마을 날 → { to, why } (why: "high" 물가가 띠 위 · "rising" 오르는 중 · "low" 띠 아래 · "falling" · "calm" 2%로 돌아감 · null 그대로) */
+/** 은행장 조언(예전 은행장 자동, 2026-12-08부터 금리는 안 바꾸고 이 값을 귀띔만 · famesim RATE=auto 모형도 이 셈): 지금 금리 rate(%) · 물가 P · 오늘 물가 변화 pi · held 금리를 마지막으로 바꾼 뒤 지난 마을 날 → { to, why } (why: "high" 물가가 띠 위 · "rising" 오르는 중 · "low" 띠 아래 · "falling" · "calm" 2%로 돌아감 · null 그대로) */
 export function autoRate(rate, P, pi = 0, held = Infinity) {
   rate = rateFix(rate); let to = rate, why = null;
   if (P > BAND_HI) { to = rate + (P > BAND_HI + AUTO_FAR ? 1 : RATE_STEP); why = "high"; }

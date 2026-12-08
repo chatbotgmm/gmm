@@ -42,17 +42,16 @@ export class BankPhone {
   /** 은행 앱 본문 누름(hud.bankClick이 먼저 부름). 처리했으면 true */
   click(e) {
     const h = this.hud, t = e.target.closest?.("[data-bktab],[data-mint],[data-bkfront],[data-rate]"); if (!t || t.disabled) return false;
-    if (t.dataset.rate) { this.rateClick(t.dataset.rate, t.dataset.v); return true; }   // 🏛️ 기준금리 ▼▲ · 은행장 자동(개편 R4)
+    if (t.dataset.rate) { this.rateClick(t.dataset.rate, t.dataset.v); return true; }   // 🏛️ 기준금리 ▼▲(개편 R4)
     if (t.dataset.bktab) { h.bankTab = t.dataset.bktab; if (h.sbody) h.sbody.scrollTop = 0; this.render(true); return true; }
     if (t.dataset.mint === "open") { this.openSheet(); return true; }
     if (t.dataset.bkfront) { const b = h.world?.bankB?.(); h.closePhone(); if (b) h.onGoto?.(b); return true; }   // 카메라를 은행으로(보던 각도 그대로) 
     return false;
   }
-  /** 🏛️ 기준금리 단추: down|up = 0.5%p(다음 마을 날부터, 은행장 자동은 꺼짐) · auto = 은행장 자동 켜기(v 1)·끄기(v 0) */
+  /** 🏛️ 기준금리 단추: down|up = 0.5%p(다음 마을 날부터). 금리는 플레이어만 바꿈 */
   rateClick(act, v) {
     const h = this.hud, w = h.world, mi = w?.monInfo?.(); if (!mi) return;
-    if (act === "auto") { w.setRateAuto(v === "1"); h.status(v === "1" ? "🏛️ 은행장이 물가를 보고 기준금리를 정해요" : "✋ 이제 기준금리는 내가 정해요", { kind: "info" }); }
-    else { const to = (mi.next ?? mi.rate) + (act === "up" ? RATE_STEP : -RATE_STEP);   // 판에 보이는 다음 날 금리(은행장 예정 포함)에서 한 칸
+    { const to = (mi.next ?? mi.rate) + (act === "up" ? RATE_STEP : -RATE_STEP);   // 판에 보이는 다음 날 금리에서 한 칸(은행장 자동은 없앰, 2026-12-08: 은행장은 귀띔만)
       if (w.setRate(to)) { h.status(`🏛️ 기준금리 ${rateText(w.monInfo().rate)}, 다음 마을 날부터 들어요`, { kind: "info" }); } }
     this.render(true);
   }

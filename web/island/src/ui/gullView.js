@@ -29,7 +29,7 @@ import { VIEW, leftWord, moodFace } from "./viewPrefs.js";
 import { HUNGRY, OVERFULL, isLazy } from "../world/jobs.js";
 import { fatigueMult, chronoLabel, isNocturnal } from "../units/chrono.js";
 import { lightLineOf } from "../world/nightLight.js";
-import { dutyJobLine, careerLine, isProFor, holdJob, isDutyJob } from "../world/duty.js";
+import { dutyJobLine, careerLine, isProFor, holdJob, isDutyJob, dutyDays, JOB_DAYS } from "../world/duty.js";
 import { BOND_STAGES, bondHearts } from "../world/bond.js";
 import { RARITY, TRIBES } from "../data/catalog.js";
 import { leavePills } from "../world/leaving.js";
@@ -180,7 +180,13 @@ export function gullCardOf(u, world) {
   const career = duty ? careerLine(u, duty.role, holdJob(u, world?.units || [])) : "";   // 🎓 전직 진행도 "☕ 바리스타까지 2/3일"(이미 그 직업이면 없음)
   return { name: `${u.title ? u.title + " " : ""}${u.name}`, job: dutyJobLine(`${job.icon} ${job.name}`, duty?.role, !!world?.onShiftNow?.(u), isProFor(u, duty?.role)), hearts: bondHearts(u.bond), stage: BOND_STAGES[bondStage(u.bond)].name,
     career, form: [formShortOf(u), career].filter(Boolean).join(", "), now: doingOf(u, world), pills: gullPills(u, world), cells: gullCellsOf(u),
-    growth: notes ? `🌱 성장 노트, 단서 ${notes} ›` : "🌱 성장 노트 ›" };
+    growth: notes ? `🌱 성장 노트, 단서 ${notes} ›` : "🌱 성장 노트 ›", ...gullBadgeOf(u, duty?.role) };
+}
+/** 카드 이름 옆 작은 그림(2026-12-08 「UI가 화면을 너무 가림」: 「🔥 불씨, 광부 천직 ✓」 · 「☕ 바리스타까지 2/3일」 글 줄 대신).
+ *  badge: 변신한 모습 아이콘(변신 전은 "") · calling: 천직 일을 하는 중이면 true(이름표 금색) · dots: 전직까지 쌓인 근무일 ●●○(없으면 "") */
+export function gullBadgeOf(u, role = null) {
+  const f = u.evo && !u.evo.stayed ? formOf(u) : "", n = role && !isProFor(u, role) ? Math.min(dutyDays(u, role), JOB_DAYS) : 0;
+  return { badge: u.evo ? (u.evo.stayed ? "🪨" : FORM_ICONS[f] || "") : "", calling: !!f && isCalling(f, u.job) && !isDutyJob(u.job), dots: n > 0 ? "●".repeat(n) + "○".repeat(JOB_DAYS - n) : "" };
 }
 /** 접힌 카드 둘째 줄: 급한 알약(병·품삯·체온·배고픔·게으름)이 있으면 그 짧은 글을 앞에, 없으면 지금 하는 일 뒤에 기분 얼굴(🔧 자세히 보기는 숫자) */
 export function gullMiniLine(u, world, card = gullCardOf(u, world)) {

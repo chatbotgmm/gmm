@@ -54,9 +54,10 @@ test("의원: 침대 칸(누운 환자 · 빈 침대), 당번 고르기 단추 �
   for (const x of ["×0.5", "집 침대", "×2", "×3", "×4.5"]) assert.ok(c.parts[2].includes(x), `낫는 빠르기 막대: ${x}`);
   u.sick = { kind: "cold", left: 300 }; u.insideBuildingId = cl.id;
   c = V.clinicCardOf(cl, w); assert.match(c.parts[0], /1\/3/); assert.ok(c.parts[1].includes(u.name)); assert.match(c.parts[1], /섬에 아픈 갈매미<\/span><b class="row-v">1마리/);
-  const two = w.addUnitByName("목수"); assert.match(c.parts[3], /data-act="doctor" data-id=""/); assert.match(c.parts[3], /<small>🛏️ 침대만 써요<\/small>/);
+  const two = w.addUnitByName("목수"); assert.match(c.parts[3], /data-act="doctor" data-id=""/); assert.match(c.parts[3], /aria-label="당번 의사 없음, 침대만 써요"[^>]*><b>(✓ )?없음<\/b><small aria-hidden="true">🛏️<\/small>/, "없음 단추: 글은 읽어 주기로만, 화면엔 침대 그림");
   assert.ok(V.clinicCardOf(cl, w).parts[3].includes(`data-id="${two.unitId}"`), "건강한 갈매미는 당번 후보");
-  assert.match(V.clinicCardOf(cl, w).parts[3], new RegExp(`<b>목수</b><small>${JOBS[two.job].icon} ${JOBS[two.job].name} 쉼</small>`), "후보 단추 밑에 하던 일 한 줄");
+  assert.match(V.clinicCardOf(cl, w).parts[3], new RegExp(`aria-label="목수, ${JOBS[two.job].icon} ${JOBS[two.job].name} 쉼[^"]*"[^>]*><b>목수</b><small aria-hidden="true">${JOBS[two.job].icon}`), "후보 단추: 하던 일은 그림 하나(긴 말은 읽어 주기로만)");
+  assert.doesNotMatch(V.clinicCardOf(cl, w).parts.join(""), /일하는 시간 내내|같이 못 맡아요|직업이 바뀐 뒤/, "규칙 목록은 없앰(2026-12-08)");
   assert.ok(w.setDoctor(cl.id, two.unitId).ok); c = V.clinicCardOf(cl, w); assert.match(c.parts[0], /🩺 목수/); assert.match(c.parts[3], /aria-pressed="true"[^>]*><b>✓ 목수/);
   u.sick = null; c = V.clinicCardOf(cl, w); assert.equal(c.parts[1], "", "나으면 비워짐");
 });
@@ -68,4 +69,18 @@ test("잡화점 옷 탭: 옷마다 값과 '가진 갈매미 n/N'(= clothes에 �
   assert.equal(V.clothesOwners(w, "scarf"), 1); assert.match(h, /data-act="stamp"/); assert.match(h, /aria-selected="true"[^>]*>🧣 옷/);
   const f = V.shopCardOf(s, w, "furn").parts.join(""); clean(f); assert.match(f, /침대/); assert.match(f, /🪙18/);
   w.air = 3; assert.equal(V.shopTabDefault(w), "clothes"); w.air = 20; assert.equal(V.shopTabDefault(w), "furn");
+});
+
+test("당번 알림: 다른 당번 자리에서 빠져 그 건물이 비면 그 그림 + ✕를 덧붙임(흐린 단추가 말없이 빼지 않게)", () => {
+  const w = fresh(), u = w.units[0];
+  const cl = placeNear(w, "clinic", u.x, u.z), bk = [...w.buildings.values()].find(b => b.defId === "bank") || placeNear(w, "bank", u.x, u.z);
+  assert.ok(cl && bk);
+  assert.equal(V.heldDutyOf(w, u), null);
+  assert.equal(V.dutyToastOf("banker", u, null), `✓ 🏦 ${u.name}`);
+  assert.equal(V.dutyToastOf("banker", null, null), "🏦 ✕");
+  assert.equal(w.setDoctor(cl.id, u.unitId).ok, true);
+  const was = V.heldDutyOf(w, u); assert.equal(was.role, "doctor"); assert.equal(was.b, cl);
+  assert.equal(w.setBanker(bk.id, u.unitId).ok, true); assert.equal(cl.doctor, null, "의원이 빔");
+  assert.equal(V.dutyToastOf("banker", u, was), `✓ 🏦 ${u.name} 🩺 ✕`);
+  assert.equal(V.dutyToastOf("banker", u, V.heldDutyOf(w, u)), `✓ 🏦 ${u.name}`, "같은 자리를 다시 고르면 덧붙이지 않음");
 });

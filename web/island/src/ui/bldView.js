@@ -10,7 +10,7 @@ import { ITEM_ICON, ITEM_NAME, RAW, GRANARY_BUY, GRANARY_MAX, MAT_CAP, RATION_FU
 import { scaleP } from "../world/monetary.js";
 import { HUNGER_PER_SEC } from "../world/jobs.js";
 import { COCOA_PRICE } from "../world/climate.js";
-import { DUTY_PAY_SECS, PRO_PAY, pickNote, jobUpRow, isProFor, RELEASE_ROW } from "../world/duty.js";
+import { DUTY_PAY_SECS, pickNote, pickMarks, DUTY_ROLES } from "../world/duty.js";
 import { granaryToday, winterDaysOf, winterMealsPerDay, daysToWinter, dateOfKey, WINTER_HINT_DAYS, MATS, STAB_MODES, STAB_MIN, STAB_FLOOR } from "../world/granary.js";
 import { DONATE_KINDS, DONATE_GIFTS, donatedCount } from "../world/aquarium.js";
 import { WISH_REWARD } from "../world/wishes.js";
@@ -145,22 +145,44 @@ export function clinicBedsOf(b, w) {
   while (out.length < beds) out.push(null);
   return out;
 }
-/** 당번 고르기 단추 판(의원 당번 · 카페 바리스타): 이름 밑에 한 줄(무슨 일을 하던 갈매미인지 · 뽑으면 무엇이 바뀌는지) */
+/** 당번 고르기 띠(의원 당번 · 바리스타 · 은행원 · 시장 당번): 이름 + 작은 그림 한 줄. 2026-12-08 「UI가 화면을 너무 가림」: 규칙 목록·설명 줄 대신 단추에 녹임.
+ *  그림: 하던 직업 아이콘 · 💤(맡은 갈매미: 하던 일은 쉼) · ✨(이미 그 직업: 품삯 더) · ⏳(하나뿐인 건축가·목수: 전직 미룸) · 다른 당번 아이콘(흐린 단추: 누르면 이쪽으로 옮겨 옴) · ●●○ 쌓인 근무일.
+ *  긴 말(pickNote 「🌾 농부 쉼, ☕ 1/3일」)은 화면에 안 쓰고 aria-label로만(읽어 주기). 폰에서는 한 줄 가로 띠로 밀어 봄(CSS .bc-pick) */
 export function pickerHtml(list, act, onId) {
-  return `<div class="bc-pick">${list.map(o => { const on = o.id === (onId ?? "");
-    return `<button type="button" data-act="${act}" data-id="${bdEsc(o.id)}" aria-pressed="${on}"${on ? ` class="on"` : ""}><b>${on ? "✓ " : ""}${bdEsc(o.name)}</b><small>${bdEsc(o.note)}</small></button>`; }).join("")}</div>`;
+  return `<div class="bc-pick">${list.map(o => { const on = o.id === (onId ?? ""), m = o.mk;
+    const marks = m ? `${m.job}${on && !m.pro ? "💤" : ""}${m.pro ? "✨" : ""}${m.only ? "⏳" : ""}${m.other ? `<i class="bc-oth">${m.other}</i>` : ""}${m.dots ? `<i class="bc-dots">${m.dots}</i>` : ""}` : bdEsc(o.icon || "");
+    const cls = [on ? "on" : "", m?.other && !on ? "dim" : ""].filter(Boolean).join(" ");
+    return `<button type="button" data-act="${act}" data-id="${bdEsc(o.id)}" aria-pressed="${on}" aria-label="${bdEsc(o.aria ?? o.name + (o.note ? `, ${o.note}` : ""))}"${cls ? ` class="${cls}"` : ""}><b>${on ? "✓ " : ""}${bdEsc(o.name)}</b><small aria-hidden="true">${marks}</small></button>`; }).join("")}</div>`;
 }
+/** 이 갈매미가 지금 맡은 당번 역할(건물의 barista·banker·doctor·keeper 칸, 없으면 null) */
+const heldRoleOf = (w, u) => heldDutyOf(w, u)?.role ?? null;
+/** 이 갈매미가 지금 맡은 당번 자리 { b, role }(없으면 null). 당번을 고르기 전에 잡아 두고 dutyToastOf에 넘김 */
+export const heldDutyOf = (w, u) => { if (!u) return null; for (const b of w.buildings.values()) for (const r of Object.keys(DUTY_ROLES)) if (b[r] === u.unitId) return { b, role: r }; return null; };
+/** 당번을 정한 뒤 알림 한 줄: 「✓ 🏦 이름」. 다른 당번 자리(was, heldDutyOf로 미리 잡은 것)에서 빠져 그 자리가 비었으면 「🩺 ✕」를 덧붙임(흐린 단추를 눌렀을 때 다른 건물이 말없이 비지 않게, 2026-12-08 검토).
+ *  같은 역할의 다른 건물로 옮긴 경우는 덧붙이지 않음(그림이 겹쳐 헷갈림) */
+export function dutyToastOf(role, u, was) {
+  const ic = DUTY_ROLES[role]?.icon ?? ""; if (!u) return `${ic} ✕`;
+  const left = was && was.role !== role && was.b?.[was.role] !== u.unitId ? ` ${DUTY_ROLES[was.role].icon} ✕` : "";
+  return `✓ ${ic} ${u.name}${left}`;
+}
+/** 당번 후보 목록: 「없음」(손님이 스스로 · 침대만) + 아프지 않은 갈매미(지금 맡은 갈매미는 아파도). role = 건물 칸 이름과 같음 */
+const dutyList = (w, b, role, none, rest) => [{ id: "", name: "없음", icon: none[0], aria: `${DUTY_ROLES[role].name} 없음, ${none[1]}` },
+  ...w.units.filter(u => !u.sick || u.unitId === b[role]).map(u => ({ id: u.unitId, name: u.name, note: dutyNote(u, role, rest, w), mk: pickMarks(u, role, w.units, heldRoleOf(w, u)) }))];
+/** 당번 품삯 한 줄: 🔧 자세히 보기에서만(쉬운 보기엔 숫자를 안 보임 — 당번이 건물 앞에서 일하는 모습·동전이 대신 알려 줌) */
+const dutyPayNote = w => VIEW.adv ? `<p class="bc-note">🪙 ${dutyPayText(w)}</p>` : "";
+/** 아이콘 단추 한 줄(앱 열기 · 들여다보기 · 거들기): 글은 aria-label·툴팁으로만 */
+const iconRow = btns => { const h = btns.filter(Boolean).join(""); return h ? `<div class="bc-icons">${h}</div>` : ""; };
+const iconBtn = (attrs, icon, label, cls = "") => `<button type="button" class="bc-ib${cls ? ` ${cls}` : ""}" ${attrs} aria-label="${bdEsc(label)}" data-tip="${bdEsc(label)}">${icon}</button>`;
+const appIcon = (app, icon, label) => iconBtn(`data-act="app" data-app="${bdEsc(app)}"`, icon, label);
+const peekIcon = (b, w) => canPeek(w, b) ? iconBtn(`data-act="peek"`, "🚪", "안 들여다보기", "bc-peek") : "";
+const helpIcon = (b, w) => canPeek(w, b) && shiftKindOf(b.defId) && !w.shift ? iconBtn(`data-act="help"`, "🙋", "내가 맡아 볼래요", "bc-help") : "";
 const bdJobOf = u => JOBS[u.job] || { icon: "🐦", name: "갈매미" };
 /** 당번 품삯(world/duty.js): 자리에 있는 DUTY_PAY_SECS초마다 금고에서 품삯 한 번(World.wage = 공사와 같은 값) */
 const dutyWage = w => w.wage?.() ?? 2;
 const dutyMinText = () => { const m = Math.floor(DUTY_PAY_SECS / 60), sec = Math.round(DUTY_PAY_SECS % 60); return `${m ? `${m}분` : ""}${m && sec ? " " : ""}${sec ? `${sec}초` : ""}에`; };   // 75초 → 「1분 15초에」(예전 반올림은 「1분에」로 틀리게 보임)
 const dutyPayText = w => `${dutyMinText()} 🪙${fmtNum(dutyWage(w))}`;
-/** 🎓 전직 세 줄(world/duty.js): 3일 일하면 그 직업 · 된 뒤 품삯 1.25배 · 된 뒤 당번을 풀면 새 일을 찾음 */
-const proRows = role => [jobUpRow(role), { icon: "🪙", label: "직업이 바뀐 뒤 품삯", value: `${PRO_PAY}배` }, RELEASE_ROW];
 /** 당번 고르기 단추 밑 한 줄(하던 일 · 쌓인 근무일 · 이미 그 직업이면 품삯 더) */
 const dutyNote = (u, role, rest, w) => pickNote(u, role, `${bdJobOf(u).icon} ${bdJobOf(u).name}`, rest, w?.units || []);
-/** "🔨 하던 일 그동안 쉬어요" 줄: 맡은 갈매미가 이미 그 직업이면(하던 일이 없음) 뺌 */
-const restRow = (seat, role) => (seat && isProFor(seat, role) ? null : { icon: "🔨", label: "하던 일", value: "그동안 쉬어요" });
 /** 낫는 빠르기(health.js RECOVER): 밖 · 집 · 집 침대 · 병원 · 당번 있는 병원. now: 지금 이 병원의 칸(clinic|doctor) */
 export const RECOVER_ROWS = [["out", "🌳", "밖"], ["inside", "🏠", "집 안"], ["bed", "🛏️", "집 침대"], ["clinic", "🏥", "병원"], ["doctor", "🩺", "당번 있음"]];
 export function clinicCardOf(b, w, more = bdMore) {
@@ -172,15 +194,13 @@ export function clinicCardOf(b, w, more = bdMore) {
   const L = w.bank?.ledger, last = L && L[L.length - 1], today = last && last.day === newsDay(w.time) ? last.clinic || 0 : 0;
   const rows = rowList([{ icon: "🏦", label: "오늘 진료 수입", value: `🪙${fmtNum(today)}`, zero: !today }, { icon: "🤧", label: "섬에 아픈 갈매미", value: `${sickN}마리`, zero: !sickN }]);
   const bars = speedBars(RECOVER_ROWS.map(([k, i, l]) => ({ icon: i, label: l, x: RECOVER[k], on: k === (docIn ? "doctor" : "clinic") })), { title: "🤧 낫는 빠르기" });
-  const list = [{ id: "", name: "당번 없음", note: "🛏️ 침대만 써요" }, ...w.units.filter(u => !u.sick || u.unitId === b.doctor).map(u => ({ id: u.unitId, name: u.name, note: dutyNote(u, "doctor", undefined, w) }))];
-  const pick = flowLine([{ icon: "🏦", label: "금고" }, { icon: "🪙", big: `${fmtNum(dutyWage(w))}`, label: dutyMinText() }, { icon: "🩺", label: "당번" }, { icon: "💊", label: "약" }, { icon: "😊", label: "더 빨리" }], { label: `당번이 약을 주면 더 빨리 나아요. 병원에 있는 동안 ${dutyPayText(w)} 금고에서 품삯을 줘요` }) +
-    rowList([{ icon: "🩺", label: "일하는 시간 내내", value: "병원에 있어요" }, restRow(doc, "doctor"), { icon: "☕", label: "바리스타와", value: "같이 못 맡아요" }, ...proRows("doctor")]) + pickerHtml(list, "doctor", doc ? doc.unitId : "");
+  const pick = pickerHtml(dutyList(w, b, "doctor", ["🛏️", "침대만 써요"]), "doctor", doc ? doc.unitId : "") + dutyPayNote(w);   // 규칙 줄(병원에 있어요 · 같이 못 맡아요 · 전직 세 줄)은 없앰: 단추 그림 + 당번이 병원 안에서 일하는 모습으로
   const sick = w.units.filter(u => u.sick).map(u => { const ib = u.insideBuildingId && w.buildings.get(u.insideBuildingId);
     return `<li>${(SICK[u.sick.kind] || SICK.cold).icon} ${bdEsc(u.name)}, ${ib ? `${bdEsc(BUILDINGS[ib.defId].name)} 안` : bdEsc(stateLabelOf(u))}, ${sickLeftText(sickLeftOf(u, w))}</li>`; }).join("");
   const info = rowList([{ icon: "🏦", label: "진료 수입", value: "금고로" }, { icon: "💊", label: "약 먹으면", value: `×${MED_BOOST} 더 빨리` }]) +
     (sick ? `<b class="bc-sub">아픈 갈매미</b><ul class="bc-list">${sick}</ul>` : "");
   return { title: `🏥 ${def.name}`, sub: "", parts: [head, slots + rows, bars,
-    more("clinic.doc", "🩺 당번 정하기", pick, { note: doc ? doc.name : "없음" }), more("clinic.more", "자세히", info), peekBtn(b, w), helpBtn(b, w)] };
+    more("clinic.doc", "🩺 당번 정하기", pick, { note: doc ? doc.name : "없음" }), more("clinic.more", "자세히", info), iconRow([peekIcon(b, w), helpIcon(b, w)])] };
 }
 
 // ---- 잡화점
@@ -342,11 +362,8 @@ export function cafeCardOf(b, w, more = bdMore) {
   const chips = factRow([{ icon: "🎈", text: "재미 ↑" }, { icon: "🧡", text: "친구 ↑" }, { icon: "☕", text: `코코아 🪙${COCOA_PRICE}` }]);
   const body = rowList([{ icon: "🎈", label: "안에 있으면 재미", value: "1초에 +2" }, { icon: "🧡", label: "친구 마음", value: "1초에 +1.5" },
     { icon: "🥶", label: "추우면 코코아", value: `🪙${COCOA_PRICE} 있으면 사 마심` }, { icon: "🏦", label: "코코아 돈", value: "금고로" }]);
-  const list = [{ id: "", name: "바리스타 없음", note: "🙋 손님이 스스로" }, ...w.units.filter(u => !u.sick || u.unitId === b.barista).map(u => ({ id: u.unitId, name: u.name, note: dutyNote(u, "barista", undefined, w) }))];
-  const pick = rowList([{ icon: "☕", label: "일하는 시간 내내", value: "카운터에서 내려요" }, { icon: "🙋", label: "쉬러 온 갈매미도", value: "한 잔 주문" },
-    { icon: "🪙", label: "있는 동안 품삯", value: dutyPayText(w) }, restRow(bar, "barista"), { icon: "🩺", label: "당번 의사와", value: "같이 못 맡아요" }, ...proRows("barista")]) +
-    pickerHtml(list, "barista", bar ? bar.unitId : "");
-  return { title: "☕ 카페", sub: "", parts: [head, chips, peekBtn(b, w) + helpBtn(b, w),
+  const pick = pickerHtml(dutyList(w, b, "barista", ["🙋", "손님이 스스로"]), "barista", bar ? bar.unitId : "") + dutyPayNote(w);
+  return { title: "☕ 카페", sub: "", parts: [head, chips, iconRow([peekIcon(b, w), helpIcon(b, w)]),
     more("cafe.bar", "☕ 바리스타 정하기", pick, { note: bar ? bar.name : "없음" }), more("cafe.more", "자세히", body)] };
 }
 /** 🚪 안 들여다보기 단추(render/peek.js): 들여다볼 수 있는 다 지은 건물만. 예전엔 「문을 톡 누르면 …」 안내 글이 카드마다 늘 보였음 */
@@ -375,13 +392,10 @@ export function marketCardOf(b, w, more = bdMore) {
   ]) + rawBuyWarn(w);
   const flow = flowLine([{ icon: "🪵", label: "갈매미" }, { icon: "🏦", label: "창구" }, { icon: "🏚️", label: "창고" }, { icon: "🔨", label: "공사장" }],
     { label: "재료 흐름: 갈매미가 창구에 팔면 창고를 거쳐 공사장으로 가요" });
-  const list = [{ id: "", name: "당번 없음", note: "🙋 손님이 스스로" }, ...w.units.filter(u => !u.sick || u.unitId === b.keeper).map(u => ({ id: u.unitId, name: u.name, note: dutyNote(u, "keeper", undefined, w) }))];
-  const pick = rowList([{ icon: "🛒", label: "일하는 시간 내내", value: "시장 창구에" }, { icon: "🪵", label: "재료와 소지품", value: "사 줘요" }, { icon: "🏠", label: "집", value: "팔아요" },
-    { icon: "🪙", label: "있는 동안 품삯", value: dutyPayText(w) }, restRow(kp, "keeper"), { icon: "🩺", label: "다른 당번과", value: "같이 못 맡아요" }, ...proRows("keeper")]) +
-    pickerHtml(list, "keeper", kp ? kp.unitId : "");
+  const pick = pickerHtml(dutyList(w, b, "keeper", ["🙋", "손님이 스스로"]), "keeper", kp ? kp.unitId : "") + dutyPayNote(w);
   const t = rawBuyTables(w), info = `<p class="bc-line">${rawBuyLine(w)}</p>${t.whoH}<p class="bc-line">지금 사는 값</p>${t.priceH}${RAW_BUY_NOTE}`;
   return { title: "🛒 시장", sub: "", parts: [head, rows, flow,
-    bdGo("market", "🛒 갈매마켓 열기"), peekBtn(b, w), more("market.keeper", "🛒 시장 당번 정하기", pick, { note: kp ? kp.name : "없음" }),
+    iconRow([appIcon("market", "🛒", "갈매마켓 열기"), peekIcon(b, w)]), more("market.keeper", "🛒 시장 당번 정하기", pick, { note: kp ? kp.name : "없음" }),
     more("market.card", "자세히", info, { note: `${r.who.length}마리 팖` })] };
 }
 
@@ -420,14 +434,12 @@ export function pathCardOf(b, w) {
     parts.push(rowList([{ icon: "⛵", label: "지은 선착장", value: `${n}곳` }, { icon: "🐦", label: "지금 배 타는 갈매미", value: `${sail}마리`, zero: !sail }])); }
   return { title: `${icon} ${def.name}`, sub: "길", parts };
 }
-/** 🏦 은행: 누르면 은행원(당번) 정하기를 바로 보여 줌(사용자 결정: 「은행건물 누르면 당번 정하기를 하고, 은행앱에서 빼」). 금고·내역은 🏦 은행 앱 단추로 */
+/** 🏦 은행: 누르면 은행원(당번) 정하기를 바로 보여 줌(사용자 결정: 「은행건물 누르면 당번 정하기를 하고, 은행앱에서 빼」). 금고·내역은 🏦 아이콘 단추로.
+ *  2026-12-08 「UI가 화면을 너무 가림」: 큰 머리 칸(은행원 이름·한 줄)과 규칙 9줄을 없앰 → 고르기 띠(✓가 지금 은행원) + 아이콘 한 줄만. 지금 창구에 있는지는 섬 위 창구 뒤 모습으로 */
 export function bankCardOf(b, w) {
-  const bar = w.bankerOf?.(b) || null, inB = w.bankerIn?.(b) || null;
-  const head = sumHead({ icon: "🏦", big: bar ? bar.name : "없음", label: "은행원", line: bar ? (inB ? "창구 뒤에서 손님을 받아요" : "일하는 시간에 와요") : "손님이 스스로 창구를 써요" });
-  const rows = rowList([{ icon: "🏦", label: "일하는 시간 내내", value: "은행 창구에" }, { icon: "🪵", label: "재료", value: "사 줘요" },
-    { icon: "🪙", label: "있는 동안 품삯", value: dutyPayText(w) }, restRow(bar, "banker"), { icon: "🩺", label: "다른 당번과", value: "같이 못 맡아요" }, ...proRows("banker")]);
-  const list = [{ id: "", name: "은행원 없음", note: "🙋 손님이 스스로" }, ...w.units.filter(u => !u.sick || u.unitId === b.banker).map(u => ({ id: u.unitId, name: u.name, note: dutyNote(u, "banker", "", w) }))];
-  return { title: `🏦 ${BUILDINGS[b.defId].name}`, sub: "은행원 정하기", parts: [head, pickerHtml(list, "banker", bar ? bar.unitId : ""), rows, bdGo("bank", "🏦 은행 앱 열기"), peekBtn(b, w) + helpBtn(b, w)] };   // 🙋 동전 세기(3단계): 은행 앱이 아니라 건물 카드와 들여다보기에만
+  const bar = w.bankerOf?.(b) || null;
+  return { title: `🏦 ${BUILDINGS[b.defId].name}`, sub: "", parts: [pickerHtml(dutyList(w, b, "banker", ["🙋", "손님이 스스로"], ""), "banker", bar ? bar.unitId : "") + dutyPayNote(w),
+    iconRow([appIcon("bank", "🏦", "은행 앱 열기"), peekIcon(b, w), helpIcon(b, w)])] };   // 🙋 동전 세기(3단계): 은행 앱이 아니라 건물 카드와 들여다보기에만
 }
 /** 종류 → 카드(hud.bldCardOf가 부름) */
 export const PLAIN_CARD = { bank: bankCardOf, store: storeCardOf, cafe: cafeCardOf, post: postCardOf, market: marketCardOf, dock: dockCardOf, aquarium: aquariumCardOf, path: pathCardOf };

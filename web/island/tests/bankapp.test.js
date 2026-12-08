@@ -146,7 +146,7 @@ test("은행 건물 누르기: 다 지은 은행은 은행원 정하기 카드(b
   const card = PLAIN_CARD.bank(bk, w), html = card.parts.join("");
   assert.match(html, /data-act="banker" data-id=""/); assert.ok(w.units.every(o => html.includes(`data-id="${o.unitId}"`)), "갈매미마다 단추");
   assert.match(html, /data-app="bank"/, "은행 앱 열기 단추");
-  assert.ok(w.setBanker(bk.id, w.units[0].unitId).ok); assert.match(PLAIN_CARD.bank(bk, w).parts.join(""), /aria-pressed="true" class="on"><b>✓ /);
+  assert.ok(w.setBanker(bk.id, w.units[0].unitId).ok); assert.match(PLAIN_CARD.bank(bk, w).parts.join(""), /aria-pressed="true"[^>]*class="on"><b>✓ /);
   assert.doesNotMatch(bankApp2Html(w, { tab: "vault" }), /data-banker|은행원 정하기/, "은행 앱에서 뺐음");
   const src = readFileSync(new URL("../src/main.js", import.meta.url), "utf8"); assert.doesNotMatch(src, /bankTapOpens|openFromBuilding/);
 });

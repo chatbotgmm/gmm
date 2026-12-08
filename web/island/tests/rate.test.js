@@ -70,32 +70,49 @@ test("긴급 발행 쿨: 마을 3일에 한 번, 단계 50·100만, 금고가 �
   assert.equal(RT.emergOk(50, 0, 1, false), false); assert.equal(RT.emergOk(50, 4, 5, true), false);
 });
 
-test("월드: 새 섬은 2% 은행장 자동, 내가 정하면 다음 마을 날부터 들음, 범위 밖은 거절", () => {
+test("월드: 새 섬은 2%, 내가 정하면 다음 마을 날부터 들음, 범위 밖은 거절", () => {
   const w = town(), mi = w.monInfo();
-  assert.equal(mi.rate, 2); assert.equal(mi.rateOn, 2); assert.equal(mi.rauto, true);
+  assert.equal(mi.rate, 2); assert.equal(mi.rateOn, 2); assert.equal(mi.advice, null); assert.equal("rauto" in w.bank.mon, false, "은행장 자동은 없음");
   assert.equal(w.setRate(7), false); assert.equal(w.setRate(4), true);
-  assert.equal(w.monInfo().rate, 4); assert.equal(w.monInfo().rateOn, 2, "오늘은 그대로"); assert.equal(w.monInfo().rauto, false);
+  assert.equal(w.monInfo().rate, 4); assert.equal(w.monInfo().rateOn, 2, "오늘은 그대로");
   assert.equal(w.rateNow(), 2);
   const ev = []; w.on("rateMove", e => ev.push(e));
-  w.applyRate(5); assert.equal(w.rateNow(), 4); assert.equal(ev.length, 1); assert.equal(ev[0].auto, false); assert.equal(ev[0].to, 4);
+  w.applyRate(5); assert.equal(w.rateNow(), 4); assert.equal(ev.length, 1); assert.equal(ev[0].to, 4);
   assert.ok(Math.abs(w.demandNow() - RT.demandOf(4)) < 1e-9);
-  w.setRateAuto(true); assert.equal(w.monInfo().rauto, true);
+  assert.equal(typeof w.setRateAuto, "undefined", "자동 켜기 단추 없음");
 });
 
-test("내일 예상은 은행장 자동이 다음 날 고를 금리로 셈(판의 다음 날 = 실제 다음 날)", () => {
+test("은행장은 금리를 안 바꾸고 귀띔만: 띠 위면 올리자고 하고, 내가 그대로 두면 금리도 그대로", () => {
   const w = town(), mon = w.bank.mon; mon.adapt = 0; mon.rquiet = 5; mon.P = 1.2; mon.pi = 0.01;
-  assert.equal(w.rateNext(), 2.5, "띠 위 → 은행장이 올릴 값"); assert.equal(w.monInfo().next, 2.5); assert.equal(w.rateForecast().pct, 2.5);
-  assert.equal(w.monInfo().rate, 2, "고른 값(rate)은 그대로");
-  w.applyRate(9); assert.equal(w.rateNow(), 2.5, "예정대로 바뀜"); assert.equal(mon.rquiet, 0);
-  w.setRateAuto(false); assert.equal(w.rateNext(), 2.5, "끄면 지금 금리 그대로");
+  assert.equal(w.rateNext(), 2, "다음 날 금리 = 내가 고른 값"); assert.equal(w.rateForecast().pct, 2);
+  const adv = [], mv = []; w.on("rateAdvice", e => adv.push(e)); w.on("rateMove", e => mv.push(e));
+  w.applyRate(9); assert.equal(w.rateNow(), 2, "은행장은 안 바꿈"); assert.equal(mv.length, 0);
+  assert.equal(adv.length, 1); assert.equal(adv[0].to, 2.5); assert.equal(adv[0].why, "high"); assert.deepEqual(w.monInfo().advice, { to: 2.5, why: "high", d: 9 });
+  w.applyRate(10); assert.equal(adv.length, 1, "같은 귀띔은 며칠 쉬었다가"); w.applyRate(9 + RT.ADVICE_GAP); assert.equal(adv.length, 2, "그래도 그대로면 다시");
+  w.setRate(2.5); assert.equal(w.monInfo().advice, null, "말한 대로 고르면 말풍선 사라짐");
+  w.applyRate(20); assert.equal(w.rateNow(), 2.5); assert.equal(mv.length, 1);
 });
 
-test("저장: 금리·자동·쿨이 남고, 옛 저장(금리 1 또는 없음)은 2% 은행장 자동", () => {
-  const w = town(); w.setRate(3.5); w.bank.mon.emDay = 4;
+test("지난 귀띔은 하루를 넘기지 않음: 조언과 다르게 바꿔도, 적응 기간이어도 지움", () => {
+  const w = town(), mon = w.bank.mon; mon.adapt = 0; mon.rquiet = 5;
+  mon.radv = { to: 3, why: "high", d: 8 }; w.setRate(2.5); assert.deepEqual(w.monInfo().advice, { to: 3, why: "high", d: 8 }, "고르기만 했을 땐 아직 보임");
+  w.applyRate(9); assert.equal(w.rateNow(), 2.5); assert.equal(mon.radv, null, "금리가 바뀐 날 지난 귀띔은 끝"); assert.equal(w.monInfo().advice, null);
+  const v = town(), m2 = v.bank.mon; m2.adapt = 2; m2.radv = { to: 3, why: "high", d: 8 };
+  v.applyRate(9); assert.equal(m2.radv, null, "적응 기간엔 귀띔 없음");
+});
+
+test("famesim 꼴: 귀띔을 듣고 바로 setRate하면 예전 자동처럼 같은 날 바뀜(시뮬 도구 쪽 모델)", () => {
+  const w = town(), mon = w.bank.mon; mon.adapt = 0; mon.rquiet = 5; mon.P = 1.2; mon.pi = 0.01;
+  w.on("rateAdvice", e => w.setRate(e.to)); w.applyRate(9); assert.equal(w.rateNow(), 2.5); assert.equal(mon.rquiet, 0); assert.equal(w.monInfo().advice, null);
+});
+
+test("저장: 금리·귀띔·쿨이 남고, 옛 저장의 은행장 자동(rauto)은 귀띔으로 읽음", () => {
+  const w = town(); w.setRate(3.5); w.bank.mon.emDay = 4; w.bank.mon.radv = { to: 4, why: "high", d: 3 };
   const j = JSON.parse(JSON.stringify(w.bank.mon)), m = MON.monFromSave(j);
-  assert.equal(m.rate, 3.5); assert.equal(m.rauto, false); assert.equal(m.emDay, 4); assert.equal(m.rquiet, 0);
-  assert.equal(MON.monFromSave({ rate: 1 }).rquiet, RT.AUTO_HOLD, "옛 저장은 바로 움직일 수 있음");
-  for (const old of [{}, { rate: 1 }]) { const o = MON.monFromSave(old); assert.equal(o.rate, old.rate == null ? 2 : 1); assert.equal(o.rauto, true, "옛 섬은 은행장이 맡음"); }
+  assert.equal(m.rate, 3.5); assert.equal("rauto" in m, false); assert.deepEqual(m.radv, { to: 4, why: "high", d: 3 }); assert.equal(m.emDay, 4); assert.equal(m.rquiet, 0);
+  assert.equal(MON.monFromSave({ rate: 1 }).rquiet, RT.AUTO_HOLD, "옛 저장은 바로 귀띔할 수 있음");
+  for (const old of [{}, { rate: 1 }, { rate: 1, rauto: true }]) { const o = MON.monFromSave(old); assert.equal(o.rate, old.rate == null ? 2 : 1); assert.equal("rauto" in o, false, "옛 자동은 귀띔 모드"); assert.equal(o.radv, null); }
+  assert.equal(MON.monFromSave({ radv: { to: 99, why: 1 } }).radv, null, "깨진 귀띔은 버림");
   const o = MON.monFromSave({ rate: 1 }); assert.equal(o.rateOn, 1);
 });
 

@@ -41,7 +41,7 @@ test("물가 식: P* = 주머니 돈 ÷ (0.45 × √(Ȳ × 70 × 마릿수)), π
 
 test("원자재 매입(상인 B안): 은행 창구에서 금고 돈으로(새로 찍지 않음) · 오늘 예산(단계 × 마릿수)과 금고 − 60 × P 안에서만 · 못 산 재료는 갈매미 가방에 남아 다음 날 팖 · 다듬기 없이 바로 창고로", () => {
   const { w, mon, m } = town(), n = w.units.length;
-  assert.equal(w.monOn(), true, "새 섬은 중앙은행 켬"); assert.equal(mon.auto, true, "자동으로 시작"); assert.equal(mon.step, 60); assert.equal(mon.rate, 2, "기준금리 2%(개편 R4)"); assert.equal(mon.rauto, true, "은행장 자동");
+  assert.equal(w.monOn(), true, "새 섬은 중앙은행 켬"); assert.equal(mon.auto, true, "자동으로 시작"); assert.equal(mon.step, 60); assert.equal(mon.rate, 2, "기준금리 2%(개편 R4)"); assert.equal(mon.radv, null, "은행장은 귀띔만(자동 없음)");
   assert.equal(m.job, "miner", "황금은 광부"); assert.ok(w.units.every(u => u.job !== "merchant"), "상인 없음");
   assert.equal(w.monLeft(), 60 * n, "예산 = 60 × 마릿수");
   w.updatePrices(); assert.equal(w.rawPrice("wood"), E.marketPrice("wood", w.bankMat("wood"), w.rawBase("wood"), w.procPrice("wood")), "값 = 원자재 값 × P × 창고 배수");
@@ -157,7 +157,7 @@ test("예금 이자: 금고에서 냄(새로 찍지 않음) · 한 마리 ICAP �
   assert.equal(MON.interestOf(50, 0.05, 1), 2); assert.equal(MON.interestOf(1000, 0, 1), 0);
   assert.equal(MON.payableOf(10, 65, 1), 5); assert.equal(MON.payableOf(10, 30, 1), 0); assert.equal(MON.payableOf(10, 500, 2), 10);
   const { w, mon, mini } = town();
-  assert.equal(w.setRate(7), false); assert.equal(w.setRate(-1), false); assert.equal(w.setRate(5), true); assert.equal(mon.rate, 5); assert.equal(mon.rateOn, 2, "다음 마을 날부터"); assert.equal(mon.rauto, false, "손으로 고르면 은행장 자동 꺼짐");
+  assert.equal(w.setRate(7), false); assert.equal(w.setRate(-1), false); assert.equal(w.setRate(5), true); assert.equal(mon.rate, 5); assert.equal(mon.rateOn, 2, "다음 마을 날부터"); assert.equal("rauto" in mon, false, "은행장 자동 없음");
   mini.saved = 500; mini.coins = 0; w.bank.vault = 500; const iss0 = w.bank.issued;
   for (const u of w.units) if (u !== mini) { u.coins = 0; u.saved = 0; u.loan = null; }
   nextDay(w);
@@ -257,13 +257,13 @@ test("저장/불러오기: 물가·단계·금리·자동·최근 생산·적응
   const { w, mon, mini } = town();
   w.setIssue(45); w.setRate(3); mon.P = 1.234; mon.Yd = [100, 200, 300]; mon.adapt = 0; mon.days = 9; mini.saved = 77; w.led("seig", 4); w.led("buy", 6); w.bank.vault = 0; w.print(50);
   const back = World.fromJSON(JSON.parse(JSON.stringify(w.serialize()))), bm = back.bank.mon;
-  assert.equal(bm.P, 1.234); assert.equal(bm.step, 45); assert.equal(bm.rate, 3); assert.equal(bm.rateOn, 2); assert.equal(bm.rauto, false); assert.equal(bm.emDay, mon.emDay); assert.ok(bm.emDay > 0); assert.equal(bm.push, 0.03); assert.equal(bm.auto, false); assert.deepEqual(bm.Yd, [100, 200, 300]);
+  assert.equal(bm.P, 1.234); assert.equal(bm.step, 45); assert.equal(bm.rate, 3); assert.equal(bm.rateOn, 2); assert.equal("rauto" in bm, false); assert.equal(bm.emDay, mon.emDay); assert.ok(bm.emDay > 0); assert.equal(bm.push, 0.03); assert.equal(bm.auto, false); assert.deepEqual(bm.Yd, [100, 200, 300]);
   assert.equal(bm.adapt, 0); assert.equal(bm.days, 9); assert.equal(back.units.find(u => u.name === "미니").saved, 77);
   assert.equal(back.bank.ledger.at(-1).seig, 4, "옛 칸도 읽음"); assert.equal(back.bank.ledger.at(-1).buy, 6); assert.equal(back.bank.ledger.at(-1).printed, 50); assert.equal(back.bank.printed, 50);
   const bad = MON.monFromSave({ P: "x", step: 7, rate: 99, Yd: "no", adapt: 40 });
   assert.equal(bad.P, 1); assert.equal(bad.step, 60); assert.equal(bad.rate, 6, "0~6 안으로");
   assert.equal(MON.monFromSave({ rate: 2.26 }).rate, 2.5, "0.5%p 눈금"); assert.equal(MON.monFromSave({}).rate, 2, "금리 없음 → 2%");
-  assert.equal(MON.monFromSave({ rate: 1 }).rauto, true, "옛 저장: 예전 기본 1%를 그대로 둔 섬은 은행장 자동"); assert.equal(MON.monFromSave({ rate: 4 }).rauto, false, "손으로 바꾼 섬은 그 값을 지킴"); assert.deepEqual(bad.Yd, []); assert.equal(bad.adapt, MON.ADAPT_DAYS);
+  assert.equal(MON.monFromSave({ rate: 1, rauto: true }).rate, 1, "옛 저장: 은행장 자동이던 섬도 금리는 그대로(이제 귀띔만)"); assert.equal(MON.monFromSave({ rate: 4 }).rate, 4, "손으로 바꾼 섬은 그 값을 지킴"); assert.deepEqual(bad.Yd, []); assert.equal(bad.adapt, MON.ADAPT_DAYS);
   const off = JSON.parse(JSON.stringify(w.serialize())); off.bank.mon = null; assert.equal(World.fromJSON(off).monOn(), false, "null = 중앙은행을 끈 지금 규칙");
 });
 
@@ -272,7 +272,7 @@ test("옛 저장(중앙은행 없음): 돈은 그대로(안 깎음) + 4일 적�
   const j = JSON.parse(JSON.stringify(w.serialize())); delete j.bank.mon; for (const u of j.units) delete u.saved;
   const o = World.fromJSON(j), m = o.bank.mon;
   assert.deepEqual(o.units.map(u => u.coins), w.units.map(u => u.coins), "돈은 옮기지 않음"); assert.ok(o.units.every(u => !u.saved));
-  assert.equal(m.adapt, 4); assert.equal(m.auto, true); assert.equal(m.P, 1); assert.equal(m.step, 60); assert.equal(m.rate, 2); assert.equal(m.rauto, true);
+  assert.equal(m.adapt, 4); assert.equal(m.auto, true); assert.equal(m.P, 1); assert.equal(m.step, 60); assert.equal(m.rate, 2); assert.equal(m.radv, null);
   // 넘치는 마을 돈은 깎지 않고 새 규칙(세금·저녁 장보기 은행 가게 몫)으로 금고에 천천히 돌아옴: 돈의 합은 그대로, 새 돈 0
   const sum = x => x.units.reduce((a, u) => a + (u.coins || 0) + (u.saved || 0), 0) + x.bank.vault, s0 = sum(o), v0 = o.bank.vault, a0 = o.moneySupply(), iss0 = o.bank.issued;
   const pis = []; for (let d = 0; d < 6; d++) { nextDay(o); pis.push(m.pi); }

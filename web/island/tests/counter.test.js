@@ -39,8 +39,9 @@ test("은행원 정하기: 은행만 · 한 마리 한 역할(바리스타·당�
   assert.ok(w.setBanker(bk.id, u.unitId).ok); assert.ok(w.setBanker(bk.id, null).ok); assert.equal(bk.banker, null);
   assert.match(newsFor("banker", { b: bk, u: null, was: "목수" }, w).text, /^목수의 .+ 당번이 끝났어요$/);
   // 은행 건물 카드 고르기 칸(은행 앱에서 옮김): 가운뎃점·괄호 없는 글
-  const html = bankCardOf(bk, w).parts[1]; assert.match(html, /data-act="banker" data-id=""/); assert.ok(w.units.every(o => html.includes(`data-id="${o.unitId}"`)));
+  const html = bankCardOf(bk, w).parts[0]; assert.match(html, /data-act="banker" data-id=""/); assert.ok(w.units.every(o => html.includes(`data-id="${o.unitId}"`)));
   assert.doesNotMatch(html.replace(/<[^>]+>/g, ""), /[·()]/);
+  assert.doesNotMatch(bankCardOf(bk, w).parts.join(""), /은행 창구에|사 줘요|같이 못 맡아요|1\.25배|새 일을 찾아요|row-v/, "은행 카드: 규칙 9줄과 머리 칸은 없앰(2026-12-08 화면 가림)");
 });
 
 test("저장: 은행원은 정했을 때만 저장 · 예전 저장은 그대로 열림 · 없는 갈매미면 비움", () => {

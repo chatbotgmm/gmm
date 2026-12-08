@@ -49,8 +49,8 @@ export const STABLE_PI = 0.01, STABLE_DAYS = 3, STABLE_SCORE = 10;
 export const newMon = (old = false) => ({
   P: 1, pi: 0, Pstar: 1,               // 물가 · 오늘 변화 · 목표 물가
   step: STEP_DEFAULT, rate: RT.RATE_DEFAULT, auto: true,
-  rateOn: RT.RATE_DEFAULT, rauto: true,   // 🏛️ 오늘 들고 있는 금리(rate는 다음 마을 날부터 들 값) · 은행장 자동(금리)
-  rquiet: 0,                           // 기준금리를 마지막으로 바꾼 뒤 지난 마을 날(은행장 자동이 띠 안에서 오락가락하지 않게, rate.js AUTO_HOLD)
+  rateOn: RT.RATE_DEFAULT, radv: null,   // 🏛️ 오늘 들고 있는 금리(rate는 다음 마을 날부터 들 값) · 은행장 조언 { to, why, d }(2026-12-08 사용자 결정: 은행장은 금리를 바꾸지 않고 조언만, 플레이어가 바꿈)
+  rquiet: 0,                           // 기준금리를 마지막으로 바꾼 뒤 지난 마을 날(은행장 조언이 띠 안에서 오락가락하지 않게, rate.js AUTO_HOLD)
   emDay: 0, push: 0,                   // 🖨️ 마지막 긴급 발행 마을 날 · 다음 날 목표 물가에 더할 몫
   left: null,                          // 오늘 남은 매입 한도(null = 아직 안 채움 → 처음 쓸 때 채움)
   cap: 0, used: 0,                     // 오늘 한도 · 오늘 매입한 돈
@@ -71,7 +71,7 @@ export function monFromSave(j) {
   m.P = monClamp(monNum(j.P, 1), P_MIN, P_MAX); m.pi = monClamp(monNum(j.pi), PI_DN, PI_UP); m.Pstar = Math.max(0, monNum(j.Pstar, 1));
   m.step = STEPS.includes(+j.step) ? +j.step : STEP_DEFAULT; m.auto = j.auto !== false;
   m.rate = RT.rateFix(j.rate); m.rateOn = RT.rateFix(j.rateOn ?? j.rate);   // 옛 저장(0~5 정수)은 그 값 그대로, 없으면 2%
-  m.rauto = j.rauto != null ? !!j.rauto : (j.rate == null || +j.rate === 1);   // 옛 저장: 예전 기본 1%를 그대로 둔 섬은 은행장 자동, 손으로 바꾼 섬은 그 값을 지킴(직접)
+  m.radv = radvFromSave(j.radv);   // 옛 저장의 rauto(은행장 자동)는 읽지 않음: 켜져 있었어도 이제 조언 모드(조언은 늘 켜짐, 금리는 그대로 두고 플레이어가 바꿈)
   m.rquiet = Math.max(0, Math.floor(monNum(j.rquiet, RT.AUTO_HOLD))); m.emDay = Math.max(0, Math.floor(monNum(j.emDay))); m.push = monClamp(monNum(j.push), 0, 0.2);
   m.left = j.left == null ? null : Math.max(0, monNum(j.left)); m.cap = Math.max(0, monNum(j.cap)); m.used = Math.max(0, monNum(j.used)); m.made = Math.max(0, monNum(j.made));
   m.Yd = (Array.isArray(j.Yd) ? j.Yd : []).map(x => Math.max(0, monNum(x))).slice(-3);
@@ -83,6 +83,11 @@ export function monFromSave(j) {
   m.started = 1; return m;
 }
 
+/** 저장된 은행장 조언 → { to, why, d } | null(잘못된 값은 버림) */
+export function radvFromSave(j) {
+  if (!j || typeof j !== "object" || !Number.isFinite(+j.to) || typeof j.why !== "string") return null;
+  return { to: RT.rateFix(+j.to), why: j.why, d: Math.max(0, Math.floor(monNum(j.d))) };
+}
 /** 오늘 매입 한도(동전) = 단계 × 마릿수 */
 export const capOf = (step, n) => Math.max(0, step) * Math.max(1, n);
 /** 금리 r(소수) → 예금 목표 비율 0.1 + 8r(최대 60%): 0% 10% · 2% 26% · 6% 58% (rate.js) */

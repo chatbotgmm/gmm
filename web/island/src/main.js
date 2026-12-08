@@ -747,7 +747,7 @@ let peekSeen = (() => { try { return localStorage.getItem("galmaemiman-peekSeen"
 function markPeekSeen() { if (peekSeen) return; peekSeen = true; peekHint.hidden = true; try { localStorage.setItem("galmaemiman-peekSeen", "1"); } catch {} }   // 한 번 들여다보면 안내는 다시 안 나옴(안내가 건물 몸통을 덮어 카드 대신 안이 열리지 않게 · 다시 열어도 그대로)
 function stepPeekHint() {
   if (peekSeen || peekView.isOpen) { peekSeen ||= peekView.isOpen; peekHint.hidden = true; return; }
-  if (tools.mode !== "view" || unitControl.follow) { peekHint.hidden = true; return; }
+  if (tools.mode !== "view" || unitControl.follow || roomView.isOpen) { peekHint.hidden = true; return; }   // 방 안에선 섬 안내가 방 그림을 덮지 않게
   const W = innerWidth, H = innerHeight, v = new THREE.Vector3(); let best = null, bd = 1e9;
   const others = [...world.buildings.values()].filter(o => world.isDone(o));
   for (const b of world.buildings.values()) { if (!canPeek(world, b) || !doorFaces(b, camera)) continue; const dp = doorPoint(b, toWorldX, toWorldZ); if (doorHidden(b, dp, camera, others, toWorldX, toWorldZ)) continue; v.copy(dp).project(camera); if (v.z > 1 || Math.abs(v.x) > 0.85 || Math.abs(v.y) > 0.75) continue; const d = Math.hypot(v.x, v.y); if (d < bd) { bd = d; best = { b, x: (v.x * 0.5 + 0.5) * W, y: (-v.y * 0.5 + 0.5) * H }; } }
