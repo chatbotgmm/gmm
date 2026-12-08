@@ -76,7 +76,8 @@ const FEAST_KIND = process.env.FAMESIM_FEAST_KIND || "mix";
 const INJECT = process.env.FAMESIM_INJECT ? process.env.FAMESIM_INJECT.split(",").map(Number) : null;   // [d, n]
 /** 🚩·🎪 플레이어가 남는 돈을 씀(FAMESIM_SPEND): 사업 붓기(띠 윗선을 넘은 몫만) → 잔치(멈춤선 위 남은 몫). 진짜 World 규칙을 그대로 부름.
  *  붓기 다이얼은 멈춤선까지 갈 수 있지만, 이 플레이어는 윗선 넘은 몫만 부음: 멈춤선까지 다 부으면 잔치가 거의 안 열리고(econ-core 검토 중간 2, 넘친 판 씨앗3 잔치 24일 중 2번)
- *  물가를 내리는 장터가 돌지 않음. 잔치를 먼저 열면 잔치 크기가 금고를 멈춤선까지 내려 사업이 안 열림 */
+ *  물가를 내리는 장터가 돌지 않음. 잔치를 먼저 열면 잔치 크기가 금고를 멈춤선까지 내려 사업이 안 열림.
+ *  대가: 넘친 판에서 끝낸 사업이 씨앗마다 1~2개 줄어듦(씨앗1 2→1 · 씨앗2 3→2 · 씨앗3 2→0). 어느 쪽을 기본으로 할지는 2단계 붓기 다이얼 기본값에서 정함 */
 function spendSpare(w, stat) {
   if (!SPEND.size || !w.monOn?.()) return; const sp = stat.spend ||= { pours: 0, poured: 0, feasts: 0, done: [] };
   const x = SPEND.has("biz") && w.pourMax?.() > 0 ? Math.min(w.pourMax(), Math.floor(w.bank.vault - w.vaultBand().hi)) : 0;
