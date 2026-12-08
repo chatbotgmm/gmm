@@ -37,8 +37,9 @@
 //    RATE=n → 접속마다 금리를 n%로 고정(World.setRate) · WORKX=x → 모든 건물 공사량(work) × x · FAMESIM_JSON=경로 → 모든 씨앗의 결과(날마다 줄)를 JSON으로
 //  · 남는 돈 쓰기(보상 1단계 경제 코어, 플레이어 행동 모형 — 켜지 않으면 출력은 예전과 같음):
 //    FAMESIM_SPEND=biz,feast → 접속을 열 때와 접속 한가운데에 플레이어가 남는 돈을 씀(진짜 World.openFeast · World.pourProject를 부름, 규칙을 다시 짜지 않음).
-//      biz: 금고가 남아돎(띠 윗선 위)이면 사업에 부을 수 있는 만큼 부음 → feast: 그래도 잔치를 열 수 있으면(금고 > 멈춤선, 마을 하루 한 번, 긴급 발행한 날 아님) 엶
-//      (설계서 「윗선 위는 사업, 가운데 위는 잔치」 차례. 잔치를 먼저 하면 잔치 크기가 금고를 멈춤선까지 내려 사업이 한 번도 안 열림)
+//      biz: 금고가 남아돎(띠 윗선 위)이면 윗선을 넘은 몫만 사업에 부음 → feast: 그래도 잔치를 열 수 있으면(금고 > 멈춤선, 마을 하루 한 번, 긴급 발행한 날 아님) 엶
+//      (설계서 「윗선 위는 사업, 가운데 위는 잔치」 차례. 잔치를 먼저 하면 잔치 크기가 금고를 멈춤선까지 내려 사업이 한 번도 안 열리고,
+//       사업을 멈춤선까지 부으면 잔치가 굶어 장터가 돌지 않음)
 //      FAMESIM_FEAST_KIND=mix|fire|bonfire(기본 mix 섞음). 결과: stat.spend { pours, poured, feasts, works, fete, stall, bizbuy, feastBuy, done } · 경제 줄(FAMESIM_ECON)에 works·fete·stall·bizIdx·feasts 칸
 //    FAMESIM_INJECT=d,n → 넘친 판 받침: d일째 첫 접속에서 갈매미마다 주머니 +n(게임이 만든 돈이 아님, stat.injected에 셈)
 import { World } from "../src/world/World.js";
@@ -73,10 +74,13 @@ const DREAMFREE = !!process.env.FAMESIM_DREAMFREE;                              
 const SPEND = new Set((process.env.FAMESIM_SPEND || "").split(",").map(x => x.trim()).filter(Boolean));   // 🚩·🎪 남는 돈 쓰기 손잡이(biz · feast)
 const FEAST_KIND = process.env.FAMESIM_FEAST_KIND || "mix";
 const INJECT = process.env.FAMESIM_INJECT ? process.env.FAMESIM_INJECT.split(",").map(Number) : null;   // [d, n]
-/** 🚩·🎪 플레이어가 남는 돈을 씀(FAMESIM_SPEND): 잔치 먼저(열 수 있으면) → 사업 붓기(남아돎이면). 진짜 World 규칙을 그대로 부름 */
+/** 🚩·🎪 플레이어가 남는 돈을 씀(FAMESIM_SPEND): 사업 붓기(띠 윗선을 넘은 몫만) → 잔치(멈춤선 위 남은 몫). 진짜 World 규칙을 그대로 부름.
+ *  붓기 다이얼은 멈춤선까지 갈 수 있지만, 이 플레이어는 윗선 넘은 몫만 부음: 멈춤선까지 다 부으면 잔치가 거의 안 열리고(econ-core 검토 중간 2, 넘친 판 씨앗3 잔치 24일 중 2번)
+ *  물가를 내리는 장터가 돌지 않음. 잔치를 먼저 열면 잔치 크기가 금고를 멈춤선까지 내려 사업이 안 열림 */
 function spendSpare(w, stat) {
   if (!SPEND.size || !w.monOn?.()) return; const sp = stat.spend ||= { pours: 0, poured: 0, feasts: 0, done: [] };
-  if (SPEND.has("biz") && w.pourMax?.() > 0) { const r = w.pourProject(); if (r.ok) { sp.pours++; sp.poured += r.poured; if (r.finished) sp.done.push(`${r.finished.id}@d${r.finished.d}`); } }
+  const x = SPEND.has("biz") && w.pourMax?.() > 0 ? Math.min(w.pourMax(), Math.floor(w.bank.vault - w.vaultBand().hi)) : 0;
+  if (x > 0) { const r = w.pourProject(x); if (r.ok) { sp.pours++; sp.poured += r.poured; if (r.finished) sp.done.push(`${r.finished.id}@d${r.finished.d}`); } }
   if (SPEND.has("feast") && w.feastInfo?.(FEAST_KIND)?.ok) { const r = w.openFeast(FEAST_KIND); if (r.ok) sp.feasts++; }
   const bk = w.bank; Object.assign(sp, { works: Math.round(bk.works || 0), fete: Math.round(bk.fete || 0), stall: Math.round(bk.stallOut || 0), bizbuy: Math.round(bk.bizbuy || 0), feastBuy: Math.round(bk.feastBuy || 0) });
 }

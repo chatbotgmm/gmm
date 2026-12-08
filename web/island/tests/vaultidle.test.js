@@ -142,3 +142,17 @@ test("1~2마리 섬, 금고 25: 판정은 「모자람」(남아돎 때문에 �
     assert.ok(!ev.some(e => e.why === "idle"), `${n}마리: 금고 25면 남아돎 때문에 올리지 않음(물가 규칙은 예전대로)`);
   }
 });
+
+test("작은 섬: 금고가 띠 윗선 위라도 품삯 몫(BUY_KEEP × P) 아래면 판정은 남아돎이 아님(경고 얼굴 「빠듯함」과 같은 쪽)", () => {
+  const w = World.create(7, seededRandom(3), { wild: true, firstGull: true });
+  for (const nm of ["목수", "미니", "나무꾼", "광부", "어부"]) w.addUnitByName(nm);
+  w.bank.mon.P = 1.1; w.bank.ledger = [];
+  const b = RT.vaultBand([], w.units.length), keep = w.vaultKeep();
+  assert.ok(b.hi < keep, `이 시험은 윗선 ${b.hi} < 품삯 몫 ${keep}인 섬을 봄`);
+  w.bank.vault = Math.floor((b.hi + keep) / 2) + 1;
+  assert.equal(w.vaultFace().key, "tight");
+  assert.notEqual(w.vaultBand().word, "idle"); assert.notEqual(w.vaultLook().key, "idle");
+  assert.equal(w.pourMax(), 0);
+  w.bank.vault = Math.ceil(keep) + 1;
+  assert.equal(w.vaultBand().word, "idle", "품삯 몫을 넘으면 다시 남아돎");
+});

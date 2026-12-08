@@ -1091,7 +1091,9 @@ export class World {
   /** 금고 알맞음 띠 { need, lo, hi, word }(rate.js vaultBand): 최근 3일(오늘 빼고) 금고가 낸 설계비·품삯·예금 이자·축하금 */
   vaultBand() {
     const d = newsDay(this.time), outs = (this.bank?.ledger || []).filter(e => e.day < d).map(e => (e.fees || 0) + (e.wages || 0) + (e.interest || 0) + (e.grant || 0));
-    const b = RT.vaultBand(outs, this.units.length); return { ...b, word: RT.vaultWord(Math.floor(this.bank?.vault || 0), b) };
+    const b = RT.vaultBand(outs, this.units.length), v = Math.floor(this.bank?.vault || 0); let word = RT.vaultWord(v, b);
+    if (word === "idle" && v < this.vaultKeep()) word = "ok";   // 띠 윗선이 품삯 몫(BUY_KEEP × P)보다 낮은 작은 섬: 경고 얼굴은 「빠듯함」인데 판정이 「남아돎」(자동 매입 한 칸 올림·남는 돈 알림)이 되지 않게
+    return { ...b, word };
   }
   /** 금고 한 낱말(rate.js vaultLook): 위 칸·은행 앱 머리·띠 카드·자세히 보기가 모두 이것을 씀 → { key: empty|short|ok|idle, text } */
   vaultLook() { return RT.vaultLook(this.economy ? this.vaultState() : "ok", this.monOn() ? this.vaultBand().word : null); }
