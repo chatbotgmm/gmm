@@ -234,6 +234,7 @@ export class RoomView {
     for (const g of this.items) g.traverse(o => { if (o.userData.lampShade) { o.material = o.material.clone(); this.shades.push(o); } });   // 갓 발광도 불과 같이 켜고 끔(가구 재질은 섬·썸네일과 같이 쓰므로 방에서만 복사)
     this.relight();
     this.toon.sweep(); this.drawSel(); this.drawGhost();
+    for (const g of this.items) g.userData.ready?.then(() => { if (g.parent === r) { this.toon.sweep(g); this.drawSel(); } });   // 가구 모델(render/furniture.js)이 늦게 오면 그 가구만 툰 재질 → 고른 표시 다시
   }
   /** 문·계단: 다른 방으로 가거나 밖으로 */
   go(to) {
@@ -329,7 +330,8 @@ export class RoomView {
     const g = this.ghost; this.grid.material.opacity = g || this.sel != null ? 0.3 : 0.12; if (!g) return;
     const ok = g.moving != null ? F.fits(this.L, g.id, g.x, g.z, g.rot, g.moving) : F.fits(this.L, g.id, g.x, g.z, g.rot);
     const obj = furnitureModel(g.id), tint = new THREE.MeshBasicMaterial({ color: ok ? 0x6fdc8c : 0xff6b6b, transparent: true, opacity: 0.55, depthWrite: false });
-    obj.traverse(m => { if (m.isMesh) { m.material = tint; m.castShadow = false; } }); obj.userData.noToon = true;
+    const paint = () => obj.traverse(m => { if (m.isMesh) { m.material = tint; m.castShadow = false; } }); paint(); obj.userData.noToon = true;
+    obj.userData.ready?.then(() => { if (this.ghostObj === obj) paint(); });     // 모델로 바뀐 뒤에도 미리보기 색(초록·빨강)
     obj.position.copy(this.cellCenter(g.x, g.z, F.size(g.id, g.rot))); obj.rotation.y = -g.rot * Math.PI / 2; this.root.add(obj); this.ghostObj = obj; this.ghostOk = ok;
   }
   // ---- 아래 판(가구·바닥·벽지)

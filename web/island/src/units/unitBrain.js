@@ -671,10 +671,10 @@ function improveCell(u, world) {
   if (world.canReshape(x, z) && world.heightKeepsLinks(x, z, im.target)) world.reshape(x, z, "flatten", im.target, 1);   // 그새 둘레가 바뀌어 길이 끊길 칸이면 건너뜀(#60)
   world.emit("improve", { u, kind: im.kind, x, z }); return true;
 }
-/** 쉴 때 가까운(16칸 안) 빈 벤치에 가서 앉음. 몸이 너무 큰 갈매미(자이언트)는 안 앉음 */
+/** 쉴 때 가까운(16칸 안) 빈 벤치(seat: 벤치·장식 벤치)에 가서 앉음. 몸이 너무 큰 갈매미(자이언트)는 안 앉음 */
 function sitBench(u, world) {
   if ((u.scale || 1) > 1.5) return false;
-  const b = nearest(u, [...world.buildings.values()].filter(b => b.defId === "bench" && world.isDone(b) && !b.sitter && Math.hypot(b.door.x - u.x, b.door.z - u.z) < 16), b => [b.door.x, b.door.z]);
+  const b = nearest(u, [...world.buildings.values()].filter(b => BUILDINGS[b.defId]?.seat && world.isDone(b) && !b.sitter && Math.hypot(b.door.x - u.x, b.door.z - u.z) < 16), b => [b.door.x, b.door.z]);
   if (!b || !startPath(u, world, b.door.x, b.door.z)) return false;
   b.sitter = u.unitId; u.sitOn = b.id; u.state = US.GoSit; u.activity = "rest"; return true;
 }

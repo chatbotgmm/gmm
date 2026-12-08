@@ -47,9 +47,10 @@ export class BuildingViews {
     if (this.views.get(b.id) !== v) return;                                       // 불러오는 사이 철거됐으면 버림
     holder.add(model); v.model = model; v.baseY = model.scale.y; this.lanterns.add(v, def);
     if ((def.field && def.prop) || def.asset?.startsWith("assets/deco/")) poolFor(this.scene).add(model);   // 밭 틀(칸마다 같은 모델)·Kenney 장식(종류마다 같은 모양·재질)은 묶어 그림
-    if (def.id === "bench") {                                                       // 좌판 높이를 모델에서 직접 잼(앉을 때 엉덩이를 맞춤): 칸 가운데(앞쪽으로 0.12)에서 위→아래 광선
-      holder.updateMatrixWorld(true); const o = new THREE.Vector3(0, 5, 0.2).applyMatrix4(holder.matrixWorld);
-      const hit = new THREE.Raycaster(o, new THREE.Vector3(0, -1, 0)).intersectObject(model, true)[0]; if (hit) b.seatY = hit.point.y;
+    if (def.seat) {                                                       // 좌판 높이를 모델에서 직접 잼(앉을 때 엉덩이를 맞춤): 칸 가운데(앞쪽으로 0.12)에서 위→아래 광선
+      holder.updateMatrixWorld(true);
+      for (const f of [0.2, 0.12, 0.05]) { const o = new THREE.Vector3(0, 5, f).applyMatrix4(holder.matrixWorld);   // 앞쪽 0.2에서 못 맞히면(장식 벤치는 좌판 앞 끝이 0.18) 조금씩 안쪽으로
+        const hit = new THREE.Raycaster(o, new THREE.Vector3(0, -1, 0)).intersectObject(model, true)[0]; if (hit) { b.seatY = hit.point.y; break; } }
     }
     holder.updateWorldMatrix(true, false);                                          // 모델이 이미 받아져 있으면(불러오기·같은 건물 또 짓기) 아직 한 번도 안 그려져 holder의 월드 행렬이 비어 있음 → 먼저 맞춤
     const box = new THREE.Box3().setFromObject(model); v.height = box.max.y - holder.position.y + 0.35;   // 🐦 표시는 실제 지붕 위에(holder 기준 높이)
@@ -479,7 +480,7 @@ export class UnitViews {
   }
   /** ☕ 카페(다 지은 것) 둘레 SIP_CAFE칸 안의 벤치인가(10초마다 다시 봄) — 그 벤치에 앉은 갈매미는 가까이 볼 때 코코아를 홀짝(화면만, 시뮬은 그대로) */
   benchByCafe(u) {
-    const b = u.sitOn != null && this.world.buildings.get(u.sitOn); if (!b || b.defId !== "bench") return false;
+    const b = u.sitOn != null && this.world.buildings.get(u.sitOn); if (!b || !defOf(b).seat) return false;
     const c = this.benchCafe.get(b.id), now = this.frameNo; if (c && now - c.at < 600) return c.ok;
     const ok = [...this.world.buildings.values()].some(o => o.defId === "cafe" && this.world.isDone(o) && Math.hypot(o.door.x - b.door.x, o.door.z - b.door.z) <= SIP_CAFE);
     this.benchCafe.set(b.id, { at: now, ok }); return ok;
