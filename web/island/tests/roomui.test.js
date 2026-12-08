@@ -106,6 +106,6 @@ test("방 판 CSS·HTML: 누르는 칸 44px(--hit) · 글자 토큰 · 층·탭�
 });
 test("방 이름 → 그림 · 층 숫자(층 탭 · 문 위 그림)", async () => {
   const { levelIcon, levelFloor } = await import("../src/ui/roomUi.js");
-  assert.equal(levelIcon("1층 부엌"), "🍳"); assert.equal(levelIcon("2층 큰 침실"), "🛏️"); assert.equal(levelIcon("1층 거실"), "🛋️"); assert.equal(levelIcon("원룸"), "🏠"); assert.equal(levelIcon("작은 방"), "🧸"); assert.equal(levelIcon("천장 높은 큰 방"), "🏠");
+  assert.equal(levelIcon("1층 부엌"), "🍳"); assert.equal(levelIcon("2층 큰 침실"), "🛏️"); assert.equal(levelIcon("1층 거실"), "📺"); assert.equal(levelIcon("원룸"), "🏠"); assert.equal(levelIcon("작은 방"), "🧸"); assert.equal(levelIcon("천장 높은 큰 방"), "🏠");
   assert.equal(levelFloor("2층 침실"), 2); assert.equal(levelFloor("원룸"), 0);
 });

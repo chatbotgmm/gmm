@@ -69,7 +69,7 @@ function measureAt(v, ws) {
   for (let i = 0; i < pts.length; i += 3) { if (pts[i + 2] >= zSh) { xM = Math.max(xM, Math.abs(pts[i])); yM = Math.max(yM, pts[i + 1]); } else headY = Math.max(headY, pts[i + 1]); }
   return { xM, yM, zMin, zMax, headY, wingZ };
 }
-/** 문·계단 위 그림 동그라미(2026-12-08 「UI가 화면을 너무 가림」: 「🚪 밖으로」 「🚪 1층 부엌」 「⬆ 위층」 글씨 대신). 빛나는 테 + 그림 하나, update에서 숨 쉬듯 커졌다 작아짐 */
+/** 문·계단 위 그림 동그라미(2026-12-08 「UI가 화면을 너무 가림」: 「🚪 밖으로」 「🚪 1층 부엌」 「⬆ 위층」 글씨 대신). 빛나는 테 + 그림 하나(움직임은 아직 없음) */
 function glyph(icon, ring = "#ffb347") {
   const c = document.createElement("canvas"), S = 96, x = c.getContext("2d"); c.width = c.height = S;
   const g = x.createRadialGradient(S / 2, S / 2, S * 0.28, S / 2, S / 2, S / 2); g.addColorStop(0, ring + "cc"); g.addColorStop(1, ring + "00");

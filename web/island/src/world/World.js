@@ -1013,7 +1013,7 @@ export class World {
   stepMon(d) {
     const bk = this.bank, mon = bk.mon, n = this.units.length;
     mon.days++;
-    this.applyRate(d);                                                             // 🏛️ 기준금리(R4): 은행장 자동이면 어제 물가로 고르고, 다음 날 금리를 오늘부터 듦
+    this.applyRate(d);                                                             // 🏛️ 기준금리(R4): 은행장은 어제 물가로 귀띔만 하고, 플레이어가 고른 다음 날 금리를 오늘부터 듦
     const r = mon.rateOn / 100, V = RT.demandOf(mon.rateOn), P = mon.P;
     const usedShare = mon.cap > 0 ? mon.used / mon.cap : 1;                        // 어제 한도 중 쓴 몫(자동 와인드업 방지)
     // 예금: 이자(금고에서, 한 마리 ICAP × P까지. 금고 여윳돈이 모자라면 같은 비율로 줄임) → 목표 쪽으로 하루에 절반씩
@@ -1086,7 +1086,8 @@ export class World {
     if (mon.adapt <= 0 && mon.rate === mon.rateOn) { const a = RT.autoRate(mon.rateOn, mon.P, mon.pi, mon.rquiet), old = mon.radv;
       if (a.why && !(old && old.to === a.to && old.why === a.why && d - old.d < RT.ADVICE_GAP)) { mon.radv = { to: a.to, why: a.why, d }; why = a.why; this.emit("rateAdvice", { from: mon.rateOn, to: a.to, why: a.why, P: mon.P, d }); }
       else if (!a.why) mon.radv = null; }
-    const from = mon.rateOn; mon.rateOn = mon.rate; if (from !== mon.rateOn) { mon.rquiet = 0; if (mon.radv && mon.radv.to === mon.rateOn) mon.radv = null; }   // 조언대로 들었으면 조언은 끝
+    else if (mon.adapt > 0) mon.radv = null;                                       // 적응 기간엔 조언 없음: 지난 귀띔도 지움
+    const from = mon.rateOn; mon.rateOn = mon.rate; if (from !== mon.rateOn) { mon.rquiet = 0; mon.radv = null; }   // 플레이어가 금리를 바꿨으면(조언과 달라도) 지난 귀띔은 끝: 다음 마을 날 새 물가로 다시 셈
     if (from !== mon.rateOn) this.emit("rateMove", { from, to: mon.rateOn, why, P: mon.P, d });
   }
   /** 금고 알맞음 띠 { need, lo, hi, word }(rate.js vaultBand): 최근 3일(오늘 빼고) 금고가 낸 설계비·품삯·예금 이자·축하금 */

@@ -32,7 +32,7 @@ import { VIEW, setAdv } from "./viewPrefs.js";
 import { appsVisible } from "./appUnlock.js";
 import { planInfo, bridgeInfo, planHtml, cardMeta } from "./buildView.js";
 import { summonHtml, summonButton } from "./summonView.js";
-import { bldKindOf, siteCardOf, fieldCardOf, clinicCardOf, shopCardOf, shopTabDefault, roleCardOf, PLAIN_CARD, stabToastOf } from "./bldView.js";
+import { bldKindOf, siteCardOf, fieldCardOf, clinicCardOf, shopCardOf, shopTabDefault, roleCardOf, PLAIN_CARD, stabToastOf, heldDutyOf, dutyToastOf } from "./bldView.js";
 import { scaleP } from "../world/monetary.js";
 import { TAG_MODE_DEFAULT, tagMode } from "./nameTagRules.js";
 import { splitBig, vaultMark, priceMark, moodMark } from "./chipMarks.js";
@@ -548,30 +548,30 @@ export class Hud {
     if (act === "app") { document.getElementById("houseCard").hidden = true; this.openRoleApp(t.dataset.app); return; }   // 역할 건물 카드의 앱 단추(마을회관 → 중앙은행 등)
     if (act === "shop") { const s = [...w.buildings.values()].find(o => String(o.id) === t.dataset.id); if (s) this.onGoto?.(s); return; }   // 가구 없는 집 카드: 🛍️ 잡화점으로 + 잡화점 카드
     if (act === "barista") {                                                        // ☕ 카페 바리스타 정하기(world/cafe.js)
-      const id = t.dataset.id, u = id ? w.units.find(o => String(o.unitId) === id) : null, r = w.setBarista(b.id, u ? u.unitId : null);
+      const id = t.dataset.id, u = id ? w.units.find(o => String(o.unitId) === id) : null, was = heldDutyOf(w, u), r = w.setBarista(b.id, u ? u.unitId : null);
       if (!r.ok) { this.sfx?.no?.(); this.status(r.reason, { kind: "warn" }); return; }
       this.moreOpen.set("cafe.bar", false);
-      this.status(u ? `✓ ☕ ${u.name}` : "☕ ✕", { kind: "good" });   // 규칙 되풀이 글 대신 짧게: 맡은 갈매미가 말풍선으로 대답(World.setBarista emote)
+      this.status(dutyToastOf("barista", u, was), { kind: "good" });   // 규칙 되풀이 글 대신 짧게: 맡은 갈매미가 말풍선으로 대답(World.setBarista emote)
       this.syncBldCard(); return;
     }
     if (act === "keeper") {                                                         // 🛒 시장 당번 정하기(상인 B안, world/duty.js)
-      const id = t.dataset.id, u = id ? w.units.find(o => String(o.unitId) === id) : null, r = w.setKeeper(b.id, u ? u.unitId : null);
+      const id = t.dataset.id, u = id ? w.units.find(o => String(o.unitId) === id) : null, was = heldDutyOf(w, u), r = w.setKeeper(b.id, u ? u.unitId : null);
       if (!r.ok) { this.sfx?.no?.(); this.status(r.reason, { kind: "warn" }); return; }
       this.moreOpen.set("market.keeper", false);
-      this.status(u ? `✓ 🛒 ${u.name}` : "🛒 ✕", { kind: "good" });
+      this.status(dutyToastOf("keeper", u, was), { kind: "good" });
       this.syncBldCard(); return;
     }
     if (act === "banker") {                                                         // 🏦 은행원 정하기(은행 건물 카드, world/counter.js)
-      const id = t.dataset.id, u = id ? w.units.find(o => String(o.unitId) === id) : null, r = w.setBanker(b.id, u ? u.unitId : null);
+      const id = t.dataset.id, u = id ? w.units.find(o => String(o.unitId) === id) : null, was = heldDutyOf(w, u), r = w.setBanker(b.id, u ? u.unitId : null);
       if (!r.ok) { this.sfx?.no?.(); this.status(r.reason, { kind: "warn" }); return; }
-      this.status(u ? `✓ 🏦 ${u.name}` : "🏦 ✕", { kind: "good" });
+      this.status(dutyToastOf("banker", u, was), { kind: "good" });
       this.syncBldCard(); return;
     }
     if (act === "doctor") {
-      const id = t.dataset.id, u = id ? w.units.find(o => String(o.unitId) === id) : null, r = w.setDoctor(b.id, u ? u.unitId : null);
+      const id = t.dataset.id, u = id ? w.units.find(o => String(o.unitId) === id) : null, was = heldDutyOf(w, u), r = w.setDoctor(b.id, u ? u.unitId : null);
       if (!r.ok) { this.sfx?.no?.(); this.status(r.reason, { kind: "warn" }); return; }
       this.moreOpen.set("clinic.doc", false);
-      this.status(u ? `✓ 🩺 ${u.name}` : "🩺 ✕", { kind: "good" });
+      this.status(dutyToastOf("doctor", u, was), { kind: "good" });
       this.syncBldCard();
     }
   }

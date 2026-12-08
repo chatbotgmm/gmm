@@ -93,6 +93,14 @@ test("은행장은 금리를 안 바꾸고 귀띔만: 띠 위면 올리자고 �
   w.applyRate(20); assert.equal(w.rateNow(), 2.5); assert.equal(mv.length, 1);
 });
 
+test("지난 귀띔은 하루를 넘기지 않음: 조언과 다르게 바꿔도, 적응 기간이어도 지움", () => {
+  const w = town(), mon = w.bank.mon; mon.adapt = 0; mon.rquiet = 5;
+  mon.radv = { to: 3, why: "high", d: 8 }; w.setRate(2.5); assert.deepEqual(w.monInfo().advice, { to: 3, why: "high", d: 8 }, "고르기만 했을 땐 아직 보임");
+  w.applyRate(9); assert.equal(w.rateNow(), 2.5); assert.equal(mon.radv, null, "금리가 바뀐 날 지난 귀띔은 끝"); assert.equal(w.monInfo().advice, null);
+  const v = town(), m2 = v.bank.mon; m2.adapt = 2; m2.radv = { to: 3, why: "high", d: 8 };
+  v.applyRate(9); assert.equal(m2.radv, null, "적응 기간엔 귀띔 없음");
+});
+
 test("famesim 꼴: 귀띔을 듣고 바로 setRate하면 예전 자동처럼 같은 날 바뀜(시뮬 도구 쪽 모델)", () => {
   const w = town(), mon = w.bank.mon; mon.adapt = 0; mon.rquiet = 5; mon.P = 1.2; mon.pi = 0.01;
   w.on("rateAdvice", e => w.setRate(e.to)); w.applyRate(9); assert.equal(w.rateNow(), 2.5); assert.equal(mon.rquiet, 0); assert.equal(w.monInfo().advice, null);

@@ -155,7 +155,16 @@ export function pickerHtml(list, act, onId) {
     return `<button type="button" data-act="${act}" data-id="${bdEsc(o.id)}" aria-pressed="${on}" aria-label="${bdEsc(o.aria ?? o.name + (o.note ? `, ${o.note}` : ""))}"${cls ? ` class="${cls}"` : ""}><b>${on ? "✓ " : ""}${bdEsc(o.name)}</b><small aria-hidden="true">${marks}</small></button>`; }).join("")}</div>`;
 }
 /** 이 갈매미가 지금 맡은 당번 역할(건물의 barista·banker·doctor·keeper 칸, 없으면 null) */
-const heldRoleOf = (w, u) => { for (const b of w.buildings.values()) for (const r of Object.keys(DUTY_ROLES)) if (b[r] === u.unitId) return r; return null; };
+const heldRoleOf = (w, u) => heldDutyOf(w, u)?.role ?? null;
+/** 이 갈매미가 지금 맡은 당번 자리 { b, role }(없으면 null). 당번을 고르기 전에 잡아 두고 dutyToastOf에 넘김 */
+export const heldDutyOf = (w, u) => { if (!u) return null; for (const b of w.buildings.values()) for (const r of Object.keys(DUTY_ROLES)) if (b[r] === u.unitId) return { b, role: r }; return null; };
+/** 당번을 정한 뒤 알림 한 줄: 「✓ 🏦 이름」. 다른 당번 자리(was, heldDutyOf로 미리 잡은 것)에서 빠져 그 자리가 비었으면 「🩺 ✕」를 덧붙임(흐린 단추를 눌렀을 때 다른 건물이 말없이 비지 않게, 2026-12-08 검토).
+ *  같은 역할의 다른 건물로 옮긴 경우는 덧붙이지 않음(그림이 겹쳐 헷갈림) */
+export function dutyToastOf(role, u, was) {
+  const ic = DUTY_ROLES[role]?.icon ?? ""; if (!u) return `${ic} ✕`;
+  const left = was && was.role !== role && was.b?.[was.role] !== u.unitId ? ` ${DUTY_ROLES[was.role].icon} ✕` : "";
+  return `✓ ${ic} ${u.name}${left}`;
+}
 /** 당번 후보 목록: 「없음」(손님이 스스로 · 침대만) + 아프지 않은 갈매미(지금 맡은 갈매미는 아파도). role = 건물 칸 이름과 같음 */
 const dutyList = (w, b, role, none, rest) => [{ id: "", name: "없음", icon: none[0], aria: `${DUTY_ROLES[role].name} 없음, ${none[1]}` },
   ...w.units.filter(u => !u.sick || u.unitId === b[role]).map(u => ({ id: u.unitId, name: u.name, note: dutyNote(u, role, rest, w), mk: pickMarks(u, role, w.units, heldRoleOf(w, u)) }))];

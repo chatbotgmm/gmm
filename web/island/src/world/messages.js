@@ -107,7 +107,7 @@ export const MSG_KINDS = {
   inflation: ({ pi, P }) => [{ room: "bank", icon: "📈", text: `하루 +${msgPct(pi)}%, 물가 ${Math.round((P || 1) * 100)}. 기준금리를 올리면 내려가요`, eco: true, act: msgGoRate }],
   deflation: () => [{ room: "bank", icon: "🧊", text: "값이 자꾸 내려가요. 재료를 못 파는 갈매미가 생길지도 몰라요", eco: true }],
   priceStable: () => [{ room: "bank", icon: "📊", text: "사흘째 값이 그대로예요. 덕분에 마을 점수가 올랐어요", eco: true }],
-  monStart: () => [{ room: "bank", icon: "🏛️", text: "은행에 중앙은행 창구를 열었어요. 기준금리는 정해 주시면 제가 귀띔해 드릴게요", eco: true }],
+  monStart: () => [{ room: "bank", icon: "🏛️", text: "은행에 중앙은행 창구를 열었어요. 기준금리는 정하시면 돼요. 필요할 때 귀띔해 드릴게요", eco: true }],
   // 🏛️ 기준금리(개편 R4): 바뀐 날 한 줄(마을 하루에 많아야 한 번, 같은 소식은 실제 한 시간에 한 번) · 금고 남아돎(사태마다 한 번)
   rateMove: ({ from, to }) => { const up = to > from;   // 금리는 플레이어만 바꿈(2026-12-08): 바뀐 날 한 줄
     return [{ room: "bank", icon: "🏛️", text: `말씀하신 대로 오늘부터 기준금리 ${msgRatePct(to)}예요. ${up ? "갈매미들이 저금을 늘리고 조금 덜 쓸 거예요" : "갈매미들이 조금 더 쓰고 집도 잘 살 거예요"}`, act: msgGoRate }]; },

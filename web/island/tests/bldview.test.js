@@ -70,3 +70,17 @@ test("잡화점 옷 탭: 옷마다 값과 '가진 갈매미 n/N'(= clothes에 �
   const f = V.shopCardOf(s, w, "furn").parts.join(""); clean(f); assert.match(f, /침대/); assert.match(f, /🪙18/);
   w.air = 3; assert.equal(V.shopTabDefault(w), "clothes"); w.air = 20; assert.equal(V.shopTabDefault(w), "furn");
 });
+
+test("당번 알림: 다른 당번 자리에서 빠져 그 건물이 비면 그 그림 + ✕를 덧붙임(흐린 단추가 말없이 빼지 않게)", () => {
+  const w = fresh(), u = w.units[0];
+  const cl = placeNear(w, "clinic", u.x, u.z), bk = [...w.buildings.values()].find(b => b.defId === "bank") || placeNear(w, "bank", u.x, u.z);
+  assert.ok(cl && bk);
+  assert.equal(V.heldDutyOf(w, u), null);
+  assert.equal(V.dutyToastOf("banker", u, null), `✓ 🏦 ${u.name}`);
+  assert.equal(V.dutyToastOf("banker", null, null), "🏦 ✕");
+  assert.equal(w.setDoctor(cl.id, u.unitId).ok, true);
+  const was = V.heldDutyOf(w, u); assert.equal(was.role, "doctor"); assert.equal(was.b, cl);
+  assert.equal(w.setBanker(bk.id, u.unitId).ok, true); assert.equal(cl.doctor, null, "의원이 빔");
+  assert.equal(V.dutyToastOf("banker", u, was), `✓ 🏦 ${u.name} 🩺 ✕`);
+  assert.equal(V.dutyToastOf("banker", u, V.heldDutyOf(w, u)), `✓ 🏦 ${u.name}`, "같은 자리를 다시 고르면 덧붙이지 않음");
+});

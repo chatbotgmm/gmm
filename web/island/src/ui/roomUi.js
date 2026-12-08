@@ -53,9 +53,9 @@ export function roomFitStep(box, free, pad) {
 }
 
 /** 방 이름 → 그림(2026-12-08 「UI가 화면을 너무 가림」: 층 탭과 문 위 글씨 「1층 부엌」 「⬆ 위층」 대신). 이름은 읽어 주기·툴팁으로만 */
-export function levelIcon(name = "") {
+export function levelIcon(name = "") {   // 거실은 📺: 🛋️는 아늑함 알약이라 같은 머리 줄에서 두 뜻이 되지 않게
   const s = String(name);
-  return /부엌/.test(s) ? "🍳" : /침실/.test(s) ? "🛏️" : /거실/.test(s) ? "🛋️" : /욕실|목욕/.test(s) ? "🛁" : /큰 방|원룸/.test(s) ? "🏠" : /작은 방/.test(s) ? "🧸" : "🚪";
+  return /부엌/.test(s) ? "🍳" : /침실/.test(s) ? "🛏️" : /거실/.test(s) ? "📺" : /욕실|목욕/.test(s) ? "🛁" : /큰 방|원룸/.test(s) ? "🏠" : /작은 방/.test(s) ? "🧸" : "🚪";
 }
 /** 방 이름의 층 번호(「2층 침실」 → 2, 없으면 0) */
 export const levelFloor = name => { const m = /(\d+)층/.exec(String(name || "")); return m ? +m[1] : 0; };
