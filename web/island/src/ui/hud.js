@@ -34,10 +34,11 @@ import { summonHtml, summonButton } from "./summonView.js";
 import { bldKindOf, siteCardOf, fieldCardOf, clinicCardOf, shopCardOf, shopTabDefault, roleCardOf, PLAIN_CARD, stabToastOf } from "./bldView.js";
 import { scaleP } from "../world/monetary.js";
 import { TAG_MODE_DEFAULT, tagMode } from "./nameTagRules.js";
+import { splitBig, vaultMark, priceMark, moodMark } from "./chipMarks.js";
 import { dreamShopHtml, dreamShopKey, dreamShopCan } from "./dreamShopView.js";
 import { stateLabelOf, giftPickHtml, giftSwaps, GIFT_IN_MIN, stampShopHtml, stampShopKey, stampBadge, FORM_ICONS, petButtonOf, gullCardOf, gullMiniLine, gullDetailParts } from "./gullView.js";
 import { mountUpgrade, hideUpgrade } from "./upgradeView.js";
-import { townAppHtml, marketAppHtml, priceCellHtml, dailyHead, wishListHtml, dexCounts, dexHeadHtml, toastHtml } from "./appViews.js";
+import { townAppHtml, marketAppHtml, priceCellHtml, dailyHead, wishListHtml, dexCounts, dexHeadHtml, toastHtml, toastParts } from "./appViews.js";
 import { kwSegs, kwFill, kwDict } from "./talkKeys.js";
 import { phoneTopHtml, contactsEmptyHtml, callsHtml, msgListHtml, msgThreadHtml, msgTitleOf, roomIdOf, soonHtml } from "./homeApps.js";
 import { bagViewHtml, bagEntries, bagFresh, bagCounts, bagGive, giftFaces, BAG_SAY } from "./bagView.js";
@@ -59,6 +60,9 @@ import { juHaptic } from "./haptics.js";
 /** ⏩ 배속 설명은 여기 한 곳에만 둠(설정의 배속 줄 · 도움말 #speedHelp) */
 export const SPEED_NOTE = "갈매미 걸음과 일, 공사, 밭 일이 빨라져요. 해와 날짜는 실제 시각을 따라요.";
 
+/** 마을 소식 알림 줄: 아이콘 + 머리 낱말만(「 · 」·「 (」 뒤 꼬리는 지난 알림에서 다 봄) — 글 대신 그림으로(정신없음 정리) */
+export const toastShort = text => { const p = toastParts(text, { keepTail: false }); return `${p.icon ? p.icon + " " : ""}${p.head}${p.tail || p.cutTail ? " …" : ""}`; };   // 뒤가 더 있으면 「…」(지난 알림에서 다 봄)
+export const TOAST_NEWS_MS = [3000, 3800];
 const escHtml = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);   // 글을 그대로 보여 주기(태그로 읽히지 않게)
 /** 💌 편지 그림 타일 하나(ui/awayTiles.js의 { icon, big, small, go, label, gull }) · i = 들어오는 차례(톡톡 튀어나오는 지연), at = 목록 속 번호 */
 function letterTileHtml(t, i, at = i) {
@@ -88,6 +92,17 @@ const uiAutoScale = () => uiCoarse() ? 1 : Math.max(1, Math.min(2, Math.floor(Ma
 const BUILD_CATS = [["all", "전체"], ["home", "집"], ["work", "시설"], ["deco", "장식"], ["road", "교통"]];
 const buildCatOf = d => d.house ? "home" : d.deco ? "deco" : d.stairs || d.bridge || d.pier ? "road" : "work";
 const cardPut = (node, t) => { if (node.textContent !== t) node.textContent = t; };
+/** 위 네비 칸 큰 값: 「🏦 48」 → 아이콘(.tn-i) + 숫자(.tn-n) 두 조각(세로 폰은 CSS로 시각 숫자를 접음). 바뀔 때만 씀 */
+const bigPut = (node, t) => { if (node._big === t) return; node._big = t; const [i, n] = splitBig(t);
+  if (!node._i) { node.textContent = ""; node._i = el("span", "tn-i"); node._n = el("span", "tn-n"); node.append(node._i, node._n); }
+  node._i.textContent = i; node._n.textContent = n; };
+/** 칸 오른쪽 위 작은 표시(.tn-m, 읽어 주지 않음 — 낱말은 aria-label에) */
+const markPut = (chip, t) => { let m = chip._m; if (!m) { m = chip._m = document.createElement("i"); m.className = "tn-m"; m.setAttribute("aria-hidden", "true"); chip.appendChild(m); }
+  if (m.textContent !== t) m.textContent = t; m.hidden = !t; };
+/** ☀️ 칸 기온 숫자(.tn-t): 춥거나 더울 때만 「−6°」 — 빈 글이면 숨김 */
+const tempPut = (chip, t) => { let e = chip._t; if (!e) { if (!t) return; e = chip._t = document.createElement("span"); e.className = "tn-t"; chip.appendChild(e); }
+  if (e.textContent !== t) e.textContent = t; e.hidden = !t; };
+const labelPut = (node, t) => { if (node.getAttribute("aria-label") !== t) node.setAttribute("aria-label", t); };
 const toneSet = (node, t) => { if ((node.dataset.tone || null) !== (t || null)) { if (t) node.dataset.tone = t; else delete node.dataset.tone; } };   // 위 네비 칸 색(data-tone)   // 바뀐 글자만 고침(따라가기 카드)
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
@@ -619,7 +634,7 @@ export class Hud {
   /** ☀️ 칸 큰 값: 시각. ⏩ 배속은 칸 폭이 늘지 않게 오른쪽 위 작은 딱지(data-speed, CSS ::before) */
   drawTimeChip() {
     const sp = this.edition?.speed ?? 1, c = this.chipTime; if (!c || !this.timeLabel) return;
-    cardPut(this.chipParts.tv, this.timeLabel());                                   // 큰 값: 「☀️ 12:30」 · 배속은 오른쪽 위 작은 딱지(data-speed)
+    bigPut(this.chipParts.tv, this.timeLabel());                                   // 큰 값: 「☀️ 12:30」 · 배속은 오른쪽 위 작은 딱지(data-speed)
     c.classList.toggle("fast", sp > 1); const d = sp > 1 ? `×${sp}` : ""; if ((c.dataset.speed || "") !== d) { if (d) c.dataset.speed = d; else delete c.dataset.speed; }
   }
   /** 무료판에서 배속을 누름: 🔒 유료판 기능 안내 + 설정의 판 줄로 가는 바로가기 */
@@ -1031,7 +1046,7 @@ export class Hud {
   /** 보상(ui/rewardView.js small): +n이 금고 칩으로 날아가는 동안 칩은 들어오기 전 값으로 잠깐 둠(ms 뒤엔 저절로 지금 값). 닿으면 vaultSpent(+n, { count: true })가 올려 셈 */
   holdVault(n, ms = 2000) {
     const w = this.world; if (!w?.economy || !this.chipParts || !(n > 0)) return;
-    this.countShown = Math.floor(w.bank?.vault ?? 0) - n; this.countEnd = performance.now() + ms; cardPut(this.chipParts.vv, this.vaultBig(this.countShown));
+    this.countShown = Math.floor(w.bank?.vault ?? 0) - n; this.countEnd = performance.now() + ms; bigPut(this.chipParts.vv, this.vaultBig(this.countShown));
   }
   /** 칩 숫자: 지금 보이는 값(또는 나가기 전 값)에서 금고 값까지 VF_COUNT_MS 동안 줄어듦(n < 0 = 들어온 돈: 올라감 + 초록 글). 움직임 줄이기면 바로 새 값(색 글은 그대로 — 움직임이 아님) */
   countVault(n) {
@@ -1045,7 +1060,7 @@ export class Hud {
     const step = () => {
       const now = performance.now(), k = (now - this.countT0) / VF_COUNT_MS, live = Math.floor(this.world?.bank?.vault ?? this.countTo);
       if (live !== this.countTo) { this.countTo = live; }                         // 세는 동안 금고가 또 바뀌면 그 값으로
-      this.countShown = countAt(this.countFrom, this.countTo, k); cardPut(this.chipParts.vv, this.vaultBig(this.countShown));
+      this.countShown = countAt(this.countFrom, this.countTo, k); bigPut(this.chipParts.vv, this.vaultBig(this.countShown));
       if (k < 1) this.countRaf = requestAnimationFrame(step); else { this.countRaf = 0; this.countEnd = 0; this.drawMoneyChips(); }
     };
     this.countRaf = requestAnimationFrame(step);
@@ -1217,9 +1232,11 @@ export class Hud {
     if (!spot) { bd.hidden = true; return; }
     bd.style.left = `${Math.round(spot.left)}px`; bd.style.top = `${Math.round(spot.top)}px`;
   }
-  toastMs(it) { return toastHtml(it.text, { keepTail: !it.q || it.full }).len > 40 ? 6500 : 4500; }
+  /** 머무는 시간: 마을 소식(차례 알림)은 아이콘 + 짧은 낱말만이라 빨리(정신없음 정리: 3~3.8초) · 버튼·도구의 대답, 꼭 읽을 안내(full), 누를 곳이 있는 소식은 예전대로 */
+  toastMs(it) { if (it.q && !it.full && !it.who && !it.at && !it.act) { const n = toastShort(it.text).length; if (n <= 24) return n > 14 ? TOAST_NEWS_MS[1] : TOAST_NEWS_MS[0]; }   // 짧은 소식만 빨리 · 누를 곳이 있거나(at·act) 보이는 글이 긴 것은 예전대로
+    return toastHtml(it.text, { keepTail: !it.q || it.full }).len > 40 ? 6500 : 4500; }
   toastShow(it, ms) {
-    this.toastCur = it; const t = it.who ? faceStripHtml(it) : toastHtml(it.text, { keepTail: !it.q || it.full, count: it.n });   // 💬 메시지: 보낸 이 얼굴 + 이름 + 한 줄(설계 m06)   // 아이콘 + 핵심 낱말 굵게 · 마을 소식의 긴 꼬리말은 지난 알림에서만
+    this.toastCur = it; const t = it.who ? faceStripHtml(it) : toastHtml(it.q && !it.full && !it.at && !it.act ? toastShort(it.text) : it.text, { keepTail: !it.q || it.full, count: it.n });   // 마을 소식: 아이콘 + 굵은 머리 낱말만(꼬리말은 지난 알림에서)   // 💬 메시지: 보낸 이 얼굴 + 이름 + 한 줄(설계 m06)   // 아이콘 + 핵심 낱말 굵게 · 마을 소식의 긴 꼬리말은 지난 알림에서만
     if (this.msgHtml !== t.html) { this.msgHtml = t.html; this.msg.innerHTML = t.html; } this.msg.dataset.kind = it.kind; this.msg.hidden = false;
     if (!!it.who !== this.msg.classList.contains("face")) this.msg.classList.toggle("face", !!it.who);
     const go = it.act?.label || (it.who ? "💬 대화방 열기" : it.at && atLabel(this.world, it.at));   // 누르면 그곳으로(따라가기 · 건물): 그때만 손가락을 받음(CSS #msg[data-go])
@@ -1282,15 +1299,18 @@ export class Hud {
     if (document.body.dataset.mode === "edit" && this.tools?.mode === "nature") this.drawNatureMeta();
     const sat = w.avgSat ? w.avgSat() : 50, small = this.phoneForm, p = this.chipParts;
     const hungry = hungerCall(w, J.HUNGRY); this.hungry = hungry;                    // 배고픔: 내가 손쓸 수 있을 때만(시장·저장고가 없을 때) 🐦 칸 낱말이 「😣 배고파요」(예전 따로 뜨던 띠)
-    { const c = popCellOf(w.units.length, sat, { hungry: !!hungry, adv: VIEW.adv }); cardPut(p.uv, c.big); cardPut(p.us, this.cellWord(c.word)); toneSet(this.chipPop, c.tone);
-      const tip = hungry ? `${josa(hungry.name, "이", "가")} 배고파요. 시장을 지으면 배불러요` : "주민 수와 마을 기분. 누르면 📞 연락처"; if (this.chipPop.dataset.tip !== tip) { this.chipPop.dataset.tip = tip; this.chipPop.setAttribute("aria-label", `${c.big} ${c.word}`); } }
+    { const c = popCellOf(w.units.length, sat, { hungry: !!hungry, adv: VIEW.adv }); bigPut(p.uv, c.big); cardPut(p.us, this.cellWord(c.word)); toneSet(this.chipPop, c.tone); markPut(this.chipPop, hungry ? "🍗" : moodMark(c.word));   // 낱말 대신 얼굴 표정 · 배고픔은 다른 그림(🍗 — 속상함 😣과 모양으로 구분)
+      const tip = hungry ? `${josa(hungry.name, "이", "가")} 배고파요. 시장을 지으면 배불러요` : "주민 수와 마을 기분. 누르면 📞 연락처"; if (this.chipPop.dataset.tip !== tip) this.chipPop.dataset.tip = tip; labelPut(this.chipPop, `주민 ${w.units.length}마리, ${c.word.replace(/^\p{Extended_Pictographic}\uFE0F? /u, "")}`); }
     { const il = isleOf(w); cardPut(p.name, il.name); cardPut(p.day, `${il.day}일째`); const r = document.getElementById("chipRank"), st = starRow(il.stars); cardPut(r, st);
-      const al = `마을 별 ${il.stars}개`; if (r.getAttribute("aria-label") !== al) r.setAttribute("aria-label", al); }
+      const al = `${il.name} ${il.day}일째, 마을 별 ${il.stars}개`; if (r.getAttribute("aria-label") !== al) r.setAttribute("aria-label", al); r.dataset.day = String(il.day); }   // 세로 폰·가로 폰: 섬 이름은 접고 별 칸에 날만 작게(CSS ::before)
     const mb = document.getElementById("mapBtn"), mt = small ? "🗺️" : "🗺️ 지도";       // 글자만 바꿈(키 힌트 칸은 그대로)
     if (mb.firstChild?.nodeType === 3) { if (mb.firstChild.nodeValue !== mt) mb.firstChild.nodeValue = mt; } else mb.prepend(mt);
     if (this.timeLabel) this.drawTimeChip();
     if (this.weatherNow) { const wx = this.weatherNow(), t = tempChipOf(w.air, "portrait");   // ☀️ 칸 작은 줄: 「❄️ −4° 눈」(기온 색: 4° 이하 파랑, 24° 이상 주황)
-      cardPut(p.ts, `${wx.icon} ${t.text} ${wx.name}`); if ((p.ts.dataset.tone || null) !== t.tone) { if (t.tone) p.ts.dataset.tone = t.tone; else delete p.ts.dataset.tone; } }
+      cardPut(p.ts, `${wx.icon} ${t.text} ${wx.name}`); if ((p.ts.dataset.tone || null) !== t.tone) { if (t.tone) p.ts.dataset.tone = t.tone; else delete p.ts.dataset.tone; }
+      markPut(this.chipTime, wx.kind === "clear" ? "" : wx.icon); toneSet(this.chipTime, t.tone);   // 낱말(폭풍) 대신 날씨 그림 — 맑음은 비움(큰 🌙/☀️가 낮밤·맑음을 이미 말함: 밤에 ☀️가 붙지 않게)
+      tempPut(this.chipTime, t.tone ? t.text : "");                                  // 춥거나 더울 때만 기온 숫자(「−6°」 — 색만으로 알리지 않게) · 보통 기온은 아무것도 없음
+      labelPut(this.chipTime, `${this.timeLabel ? this.timeLabel().replace(/^\S+\s+/u, "") : ""} ${wx.name} ${t.text}`.trim()); }
     this.drawGoal(small);
     if (this.app === "wish" || this.app === "market") { this.appT = (this.appT || 0) + 1; if (this.appT % 5 === 0) this.refreshApp(); }
     if (!this.phone.hidden && this.app && this.app !== "phone" && this.app !== "dex") this.refreshApp();
@@ -1354,13 +1374,16 @@ export class Hud {
     const w = this.world, bk = w.bank || {}, eco = !!w.economy, p = this.chipParts;
     const v = this.vaultChip(bk.vault ?? 0), c = this.chipVault;
     const cell = vaultCellOf({ economy: eco, vault: bk.vault ?? 0, owed: bk.owed ?? 0, state: eco && w.vaultState ? w.vaultState() : "ok", coins: w.res?.coins ?? 0, keep: eco && w.vaultKeep ? w.vaultKeep() : 0 });
-    if (!(this.countEnd > performance.now())) cardPut(p.vv, cell.big);              // 줄어드는 숫자를 보이는 동안은 countVault가 씀
+    if (!(this.countEnd > performance.now())) bigPut(p.vv, cell.big);              // 줄어드는 숫자를 보이는 동안은 countVault가 씀
     cardPut(p.vt, this.cellWord(cell.word));
     const tone = eco ? cell.tone : null; if ((c.dataset.tone || null) !== tone) { if (tone) c.dataset.tone = tone; else delete c.dataset.tone; }
-    if (c.dataset.tip !== v.tip) { c.dataset.tip = v.tip; c.setAttribute("aria-label", v.tip); }
+    if (c.dataset.tip !== v.tip) c.dataset.tip = v.tip; labelPut(c, `${cell.big.replace(/^\S+\s+/u, "금고 ")} ${cell.word.replace(/^\p{Extended_Pictographic}\uFE0F? /u, "")}. ${v.tip}`);
+    const vm = eco ? vaultMark(cell.tone) : { lv: null, alert: "" }; markPut(c, vm.alert);   // 낱말 대신 막대 칸 수(0~3) + 바닥·모자람엔 「!」(색만으로 알리지 않게)
+    const lv = vm.lv == null ? null : String(vm.lv); if ((c.dataset.lv || null) !== lv) { if (lv) c.dataset.lv = lv; else delete c.dataset.lv; }
+    if (lv && !c._g) { c._g = el("span", "tn-g"); c._g.setAttribute("aria-hidden", "true"); c._g.append(el("i"), el("i"), el("i")); c.appendChild(c._g); }
     const pr = eco ? priceCellOf(w.monInfo?.()) : null;                              // 📈 물가 칸: 중앙은행이 있는 섬만(없으면 세 칸)
     if (this.chipPrice.hidden !== !pr) this.chipPrice.hidden = !pr;
-    if (pr) { cardPut(p.pv, pr.big); cardPut(p.ps, pr.word); toneSet(this.chipPrice, pr.tone); }
+    if (pr) { bigPut(p.pv, pr.big); cardPut(p.ps, pr.word); toneSet(this.chipPrice, pr.tone); markPut(this.chipPrice, priceMark(pr.tone)); labelPut(this.chipPrice, `물가 ${splitBig(pr.big)[1]}, ${pr.word}`); }   // 낱말 대신 화살표 방향
   }
   // ---- 따라가기 카드(#info): 뼈대는 한 번만 만들고, 그 뒤로는 글자·색만 고침(누르는 중에 다시 그려져 누름이 사라지지 않게).
   //      가독성 개편(#31): 이름 → 지금 하는 일(가장 큰 글) → 경고 알약 최대 2개 → 기분·배·기운 세 칸 → 🌱 성장 노트 링크 → 행동(주요 1 + 보조 3).

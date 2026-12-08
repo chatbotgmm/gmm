@@ -14,6 +14,9 @@ export const cropModelK = (p, season) => ({ carrot: 0, cabbage: 1, onion: 2 })[c
 export const PULL_SECS = 0.45;   // 🌱 거둔 칸 작물이 쏙 뽑혀 올라가는 시간(화면만, 값과 무관)
 /** 화면에 이름표를 띄울 구역: 건물 자리(은행·시장)만. 연못·숲·고지대·동굴·낚시터·밭·작은 섬 같은 자연·지형 이름표는 띄우지 않음(사용자 요청) */
 export const ZONE_LABELED = new Set(["bank", "market"]);
+/** 구역 이름표(🏦 공식은행 · 시장)를 건설 밖에서 보이는 거리(m): 기본 시점(폰 30 m)보다 가까이 확대했을 때만 */
+export const ZONE_NEAR = 20;
+const _zoneP = new THREE.Vector3();
 
 const _lifeP = new THREE.Vector3(), _lifeM = new THREE.Matrix4(), _lifeC = new THREE.Color();
 // 밭 칸: 흙 판(촉촉함 색) · 자라는 단계 3가지 · 목마른 칸 위 💧 · 물 줄 때 물방울
@@ -253,10 +256,12 @@ export class LifeViews {
       if (e._sc !== sc) { e._sc = sc; e.style.setProperty("--s", sc); } if (e._op !== op) { e._op = op; e.style.opacity = op; }
       if (this.tagBlock && e._bw) { const k = +sc, x = (tmp.x * 0.5 + 0.5) * w, hw = e._bw * k / 2; this.tagBlock(i, x - hw, y - 10 - e._bh * k, x + hw, y); }   // 이 말풍선 밑의 남의 이름표는 옅게(render/nameTags.js)
     });
+    const edit = typeof document !== "undefined" && document.body?.dataset.mode === "edit";
     for (const { z, e } of this.zoneEls) {
       const zy = z.id === "cave" ? Math.max(0, this.world.grid.get(Math.floor(z.x), Math.floor(z.z))?.elevation ?? 0) : 0;   // 동굴 이름표: 옮긴 자리 높이를 따라감(꾸미기)
       tmp.set(toWorldX(z.x + 0.5), 2.6 + zy, toWorldZ(z.z + 0.5)).project(camera);
-      const on = this.showZones && tmp.z <= 1 && Math.abs(tmp.x) < 1.3 && Math.abs(tmp.y) < 1.3; showEl(e, on);
+      const close = edit || camera.position.distanceTo(_zoneP.set(toWorldX(z.x + 0.5), 2.6 + zy, toWorldZ(z.z + 0.5))) < ZONE_NEAR;   // 건물 이름표(🏦 공식은행)는 건설 중이나 가까이 확대했을 때만(정신없음 정리)
+      const on = this.showZones && close && tmp.z <= 1 && Math.abs(tmp.x) < 1.3 && Math.abs(tmp.y) < 1.3; showEl(e, on);
       if (on) placeEl(e, (tmp.x * 0.5 + 0.5) * w, (-tmp.y * 0.5 + 0.5) * h);
     }
   }

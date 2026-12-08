@@ -328,6 +328,7 @@
   #houseCard[data-kind]:not([data-kind="house"]) > span.upgWhy.dim { order: 1; flex: 1 0 100%; align-self: auto; }   /* 업그레이드 못 하는 까닭은 단추 밑에(.dim이라 위 span.dim 규칙에 끌려 제목 줄로 가지 않게) */
   .badge { position: absolute; transform: translate(-50%, -100%); background: #fff; border-radius: var(--r-md); padding: calc(2*var(--u)) calc(7*var(--u)); font-size: var(--fs-sm);
     box-shadow: var(--e-1); white-space: nowrap; text-align: center; z-index: 1; }   /* 건물 표시는 🤧·💧 위(글이 가려지지 않게) */
+  .badge.dots { padding: 0 calc(5*var(--u)); font-size: calc(9*var(--u)); letter-spacing: .1em; line-height: 1.6; color: var(--c-ink-2); background: rgba(255,255,255,.85); }   /* 안의 갈매미 수(멀리서): 작은 점만 — 가까이 확대하면 「🐦 3」(render/views.js OCC_NEAR) */
   .badge .b2 { display: block; font-weight: 600; color: var(--c-ink-2); } .badge .b2[hidden] { display: none; }   /* 공사장 둘째 줄(준비 단계): 첫 줄보다 옅게 */
   .sickb { position: absolute; transform: translate(-50%, -100%); pointer-events: none; font-size: var(--fs-body); line-height: 1; padding: calc(3*var(--u)) calc(4*var(--u)); border-radius: var(--r-pill);
     background: #fffdf8; border: calc(2*var(--u)) solid #4a3a2a22; box-shadow: 0 calc(2*var(--u)) calc(5*var(--u)) rgba(40, 30, 20, .22); }   /* 아픈 갈매미 머리 위 🤧(말풍선이 뜨면 숨김) */
@@ -1511,7 +1512,7 @@
   :where(html[data-form="portrait"]) #topNav .tn-r1 .kbd { display: none; }   /* 세로 폰: 키 힌트 칸이 섬 이름과 날을 밀어내지 않게 */
   #topNav #menuBtn { font-weight: 700; }
   #stat { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: calc(6*var(--u)); }
-  #stat > .tn-c { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(1*var(--u)); min-width: 0; min-height: calc(52*var(--u));
+  #stat > .tn-c { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(1*var(--u)); min-width: 0; min-height: max(44px, var(--hit-sm));
     padding: calc(4*var(--u)) calc(3*var(--u)); border-radius: calc(12*var(--u)); background: rgba(40,30,10,.06); box-shadow: none; color: var(--c-ink); line-height: 1.2; white-space: nowrap; }
   #stat > .tn-c[hidden] { display: none; }
   #stat .tn-v { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-body); font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -1542,9 +1543,49 @@
   :where(html[data-form="landscape"]) #topNav #goalLine { flex: 1 0 100%; }
   :where(html[data-form="landscape"]) body:not([data-mode="edit"]) #stat { flex-basis: 0; min-width: 0; }
   :where(html[data-form="landscape"]) #topNav { width: min(calc(560*var(--u)), 100%); } :where(html[data-form="landscape"]) #topNav .tn-r1 .kbd { display: none; }   /* 가로 폰: 시각·물가 값이 말줄임되지 않게 조금 넓히고 키 힌트는 뺌(터치) */
-  :where(html[data-form="landscape"]) body:not([data-mode="edit"]) #stat > :is(#chipPop[data-tone="warn"], #chipVault:is([data-tone="low"], [data-tone="empty"])) .tn-s:not(:empty) { display: block; }   /* 경고 낱말(배고파요·바닥)은 가로 폰에서도 보임: 색만으로 알리지 않게 */   /* 가로 폰: 네 칸과 별·지도·메뉴가 정말 한 줄에(네 칸이 제 폭을 고집하면 1줄이 아래로 밀려 카드가 화면 높이의 40%를 먹음) */
   body[data-mode="edit"] :is(#stat > :not(#chipVault), #topNav #goalLine) { display: none; }   /* 건설 중엔 상태 칸을 내 금고만(설계비·품삯이 여기서 나감) */
   body[data-mode="edit"] #topNav { width: auto; }
+  /* ===== 🧭 정신없음 정리: 위 네비를 낮게 — 1줄 별(날)·네 칸·지도·메뉴 / 2줄 지금 할 일. 칸의 낱말(알맞음·오르는 중·아주 좋음·폭풍)은 접고
+     그림·모양·색으로(ui/chipMarks.js): 오른쪽 위 작은 표시(.tn-m: 날씨 · 물가 화살표 · 기분 얼굴 · 금고 「!」) + 금고 막대 칸 수(.tn-g).
+     낱말은 칸의 aria-label과 누르면 열리는 앱에 그대로. 누르는 칸은 44px 이상 ===== */
+  #topNav { flex-direction: row; flex-wrap: wrap; align-items: stretch; gap: calc(4*var(--u)); padding: calc(4*var(--u)); border-radius: calc(14*var(--u)); }
+  #topNav .tn-r1 { display: contents; }
+  #topNav .tn-isle { display: none; }
+  #topNav #chipRank { order: 0; } #stat { order: 1; } #topNav #mapBtn { order: 2; } #topNav #menuBtn { order: 3; } #topNav #goalLine { order: 4; flex: 1 0 100%; }
+  #topNav .tn-r1 > button { min-height: max(44px, var(--hit-sm)); min-width: max(44px, var(--hit-sm)); padding: 0 calc(6*var(--u)); }
+  #topNav #chipRank { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; line-height: 1.1; font-size: max(13px, var(--fs-cap)); letter-spacing: 0; }
+  #topNav #chipRank[data-day]::before { content: attr(data-day) "일"; letter-spacing: 0; font-size: max(13px, var(--fs-cap)); font-weight: 700; color: var(--c-ink-2); }
+  #stat { display: flex; flex: 1 1 0; min-width: 0; gap: calc(4*var(--u)); }
+  #stat > .tn-c { flex: 1 1 auto; flex-direction: row; gap: 0; min-width: max(44px, var(--hit-sm)); min-height: max(44px, var(--hit-sm)); padding: 0 calc(5*var(--u)); overflow: visible; }
+  #stat .tn-s, #stat .tn-s:not(:empty) { display: none; }   /* 낱말은 접음(읽어 주는 글 · 앱에 그대로) */
+  #stat .tn-v { display: inline-flex; align-items: center; gap: calc(2*var(--u)); }
+  #stat .tn-i { font-size: 1.1em; } #stat .tn-n:empty { display: none; }
+  #stat .tn-m { position: absolute; top: calc(-6*var(--u)); right: 0; z-index: 1; min-width: calc(19*var(--u)); height: calc(19*var(--u)); padding: 0 calc(2*var(--u)); box-sizing: border-box;
+    border-radius: 999px; background: var(--c-surface); box-shadow: var(--e-1); font-style: normal; font-size: calc(13*var(--u)); font-weight: 900; line-height: calc(19*var(--u)); text-align: center; color: var(--c-ink); pointer-events: none; }
+  #stat .tn-m[hidden] { display: none; }
+  #chipTime[data-tone="cold"] .tn-m { box-shadow: 0 0 0 calc(2*var(--u)) var(--c-cold); } #chipTime[data-tone="hot"] .tn-m { box-shadow: 0 0 0 calc(2*var(--u)) var(--c-hot); }   /* 기온: 표시 테두리(춥다 파랑 · 덥다 주황) */
+  #stat .tn-t { margin-left: calc(3*var(--u)); font-size: var(--fs-sm); font-weight: 800; font-variant-numeric: tabular-nums; } #stat .tn-t[hidden] { display: none; }   /* 기온 숫자: 춥거나 더울 때만(색만으로 알리지 않게) */
+  #chipTime[data-tone="cold"] .tn-t { color: var(--c-cold); } #chipTime[data-tone="hot"] .tn-t { color: var(--c-hot); }
+  #chipPrice .tn-m { font-size: calc(14*var(--u)); } #chipPrice[data-tone="up"] .tn-m { color: var(--c-warm-ink); } #chipPrice[data-tone="down"] .tn-m { color: var(--c-cold); } #chipPrice[data-tone="flat"] .tn-m { color: var(--c-ink-2); }
+  #chipVault .tn-m { background: var(--c-low-ink); color: #fff; } #chipVault[data-tone="empty"] .tn-m { background: var(--c-danger); }
+  #chipVault .tn-g { position: absolute; left: 24%; right: 24%; bottom: calc(5*var(--u)); display: flex; gap: 2px; pointer-events: none; }   /* 금고 막대: 칸 수가 상태(바닥 0 · 모자람 1 · 알맞음 2 · 남아돎 3) — 색이 안 보여도 칸 수로 */
+  #chipVault .tn-g i { flex: 1; height: max(3px, calc(3*var(--u))); border-radius: 2px; background: currentColor; opacity: .22; }
+  #chipVault[data-lv="1"] .tn-g i:nth-child(-n+1), #chipVault[data-lv="2"] .tn-g i:nth-child(-n+2), #chipVault[data-lv="3"] .tn-g i { opacity: 1; }
+  #chipVault:not([data-lv]) .tn-g { display: none; }
+  :where(html[data-form="portrait"], html[data-form="landscape"]) :is(#chipTime, #chipPrice) .tn-n { display: none; }   /* 휴대폰: 시각(폰 위에 이미 있음)·물가 지수 숫자는 접고 그림만 — 숫자는 꼭 필요한 금고·주민만 */
+  #stat > .tn-c { flex: 1 0 auto; padding: 0 calc(3*var(--u)); }   /* 칸은 제 글 폭 아래로 줄지 않음: 「🏦 300」이 「🏦 3」으로 잘리지 않게(줄어드는 쪽은 지금 할 일 줄) */
+  :where(html[data-form="portrait"]) #stat { flex: 1 1 calc(100% - 2*max(44px, var(--hit-sm)) - 2*calc(3*var(--u))); min-width: min-content; }   /* 칸 합보다 좁아지지 않음(좁은 폰은 지도·메뉴가 다음 줄로 — 겹치지 않게) */   /* 세로 폰 1줄: 네 칸 + 지도 + 메뉴 / 2줄: 별(날) + 지금 할 일 */
+  :where(html[data-form="portrait"]) #topNav #chipRank { order: 5; } :where(html[data-form="portrait"]) #topNav #goalLine { order: 6; flex: 1 1 0; min-width: 0; }
+  :where(html[data-form="portrait"]) #topNav, :where(html[data-form="portrait"]) #stat { gap: calc(3*var(--u)); }
+  :where(html[data-form="portrait"]) #topNav .tn-r1 > button { padding: 0 calc(3*var(--u)); }
+  #topNav #goalLine { min-height: max(44px, var(--hit-sm)); line-height: max(44px, var(--hit-sm)); padding: 0 calc(10*var(--u)); border-radius: calc(10*var(--u)); font-size: var(--fs-sm); }
+  /* 가로 폰·넓은 화면: 지금 할 일도 같은 줄(카드가 한 줄 높이) — 섬 이름은 별 칸을 누르면 열리는 마을 앱에 */
+  :where(html[data-form="landscape"], html[data-form="medium"], html[data-form="wide"]) #topNav { flex-wrap: nowrap; }
+  :where(html[data-form="landscape"], html[data-form="medium"], html[data-form="wide"]) #topNav #goalLine { flex: 1 1 calc(160*var(--u)); min-width: calc(120*var(--u)); width: auto; }
+  :where(html[data-form="landscape"]) body:not([data-mode="edit"]) #stat { flex: 0 0 auto; min-width: min-content; }   /* 한 줄 화면: 네 칸은 줄지 않고 지금 할 일 줄만 줄어듦(칸이 지도 단추 밑으로 넘치지 않게) */
+  :where(html[data-form="medium"], html[data-form="wide"]) #topNav { width: auto; max-width: min(calc(860*var(--u)), 100%); }
+  :where(html[data-form="medium"], html[data-form="wide"]) #stat { flex: 0 0 auto; min-width: min-content; }
+  :where(html[data-form="medium"], html[data-form="wide"]) #topNav #goalLine { max-width: calc(320*var(--u)); }
   /* ===== 🎯 할 일 앱 맨 위 「지금 할 일 하나」(개편 R3 · mock m23_todo): 큰 제목 + 왜 하는지 한 줄 + 큰 단추 둘(가기 · 그 갈매미와 대화) ===== */
   .nowCard { margin: 0 0 var(--s-3); padding: calc(14*var(--u)) var(--s-4) calc(16*var(--u)); border-radius: calc(18*var(--u)); background: var(--c-surface); box-shadow: inset 0 0 0 calc(3*var(--u)) var(--c-accent-strong); }
   .nowCard.wait { box-shadow: inset 0 0 0 calc(2*var(--u)) var(--c-line-strong); }

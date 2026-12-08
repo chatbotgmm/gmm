@@ -93,5 +93,5 @@ test("화면 연결: 카드 세 줄 마크업 · 마을 돈 칩·배고픔 띠·
   assert.match(html, /<div id="pageWish" class="page" hidden><div id="nowBody"><\/div><div id="dailyBody"><\/div><div id="goalBody"><\/div><div id="wishBody"><\/div><\/div>/);
   assert.match(hud, /this\.goalText = [^;\n]*n\.src === "fame" \? nowLineText\(w, this\.goal\)/, "위 줄의 평판 목표는 pickGoal 그대로 + 할 일 말투(C1부터 다음 한 가지 표의 한 줄)");
   assert.match(hud, /const g = this\.goal \|\| pickGoal\(w\), html = nowCardHtml\(w, g,/, "할 일 앱 맨 위는 위 줄과 같은 것");
-  assert.match(html, /#stat > \.tn-c \{[^}]*min-height: calc\(52\*var\(--u\)\);/); assert.match(html, /\.nowCard \.nw-acts button \{[^}]*min-height: max\(44px, var\(--hit\)\);/, "큰 단추 44px 이상");
+  assert.match(html, /#stat > \.tn-c \{[^}]*min-height: max\(44px, var\(--hit-sm\)\);/, "정신없음 정리: 칸은 낮게(예전 52) 하되 누르는 칸 44px 이상은 지킴"); assert.match(html, /\.nowCard \.nw-acts button \{[^}]*min-height: max\(44px, var\(--hit\)\);/, "큰 단추 44px 이상");
 });
