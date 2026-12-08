@@ -234,7 +234,8 @@ export class RoomView {
     for (const g of this.items) g.traverse(o => { if (o.userData.lampShade) { o.material = o.material.clone(); this.shades.push(o); } });   // 갓 발광도 불과 같이 켜고 끔(가구 재질은 섬·썸네일과 같이 쓰므로 방에서만 복사)
     this.relight();
     this.toon.sweep(); this.drawSel(); this.drawGhost();
-    for (const g of this.items) g.userData.ready?.then(() => { if (g.parent === r) { this.toon.sweep(g); this.drawSel(); } });   // 가구 모델(render/furniture.js)이 늦게 오면 그 가구만 툰 재질 → 고른 표시 다시
+    const late = () => { for (const h of this.items) if (h.userData.hasModel && h.parent === r) this.toon.sweep(h); this.drawSel(); };
+    for (const g of this.items) g.userData.ready?.then(late);   // 가구 모델(render/furniture.js)이 늦게 오면: 모델로 바뀐 가구를 모두 툰 재질로 바꾼 뒤 고른 표시(같은 모델 여럿이 한꺼번에 바뀔 때 drawSel이 툰 전 재질을 baseMat으로 저장하지 않게)
   }
   /** 문·계단: 다른 방으로 가거나 밖으로 */
   go(to) {

@@ -1,6 +1,6 @@
 // 가구 모양. 원점 = 가구가 차지하는 칸들의 가운데 바닥, 앞쪽 = +z.
 // FURNITURE[id].asset(경로의 {T}는 그래픽 단계)이 있으면: furnitureModel은 상자로 만든 임시 모양을 바로(동기) 돌려주고, 모델을 받으면 같은 Group 안의 임시 메시를 모델로 바꿈.
-//  그래서 부르는 쪽(room.js·peek.js)은 그대로 동기. 바뀐 뒤 할 일(툰 재질·고른 표시·미리보기 색)은 group.userData.ready(Promise<Group>)에 걸면 됨.
+//  그래서 부르는 쪽(room.js)은 그대로 동기. peek.js는 상자 메시를 바로 복사해 합치므로 { asset: false }로 상자만 받음. 바뀐 뒤 할 일(툰 재질·고른 표시·미리보기 색)은 group.userData.ready(Promise<Group>)에 걸면 됨.
 //  새 가구 모델은 catalog.js FURNITURE에 asset 한 줄(앞이 +z가 아니면 modelYaw도)만 붙이면 됨 — 크기는 footprint(칸 0.95배)·height 안에 비율 그대로 맞춤.
 //  asset은 그 id에만 씀: shape만 빌린 변형(driftChair 등)은 색이 달라 상자 그대로.
 import * as THREE from "three";
@@ -20,7 +20,7 @@ function fittedFurniture(f) {
       wrap.scale.setScalar(Math.min(f.footprint.w * 0.95 / Math.max(size.x, 1e-6), f.footprint.d * 0.95 / Math.max(size.z, 1e-6), (f.height || 1) / Math.max(size.y, 1e-6)));
       return wrap;
     });
-    p.catch(() => fitCache.delete(key));                                          // 못 받으면 다음에 다시 해 봄(그동안은 상자)
+    p.catch(() => {});                                                            // 못 받으면 상자 그대로. assets.js load가 실패한 Promise도 캐시하므로 다시 받지 않음
     fitCache.set(key, p);
   }
   return fitCache.get(key);
@@ -38,7 +38,9 @@ function fcyl(g, r1, r2, h, x, y, z, c, seg = 12, e = 0) { const m = new THREE.M
 const flegs = (g, w, d, h, c, r = 0.035) => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) fcyl(g, r, r, h, sx * (w / 2 - 0.06), h / 2, sz * (d / 2 - 0.06), c, 8); };
 const BOOK = [0xd9574b, 0x3d8fb5, 0xf2c14e, 0x5aa845, 0x8e6bbf, 0xf2a49a];
 
-export function furnitureModel(id) {
+const warned = new Set();   // 못 받은 모델 경고는 경로마다 한 번(배치 미리보기는 마우스를 움직일 때마다 다시 만듦)
+/** 가구 Group. opts.asset=false면 모델을 받지 않고 상자 모양만(들여다보기처럼 메시를 바로 복사해 쓰는 곳) */
+export function furnitureModel(id, { asset = true } = {}) {
   const f = FURNITURE[id], g = new THREE.Group(), [c0, c1 = 0xffffff, c2 = c1] = f.colors, shape = f.shape || id;
   switch (shape) {
     case "bed":
@@ -75,6 +77,6 @@ export function furnitureModel(id) {
     default: fbox(g, 0.8, f.height, 0.8, 0, f.height / 2, 0, c0);
   }
   g.userData.furniture = id;
-  if (f.asset) g.userData.ready = fittedFurniture(f).then(m => swapIn(g, m), e => { console.warn(`가구 모델을 못 불러와 상자 모양을 씁니다: ${f.asset}`, e); return g; });
+  if (f.asset && asset) g.userData.ready = fittedFurniture(f).then(m => swapIn(g, m), e => { if (!warned.has(f.asset)) { warned.add(f.asset); console.warn(`가구 모델을 못 불러와 상자 모양을 씁니다: ${f.asset}`, e); } return g; });
   return g;
 }
