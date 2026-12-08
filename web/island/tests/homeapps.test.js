@@ -65,6 +65,7 @@ test("⭐ 즐겨찾기: 나와의 정이 있는 갈매미만 정 높은 순(같�
   const h = A.favHtml(G);
   assert.equal((h.match(/class="fv-tile"/g) || []).length, 6);
   assert.match(h, /<button type="button" class="fv-tile" role="listitem" data-dial="3" aria-label="까치, 소중한 사이, 아파요, 누르면 전화"><span class="fv-av"><span class="m-av lg"/);
+  assert.match(h, /<span class="fv-name"><span class="c-heart"[^>]*>♥<\/span><span class="fv-nm">까치<\/span><\/span>/);   // 긴 이름은 fv-nm 칸에서 「…」로 줄임(flex 익명 글자엔 ellipsis가 안 먹음)
   assert.ok(!/data-gull/.test(h), "타일은 전화(상세는 연락처에서)"); clean(h, "즐겨찾기");
   const none = A.favHtml(G.map(g => ({ ...g, bond: 0 }))); assert.match(none, /아직 즐겨찾기가 없어요/); assert.ok(!/data-dial/.test(none)); clean(none, "즐겨찾기 빈 상태");
   assert.ok(!hud.includes("favorites") && !/u\.fav\b|\.favs\b/.test(hud), "저장 필드를 새로 만들지 않음");

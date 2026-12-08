@@ -68,7 +68,7 @@ export function favHtml(gulls) {
   const fav = favPick(gulls);
   if (!fav.length) return kEmpty({ icon: "⭐", title: "아직 즐겨찾기가 없어요", text: "🎁 선물하고 ♥ 쓰다듬으면 정이 쌓여 여기 모여요" });
   return `<div class="fv-grid" role="list" aria-label="즐겨찾기">${fav.map(g => `<button type="button" class="fv-tile" role="listitem" data-dial="${kEsc(g.id)}" aria-label="${kEsc([g.name, HEART_WORD[g.stage] || "", ...careWords(g)].filter(Boolean).join(", "))}, 누르면 전화">` +
-    `<span class="fv-av">${gullAv(g, "lg")}<span class="fv-call" aria-hidden="true">${PHONE_SVG}</span></span><span class="fv-name">${heartHtml(g.stage)}${kEsc(g.name)}</span></button>`).join("")}</div>` +
+    `<span class="fv-av">${gullAv(g, "lg")}<span class="fv-call" aria-hidden="true">${PHONE_SVG}</span></span><span class="fv-name">${heartHtml(g.stage)}<span class="fv-nm">${kEsc(g.name)}</span></span></button>`).join("")}</div>` +
     `<p class="fv-foot">⭐ 정이 깊은 갈매미가 저절로 모여요</p>`;
 }
 /** 「최근 통화」 빈 상태 */

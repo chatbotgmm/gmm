@@ -1320,7 +1320,7 @@
   .fv-tile:active:not(:disabled) { transform: none; box-shadow: none; background: var(--c-surface-2); }
   .fv-av { position: relative; } .fv-av .m-av.lg { width: calc(80*var(--u)); height: calc(80*var(--u)); }
   .fv-call { position: absolute; left: calc(-4*var(--u)); bottom: calc(-2*var(--u)); width: calc(28*var(--u)); height: calc(28*var(--u)); border-radius: 50%; display: grid; place-items: center; background: #2fb35a; color: #fff; box-shadow: 0 0 0 2px var(--c-surface); } .fv-call svg { width: 56%; height: 56%; }
-  .fv-name { display: flex; align-items: center; gap: calc(3*var(--u)); max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; } .fv-name .c-heart { margin-left: 0; }
+  .fv-name { display: flex; align-items: center; justify-content: center; gap: calc(3*var(--u)); max-width: 100%; min-width: 0; padding: 0 var(--s-1); font-weight: 600; } .fv-name .c-heart { margin-left: 0; flex: none; } .fv-nm { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .fv-foot { margin: var(--s-1) 0 var(--s-3); text-align: center; color: var(--c-ink-2); font-size: var(--fs-sm); }
   .m-sub { margin: var(--s-1) var(--s-1) var(--s-2); font-size: var(--fs-sm); color: var(--c-ink-2); line-height: var(--lh-body); }
   .m-head { margin: var(--s-1) 0 var(--s-3); } .m-who { display: flex; align-items: center; gap: var(--s-3); }
