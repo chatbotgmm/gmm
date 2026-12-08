@@ -66,7 +66,11 @@ export const BUILDINGS = {
     placeholder: { wall: 0x8a6a45, roof: 0x4a4a4a, roof_shape: "flat" }, interior: { w: 1, d: 1 },
   },
   // 장식(집 근처 6칸 안에 있으면 그 집 갈매미 만족도 +2씩, 최대 +10)
-  bench:     { id: "bench", builtBy: "builder", deco: true, asset: "assets/props/bench_{T}.glb", modelYaw: -Math.PI / 2, fit: { w: 0.85, d: 0.85 }, cost: { wood: 1 }, tier: 1, name: "벤치", footprint: { w: 1, d: 1 }, work: 1, height: 0.6, placeholder: { wall: 0xb98352, roof: 0xb98352, roof_shape: "flat" }, interior: { w: 1, d: 1 } },
+  //  seat: 갈매미가 쉬러 앉는 자리(units/unitBrain.js sitBench · render/views.js 좌판 높이·코코아). 밤 나들이·손님 구경·소원 같은 world/ 표는 아직 "bench" id만 봄
+  bench:     { id: "bench", builtBy: "builder", deco: true, seat: true, asset: "assets/props/bench_{T}.glb", modelYaw: -Math.PI / 2, fit: { w: 0.85, d: 0.85 }, cost: { wood: 1 }, tier: 1, name: "벤치", footprint: { w: 1, d: 1 }, work: 1, height: 0.6, placeholder: { wall: 0xb98352, roof: 0xb98352, roof_shape: "flat" }, interior: { w: 1, d: 1 } },
+  // 장식 벤치(사용자 제공 ornate_wooden_bench, 19,472면): 원본 길이 1.0 · 깊이 0.62 · 높이 0.61 — 벤치와 비율이 같아 1칸에 같은 크기로(배율 0.9025 → 길이 0.90 · 높이 0.55 m, 섬에서 잰 좌판 높이 0.279 m · 벤치 0.278).
+  //  등받이가 원본 +x 쪽이라(벤치는 −x) 반대로 돌림. 흰 돌 팔걸이라 재료에 돌 1
+  ornateBench: { id: "ornateBench", builtBy: "builder", deco: true, seat: true, asset: "assets/props/ornate_bench_{T}.glb", modelYaw: Math.PI / 2, fit: { w: 0.95, d: 0.95 }, cost: { wood: 1, stone: 1 }, tier: 1, name: "장식 벤치", footprint: { w: 1, d: 1 }, work: 1, height: 0.55, placeholder: { wall: 0xe8e0d0, roof: 0xb98352, roof_shape: "flat" }, interior: { w: 1, d: 1 } },
   flowerbed: { id: "flowerbed", builtBy: "builder", deco: true, cost: { wood: 1 }, tier: 1, name: "화단", footprint: { w: 1, d: 1 }, work: 1, height: 0.45, asset: "assets/props/flower_box_{T}.glb", fit: { w: 0.9, d: 0.9 }, placeholder: { wall: 0x8a6a45, roof: 0x8a6a45, roof_shape: "flat" }, interior: { w: 1, d: 1 } },
   // 분수(사용자 제공 ornate_fountain, 3×3칸에 비율 그대로 → 폭 2.85 m · 높이 1.74 m, 2026-12-05 2×2(폭 1.90 · 높이 1.16)에서 1.5배). 물은 모델에 없어 셰이더로 얹음(render/fountain.js — 웅덩이 3 · 물줄기 12 · 물방울). 모델을 못 받으면 코드 분수(decoShape)
   //  돌 3 → 4 · 공사 4 → 5: 돌 물받이가 2.25배 넓어짐(돌 4: 돌 얼굴상·소환의 광장 3보다 하나 많음, 공사 5: 3×3 집 4와 5×3 카페 6 사이). 예전 저장의 2×2 분수는 world/fountainSize.js
@@ -232,10 +236,12 @@ export const BUILDINGS = {
 
 // 실내 꾸미기 가구. footprint는 방 칸(1칸 = 1 m) 단위. price: 잡화점 값(🪙, 없으면 안 팖 = 낚시로만), comfort: 집 아늑함(마을 점수·기분),
 // layer "floor": 깔개(다른 가구를 위에 놓을 수 있음), use: 갈매미가 집에 들어왔을 때 하는 일(sleep 기력 회복 2배, sit 쉬기, read 재미).
-// 모델은 아직 없어 render/furniture.js가 상자·원기둥으로 만든 모양을 씀(나중에 asset을 넣으면 그 모델).
+// 모양은 render/furniture.js: asset이 있으면 그 모델(경로의 {T}는 그래픽 단계, modelYaw로 앞 = +z, footprint·height 안에 바닥 정중앙), 없으면 상자·원기둥으로 만든 모양.
+//  asset은 그 id에만 붙음 — shape만 빌린 변형(driftChair 등)은 색이 달라 상자 그대로.
 export const FURNITURE = {
   bed:       { id: "bed", name: "침대", footprint: { w: 1, d: 2 }, height: 0.5, price: 18, comfort: 4, use: "sleep", useLabel: "침대에서 낮잠", colors: [0x9a6b45, 0xf4f1ea, 0x7fb7d9] },
-  chair:     { id: "chair", name: "의자", footprint: { w: 1, d: 1 }, height: 0.9, price: 6, comfort: 1, use: "sit", useLabel: "의자에 앉아 쉬기", colors: [0xc8955a] },
+  chair:     { id: "chair", name: "의자", footprint: { w: 1, d: 1 }, height: 0.9, price: 6, comfort: 1, use: "sit", useLabel: "의자에 앉아 쉬기", colors: [0xc8955a],
+               asset: "assets/props/chair_{T}.glb", modelYaw: -Math.PI / 2, seatY: 0.38 },   // Tripo 의자(7,386면): 원본 앞 = +x(등받이 −x) → −90°로 +z. seatY: 모델 좌판(0.382 m)에 맞춘 앉는 높이(render/roomLife.js, 없으면 0.42)
   table:     { id: "table", name: "테이블", footprint: { w: 1, d: 1 }, height: 0.6, price: 8, comfort: 1, colors: [0xb98352] },
   sofa:      { id: "sofa", name: "소파", footprint: { w: 2, d: 1 }, height: 0.8, price: 14, comfort: 3, use: "sit", useLabel: "소파에서 뒹굴", colors: [0xe08a6b, 0xf2c6b0] },
   bookshelf: { id: "bookshelf", name: "책장", footprint: { w: 2, d: 1 }, height: 1.5, price: 12, comfort: 2, use: "read", useLabel: "책 읽기", colors: [0xa8774a] },

@@ -193,7 +193,7 @@ export class PeekView {
     }
     // 가구(기존 모양): 앞쪽 두 줄의 높은 가구(0.7 m 넘게)는 반투명
     for (const o of L.furniture) {
-      const g = furnitureModel(o.id), f = FURNITURE[o.id], sz = o.rot % 2 ? { w: f.footprint.d, d: f.footprint.w } : f.footprint;
+      const g = furnitureModel(o.id, { asset: false }), f = FURNITURE[o.id], sz = o.rot % 2 ? { w: f.footprint.d, d: f.footprint.w } : f.footprint;
       g.position.copy(this.cell(o.x + sz.w / 2, o.z + sz.d / 2)); g.rotation.y = -o.rot * Math.PI / 2; g.updateMatrixWorld(true);
       const fade = o.z + sz.d >= L.d - 1 && (f.height || 0) > 0.7 && f.use !== "sit";
       g.traverse(m => { if (!m.isMesh) return; const c = m.material.color.getHex(), e = m.material.emissiveIntensity || 0; const mm = new THREE.Mesh(m.geometry, pkMat(c, { opacity: fade ? PK_FRONT_FADE : 1, e })); mm.position.copy(m.position); mm.quaternion.copy(m.quaternion); mm.scale.copy(m.scale); mm.castShadow = !fade; mm.receiveShadow = true;

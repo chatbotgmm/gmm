@@ -84,7 +84,7 @@ export function roomMap(L, levels = [L], li = 0) {
     if (f.use === "sit") {                                                        // 앉을 것: 앞 칸(없으면 옆 칸)에서 올라앉음. 좌판 높이는 room.js가 쓰던 값
       const fc = arrFrontCells(o).filter(c => ok(...c)), a = fc[0] ? [fc[0], fr] : sides()[0]; if (!a) continue;
       add({ kind: "sit", x: a[0][0], z: a[0][1], px: a[0][0] + 0.5, pz: a[0][1] + 0.5, yaw: -o.rot * Math.PI / 2, o, label: f.useLabel,
-        seat: { x: cx, z: cz, y: k === "sofa" ? 0.36 : 0.42, yaw: -o.rot * Math.PI / 2 } });
+        seat: { x: cx, z: cz, y: f.seatY ?? (k === "sofa" ? 0.36 : 0.42), yaw: -o.rot * Math.PI / 2 } });
     } else if (f.use === "read") {                                                // 책장: 앞에 서서 봄(앞 칸이 둘이면 그 사이)
       const fc = arrFrontCells(o).filter(c => ok(...c)); if (!fc.length) continue;
       const px = fc.reduce((a, c) => a + c[0] + 0.5, 0) / fc.length - fr[0] * 0.2, pz = fc.reduce((a, c) => a + c[1] + 0.5, 0) / fc.length - fr[1] * 0.2;
