@@ -551,27 +551,27 @@ export class Hud {
       const id = t.dataset.id, u = id ? w.units.find(o => String(o.unitId) === id) : null, r = w.setBarista(b.id, u ? u.unitId : null);
       if (!r.ok) { this.sfx?.no?.(); this.status(r.reason, { kind: "warn" }); return; }
       this.moreOpen.set("cafe.bar", false);
-      this.status(u ? `${josa(u.name, "이", "가")} 바리스타 당번을 맡았어요. 일하는 시간에 카운터에서 코코아를 내려요` : "바리스타를 비웠어요. 손님은 예전처럼 스스로 사 마셔요", { kind: "good" });
+      this.status(u ? `✓ ☕ ${u.name}` : "☕ ✕", { kind: "good" });   // 규칙 되풀이 글 대신 짧게: 맡은 갈매미가 말풍선으로 대답(World.setBarista emote)
       this.syncBldCard(); return;
     }
     if (act === "keeper") {                                                         // 🛒 시장 당번 정하기(상인 B안, world/duty.js)
       const id = t.dataset.id, u = id ? w.units.find(o => String(o.unitId) === id) : null, r = w.setKeeper(b.id, u ? u.unitId : null);
       if (!r.ok) { this.sfx?.no?.(); this.status(r.reason, { kind: "warn" }); return; }
       this.moreOpen.set("market.keeper", false);
-      this.status(u ? `${josa(u.name, "이", "가")} 시장 당번을 맡았어요. 일하는 시간에 창구에서 재료를 사고 집을 팔아요` : "시장 당번을 비웠어요. 재료는 은행 창구에서 사요", { kind: "good" });
+      this.status(u ? `✓ 🛒 ${u.name}` : "🛒 ✕", { kind: "good" });
       this.syncBldCard(); return;
     }
     if (act === "banker") {                                                         // 🏦 은행원 정하기(은행 건물 카드, world/counter.js)
       const id = t.dataset.id, u = id ? w.units.find(o => String(o.unitId) === id) : null, r = w.setBanker(b.id, u ? u.unitId : null);
       if (!r.ok) { this.sfx?.no?.(); this.status(r.reason, { kind: "warn" }); return; }
-      this.status(u ? `${josa(u.name, "이", "가")} 은행원 당번을 맡았어요. 일하는 시간에 창구에서 손님을 받아요` : "은행원을 비웠어요. 손님은 스스로 창구를 써요", { kind: "good" });
+      this.status(u ? `✓ 🏦 ${u.name}` : "🏦 ✕", { kind: "good" });
       this.syncBldCard(); return;
     }
     if (act === "doctor") {
       const id = t.dataset.id, u = id ? w.units.find(o => String(o.unitId) === id) : null, r = w.setDoctor(b.id, u ? u.unitId : null);
       if (!r.ok) { this.sfx?.no?.(); this.status(r.reason, { kind: "warn" }); return; }
       this.moreOpen.set("clinic.doc", false);
-      this.status(u ? `${josa(u.name, "이", "가")} 당번 의사를 맡았어요` : "당번 의사를 비웠어요. 환자는 침대에서 쉬며 나아요", { kind: "good" });
+      this.status(u ? `✓ 🩺 ${u.name}` : "🩺 ✕", { kind: "good" });
       this.syncBldCard();
     }
   }

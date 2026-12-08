@@ -181,16 +181,17 @@ test("UI 글: 새 직업 · 카드 직업 줄 · 당번 고르기 한 줄 · 전
   assert.equal(DU.pickNote({ job: "farmer", dutyLog: { n: { barista: 2 } } }, "barista", "🌾 농부"), "🌾 농부 쉼, ☕ 2/3일");
   assert.equal(DU.pickNote({ job: "farmer" }, "banker", "🌾 농부", ""), "🌾 농부");
   assert.equal(DU.jobUpSay("keeper"), "🛒 이제 나는 시장지기!");
-  for (const r of Object.keys(DU.DUTY_ROLES)) { const row = DU.jobUpRow(r); plain(row.label + row.value); }
-  assert.equal(DU.jobUpRow("doctor").value, "🩺 의사가 돼요"); assert.equal(DU.jobUpRow("banker").value, "🏦 은행원이 돼요");
+  assert.equal(DU.jobUpRow, undefined, "전직 규칙 줄(3일 일하면 …이 돼요)은 카드에서 없앰(2026-12-08): 쌓인 날은 ●●○ 점, 바뀌면 갈매미가 말풍선으로");
+  assert.deepEqual(DU.pickMarks({ job: "farmer", dutyLog: { n: { banker: 2 } } }, "banker", [], "barista"), { job: "🌾", pro: false, dots: "●●○", other: "☕", only: false });
+  assert.equal(DU.pickMarks({ job: "banker" }, "banker").pro, true); assert.equal(DU.pickMarks({ job: "banker" }, "banker").dots, "");
   const { w, g, cafe, cl } = town(11); w.setBarista(cafe.id, g.unitId); sit(g, cafe, "barista"); g.job = "barista";
   assert.equal(gullCardOf(g, w).job, "☕ 바리스타 근무 중");
   assert.ok(gullDetailHtml(g, w).includes("☕ 바리스타"), "자세히 보기에도 직업");
   const cc = V.cafeCardOf(cafe, w).parts.join("");
-  assert.ok(cc.includes("품삯 더 받아요") && cc.includes("바리스타가 돼요") && cc.includes("1.25배"), "카페 카드: 전직 줄과 후보 한 줄");
+  assert.ok(cc.includes("품삯 더 받아요") && cc.includes("☕✨"), "카페 카드: 이미 그 직업이면 ✨(긴 말은 읽어 주기로만)"); assert.ok(!cc.includes("1.25배") && !cc.includes("바리스타가 돼요"), "전직 규칙 줄은 없앰(2026-12-08)");
   const other = w.units.find(o => o !== g);
   g.job = "farmer"; g.dutyLog = { d: 0, s: {}, n: { doctor: 1 } };
-  assert.ok(V.clinicCardOf(cl, w).parts.join("").includes("🌾 농부 쉼, 🩺 1/3일"), "병원 카드: 쌓인 날");
+  assert.ok(V.clinicCardOf(cl, w).parts.join("").includes("🌾 농부 쉼, 🩺 1/3일"), "병원 카드: 쌓인 날(읽어 주기)"); assert.ok(V.clinicCardOf(cl, w).parts.join("").includes('<i class="bc-dots">●○○</i>'), "병원 카드: 쌓인 날은 점 ●○○");
   assert.ok(V.clinicCardOf(cl, w).parts.join("").includes(`${JOBS[other.job].icon} ${JOBS[other.job].name} 쉼`));
   assert.ok(BUILDINGS.cafe);
 });
@@ -231,8 +232,8 @@ test("전직 말풍선: 건물 안에서 바뀌면 나올 때 섬 화면에 한 
 test("글 다듬기: 당번 맡기와 끝 소식 · 다른 역할 후보 · 하던 일 줄 · 연장 대사 · 자세히 보기 라벨", async () => {
   const { w, g, cafe, cl } = town(15);
   w.setBarista(cafe.id, g.unitId); assert.match(w.newsLog.at(-1).text, /카페 바리스타 당번을 맡았어요$/);
-  assert.ok(V.cafeCardOf(cafe, w).parts.join("").includes("그동안 쉬어요"), "전직 전엔 하던 일 줄");
-  g.job = "barista"; assert.ok(!V.cafeCardOf(cafe, w).parts.join("").includes("그동안 쉬어요"), "전직 뒤엔 하던 일 줄 없음");
+  assert.ok(V.cafeCardOf(cafe, w).parts.join("").includes("💤"), "전직 전엔 맡은 갈매미 단추에 💤(하던 일 쉼)"); assert.ok(!V.cafeCardOf(cafe, w).parts.join("").includes("그동안 쉬어요"), "규칙 줄은 없앰");
+  g.job = "barista"; assert.ok(!V.cafeCardOf(cafe, w).parts.join("").includes("💤"), "전직 뒤엔 💤 없음");
   assert.ok(V.clinicCardOf(cl, w).parts.join("").includes("☕ 바리스타, 여기선 품삯 그대로"), "다른 역할 후보");
   assert.equal(DU.pickNote({ job: "barista", dutyLog: { n: { doctor: 1 } } }, "doctor", "☕ 바리스타"), "☕ 바리스타, 여기선 품삯 그대로, 🩺 1/3일");
   assert.equal(newsFor("barista", { b: cafe, u: null, was: "미니" }, w).text, "미니의 카페 당번이 끝났어요", "풀어도 직업이 끝난 것처럼 안 읽히게");
@@ -330,7 +331,7 @@ test("전직 전 당번이 풀리면 원래 직업 그대로 · 같은 역할로
   W.setBarista(p.cafe.id, null); const mid = G.job; assert.ok(!DU.isDutyJob(mid));
   W.setBarista(p.cafe.id, G.unitId); sit(G, p.cafe, "barista");
   assert.equal(gullCardOf(G, W).career, "다음 근무에 ☕ 바리스타가 돼요", "카드 글");
-  assert.ok(V.cafeCardOf(p.cafe, W).parts.join("").includes("새 일을 찾아요"), "카페 카드: 풀면 새 일을 찾는다는 줄");
+  assert.ok(!V.cafeCardOf(p.cafe, W).parts.join("").includes("새 일을 찾아요"), "카페 카드: 풀면 새 일을 찾는다는 규칙 줄은 없앰(풀린 갈매미가 말풍선으로 알려 줌)");
   W.stepDuty(DU.POST_DAY_SECS); assert.equal(G.job, "barista", "다음 근무일에 바로 다시");
 });
 

@@ -318,6 +318,14 @@
   #houseCard .bc-pick button small { font-size: max(13px, var(--fs-cap)); font-weight: 400; color: var(--c-ink-2); } #houseCard .bc-pick button.on { outline: 2px solid currentColor; } #houseCard .bc-pick button.on b { font-weight: 800; }
   #houseCard .bc-h { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); margin-top: var(--s-1); } #houseCard .bc-h .facts { margin: 0; }
   #houseCard .bc-peek { width: auto; } #houseCard .bc-help { width: auto; background: #ffd89a; font-weight: 700; }   /* 🙋 거들기: 들여다보기 머리 판 단추(.pkhelp)와 같은 노랑 */ #houseCard .bc-moist { position: relative; } #houseCard .bc-moist::after { content: ""; position: absolute; top: -1px; bottom: -1px; left: var(--tick, 35%); width: 2px; background: var(--c-ink); opacity: .55; }
+  /* 2026-12-08 「UI가 화면을 너무 가림」: 당번 고르기는 한 줄 가로 띠(밀어서 봄) + 작은 그림 줄, 아래 단추는 아이콘 한 줄 */
+  #houseCard .bc-pick { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 2px; scroll-snap-type: x proximity; } #houseCard .bc-pick::-webkit-scrollbar { display: none; }
+  #houseCard .bc-pick button { flex: 0 0 auto; scroll-snap-align: start; min-width: calc(64*var(--u)); padding: calc(4*var(--u)) calc(10*var(--u)); }
+  #houseCard .bc-pick button small { white-space: nowrap; letter-spacing: 1px; } #houseCard .bc-pick button.dim { opacity: .55; }
+  #houseCard .bc-pick i { font-style: normal; } #houseCard .bc-pick .bc-dots { color: var(--c-accent-strong, #c56a1c); margin-left: 3px; letter-spacing: 0; font-size: .85em; } #houseCard .bc-pick .bc-oth { margin-left: 2px; }
+  #houseCard .bc-icons { display: flex; gap: var(--s-2); justify-content: flex-end; } #houseCard .bc-ib { width: var(--hit); min-width: var(--hit); padding: 0; border-radius: 50%; font-size: var(--fs-icon, 20px); line-height: 1; justify-content: center; }
+  #houseCard .bc-ib.bc-help { background: #ffd89a; }
+  #houseCard[data-kind]:not([data-kind="house"]) > .mv { order: -1; min-height: var(--hit-sm, 36px); padding: 0 calc(10*var(--u)); font-size: var(--fs-sm); }   /* ↔ 옮기기: 따로 한 줄이던 것을 제목 줄로 */
   #houseCard .bc-tabs { display: flex; gap: var(--s-1); } #houseCard .bc-tabs button { flex: 1; } #houseCard .bc-tabs button.on { font-weight: 700; box-shadow: inset 0 -3px 0 currentColor; }
   #houseCard .bc-tabs2 button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; padding: 6px 4px; line-height: 1.2; }
   #houseCard .bc-tabs2 .bc-sub { font-size: max(13px, var(--fs-cap)); font-weight: 400; opacity: .85; }

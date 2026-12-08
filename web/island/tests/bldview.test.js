@@ -54,9 +54,10 @@ test("의원: 침대 칸(누운 환자 · 빈 침대), 당번 고르기 단추 �
   for (const x of ["×0.5", "집 침대", "×2", "×3", "×4.5"]) assert.ok(c.parts[2].includes(x), `낫는 빠르기 막대: ${x}`);
   u.sick = { kind: "cold", left: 300 }; u.insideBuildingId = cl.id;
   c = V.clinicCardOf(cl, w); assert.match(c.parts[0], /1\/3/); assert.ok(c.parts[1].includes(u.name)); assert.match(c.parts[1], /섬에 아픈 갈매미<\/span><b class="row-v">1마리/);
-  const two = w.addUnitByName("목수"); assert.match(c.parts[3], /data-act="doctor" data-id=""/); assert.match(c.parts[3], /<small>🛏️ 침대만 써요<\/small>/);
+  const two = w.addUnitByName("목수"); assert.match(c.parts[3], /data-act="doctor" data-id=""/); assert.match(c.parts[3], /aria-label="당번 의사 없음, 침대만 써요"[^>]*><b>(✓ )?없음<\/b><small aria-hidden="true">🛏️<\/small>/, "없음 단추: 글은 읽어 주기로만, 화면엔 침대 그림");
   assert.ok(V.clinicCardOf(cl, w).parts[3].includes(`data-id="${two.unitId}"`), "건강한 갈매미는 당번 후보");
-  assert.match(V.clinicCardOf(cl, w).parts[3], new RegExp(`<b>목수</b><small>${JOBS[two.job].icon} ${JOBS[two.job].name} 쉼</small>`), "후보 단추 밑에 하던 일 한 줄");
+  assert.match(V.clinicCardOf(cl, w).parts[3], new RegExp(`aria-label="목수, ${JOBS[two.job].icon} ${JOBS[two.job].name} 쉼[^"]*"[^>]*><b>목수</b><small aria-hidden="true">${JOBS[two.job].icon}`), "후보 단추: 하던 일은 그림 하나(긴 말은 읽어 주기로만)");
+  assert.doesNotMatch(V.clinicCardOf(cl, w).parts.join(""), /일하는 시간 내내|같이 못 맡아요|직업이 바뀐 뒤/, "규칙 목록은 없앰(2026-12-08)");
   assert.ok(w.setDoctor(cl.id, two.unitId).ok); c = V.clinicCardOf(cl, w); assert.match(c.parts[0], /🩺 목수/); assert.match(c.parts[3], /aria-pressed="true"[^>]*><b>✓ 목수/);
   u.sick = null; c = V.clinicCardOf(cl, w); assert.equal(c.parts[1], "", "나으면 비워짐");
 });
