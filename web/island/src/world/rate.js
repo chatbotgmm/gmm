@@ -64,11 +64,22 @@ export function vaultBand(outs = [], n = 1) {
 export const vaultWord = (vault, band) => (vault < band.lo ? "short" : vault > band.hi ? "idle" : "ok");
 export const VAULT_WORD = { short: "모자람", ok: "알맞음", idle: "남아돎" };
 /** 금고 한 낱말(판정은 이 하나): state = World.vaultState()(empty|low|ok) · word = vaultWord 결과(중앙은행이 없으면 null).
- *  바닥(empty: 품삯 밀림·품삯 한 번 몫도 없음)만 띠보다 앞서고, 나머지는 띠 낱말 그대로 → { key, text } */
+ *  바닥(empty: 품삯 밀림·품삯 한 번 몫도 없음)이 먼저, 얼마 안 남음(low: 금고 VAULT_LOW 미만)은 띠와 상관없이 모자람
+ *  (마릿수 1~2면 띠 바닥이 작아 금고 25도 띠로는 알맞음·남아돎이 됨 → 색·툴팁·긴급 발행과 어긋나지 않게), 나머지는 띠 낱말 → { key, text } */
 export function vaultLook(state = "ok", word = null) {
   if (state === "empty") return { key: "empty", text: "바닥" };
-  const key = VAULT_WORD[word] ? word : state === "low" ? "short" : "ok";
+  const key = state === "low" ? "short" : VAULT_WORD[word] ? word : "ok";
   return { key, text: VAULT_WORD[key] };
+}
+/** 금고 낱말 key → 경고 색 tone(empty 경보 · low 모자람 · ok 알맞음·남아돎). 카드·칩·툴팁 색도 낱말과 같은 판정을 따름 */
+export const vaultToneOf = key => (key === "empty" ? "empty" : key === "short" ? "low" : "ok");
+/** 금고 남아돎 안내 글(띠 카드·은행장 메시지가 같은 글): 실제로 듣는 길만(monetary.js autoStep).
+ *  mode: "hand" 손으로 정한 매입 단계 · "adapt" 옛 저장 적응 중(자동이 아직 안 돎) · "top" 이미 맨 위 단계 · "auto" 자동 */
+export function idleTip(mode = "auto") {
+  if (mode === "hand") return "재료 매입 예산을 올리면 은행이 갈매미들의 재료를 더 사들여요";
+  if (mode === "adapt") return "며칠 뒤부터 은행이 재료 매입 예산을 올려 갈매미들의 재료를 더 사들여요";
+  if (mode === "top") return "재료 매입 예산이 가장 높아요. 갈매미들이 재료를 더 팔면 금고 돈이 마을로 가요";
+  return "은행이 재료 매입 예산을 한 칸씩 올려요. 갈매미들이 예산만큼 재료를 팔아야 더 올라가요";
 }
 
 /** 🖨️ 긴급 발행: 마지막으로 찍은 마을 날 emDay(0 = 한 번도 안 찍음) · 오늘 d → 다시 찍을 수 있기까지 남은 날(0 = 지금 됨) */

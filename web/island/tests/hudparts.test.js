@@ -34,10 +34,10 @@ test("valueRows: 큰 값 먼저, 0인 줄은 .zero로 맨 아래", () => {
   assert.equal((t.match(/class="zero"/g) || []).length, 1);
 });
 
-test("금고 칩: 화면 꼴마다 길이 · 얼마 안 남음/바닥 색 상태와 낱말 · 밀린 품삯 💸 · 예전 섬은 🪙", () => {
+test("금고 칩: 화면 꼴마다 길이 · 모자람/바닥 색 상태와 낱말 · 밀린 품삯 💸 · 예전 섬은 🪙", () => {
   assert.deepEqual([P.vaultChipOf({ vault: 60 }, "portrait").text, P.vaultChipOf({ vault: 60 }, "medium").text, P.vaultChipOf({ vault: 60 }, "wide").text], ["🏦60", "🏦 금고 60", "🏦 내 금고 60"]);
   const low = P.vaultChipOf({ vault: 25, state: "low" }, "wide");
-  assert.equal(low.tone, "low"); assert.equal(low.text, "🏦 내 금고 25 ⚠️ 얼마 안 남음");
+  assert.equal(low.tone, "low"); assert.equal(low.text, "🏦 내 금고 25 ⚠️ 모자람");
   const empty = P.vaultChipOf({ vault: 1, owed: 4, state: "empty" }, "portrait");
   assert.equal(empty.tone, "empty"); assert.equal(empty.text, "🏦1🚨💸"); assert.match(empty.tip, /밀린 품삯 🪙4/);
   assert.equal(P.vaultChipOf({ vault: 1234.7 }, "wide").text, "🏦 내 금고 1,234", "천 단위 쉼표·내림");

@@ -66,7 +66,8 @@ test("손으로 정한 매입 단계(자동 꺼짐)는 남아돎이어도 그대
 test("띠 낱말 통일: 위 칸·은행 앱 머리·띠 카드가 같은 vaultLook 낱말", () => {
   assert.deepEqual(RT.vaultLook("ok", "idle"), { key: "idle", text: "남아돎" });
   assert.deepEqual(RT.vaultLook("ok", "ok"), { key: "ok", text: "알맞음" });
-  assert.deepEqual(RT.vaultLook("low", "ok"), { key: "ok", text: "알맞음" }, "띠가 있으면 띠 낱말");
+  assert.deepEqual(RT.vaultLook("low", "ok"), { key: "short", text: "모자람" }, "얼마 안 남음(금고 30 미만)은 띠와 상관없이 모자람");
+  assert.deepEqual(RT.vaultLook("low", "idle"), { key: "short", text: "모자람" }, "1~2마리 섬: 띠가 작아도 남아돎이 아님");
   assert.deepEqual(RT.vaultLook("low", null), { key: "short", text: "모자람" }, "띠가 없으면 얼마 안 남음 → 모자람");
   assert.deepEqual(RT.vaultLook("empty", "idle"), { key: "empty", text: "바닥" }, "바닥만 띠보다 앞섬");
   const w = town();
@@ -74,7 +75,7 @@ test("띠 낱말 통일: 위 칸·은행 앱 머리·띠 카드가 같은 vaultL
     w.bank.vault = vault; const b = w.vaultBand(), look = w.vaultLook();
     const hud = vaultCellOf({ vault, state: w.vaultState(), owed: 0, look }).word.replace(/^\S+ /, ""), head = vaultToneText(look);
     const card = textOf(vaultBandHtml(b, vault, look)).match(/금고 (\S+)/)[1];
-    if (look.key !== "empty") assert.equal(look.text, RT.VAULT_WORD[b.word], "판정은 띠 하나");
+    if (look.key !== "empty" && w.vaultState() === "ok") assert.equal(look.text, RT.VAULT_WORD[b.word], "판정은 띠 하나");
     assert.equal(hud === "바닥" || hud === "품삯 밀림" ? "바닥" : hud, look.text, `위 칸 ${vault}`);
     assert.equal(head, look.text, `은행 앱 머리 ${vault}`); assert.equal(card, look.text, `띠 카드 ${vault}`);
     for (const t of [hud, head, card]) assert.ok(!/넉넉/.test(t), "넉넉해요 낱말 없음");
@@ -84,6 +85,39 @@ test("띠 낱말 통일: 위 칸·은행 앱 머리·띠 카드가 같은 vaultL
 test("띠 카드 안내 글: 남아돎이면 실제로 듣는 길(재료 매입)만, 짓기·꾸미기·금리 처방 없음", () => {
   const b = { need: 20, lo: 60, hi: 100, word: "idle" };
   const auto = textOf(vaultBandHtml(b, 500)), hand = textOf(vaultBandHtml(b, 500, null, { auto: false }));
-  assert.match(auto, /재료를 더 사들여요/); assert.match(hand, /재료 매입 예산을 올리면/);
-  for (const t of [auto, hand]) { assert.ok(!/짓거나|꾸며|금리/.test(t), t); assert.ok(!/[()·]/.test(t)); }
+  assert.match(auto, /매입 예산을 한 칸씩 올려요/); assert.match(hand, /재료 매입 예산을 올리면/);
+  const top = textOf(vaultBandHtml(b, 500, null, { mode: "top" })), adapt = textOf(vaultBandHtml(b, 500, null, { mode: "adapt" }));
+  assert.match(top, /가장 높아요/); assert.match(adapt, /며칠 뒤부터/);
+  for (const t of [auto, hand, top, adapt]) { assert.ok(!/짓거나|꾸며|금리/.test(t), t); assert.ok(!/[()·]/.test(t)); }
+});
+
+test("은행장 메시지 vaultIdle: 띠 카드와 같은 안내 글, 거짓 처방 없음 · 갈래는 World.idleMode", async () => {
+  const { MSG_KINDS } = await import("../src/world/messages.js");
+  for (const tip of ["auto", "hand", "adapt", "top", undefined]) {
+    const t = MSG_KINDS.vaultIdle({ vault: 900, tip })[0].text;
+    assert.ok(!/짓거나|꾸며|금리/.test(t), t); assert.ok(t.includes(RT.idleTip(tip)), t);
+  }
+  const w = town(); assert.equal(w.idleMode(), "auto");
+  w.bank.mon.step = MON.STEPS[MON.STEPS.length - 1]; assert.equal(w.idleMode(), "top");
+  w.bank.mon.adapt = 2; assert.equal(w.idleMode(), "adapt");
+  w.setIssue(30); assert.equal(w.idleMode(), "hand");
+  const w2 = town(), ev = []; w2.on("vaultIdle", e => ev.push(e)); w2.bank.vault = 50000; w2.checkIdle();
+  assert.equal(ev.length, 1); assert.equal(ev[0].tip, "auto");
+});
+
+test("1~2마리 섬, 금고 25: 낱말·색·툴팁·자동 단계가 모두 「모자람」 쪽으로 같음", async () => {
+  const { vaultChipOf } = await import("../src/ui/hudParts.js");
+  for (const n of [1, 2]) {
+    const w = town(n); w.bank.vault = 25; w.bank.short = false; w.bank.owed = 0;
+    assert.equal(w.vaultState(), "low");
+    const look = w.vaultLook(); assert.equal(look.key, "short", `${n}마리`);
+    const cell = vaultCellOf({ vault: 25, state: "low", look }), chip = vaultChipOf({ vault: 25, state: "low", look });
+    assert.equal(cell.word, "⚠️ 모자람"); assert.equal(cell.tone, "low");
+    assert.equal(chip.tone, "low"); assert.match(chip.tip, /모자람/); assert.ok(!/얼마 안 남음/.test(chip.tip));
+    assert.equal(RT.vaultToneOf(look.key), "low");
+    w.bank.mon.step = 30; w.bank.mon.used = w.bank.mon.cap = MON.capOf(30, w.units.length);
+    const ev = []; w.on("monAuto", e => ev.push(e));
+    w.units.forEach(u => { u.coins = 0; }); w.stepMon(dayOf(w));
+    assert.ok(!ev.some(e => e.why === "idle"), `${n}마리: 금고 25면 남아돎 때문에 올리지 않음(물가 규칙은 예전대로)`);
+  }
 });

@@ -1334,7 +1334,7 @@ export class Hud {
   /** 🏦 칸 큰 값(줄어드는 숫자 연출도 같은 꼴) */
   vaultBig(vault) { const w = this.world; return vaultCellOf({ economy: !!w.economy, vault, coins: w.res?.coins ?? 0 }).big; }
   /** 금고 칩 글(금고 값 vault로): 이제 툴팁과 읽어 주는 글만 */
-  vaultChip(vault) { const w = this.world, bk = w.bank || {}, eco = !!w.economy; return vaultChipOf({ economy: eco, vault, owed: bk.owed ?? 0, state: eco && w.vaultState ? w.vaultState() : "ok", coins: w.res?.coins ?? 0 }, this.form); }
+  vaultChip(vault) { const w = this.world, bk = w.bank || {}, eco = !!w.economy; return vaultChipOf({ economy: eco, vault, owed: bk.owed ?? 0, state: eco && w.vaultState ? w.vaultState() : "ok", look: eco && w.vaultLook ? w.vaultLook() : null, coins: w.res?.coins ?? 0 }, this.form); }
   /** 위쪽 줄 🏦 내 금고 · 🪙 마을 돈: 글자·색이 바뀔 때만 DOM을 고침(5Hz 갱신) */
   drawMoneyChips() {
     const w = this.world, bk = w.bank || {}, eco = !!w.economy, p = this.chipParts;
