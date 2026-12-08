@@ -22,7 +22,8 @@ test("은행 앱: 내 금고 머리(큰 숫자·상태) + 접기 다섯(처음�
   const w = town(), h = bankHtml(w);
   assert.match(h, /class="sum" data-tone="ok"/); assert.match(h, /sum-big">🪙100</); assert.match(h, /내 금고/); assert.match(h, new RegExp(w.vaultLook().text)); assert.equal(w.vaultLook().text, "남아돎", "마릿수 4 띠 바닥 48~80보다 많음: 위 칸·은행 앱과 같은 낱말");
   assert.deepEqual(details(h), [["bank.today", false], ["bank.week", false], ["bank.loan", false], ["bank.town", false], ["bank.goods", false]]);
-  w.bank.vault = 25; assert.match(bankHtml(w), /data-tone="low"[\s\S]*모자람/);
+  w.bank.vault = 25; assert.match(bankHtml(w), /data-tone="low"[\s\S]*⚠️ 빠듯함/);
+  w.bank.vault = 61; assert.match(bankHtml(w), /class="sum" data-tone="ok"[\s\S]*✅ 알맞음/, "품삯 몫 60 × P 위: 머리 색과 낱말이 같은 경고 얼굴(vaultFace) — 예전엔 색은 vaultState, 낱말은 vaultLook");
   w.bank.vault = 1; assert.match(bankHtml(w), /data-tone="empty"[\s\S]*바닥/);
   w.bank.owed = 4; assert.match(bankHtml(w), /밀린 품삯 🪙4/);
   const opened = bankHtml(w, (k, t, html, o) => `<details class="more" data-more="${k}"${k === "bank.town" ? " open" : ""}>${html}</details>`);

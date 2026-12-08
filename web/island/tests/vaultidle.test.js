@@ -63,23 +63,43 @@ test("손으로 정한 매입 단계(자동 꺼짐)는 남아돎이어도 그대
   assert.equal(w.bank.mon.step, 15);
 });
 
-test("띠 낱말 통일: 위 칸·은행 앱 머리·띠 카드가 같은 vaultLook 낱말", () => {
+test("띠 낱말 통일: 판정 vaultLook은 그대로 · 띠 카드는 띠 낱말(모자람 포함) · 위 칸·은행 앱 머리는 경고 얼굴 vaultFace(빠듯함은 금고 30·품삯 몫 아래만)", () => {
   assert.deepEqual(RT.vaultLook("ok", "idle"), { key: "idle", text: "남아돎" });
   assert.deepEqual(RT.vaultLook("ok", "ok"), { key: "ok", text: "알맞음" });
-  assert.deepEqual(RT.vaultLook("low", "ok"), { key: "short", text: "모자람" }, "얼마 안 남음(금고 30 미만)은 띠와 상관없이 모자람");
+  assert.deepEqual(RT.vaultLook("low", "ok"), { key: "short", text: "모자람" }, "판정(자동 매입·띠 카드): 얼마 안 남음은 띠와 상관없이 모자람");
   assert.deepEqual(RT.vaultLook("low", "idle"), { key: "short", text: "모자람" }, "1~2마리 섬: 띠가 작아도 남아돎이 아님");
-  assert.deepEqual(RT.vaultLook("low", null), { key: "short", text: "모자람" }, "띠가 없으면 얼마 안 남음 → 모자람");
   assert.deepEqual(RT.vaultLook("empty", "idle"), { key: "empty", text: "바닥" }, "바닥만 띠보다 앞섬");
-  const w = town();
-  for (const vault of [20, 100, 50000]) {
-    w.bank.vault = vault; const b = w.vaultBand(), look = w.vaultLook();
-    const hud = vaultCellOf({ vault, state: w.vaultState(), owed: 0, look }).word.replace(/^\S+ /, ""), head = vaultToneText(look);
+  assert.deepEqual(RT.vaultFace("ok", "short", false), { key: "ok", text: "알맞음" }, "띠 모자람은 경고 얼굴이 아님(검토 권고 b)");
+  assert.deepEqual(RT.vaultFace("ok", "short", true), { key: "tight", text: "빠듯함" }, "품삯 몫 60 × P 아래 = 빠듯함(main 기준)");
+  assert.deepEqual(RT.vaultFace("low", "idle", false), { key: "tight", text: "빠듯함" }, "금고 30 미만");
+  assert.deepEqual(RT.vaultFace("ok", "idle", false), { key: "idle", text: "남아돎" });
+  assert.deepEqual(RT.vaultFace("empty", "ok", true), { key: "empty", text: "바닥" });
+  assert.equal(RT.vaultToneOf("tight"), "low"); assert.equal(RT.vaultToneOf("ok"), "ok"); assert.equal(RT.vaultToneOf("idle"), "ok");
+  const w = town(), keep = w.vaultKeep();
+  for (const vault of [20, Math.ceil(keep) - 1, Math.ceil(keep) + 5, 50000]) {
+    w.bank.vault = vault; const b = w.vaultBand(), look = w.vaultLook(), face = w.vaultFace();
+    const hud = vaultCellOf({ vault, state: w.vaultState(), owed: 0, look: face }).word.replace(/^\S+ /, ""), head = vaultToneText(face);
     const card = textOf(vaultBandHtml(b, vault, look)).match(/금고 (\S+)/)[1];
     if (look.key !== "empty" && w.vaultState() === "ok") assert.equal(look.text, RT.VAULT_WORD[b.word], "판정은 띠 하나");
-    assert.equal(hud === "바닥" || hud === "품삯 밀림" ? "바닥" : hud, look.text, `위 칸 ${vault}`);
-    assert.equal(head, look.text, `은행 앱 머리 ${vault}`); assert.equal(card, look.text, `띠 카드 ${vault}`);
+    assert.equal(card, look.text, `띠 카드는 띠 낱말 ${vault}`);
+    assert.equal(hud === "바닥" || hud === "품삯 밀림" ? "바닥" : hud, face.text, `위 칸 ${vault}`); assert.equal(head, face.text, `은행 앱 머리 ${vault}`);
+    assert.equal(face.key === "tight", vault < 30 || vault < keep, `경고는 금고 30 미만이거나 품삯 몫 아래일 때만 ${vault}`);
+    for (const t of [hud, head]) assert.ok(!/모자람/.test(t), "모자람 낱말은 띠 카드에만");
     for (const t of [hud, head, card]) assert.ok(!/넉넉/.test(t), "넉넉해요 낱말 없음");
   }
+});
+
+test("경고 기준(검토 권고 b): 평소 판 띠 「모자람」 금고(품삯 몫 위)는 위 칸·칩·은행 앱·KPI 어디에도 경고 색·「!」가 없음", async () => {
+  const { vaultChipOf } = await import("../src/ui/hudParts.js"), { vaultMark } = await import("../src/ui/chipMarks.js");
+  const w = town(6); w.bank.ledger = [];
+  for (let i = 1; i <= 3; i++) { const e = { day: newsDay(w.time) - i, wages: 200 }; w.bank.ledger.unshift(e); }   // 하루 지출 200 → 띠 600~1000
+  w.bank.vault = 300; const b = w.vaultBand(); assert.equal(b.word, "short"); assert.ok(w.bank.vault > w.vaultKeep());
+  const face = w.vaultFace(); assert.equal(face.key, "ok");
+  const cell = vaultCellOf({ vault: 300, state: w.vaultState(), look: face }), chip = vaultChipOf({ vault: 300, state: w.vaultState(), look: face });
+  assert.equal(cell.tone, "ok"); assert.equal(vaultMark(cell.tone).alert, ""); assert.equal(chip.tone, "ok"); assert.ok(!/⚠️|모자람/.test(chip.text + chip.tip));
+  assert.match(textOf(vaultBandHtml(b, 300, w.vaultLook())), /금고 모자람/, "띠 카드에는 모자람");
+  w.bank.vault = Math.floor(w.vaultKeep()) - 1; assert.equal(w.vaultFace().key, "tight"); assert.equal(vaultMark(vaultCellOf({ vault: w.bank.vault, look: w.vaultFace() }).tone).alert, "!", "품삯 몫 아래면 「!」");
+  w.bank.vault = 29; assert.equal(w.vaultFace().key, "tight");
 });
 
 test("띠 카드 안내 글: 남아돎이면 실제로 듣는 길(재료 매입)만, 짓기·꾸미기·금리 처방 없음", () => {
@@ -105,16 +125,17 @@ test("은행장 메시지 vaultIdle: 띠 카드와 같은 안내 글, 거짓 처
   assert.equal(ev.length, 1); assert.equal(ev[0].tip, "auto");
 });
 
-test("1~2마리 섬, 금고 25: 낱말·색·툴팁·자동 단계가 모두 「모자람」 쪽으로 같음", async () => {
+test("1~2마리 섬, 금고 25: 판정은 「모자람」(남아돎 때문에 올리지 않음) · 화면 낱말·색·툴팁은 「빠듯함」 경고로 같음", async () => {
   const { vaultChipOf } = await import("../src/ui/hudParts.js");
   for (const n of [1, 2]) {
     const w = town(n); w.bank.vault = 25; w.bank.short = false; w.bank.owed = 0;
     assert.equal(w.vaultState(), "low");
     const look = w.vaultLook(); assert.equal(look.key, "short", `${n}마리`);
-    const cell = vaultCellOf({ vault: 25, state: "low", look }), chip = vaultChipOf({ vault: 25, state: "low", look });
-    assert.equal(cell.word, "⚠️ 모자람"); assert.equal(cell.tone, "low");
-    assert.equal(chip.tone, "low"); assert.match(chip.tip, /모자람/); assert.ok(!/얼마 안 남음/.test(chip.tip));
-    assert.equal(RT.vaultToneOf(look.key), "low");
+    const face = w.vaultFace(); assert.equal(face.key, "tight");
+    const cell = vaultCellOf({ vault: 25, state: "low", look: face }), chip = vaultChipOf({ vault: 25, state: "low", look: face });
+    assert.equal(cell.word, "⚠️ 빠듯함"); assert.equal(cell.tone, "low");
+    assert.equal(chip.tone, "low"); assert.match(chip.tip, /빠듯함/); assert.ok(!/얼마 안 남음|모자람/.test(chip.tip));
+    assert.equal(RT.vaultToneOf(face.key), "low");
     w.bank.mon.step = 30; w.bank.mon.used = w.bank.mon.cap = MON.capOf(30, w.units.length);
     const ev = []; w.on("monAuto", e => ev.push(e));
     w.units.forEach(u => { u.coins = 0; }); w.stepMon(dayOf(w));

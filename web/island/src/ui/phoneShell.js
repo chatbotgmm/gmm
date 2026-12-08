@@ -86,7 +86,7 @@ export class PhoneShell {
     this.el.bell.setAttribute("aria-label", dot ? "지난 알림, 새 알림 있음" : "지난 알림");
     put(this.el.time, phoneClock(h.timeLabel?.()));
     put(this.el.wx, `${weatherShort(h.weatherLabel?.(), !!w.isNight)} ${tempChipOf(w.air, "portrait").text}`.trim());
-    const eco = !!w.economy, look = eco && w.vaultLook ? w.vaultLook() : null, tone = look ? vaultToneOf(look.key) : null;   // 낱말·색은 위 칸·은행 앱과 같은 판정(World.vaultLook)
+    const eco = !!w.economy, look = eco && w.vaultFace ? w.vaultFace() : null, tone = look ? vaultToneOf(look.key) : null;   // 낱말·색은 위 칸·은행 앱 잔액 카드와 같은 경고 얼굴(World.vaultFace)
     put(this.el.vault, eco ? `🏦 ${fmtNum(w.bank?.vault ?? 0)}` : `🪙 ${fmtNum(w.res?.coins ?? 0)}`); setData(this.el.vault, "tone", tone === "ok" ? null : tone);
     this.el.vault.setAttribute("aria-label", `내 금고 ${fmtNum(eco ? w.bank?.vault ?? 0 : w.res?.coins ?? 0)}${look ? `, ${look.text}` : ""}, 누르면 은행`);
     const now = performance.now();

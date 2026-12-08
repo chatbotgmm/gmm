@@ -11,6 +11,8 @@
 //  · 금고가 바닥나면: 대출 거절(집 없이 지냄·만족도 −10) · 품삯 밀림(일은 계속, 만족도 −10, 돈이 들어오면 나눠 갚음) · 말풍선·소식지.
 import { newsDay } from "./news.js";
 import { newMon, monFromSave } from "./monetary.js";
+import { newBiz, bizFromSave } from "./projects.js";
+import { newFeast, feastFromSave } from "./feast.js";
 
 export const VAULT_START = 300;      // 새 섬 금고 기본 돈(사용자 요청 "처음에 주는 돈 넉넉히" → 60에서 300. 집 한 채 = 설계비 10 + 품삯 약 10 → 처음 열다섯 채 몫. 첫 집 한 채는 섬에 지어져 있음)
 export const VAULT_LEGACY = 100;     // 금고가 생기기 전 저장을 불러올 때의 금고(예전 새 섬 값 그대로)
@@ -37,7 +39,11 @@ export function stayKey(date, night) {
 /** 중앙은행(monetary.js) 장부 칸: printed 🖨️ 찍어 금고에 넣은 돈(유일한 새 돈) · buy 금고로 산 가공품·저장고 음식·소지품 · grant 금고에서 준 축하금·창업 자금·나눠주기 ·
  *  interest 금고에서 낸 예금 이자. seig(발행 수수료)·retired(거둬 없앤 돈)는 MON-4 옛 칸(이제 늘 0, 옛 저장 장부 읽기용) */
 export const LEDGER_MON = ["seig", "retired", "interest", "printed", "buy", "grant", "guest"];   // guest: 손님 숙박비(섬 밖에서 들어온 돈, 찍은 돈과 따로)
-const LEDGER_KEYS = ["tax", "returned", "fees", "wages", "lent", "refunds", "custom", ...LEDGER_PARTS, ...LEDGER_MON];
+/** 🚩 사업·🎪 잔치 장부 칸(보상 1단계, projects.js · feast.js): works 사업 섬 밖 품삯(금고 → 섬 밖) · fete 불꽃(금고 → 섬 밖) ·
+ *  bizbuy 사업 재료를 갈매미 가방에서 삼(금고 → 갈매미, 이동) · feast 모닥불 재료를 갈매미 가방에서 삼(금고 → 갈매미, 이동) ·
+ *  stall 장터 노점에서 갈매미가 쓴 돈(주머니 → 섬 밖 상인, 금고와 상관없음). 금고 띠 셈(World.vaultBand)에는 하나도 넣지 않음(플레이어가 고른 지출) */
+export const LEDGER_REWARD = ["works", "fete", "bizbuy", "feast", "stall"];
+const LEDGER_KEYS = ["tax", "returned", "fees", "wages", "lent", "refunds", "custom", ...LEDGER_PARTS, ...LEDGER_MON, ...LEDGER_REWARD];
 /** 하루치 빈 장부 칸 */
 export const ledgerDay = day => Object.fromEntries([["day", day], ...LEDGER_KEYS.map(k => [k, 0])]);
 export const FEE_UNKNOWN = 5;        // 표에 없는 건물의 설계비
@@ -127,6 +133,10 @@ export const newBank = (time = 0) => ({
   printed: 0, bought: 0, granted: 0,     // 누계(중앙은행): 🖨️ 찍은 돈 · 금고로 산 물건 · 금고에서 준 축하금 등
   guestIn: 0,                            // 누계: ⛵ 손님 숙박비(섬 밖 돈 — 돈의 합 보존의 예외, guests.js)
   leftOut: 0,                            // 누계: 🧳 떠난 갈매미가 들고 간 주머니·예금(섬 밖으로 나간 돈 — 돈의 합 보존의 예외, leaving.js)
+  works: 0, fete: 0, stallOut: 0,        // 누계(보상 1단계): 🚩 사업 섬 밖 품삯 · 🎆 불꽃 · 🛍️ 장터 노점(갈매미 주머니 → 섬 밖) — 섬 밖으로 나간 돈(돈의 합 보존의 예외, monconserve)
+  bizbuy: 0, feastBuy: 0,                // 누계(보상 1단계): 사업 재료 · 모닥불 재료를 갈매미 가방에서 산 돈(금고 → 갈매미, 이동)
+  biz: newBiz(),                         // 🚩 마을 사업 사다리(projects.js)
+  feast: newFeast(),                     // 🎪 마을 잔치(feast.js)
   mon: newMon(),                         // 중앙은행(monetary.js): 물가 · 발행 단계 · 금리 · 자동 · 오늘 한도
   ledger: [],                            // 최근 7일 [{ day, tax, returned, fees, wages, lent, refunds, custom, house, repay, clinic, clothes, shop, lodging }] (house·repay·clinic·clothes·shop·lodging: returned 안의 몫, LEDGER_PARTS) (custom: 그날 꾸미기에 쓴 돈) (clinic: 그날 의원 진료비·약값, returned 안에 든 몫) (refunds: 그날 공사 취소로 돌려받은 설계비, 놓은 날과 다를 수 있음)
 });
@@ -136,7 +146,8 @@ const num = v => Number.isFinite(+v) ? +v : 0;
 export function bankFromSave(j, time = 0) {
   const b = newBank(time); b.mon = j && j.mon === null ? null : monFromSave(j?.mon);   // 중앙은행이 없는 옛 저장: 돈은 그대로 + 4일 적응 + 자동(null = 중앙은행을 끈 지금 규칙, 시험 받침)
   if (!j || typeof j !== "object") { b.vault = VAULT_LEGACY; return b; }   // 은행 기록이 아예 없는 예전 저장도 100
-  for (const k of ["issued", "returned", "taxed", "fees", "wages", "lent", "repaid", "forgiven", "need", "custom", "seig", "retired", "interest", "printed", "bought", "granted", "guestIn", "leftOut"]) b[k] = Math.max(0, num(j[k]));
+  for (const k of ["issued", "returned", "taxed", "fees", "wages", "lent", "repaid", "forgiven", "need", "custom", "seig", "retired", "interest", "printed", "bought", "granted", "guestIn", "leftOut", "works", "fete", "stallOut", "bizbuy", "feastBuy"]) b[k] = Math.max(0, num(j[k]));
+  b.biz = bizFromSave(j.biz); b.feast = feastFromSave(j.feast);   // 보상 1단계 전 옛 저장: 새 사다리·잔치 기록 없음
   b.vault = "vault" in j ? Math.max(0, num(j.vault)) : VAULT_LEGACY + b.returned;
   if (Number.isFinite(j.day) && j.day >= 1) b.day = Math.floor(j.day);
   b.short = j.short ? 1 : 0; b.low = j.low ? 1 : 0;

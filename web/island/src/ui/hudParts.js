@@ -5,7 +5,7 @@
 //  · vaultChipOf · townChipOf · tempChipOf: 위쪽 상태 줄의 🏦 내 금고 · 🪙 마을 돈 · 🌡️ 기온 글자와 색 상태(화면 꼴마다 길이가 다름).
 import { COMFORT_LO, COMFORT_HI } from "../world/climate.js";
 import { BUILDINGS } from "../data/catalog.js";
-import { vaultLook, vaultToneOf } from "../world/rate.js";
+import { vaultFace, vaultToneOf } from "../world/rate.js";
 
 const partEsc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 /** 천 단위 쉼표(정수로 내림): 1234 → "1,234" */
@@ -42,11 +42,11 @@ export function valueRows(rows, { fmt = fmtNum } = {}) {
 }
 
 const phoneOf = form => form === "portrait" || form === "landscape";
-/** 🏦 내 금고 칩. bank: { vault, owed } · state: world.vaultState()(ok|low|empty) · look: world.vaultLook()(낱말 판정 하나, 위 칸·은행 앱과 같음) · economy가 없으면(예전 섬) 🪙 창고 동전.
- *  돌려줌 { text, tone, tip } — 휴대폰은 아이콘+숫자, 태블릿은 "금고", PC는 "내 금고"에 경고 낱말(바닥·모자람)까지, 툴팁은 늘 낱말 */
+/** 🏦 내 금고 칩. bank: { vault, owed } · state: world.vaultState()(ok|low|empty) · look: world.vaultFace()(경고 얼굴: 빠듯함은 금고 30 미만·품삯 몫 아래일 때만, 위 칸·은행 앱 잔액 카드와 같음) · economy가 없으면(예전 섬) 🪙 창고 동전.
+ *  돌려줌 { text, tone, tip } — 휴대폰은 아이콘+숫자, 태블릿은 "금고", PC는 "내 금고"에 경고 낱말(바닥·빠듯함)까지, 툴팁은 늘 낱말 */
 export function vaultChipOf({ economy = true, vault = 0, owed = 0, state = "ok", coins = 0, look = null } = {}, form = "wide") {
   if (!economy) return { text: `🪙 ${fmtNum(coins)}`, tone: null, tip: "가진 동전. 누르면 🏦 은행" };
-  const lk = look || vaultLook(state, null), tone = vaultToneOf(lk.key), n = fmtNum(vault), wage = owed > 0 ? "💸" : "";
+  const lk = look || vaultFace(state, null), tone = vaultToneOf(lk.key), n = fmtNum(vault), wage = owed > 0 ? "💸" : "";
   const word = tone === "ok" ? "" : lk.text, say = lk.text;
   const mark = tone === "empty" ? "🚨" : tone === "low" ? "⚠️" : "";
   let text;

@@ -29,8 +29,9 @@ function town() {
 
 test("돈의 합: 찍기·짓기·↶ 되돌리기·철거·2층집 같이 살기·쓰러져 병원·숙박비·보상·꾸미기를 섞어 마을 6일 → M은 찍은 돈 − 꾸미기 값만큼만 바뀜", () => {
   const w = town(), m0 = M(w), p0 = w.bank.printed, c0 = w.bank.custom || 0, g0 = w.bank.guestIn || 0, l0 = w.bank.leftOut || 0, iss0 = w.bank.issued;
+  const out0 = { works: w.bank.works || 0, fete: w.bank.fete || 0, stallOut: w.bank.stallOut || 0 }, outD = () => Object.keys(out0).reduce((a, k) => a + (w.bank[k] || 0) - out0[k], 0);   // 🚩 사업 품삯 · 🎆 불꽃 · 🛍️ 장터 노점: 섬 밖으로 나간 돈(보상 1단계)
   let adj = 0; const put = (u, k, n) => { adj += n - (u[k] || 0); u[k] = n; };   // 시험 받침으로 넣은·뺀 돈(게임이 만든 돈이 아님)은 따로 셈
-  const expect = msg => assert.equal(M(w) - m0 - adj, (w.bank.printed - p0) + ((w.bank.guestIn || 0) - g0) - ((w.bank.custom || 0) - c0) - ((w.bank.leftOut || 0) - l0), msg);   // 🧳 떠난 갈매미가 들고 간 돈도 예외
+  const expect = msg => assert.equal(M(w) - m0 - adj, (w.bank.printed - p0) + ((w.bank.guestIn || 0) - g0) - ((w.bank.custom || 0) - c0) - ((w.bank.leftOut || 0) - l0) - outD(), msg);   // 🧳 떠난 갈매미가 들고 간 돈 · 사업·잔치로 섬 밖에 나간 돈도 예외
   expect("시작");
   // 🖨️ 긴급 발행(개편 R4)은 금고가 모자랄 때 마을 3일에 한 번 → 시험 받침: 금고를 잠깐 비우고 찍은 뒤 되돌려 놓고(합은 그대로) 쿨을 지움
   const emerg = n => { const keep = w.bank.vault; w.bank.vault = 0; const got = w.print(n); w.bank.vault += keep; w.bank.mon.emDay = 0; return got; };
@@ -71,6 +72,10 @@ test("돈의 합: 찍기·짓기·↶ 되돌리기·철거·2층집 같이 살�
   w.stepRank(); w.giftAll(); expect("보상");
   // 꾸미기 값(−): 금고에서 나가 없어짐
   const mc = M(w); w.payCustom(7); assert.equal(M(w), mc - 7); expect("꾸미기 −7");
+  // 🚩 사업 붓기 · 🎪 잔치(보상 1단계): 섬 밖 몫(works · fete · stall)만큼만 줆, 재료를 사는 몫(bizbuy · feast)은 금고 → 갈매미 이동
+  w.units.forEach(u => { u.inv.stone = (u.inv.stone || 0) + 30; u.inv.wood = (u.inv.wood || 0) + 30; });
+  const mp = M(w), pr = w.pourProject(); assert.ok(pr.ok, pr.reason); assert.ok(pr.bag > 0); assert.equal(M(w), mp - pr.works); expect("사업 붓기");
+  const mf = M(w), fr = w.openFeast("mix"); assert.ok(fr.ok, fr.reason); assert.ok(fr.bonfire > 0 && fr.fire > 0); assert.equal(M(w), mf - fr.fire - fr.stall); expect("섞음 잔치(장터 포함)");
 
   // 마을 6일: 날마다 찍기 50, 이틀마다 짓기(↶ 섞음) — 품삯·장보기·세금·대출·이자·매입·숙박이 저절로 돎
   for (let day = 0; day < 6; day++) {

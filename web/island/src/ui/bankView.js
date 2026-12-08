@@ -5,6 +5,7 @@
 import * as E from "../world/economy.js";
 import * as BK from "../world/bank.js";
 import { newsDay } from "../world/news.js";
+import { vaultToneOf } from "../world/rate.js";
 import { BUILDINGS } from "../data/catalog.js";
 import { sumHead, moreBox, valueRows, fmtNum, flowLine } from "./hudParts.js";
 import { rawBuyOf, rawBuyLine, rawBuyTables } from "./rawBuy.js";
@@ -12,16 +13,16 @@ import { rawBuyOf, rawBuyLine, rawBuyTables } from "./rawBuy.js";
 const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 /** 들어온 돈 몫 이름(장부 칸 → 글자). 'other' = returned − 몫 합(주문 장식 자재값 등) */
 export const IN_NAMES = { tax: "🧾 세금", house: "🏠 집 계약금", repay: "💳 대출 상환", clinic: "🏥 진료·약", clothes: "🧣 옷", shop: "☕ 코코아·저장고·가구", lodging: "🛏️ 빈 집 숙박비", evening: "🧺 은행 가게 저녁 장보기", other: "📦 그 밖에 자재값", seig: "🖨️ 예전 매입 수수료", printed: "🖨️ 새로 찍은 동전", guest: "⛵ 손님 돈", refunds: "↩️ 공사 취소로 돌려받은 설계비" };   // guest: 섬 밖 손님이 낸 돈(갈매미가 낸 돈과 따로)
-export const OUT_NAMES = { fees: "📐 설계비", wages: "🔨 품삯", custom: "🌳 섬 꾸미기", buy: "🧺 재료와 저장고와 소지품 매입", interest: "🐷 예금 이자", grant: "🎁 축하금" };
+export const OUT_NAMES = { fees: "📐 설계비", wages: "🔨 품삯", custom: "🌳 섬 꾸미기", buy: "🧺 재료와 저장고와 소지품 매입", interest: "🐷 예금 이자", grant: "🎁 축하금", works: "🚩 마을 사업 품삯", bizbuy: "🪨 사업 재료 사들임", fete: "🎆 잔치 불꽃", feast: "🔥 모닥불 재료 사들임" };   // 🚩·🎪 보상 1단계(쓴 날만 줄을 보임). 장터 노점(stall)은 갈매미 주머니 돈이라 금고 장부에 없음
 
 /** 하루 장부 → { inRows, outRows, inSum, outSum, lent }. 꾸미기 환불이 쓴 돈보다 많아 custom이 음수면 들어온 돈 쪽으로 */
 export function dayFlow(e) {
   const d = e || BK.ledgerDay(0), parts = BK.LEDGER_PARTS.reduce((s, k) => s + (d[k] || 0), 0);
   const inV = { tax: d.tax || 0, ...Object.fromEntries(BK.LEDGER_PARTS.map(k => [k, d[k] || 0])), other: Math.max(0, (d.returned || 0) - parts), seig: d.seig || 0, printed: d.printed || 0, guest: d.guest || 0, refunds: d.refunds || 0 };   // seig: 가공품 매입 수수료도 금고로 들어온 돈(날 끝 금고 거꾸로 셈이 맞게)
-  const outV = { fees: d.fees || 0, wages: d.wages || 0, custom: Math.max(0, d.custom || 0), buy: d.buy || 0, interest: d.interest || 0, grant: d.grant || 0 };   // buy·interest·grant: 중앙은행이 금고에서 낸 돈(MON-5)
+  const outV = { fees: d.fees || 0, wages: d.wages || 0, custom: Math.max(0, d.custom || 0), buy: d.buy || 0, interest: d.interest || 0, grant: d.grant || 0, works: d.works || 0, bizbuy: d.bizbuy || 0, fete: d.fete || 0, feast: d.feast || 0 };   // buy·interest·grant: 중앙은행이 금고에서 낸 돈(MON-5) · works·bizbuy·fete·feast: 🚩 사업·🎪 잔치(보상 1단계, 날 끝 금고 거꾸로 셈이 맞게)
   if ((d.custom || 0) < 0) inV.customBack = -d.custom;
   const inRows = Object.entries(inV).map(([k, v]) => [k === "customBack" ? "🌳 꾸미기 되돌려 받음" : IN_NAMES[k], v]);
-  const outRows = Object.entries(outV).filter(([k, v]) => k !== "fees" || v).map(([k, v]) => [OUT_NAMES[k], v]);   // 설계비: 값 없는 건설 전 예전 장부에만(0이면 줄을 안 보임)
+  const outRows = Object.entries(outV).filter(([k, v]) => !["fees", "works", "bizbuy", "fete", "feast"].includes(k) || v).map(([k, v]) => [OUT_NAMES[k], v]);   // 설계비: 값 없는 건설 전 예전 장부에만(0이면 줄을 안 보임)
   const sum = rows => rows.reduce((s, r) => s + r[1], 0);
   return { inRows, outRows, inSum: sum(inRows), outSum: sum(outRows), lent: d.lent || 0, inV, outV };
 }
@@ -40,8 +41,8 @@ const sign = (n, cls) => `<b class="${cls}">${cls === "up" ? "+" : "−"}${fmtNu
 export function bankHtml(w, more = (k, t, h, o) => moreBox(k, t, h, o), { only = null } = {}) {   // only = 고른 접기만(머리 없이, 갈매폰 은행 앱의 「대출」 칸: ["loan", "town", "goods"], 자세히 보기 「내역」 칸: ["today"])
   if (!w.economy) return `<p class="dim">이 섬에는 공식은행이 없어요.</p>`;
   const bk = w.bank, state = w.vaultState(), owed = bk.owed || 0, t = dayFlow(todayOf(w)), pi = w.priceInfo();
-  const toneText = w.vaultLook().text;   // 위 칸·은행 앱과 같은 판정(World.vaultLook)
-  const head = sumHead({ icon: "🏦", big: `🪙${fmtNum(bk.vault)}`, label: "내 금고", tone: state, toneText,
+  const face = w.vaultFace(), toneText = face.text;   // 위 칸·은행 앱 잔액 카드와 같은 경고 얼굴(World.vaultFace) — 색(tone)도 같은 판정에서(예전엔 vaultState 색 + vaultLook 낱말이라 「✅ 모자람」이 날 수 있었음)
+  const head = sumHead({ icon: "🏦", big: `🪙${fmtNum(bk.vault)}`, label: "내 금고", tone: vaultToneOf(face.key), toneText,
     lineHtml: `오늘 ${sign(t.inSum, "up")} · ${sign(t.outSum, "down")}${owed > 0 ? ` · 💸 밀린 품삯 🪙${fmtNum(owed)}` : ""}` });
   const mi = w.monInfo?.(), mpi = mi ? Math.round(mi.pi * 1000) / 10 : 0;
   const sub = `<p class="bk-sub">${mi ? `📈 물가 ${mi.index}${mi.pi > 0.002 ? ` ▲+${mpi}%` : mi.pi < -0.002 ? ` ▼−${Math.abs(mpi)}%` : ""} · 🏘️ 마을 성장 ×${pi.mult.toFixed(2)}` : `📈 물가 ×${pi.mult.toFixed(2)}`} · 금고 돈은 품삯과 꾸미기에 써요</p>`;

@@ -52,6 +52,8 @@ import { undoBlock } from "./buildUndo.js";
 import * as RL from "./relocate.js";
 import * as MON from "./monetary.js";
 import * as RT from "./rate.js";
+import * as PJ from "./projects.js";
+import * as FEAST from "./feast.js";
 import * as P from "./population.js";
 import * as HM from "./homes.js";
 import * as FM from "./farming.js";
@@ -1101,6 +1103,97 @@ export class World {
   idleMode() {
     const mon = this.bank?.mon; if (!mon) return "auto";
     return !mon.auto ? "hand" : mon.adapt > 0 ? "adapt" : mon.step >= MON.STEPS[MON.STEPS.length - 1] ? "top" : "auto";
+  }
+  /** 금고 경고 얼굴(rate.js vaultFace): 위 칸·칩·은행 앱 잔액 카드·KPI가 씀. 경고 색·「!」는 금고 VAULT_LOW 미만이거나 품삯 몫(BUY_KEEP × P) 아래일 때만(「빠듯함」),
+   *  띠 「모자람」은 은행 앱 띠 카드에만(vaultLook). 판정(자동 매입·남아돎 알림)은 vaultLook 그대로 → { key: empty|tight|ok|idle, text } */
+  vaultFace() { const bk = this.bank || {}; return RT.vaultFace(this.economy ? this.vaultState() : "ok", this.monOn() ? this.vaultBand().word : null, this.economy && Math.floor(bk.vault || 0) < this.vaultKeep()); }
+
+  // ---- 🚩 마을 사업 · 🎪 잔치(보상 1단계 경제 코어, world/projects.js · world/feast.js). 플레이어가 부를 때만 돎(저절로 쓰지 않음 → 기본 판 경제는 그대로)
+  /** 남는 돈 쓰기의 멈춤선: 띠 가운데 · 품삯 몫(BUY_KEEP × P) · 경고선(VAULT_LOW) · 새 섬 금고(VAULT_START × P) 중 큰 것.
+   *  품삯 몫·경고선: 붓기·잔치가 금고 경고를 스스로 켜지 않게. 새 섬 금고: 갈매미가 한두 마리인 첫날엔 띠가 아주 작아(바닥 4 × 마릿수) 처음 받은 돈 300이
+   *  「남아돎」이 됨 → famesim(FAMESIM_SPEND)에서 첫날 그 돈을 써 버려 마을이 덜 자람(씨앗2 갈매미 19 → 9). 처음 돈만큼은 짓기 몫으로 남김 */
+  rewardFloor() { const b = this.vaultBand(), P = this.monOn() ? this.bank.mon.P : 1; return Math.max((b.lo + b.hi) / 2, this.vaultKeep(), BK.VAULT_LOW, BK.VAULT_START * P); }
+  /** 사업 상태(옛 받침 은행에도) */
+  bizState() { const bk = this.bank; if (!bk.biz) bk.biz = PJ.newBiz(); return bk.biz; }
+  /** 잔치 상태(옛 받침 은행에도) */
+  feastState() { const bk = this.bank; if (!bk.feast) bk.feast = FEAST.newFeast(); return bk.feast; }
+  /** 🚩 지금 부을 수 있는 돈: 금고가 띠 윗선을 넘었을 때(남아돎)만, 멈춤선까지 · 지금 사업의 남은 값까지(0 = 못 부음) */
+  pourMax() {
+    if (!this.monOn() || this.vaultState() !== "ok" || this.vaultBand().word !== "idle") return 0;
+    const bk = this.bank; return Math.max(0, Math.floor(Math.min(bk.vault - this.rewardFloor(), PJ.bizLeft(this.bizState(), bk.mon.P))));
+  }
+  /** 갈매미 가방의 원자재 k를 n개까지, 돈 budget 안에서 삼(많이 가진 갈매미부터, 값 rawPrice). 금고 → 판 갈매미 주머니(이동). 금고·장부는 부른 쪽이 고침.
+   *  은행 창구 매입 길(sellRaw: 오늘 한도·만든 물건·창고)은 거치지 않음: 산 원자재는 사업·모닥불에 들어가 없어짐 → { n 산 개수, paid } */
+  buyBagRaw(k, n, budget) {
+    const price = this.rawPrice(k); let got = 0, paid = 0; if (!(n > 0) || !(price > 0) || !(budget >= price)) return { n: 0, paid: 0 };
+    for (const u of [...this.units].sort((a, b) => (b.inv?.[k] || 0) - (a.inv?.[k] || 0))) {
+      if (got >= n || budget - paid < price) break;
+      const can = Math.min(u.inv?.[k] || 0, n - got, Math.floor((budget - paid) / price)); if (!(can > 0)) continue;
+      u.inv[k] -= can; got += can; paid += can * price; u.coins = (u.coins || 0) + can * price;
+    }
+    return { n: got, paid };
+  }
+  /** 🚩 사업 정보(화면·famesim용) { step, lap, cost, paid, left, max 지금 부을 수 있는 돈, levels, poured 누계 } · 중앙은행이 없으면 null */
+  projectInfo() {
+    if (!this.monOn()) return null; const biz = this.bizState(), P = this.bank.mon.P, step = PJ.bizStep(biz);
+    return { step: { id: step.id, icon: step.icon, name: step.name }, lap: PJ.bizLap(biz), cost: PJ.bizCost(biz, P), paid: Math.floor(biz.paid), left: PJ.bizLeft(biz, P), max: this.pourMax(), levels: PJ.bizLevels(biz), poured: Math.floor(biz.poured || 0), done: biz.done.length };
+  }
+  /** 🚩 지금 사업에 금고 돈 x를 부음(없으면 부을 수 있는 만큼 다, pourMax까지). 붓는 돈의 절반까지 갈매미 가방 원자재를 사고(이동, 장부 bizbuy),
+   *  모자란 원자재는 은행 창고에서(공사용 WARE_KEEP개는 남김, 돈 안 움직임), 나머지 돈은 섬 밖 품삯(사라짐, 장부 works) → { ok, reason, poured, bag, works, raw, ware, finished } */
+  pourProject(x = null) {
+    const max = this.pourMax();
+    if (!(max > 0)) return { ok: false, reason: !this.monOn() ? "중앙은행이 있어야 사업에 부을 수 있어요" : "금고가 남아돎일 때 부을 수 있어요", poured: 0 };
+    x = Math.floor(x == null ? max : Math.min(max, Math.max(0, +x || 0))); if (!(x > 0)) return { ok: false, reason: "부을 돈이 없어요", poured: 0 };
+    const bk = this.bank, P = bk.mon.P, biz = this.bizState(), step = PJ.bizStep(biz), want = PJ.bizRawWant(step, x), cap = Math.floor(x * PJ.BIZ_BAG_SHARE);
+    let bag = 0; const raw = {}, ware = {};
+    for (const [k, n] of Object.entries(want)) {
+      const r = this.buyBagRaw(k, n, cap - bag); bag += r.paid; if (r.n) raw[k] = r.n;
+      const w = Math.max(0, Math.min(n - r.n, Math.floor((this.res[k] || 0) - MON.WARE_KEEP))); if (w > 0) { this.res[k] -= w; ware[k] = w; }
+    }
+    const works = x - bag; bk.vault -= x;
+    if (bag) { bk.bizbuy = (bk.bizbuy || 0) + bag; this.led("bizbuy", bag); }
+    if (works) { bk.works = (bk.works || 0) + works; this.led("works", works); }
+    const d = newsDay(this.time), r = PJ.bizPay(biz, x, P, d); bk.biz = r.biz;
+    this.emit("bizPour", { x, bag, works, raw, ware, step: step.id });
+    if (r.finished) this.emit("bizDone", { ...r.finished, name: step.name, icon: step.icon });
+    this.checkLow(); return { ok: true, reason: null, poured: x, bag, works, raw, ware, finished: r.finished };
+  }
+  /** 노점을 여는 섬 밖 상인 갈래(feast.js stallVendor: 비행선 승강장 → 무역 항구 → 배 → 손님). 그림·소식용 */
+  stallVendorNow() {
+    const built = id => [...this.buildings.values()].some(b => b.defId === id && this.isDone(b));
+    return FEAST.stallVendor({ airship: built("airshipDock"), port: built("tradePort"), boat: !!this.boat || this.guests.length > 0, guest: true });
+  }
+  /** 🎪 잔치 정보(화면·famesim용) { ok, why, reason, size 잔치 크기, stall 장터에서 나갈 돈 어림, n 연 횟수, vendor } · 중앙은행이 없으면 null */
+  feastInfo(kind = "mix") {
+    if (!this.monOn()) return null; const bk = this.bank, f = this.feastState(), floor = this.rewardFloor(), P = bk.mon.P;
+    const can = FEAST.feastCan({ mon: true, day: newsDay(this.time), lastDay: f.day, emDay: bk.mon.emDay, vault: bk.vault, floor, kind });
+    return { ...can, reason: can.why ? FEAST.FEAST_WHY[can.why] : null, size: FEAST.feastSize(bk.vault, floor, P, this.units.length), stall: this.units.reduce((a, u) => a + FEAST.stallSpend(u.coins, P), 0), n: f.n, vendor: this.stallVendorNow() };
+  }
+  /** 🎪 잔치를 엶(마을 하루 한 번, 금고가 멈춤선 위, 그날 긴급 발행을 안 했으면). kind: "mix" 섞음(기본) · "fire" 불꽃 · "bonfire" 모닥불.
+   *  🛍️ 장터: 갈매미가 주머니 여윳돈(20P 넘는 몫) × 0.15를 섬 밖 상인 노점에서 씀(주머니 → 섬 밖, 장부 stall) · 🔥 모닥불: 가방 원자재를 사서 태움(금고 → 갈매미, 장부 feast) ·
+   *  🎆 불꽃: 나머지가 섬 밖으로(장부 fete) → { ok, why, reason, kind, size, fire, bonfire, raw, stall, vendor } */
+  openFeast(kind = "mix") {
+    const info = this.feastInfo(kind); if (!info) return { ok: false, why: "mon", reason: FEAST.FEAST_WHY.mon };
+    if (!info.ok) return { ok: false, why: info.why, reason: info.reason };
+    const bk = this.bank, P = bk.mon.P, S = info.size, f = this.feastState(), d = newsDay(this.time);
+    let stall = 0; for (const u of this.units) { const x = FEAST.stallSpend(u.coins, P); if (x > 0) { u.coins -= x; stall += x; } }
+    if (stall) { bk.stallOut = (bk.stallOut || 0) + stall; this.led("stall", stall); }
+    const bonBudget = Math.floor(S * FEAST.bonfireShare(kind)); let bon = 0, raw = 0;
+    if (bonBudget > 0) {
+      const rawOf = u => E.RAW.reduce((a, k) => a + (u.inv?.[k] || 0), 0);
+      for (const u of [...this.units].sort((a, b) => rawOf(b) - rawOf(a))) {
+        for (const k of E.RAW) { const price = this.rawPrice(k), can = price > 0 ? Math.min(u.inv?.[k] || 0, Math.floor((bonBudget - bon) / price)) : 0;
+          if (can > 0) { u.inv[k] -= can; u.coins = (u.coins || 0) + can * price; bon += can * price; raw += can; } }
+        if (bonBudget - bon < 1) break;
+      }
+      if (bon) { bk.vault -= bon; bk.feastBuy = (bk.feastBuy || 0) + bon; this.led("feast", bon); }
+    }
+    const fire = kind === "bonfire" ? 0 : S - bon;
+    if (fire > 0) { bk.vault -= fire; bk.fete = (bk.fete || 0) + fire; this.led("fete", fire); }
+    const vendor = info.vendor, e = { d, kind, fire: Math.max(0, fire), bonfire: bon, raw, stall, vendor };
+    bk.feast = { day: d, n: (f.n || 0) + 1, log: [...(f.log || []), e].slice(-FEAST.FEAST_LOG) };
+    this.emit("feast", { ...e, size: S }); this.checkLow();
+    return { ok: true, why: null, reason: null, kind, size: S, fire: e.fire, bonfire: bon, raw, stall, vendor };
   }
   /** 🖨️ 긴급 발행 상태 { ready, wait 남은 마을 날, short 금고가 모자람, cost, max } */
   emergInfo() {

@@ -35,6 +35,11 @@
 //        풀린 전직 갈매미는 새 일을 찾음(World.freeDutyJobs) → stat.jobFound에 「d날 이름 옛직업→새직업」. 끄면 출력은 예전과 같음
 //    FAMESIM_NOFILL=1 → 접속마다 은행 창고를 나무·돌·철로 채우지 않음(fill 끔): 공사 재료가 진짜로 캐 오거나 은행이 사 들인 것뿐
 //    RATE=n → 접속마다 금리를 n%로 고정(World.setRate) · WORKX=x → 모든 건물 공사량(work) × x · FAMESIM_JSON=경로 → 모든 씨앗의 결과(날마다 줄)를 JSON으로
+//  · 남는 돈 쓰기(보상 1단계 경제 코어, 플레이어 행동 모형 — 켜지 않으면 출력은 예전과 같음):
+//    FAMESIM_SPEND=biz,feast → 접속을 열 때와 접속 한가운데에 플레이어가 남는 돈을 씀(진짜 World.openFeast · World.pourProject를 부름, 규칙을 다시 짜지 않음).
+//      feast: 잔치를 열 수 있으면(금고 ≥ 멈춤선, 마을 하루 한 번, 긴급 발행한 날 아님) 엶 → biz: 금고가 남아돎이면 사업에 부을 수 있는 만큼 부음(잔치 먼저, 설계 시뮬 biz.mjs와 같은 차례)
+//      FAMESIM_FEAST_KIND=mix|fire|bonfire(기본 mix 섞음). 결과: stat.spend { pours, poured, feasts, works, fete, stall, bizbuy, feastBuy, done } · 경제 줄(FAMESIM_ECON)에 works·fete·stall·bizIdx·feasts 칸
+//    FAMESIM_INJECT=d,n → 넘친 판 받침: d일째 첫 접속에서 갈매미마다 주머니 +n(게임이 만든 돈이 아님, stat.injected에 셈)
 import { World } from "../src/world/World.js";
 import { seededRandom } from "../src/util.js";
 import * as BT from "../src/world/boats.js";
@@ -64,6 +69,16 @@ const ECON = !!process.env.FAMESIM_ECON;
 const DUTY = !!process.env.FAMESIM_DUTY;
 const DUTY_RELEASE = DUTY && !!process.env.FAMESIM_DUTY_RELEASE;                   // 🔄 전직하면 그날 끝에 당번을 다른 갈매미로 바꿈(시험 흐름, 기본 꺼짐)
 const DREAMFREE = !!process.env.FAMESIM_DREAMFREE;                                // 🫧 긴급 발행 꿈방울 비용(#47)을 시뮬에서 늘 낼 수 있게(꿈방울 비용이 생기기 전 판과 견주기)
+const SPEND = new Set((process.env.FAMESIM_SPEND || "").split(",").map(x => x.trim()).filter(Boolean));   // 🚩·🎪 남는 돈 쓰기 손잡이(biz · feast)
+const FEAST_KIND = process.env.FAMESIM_FEAST_KIND || "mix";
+const INJECT = process.env.FAMESIM_INJECT ? process.env.FAMESIM_INJECT.split(",").map(Number) : null;   // [d, n]
+/** 🚩·🎪 플레이어가 남는 돈을 씀(FAMESIM_SPEND): 잔치 먼저(열 수 있으면) → 사업 붓기(남아돎이면). 진짜 World 규칙을 그대로 부름 */
+function spendSpare(w, stat) {
+  if (!SPEND.size || !w.monOn?.()) return; const sp = stat.spend ||= { pours: 0, poured: 0, feasts: 0, done: [] };
+  if (SPEND.has("feast") && w.feastInfo?.(FEAST_KIND)?.ok) { const r = w.openFeast(FEAST_KIND); if (r.ok) sp.feasts++; }
+  if (SPEND.has("biz") && w.pourMax?.() > 0) { const r = w.pourProject(); if (r.ok) { sp.pours++; sp.poured += r.poured; if (r.finished) sp.done.push(`${r.finished.id}@d${r.finished.d}`); } }
+  const bk = w.bank; Object.assign(sp, { works: Math.round(bk.works || 0), fete: Math.round(bk.fete || 0), stall: Math.round(bk.stallOut || 0), bizbuy: Math.round(bk.bizbuy || 0), feastBuy: Math.round(bk.feastBuy || 0) });
+}
 const NODREAM = !!process.env.FAMESIM_NODREAM;                                    // 🫧 꿈방울을 하나도 안 터뜨리는 플레이어(낮에만 하는 사람: 지갑이 늘 0 → 긴급 발행이 막힘)
 /** 🫧 시뮬 플레이어의 꿈방울(#47): 밤마다 자는 갈매미 꿈방울을 다 터뜨린다고 보고, 찍기 전에 지난 마을 날 수 × 갈매미 수 × DREAM_DAILY를 지갑에 넣음(난수 없음, dreams.js 상한과 같음) */
 function gatherDreams(w, memo) {
@@ -107,6 +122,7 @@ function econOf(w, prev, stat = {}) {
     loansNew: stat.loansNew || 0, loansPaid: stat.loansPaid || 0, pocket: pocketCount(w), rawBags: us.reduce((a, u) => a + (u.inv?.wood || 0) + (u.inv?.stone || 0) + (u.inv?.iron || 0), 0),
     mBag: us.filter(u => u.job === "merchant").reduce((a, u) => a + Object.values(u.raw || {}).reduce((x, y) => x + y, 0) + Object.values(u.goods || {}).reduce((x, y) => x + y, 0), 0), jl: mon ? +(mon.jlShare || 0).toFixed(2) : 0,
     merchants: us.filter(u => u.job === "merchant").length, rawSold: stat.rawSold || 0, whIn: stat.whIn || 0, rawPaid: stat.rawPaid || 0, stamps: w.stamps | 0, printedTot: Math.round(bk?.printed || 0), wagesTot: Math.round(bk?.wages || 0), done: [...w.buildings.values()].filter(b => w.isDone(b)).length };
+  if (SPEND.size || INJECT) Object.assign(e, { works: Math.round(bk?.works || 0), fete: Math.round(bk?.fete || 0), stall: Math.round(bk?.stallOut || 0), bizIdx: bk?.biz?.idx || 0, feasts: bk?.feast?.n || 0 });   // 🚩·🎪 남는 돈 쓰기 손잡이가 켜졌을 때만(꺼지면 줄이 예전과 같음)
   return { e, cum };
 }
 
@@ -249,7 +265,8 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
       if (process.env.RATE) w.setRate?.(+process.env.RATE);
       if (process.env.FAMESIM_STAB) w.granaryStab = +process.env.FAMESIM_STAB;    // 저장고 물가 안정 세기 고정(0 끄기 · 1 보통 · 2 강하게)
       const gr = w.greetToday?.(key); if (gr) { stat.greet++; stat.meet += gr.meet?.length || 1; }   // 오늘의 첫 인사(모임이면 모인 수, 예전 코드면 1)
-      mint(); incPrev.clear(); if (DUTY) fillDuty(w);
+      if (INJECT && day + 1 === INJECT[0] && si === 0) { for (const u of w.units) u.coins = (u.coins || 0) + INJECT[1]; stat.injected = (stat.injected || 0) + INJECT[1] * w.units.length; }   // 넘친 판 받침
+      mint(); incPrev.clear(); if (DUTY) fillDuty(w); spendSpare(w, stat);
       let goal = null, goalT = 0, didKind = false, didHouse = 0, festWait = 0, gave = false; BUDGET = P.builds; fill(w); kindFail.clear(); petList = petPick();
       for (sessT = 0; sessT < secs; sessT += dt) {
         w.boatClock = { key, hour: hour + sessT / 3600 }; clockMs = date.getTime() + ((hour - 12) * 3600 + sessT) * 1000;   // dateOf = 그날 낮 12시
@@ -305,6 +322,7 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
           }
         }
         if (P.printEvery === "open" && Math.abs(sessT - secs / 2) < dt / 2) mint();
+        if (Math.abs(sessT - secs / 2) < dt / 2) spendSpare(w, stat);              // 🚩·🎪 접속 한가운데에도 한 번(FAMESIM_SPEND, 꺼져 있으면 아무것도 안 함)
         if (Math.abs(sessT - secs / 2) < dt / 2 && didHouse < 1 / P.houseEvery && w.summonInfo().free <= 0) { house(); didHouse++; }   // 하루 집 하나쯤(손님 침대가 늘어남)
       }
       totalOpen += secs;

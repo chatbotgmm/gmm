@@ -17,13 +17,14 @@ const tnNum = n => Math.floor(Number(n) || 0).toLocaleString("ko-KR");
 const tnShort = n => { const v = Math.floor(Number(n) || 0); return Math.abs(v) < 10000 ? tnNum(v) : `${(v / 10000).toFixed(1).replace(/\.0$/, "")}만`; };
 
 // ---- 2줄 네 칸
-/** 🏦 칸: { big, word, tone(ok|low|empty|plenty|null) }. 낱말은 은행 앱 머리·띠 카드와 같은 판정(World.vaultLook → rate.js vaultLook)에서:
- *  look = { key: empty|short|ok|idle }. 바닥(empty)만 「🚨 바닥」·「💸 품삯 밀림」, 나머지는 모자람·알맞음·남아돎(예전 「금고 1,000 넘으면 남아돎」·「빠듯함」은 띠와 어긋나 없앰) */
+/** 🏦 칸: { big, word, tone(ok|low|empty|plenty|null) }. 낱말은 은행 앱 잔액 카드와 같은 경고 얼굴(World.vaultFace → rate.js vaultFace)에서:
+ *  look = { key: empty|tight|ok|idle }. 바닥(empty)만 「🚨 바닥」·「💸 품삯 밀림」, 경고는 금고 30 미만·품삯 몫 아래일 때 「⚠️ 빠듯함」(main 기준),
+ *  나머지는 알맞음·남아돎. 띠 「모자람」은 은행 앱 띠 카드에만(vault-fix 검토 권고 b: 평소 판 거의 모든 날 경고가 켜지던 것을 고침) */
 export function vaultCellOf({ economy = true, vault = 0, owed = 0, state = "ok", coins = 0, look = null } = {}) {
   if (!economy) return { big: `🪙 ${tnShort(coins)}`, word: "가진 동전", tone: null };
-  const big = `🏦 ${tnShort(vault)}`, key = look?.key || (state === "empty" ? "empty" : state === "low" ? "short" : "ok");
+  const big = `🏦 ${tnShort(vault)}`, key = look?.key || (state === "empty" ? "empty" : state === "low" ? "tight" : "ok");
   if (key === "empty") return { big, word: owed > 0 ? "💸 품삯 밀림" : "🚨 바닥", tone: "empty" };
-  if (key === "short") return { big, word: "⚠️ 모자람", tone: "low" };
+  if (key === "tight") return { big, word: "⚠️ 빠듯함", tone: "low" };
   return key === "idle" ? { big, word: "남아돎", tone: "plenty" } : { big, word: "알맞음", tone: "ok" };
 }
 /** 물가가 하루에 이만큼 넘게 움직이면 「오르는 중」·「내리는 중」(monetary.js STABLE_PI와 같은 1%) */

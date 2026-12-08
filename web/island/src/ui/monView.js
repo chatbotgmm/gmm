@@ -67,9 +67,9 @@ export function monHtml(w, { more = (k, t, h, o) => moreBox(k, t, h, o), pstep =
   const mi = w.monInfo?.(); if (!mi) return `<p class="dim">이 섬에는 중앙은행이 없어요.</p>`;
   const bk = w.bank, vault = Math.floor(bk.vault || 0), A = Math.floor(mi.pocket), ar = monArrow(mi.pi, mi.adapt);
   const ratio = vault > 0 ? A / vault : null;
-  const vTone = vaultToneOf(w.vaultLook().key);   // 색도 낱말과 같은 판정
+  const face = w.vaultFace(), vTone = vaultToneOf(face.key);   // 색도 낱말과 같은 경고 얼굴(World.vaultFace: 빠듯함은 금고 30 미만·품삯 몫 아래일 때만)
   const kpis = `<div class="mon-kpis">` +
-    mvKpi("🏦 내 금고", `🪙${fmtNum(vault)}`, `${vTone !== "ok" ? TONE_ICON[vTone] + " " : ""}${w.vaultLook().text}`, vTone) +   // 금고 낱말은 위 칸·은행 앱과 같은 판정(World.vaultLook)
+    mvKpi("🏦 내 금고", `🪙${fmtNum(vault)}`, `${vTone !== "ok" ? TONE_ICON[vTone] + " " : ""}${face.text}`, vTone) +   // 금고 낱말은 위 칸·은행 앱 잔액 카드와 같음
     mvKpi("🪙 마을 돈", `🪙${fmtNum(A)}`, ratio === null ? "갈매미 주머니 · 금고가 비었어요" : `갈매미 주머니 · 금고의 ${ratio < 10 ? ratio.toFixed(1) : Math.round(ratio)}배`) +
     mvKpi("📈 물가", `${mi.index} <span class="mon-ar" data-dir="${ar.tone}">${ar.icon}</span>`, ar.text, ar.tone === "up" ? "warn" : "") +
     mvKpi("🏛️ 기준금리", rateText(mi.rateOn), mi.rauto ? "은행장 자동" : mi.rateOn > 2 ? "저금이 늘어요" : mi.rateOn < 2 ? "더 써요" : "보통") + `</div>`;

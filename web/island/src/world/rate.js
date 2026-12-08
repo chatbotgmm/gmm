@@ -71,8 +71,16 @@ export function vaultLook(state = "ok", word = null) {
   const key = state === "low" ? "short" : VAULT_WORD[word] ? word : "ok";
   return { key, text: VAULT_WORD[key] };
 }
-/** 금고 낱말 key → 경고 색 tone(empty 경보 · low 모자람 · ok 알맞음·남아돎). 카드·칩·툴팁 색도 낱말과 같은 판정을 따름 */
-export const vaultToneOf = key => (key === "empty" ? "empty" : key === "short" ? "low" : "ok");
+/** 금고 경고 얼굴(위 칸·칩·은행 앱 잔액 카드·KPI): state = World.vaultState() · word = 띠 낱말 · tight = 금고가 품삯 몫(BUY_KEEP × P)보다 적음.
+ *  경고(빠듯함)는 main 그대로 금고 VAULT_LOW 미만이거나 품삯 몫 아래일 때만 — 띠 「모자람」(금고 < 3 × 하루 지출)은 평소 판 거의 모든 날이라
+ *  경고 색·「!」를 늘 켜 버림(vault-fix 검토 권고 b) → 「모자람」 낱말은 은행 앱 띠 카드에만(vaultLook). 남아돎은 띠 그대로 → { key: empty|tight|ok|idle, text } */
+export function vaultFace(state = "ok", word = null, tight = false) {
+  if (state === "empty") return { key: "empty", text: "바닥" };
+  if (state === "low" || tight) return { key: "tight", text: "빠듯함" };
+  return word === "idle" ? { key: "idle", text: VAULT_WORD.idle } : { key: "ok", text: VAULT_WORD.ok };
+}
+/** 금고 낱말 key → 경고 색 tone(empty 경보 · low 빠듯함·모자람 · ok 알맞음·남아돎). 카드·칩·툴팁 색도 낱말과 같은 판정을 따름 */
+export const vaultToneOf = key => (key === "empty" ? "empty" : key === "short" || key === "tight" ? "low" : "ok");
 /** 금고 남아돎 안내 글(띠 카드·은행장 메시지가 같은 글): 실제로 듣는 길만(monetary.js autoStep).
  *  mode: "hand" 손으로 정한 매입 단계 · "adapt" 옛 저장 적응 중(자동이 아직 안 돎) · "top" 이미 맨 위 단계 · "auto" 자동 */
 export function idleTip(mode = "auto") {

@@ -1370,12 +1370,12 @@ export class Hud {
   /** 🏦 칸 큰 값(줄어드는 숫자 연출도 같은 꼴) */
   vaultBig(vault) { const w = this.world; return vaultCellOf({ economy: !!w.economy, vault, coins: w.res?.coins ?? 0 }).big; }
   /** 금고 칩 글(금고 값 vault로): 이제 툴팁과 읽어 주는 글만 */
-  vaultChip(vault) { const w = this.world, bk = w.bank || {}, eco = !!w.economy; return vaultChipOf({ economy: eco, vault, owed: bk.owed ?? 0, state: eco && w.vaultState ? w.vaultState() : "ok", look: eco && w.vaultLook ? w.vaultLook() : null, coins: w.res?.coins ?? 0 }, this.form); }
+  vaultChip(vault) { const w = this.world, bk = w.bank || {}, eco = !!w.economy; return vaultChipOf({ economy: eco, vault, owed: bk.owed ?? 0, state: eco && w.vaultState ? w.vaultState() : "ok", look: eco && w.vaultFace ? w.vaultFace() : null, coins: w.res?.coins ?? 0 }, this.form); }
   /** 위쪽 줄 🏦 내 금고 · 🪙 마을 돈: 글자·색이 바뀔 때만 DOM을 고침(5Hz 갱신) */
   drawMoneyChips() {
     const w = this.world, bk = w.bank || {}, eco = !!w.economy, p = this.chipParts;
     const v = this.vaultChip(bk.vault ?? 0), c = this.chipVault;
-    const cell = vaultCellOf({ economy: eco, vault: bk.vault ?? 0, owed: bk.owed ?? 0, state: eco && w.vaultState ? w.vaultState() : "ok", coins: w.res?.coins ?? 0, look: eco && w.vaultLook ? w.vaultLook() : null });   // 낱말은 은행 앱과 같은 판정(World.vaultLook)
+    const cell = vaultCellOf({ economy: eco, vault: bk.vault ?? 0, owed: bk.owed ?? 0, state: eco && w.vaultState ? w.vaultState() : "ok", coins: w.res?.coins ?? 0, look: eco && w.vaultFace ? w.vaultFace() : null });   // 낱말은 은행 앱 잔액 카드와 같은 경고 얼굴(World.vaultFace)
     if (!(this.countEnd > performance.now())) bigPut(p.vv, cell.big);              // 줄어드는 숫자를 보이는 동안은 countVault가 씀
     cardPut(p.vt, this.cellWord(cell.word));
     const tone = eco ? cell.tone : null; if ((c.dataset.tone || null) !== tone) { if (tone) c.dataset.tone = tone; else delete c.dataset.tone; }
