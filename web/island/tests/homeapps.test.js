@@ -7,7 +7,7 @@ import { seededRandom } from "../src/util.js";
 import { ITEMS, FURNITURE } from "../src/data/catalog.js";
 import { NEWS_DAY_SECS, addNews } from "../src/world/news.js";
 import * as A from "../src/ui/homeApps.js";
-import { msgsFor, postMsg, markSeen, postDigest, logCall } from "../src/world/messages.js";
+import { msgsFor, postMsg, markSeen, postDigest, logCall, logOutCall } from "../src/world/messages.js";
 import { APP_NAMES, DOCK_APPS, GRID_APPS, INNER_APPS, appIdOf } from "../src/ui/phoneHome.js";
 import { KEY_LIST } from "../src/ui/keys.js";
 
@@ -20,18 +20,54 @@ const text = h => h.replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/g, " ");
 /** 새 플레이어 글 규칙: 가운뎃점과 괄호 없음 */
 const clean = (h, what) => { const t = text(h); assert.ok(!/[·()（）]/.test(t), `${what}: ${t}`); assert.ok(!/undefined|NaN|null/.test(t), `${what}: ${t}`); };
 
-test("📞 전화: 나눔(연락처 | 최근 통화) · 🥚 새 갈매미 부르기 줄과 부를 수 있는 수 · 갈매미가 없으면 빈 상태의 큰 단추 하나", () => {
+test("📞 전화(폰 전화 앱 관습): 아래 탭 ⭐ 즐겨찾기 · 🕘 최근 통화 · 👤 연락처(키패드 없음) · 🥚 새 갈매미 부르기 한 줄 · 갈매미가 없으면 빈 상태의 큰 단추 하나", () => {
+  assert.deepEqual(A.PHONE_TABS.map(t => t.v), ["fav", "calls", "contacts"]); assert.ok(!A.PHONE_TABS.some(t => /키패드|keypad/.test(t.label + t.v)), "번호가 없는 게임: 키패드 없음");
+  const tabs = A.phoneTabsHtml("contacts", { can: true, count: 2 });
+  assert.match(tabs, /class="ph-tab on" role="tab" aria-selected="true" data-ptab="contacts"><span class="ph-ti" aria-hidden="true">👤<\/span><span class="ph-tl">연락처<\/span><b class="k-pill ph-tb"[^>]*>2<\/b>/);
+  assert.match(tabs, /data-ptab="fav"><span class="ph-ti" aria-hidden="true">⭐/); assert.match(tabs, /data-ptab="calls"><span class="ph-ti" aria-hidden="true">🕘/); clean(tabs, "전화 탭");
+  assert.match(A.phoneTabsHtml("없는쪽"), /class="ph-tab on"[^>]*data-ptab="contacts"/, "모르는 쪽이면 연락처");
   const top = A.phoneTopHtml("contacts", { can: true, count: 2, left: 2 }, 3);
-  assert.match(top, /data-ptab="contacts"[^>]*>연락처 <b class="k-pill">2<\/b>/); assert.match(top, /data-ptab="calls"/);
-  assert.match(top, /class="k-segb on" role="tab" aria-selected="true" data-ptab="contacts"/);
-  assert.match(top, /data-call="summon"/); assert.match(top, /지금 2마리 부를 수 있어요/); clean(top, "연락처 머리");
-  assert.match(A.phoneTopHtml("contacts", { can: false, left: 1 }, 3), /집을 더 지으면 부를 수 있어요/);
-  assert.match(A.phoneTopHtml("contacts", { can: false, left: 0 }, 3), /마을이 꽉 찼어요/);
-  assert.ok(!/data-call/.test(A.phoneTopHtml("contacts", { can: true, count: 1 }, 0)), "갈매미가 없으면 위 줄은 빼고 빈 상태 단추만");
-  assert.ok(!/data-call/.test(A.phoneTopHtml("calls", { can: true, count: 1 }, 3)), "최근 통화 쪽엔 부르기 줄 없음");
+  assert.match(top, /class="c-summon" data-call="summon"><span class="c-egg" aria-hidden="true">🥚<\/span><b>새 갈매미 부르기<\/b><b class="k-pill c-cnt" aria-label="지금 2마리 부를 수 있어요">2<\/b>/); clean(top, "연락처 머리");
+  assert.match(A.phoneTopHtml("contacts", { can: false, left: 1 }, 3), /aria-label="집을 더 지으면 부를 수 있어요">🏠/);
+  assert.match(A.phoneTopHtml("contacts", { can: false, left: 0 }, 3), /꽉 찼어요/);
+  assert.equal(A.phoneTopHtml("contacts", { can: true, count: 1 }, 0), "", "갈매미가 없으면 위 줄은 빼고 빈 상태 단추만");
+  for (const t of ["calls", "fav"]) assert.equal(A.phoneTopHtml(t, { can: true, count: 1 }, 3), "", `${t} 쪽엔 부르기 줄 없음`);
   const e = A.contactsEmptyHtml(); assert.match(e, /아직 갈매미가 없어요/); assert.match(e, /class="go k-eact" data-call="summon">🥚 첫 갈매미 부르기/); clean(e, "연락처 빈 상태");
   const c = A.callsEmptyHtml(); assert.match(c, /아직 걸려 온 전화가 없어요/); clean(c, "최근 통화"); assert.ok(!/data-/.test(c), "가짜 통화 기록 없음");
   assert.ok(!/다음 업데이트/.test(c), "개편 R2: 전화가 열렸음");
+});
+
+const G = [{ id: 1, name: "뽀득", icon: "🔨", bond: 20, stage: 2, hungry: true, sick: "" }, { id: 2, name: "김밥", icon: "🐟", bond: 0, stage: 0, hungry: false, sick: "" },
+  { id: 3, name: "까치", icon: "🪓", bond: 30, stage: 3, hungry: false, sick: "🤧" }, { id: 4, name: "Zed", icon: "🐦", bond: 5, stage: 1, hungry: false, sick: "" },
+  { id: 5, name: "나비", icon: "🐦", bond: 5, stage: 1, hungry: false, sick: "" }, { id: 6, name: "다래", icon: "🐦", bond: 1, stage: 0, hungry: false, sick: "" },
+  { id: 7, name: "<b>", icon: "🐦", bond: 2, stage: 0, hungry: false, sick: "" }, { id: 8, name: "라면", icon: "🐦", bond: 3, stage: 0, hungry: false, sick: "" }];
+test("👤 연락처: 이름 가나다 순 + 머리글(된소리는 예사소리 칸, 한글 아닌 이름은 끝 #) · 줄 = 얼굴 + 이름 + 손쓸 일 그림 + ♥ · 돈·숫자·하는 일 글 없음 · 오른쪽 📞", () => {
+  assert.equal(A.nameIndex("까치"), "ㄱ"); assert.equal(A.nameIndex("뽀득"), "ㅂ"); assert.equal(A.nameIndex("호떡"), "ㅎ"); assert.equal(A.nameIndex("Zed"), "#"); assert.equal(A.nameIndex(""), "#");
+  const h = A.contactsHtml(G, { follow: 3 });
+  const names = [...h.matchAll(/class="c-name">([^<]*)</g)].map(m => m[1]);
+  assert.deepEqual(names, ["김밥", "까치", "나비", "다래", "라면", "뽀득", "&lt;b&gt;", "Zed"], "가나다 순, 한글이 아닌 이름은 끝");
+  assert.deepEqual([...h.matchAll(/class="c-idx" aria-hidden="true">([^<]*)</g)].map(m => m[1]), ["ㄱ", "ㄴ", "ㄷ", "ㄹ", "ㅂ", "#"]);
+  assert.match(h, /<div class="c-row on" role="listitem"><button type="button" class="c-main" data-gull="3" aria-label="까치, 소중한 사이, 아파요"><span class="m-av"/, "따라가는 갈매미 줄 · 읽어 주는 이름에 정 단계와 손쓸 일");
+  assert.match(h, /data-gull="1" aria-label="뽀득, 정든 사이, 배고파요">.*?<span class="c-name">뽀득<\/span><span class="c-care" aria-hidden="true">😣<\/span><span class="c-heart" data-s="2"/);
+  assert.match(h, /<span class="c-name">까치<\/span><span class="c-care" aria-hidden="true">🤧<\/span><span class="c-heart" data-s="3"/);
+  assert.match(h, /<span class="c-name">김밥<\/span><\/button><button type="button" class="c-dial" data-dial="2" aria-label="김밥에게 전화"><svg/, "정 0단계는 ♥ 없음, 줄 오른쪽 📞 둥근 단추");
+  assert.equal((h.match(/class="c-dial"/g) || []).length, G.length);
+  for (const r of h.split('class="c-row').slice(1)) assert.equal((r.match(/<button/g) || []).length, 2, "줄 하나 = 나란한 단추 둘(단추 안에 단추 없음)");
+  assert.ok(!/🪙|🍗|🏠|중|›|ⓘ/.test(text(h)), "돈·포만감·집·하는 일 글·ⓘ는 목록에서 뺌"); clean(h, "연락처");
+  assert.ok(!h.includes("<b>") || h.indexOf("&lt;b&gt;") > 0, "이름은 이스케이프"); assert.ok(!/class="c-name"><b>/.test(h));
+  const perRow = h.split('<div class="c-row').slice(1).map(r => text(`<div class="c-row${r}`).replace(/\s/g, ""));
+  for (const r of perRow) assert.ok([...r].length <= 12, `한 줄 글자 수: ${r}`);
+});
+
+test("⭐ 즐겨찾기: 나와의 정이 있는 갈매미만 정 높은 순(같으면 이름 순) 6마리까지 · 저장 필드 없이 자동 · 큰 원형 얼굴, 누르면 바로 전화 · 없으면 빈 상태", () => {
+  assert.equal(A.FAV_MAX, 6);
+  assert.deepEqual(A.favPick(G).map(g => g.name), ["까치", "뽀득", "Zed", "나비", "라면", "<b>"], "정 0인 김밥은 빼고, 같은 정 5는 이름 코드 순");
+  const h = A.favHtml(G);
+  assert.equal((h.match(/class="fv-tile"/g) || []).length, 6);
+  assert.match(h, /<button type="button" class="fv-tile" role="listitem" data-dial="3" aria-label="까치, 소중한 사이, 아파요, 누르면 전화"><span class="fv-av"><span class="m-av lg"/);
+  assert.ok(!/data-gull/.test(h), "타일은 전화(상세는 연락처에서)"); clean(h, "즐겨찾기");
+  const none = A.favHtml(G.map(g => ({ ...g, bond: 0 }))); assert.match(none, /아직 즐겨찾기가 없어요/); assert.ok(!/data-dial/.test(none)); clean(none, "즐겨찾기 빈 상태");
+  assert.ok(!hud.includes("favorites") && !/u\.fav\b|\.favs\b/.test(hud), "저장 필드를 새로 만들지 않음");
 });
 
 test("💬 이름 찾기: 낱말로 나온 이름만(「꽃」이 「벚꽃이」·「꽃잎」에 걸리지 않음)", () => {
@@ -118,14 +154,24 @@ test("💬 대화방 안(메신저 관습): 묶음 말풍선 · 아침 모임 3�
   const eh = A.msgThreadHtml(esc, esc.units[0].unitId, { now: T }); assert.ok(!eh.includes("<i>안녕") && eh.includes("&lt;i&gt;안녕") && eh.includes("<b>&lt;b&gt;</b>"), "이름과 글은 이스케이프");
 });
 
-test("📞 최근 통화(개편 R2): 실제로 울린 전화만 · 받은 전화와 못 받은 전화 · 줄을 누르면 그 대화방", () => {
-  const w = fresh(); const T = 1_700_000_000_000;
+test("🕘 최근 통화: 실제로 울린 전화와 내가 건 전화만 · 들어옴·나감·못 받음 화살표, 못 받음은 빨간 줄 · 같은 상대 같은 종류가 이어지면 수 알약 · 마을에 있는 갈매미만 📞 다시 걸기 · 줄을 누르면 그 대화방", () => {
+  const w = fresh(); w.summon(); const T = 1_700_000_000_000, u = w.units[0], room = `u:${u.unitId}`;
   assert.match(A.callsHtml(w.msgs, T), /아직 걸려 온 전화가 없어요/);
   logCall(w.msgs, { room: "bank", icon: "🏦", name: "은행장", topic: "금고가 바닥났어요", lines: ["a", "b"], ev: "vaultShort" }, true, T);
+  for (let i = 0; i < 3; i++) logOutCall(w.msgs, { room, name: u.name, icon: "📞", topic: "내가 건 전화" }, i < 2, T + 10000 + i);
+  logCall(w.msgs, { room, icon: "🐦", name: u.name, topic: "배고파요", lines: ["a", "b"], ev: "hungry" }, false, T + 20000);
   logCall(w.msgs, { room: "post", icon: "👵", name: "보름 할머니", topic: "등대 문 이야기", lines: ["a", "b"], ev: "storyRestore" }, false, T + 60000);
-  const h = A.callsHtml(w.msgs, T + 120000);
-  assert.ok(h.indexOf("보름 할머니") < h.indexOf("은행장"), "새 것부터"); assert.match(h, /못 받은 전화, 등대 문 이야기/); assert.match(h, /받은 전화, 금고가 바닥났어요/);
-  assert.match(h, /data-thread="post"/); assert.match(h, /하루 2통까지/); assert.match(h, /📵 못 받으면 → 💬 메시지/); clean(h, "최근 통화");
+  assert.deepEqual(A.callGroups(w.msgs.calls.log).map(g => [g.c.name, g.kind, g.n]), [["보름 할머니", "missed", 1], [u.name, "missed", 1], [u.name, "out", 3], ["은행장", "in", 1]], "새 것부터, 못 받은 전화는 나간 전화 묶음에 안 섞임");
+  const h = A.callsHtml(w.msgs, T + 120000, { w, jobIcon: () => "🔨" });
+  assert.ok(h.indexOf("보름 할머니") < h.indexOf("은행장"), "새 것부터");
+  assert.match(h, /<div class="cl-row missed" role="listitem"><button type="button" class="cl-main" data-thread="post" aria-label="보름 할머니, 부재중 전화, /);
+  assert.match(h, new RegExp(`<div class="cl-row out" role="listitem"><button type="button" class="cl-main" data-thread="${room}" aria-label="${u.name}, 건 전화 3번, [^"]*">.*?<b class="cl-n" aria-hidden="true">3</b><span class="cl-dir out"`));
+  assert.equal((h.match(new RegExp(`data-dial="${u.unitId}"`, "g")) || []).length, 2, "마을에 있는 갈매미 줄만 📞 다시 걸기");
+  assert.ok(!/data-dial="(bank|post)"/.test(h), "은행장·우체국은 다시 걸기 없음(누르면 대화방)");
+  assert.match(h, /data-thread="bank"/); clean(h, "최근 통화"); assert.ok(!/[()]/.test(text(h)), "묶음 수는 괄호 대신 알약");
+  const gone = fresh(); gone.msgs.calls.log.push({ at: T, room: "u:999", name: "떠난이", icon: "📞", topic: "x", ok: true, out: true });
+  assert.ok(!/data-dial/.test(A.callsHtml(gone.msgs, T, { w: gone })), "떠난 갈매미는 다시 걸기 없음");
+  assert.match(A.callsHtml(w.msgs, T + 120000), /data-thread="post"/, "w 없이 불러도 그림");
 });
 
 test("📸 끼룩 · 📷 카메라: 꾸민 자료 없이 「곧 열려요」만 · 끼룩은 마을 소식지로 가는 단추", () => {
@@ -134,7 +180,7 @@ test("📸 끼룩 · 📷 카메라: 꾸민 자료 없이 「곧 열려요」만
 });
 
 test("연결: 새 화면의 누르는 곳(data-*)마다 hud에 받는 곳이 있음 · ⚙️ 설정의 💾 저장 · ❓ 도움말 · 편지 단추 · 단축키 · 옛 안내 기록", () => {
-  for (const sel of ["[data-ptab]", '[data-call="summon"]', "[data-thread]", "#callsBody [data-thread]", "[data-mact]", "[data-mgo]", "[data-bag-house]", '[data-soon="msg"]', "[data-open]"]) assert.ok(hud.includes(`closest?.(${sel.includes('"') ? `'${sel}'` : `"${sel}"`})`), `hud가 ${sel}를 받음`);
+  for (const sel of ["[data-ptab]", '[data-call="summon"]', "[data-dial]", "[data-gull]", "[data-thread]", "#callsBody [data-thread]", "[data-mact]", "[data-mgo]", "[data-bag-house]", '[data-soon="msg"]', "[data-open]"]) assert.ok(hud.includes(`closest?.(${sel.includes('"') ? `'${sel}'` : `"${sel}"`})`), `hud가 ${sel}를 받음`);
   const set = html.slice(html.indexOf('<div id="pageSettings"'), html.indexOf('<div class="spanel col" data-stab="screen">'));
   assert.match(set, /data-open="files" class="k-row"[^>]*><span class="k-ic" aria-hidden="true">💾<\/span><span class="k-tx"><b>저장<\/b>/);
   assert.match(set, /data-open="help" class="k-row"[^>]*><span class="k-ic" aria-hidden="true">❓<\/span><span class="k-tx"><b>도움말<\/b>/);

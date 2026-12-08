@@ -1,34 +1,104 @@
 // 개편 R1 앱 화면(순수 HTML: DOM을 모름 → tests/homeapps.test.js).
-//  · 📞 전화: 「연락처」 「최근 통화」 나눔 + 🥚 새 갈매미 부르기 줄(옛 🐦 갈매미 앱 + 🥚 소환 입구) · 최근 통화는 실제로 울린 전화만(R2)
+//  · 📞 전화(폰 전화 앱 관습): 아래 탭 ⭐ 즐겨찾기 · 🕘 최근 통화 · 👤 연락처 + 🥚 새 갈매미 부르기 한 줄 · 최근 통화는 실제로 울린 전화와 내가 건 전화만
 //  · 💬 메시지(R2, 메신저 관습으로 다시 짬): 대화방 목록(소제목 없는 한 목록, 오늘 아침 모임이 오면 은행장 방 📌 고정, 끝에 📰 소식 채널) · 대화방 안(프로필 소개 + 날짜 구분선 + 묶음 말풍선 + 통화는 가운데 작은 줄 + 아래 빠른 행동 칩, 자유 입력 칸 없음)
 //  · 🎒 배낭: ui/bagView.js로 옮김(그림 격자 + 누르면 🎁 건네기 · 🏚️ 저장고 · 🏠 집에 놓기)
 //  · 📸 끼룩, 📷 카메라: 아직 없는 기능이라 「곧 열려요」 쪽(꾸민 자료 없음)
 // 새로 쓰는 플레이어 글에는 가운뎃점과 괄호를 쓰지 않음(가독성 규칙). 이름은 모두 이스케이프(말풍선 글은 kwHtml이 이스케이프).
-import { kEsc, kSeg, kList, kEmpty, kCard } from "./phoneKit.js";
+import { kEsc, kEmpty } from "./phoneKit.js";
 import { newsDay } from "../world/news.js";
 import { roomMeta, visibleMsgs, unreadIn, isGullRoom, todayDigest, digestShown, realDayName, clockText, ROOM_CAP } from "../world/messages.js";
 import { atKey } from "./qolViews.js";
 import { kwHtml, kwDict } from "./talkKeys.js";
 
-// ---- 📞 전화
-export const PHONE_TABS = [{ v: "contacts", label: "연락처" }, { v: "calls", label: "최근 통화" }];
-/** 머리: 나눔 단추 + (연락처 쪽이면) 🥚 새 갈매미 부르기 줄. info = world.summonInfo() */
+// ---- 📞 전화(진짜 폰 전화 앱 관습): 아래 탭 ⭐ 즐겨찾기 · 🕘 최근 통화 · 👤 연락처(키패드 없음 — 번호가 없는 게임)
+//  · 연락처: 둥근 얼굴 + 이름 한 줄, 가나다 머리글, 맨 위 🥚 새 갈매미 부르기 한 줄, 오른쪽 초록 📞 단추(바로 통화 카드). 돈·숫자·하는 일 글은 목록에서 빼고 상세에서
+//    정은 작은 ♥ 색(하트 단계), 손쓸 일(배고픔·아픔)만 작은 그림 배지
+//  · 즐겨찾기: 나와의 정(u.bond)이 있는 갈매미 위에서 6마리까지(저장 필드 없이 자동) 큰 원형 얼굴 격자, 누르면 바로 전화
+//  · 최근 통화: 들어옴·나감·못 받음 화살표 그림, 못 받은 전화는 빨간 이름, 같은 상대·같은 종류가 이어지면 한 줄에 수 알약, 오른쪽 📞 다시 걸기
+export const PHONE_TABS = [{ v: "fav", icon: "⭐", label: "즐겨찾기" }, { v: "calls", icon: "🕘", label: "최근 통화" }, { v: "contacts", icon: "👤", label: "연락처" }];
+export const FAV_MAX = 6;
+const tabOf = t => (PHONE_TABS.some(x => x.v === t) ? t : "contacts");
+/** 아래 탭 막대. info = world.summonInfo(): 부를 수 있으면 👤 연락처에 수 알약 */
+export function phoneTabsHtml(tab, info = {}) {
+  const t = tabOf(tab);
+  return `<nav class="ph-tabs" role="tablist" aria-label="전화 쪽 고르기">${PHONE_TABS.map(x => { const on = x.v === t, badge = x.v === "contacts" && info.can && info.count ? `<b class="k-pill ph-tb" aria-label="새 갈매미 ${info.count}마리 부를 수 있어요">${info.count}</b>` : "";
+    return `<button type="button" class="ph-tab${on ? " on" : ""}" role="tab" aria-selected="${on}" data-ptab="${x.v}"><span class="ph-ti" aria-hidden="true">${x.icon}</span><span class="ph-tl">${x.label}</span>${badge}</button>`; }).join("")}</nav>`;
+}
+/** 머리: 연락처 쪽이면 🥚 새 갈매미 부르기 한 줄(내 카드 자리). 오른쪽은 부를 수 있는 수 알약, 못 부르면 짧은 까닭 그림 */
 export function phoneTopHtml(tab, info = {}, gulls = 0) {
-  const t = tab === "calls" ? "calls" : "contacts";
-  const seg = kSeg(PHONE_TABS.map(x => ({ ...x, badge: x.v === "contacts" && info.can && info.count ? String(info.count) : "" })), t, { name: "ptab", label: "전화 쪽 고르기" });
-  if (t !== "contacts" || !gulls) return seg;   // 갈매미가 없으면 빈 상태의 큰 단추 하나만
-  const sub = info.can ? `지금 ${info.count || 1}마리 부를 수 있어요` : info.left ? "집을 더 지으면 부를 수 있어요" : "마을이 꽉 찼어요";
-  return seg + kList([{ icon: "🥚", title: "새 갈매미 부르기", sub, attrs: { "data-call": "summon" } }]);
+  if (tabOf(tab) !== "contacts" || !gulls) return "";   // 갈매미가 없으면 빈 상태의 큰 단추 하나만
+  const why = info.can ? "" : info.left ? "집을 더 지으면 부를 수 있어요" : "마을이 꽉 찼어요";
+  const side = info.can ? `<b class="k-pill c-cnt" aria-label="지금 ${info.count || 1}마리 부를 수 있어요">${info.count || 1}</b>` : info.left ? `<span class="c-why" role="img" aria-label="${why}">🏠</span>` : `<span class="c-why">꽉 찼어요</span>`;
+  return `<button type="button" class="c-summon${info.can ? "" : " off"}" data-call="summon"><span class="c-egg" aria-hidden="true">🥚</span><b>새 갈매미 부르기</b>${side}</button>`;
 }
 /** 갈매미가 하나도 없을 때(연락처 쪽) */
 export const contactsEmptyHtml = () => kEmpty({ icon: "🥚", title: "아직 갈매미가 없어요", text: "집 한 채마다 갈매미 한 마리를 부를 수 있어요.", action: { label: "🥚 첫 갈매미 부르기", attrs: { "data-call": "summon" } } });
+// 이름 가나다 머리글: 한글 첫소리(된소리는 예사소리 칸으로), 한글이 아니면 #
+const CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ", CHO_FOLD = { ㄲ: "ㄱ", ㄸ: "ㄷ", ㅃ: "ㅂ", ㅆ: "ㅅ", ㅉ: "ㅈ" };
+export function nameIndex(name) {
+  const c = String(name ?? "").codePointAt(0) ?? 0;
+  if (c >= 0xac00 && c <= 0xd7a3) { const ch = CHO[Math.floor((c - 0xac00) / 588)]; return CHO_FOLD[ch] || ch; }
+  if (c >= 0x3131 && c <= 0x314e) { const ch = String.fromCodePoint(c); return CHO_FOLD[ch] || (CHO.includes(ch) ? ch : "#"); }
+  return "#";
+}
+const byName = (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : String(a.id) < String(b.id) ? -1 : 1);   // 코드 순 = 가나다 순(기기 로캘과 상관없이 같음)
+const HEART_WORD = ["", "아는 사이", "정든 사이", "소중한 사이"];
+/** 정 단계 → 작은 ♥(0단계는 없음) */
+const heartHtml = s => (s > 0 ? `<span class="c-heart" data-s="${s}" aria-hidden="true">♥</span>` : "");
+/** 손쓸 일 그림 배지: 아픔(병 그림) · 배고픔 😣 */
+const careHtml = g => `${g.sick ? `<span class="c-care" aria-hidden="true">${kEsc(g.sick)}</span>` : ""}${g.hungry ? `<span class="c-care" aria-hidden="true">😣</span>` : ""}`;
+const careWords = g => [g.sick ? "아파요" : "", g.hungry ? "배고파요" : ""].filter(Boolean);
+const gullAv = (g, size = "") => avatarHtml(`u:${g.id}`, { u: { unitId: g.id }, icon: g.icon }, size);
+const PHONE_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M6.6 10.8a15.2 15.2 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25c1.1.37 2.3.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg>`;
+const dialBtn = (id, name) => `<button type="button" class="c-dial" data-dial="${kEsc(id)}" aria-label="${kEsc(name)}에게 전화">${PHONE_SVG}</button>`;
+/** 연락처 목록(한글 이름 가나다 순, 한글이 아닌 이름은 끝 # 칸). gulls = [{ id, name, icon(직업 그림), stage(정 하트 단계 0~3), hungry, sick(병 그림 또는 "") }], follow = 따라가는 갈매미 id */
+export function contactsHtml(gulls, { follow = null } = {}) {
+  const hash = g => (nameIndex(g.name) === "#" ? 1 : 0), list = [...(gulls || [])].sort((a, b) => hash(a) - hash(b) || byName(a, b)); let head = null; const out = [];
+  for (const g of list) {
+    const ix = nameIndex(g.name); if (ix !== head) { head = ix; out.push(`<div class="c-idx" aria-hidden="true">${kEsc(ix)}</div>`); }
+    const label = [g.name, HEART_WORD[g.stage] || "", ...careWords(g)].filter(Boolean).join(", ");
+    out.push(`<div class="c-row${follow != null && String(follow) === String(g.id) ? " on" : ""}" role="listitem"><button type="button" class="c-main" data-gull="${kEsc(g.id)}" aria-label="${kEsc(label)}">${gullAv(g)}<span class="c-name">${kEsc(g.name)}</span>${careHtml(g)}${heartHtml(g.stage)}</button>${dialBtn(g.id, g.name)}</div>`);
+  }
+  return `<div class="c-list" role="list" aria-label="연락처">${out.join("")}</div>`;
+}
+/** 즐겨찾기로 고를 갈매미: 나와의 정(bond)이 있는 갈매미를 정 높은 순(같으면 이름 순)으로 FAV_MAX마리까지 */
+export const favPick = gulls => [...(gulls || [])].filter(g => (g.bond || 0) > 0).sort((a, b) => (b.bond || 0) - (a.bond || 0) || byName(a, b)).slice(0, FAV_MAX);
+/** ⭐ 즐겨찾기: 큰 원형 얼굴 격자, 누르면 바로 전화. gulls = 연락처와 같은 값 + bond */
+export function favHtml(gulls) {
+  const fav = favPick(gulls);
+  if (!fav.length) return kEmpty({ icon: "⭐", title: "아직 즐겨찾기가 없어요", text: "🎁 선물하고 ♥ 쓰다듬으면 정이 쌓여 여기 모여요" });
+  return `<div class="fv-grid" role="list" aria-label="즐겨찾기">${fav.map(g => `<button type="button" class="fv-tile" role="listitem" data-dial="${kEsc(g.id)}" aria-label="${kEsc([g.name, HEART_WORD[g.stage] || "", ...careWords(g)].filter(Boolean).join(", "))}, 누르면 전화">` +
+    `<span class="fv-av">${gullAv(g, "lg")}<span class="fv-call" aria-hidden="true">${PHONE_SVG}</span></span><span class="fv-name">${heartHtml(g.stage)}${kEsc(g.name)}</span></button>`).join("")}</div>` +
+    `<p class="fv-foot">⭐ 정이 깊은 갈매미가 저절로 모여요</p>`;
+}
 /** 「최근 통화」 빈 상태 */
 export const callsEmptyHtml = () => kEmpty({ icon: "📞", title: "아직 걸려 온 전화가 없어요", text: "📞 급할 때만 와요, 하루 2통까지" });
-/** 「최근 통화」: 실제로 울린 전화만(world.msgs.calls.log, 새 것부터). 줄을 누르면 그 대화방 */
-export function callsHtml(box, now = Date.now()) {
-  const log = [...(box?.calls?.log || [])].reverse(); if (!log.length) return callsEmptyHtml();
-  return kList(log.map(c => ({ icon: c.ok ? "📞" : "📵", title: c.name, sub: `${c.out ? (c.ok ? "건 전화" : "안 받은 전화") : c.ok ? "받은 전화" : "못 받은 전화"}, ${c.topic}`, value: `${realDayName(c.at, now)} ${clockText(c.at)}`, attrs: { "data-thread": c.room } })),
-    { head: "최근 통화", foot: "📞 오는 전화 하루 2통까지  📵 못 받으면 → 💬 메시지" });
+/** 통화 종류: 나감(내가 건 전화, 받든 안 받든) · 들어옴(받은 전화) · 못 받음(걸려 왔는데 못 받은 전화) */
+export const callKind = c => (c.out ? "out" : c.ok ? "in" : "missed");
+const KIND_WORD = { out: "건 전화", in: "받은 전화", missed: "부재중 전화" };
+const ARROW = { out: `<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 12 12 4M6 4h6v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  in: `<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M12 4 4 12M4 6v6h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>` };
+/** 새 것부터, 같은 상대 + 같은 종류가 이어지면 한 묶음 { c(가장 새 기록), kind, n } */
+export function callGroups(log) {
+  const out = [];
+  for (const c of [...(log || [])].reverse()) { const k = callKind(c), last = out[out.length - 1];
+    if (last && last.c.room === c.room && last.kind === k) last.n++; else out.push({ c, kind: k, n: 1 }); }
+  return out;
+}
+/** 「최근 통화」: 실제로 울린 전화와 내가 건 전화만(world.msgs.calls.log). 줄을 누르면 그 대화방, 아직 마을에 있는 갈매미면 오른쪽 📞 다시 걸기.
+ *  w(있으면) = 얼굴과 다시 걸 갈매미를 찾을 세계, jobIcon = 직업 그림 */
+export function callsHtml(box, now = Date.now(), { w = null, jobIcon = () => "🐦" } = {}) {
+  const groups = callGroups(box?.calls?.log); if (!groups.length) return callsEmptyHtml();
+  const rows = groups.map(({ c, kind, n }) => {
+    const meta = w ? roomMeta(w, c.room, jobIcon, box) : {}, u = meta.u && !meta.gone ? meta.u : null;
+    const day = realDayName(c.at, now), when = day === "오늘" ? clockText(c.at) : day;
+    const label = `${c.name}, ${KIND_WORD[kind]}${n > 1 ? ` ${n}번` : ""}, ${day === "오늘" ? "" : day + " "}${clockText(c.at)}`;
+    const av = w ? avatarHtml(c.room, meta, "sm") : `<span class="m-av sm cl-ic" aria-hidden="true">${kEsc(c.icon || "📞")}</span>`;
+    return `<div class="cl-row ${kind}" role="listitem"><button type="button" class="cl-main" data-thread="${kEsc(c.room)}" aria-label="${kEsc(label)}">${av}` +
+      `<span class="cl-name">${kEsc(c.name)}</span>${n > 1 ? `<b class="cl-n" aria-hidden="true">${n}</b>` : ""}<span class="cl-dir ${kind}" aria-hidden="true">${ARROW[kind === "out" ? "out" : "in"]}</span><time class="cl-time">${kEsc(when)}</time></button>` +
+      `${u ? dialBtn(u.unitId, u.name) : `<span class="c-dialgap" aria-hidden="true"></span>`}</div>`;
+  });
+  return `<div class="cl-list" role="list" aria-label="최근 통화">${rows.join("")}</div>`;
 }
 
 // ---- 💬 메시지(개편 R2): 대화방 = 갈매미 한 마리씩 + 🏦 은행장 + ✉️ 우체국 + 📰 마을 소식지. 말은 world.msgs(world/messages.js)에 쌓인 것만

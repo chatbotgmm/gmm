@@ -1282,6 +1282,45 @@
   /* ---- 개편 R1(ui/homeApps.js): 📞 전화 나눔과 🥚 줄 · 💬 메시지 대화방 · 🎒 배낭 · 곧 열리는 앱 */
   #phoneTop .k-seg { margin: var(--s-1) 0 var(--s-3); } #phoneTop .k-list { margin-bottom: var(--s-3); } #phoneTop[hidden], #callsBody[hidden], #msgList[hidden], #msgThread[hidden] { display: none; }
   .gd-acts .go { grid-column: 1 / -1; }
+  /* ---- 📞 전화(폰 전화 앱 관습, ui/homeApps.js): 아래 탭 ⭐ 즐겨찾기 · 🕘 최근 통화 · 👤 연락처 · 둥근 얼굴 + 이름 한 줄 · 오른쪽 초록 📞 */
+  #pageGulls:not([hidden]) { display: flex; flex-direction: column; min-height: 100%; }
+  #phoneTabs, #favBody { flex: none; } #favBody[hidden], #phoneTabs[hidden] { display: none; }
+  #phone .sbody:has(> #pageGulls:not([hidden]) > #phoneTabs:not([hidden])) { padding-bottom: 0; }   /* 아래 탭 막대가 홈 막대 바로 위에 붙게(끝까지 내려도 마지막 줄을 가리지 않음) */
+  #phoneTabs { position: sticky; bottom: 0; z-index: 2; margin: auto calc(-1*var(--s-4)) 0; padding: 0 var(--s-2); background: var(--c-surface); border-top: 1px solid var(--c-line); }
+  .ph-tabs { display: flex; }
+  .ph-tab { position: relative; flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(2*var(--u)); min-height: max(var(--hit), calc(56*var(--u))); padding: calc(4*var(--u)) 0; background: none; box-shadow: none; border-radius: 0; color: var(--c-ink-2); font-size: var(--fs-sm); }
+  .ph-tab:active:not(:disabled) { transform: none; box-shadow: none; background: none; }
+  .ph-tab .ph-ti { font-size: calc(22*var(--u)); line-height: 1; filter: grayscale(1); opacity: .55; } #phoneTabs .ph-tab.on { background: none; box-shadow: none; color: var(--c-ink); font-weight: 700; }   /* 켜진 쪽: 색 그림 + 굵은 글(전역 button.on 테두리 대신) */ .ph-tab.on .ph-ti { filter: none; opacity: 1; }
+  .ph-tab .ph-tb { position: absolute; top: calc(4*var(--u)); left: calc(50% + 10*var(--u)); font-size: var(--fs-sm); }
+  .c-summon { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: max(var(--hit), calc(56*var(--u))); margin: var(--s-1) 0 var(--s-1); padding: var(--s-1) var(--s-2); background: none; box-shadow: none; border-radius: calc(14*var(--u)); font-size: var(--fs-body); text-align: left; }
+  .c-summon .c-egg { flex: none; width: calc(52*var(--u)); height: calc(52*var(--u)); border-radius: 50%; display: grid; place-items: center; background: var(--c-surface-2); font-size: calc(26*var(--u)); line-height: 1; }
+  .c-summon b { flex: 1 1 auto; } .c-summon .c-cnt { flex: none; background: var(--c-ok-ink); font-size: var(--fs-sm); } .c-summon .c-why { flex: none; color: var(--c-ink-2); font-size: var(--fs-sm); }
+  .c-summon.off .c-egg { filter: grayscale(.6); }
+  .c-idx { position: sticky; top: 0; z-index: 1; padding: calc(2*var(--u)) var(--s-2); background: var(--c-surface); color: var(--c-ink-2); font-size: var(--fs-sm); font-weight: 700; border-bottom: 1px solid var(--c-line); }
+  .c-row, .cl-row { display: flex; align-items: center; gap: var(--s-1); padding-right: var(--s-1); }
+  .c-row + .c-row, .cl-row + .cl-row { border-top: 1px solid var(--c-line); }
+  .c-row.on { background: var(--c-accent-soft); border-radius: calc(12*var(--u)); }
+  .c-main, .cl-main { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--s-3); min-height: max(var(--hit), calc(64*var(--u))); padding: calc(6*var(--u)) var(--s-2); background: none; box-shadow: none; border-radius: calc(12*var(--u)); text-align: left; font-size: var(--fs-body); }
+  .c-main:active:not(:disabled), .cl-main:active:not(:disabled) { transform: none; box-shadow: none; background: var(--c-surface-2); }
+  .c-name, .cl-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-title); font-weight: 600; }
+  .c-care { flex: none; width: calc(26*var(--u)); height: calc(26*var(--u)); border-radius: 50%; display: grid; place-items: center; background: var(--c-danger-soft); font-size: calc(15*var(--u)); line-height: 1; }
+  .c-heart { flex: none; margin-left: auto; font-size: calc(15*var(--u)); line-height: 1; color: #f4b6c4; } .c-heart[data-s="2"] { color: #e8577a; } .c-heart[data-s="3"] { color: #d81b47; font-size: calc(18*var(--u)); }
+  .c-dial { flex: none; width: max(var(--hit-sm), calc(44*var(--u))); height: max(var(--hit-sm), calc(44*var(--u))); padding: 0; border-radius: 50%; display: grid; place-items: center; background: #2fb35a; color: #fff; box-shadow: none; }
+  .c-dial svg { width: 52%; height: 52%; } .c-dial:active:not(:disabled) { transform: scale(.94); background: #23944a; box-shadow: none; }
+  .c-dialgap { flex: none; width: max(var(--hit-sm), calc(44*var(--u))); }
+  .cl-main .m-av.sm { width: calc(40*var(--u)); height: calc(40*var(--u)); } .cl-ic { background: var(--c-surface-2); font-size: calc(20*var(--u)); }
+  .cl-row.missed .cl-name { color: var(--c-danger); }
+  .cl-n { flex: none; min-width: 1.6em; padding: 0 calc(5*var(--u)); border-radius: var(--r-pill); background: var(--c-surface-2); color: var(--c-ink-2); font-size: var(--fs-sm); text-align: center; line-height: 1.5; }
+  .cl-dir { flex: none; margin-left: auto; width: calc(16*var(--u)); height: calc(16*var(--u)); color: var(--c-ink-2); } .cl-dir svg { width: 100%; height: 100%; display: block; }
+  .cl-dir.in { color: #2f8f4e; } .cl-dir.missed { color: var(--c-danger); }
+  .cl-time { flex: none; color: var(--c-ink-2); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .fv-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3) var(--s-2); padding: var(--s-3) 0 var(--s-2); }
+  .fv-tile { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); min-height: max(var(--hit), calc(120*var(--u))); padding: var(--s-2) 0; background: none; box-shadow: none; border-radius: calc(16*var(--u)); font-size: var(--fs-body); }
+  .fv-tile:active:not(:disabled) { transform: none; box-shadow: none; background: var(--c-surface-2); }
+  .fv-av { position: relative; } .fv-av .m-av.lg { width: calc(80*var(--u)); height: calc(80*var(--u)); }
+  .fv-call { position: absolute; left: calc(-4*var(--u)); bottom: calc(-2*var(--u)); width: calc(28*var(--u)); height: calc(28*var(--u)); border-radius: 50%; display: grid; place-items: center; background: #2fb35a; color: #fff; box-shadow: 0 0 0 2px var(--c-surface); } .fv-call svg { width: 56%; height: 56%; }
+  .fv-name { display: flex; align-items: center; gap: calc(3*var(--u)); max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; } .fv-name .c-heart { margin-left: 0; }
+  .fv-foot { margin: var(--s-1) 0 var(--s-3); text-align: center; color: var(--c-ink-2); font-size: var(--fs-sm); }
   .m-sub { margin: var(--s-1) var(--s-1) var(--s-2); font-size: var(--fs-sm); color: var(--c-ink-2); line-height: var(--lh-body); }
   .m-head { margin: var(--s-1) 0 var(--s-3); } .m-who { display: flex; align-items: center; gap: var(--s-3); }
   .m-face { flex: none; width: calc(48*var(--u)); height: calc(48*var(--u)); border-radius: 50%; display: grid; place-items: center; background: var(--c-surface-2); font-size: var(--fs-h); }
@@ -1666,7 +1705,7 @@
       <div class="dock" role="group" aria-label="자주 쓰는 앱"><button data-app="phone"><span>📞</span>전화</button><button data-app="msg"><span>💬</span>메시지</button><button data-app="kiruk"><span>📸</span>끼룩</button><button data-app="bank"><span>🏦</span>은행</button></div>
     </div></div>
     <div id="pageDex" class="page" hidden><div id="dexBody"></div></div>
-    <div id="pageGulls" class="page" hidden><div id="phoneTop"></div><div id="units"></div><div id="callsBody" hidden></div></div>
+    <div id="pageGulls" class="page" hidden><div id="phoneTop"></div><div id="units"></div><div id="favBody" hidden></div><div id="callsBody" hidden></div><div id="phoneTabs"></div></div>
     <div id="pageBank" class="page" hidden><div id="bankBody"></div></div>
     <div id="pageMarket" class="page" hidden><div id="marketBody"></div></div>
     <div id="pageSummon" class="page" hidden><div id="summonHead"></div><button id="summon" class="go">🥚 소환</button><p id="summonWhy" class="sm-why" hidden></p><div id="summonMid"></div><div id="summonMore"></div></div>
