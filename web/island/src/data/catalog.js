@@ -25,15 +25,15 @@ export const BUILDINGS = {
     placeholder: { wall: 0xf7f2e8, roof: 0x9fd3e6, roof_shape: "pyramid" }, interior: { w: 6, d: 5 },
   },
   cafe: {
-    id: "cafe", builtBy: "carpenter", lit: true, rank: 1, cost: { wood: 2, stone: 1 }, tier: 1, name: "카페", footprint: { w: 5, d: 3 }, work: 6, height: 3.0, asset: "assets/props/cafe_{T}.glb", modelYaw: -Math.PI / 2, fit: { w: 4, d: 2.55 },   // 줄무늬 차양·커피잔 카페(사용자 제공, 문 +x → +z). 비율 그대로 — 5×3칸에 꽉 채우면 높이 약 3.5 m로 2층집(3.3 m)보다 높아져서 폭 3.7 m·깊이 2.4 m·높이 약 3.0 m로(양옆 빈자리는 그대로 둠)
+    id: "cafe", builtBy: "carpenter", lit: true, rank: 1, cost: { wood: 2, stone: 2 }, tier: 1, name: "카페", footprint: { w: 5, d: 3 }, work: 6, height: 3.0, asset: "assets/props/cafe_{T}.glb", modelYaw: -Math.PI / 2, fit: { w: 4, d: 2.55 },   // 줄무늬 차양·커피잔 카페(사용자 제공, 문 +x → +z). 비율 그대로 — 5×3칸에 꽉 채우면 높이 약 3.5 m로 2층집(3.3 m)보다 높아져서 폭 3.7 m·깊이 2.4 m·높이 약 3.0 m로(양옆 빈자리는 그대로 둠)
     placeholder: { wall: 0xf7f2e8, roof: 0x9fd3e6, roof_shape: "flat", awning: 0xf2a49a }, interior: { w: 8, d: 6 },
   },
   shop: {
-    id: "shop", builtBy: "carpenter", lit: true, rank: 2, cost: { wood: 2, stone: 2 }, tier: 1, name: "잡화점", footprint: { w: 5, d: 3 }, work: 6, height: 3.0, asset: "assets/props/shop_{T}.glb", modelYaw: -Math.PI / 2, fit: { w: 4, d: 2.75 },   // 큰 나무 두짝문·날개 지붕 잡화점(사용자 제공, 문 +x → +z). 비율 그대로 — 5×3칸에 꽉 채우면 높이 약 3.3 m로 2층집과 같아져서 폭 3.7 m·깊이 2.6 m·높이 약 3.0 m로(양옆 빈자리는 그대로 둠)
+    id: "shop", builtBy: "carpenter", lit: true, rank: 2, cost: { wood: 2, stone: 3 }, tier: 1, name: "잡화점", footprint: { w: 5, d: 3 }, work: 6, height: 3.0, asset: "assets/props/shop_{T}.glb", modelYaw: -Math.PI / 2, fit: { w: 4, d: 2.75 },   // 큰 나무 두짝문·날개 지붕 잡화점(사용자 제공, 문 +x → +z). 비율 그대로 — 5×3칸에 꽉 채우면 높이 약 3.3 m로 2층집과 같아져서 폭 3.7 m·깊이 2.6 m·높이 약 3.0 m로(양옆 빈자리는 그대로 둠)
     placeholder: { wall: 0xf7f2e8, roof: 0xc8643c, roof_shape: "pyramid", awning: 0x9fd3e6 }, interior: { w: 8, d: 6 },
   },
   post: {
-    id: "post", builtBy: "carpenter", lit: true, rank: 2, cost: { wood: 2, stone: 2, iron: 1 }, tier: 1, name: "우체국", footprint: { w: 5, d: 5 }, work: 9, height: 5.1, asset: "assets/props/post_{T}.glb", modelYaw: -Math.PI / 2,   // 시계탑·날개 편지 우체국(사용자 제공, 문 +x → +z). 5칸에 꽉 차게 맞추면 높이 약 5.1 m
+    id: "post", builtBy: "carpenter", lit: true, rank: 2, cost: { wood: 2, stone: 3, iron: 2 }, tier: 1, name: "우체국", footprint: { w: 5, d: 5 }, work: 9, height: 5.1, asset: "assets/props/post_{T}.glb", modelYaw: -Math.PI / 2,   // 시계탑·날개 편지 우체국(사용자 제공, 문 +x → +z). 5칸에 꽉 차게 맞추면 높이 약 5.1 m
     placeholder: { wall: 0xf3ead8, roof: 0x7fb7d9, roof_shape: "pyramid" }, interior: { w: 8, d: 7 },
   },
   // 자이언트 전용 집: 몸이 커서(키 약 1.4 m) 일반 집에는 못 들어가고 이 집에만 들어감. 다른 갈매미는 못 들어감.
@@ -129,25 +129,25 @@ export const BUILDINGS = {
   aquarium: {
     // 둥근 돔·금빛 날개 지붕·청록 수조 창 수족관(사용자 제공, 문 +x → +z). 4×3칸에 비율 그대로 꽉 채우면 폭 2.80 m · 깊이 2.85 m · 높이 2.96 m(카페 3.0 m와 비슷).
     // 문이 모델 가운데라 문 칸(칸 가운데에서 오른쪽 0.5 m)에 맞춰 오른쪽으로 0.5 m 옮김(modelShift, 칸 안). 문 옆 등불 2개 + 수조 창이 밤에 빛남(lit: 풍차 전기가 닿을 때)
-    id: "aquarium", builtBy: "carpenter", lit: true, rank: 2, cost: { wood: 2, stone: 2 }, tier: 1, name: "수족관", footprint: { w: 4, d: 3 }, work: 7, height: 3.0, asset: "assets/props/aquarium_{T}.glb", modelYaw: -Math.PI / 2, modelShift: 0.5,
+    id: "aquarium", builtBy: "carpenter", lit: true, rank: 2, cost: { wood: 2, stone: 3 }, tier: 1, name: "수족관", footprint: { w: 4, d: 3 }, work: 7, height: 3.0, asset: "assets/props/aquarium_{T}.glb", modelYaw: -Math.PI / 2, modelShift: 0.5,
     placeholder: { wall: 0xe6f4f7, roof: 0x4fa3c7, roof_shape: "flat", awning: 0x7fd0e0, tank: 0x3f9fd0 }, interior: { w: 7, d: 5 },
   },
   // 일반병원(id "clinic" 그대로 — 예전 저장 호환, health.js): 아픈 갈매미가 침대에서 쉼(침대 beds개 = 동시에 환자 수). 의사는 처음엔 없고, 플레이어가 마을 갈매미 하나를 당번으로 정하면(world.setDoctor) 더 빨리 나음.
   // 날개 지붕 둥근 단층 병원(사용자 제공, 문 +x → +z). 4×3칸에 비율 그대로 꽉 채우면 폭 2.89 m · 깊이 2.85 m · 높이 2.76 m(꼭대기 십자 포함, 카페·잡화점 3.0 m보다 조금 낮음).
   // upgradeTo: 다 지은 뒤 이 건물로 업그레이드할 수 있음(world.upgradeCheck·startUpgrade — 칸을 넓혀 그 자리에 새 공사장, 당번 의사는 이어받음)
   clinic: {
-    id: "clinic", builtBy: "carpenter", clinic: true, beds: 3, rank: 1, upgradeTo: "hospital", cost: { wood: 2, stone: 2 }, tier: 1, name: "일반병원", footprint: { w: 4, d: 3 }, work: 7, height: 2.8, asset: "assets/props/clinic_{T}.glb", modelYaw: -Math.PI / 2,
+    id: "clinic", builtBy: "carpenter", clinic: true, beds: 3, rank: 1, upgradeTo: "hospital", cost: { wood: 2, stone: 3 }, tier: 1, name: "일반병원", footprint: { w: 4, d: 3 }, work: 7, height: 2.8, asset: "assets/props/clinic_{T}.glb", modelYaw: -Math.PI / 2,
     placeholder: { wall: 0xffffff, roof: 0xe05a5a, roof_shape: "flat", awning: 0xe05a5a }, interior: { w: 7, d: 5 },
   },
   // 종합병원: 건설 메뉴에서 바로 놓지 못하고 다 지은 일반병원을 업그레이드해서만 생김(upgradeFrom). 항구 마을(rank 2)부터, 설계비 FEE.hospital(금고), 재료는 보통 공사처럼 갈매미가 모아 와서 지음.
   // 진료 규칙은 일반병원과 같음(clinic: true) · 침대 6. 3층 날개 셋 + 가운데 돔(사용자 제공, 앞뒤 두 면에 문 — +x 면을 정문으로 → +z), 문 옆 등불 4개(밤에 빛남, 풍차 전기가 닿을 때).
   // 5×4칸(일반병원 4×3에서 옆 1줄·뒤 1줄 넓힘, 문 칸은 그대로)에 비율 그대로 꽉 채우면 폭 4.75 m · 깊이 3.43 m · 높이 3.96 m(은행 4.3 m보다 조금 낮고 일반병원의 1.43배)
   hospital: {
-    id: "hospital", builtBy: "carpenter", clinic: true, beds: 6, rank: 2, upgradeFrom: "clinic", lit: true, cost: { wood: 1, stone: 1 }, tier: 1, name: "종합병원", footprint: { w: 5, d: 4 }, work: 4, height: 4.0, asset: "assets/props/hospital_{T}.glb", modelYaw: -Math.PI / 2,
+    id: "hospital", builtBy: "carpenter", clinic: true, beds: 6, rank: 2, upgradeFrom: "clinic", lit: true, cost: { wood: 1, stone: 2 }, tier: 1, name: "종합병원", footprint: { w: 5, d: 4 }, work: 4, height: 4.0, asset: "assets/props/hospital_{T}.glb", modelYaw: -Math.PI / 2,
     placeholder: { wall: 0xffffff, roof: 0xe05a5a, roof_shape: "pyramid", awning: 0xe05a5a }, interior: { w: 8, d: 6 },
   },
   manor: {
-    id: "manor", builtBy: "builder", house: true, price: 80, rank: 3, cost: { wood: 3, stone: 2 }, tier: 1, name: "큰 집", footprint: { w: 6, d: 5 }, work: 12, height: 3.3, asset: "assets/suburban/building-type-n.glb", roof: TERRACOTTA, modelYaw: KENNEY_YAW,
+    id: "manor", builtBy: "builder", house: true, price: 80, rank: 3, cost: { wood: 3, stone: 3 }, tier: 1, name: "큰 집", footprint: { w: 6, d: 5 }, work: 12, height: 3.3, asset: "assets/suburban/building-type-n.glb", roof: TERRACOTTA, modelYaw: KENNEY_YAW,
     placeholder: { wall: 0xf7f2e8, roof: 0xd9774b, roof_shape: "pyramid", chimney: true }, interior: { w: 9, d: 7 },
   },
   // ---- 사용자 모델 15개(2026-12-05, Tripo · assets/props/README.md). 크림 벽 · 금빛 날개 · 남색 줄무늬 차양. 이름 = 사용자가 준 파일 이름.
@@ -163,72 +163,72 @@ export const BUILDINGS = {
     placeholder: { wall: 0x3c4466, roof: 0xe8e2d0, roof_shape: "flat" }, interior: { w: 1, d: 1 },
   },
   bakery: {
-    id: "bakery", builtBy: "carpenter", rank: 1, cost: { wood: 2, stone: 1 }, tier: 1, name: "베이커리", footprint: { w: 3, d: 3 }, work: 5, height: 2.6, asset: "assets/props/bakery_{T}.glb", modelYaw: -Math.PI / 2,   // 빵 간판·굴뚝 둥근 집: 폭 2.65 · 깊이 2.85 · 높이 2.57 m
+    id: "bakery", builtBy: "carpenter", rank: 1, cost: { wood: 2, stone: 2 }, tier: 1, name: "베이커리", footprint: { w: 3, d: 3 }, work: 5, height: 2.6, asset: "assets/props/bakery_{T}.glb", modelYaw: -Math.PI / 2,   // 빵 간판·굴뚝 둥근 집: 폭 2.65 · 깊이 2.85 · 높이 2.57 m
     role: { line: "갈매미가 들러 갓 구운 빵을 한 조각 사 먹어요" }, visit: { fun: 1, grow: "warm", bread: true },
     placeholder: { wall: 0xf6efdc, roof: 0xe0b84a, roof_shape: "pyramid", chimney: true }, interior: { w: 6, d: 5 },
   },
   stampShop: {
-    id: "stampShop", builtBy: "carpenter", rank: 1, cost: { wood: 2, stone: 1 }, tier: 1, name: "도장가게", footprint: { w: 3, d: 3 }, work: 5, height: 2.7, asset: "assets/props/stamp_shop_{T}.glb", modelYaw: -Math.PI / 2,   // 「도장」 간판 둥근 집: 폭 2.85 · 깊이 2.70 · 높이 2.70 m
+    id: "stampShop", builtBy: "carpenter", rank: 1, cost: { wood: 2, stone: 2 }, tier: 1, name: "도장가게", footprint: { w: 3, d: 3 }, work: 5, height: 2.7, asset: "assets/props/stamp_shop_{T}.glb", modelYaw: -Math.PI / 2,   // 「도장」 간판 둥근 집: 폭 2.85 · 깊이 2.70 · 높이 2.70 m
     role: { line: "모은 도장으로 귀한 선물과 한정 가구를 바꿔요", app: "stamp", btn: "🏵️ 도장 가게 열기", direct: true },
     placeholder: { wall: 0xf6efdc, roof: 0xe0b84a, roof_shape: "pyramid" }, interior: { w: 6, d: 5 },
   },
   guestHouse: {
-    id: "guestHouse", builtBy: "carpenter", rank: 1, inn: 3, cost: { wood: 2, stone: 1 }, tier: 1, name: "게스트하우스", footprint: { w: 3, d: 3 }, work: 5, height: 3.3, asset: "assets/props/guest_house_{T}.glb", modelYaw: -Math.PI / 2, fit: { w: 2.5, d: 2.5 },   // 발코니 2층 네모집: 3칸에 꽉 채우면 높이 약 4 m라 2층집(3.3 m)에 맞춤 → 폭 2.38 · 높이 3.32 m
+    id: "guestHouse", builtBy: "carpenter", rank: 1, inn: 3, cost: { wood: 2, stone: 2 }, tier: 1, name: "게스트하우스", footprint: { w: 3, d: 3 }, work: 5, height: 3.3, asset: "assets/props/guest_house_{T}.glb", modelYaw: -Math.PI / 2, fit: { w: 2.5, d: 2.5 },   // 발코니 2층 네모집: 3칸에 꽉 채우면 높이 약 4 m라 2층집(3.3 m)에 맞춤 → 폭 2.38 · 높이 3.32 m
     role: { line: "배로 온 손님이 묵어요. 갈매미 집 자리를 쓰지 않아요" },
     placeholder: { wall: 0xf6efdc, roof: 0xe0b84a, roof_shape: "pyramid" }, interior: { w: 6, d: 5 },
   },
   summonPlaza: {
-    id: "summonPlaza", builtBy: "carpenter", rank: 1, cost: { stone: 3 }, tier: 1, name: "소환의 광장", footprint: { w: 5, d: 5 }, work: 6, height: 3.9, asset: "assets/props/summon_plaza_{T}.glb", modelYaw: -Math.PI / 2, fit: { w: 4.4, d: 4.4 },   // 금빛 날개 문 + 푸른 보석 둥근 단(계단 +x): 폭 4.0 · 깊이 4.18 · 높이 3.88 m
+    id: "summonPlaza", builtBy: "carpenter", rank: 1, cost: { stone: 5 }, tier: 1, name: "소환의 광장", footprint: { w: 5, d: 5 }, work: 6, height: 3.9, asset: "assets/props/summon_plaza_{T}.glb", modelYaw: -Math.PI / 2, fit: { w: 4.4, d: 4.4 },   // 금빛 날개 문 + 푸른 보석 둥근 단(계단 +x): 폭 4.0 · 깊이 4.18 · 높이 3.88 m
     role: { line: "새 갈매미를 부르는 곳이에요", app: "summon", btn: "🥚 소환 열기", direct: true },
     placeholder: { wall: 0xf6efdc, roof: 0xe0b84a, roof_shape: "flat" }, interior: { w: 1, d: 1 },
   },
   furnitureShop: {
-    id: "furnitureShop", builtBy: "carpenter", rank: 2, furnShop: true, cost: { wood: 2, stone: 2 }, tier: 1, name: "가구가게", footprint: { w: 5, d: 3 }, work: 6, height: 2.8, asset: "assets/props/furniture_shop_{T}.glb", modelYaw: -Math.PI / 2,   // 의자 간판·옆 계단 집: 폭 3.66 · 깊이 2.85 · 높이 2.84 m(잡화점 3.0 m보다 조금 낮음)
+    id: "furnitureShop", builtBy: "carpenter", rank: 2, furnShop: true, cost: { wood: 2, stone: 3 }, tier: 1, name: "가구가게", footprint: { w: 5, d: 3 }, work: 6, height: 2.8, asset: "assets/props/furniture_shop_{T}.glb", modelYaw: -Math.PI / 2,   // 의자 간판·옆 계단 집: 폭 3.66 · 깊이 2.85 · 높이 2.84 m(잡화점 3.0 m보다 조금 낮음)
     role: { line: "집주인이 돈이 모이면 와서 가구를 사 가요" },
     placeholder: { wall: 0xf6efdc, roof: 0xe0b84a, roof_shape: "pyramid", awning: 0x3c4466 }, interior: { w: 8, d: 6 },
   },
   library: {
-    id: "library", builtBy: "carpenter", rank: 2, cost: { wood: 2, stone: 2 }, tier: 1, name: "도서관", footprint: { w: 5, d: 3 }, work: 7, height: 3.1, asset: "assets/props/library_{T}.glb", modelYaw: -Math.PI / 2,   // 책 간판·옆 계단 집: 폭 4.33 · 깊이 2.85 · 높이 3.06 m
+    id: "library", builtBy: "carpenter", rank: 2, cost: { wood: 2, stone: 3 }, tier: 1, name: "도서관", footprint: { w: 5, d: 3 }, work: 7, height: 3.1, asset: "assets/props/library_{T}.glb", modelYaw: -Math.PI / 2,   // 책 간판·옆 계단 집: 폭 4.33 · 깊이 2.85 · 높이 3.06 m
     role: { line: "갈매미가 들러 조용히 책을 읽어요" }, visit: { fun: 1, grow: "alone" },
     placeholder: { wall: 0xf6efdc, roof: 0xe0b84a, roof_shape: "pyramid" }, interior: { w: 8, d: 6 },
   },
   bathhouse: {
-    id: "bathhouse", builtBy: "carpenter", rank: 2, cost: { wood: 2, stone: 2 }, tier: 1, name: "목욕탕", footprint: { w: 5, d: 4 }, work: 7, height: 3.4, asset: "assets/props/bathhouse_{T}.glb", modelYaw: -Math.PI / 2,   // 김 나는 통 간판·굴뚝 둥근 집: 폭 4.15 · 깊이 3.80 · 높이 3.39 m
+    id: "bathhouse", builtBy: "carpenter", rank: 2, cost: { wood: 2, stone: 3 }, tier: 1, name: "목욕탕", footprint: { w: 5, d: 4 }, work: 7, height: 3.4, asset: "assets/props/bathhouse_{T}.glb", modelYaw: -Math.PI / 2,   // 김 나는 통 간판·굴뚝 둥근 집: 폭 4.15 · 깊이 3.80 · 높이 3.39 m
     role: { line: "갈매미가 들러 몸을 녹이고 기운을 차려요" }, visit: { energy: 1, warm: 0.05, grow: "warm" },
     placeholder: { wall: 0xf6efdc, roof: 0xe0b84a, roof_shape: "pyramid", chimney: true }, interior: { w: 8, d: 6 },
   },
   stage: {
-    id: "stage", builtBy: "carpenter", rank: 2, cost: { wood: 3, stone: 1 }, tier: 1, name: "야외공연장", footprint: { w: 5, d: 4 }, work: 7, height: 3.0, asset: "assets/props/stage_{T}.glb", modelYaw: -Math.PI / 2,   // 반쪽 돔 나무 무대(앞이 트임): 폭 4.14 · 깊이 3.80 · 높이 3.00 m
+    id: "stage", builtBy: "carpenter", rank: 2, cost: { wood: 3, stone: 2 }, tier: 1, name: "야외공연장", footprint: { w: 5, d: 4 }, work: 7, height: 3.0, asset: "assets/props/stage_{T}.glb", modelYaw: -Math.PI / 2,   // 반쪽 돔 나무 무대(앞이 트임): 폭 4.14 · 깊이 3.80 · 높이 3.00 m
     role: { line: "갈매미가 모여 노래하고 놀아요" }, visit: { fun: 2, social: 1.5, grow: "social" },
     placeholder: { wall: 0xf6efdc, roof: 0xe0b84a, roof_shape: "flat" }, interior: { w: 8, d: 6 },
   },
   weatherStation: {
-    id: "weatherStation", builtBy: "carpenter", rank: 2, forecast: true, cost: { wood: 2, stone: 2, iron: 1 }, tier: 1, name: "기상 관측소", footprint: { w: 5, d: 3 }, work: 7, height: 3.4, asset: "assets/props/weather_station_{T}.glb",   // 망원경 탑·바람개비 집(문 원본 +z 그대로): 폭 3.89 · 깊이 2.85 · 높이 3.41 m
+    id: "weatherStation", builtBy: "carpenter", rank: 2, forecast: true, cost: { wood: 2, stone: 3, iron: 2 }, tier: 1, name: "기상 관측소", footprint: { w: 5, d: 3 }, work: 7, height: 3.4, asset: "assets/props/weather_station_{T}.glb",   // 망원경 탑·바람개비 집(문 원본 +z 그대로): 폭 3.89 · 깊이 2.85 · 높이 3.41 m
     role: { line: "날씨가 언제 바뀌고 다음엔 무엇이 올지 알려 줘요" },
     placeholder: { wall: 0xf6efdc, roof: 0xe0b84a, roof_shape: "pyramid" }, interior: { w: 8, d: 6 },
   },
   townHall: {
-    id: "townHall", builtBy: "carpenter", rank: 3, cost: { wood: 3, stone: 3, iron: 1 }, tier: 1, name: "마을회관", footprint: { w: 5, d: 5 }, work: 10, height: 3.9, asset: "assets/props/town_hall_{T}.glb", modelYaw: -Math.PI / 2,   // 기둥 현관·돔·날개 장식: 폭 4.46 · 깊이 4.75 · 높이 3.86 m
+    id: "townHall", builtBy: "carpenter", rank: 3, cost: { wood: 3, stone: 5, iron: 2 }, tier: 1, name: "마을회관", footprint: { w: 5, d: 5 }, work: 10, height: 3.9, asset: "assets/props/town_hall_{T}.glb", modelYaw: -Math.PI / 2,   // 기둥 현관·돔·날개 장식: 폭 4.46 · 깊이 4.75 · 높이 3.86 m
     role: { line: "마을 정책을 정하는 곳이에요. 금리와 사들일 돈을 정해요", app: "mon", btn: "🏛️ 중앙은행 열기" },
     placeholder: { wall: 0xf6efdc, roof: 0xe0b84a, roof_shape: "pyramid" }, interior: { w: 8, d: 8 },
   },
   museum: {
-    id: "museum", builtBy: "carpenter", rank: 3, cost: { wood: 2, stone: 3, iron: 1 }, tier: 1, name: "박물관", footprint: { w: 5, d: 5 }, work: 9, height: 4.0, asset: "assets/props/museum_{T}.glb", modelYaw: -Math.PI / 2,   // 돔·기둥 현관 둥근 전시관: 폭 4.75 · 깊이 4.09 · 높이 3.96 m
+    id: "museum", builtBy: "carpenter", rank: 3, cost: { wood: 2, stone: 5, iron: 2 }, tier: 1, name: "박물관", footprint: { w: 5, d: 5 }, work: 9, height: 4.0, asset: "assets/props/museum_{T}.glb", modelYaw: -Math.PI / 2,   // 돔·기둥 현관 둥근 전시관: 폭 4.75 · 깊이 4.09 · 높이 3.96 m
     role: { line: "모은 물고기와 만난 모습을 전시해요. 갈매미가 구경하러 와요", app: "dex", btn: "📖 도감 열기" }, visit: { fun: 2, grow: "shiny" },
     placeholder: { wall: 0xf6efdc, roof: 0xe0b84a, roof_shape: "pyramid" }, interior: { w: 8, d: 8 },
   },
   embassy: {
-    id: "embassy", builtBy: "carpenter", rank: 3, cost: { wood: 2, stone: 3, iron: 1 }, tier: 1, name: "외교대사관", footprint: { w: 5, d: 4 }, work: 9, height: 4.2, asset: "assets/props/embassy_{T}.glb", modelYaw: -Math.PI / 2,   // 날개 공 문장·둥근 지붕: 폭 4.30 · 깊이 3.80 · 높이 4.16 m
+    id: "embassy", builtBy: "carpenter", rank: 3, cost: { wood: 2, stone: 5, iron: 2 }, tier: 1, name: "외교대사관", footprint: { w: 5, d: 4 }, work: 9, height: 4.2, asset: "assets/props/embassy_{T}.glb", modelYaw: -Math.PI / 2,   // 날개 공 문장·둥근 지붕: 폭 4.30 · 깊이 3.80 · 높이 4.16 m
     role: { line: "다른 섬에서 온 손님을 맞아요. 곧 섬끼리 사귈 수 있어요", app: "pier", btn: "⛵ 손님 보기" },
     placeholder: { wall: 0xf6efdc, roof: 0xe0b84a, roof_shape: "pyramid" }, interior: { w: 8, d: 6 },
   },
   tradePort: {
-    id: "tradePort", builtBy: "carpenter", rank: 3, cost: { wood: 3, stone: 2, iron: 1 }, tier: 1, name: "무역 항구", footprint: { w: 5, d: 3 }, work: 9, height: 3.7, asset: "assets/props/trade_port_{T}.glb", modelYaw: -Math.PI / 2,   // 닻 간판·둥근 탑 집: 폭 4.57 · 깊이 2.85 · 높이 3.66 m
+    id: "tradePort", builtBy: "carpenter", rank: 3, cost: { wood: 3, stone: 3, iron: 2 }, tier: 1, name: "무역 항구", footprint: { w: 5, d: 3 }, work: 9, height: 3.7, asset: "assets/props/trade_port_{T}.glb", modelYaw: -Math.PI / 2,   // 닻 간판·둥근 탑 집: 폭 4.57 · 깊이 2.85 · 높이 3.66 m
     role: { line: "섬의 물건 값과 거래를 살펴요", app: "market", btn: "🛒 갈매마켓 열기" },
     placeholder: { wall: 0xf6efdc, roof: 0xe0b84a, roof_shape: "pyramid", awning: 0x3c4466 }, interior: { w: 8, d: 6 },
   },
   airshipDock: {
-    id: "airshipDock", builtBy: "carpenter", rank: 3, cost: { wood: 3, stone: 2, iron: 1 }, tier: 1, name: "비행선 승강장", footprint: { w: 5, d: 5 }, work: 10, height: 5.0, asset: "assets/props/airship_dock_{T}.glb",   // 닻 간판 집 + 프로펠러 탑 + 나무 승강대(문 원본 +z 그대로): 폭 4.75 · 깊이 4.70 · 높이 5.07 m
+    id: "airshipDock", builtBy: "carpenter", rank: 3, cost: { wood: 3, stone: 3, iron: 2 }, tier: 1, name: "비행선 승강장", footprint: { w: 5, d: 5 }, work: 10, height: 5.0, asset: "assets/props/airship_dock_{T}.glb",   // 닻 간판 집 + 프로펠러 탑 + 나무 승강대(문 원본 +z 그대로): 폭 4.75 · 깊이 4.70 · 높이 5.07 m
     role: { line: "비행선이 내릴 곳이에요. 곧 쓸모가 생겨요" },
     placeholder: { wall: 0xf6efdc, roof: 0xe0b84a, roof_shape: "pyramid" }, interior: { w: 8, d: 8 },
   },

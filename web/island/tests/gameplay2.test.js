@@ -80,9 +80,9 @@ test("재료 예약: 은행 창고의 자재는 먼저 가지러 간 건축가 �
   assert.equal(fetching[0].fetch.take.wood, 5, "작은 집 다섯 바퀴 몫 나무 5개를 예약");
   const other = fetching[0] === a ? o : a; assert.equal(spareStock(w, "wood", other), 0, "남은 건축가에겐 꺼낼 게 없음"); assert.notEqual(other.state, "GoFetch");
   for (const u of [a, o]) assert.ok(w.buildings.get(u.committed).supply?.by === u.unitId, "공사장에 누가 무엇을 모으는지 보임");
-  // 큰 집(큰 집 work 12 → 36칸, 바퀴당 나무 3·돌 2): 한 번에 LOAD_MAX 안에서 바퀴 단위
+  // 큰 집(큰 집 work 12 → 36칸, 바퀴당 나무 3·돌 3 — 돌은 원자재 쌓임 고치기로 2 → 3): 한 번에 LOAD_MAX 안에서 바퀴 단위
   const big = siteNeed({ defId: "manor", need: 36, hits: 0 }, a);
-  assert.equal(big.cycles, 15); assert.equal(big.tripCycles, Math.floor(LOAD_MAX / 5)); assert.ok(big.trip.wood + big.trip.stone <= LOAD_MAX);
+  assert.equal(big.cycles, 15); assert.equal(big.tripCycles, Math.floor(LOAD_MAX / 6)); assert.ok(big.trip.wood + big.trip.stone <= LOAD_MAX);
 });
 
 test("밭 물주기 규칙: 촉촉함은 맑은 날 마르고(여름 빨리·겨울 천천히) 비에 젖으며, 마른 밭은 죽지 않고 1/4 빠르기로 자람", async () => {

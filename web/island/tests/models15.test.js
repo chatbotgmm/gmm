@@ -29,7 +29,7 @@ test("카탈로그: 15개 모두 있음 · 이름 = 사용자 파일 이름 · �
     assert.match(d.asset, /^assets\/props\/[a-z0-9_]+_\{T\}\.glb$/, id);
     assert.ok(d.footprint.w >= 1 && d.footprint.w <= 5 && d.footprint.d >= 1 && d.footprint.d <= 5, id);
     assert.ok(d.height > 0.5 && d.height <= 5.1, `${id} 높이 ${d.height}: 우체국 5.1 m 이하`);
-    assert.ok(Object.values(d.cost).every(n => n >= 1 && n <= 3), id);
+    assert.ok(Object.values(d.cost).every(n => n >= 1 && n <= 5), id);   // 상한 5: 원자재 쌓임 고치기로 rank1+ 건물 돌·철 ×1.5(마을회관·박물관·외교대사관·소환의 광장 돌 3 → 5)
     assert.ok(FEE[id] > 0 && feeOf(id) === FEE[id], `${id} 설계비 표`);
     assert.ok(d.footprint.w % 2 === 1, `${id}: 폭이 홀수(문 칸이 모델 가운데 — modelShift 없이)`);
     if (!d.deco) assert.ok(d.role?.line && !/[()·]/.test(d.role.line), `${id} 카드 한 줄(괄호·가운뎃점 없이): ${d.role?.line}`);

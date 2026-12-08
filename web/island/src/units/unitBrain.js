@@ -37,6 +37,19 @@ const DEFAULT_CLIP = { Chop: { len: 1, hit: 0.5 }, Mine: { len: 1, hit: 0.5 }, B
   FishCast: { len: 1.2, hit: 1.2 }, FishReel: { len: 1, hit: 0.25 }, Jump: { len: 0.8, hit: 0.4 }, Attack: { len: 0.8, hit: 0.5 },
   Hoe: { len: 1.1, hit: 0.62 }, Pave: { len: 0.9, hit: 0.45 }, Sit: { len: 3, hit: 3 } };   // 새로 만든 동작(모델이 없을 때 길이)
 const clip = (u, k) => (u.clip && u.clip[k]) || DEFAULT_CLIP[k];
+/** 원자재 쌓임 막기: 경제가 켜진 섬에서 벌목(chop: 나무)·채광(mine: 돌·철) 품목을 가방에 WB.SKILL_HAUL개 이상 들었는데
+ *  그중 오늘 남은 매입 예산(buyLeft)으로 살 수 있는 게 하나도 없으면(World.rawCanSell과 같은 판정) true → 새로 캐러 가지 않음.
+ *  못 판 재료가 가방에 끝없이 쌓이지 않게. 맡은 공사(committed)가 있으면 막지 않음.
+ *  - 문턱은 몰아 하기 몫(WB.SKILL_HAUL = E.CARRY+3)을 일부러 그대로 씀: CARRY·SKILL_HAUL을 바꾸면 이 문턱도 같이 바뀜.
+ *  - 일의 품목만 셈(벌목은 나무, 채광은 돌·철): 나무가 막힌 나무꾼이 일손 돕기(helpOut)로 채광에 가면 돌·철이 다시
+ *    문턱까지 쌓일 수 있음(한 마리 최대 약 SKILL_HAUL×2). 시뮬 판(CbCNF)과 같은 동작이라 그대로 둠.
+ *  - 플레이어가 끌어다 놓아 직접 시킨 일(interactNear)은 이 판정을 거치지 않음(직접 시킨 일은 허용) */
+export function rawGlut(u, kind, world) {
+  if (!world.economy || !world.monOn?.()) return false;
+  const ks = kind === "chop" ? ["wood"] : ["stone", "iron"];
+  if (ks.reduce((a, k) => a + (u.inv?.[k] || 0), 0) < WB.SKILL_HAUL) return false;
+  const left = world.buyLeft(); return !ks.some(k => (u.inv[k] || 0) > 0 && world.rawPrice(k) <= left);
+}
 const cellOf = u => [Math.floor(u.x), Math.floor(u.z)];
 const GIVE_UP = 40;                                   // 이 시간(초) 넘게 가는 중이면 포기
 const pick = (a, rnd) => a[Math.floor(rnd() * a.length)];
@@ -459,6 +472,7 @@ function startActivityInner(u, kind, world, rnd) {
       u.focus = f; u.state = US.Visit; emote(u, "?"); return true;
     }
     case "chop": case "mine": {
+      if (!u.committed && rawGlut(u, kind, world)) return false;               // 못 판 원자재가 가방에 가득하면 더 캐지 않음
       // 같은 높이에서 설 칸(workCells)이 있는 것 중 가까운 것부터 3개까지: 길이 없으면(절벽 너머 등) 다음 것
       const list = kind === "chop" ? world.trees : world.ores, d = t => Math.hypot(t.x + 0.5 - u.x, t.z + 0.5 - u.z);
       const t = list.filter(t => t.alive && !t.claimed && workCells(g, t.x, t.z).length).sort((a, b) => d(a) - d(b)).slice(0, 3).find(t => pathBeside(u, world, t.x, t.z, true));
@@ -590,7 +604,7 @@ export function interactNear(u, world, rnd = Math.random, R = 2.6, prefer = null
   for (const c of cands) {
     const o = c.obj; let ok = false;
     switch (c.kind) {
-      case "chop": case "mine":
+      case "chop": case "mine":   // 직접 시킨 일: rawGlut(원자재 쌓임) 판정 안 거침
         if (pathBeside(u, world, o.x, o.z, true)) { o.claimed = u.unitId; u.focus = o; u.state = c.kind === "chop" ? US.GoChop : US.GoMine; ok = true; } break;
       case "fish": if (startPath(u, world, o.x, o.z)) { o.claimed = u.unitId; u.focus = o; u.state = US.GoFish; ok = true; } break;
       case "farm": if (startPath(u, world, o.x, o.z)) { o.claimed = u.unitId; u.focus = o; u.state = US.GoFarm; ok = true; } break;
