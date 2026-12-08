@@ -41,6 +41,8 @@ export const RL_WEIGHT = { main: 3, sit: 0.8, read: 0.8, window: 1.3, table: 0.8
 /** 빈 바닥에 멈췄는데 1.6칸 안에 멈춰 선 갈매미가 있으면 이만큼의 확률로 바로 수다(찾아가는 수다와 별개) */
 export const RL_CHAT_NEAR = 0.6;
 /** 빈 바닥에서 하는 것(무게): 움직임 줄이기면 깡충·파닥파닥을 빼고, 몸 녹이는 중이면 가만히 쉬기만 */
+/** 오븐 앞에 머무는 몫: 몸 녹이기(warm) · 🍳 요리(cook, world/cooking.js) */
+const ovenRole = r => r === "warm" || r === "cook";
 const FLOOR_ACTS = ["look", "hop", "flap", "stretch", "rest"], FLOOR_W = [3, 1.2, 1, 1, 1.5], FLOOR_W_CALM = [3, 0, 0, 1, 2];
 /** 하는 것마다 동작(room.js의 클립 이름)·배속·한 번만 재생(once)·보이는 말(「지금 안에」 줄) */
 const ACT = {
@@ -193,8 +195,8 @@ export const bubbleFits = (text, G) => !(G && /^(📖|📚)/.test(text || "") &&
 /** 갈매미 몫: 시뮬 값으로 정하는 역할 · 층 · 쓰는 가구 */
 export function roleOf(u, levels) {
   const o = u.useFurni, li0 = o ? levels.findIndex(L => L.furniture.includes(o)) : -1, f = o && FURNITURE[o.id];
-  const role = f?.use === "sleep" && li0 >= 0 ? "bed" : u.insideAct === "sleep" ? "sleep" : u.insideAct === "sick" || u.sick ? "sick" : u.insideAct === "warm" ? "warm" : "free";
-  const ovenLi = role === "warm" && li0 < 0 ? levels.findIndex(L => L.furniture.some(x => arrKind(x.id) === "oven")) : -1;
+  const role = f?.use === "sleep" && li0 >= 0 ? "bed" : u.insideAct === "sleep" ? "sleep" : u.insideAct === "sick" || u.sick ? "sick" : u.insideAct === "warm" ? "warm" : u.insideAct === "cook" ? "cook" : "free";
+  const ovenLi = ovenRole(role) && li0 < 0 ? levels.findIndex(L => L.furniture.some(x => arrKind(x.id) === "oven")) : -1;
   return { role, li: li0 >= 0 ? li0 : Math.max(0, ovenLi), main: li0 >= 0 ? o : null, sick: u.insideAct === "sick" || !!u.sick };
 }
 const levelSig = levels => levels.map(L => `${L.w}x${L.d}:` + L.furniture.map(o => `${o.id}${o.x},${o.z},${o.rot}`).join(";")).join("|");
@@ -297,7 +299,7 @@ export class RoomLife {
     if (G.leaving) return this.goLeave(G);
     const m = this.maps[G.li], C = this.cand; C.length = 0;
     if (G.role === "bed") { const b = G.main && m.beds.get(G.main); if (b && this.walkTo(G, b)) return; G.mode = "bed"; G.spot = b || null; this.dirty = true; return; }
-    const main = G.main && m.byObj.get(G.main), warm = G.role === "warm", still = G.role === "sleep" || G.role === "sick";
+    const main = G.main && m.byObj.get(G.main), warm = ovenRole(G.role), still = G.role === "sleep" || G.role === "sick";
     if (still) { if (main && !this.taken(G, main) && this.walkTo(G, main)) return; const c = this.freeFloor(G, null); if (c && this.walkTo(G, this.floorSpot(c, G))) return; return this.hold(G); }
     const nearK = s => 1 / (1 + Math.hypot(s.px - G.x, s.pz - G.z) / RL_NEAR_K);
     if (main && !this.taken(G, main) && G.lastId !== main.id) C.push([main, G.visits === 0 ? 100 : RL_WEIGHT.main * (warm ? 1.5 : 1)]);   // 쓰는 가구는 멀어도 그대로
@@ -417,7 +419,7 @@ export class RoomLife {
     if (G.leaving) return;                                                            // 나가는 갈매미는 기다림(입구 앞을 막고 서 있으면 3초 뒤 사라짐)
     G.waitT = 0; G.blockT = 0; G.path = null; G.ax = G.cx; G.az = G.cz;
     if (!G.rechose) { G.rechose = true; this.choose(G); return; }                     // 다른 곳으로(한 번만 — 또 막히면 두리번거리다 다시 고름)
-    this.beginFloor(G, G.role === "warm" ? "rest" : "look");
+    this.beginFloor(G, ovenRole(G.role) ? "rest" : "look");
   }
   /** 서로 막혔을 때 비켜서기: 상대(o)가 갈 길에서 ASIDE 넘게 떨어진 가까운 칸으로 비켜서서 상대를 봄. 비킬 칸이 없으면 false */
   stepAside(G, o) {
@@ -476,8 +478,8 @@ export class RoomLife {
     if (!sp || sp.kind === "floor") return this.beginFloor(G, null);
     if (sp.kind === "chat") return this.beginChat(G, sp.mate);
     if (sp.kind === "exit") return this.beginFloor(G, "rest");
-    if (sp.kind === "aside") { this.beginFloor(G, G.role === "warm" ? "rest" : "look"); G.t = this.dur(G, RL_DUR.aside); return; }   // 비켜서서 지나가는 갈매미를 봄(짧게)
-    const k = sp.kind, warm = G.role === "warm" && sp.warm;
+    if (sp.kind === "aside") { this.beginFloor(G, ovenRole(G.role) ? "rest" : "look"); G.t = this.dur(G, RL_DUR.aside); return; }   // 비켜서서 지나가는 갈매미를 봄(짧게)
+    const k = sp.kind, warm = ovenRole(G.role) && sp.warm;
     G.act = warm ? "warm" : k; G.t = this.dur(G, warm ? RL_DUR.warm : main && k === "sit" ? RL_DUR.mainSit : main && k === "read" ? RL_DUR.mainRead : RL_DUR[k] || RL_DUR.rest);
     if (first) G.t *= 0.4 + 0.6 * G.rnd();                                       // 방을 열었을 때 이미 하던 중: 남은 시간은 제각각
     const A = ACT[k] || ACT.rest; this.anim(G, A.anim, A.speed); G.yawGoal = sp.seat ? sp.seat.yaw : sp.yaw ?? G.yaw;
@@ -486,7 +488,7 @@ export class RoomLife {
   beginFloor(G, act) {
     G.mode = "stop"; G.spot = G.spot?.kind === "floor" ? G.spot : null; G.cx = G.ax = Math.floor(G.x); G.cz = G.az = Math.floor(G.z);
     if (!act && G.role !== "warm" && G.chatCD <= 0) { const o = this.chatMate(G, 1.6); if (o && G.rnd() < RL_CHAT_NEAR) return this.beginChat(G, o); }
-    if (!act) { const W = G.role === "warm" ? [0, 0, 0, 0, 1] : this.calm ? FLOOR_W_CALM : FLOOR_W; let r = G.rnd() * W.reduce((a, b) => a + b, 0), i = 0; for (; i < W.length - 1; i++) if ((r -= W[i]) <= 0) break; act = FLOOR_ACTS[i]; }
+    if (!act) { const W = ovenRole(G.role) ? [0, 0, 0, 0, 1] : this.calm ? FLOOR_W_CALM : FLOOR_W; let r = G.rnd() * W.reduce((a, b) => a + b, 0), i = 0; for (; i < W.length - 1; i++) if ((r -= W[i]) <= 0) break; act = FLOOR_ACTS[i]; }
     G.act = act; G.t = this.dur(G, RL_DUR[act]); const A = ACT[act]; G.animSeq++; this.anim(G, A.anim, A.speed);
     G.onceT = A.once ? (act === "hop" ? 1.33 : 1.17) / A.speed : 0;                 // 한 번만 하는 동작(깡충 1.33초, 날개 1.17초 — 모델 클립 길이) 뒤엔 Idle
     G.yawGoal = G.yaw; G.lookT = act === "look" ? 0.4 : 0; this.labelFor(G);
@@ -521,7 +523,7 @@ export class RoomLife {
   labelFor(G) {
     const sp = G.spot, A = ACT[G.act];
     if (G.mode === "bed") { const f = G.main && FURNITURE[G.main.id]; return this.setLabel(G, G.sick ? "🤒" : "💤", G.sick ? "아파서 쉬기" : f?.useLabel || "자는 중"); }
-    if (G.act === "warm") return this.setLabel(G, "🔥", sp?.warmLabel || "몸 녹이기");
+    if (G.act === "warm") return G.role === "cook" ? this.setLabel(G, "🍳", "요리하는 중") : this.setLabel(G, "🔥", sp?.warmLabel || "몸 녹이기");
     this.setLabel(G, A?.icon || "", A?.label || sp?.label || "");
   }
   setLabel(G, icon, label) { if (G.label !== label || G.icon !== icon) { G.icon = icon; G.label = label; this.labelSeq++; } }

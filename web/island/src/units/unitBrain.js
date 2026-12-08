@@ -30,6 +30,7 @@ import * as CH from "./chrono.js";
 import * as NL from "../world/nightLight.js";
 import * as WB from "./batch.js";
 import * as CR from "./crowd.js";
+import * as CK from "../world/cooking.js";
 import { formOf, personaOf, strHash, hintLine, HINT_CHANCE, HINT_GAP, HINT_NOTE, addNote } from "../world/evolve.js";
 
 // 애니메이션 한 번의 길이와 타격 시점(초). 모델을 불러오면 뷰가 u.clip에 실제 값을 넣는다.
@@ -514,6 +515,7 @@ function startActivityInner(u, kind, world, rnd) {
           if (startActivity(u, "forage", world, rnd) || startActivity(u, "shore", world, rnd)) return true;   // 넓은 섬엔 씨앗이 없어 바닷가로
           return (u.full ?? 80) < E.RATION_FULL && !!world.rescueTrapped?.(u) && startActivity(u, "eat", world, rnd);   // 🆘 먹을 길이 다 막힌 곳에 갇힘 → 은행 앞으로 옮기고 다시(저장고 나눔)
         }
+        if (startCook(u, world, rnd)) return true;                               // 🍳 요리를 아는 갈매미: 부엌이 가까우면 조리해서(world/cooking.js), 아니면 아래 날것
       } else if (world.res.food < 1) return startActivity(u, "forage", world, rnd);
       setIdle(u, rnd, world); u.state = US.Eat;
       doOnce(u, "Attack", () => { if (world.eatFood(u)) chatter(u, J.isLazy(u) ? "배불러…" : "냠냠", world); }, () => done(u, 1, rnd, world));
@@ -584,6 +586,38 @@ function startActivityInner(u, kind, world, rnd) {
     }
   }
   return false;
+}
+
+// ---- 🍳 요리(world/cooking.js): 요리를 아는 갈매미(영리함·배움)가 배고플 때 시간이 되면 부엌으로 감.
+//  내 집 오븐 → 집에 들어가 오븐 앞에서 COOK_SECS(방 안 그림은 u.useFurni = 오븐) · 카페·베이커리 → 문 옆에 서서 건물을 보고 쪼기 몸짓.
+//  길이 없거나 멀면(COOK_PATH_MAX칸) 날것. 길에서 그만두면 COOK_COOL초 동안은 날것(되풀이 막기). 재료는 조리를 마칠 때만 씀
+/** 지금 조리하러 가도 되나: 요리를 앎 · 가방에 날것 · 너무 배고프지 않음(COOK_MIN) · 먹어도 너무 부르지 않음 · 아프지·졸리지·당번 중이 아님 */
+function cookTime(u, world) {
+  if (world.cookOff || !world.economy || !CK.knowsCook(u, world.seed ?? 7) || !CK.rawPick(u)) return false;
+  const f = u.full ?? 80;
+  return f >= CK.COOK_MIN && CK.cookFits(u) && !u.sick && (u.needs?.energy ?? 100) > CH.SLEEP_BELOW + 5 && (world.time || 0) >= (u.cookCool || 0) && !world.onShiftNow?.(u);
+}
+function startCook(u, world, rnd) {
+  if (!cookTime(u, world)) return false;
+  for (const k of world.kitchensFor(u).slice(0, 3)) {
+    const b = k.b;
+    if (k.home ? !startPath(u, world, b.door.x, b.door.z) : !pathBeside(u, world, b.door.x, b.door.z)) continue;
+    if (CK.pathCells(u) > CK.COOK_PATH_MAX) { u.path = null; u.goal = null; continue; }
+    u.cookCool = (world.time || 0) + CK.COOK_COOL;                                  // 길에서 그만두면 이 동안은 날것
+    if (k.home) { u.state = US.GoToBuilding; u.targetBuildingId = b.id; u.goFor = "cook"; }
+    else { u.state = US.GoCook; u.focus = b; }
+    emote(u, "🍳", 2); return true;
+  }
+  return false;
+}
+/** 조리를 마침: 요리 하나를 먹고(World.cookMeal) 그릇 말풍선 · 곁(LEARN_R칸)의 모르는 갈매미는 가끔 배움(💡). 먹었으면 요리 */
+function finishCook(u, world) {
+  const dish = world.cookMeal(u); u.cookCool = 0; if (!dish) return null;
+  for (const o of world.units) {
+    if (o === u || o.cookKnow || !visible(o) || CK.isSmart(o, world.seed ?? 7) || Math.hypot(o.x - u.x, o.z - u.z) > CK.LEARN_R || !CK.learnRoll(o, u, world.time || 0)) continue;
+    o.cookKnow = 1; emote(o, "💡", 2); world.emit("cookLearn", { u: o, from: u });
+  }
+  return dish;
 }
 
 /** 끌어다 놓은 갈매미: 놓은 자리 가까이(R칸 안) 있는 것 중 가장 가까운 것과 바로 상호작용한다.
@@ -1054,6 +1088,7 @@ export function enterBuilding(u, b, rnd, world = null) {
   u.insideAct = sleepy ? "sleep" : go || act;                                     // go: 몸 녹이러("warm") 들어온 것
   u.useFurni = HM.livesIn(b, u) ? F.pickUse(b, sleepy || go === "sick", rnd, busyIn(u, b, world)) : null;   // 자기 집(주인·같이 사는 갈매미)이면 가구를 씀(침대에서 낮잠 등, 아프면 침대에서 쉼). 남이 쓰는 침대는 피함
   if (u.useFurni && FURNITURE[u.useFurni.id].use === "sleep") u.timer += 6;
+  if (u.insideAct === "cook") { u.timer = CK.COOK_SECS; u.useFurni = F.allFurniture(b).find(o => o.id === "oven") || u.useFurni; }   // 🍳 내 집 오븐 앞에서 조리
   if (!b.occupants.includes(u.unitId)) b.occupants.push(u.unitId);
   const vd = BUILDINGS[b.defId]?.visit;                                           // 들르는 곳: 들어갈 때 한 번 성장 키(성격이 그쪽으로 조금) · 베이커리 빵 한 조각
   let bread = false;
@@ -1245,7 +1280,7 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
   }
   // 반사 행동
   if (darkFright(u, dt, world)) return settle(u, dt, world);                  // 🌙 밤에 노는 중 어두운 데 오래 있으면 무서워 불빛·집으로
-  if (p.timid && visible(u) && ![US.Flee, US.Fish, US.GoFish, US.Inside, US.GoToBuilding, US.Swim, US.Faint].includes(u.state)) {
+  if (p.timid && visible(u) && ![US.Flee, US.Fish, US.GoFish, US.Inside, US.GoToBuilding, US.Swim, US.Faint, US.Cook].includes(u.state)) {
     const big = world.units.find(o => o !== u && visible(o) && (o.scale || 1) > 1.5 && Math.hypot(o.x - u.x, o.z - u.z) < 1.8);
     if (big) {
       setIdle(u, rnd, world); emote(u, "!"); M.befriend(u, big, -0.3);
@@ -1450,6 +1485,7 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
     case US.Inside:
       if (u.deal) { dealStep(u, world, rnd); break; }                            // 🛒🏦 창구 줄(world/counter.js)
       if (u.insideAct === "merchant" || u.insideAct === "process") { marketWorkDone(u, world, rnd); break; }   // 옛 저장의 상인 자리 → 나옴
+      if (u.insideAct === "cook" && u.timer <= 0) { const dish = finishCook(u, world); u.insideAct = "eat"; exitBuilding(u, world, rnd); if (dish) emote(u, dish.icon, 2.2); break; }   // 🍳 다 익음 → 먹고 나옴(그릇 말풍선)
       if (u.timer <= 0 && keepInside(u, world)) { u.timer = 2; break; }       // 몸 녹이는 중(체온 39.6까지, 아침형의 밤에 밖이 추우면 기력이 찰 때까지 안에서 쉼)
       // 자는 중이면 피로 0이 되는 대로 일어남(밤이어도)
       if (u.timer <= 0 || (u.insideAct === "sleep" && (u.needs?.energy ?? 100) >= CH.WAKE_AT)) { const ib = world.buildings.get(u.insideBuildingId), taken = ib && ib.owner != null && !HM.livesIn(ib, u) && world.isHouse(ib);   // 손님으로 자던 빈 집을 누가 샀으면 깨서 나옴(다시 잠자리를 고름). 같이 사는 갈매미는 자기 집
@@ -1530,6 +1566,18 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
         const ok = improveCell(u, world); u.improve.i++;
         if (!ok || u.improve.i >= u.improve.cells.length || !improveNext(u, world)) { endImprove(u, world); emote(u, "🏡 마당 끝!", 2.2); M.learn(u, "build", 0.8); done(u, 1.4, rnd, world); }
       });
+      break;
+    case US.GoCook: {                                                            // 🍳 카페·베이커리 문 옆으로(건물이 없어지면 그만 → 다음 끼니는 날것)
+      const b = u.focus;
+      if (!b || !world.buildings.has(b.id) || !world.isDone(b)) { setIdle(u, rnd, world); break; }
+      if (followPath(u, dt, world, rnd)) { face(u, b.door.x + 0.5, b.door.z + 0.5); u.state = US.Cook; u.timer = CK.COOK_SECS; emote(u, "🍳♨️", CK.COOK_SECS); }
+      break;
+    }
+    case US.Cook:                                                                // 🍳 문 앞에서 쪼기 몸짓을 이어 함(Attack은 한 번 동작이라 끝날 때마다 다시) → 다 익으면 먹음
+      if (u.once) break;
+      if (u.timer > 0) { doOnce(u, "Attack", null, null); break; }
+      { const dish = finishCook(u, world); u.state = US.Eat;
+        doOnce(u, "Attack", () => { if (dish) chatter(u, dish.icon, world, 2.2); }, () => done(u, dish ? 1.2 : 0.2, rnd, world)); }
       break;
     case US.Greet: case US.Eat: case US.Farm: case US.Water: break;          // doOnce가 끝나면 풀림
     default: setIdle(u, rnd, world);

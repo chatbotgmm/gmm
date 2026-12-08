@@ -191,6 +191,8 @@ export function simulate(profileName, days = 45, seed = 1, dt = 0.5, log = null)
       ww.on("market", e => { if (e.kind === "sell") { stat.rawSold = (stat.rawSold || 0) + n(e.items); stat.rawPaid = (stat.rawPaid || 0) + (e.coins || 0); if (e.wh) stat.whIn = (stat.whIn || 0) + n(e.items); } });
       ww.on("bank", e => { if (e.u?.job === "merchant") stat.whIn = (stat.whIn || 0) + n(e.items); }); }
     if (ECON) { ww.on("loanPaid", () => { stat.loansPaid = (stat.loansPaid || 0) + 1; }); ww.on("market", e => { if (e.kind === "house" && e.loan > 0) stat.loansNew = (stat.loansNew || 0) + 1; }); }
+    if (process.env.COOK_OFF) ww.cookOff = true;                                   // 🍳 요리 끔(앞뒤 견주기: 끄면 예전과 같은 섬)
+    ww.on("ate", () => { stat.ate = (stat.ate || 0) + 1; }); ww.on("cooked", e => { stat.cooked = (stat.cooked || 0) + 1; (stat.dish ||= {})[e.dish.id] = (stat.dish[e.dish.id] || 0) + 1; }); ww.on("cookLearn", () => { stat.cookLearn = (stat.cookLearn || 0) + 1; });   // 🍳 먹은 끼니(날것·요리·바닷가 먹이 모두) · 요리 · 배운 갈매미
     ww.on("jobUp", e => { (stat.jobUps ||= []).push(`d${day + 1} ${Math.round(sessT)}초 ${e.u.name} ${e.from}→${e.job}`); });
     if (DUTY_RELEASE) { ww.on("jobUp", e => { rel.push({ uid: e.u.unitId, role: e.role }); }); ww.on("jobFound", e => { (stat.jobFound ||= []).push(`d${day + 1} ${e.u.name} ${e.from}→${e.job}`); }); }   // 🎓 전직(world/duty.js): 언제 누가(예전 코드엔 없음 → 칸 없음)
     ww.on("granary", e => { sto.gr[e.kind] = (sto.gr[e.kind] || 0) + (e.n || 1); });   // 저장고 맡김·사 먹음·나눔 수(검토: 풀기가 진짜 일어나나)
