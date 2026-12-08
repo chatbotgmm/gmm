@@ -27,12 +27,12 @@ export const KEY_LIST = [
 const KEY_KEEP_LIST = [
   ["W A S D / 방향키", "화면 옮기기, Shift와 함께 누르면 빠르게"], ["Q / E", "카메라 내리고 올리기"], ["Space + 끌기", "화면 돌리기. 입질 ❗ 때 누르면 🎣 당기기"],
   ["R", "건물과 가구를 시계 방향으로 돌리기"], ["Enter", "정한 자리에 건설"], ["[ ]", "붓 크기"], ["Ctrl+Z", "되돌리기"], ["Ctrl+Shift+Z / Ctrl+Y", "다시하기"],
-  ["Esc", "열린 것을 하나씩 닫기. 닫을 게 없으면 ☰ 메뉴"], ["Delete", "방에서 고른 가구 치우기"], ["Tab", "버튼 사이 옮기기, Enter로 누르기"],
+  ["Esc", "열린 것을 하나씩 닫기. 닫을 게 없으면 ⚙️ 설정"], ["Delete", "방에서 고른 가구 치우기"], ["Tab", "버튼 사이 옮기기, Enter로 누르기"],
 ];
 /** 버튼에 붙이는 작은 키 힌트(마우스로 할 때만 보임) */
 const KEY_HINTS = [['#tools [data-mode="view"]', "1"], ['#tools [data-mode="paint"]', "2"], ['#tools [data-mode="height"]', "3"], ['#tools [data-mode="build"]', "4"], ['#tools [data-mode="demolish"]', "5"], ['#tools [data-mode="nature"]', "6"], ['#tools [data-mode="move"]', "7"],
   ["#phoneBtn", "P"], ["#mapBtn", "M"], ["#cfBuild", "Enter"], ["#cfRot", "R"], ["#cfCancel", "Esc"], ["#tugBtn", "Space"], ["#phoneClose", "Esc"], ["#letterClose", "Esc"], ["#menuBtn", "Esc"], ["#viewL", "Z"], ["#viewR", "X"], ["#turnL", "Z"], ["#turnR", "X"], ["#gridBtn", "G"]];
-const KEY_OVERLAYS = ["ask", "cloudAsk", "letter", "phone", "talk"];                            // 위에 뜬 것부터(확인창 > 편지 > 갈매폰 시트 — 도감·메뉴도 이 안)
+export const KEY_OVERLAYS = ["ask", "cloudAsk", "letter", "phone", "talk"];                            // 위에 뜬 것부터(확인창 > 편지 > 갈매폰 시트 — 도감·설정도 이 안)
 const KEY_CONTROL_SEL = "button, a[href], summary, select, [role=button]";
 
 /** main.js가 한 번 부름. hud·tools·roomView는 읽기만 하고, 동작은 기존 버튼·메서드를 그대로 부름 */
@@ -84,14 +84,14 @@ export function installKeys({ hud, tools, roomView }) {
     if (ov?.id === "ask") { hud.askCancel?.(); return true; }                    // ③ 확인창 = 취소
     if (ov?.id === "cloudAsk") { hud.cloudAskCancel?.(); return true; }         // ③ 계정 충돌 창 = 나중에(cloudView.js)
     if (ov?.id === "letter") { const c = $("letterClose"); if (c?.onclick) c.click(); else ov.hidden = true; return true; }   // ③ 편지
-    if (ov?.id === "phone") { hud.phoneBackStep(); return true; }               // ④ 앱 페이지 → 폰 홈(메뉴에서 왔으면 메뉴) → ⑤ 닫기
+    if (ov?.id === "phone") { hud.phoneBackStep(); return true; }               // ④ 앱 페이지 → 폰 홈(설정에서 왔으면 설정, 섬에서 바로 연 설정이면 닫기) → ⑤ 닫기
     if (ov?.id === "talk") { hud.talkView?.close(); return true; }               // 💬 이야기(R11): 이야기만 끝냄(방·들여다보기·따라가기는 그대로)
     if (roomView?.isOpen) return false;                                         // ⑦·① 방: 고른 가구 취소 → 나가기(room.js)
     if (tools.plan || tools.mode !== "view") return false;                      // ① 정한 자리 취소 → 도구 끄기(tools.js)
     if (hud.giftPick && !hud.giftPick.hidden) { hud.giftPick.hidden = true; return true; }   // ⑥ 선물 고르는 판
     const hc = $("houseCard"); if (hc && !hc.hidden) { hc.hidden = true; return true; }       // ⑥ 집 카드
     if (hud.follow) { hud.onUnitClick?.(hud.follow); return true; }                           // ⑥ 따라가기 카드(따라가기 그만)
-    hud.openMenu(); return true;                                                // ⑧ 닫을 게 없으면 ☰ 메뉴
+    hud.openSettings(); return true;                                            // ⑧ 닫을 게 없으면 ⚙️ 설정(☰ 단추와 같음)
   };
   /** 단축키 하나. 처리했으면 true */
   const shortcut = (e, ov) => {

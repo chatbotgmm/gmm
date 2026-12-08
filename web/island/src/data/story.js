@@ -20,7 +20,7 @@ export const STORY_WHALE_GULL = "물방울";
 export const STORY_CHAPTERS = [
   { n: 1, id: "ch1", title: "꺼진 등대", learn: "갈매미들이 오기 전에 이 섬에는 등대를 지키던 사람이 살았어요.",
     restore: { id: "door", icon: "🚪", title: "등대 문", cost: { wood: 2 }, at: "lighthouse",
-      done: "문이 살짝 열렸어요", art: "🪑☕ 등대 1층: 작은 의자와 찻잔",
+      done: "문이 살짝 열렸어요", call: "등대 문을 고쳤다며? 안에 내 찻잔이 아직 있을 게다", art: "🪑☕ 등대 1층: 작은 의자와 찻잔",
       outro: "등대 안은 먼지투성이였지만, 작은 의자와 찻잔이 그대로 있었어요. 누군가 아주 오래 여기서 살았던 것 같아요." },
     pieces: [
       { id: "c1_sign", icon: "🪧", title: "녹슨 문패", text: "\"보름 등대. 불이 꺼져 있으면 문을 두드려 주세요.\" 글씨가 거의 지워졌어요.",
@@ -34,7 +34,7 @@ export const STORY_CHAPTERS = [
     ] },
   { n: 2, id: "ch2", title: "길 잃은 날개들", learn: "갈매미들이 이 섬에 온 까닭과 '갈매미'라는 이름의 유래.",
     restore: { id: "cave", icon: "🕯️", title: "메아리 굴 밝히기", lamps: STORY_LAMP_N, at: "cave",
-      done: "굴 앞이 밝아졌어요", art: "🪶📏 굴 안쪽 방: 눈금 일곱 줄",
+      done: "굴 앞이 밝아졌어요", call: "메아리 굴에 불을 밝혔다며? 벽 그림도 보았니?", art: "🪶📏 굴 안쪽 방: 눈금 일곱 줄",
       outro: "불을 밝히자 굴 벽에 눈금이 일곱 줄 보였어요. 아기 새들이 얼마나 컸는지 할머니가 재 준 자국이에요. 이제 불씨도 굴이 무섭지 않대요." },
     pieces: [
       { id: "c2_wall", icon: "🖼️", title: "굴 벽 그림", text: "등불을 든 사람 하나와 작은 새 일곱 마리가 그려져 있어요. 새들은 모두 그 사람 쪽을 보고 있어요.",
@@ -50,7 +50,7 @@ export const STORY_CHAPTERS = [
     ] },
   { n: 3, id: "ch3", title: "별을 줍던 사람", learn: "등불은 별씨로 켜졌다는 것, 할머니가 떠난 까닭, 갈매미들이 마을을 짓는 까닭.",
     restore: { id: "lamp", icon: "🔥", title: "등대 등불", cost: { iron: 1 }, seeds: STORY_SEEDS, at: "lighthouse",
-      done: "밤마다 빛줄기가 돌아요", art: "🗼✨ 다시 켜진 등불",
+      done: "밤마다 빛줄기가 돌아요", call: "등불을 다시 켰다며? 여기서도 빛이 보이는 것 같구나", art: "🗼✨ 다시 켜진 등불",
       outro: "불이 켜지자 갈매미들이 하나둘 나와 등대를 올려다봤어요. 아무도 말하지 않았지만, 다들 아는 것 같았어요." },
     pieces: [
       { id: "c3_seed", icon: "🌟", title: "별씨", text: "손바닥에서 따뜻하게 빛나요. \"등불에 넣으렴\" 하는 목소리가 들리는 것 같아요.",
@@ -66,7 +66,7 @@ export const STORY_CHAPTERS = [
     ] },
   { n: 4, id: "ch4", title: "다시 켜진 불", learn: "할머니가 떠난 자리와 할머니의 답장.",
     restore: { id: "mailbox", icon: "📮", title: "반딧불 우체통", cost: { wood: 2 }, at: "pole", afterEnd: true,
-      done: "작은 우체통이 생겼어요", art: "📮🌙 계절마다 할머니 엽서",
+      done: "작은 우체통이 생겼어요", call: "우체통을 세워 줬구나. 계절마다 엽서를 보내마", art: "📮🌙 계절마다 할머니 엽서",
       outro: "말뚝 자리에 작은 우체통을 세웠어요. 이제 계절마다 바다 건너에서 엽서가 올 거예요." },
     pieces: [
       { id: "c4_lit", icon: "🗼", title: "켜진 등대", text: "오늘 밤, 보름 등대에 다시 불이 켜졌어요.",

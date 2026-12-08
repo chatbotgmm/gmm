@@ -3,7 +3,7 @@
 //  · 6: 소원이 바라는 건물(「🔨 지으러 가기」로 그 건물을 고른 채 건설 모드)
 //  · 7: 건물 찾기 목록(🏅 마을 앱): 줄을 누르면 그 건물로 + 카드
 //  · 10: 놓을 가구가 없는 집 카드의 안내 + 바로가기(잡화점 · 도장 가게)
-//  · 12: ☰ 메뉴 빠른 켜고 끄기(소리 · 배속) 글자
+//  · 12: 설정 빠른 설정(소리 · 배속) 글자
 import { BUILDINGS } from "../data/catalog.js";
 import { rankNeed } from "../world/rank.js";
 import * as Fu from "../world/furniture.js";
@@ -27,10 +27,10 @@ export function noteTarget(arg) {
   return null;
 }
 /** 알림 대상 → 글자 열쇠("u:3" · "b:12")와 그 반대(지난 알림 줄의 data-at) */
-export const atKey = at => at ? (at.u != null ? `u:${at.u}` : at.b != null ? `b:${at.b}` : at.x != null ? `p:${at.x},${at.z}` : at.app ? `a:${at.app}` : at.thread ? `t:${at.thread}` : "") : "";
+export const atKey = at => at ? (at.u != null ? `u:${at.u}` : at.b != null ? `b:${at.b}` : at.x != null ? `p:${at.x},${at.z}` : at.app ? `a:${at.app}${at.item != null ? `:${at.item}` : ""}` : at.thread ? `t:${at.thread}` : "") : "";
 export function atParse(s) {
   const p = /^p:(-?\d+),(-?\d+)$/.exec(String(s || "")); if (p) return { x: +p[1], z: +p[2] };   // 칸 자리(이야기 반짝이)
-  const a = /^a:(\w+)$/.exec(String(s || "")); if (a) return { app: a[1] };   // 📱 앱(은행 경보 → 은행 앱)
+  const a = /^a:(\w+)(?::(.+))?$/.exec(String(s || "")); if (a) return a[2] ? { app: a[1], item: a[2] } : { app: a[1] };   // 📱 앱(은행 경보 → 은행 앱) · 배낭은 고를 물건까지("a:bag:seaglass")
   const t = /^t:(.+)$/.exec(String(s || "")); if (t) return { thread: t[1] };   // 💬 대화방(개편 R2 얼굴 띠 → 그 대화방)
   const m = /^([ub]):(.+)$/.exec(String(s || "")); if (!m) return null;
   const v = /^\d+$/.test(m[2]) ? +m[2] : m[2]; return m[1] === "u" ? { u: v } : { b: v };
@@ -107,8 +107,8 @@ export function furniGuideHtml(w, b) {
     `<div class="fg-btns">${shop ? `<button data-act="shop" data-id="${qvEsc(shop.id)}">🛍️ 잡화점 보기</button>` : ""}<button data-act="stamp">🏵️ 도장 가게</button></div>`;
 }
 
-// ---- 12. ☰ 빠른 켜고 끄기
+// ---- 12. ⚙️ 설정 빠른 설정
 /** 소리·배속 단추 글자. 배속은 유료판일 때만(무료판이면 null = 숨김) */
 export function quickLabels({ soundOn, paid, speed }) {
-  return { sound: soundOn ? "🔊 소리: 켬" : "🔇 소리: 끔", speed: paid ? `⏩ 배속 ×${speed || 1}` : null };
+  return { sound: soundOn ? "🔊 소리 켬" : "🔇 소리 끔", speed: paid ? `⏩ 배속 ×${speed || 1}` : null };
 }

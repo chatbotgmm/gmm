@@ -130,7 +130,7 @@ test("화면 연결: 카드 행동 줄은 쓰다듬기 · 선물 · 이야기 ·
   assert.match(hud, /k\.talk\.onclick = \(\) => \{ const u = this\.follow; if \(!u\) return; this\.onTalk\?\.\(u, "face"\); \}/, "그 갈매미와 마주 보고 이야기(개편 R11)");
   assert.match(hud, /k\.more\.onclick = \(\) => \{ if \(this\.follow\) this\.openGullDetail\(this\.follow\); \}/);
   assert.match(hud, /k\.grow\.onclick = k\.growPill\.onclick = \(\) => \{ if \(this\.follow\) this\.openGullDetail\(this\.follow, "growth"\); \}/);
-  assert.match(hud, /r\.onclick = \(\) => this\.openGullDetail\(u\)/, "목록 줄 → 상세(따라가기는 상세의 👀 단추)");
+  assert.match(hud, /const gl = e\.target\.closest\?\.\("\[data-gull\]"\); if \(gl\) \{ const u = [^}]*; if \(u\) this\.openGullDetail\(u\); return; \}/, "목록 줄 → 상세(따라가기는 상세의 👀 단추, 📞 전화 연락처 줄 data-gull)");
   assert.match(hud, /const petFirst = !p\.cool && !p\.disabled;/);
   assert.ok(!/"피로도"|"포만감"|"만족도", "포만감"/.test(hud), "막대 이름 줄 없음");
   assert.ok(!/k\.name\.onclick/.test(hud), "이름 누르면 이름 바꾸기(28×21px 칸) 없음 → 상세의 ✏️ 단추");

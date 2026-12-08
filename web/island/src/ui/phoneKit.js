@@ -13,11 +13,11 @@ export function kAttrs(a = {}) {
 
 /** 설정 갈래(쪽 넘김 목록) 이름 */
 export const SET_SECTIONS = { screen: { icon: "🖼️", name: "화면" }, sound: { icon: "🔊", name: "소리" }, game: { icon: "🌤️", name: "게임" }, keys: { icon: "⌨️", name: "조작" } };
-/** 머리 막대 글: { back: 뒤로 단추 글(없으면 ""), title }. from = 이 앱을 연 곳(null 홈, "menu" 제어 센터), sub = 앱 안의 둘째 쪽 */
+/** 머리 막대 글: { back: 뒤로 단추 글(없으면 ""), title }. from = 이 앱을 연 곳(null 홈, "island" 섬에서 바로 = 닫기), sub = 앱 안의 둘째 쪽 */
 export function appBarOf(app, { from = null, sub = null, title = null } = {}) {
   if (app == null) return { back: "", title: "" };
-  if (app === "menu") return { back: "", title: APP_NAMES.menu };
   if (app === "settings" && sub && SET_SECTIONS[sub]) return { back: APP_NAMES.settings, title: SET_SECTIONS[sub].name };
+  if (from === "island") return { back: "닫기", title: title ?? APP_NAMES[app] ?? "" };
   return { back: from ? APP_NAMES[from] || "뒤로" : "홈", title: title ?? APP_NAMES[app] ?? "" };
 }
 
@@ -51,6 +51,3 @@ export function kEmpty({ icon = "", title = "", text = "", action = null } = {})
   return `<div class="k-empty" role="status">${icon ? `<div class="k-eic" aria-hidden="true">${kEsc(icon)}</div>` : ""}<b>${kEsc(title)}</b>${text ? `<p>${kEsc(text)}</p>` : ""}` +
     (action ? `<button type="button" class="go k-eact"${kAttrs(action.attrs)}>${kEsc(action.label)}</button>` : "") + `</div>`;
 }
-/** 제어 센터 타일 하나. wide = 두 칸(계속하기), on = 밝은 타일(켜짐) */
-export const kTile = ({ icon = "", label = "", wide = false, on = false, attrs = null, id = "" } = {}) =>
-  `<button type="button"${id ? ` id="${kEsc(id)}"` : ""} class="k-tile${wide ? " k-wide" : ""}${on ? " on" : ""}"${kAttrs(attrs)}><span class="k-tic" aria-hidden="true">${kEsc(icon)}</span><span class="k-tl">${kEsc(label)}</span></button>`;

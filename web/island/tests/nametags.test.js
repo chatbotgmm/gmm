@@ -9,8 +9,9 @@ test("보이기 갈래: 가까이 볼 때(기본)·항상·끄기 — 모르는 
   assert.equal(tagMode("always"), "always"); assert.equal(tagMode(undefined), "near"); assert.equal(tagMode("<b>"), "near");
 });
 
-test("가까이 볼 때: 기본 시점(폰 30 m·넓은 화면 26 m, 머리까지 조금 더)은 다 보이고, 멀어지면 옅어지다 사라짐", () => {
-  for (const d of [NEAR_VIEW.dist.portrait, NEAR_VIEW.dist.wide]) assert.equal(tagAlpha(d + 4, "near"), 1, `${d} m`);
+test("가까이 볼 때: 확대했을 때(가장 가까이 9 m 언저리)만 보이고, 기본 시점(폰 30 m·넓은 화면 26 m)은 숨김(정신없음 정리 — 고른 갈매미만 이름표)", () => {
+  for (const d of [NEAR_VIEW.dist.portrait, NEAR_VIEW.dist.wide]) assert.equal(tagAlpha(d, "near"), 0, `${d} m 기본 시점은 숨김`);
+  assert.equal(tagAlpha(NEAR_VIEW.min + 4, "near"), 1, "확대하면 보임");
   const [full, end] = TAG_FADE.near, mid = tagAlpha((full + end) / 2, "near");
   assert.ok(mid > 0.4 && mid < 0.6); assert.equal(tagAlpha(end, "near"), 0); assert.equal(tagAlpha(NEAR_VIEW.max + 5, "near"), 0, "가장 멀리 본 전체 보기에선 안 보임");
   assert.ok(tagAlpha(full + 1, "near") > tagAlpha(full + 5, "near"), "멀수록 옅게");
@@ -25,6 +26,7 @@ test("항상: 훨씬 멀리서도 보임 · 끄기: 따라가는 갈매미도 �
 test("따라가는 갈매미는 멀어도 늘 보임 · 건설 모드는 지우지 않고 옅게", () => {
   assert.equal(tagAlpha(200, "near", true), 1);
   assert.equal(tagAlpha(10, "near", false, true), TAG_BUILD_DIM); assert.equal(tagAlpha(200, "near", true, true), TAG_BUILD_DIM);
+  for (const d of [NEAR_VIEW.dist.portrait, NEAR_VIEW.dist.wide]) assert.equal(tagAlpha(d, "near", false, true), TAG_BUILD_DIM, `건설 모드 기본 거리(${d} m)에서도 옅게 보임(어느 갈매미가 어디 있는지)`);
   assert.ok(TAG_BUILD_DIM > 0.3 && TAG_BUILD_DIM < 0.8);
 });
 

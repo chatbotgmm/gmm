@@ -7,7 +7,7 @@ import { newsDay } from "../world/news.js";
 
 /** 앱 이름(가운뎃점 없는 짧은 이름). 머리 막대 제목과 홈 아이콘 이름이 같음. 개편 R1: 독 = 전화, 메시지, 끼룩, 은행 */
 export const APP_NAMES = { phone: "전화", msg: "메시지", kiruk: "끼룩", bank: "은행", wish: "할 일", market: "갈매마켓", bag: "배낭", camera: "카메라", town: "마을 별",
-  story: "비밀 수첩", dex: "도감", settings: "설정", summon: "소환", files: "저장", help: "도움말", log: "지난 알림", menu: "제어 센터", build: "건설" };
+  story: "비밀 수첩", dex: "도감", settings: "설정", summon: "소환", files: "저장", help: "도움말", log: "지난 알림", build: "건설" };
 export const APP_ICONS = { phone: "📞", msg: "💬", kiruk: "📸", bank: "🏦", wish: "🎯", market: "🛒", bag: "🎒", camera: "📷", town: "⭐", story: "🗝️", dex: "📖", settings: "⚙️",
   summon: "🥚", files: "💾", help: "❓", log: "🔔", build: "🏠" };
 /** 독 네 칸(이름도 둠) */
@@ -17,7 +17,7 @@ export const GRID_APPS = ["wish", "market", "bag", "camera", "town", "story", "d
 /** 홈에 아이콘이 없는 화면: 다른 앱 안에서 엶. 값 = 들어가는 앱(‹ 뒤로 글) */
 export const INNER_APPS = { summon: "phone", files: "settings", help: "settings", log: "msg" };
 /** 옛 앱 id → 새 앱 id(옛 단축키, 건물 카드, 저장해 둔 안내 기록이 깨지지 않게). 관계도는 연락처로 */
-export const APP_ALIAS = { gulls: "phone", news: "msg", rel: "phone", decor: "bag" };
+export const APP_ALIAS = { gulls: "phone", news: "msg", rel: "phone", decor: "bag", menu: "settings" };   // menu: 없앤 ☰ 제어 센터(예전 저장 · 탭 상태)는 설정으로
 /** 앱 id 하나를 지금 쓰는 id로(모르는 id는 그대로) */
 export const appIdOf = id => (id != null && Object.prototype.hasOwnProperty.call(APP_ALIAS, id) ? APP_ALIAS[id] : id);
 /** 아직 다 열리지 않은 앱(정직한 「곧 열려요」 쪽): 배지를 달지 않음 */

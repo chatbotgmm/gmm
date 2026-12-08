@@ -110,6 +110,6 @@ test("11: 화면 밖 반짝이 — 화면 안이면 없음, 밖이면 가장자�
 });
 
 test("12: ☰ 빠른 켜고 끄기 글자 — 소리 켬·끔, 배속은 유료판만", () => {
-  assert.deepEqual(quickLabels({ soundOn: true, paid: false, speed: 1 }), { sound: "🔊 소리: 켬", speed: null });
-  assert.deepEqual(quickLabels({ soundOn: false, paid: true, speed: 3 }), { sound: "🔇 소리: 끔", speed: "⏩ 배속 ×3" });
+  assert.deepEqual(quickLabels({ soundOn: true, paid: false, speed: 1 }), { sound: "🔊 소리 켬", speed: null });
+  assert.deepEqual(quickLabels({ soundOn: false, paid: true, speed: 3 }), { sound: "🔇 소리 끔", speed: "⏩ 배속 ×3" });
 });

@@ -154,7 +154,7 @@ export const CALL_KINDS = {
     const h = w?.harbor?.(), act = h ? { label: "📍 부두 보기", at: { x: Math.round(h.x), z: Math.round(h.z) } } : null;
     if (u) return { room: gullRoom(u), icon: "⭐", name: u.name, topic: `별 ${stars}개 축하 전화`, lines: [`나야, ${u.name}!`, `마을에 별이 하나 늘었대! 이제 별 ${stars}개${n}`, "부두에 새로 생긴 게 있을지도 몰라"], act, u };
     const name = bankerName(w); return { room: "bank", icon: "⭐", name, topic: `별 ${stars}개 축하 전화`, lines: [`여보세요, ${josa(name, "이에요", "예요")}`, `축하해요! 마을 별이 ${stars}개가 됐어요${n}`, "부두에 한번 가 보세요"], act }; },
-  storyRestore: ({ restore }) => restore ? { room: "post", icon: BOM.icon, name: BOM.name, topic: `${restore.title} 이야기`, lines: ["여보세요, 보름 할머니란다", `${josa(restore.title, "을", "를")} 고쳤다며? ${restore.done || ""}`.trim(), "고맙구나. 또 소식 전해 주렴"], act: { label: "🗝️ 비밀 수첩 열기", at: { app: "story" } } } : null,
+  storyRestore: ({ restore }) => restore ? { room: "post", icon: BOM.icon, name: BOM.name, topic: `${restore.title} 이야기`, lines: ["여보세요, 보름 할머니란다", restore.call || `${josa(restore.title, "을", "를")} 고쳤다며?`, "고맙구나. 또 소식 전해 주렴"], act: { label: "🗝️ 비밀 수첩 열기", at: { app: "story" } } } : null,
   storyEnd: () => ({ room: "post", icon: BOM.icon, name: BOM.name, topic: "보름 할머니의 답장", lines: ["보름 할머니란다. 답장은 잘 받았니?", "이제 네가 이 섬의 등불지기야", "밤마다 등불을 잘 부탁한다"], act: { label: "🗝️ 비밀 수첩 열기", at: { app: "story" } } }),
 };
 export const CALL_EVENTS = Object.keys(CALL_KINDS);

@@ -1,33 +1,105 @@
 // 개편 R1 앱 화면(순수 HTML: DOM을 모름 → tests/homeapps.test.js).
-//  · 📞 전화: 「연락처」 「최근 통화」 나눔 + 🥚 새 갈매미 부르기 줄(옛 🐦 갈매미 앱 + 🥚 소환 입구) · 최근 통화는 실제로 울린 전화만(R2)
-//  · 💬 메시지(R2): 대화방 목록(☀️ 아침 모임 띠 + 갈매미·은행장·우체국 대화방 + 📰 마을 소식지) · 대화방 안(날짜 띠 + 얼굴 + 말풍선 + 바로 가기 단추, 입력 칸 없음)
-//  · 🎒 배낭: 가진 것(내 가방) + 집에 놓기(옛 🛋️ 꾸미기)
+//  · 📞 전화(폰 전화 앱 관습): 아래 탭 ⭐ 즐겨찾기 · 🕘 최근 통화 · 👤 연락처 + 🥚 새 갈매미 부르기 한 줄 · 최근 통화는 실제로 울린 전화와 내가 건 전화만
+//  · 💬 메시지(R2, 메신저 관습으로 다시 짬): 대화방 목록(소제목 없는 한 목록, 오늘 아침 모임이 오면 은행장 방 📌 고정, 끝에 📰 소식 채널) · 대화방 안(프로필 소개 + 날짜 구분선 + 묶음 말풍선 + 통화는 가운데 작은 줄 + 아래 빠른 행동 칩, 자유 입력 칸 없음)
+//  · 🎒 배낭: ui/bagView.js로 옮김(그림 격자 + 누르면 🎁 건네기 · 🏚️ 저장고 · 🏠 집에 놓기)
 //  · 📸 끼룩, 📷 카메라: 아직 없는 기능이라 「곧 열려요」 쪽(꾸민 자료 없음)
-// 새로 쓰는 플레이어 글에는 가운뎃점과 괄호를 쓰지 않음(가독성 규칙). 이름은 모두 이스케이프.
-import { kEsc, kSeg, kList, kEmpty, kCard } from "./phoneKit.js";
+// 새로 쓰는 플레이어 글에는 가운뎃점과 괄호를 쓰지 않음(가독성 규칙). 이름은 모두 이스케이프(말풍선 글은 kwHtml이 이스케이프).
+import { kEsc, kEmpty } from "./phoneKit.js";
 import { newsDay } from "../world/news.js";
 import { roomMeta, visibleMsgs, unreadIn, isGullRoom, todayDigest, digestShown, realDayName, clockText, ROOM_CAP } from "../world/messages.js";
 import { atKey } from "./qolViews.js";
+import { kwHtml, kwDict } from "./talkKeys.js";
 
-// ---- 📞 전화
-export const PHONE_TABS = [{ v: "contacts", label: "연락처" }, { v: "calls", label: "최근 통화" }];
-/** 머리: 나눔 단추 + (연락처 쪽이면) 🥚 새 갈매미 부르기 줄. info = world.summonInfo() */
+// ---- 📞 전화(진짜 폰 전화 앱 관습): 아래 탭 ⭐ 즐겨찾기 · 🕘 최근 통화 · 👤 연락처(키패드 없음 — 번호가 없는 게임)
+//  · 연락처: 둥근 얼굴 + 이름 한 줄, 가나다 머리글, 맨 위 🥚 새 갈매미 부르기 한 줄, 오른쪽 초록 📞 단추(바로 통화 카드). 돈·숫자·하는 일 글은 목록에서 빼고 상세에서
+//    정은 작은 ♥ 색(하트 단계), 손쓸 일(배고픔·아픔)만 작은 그림 배지
+//  · 즐겨찾기: 나와의 정(u.bond)이 있는 갈매미 위에서 6마리까지(저장 필드 없이 자동) 큰 원형 얼굴 격자, 누르면 바로 전화
+//  · 최근 통화: 들어옴·나감·못 받음 화살표 그림, 못 받은 전화는 빨간 이름, 같은 상대·같은 종류가 이어지면 한 줄에 수 알약, 오른쪽 📞 다시 걸기
+export const PHONE_TABS = [{ v: "fav", icon: "⭐", label: "즐겨찾기" }, { v: "calls", icon: "🕘", label: "최근 통화" }, { v: "contacts", icon: "👤", label: "연락처" }];
+export const FAV_MAX = 6;
+const tabOf = t => (PHONE_TABS.some(x => x.v === t) ? t : "contacts");
+/** 아래 탭 막대. info = world.summonInfo(): 부를 수 있으면 👤 연락처에 수 알약 */
+export function phoneTabsHtml(tab, info = {}) {
+  const t = tabOf(tab);
+  return `<nav class="ph-tabs" role="tablist" aria-label="전화 쪽 고르기">${PHONE_TABS.map(x => { const on = x.v === t, badge = x.v === "contacts" && info.can && info.count ? `<b class="k-pill ph-tb" aria-label="새 갈매미 ${info.count}마리 부를 수 있어요">${info.count}</b>` : "";
+    return `<button type="button" class="ph-tab${on ? " on" : ""}" role="tab" aria-selected="${on}" data-ptab="${x.v}"><span class="ph-ti" aria-hidden="true">${x.icon}</span><span class="ph-tl">${x.label}</span>${badge}</button>`; }).join("")}</nav>`;
+}
+/** 머리: 연락처 쪽이면 🥚 새 갈매미 부르기 한 줄(내 카드 자리). 오른쪽은 부를 수 있는 수 알약, 못 부르면 짧은 까닭 그림 */
 export function phoneTopHtml(tab, info = {}, gulls = 0) {
-  const t = tab === "calls" ? "calls" : "contacts";
-  const seg = kSeg(PHONE_TABS.map(x => ({ ...x, badge: x.v === "contacts" && info.can && info.count ? String(info.count) : "" })), t, { name: "ptab", label: "전화 쪽 고르기" });
-  if (t !== "contacts" || !gulls) return seg;   // 갈매미가 없으면 빈 상태의 큰 단추 하나만
-  const sub = info.can ? `지금 ${info.count || 1}마리 부를 수 있어요` : info.left ? "집을 더 지으면 부를 수 있어요" : "마을이 꽉 찼어요";
-  return seg + kList([{ icon: "🥚", title: "새 갈매미 부르기", sub, attrs: { "data-call": "summon" } }]);
+  if (tabOf(tab) !== "contacts" || !gulls) return "";   // 갈매미가 없으면 빈 상태의 큰 단추 하나만
+  const why = info.can ? "" : info.left ? "집을 더 지으면 부를 수 있어요" : "마을이 꽉 찼어요";
+  const side = info.can ? `<b class="k-pill c-cnt" aria-label="지금 ${info.count || 1}마리 부를 수 있어요">${info.count || 1}</b>` : info.left ? `<span class="c-why" role="img" aria-label="${why}">🏠</span>` : `<span class="c-why">꽉 찼어요</span>`;
+  return `<button type="button" class="c-summon${info.can ? "" : " off"}" data-call="summon"><span class="c-egg" aria-hidden="true">🥚</span><b>새 갈매미 부르기</b>${side}</button>`;
 }
 /** 갈매미가 하나도 없을 때(연락처 쪽) */
 export const contactsEmptyHtml = () => kEmpty({ icon: "🥚", title: "아직 갈매미가 없어요", text: "집 한 채마다 갈매미 한 마리를 부를 수 있어요.", action: { label: "🥚 첫 갈매미 부르기", attrs: { "data-call": "summon" } } });
+// 이름 가나다 머리글: 한글 첫소리(된소리는 예사소리 칸으로), 한글이 아니면 #
+const CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ", CHO_FOLD = { ㄲ: "ㄱ", ㄸ: "ㄷ", ㅃ: "ㅂ", ㅆ: "ㅅ", ㅉ: "ㅈ" };
+export function nameIndex(name) {
+  const c = String(name ?? "").codePointAt(0) ?? 0;
+  if (c >= 0xac00 && c <= 0xd7a3) { const ch = CHO[Math.floor((c - 0xac00) / 588)]; return CHO_FOLD[ch] || ch; }
+  if (c >= 0x3131 && c <= 0x314e) { const ch = String.fromCodePoint(c); return CHO_FOLD[ch] || (CHO.includes(ch) ? ch : "#"); }
+  return "#";
+}
+const byName = (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : String(a.id) < String(b.id) ? -1 : 1);   // 코드 순 = 가나다 순(기기 로캘과 상관없이 같음)
+const HEART_WORD = ["", "아는 사이", "정든 사이", "소중한 사이"];
+/** 정 단계 → 작은 ♥(0단계는 없음) */
+const heartHtml = s => (s > 0 ? `<span class="c-heart" data-s="${s}" aria-hidden="true">♥</span>` : "");
+/** 손쓸 일 그림 배지: 아픔(병 그림) · 배고픔 😣 */
+const careHtml = g => `${g.sick ? `<span class="c-care" aria-hidden="true">${kEsc(g.sick)}</span>` : ""}${g.hungry ? `<span class="c-care" aria-hidden="true">😣</span>` : ""}`;
+const careWords = g => [g.sick ? "아파요" : "", g.hungry ? "배고파요" : ""].filter(Boolean);
+const gullAv = (g, size = "") => avatarHtml(`u:${g.id}`, { u: { unitId: g.id }, icon: g.icon }, size);
+const PHONE_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M6.6 10.8a15.2 15.2 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25c1.1.37 2.3.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg>`;
+const dialBtn = (id, name) => `<button type="button" class="c-dial" data-dial="${kEsc(id)}" aria-label="${kEsc(name)}에게 전화">${PHONE_SVG}</button>`;
+/** 연락처 목록(한글 이름 가나다 순, 한글이 아닌 이름은 끝 # 칸). gulls = [{ id, name, icon(직업 그림), stage(정 하트 단계 0~3), hungry, sick(병 그림 또는 "") }], follow = 따라가는 갈매미 id */
+export function contactsHtml(gulls, { follow = null } = {}) {
+  const hash = g => (nameIndex(g.name) === "#" ? 1 : 0), list = [...(gulls || [])].sort((a, b) => hash(a) - hash(b) || byName(a, b)); let head = null; const out = [];
+  for (const g of list) {
+    const ix = nameIndex(g.name); if (ix !== head) { head = ix; out.push(`<div class="c-idx" aria-hidden="true">${kEsc(ix)}</div>`); }
+    const label = [g.name, HEART_WORD[g.stage] || "", ...careWords(g)].filter(Boolean).join(", ");
+    out.push(`<div class="c-row${follow != null && String(follow) === String(g.id) ? " on" : ""}" role="listitem"><button type="button" class="c-main" data-gull="${kEsc(g.id)}" aria-label="${kEsc(label)}">${gullAv(g)}<span class="c-name">${kEsc(g.name)}</span>${careHtml(g)}${heartHtml(g.stage)}</button>${dialBtn(g.id, g.name)}</div>`);
+  }
+  return `<div class="c-list" role="list" aria-label="연락처">${out.join("")}</div>`;
+}
+/** 즐겨찾기로 고를 갈매미: 나와의 정(bond)이 있는 갈매미를 정 높은 순(같으면 이름 순)으로 FAV_MAX마리까지 */
+export const favPick = gulls => [...(gulls || [])].filter(g => (g.bond || 0) > 0).sort((a, b) => (b.bond || 0) - (a.bond || 0) || byName(a, b)).slice(0, FAV_MAX);
+/** ⭐ 즐겨찾기: 큰 원형 얼굴 격자, 누르면 바로 전화. gulls = 연락처와 같은 값 + bond */
+export function favHtml(gulls) {
+  const fav = favPick(gulls);
+  if (!fav.length) return kEmpty({ icon: "⭐", title: "아직 즐겨찾기가 없어요", text: "🎁 선물하고 ♥ 쓰다듬으면 정이 쌓여 여기 모여요" });
+  return `<div class="fv-grid" role="list" aria-label="즐겨찾기">${fav.map(g => `<button type="button" class="fv-tile" role="listitem" data-dial="${kEsc(g.id)}" aria-label="${kEsc([g.name, HEART_WORD[g.stage] || "", ...careWords(g)].filter(Boolean).join(", "))}, 누르면 전화">` +
+    `<span class="fv-av">${gullAv(g, "lg")}<span class="fv-call" aria-hidden="true">${PHONE_SVG}</span></span><span class="fv-name">${heartHtml(g.stage)}<span class="fv-nm">${kEsc(g.name)}</span></span></button>`).join("")}</div>` +
+    `<p class="fv-foot">⭐ 정이 깊은 갈매미가 저절로 모여요</p>`;
+}
 /** 「최근 통화」 빈 상태 */
 export const callsEmptyHtml = () => kEmpty({ icon: "📞", title: "아직 걸려 온 전화가 없어요", text: "📞 급할 때만 와요, 하루 2통까지" });
-/** 「최근 통화」: 실제로 울린 전화만(world.msgs.calls.log, 새 것부터). 줄을 누르면 그 대화방 */
-export function callsHtml(box, now = Date.now()) {
-  const log = [...(box?.calls?.log || [])].reverse(); if (!log.length) return callsEmptyHtml();
-  return kList(log.map(c => ({ icon: c.ok ? "📞" : "📵", title: c.name, sub: `${c.out ? (c.ok ? "건 전화" : "안 받은 전화") : c.ok ? "받은 전화" : "못 받은 전화"}, ${c.topic}`, value: `${realDayName(c.at, now)} ${clockText(c.at)}`, attrs: { "data-thread": c.room } })),
-    { head: "최근 통화", foot: "📞 오는 전화 하루 2통까지  📵 못 받으면 → 💬 메시지" });
+/** 통화 종류: 나감(내가 건 전화, 받든 안 받든) · 들어옴(받은 전화) · 못 받음(걸려 왔는데 못 받은 전화) */
+export const callKind = c => (c.out ? "out" : c.ok ? "in" : "missed");
+const KIND_WORD = { out: "건 전화", in: "받은 전화", missed: "부재중 전화" };
+const ARROW = { out: `<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 12 12 4M6 4h6v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  in: `<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M12 4 4 12M4 6v6h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>` };
+/** 새 것부터, 같은 상대 + 같은 종류가 이어지면 한 묶음 { c(가장 새 기록), kind, n } */
+export function callGroups(log) {
+  const out = [];
+  for (const c of [...(log || [])].reverse()) { const k = callKind(c), last = out[out.length - 1];
+    if (last && last.c.room === c.room && last.kind === k) last.n++; else out.push({ c, kind: k, n: 1 }); }
+  return out;
+}
+/** 「최근 통화」: 실제로 울린 전화와 내가 건 전화만(world.msgs.calls.log). 줄 = 얼굴 + 이름(묶음 수 알약) 위, 화살표 + 시각 아래(390px 폰에서 긴 이름이 잘리지 않게). 줄을 누르면 그 대화방, 아직 마을에 있는 갈매미면 오른쪽 📞 다시 걸기.
+ *  w(있으면) = 얼굴과 다시 걸 갈매미를 찾을 세계, jobIcon = 직업 그림 */
+export function callsHtml(box, now = Date.now(), { w = null, jobIcon = () => "🐦" } = {}) {
+  const groups = callGroups(box?.calls?.log); if (!groups.length) return callsEmptyHtml();
+  const rows = groups.map(({ c, kind, n }) => {
+    const meta = w ? roomMeta(w, c.room, jobIcon, box) : {}, u = meta.u && !meta.gone ? meta.u : null;
+    const day = realDayName(c.at, now), when = day === "오늘" ? clockText(c.at) : day;
+    const label = `${c.name}, ${KIND_WORD[kind]}${n > 1 ? ` ${n}번` : ""}, ${day === "오늘" ? "" : day + " "}${clockText(c.at)}`;
+    const av = w ? avatarHtml(c.room, meta, "sm") : `<span class="m-av sm cl-ic" aria-hidden="true">${kEsc(c.icon || "📞")}</span>`;
+    return `<div class="cl-row ${kind}" role="listitem"><button type="button" class="cl-main" data-thread="${kEsc(c.room)}" aria-label="${kEsc(label)}">${av}` +
+      `<span class="cl-tx"><span class="cl-top"><span class="cl-name">${kEsc(c.name)}</span>${n > 1 ? `<b class="cl-n" aria-hidden="true">${n}</b>` : ""}</span>` +
+      `<span class="cl-sub"><span class="cl-dir ${kind}" aria-hidden="true">${ARROW[kind === "out" ? "out" : "in"]}</span><time class="cl-time">${kEsc(when)}</time></span></span></button>` +
+      `${u ? dialBtn(u.unitId, u.name) : `<span class="c-dialgap" aria-hidden="true"></span>`}</div>`;
+  });
+  return `<div class="cl-list" role="list" aria-label="최근 통화">${rows.join("")}</div>`;
 }
 
 // ---- 💬 메시지(개편 R2): 대화방 = 갈매미 한 마리씩 + 🏦 은행장 + ✉️ 우체국 + 📰 마을 소식지. 말은 world.msgs(world/messages.js)에 쌓인 것만
@@ -53,6 +125,17 @@ export function msgAgoText(at, now) {
   if (m < 1) return "방금"; if (m < 60) return `${m}분 전`;
   const d = realDayName(at, now); return d === "오늘" ? `${Math.floor(m / 60)}시간 전` : d;
 }
+/** 통화 기록 말풍선의 옛 머리말(「통화했어요.」 「못 받은 전화예요.」)을 뗀 본문. 예전 저장 글에도 그대로 씀(world 글은 안 바꿈) */
+export const callBody = t => String(t ?? "").replace(/^(통화했어요|못 받은 전화예요)\.\s*/, "");
+
+/** 메신저식 통화 표시: 받은 전화 📞 음성 통화, 못 받은 전화 📵 부재중 전화 */
+export const callLabel = call => (call === "ok" ? "📞 음성 통화" : "📵 부재중 전화");
+/** 목록 미리보기 한 줄: 마지막 말. 통화면 📞 + 그 말, 못 받은 전화는 부재중 전화, 아침 모임은 ☀️ */
+export function msgPreview(m) {
+  if (!m) return "";
+  if (m.call) { const b = callBody(m.text).trim(); return m.call === "ok" && b ? `📞 ${b}` : callLabel(m.call); }
+  return m.ev === "digest" ? `☀️ ${m.text}` : m.text;
+}
 /** 대화방 목록 값(최근 순): [{ id, icon, name, last, at, unread }] — 📰 소식지는 따로 */
 export function msgRoomsOf(w, { adv = false, jobIcon = () => "🐦" } = {}) {
   const box = w?.msgs; if (!box) return [];
@@ -60,7 +143,7 @@ export function msgRoomsOf(w, { adv = false, jobIcon = () => "🐦" } = {}) {
   for (const id of Object.keys(box.rooms)) {
     const list = visibleMsgs(box.rooms[id], adv); if (!list.length) continue;
     const m = list[list.length - 1], meta = roomMeta(w, id, jobIcon, box);
-    out.push({ id, icon: meta.icon, name: meta.name, last: m.ev === "digest" ? `☀️ ${m.text}` : m.text, at: m.at, unread: unreadIn(box, id, adv) });
+    out.push({ id, icon: meta.icon, name: meta.name, last: msgPreview(m), at: m.at, unread: unreadIn(box, id, adv) });
   }
   return out.sort((a, b) => b.at - a.at);
 }
@@ -72,84 +155,90 @@ function newsRowOf(w, adv) {
 /** 날짜 이름: 오늘 · 어제 · n일 전(마을 날) */
 const dayName = (day, today) => (day === today ? "오늘" : day === today - 1 ? "어제" : `${today - day}일 전`);
 const faceHtml = (icon, cls = "m-face") => `<span class="${cls}" aria-hidden="true">${kEsc(icon)}</span>`;
-/** 대화방 목록 HTML. now = 실제 시각(ms), dayKey = 오늘 날짜 열쇠(아침 모임 띠) */
+// ---- 프로필 그림(메신저 관습: 사람은 얼굴, 기관은 계정 그림). 갈매미는 갈매기 얼굴 + 오른쪽 아래 작은 직업 표, 바탕색은 갈매미마다 다름
+const AV_TONES = ["#ffd9c2", "#cfe6ff", "#d6f0d0", "#f6d6ef", "#fff0b8", "#dcd6ff", "#c9efe9", "#ffe0e0"];
+const avTone = seed => { let h = 0; for (const c of String(seed ?? "")) h = (h * 31 + c.charCodeAt(0)) >>> 0; return AV_TONES[h % AV_TONES.length]; };
+const GULL_SVG = `<svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path d="M7 40c0-9 5-15 13-15s13 6 13 15z" fill="#9aa7b3"/><circle cx="20" cy="19" r="11" fill="#fff"/><path d="M27 18.5l9 2.2-9 2.3z" fill="#f2a33a"/><path d="M27 20.7l7 0.4-7 1.9z" fill="#d9822b"/><circle cx="23.5" cy="16.5" r="1.9" fill="#2f3a44"/><circle cx="24.1" cy="15.9" r=".6" fill="#fff"/></svg>`;
+const ORG_AV = { bank: { bg: "#2e6b5e", icon: "🏦" }, post: { bg: "#b5473a", icon: "✉️" }, news: { bg: "#3b5f8f", icon: "📰" } };
+/** 프로필 동그라미. id = 대화방 id, meta = roomMeta 값, size = "" | "sm" | "lg" */
+export function avatarHtml(id, meta = {}, size = "") {
+  const cls = `m-av${size ? ` ${size}` : ""}`, org = ORG_AV[id];
+  if (org) return `<span class="${cls} org" style="background:${org.bg}" aria-hidden="true"><span class="m-avi">${kEsc(org.icon)}</span></span>`;
+  const seed = meta.u?.unitId ?? String(id ?? "").replace(/^u:/, "");   // 떠난 뒤에도 같은 바탕색
+  return `<span class="${cls}" style="background:${avTone(seed)}" aria-hidden="true">${GULL_SVG}${meta.gone ? "" : `<span class="m-avb">${kEsc(meta.icon || "🐦")}</span>`}</span>`;
+}
+/** 대화방 목록 HTML(메신저 관습: 소제목 없이 한 목록, 위에 📌 고정, 이름 줄 오른쪽 시각, 미리보기 줄 오른쪽 안 읽은 수). now = 실제 시각(ms), dayKey = 오늘 날짜 열쇠(오늘 아침 모임이 오면 은행장 방을 📌 고정) */
 export function msgListHtml(w, { adv = false, jobIcon = () => "🐦", now = Date.now(), dayKey = null } = {}) {
   const rooms = msgRoomsOf(w, { adv, jobIcon }), today = newsDay(w?.time || 0), news = newsRowOf(w, adv);
   const dig = dayKey && w?.msgs ? todayDigest(w.msgs, dayKey) : null;
-  const top = dig ? `<button type="button" class="m-dig${dig.at > (w.msgs.seen.bank || 0) ? " new" : ""}" data-thread="bank"><span class="m-dic" aria-hidden="true">☀️</span><span class="m-dtx"><b>아침 모임 소식</b> ${kEsc(roomMeta(w, "bank").name)}, 오늘 이야기 3줄</span><i class="k-chev" aria-hidden="true">›</i></button>` : "";
-  const row = r => `<button type="button" class="k-row m-room${r.unread ? " new" : ""}" data-thread="${kEsc(r.id)}">${faceHtml(r.icon, "k-ic m-rface")}<span class="k-tx"><b>${kEsc(r.name)}</b><span class="k-sub">${kEsc(r.last)}</span></span>` +
-    `<span class="m-rside"><span class="k-val">${kEsc(msgAgoText(r.at, now))}</span>${r.unread ? `<b class="k-pill" aria-label="안 읽은 메시지 ${r.unread}개">${r.unread > 9 ? "9+" : r.unread}</b>` : ""}</span></button>`;
-  const talk = rooms.length ? `<h4 class="k-h">대화</h4><div class="k-list">${rooms.map(row).join("")}</div>`
-    : kCard(`<p class="m-none">아직 메시지가 없어요</p><p class="m-none">🐦 부탁과 고마움, 🏦 금고 소식이 와요</p>`);
-  return top + talk + kList([{ icon: news.icon, title: news.name, sub: news.last, value: news.day != null ? dayName(news.day, today) : "", attrs: { "data-thread": "news" } }], { head: "마을" });
+  const pinned = dig ? rooms.filter(r => r.id === "bank") : [], rest = rooms.filter(r => !pinned.includes(r));
+  const digNew = !!dig && dig.at > (w.msgs.seen?.bank || 0);   // 아직 안 읽은 오늘 아침 모임: 뒤에 다른 말이 와도 고정 줄 미리보기는 ☀️
+  const row = (r, pin) => { const meta = roomMeta(w, r.id, jobIcon, w?.msgs);
+    const side = r.unread ? `<b class="k-pill m-unread" aria-label="안 읽은 메시지 ${r.unread}개">${r.unread > 99 ? "99+" : r.unread}</b>` : "";
+    const prev = pin && digNew ? msgPreview(dig) : r.last;
+    return `<button type="button" class="m-room${r.unread ? " new" : ""}${pin ? " pin" : ""}" data-thread="${kEsc(r.id)}">${avatarHtml(r.id, meta)}` +
+      `<span class="m-rmain"><span class="m-rtop"><b class="m-rname">${kEsc(r.name)}</b>${pin ? `<span class="m-pin" aria-label="고정한 대화">📌</span>` : ""}<span class="m-rtime">${kEsc(msgAgoText(r.at, now))}</span></span>` +
+      `<span class="m-rbot"><span class="m-rprev">${kEsc(prev)}</span>${side}</span></span></button>`; };
+  const newsRow = `<button type="button" class="m-room chan" data-thread="news">${avatarHtml("news")}<span class="m-rmain"><span class="m-rtop"><b class="m-rname">${kEsc(news.name)}</b><span class="m-tag">소식</span><span class="m-rtime">${news.day != null ? dayName(news.day, today) : ""}</span></span>` +
+    `<span class="m-rbot"><span class="m-rprev">${kEsc(news.last)}</span></span></span></button>`;
+  const none = rooms.length ? "" : `<div class="m-empty"><p class="m-none">아직 메시지가 없어요</p><p class="m-none">🐦 부탁과 고마움, 🏦 금고 소식이 와요</p></div>`;
+  return `${none}<div class="m-rooms">${pinned.map(r => row(r, true)).join("")}${rest.map(r => row(r, false)).join("")}${newsRow}</div>`;
 }
 /** 말풍선 하나(받은 말). 전화 기록과 아침 모임 3줄은 모양이 조금 다름 */
-function bubbleHtml(m, adv) {
+//  핵심 낱말(갈매미 이름 · 건물 · 물건 · 🪙 금액 …)은 굵게 + 강조색(ui/talkKeys.js, 한 줄에 2개까지). 이미 굵은 아침 모임 제목은 그대로
+function bubbleHtml(m, adv, kd) {
   const lines = m.lines ? digestShown(m.lines, adv) : null;
-  const body = lines ? `<b class="m-btitle">${kEsc(m.text)}</b><ul class="m-lines">${lines.map(l => `<li>${kEsc(l.t)}</li>`).join("")}</ul>` : `<span>${kEsc(m.text)}</span>`;
+  const body = lines ? `<b class="m-btitle">${kEsc(m.text)}</b><ul class="m-lines">${lines.map(l => `<li>${kwHtml(l.t, kd)}</li>`).join("")}</ul>` : `<span>${kwHtml(m.text, kd)}</span>`;
   const act = m.act ? `<button type="button" class="m-act" data-mact="${kEsc(atKey(m.act.at))}">${kEsc(m.act.label)}</button>` : "";
   return `<div class="m-bub${m.call ? ` m-call ${m.call}` : ""}${lines ? " m-digest" : ""}"><span class="m-ic" aria-hidden="true">${kEsc(m.icon)}</span><div class="m-btx">${body}${act}</div></div>`;
+}
+/** 같은 사람이 이 시간 안에 이어 보낸 말은 한 묶음(얼굴과 이름은 첫 말에만, 시각은 끝 말에만) */
+export const GROUP_GAP_MS = 5 * 60000;
+/** 대화방 아래 빠른 행동 칩(입력 칸 자리: 자유 입력은 없어서 이미 있는 행동으로) */
+function composeHtml(id, u) {
+  const chips = u ? `<button type="button" class="go" data-mgo="meet" data-u="${kEsc(u.unitId)}">👋 만나러 가기</button><button type="button" data-mgo="call" data-u="${kEsc(u.unitId)}">📞 전화</button><button type="button" data-mgo="contact" data-u="${kEsc(u.unitId)}">👤 연락처</button>`
+    : id === "bank" ? `<button type="button" class="go" data-mact="a:bank">🏦 은행 열기</button>`
+    : id === "post" ? `<button type="button" class="go" data-mact="a:story">🗝️ 비밀 수첩 열기</button>` : "";
+  return chips ? `<div class="m-compose" role="group" aria-label="빠른 행동">${chips}</div>` : "";
 }
 /** 대화방 안 HTML. thread = "news" | "bank" | "post" | "u:갈매미 id"(예전처럼 unitId만 줘도 됨) */
 export function msgThreadHtml(w, thread, { adv = false, jobIcon = () => "🐦", jobName = () => "", now = Date.now() } = {}) {
   const today = newsDay(w?.time || 0);
   if (thread === "news") {
-    const list = newsVisible(w?.newsLog, adv), head = `<p class="m-sub">📰 마을 <b>${today}일째</b>, 마을에서 일어난 큰일을 날마다 보내 줘요</p>`;
-    if (!list.length) return head + kEmpty({ icon: "📰", title: "아직 온 소식이 없어요", text: "집을 짓거나 소원을 들어주면 소식이 와요." });
+    const list = newsVisible(w?.newsLog, adv), head = `<div class="m-intro">${avatarHtml("news", {}, "lg")}<b>마을 소식지</b><span>📰 마을 <b>${today}일째</b>, 마을에서 일어난 큰일을 날마다 보내 줘요</span></div>`;
+    if (!list.length) return `<div class="m-chat">${head}${kEmpty({ icon: "📰", title: "아직 온 소식이 없어요", text: "집을 짓거나 소원을 들어주면 소식이 와요." })}</div>`;
     const days = [...new Set(list.map(e => e.day))].sort((a, b) => a - b);
     const body = days.map(d => {
       const items = list.filter(e => e.day === d).sort((a, b) => a.t - b.t), top = items.reduce((m, e) => (e.weight > (m?.weight ?? -1) ? e : m), null);
       return `<div class="m-day" role="separator">${dayName(d, today)}, 마을 ${d}일째</div>` +
         items.map(e => `<div class="m-bub${e === top ? " top" : ""}"><span class="m-ic" aria-hidden="true">${kEsc(e.icon)}</span><span>${kEsc(easy(e.text, adv))}</span></div>`).join("");
     }).join("");
-    return head + `<div class="m-thread" role="log" aria-label="마을 소식지 대화">${body}</div><p class="m-end">읽기만 해요. 최근 7일 소식이 남아요.</p>`;
+    return `<div class="m-chat chan">${head}<div class="m-thread" role="log" aria-label="마을 소식지 대화">${body}</div><p class="m-end">읽기만 해요. 최근 7일 소식이 남아요.</p></div>`;
   }
   const id = roomIdOf(thread), box = w?.msgs, meta = roomMeta(w, id, jobIcon, box), u = meta.u || null;
   if (isGullRoom(id) && meta.gone && !box?.rooms?.[id]) return kEmpty({ icon: "💬", title: "대화방을 찾을 수 없어요", text: "이 갈매미는 이제 마을에 없어요." });
-  const head = u ? kCard(`<div class="m-who">${faceHtml(meta.icon)}<span class="m-wtx"><b>${kEsc(u.name)}</b><span class="k-sub">${kEsc(jobName(u))}</span></span></div>` +
-      `<div class="m-acts three"><button type="button" class="go" data-mgo="meet" data-u="${kEsc(u.unitId)}">👋 만나러 가기</button><button type="button" data-mgo="call" data-u="${kEsc(u.unitId)}">📞 전화</button><button type="button" data-mgo="contact" data-u="${kEsc(u.unitId)}">👤 연락처</button></div>`, { cls: "m-head" })
-    : kCard(`<div class="m-who">${faceHtml(meta.icon)}<span class="m-wtx"><b>${kEsc(meta.name)}</b><span class="k-sub">${id === "bank" ? "금고와 물가 소식, 아침 모임 3줄" : id === "post" ? "보름 할머니 엽서와 전화" : "이제 마을에 없는 갈매미예요"}</span></span></div>` +
-      (id === "bank" ? `<div class="m-acts one"><button type="button" class="go" data-mact="a:bank">🏦 은행 열기</button></div>` : ""), { cls: "m-head" });
-  const list = visibleMsgs(box?.rooms?.[id], adv);
-  if (!list.length) return head + kEmpty({ icon: "💬", title: u ? `아직 ${u.name}에게 온 메시지가 없어요` : "아직 온 메시지가 없어요", text: u ? "부탁하거나 고마울 때 메시지를 보내요." : "소식이 생기면 여기로 와요." });
-  let lastDay = null; const parts = [];
-  for (const m of list) { const d = realDayName(m.at, now); if (d !== lastDay) { lastDay = d; parts.push(`<div class="m-day" role="separator">${d}</div>`); }
-    parts.push(`<div class="m-row">${faceHtml(meta.icon, "m-face sm")}${bubbleHtml(m, adv)}</div>`); }
-  return head + `<div class="m-thread" role="log" aria-label="${kEsc(meta.name)} 대화">${parts.join("")}</div><p class="m-end">최근 ${ROOM_CAP}개 메시지가 남아요.</p>`;
+  const name = u ? u.name : meta.name, sub = u ? jobName(u) : id === "bank" ? "금고와 물가 소식, 아침 모임 3줄" : id === "post" ? "보름 할머니 엽서와 전화" : "이제 마을에 없는 갈매미예요";
+  const intro = `<div class="m-intro">${avatarHtml(id, meta, "lg")}<b>${kEsc(name)}</b>${sub ? `<span>${kEsc(sub)}</span>` : ""}<span class="m-keep">최근 ${ROOM_CAP}개 메시지가 남아요</span></div>`;
+  const list = visibleMsgs(box?.rooms?.[id], adv), compose = composeHtml(id, u);
+  if (!list.length) return `<div class="m-chat">${intro}${kEmpty({ icon: "💬", title: u ? `아직 ${u.name}에게 온 메시지가 없어요` : "아직 온 메시지가 없어요", text: u ? "부탁하거나 고마울 때 메시지를 보내요." : "소식이 생기면 여기로 와요." })}${compose}</div>`;
+  const parts = [], kd = kwDict(w); let lastDay = null;
+  list.forEach((m, i) => {
+    const d = realDayName(m.at, now), prev = list[i - 1], next = list[i + 1];
+    if (d !== lastDay) { lastDay = d; parts.push(`<div class="m-day" role="separator">${d}</div>`); }
+    if (m.call) parts.push(`<div class="m-sys ${m.call}"><span>${callLabel(m.call)}</span><time>${kEsc(clockText(m.at))}</time></div>`);   // 통화 기록: 가운데 작은 줄
+    const first = !prev || !!m.call || !!prev.call || realDayName(prev.at, now) !== d || m.at - prev.at > GROUP_GAP_MS;
+    const last = !next || !!next.call || realDayName(next.at, now) !== d || next.at - m.at > GROUP_GAP_MS;
+    const shown = m.call ? { ...m, text: callBody(m.text).trim() } : m;
+    if (m.call && !shown.text && !m.act) return;   // 남은 말도 단추도 없는 통화는 가운데 줄만   // 말풍선 글은 bubbleHtml이 그대로 그림(이름과 인자 그대로)
+    parts.push(`<div class="m-row${first ? " first" : " cont"}">${first ? avatarHtml(id, meta, "sm") : `<span class="m-avgap" aria-hidden="true"></span>`}<div class="m-col">` +
+      `${first ? `<span class="m-name">${kEsc(name)}</span>` : ""}<div class="m-bline">${bubbleHtml(shown, adv, kd)}${last ? `<time class="m-time">${kEsc(clockText(m.at))}</time>` : ""}</div></div></div>`);
+  });
+  return `<div class="m-chat">${intro}<div class="m-thread" role="log" aria-label="${kEsc(meta.name)} 대화">${parts.join("")}</div>${compose}</div>`;
 }
 /** 대화방 제목(머리 막대) */
 export const msgTitleOf = (w, thread) => (thread === "news" ? "마을 소식지" : roomMeta(w, roomIdOf(thread), undefined, w?.msgs).name || "메시지");
 
-// ---- 🎒 배낭
-/** 가진 것 한 줄의 종류 */
-export function bagKindOf(id, { ITEMS = [], FURNITURE = {}, MATERIALS = [] } = {}) {
-  const mat = MATERIALS.find(i => i.id === id); if (mat) return { icon: "🪵", kind: "재료", sub: "저장고에 넣어 공사에 써요" };
-  const it = ITEMS.find(i => i.id === id);
-  if (it?.furniture || (!it && FURNITURE[id])) return { icon: "🛋️", kind: "가구", sub: "집에 들어가 놓을 수 있어요" };
-  if (it?.gift || it?.rareOf || it?.stampGift) return { icon: "🎁", kind: "선물", sub: "갈매미를 따라가며 건네요" };
-  return { icon: "💎", kind: "보물", sub: "모아 두는 물건이에요" };
-}
-/** 🪵 장작을 저장고에 넣는 판(장작이 있을 때만). wood = world.firewoodInfo() { ok, have, room, reason } · today = world.shakeInfo() { wood, gave, left } */
-export function bagWoodHtml(wood, today = null) {
-  if (!wood || !(wood.have > 0)) return "";
-  const dis = wood.ok ? "" : " disabled", one = Math.min(wood.have, wood.room);
-  const btns = `<div class="bag-wood" role="group" aria-label="장작을 저장고에 넣기"><button type="button" class="go" data-wood="all"${dis}>🏚️ 저장고에 넣기 · ${wood.ok ? one : wood.have}개</button><button type="button" data-wood="one"${dis}>하나만</button></div>`;
-  const note = wood.ok ? `<p class="m-none">🧱 저장고 공사 재료(나무)로 맡겨요. 마을에 주는 거라 돈은 안 받아요${wood.room < wood.have ? ` · 지금은 ${wood.room}개까지 들어가요` : ""}</p>` : `<p class="m-none">${kEsc(wood.reason)}</p>`;
-  const t = today ? `<p class="m-none">🌲 오늘 흔들어 모은 장작 ${today.wood}개${today.left ? ` · ${today.left}개 더 모을 수 있어요` : " · 오늘은 넉넉히 모았어요"}${today.gave ? ` · 저장고에 ${today.gave}개 넣음` : ""}</p>` : "";
-  return `<h4 class="k-h">🪵 장작 ${wood.have}개</h4>` + kCard(note + btns + t, { cls: "bag-woodc" });
-}
-/** 배낭 HTML. items = world.items, houses = [{ id, name, who, comfort }] (다 지은 집), cat = { ITEMS, FURNITURE, MATERIALS }, wood = bagWoodHtml 재료 { wood, today } */
-export function bagHtml(items, houses, cat = {}, wood = null) {
-  const nameOf = id => cat.ITEMS?.find(i => i.id === id)?.name || cat.MATERIALS?.find(i => i.id === id)?.name || cat.FURNITURE?.[id]?.name || id;
-  const have = Object.entries(items || {}).filter(([, n]) => n > 0).map(([id, n]) => ({ id, n, ...bagKindOf(id, cat) }));
-  const order = { 재료: -1, 가구: 0, 선물: 1, 보물: 2 }; have.sort((a, b) => order[a.kind] - order[b.kind] || nameOf(a.id).localeCompare(nameOf(b.id), "ko"));
-  const mine = have.length ? kList(have.map(h => ({ icon: h.icon, title: nameOf(h.id), sub: `${h.kind}, ${h.sub}`, value: `${h.n}개` })), { head: `가진 것 ${have.length}가지` })
-    : `<h4 class="k-h">가진 것</h4>` + kCard(`<p class="m-none">가방이 비었어요</p><p class="m-none">✨ 반짝이 줍기, 🌲 나무 흔들기, 🏵️ 도장 가게에서 바꾸기</p>`);
-  const hs = (houses || []).map(h => ({ icon: "🏠", title: h.name, sub: `${h.who}, 아늑함 ${h.comfort}`, attrs: { "data-bag-house": h.id } }));
-  const place = hs.length ? kList(hs, { head: "집에 놓기", foot: "🏠 집을 고르면 🛋️ 가구, 바닥, 벽지 꾸미기" })
-    : `<h4 class="k-h">집에 놓기</h4>` + kCard(`<p class="m-none">🏠 다 지은 집이 없어요 → 지으면 꾸며요</p>`);
-  return mine + (wood ? bagWoodHtml(wood.wood, wood.today) : "") + place;
-}
+// ---- 🎒 배낭: 그림 격자와 바로 쓰기 판은 ui/bagView.js(목록을 읽기만 하던 옛 줄 목록은 걷어 냄)
 
 // ---- 곧 열리는 앱
 export const SOON_TEXT = {

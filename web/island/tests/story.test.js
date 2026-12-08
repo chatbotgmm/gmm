@@ -262,3 +262,15 @@ test("비밀 수첩 화면: 열린 칸은 글·날·갈매미, 잠긴 칸은 ???
   assert.ok(storyBadge(w) > 0, "안 본 조각"); w.story.read = Object.fromEntries(Object.keys(w.story.found).map(k => [k, true])); assert.equal(storyBadge(w), 0);
   const e = town(); toChapter(e, 2); assert.match(storyAppHtml(e), /data-sgo="cave" data-sbuild="streetlamp"/, "가로등은 [고치러 가기]");
 });
+
+test("보름 할머니 전화: 고칠 곳마다 할머니 말투 한 줄(해요체 없음) · 바닥글(done)을 할머니 입에 넣지 않음", async () => {
+  const { CALL_KINDS } = await import("../src/world/messages.js");
+  for (const ch of STORY_CHAPTERS) {
+    const r = ch.restore; assert.ok(r.call, `${r.id} 전화 줄`);
+    assert.doesNotMatch(r.call, /요[.?!]?$/, `${r.id}: 할머니는 해요체를 쓰지 않음`);
+    assert.ok([...r.call].length <= 30, r.call);
+  }
+  const c = CALL_KINDS.storyRestore({ restore: STORY_CHAPTERS[0].restore });
+  assert.equal(c.lines[1], STORY_CHAPTERS[0].restore.call);
+  for (const l of c.lines) assert.doesNotMatch(l, /요$/, l);
+});
