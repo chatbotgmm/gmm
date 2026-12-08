@@ -124,7 +124,8 @@ test("사전은 데이터에서: 직업 · 계절 축제 · 고향 섬 · 옷 ·
   for (const h of HOMETOWNS) assert.ok(W.has(h), h);
   for (const c of Object.values(CLOTHES)) assert.ok(W.has(c.name), c.name);
   for (const id of Object.keys(BAG_ICON)) assert.ok(W.has(bagName(id)), bagName(id));
-  for (const n of ["반짝이", "꿈방울", "축제", "소원", "갈매미섬"]) assert.ok(W.has(n), n);
+  for (const n of ["반짝이", "꿈방울", "축제", "갈매미섬"]) assert.ok(W.has(n), n);
+  assert.ok(!W.has("소원"), "소원은 대사에서 거의 일상어(소원을 빌어)라 뺌");
 });
 
 test("흔한 일반어는 사전에 안 들어감(한 글자 · 두 글자 일반어)", () => {
@@ -141,6 +142,17 @@ test("반짝이: 물건 이름은 강조, 움직씨(반짝이는 · 반짝이네
   assert.deepEqual(keys("젖은 깃털도 반짝이거든!"), []);
   assert.deepEqual(keys("반짝반짝이야"), [], "앞이 한글이면 조각");
   assert.deepEqual(keys("숟가락도 문고리도 다 반짝이야!"), [], "빗대는 말");
+  assert.deepEqual(keys("헤헤~ 쉬는 것도 축제야~"), [], "축제도 빗대는 말(축제야)은 안 함");
+  assert.deepEqual(keys("비 와도 축제는 축제야!"), ["축제"]);
+  assert.deepEqual(keys("별똥별 보이면 네 소원도 빌어 줄게."), []);
+});
+
+test("이름이 더 긴 사전 낱말을 가로채지 않음(꼬마 당근 · 소라 껍데기 · 야광 해초)", () => {
+  const d = kwDict({ units: [{ name: "꼬마" }, { name: "소라" }, { name: "해초" }] });
+  assert.deepEqual(keys("꼬마 당근 심자", d), ["꼬마 당근"]);
+  assert.deepEqual(keys("소라 껍데기 주웠어", d), ["소라 껍데기"]);
+  assert.deepEqual(keys("야광 해초 봤어", d), ["야광 해초"]);
+  assert.deepEqual(keys("꼬마가 왔어", d), ["꼬마"], "이름만 있을 땐 그대로 이름");
 });
 
 test("꿈방울 금액과 직업 · 축제 이름", () => {
@@ -158,6 +170,8 @@ test("사전을 넓혀도 한 줄에 많아야 2개(써 둔 대사 전체를 채
   walk(TOPIC_LINES); walk(SAY_LINES);
   const all = kwDict({ units: GULL_NAMES.map(name => ({ name })) });
   let hit = 0;
-  for (const l of lines) { const f = fill(l, TALK_SAMPLE); if (f == null) continue; for (const x of f.split("|")) { const n = keys(x, all).length; assert.ok(n <= KW_MAX, x); if (n) hit++; } }
-  assert.ok(hit >= 200, `강조 붙은 말 줄 ${hit}`);
+  for (const l of lines) { const f = fill(l, TALK_SAMPLE); if (f == null) continue; for (const x of f.split("|")) assert.ok(keys(x, all).length <= KW_MAX, x); }
+  // 바닥은 채우지 않은 원문 기준(TALK_SAMPLE 값 하나가 같은 자리를 다 채워 숫자가 부풀기 때문). 넓히기 전 18줄 → 지금 124줄
+  for (const l of lines) for (const x of l.split("|")) if (keys(x, all).length) hit++;
+  assert.ok(hit >= 100, `원문에서 강조 붙은 말 줄 ${hit}`);
 });
