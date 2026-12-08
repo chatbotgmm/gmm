@@ -107,11 +107,12 @@ export const MSG_KINDS = {
   inflation: ({ pi, P }) => [{ room: "bank", icon: "📈", text: `하루 +${msgPct(pi)}%, 물가 ${Math.round((P || 1) * 100)}. 기준금리를 올리면 내려가요`, eco: true, act: msgGoRate }],
   deflation: () => [{ room: "bank", icon: "🧊", text: "값이 자꾸 내려가요. 재료를 못 파는 갈매미가 생길지도 몰라요", eco: true }],
   priceStable: () => [{ room: "bank", icon: "📊", text: "사흘째 값이 그대로예요. 덕분에 마을 점수가 올랐어요", eco: true }],
-  monStart: () => [{ room: "bank", icon: "🏛️", text: "은행에 중앙은행 창구를 열었어요. 처음엔 제가 알아서 맡을게요", eco: true }],
+  monStart: () => [{ room: "bank", icon: "🏛️", text: "은행에 중앙은행 창구를 열었어요. 기준금리는 정해 주시면 제가 귀띔해 드릴게요", eco: true }],
   // 🏛️ 기준금리(개편 R4): 바뀐 날 한 줄(마을 하루에 많아야 한 번, 같은 소식은 실제 한 시간에 한 번) · 금고 남아돎(사태마다 한 번)
-  rateMove: ({ from, to, auto, why }) => { const up = to > from;
-    const head = auto ? `기준금리를 ${msgRatePct(from)}에서 ${msgRatePct(to)}로 ${up ? "올렸어요" : "내렸어요"}${RATE_WHY_SAY[why] ? `. ${RATE_WHY_SAY[why]}요` : ""}` : `말씀하신 대로 오늘부터 기준금리 ${msgRatePct(to)}예요`;
-    return [{ room: "bank", icon: "🏛️", text: `${head}. ${up ? "갈매미들이 저금을 늘리고 조금 덜 쓸 거예요" : "갈매미들이 조금 더 쓰고 집도 잘 살 거예요"}`, act: msgGoRate, ...(auto ? { eco: true } : {}) }]; },   // 은행장 자동이 바꾼 것은 살림 속사정(쉬운 보기에선 숨김, 라이트 유저는 금리를 몰라도 됨) · 내가 바꾼 것은 늘 보임
+  rateMove: ({ from, to }) => { const up = to > from;   // 금리는 플레이어만 바꿈(2026-12-08): 바뀐 날 한 줄
+    return [{ room: "bank", icon: "🏛️", text: `말씀하신 대로 오늘부터 기준금리 ${msgRatePct(to)}예요. ${up ? "갈매미들이 저금을 늘리고 조금 덜 쓸 거예요" : "갈매미들이 조금 더 쓰고 집도 잘 살 거예요"}`, act: msgGoRate }]; },
+  // 🏛️ 은행장 조언(2026-12-08 사용자 결정: 은행장은 금리를 바꾸지 않고 귀띔만). 살림 속사정(쉬운 보기에선 숨김 — 라이트 유저는 금리를 몰라도 됨, 은행 앱 금리 판의 말풍선은 늘 보임)
+  rateAdvice: ({ from, to, why }) => [{ room: "bank", icon: "🏛️", text: `${RATE_WHY_SAY[why] ? `${RATE_WHY_SAY[why]}요. ` : ""}기준금리를 ${msgRatePct(to)}로 ${to > from ? "올리는" : "내리는"} 게 좋겠어요`, act: msgGoRate, eco: true }],
   vaultIdle: ({ vault, tip }) => [{ room: "bank", icon: "🏦", text: `금고에 동전 🪙${Math.floor(vault || 0)}이 남아요. ${idleTip(tip)}`, act: msgGoBank }],   // 실제로 듣는 길만(rate.js idleTip). 짓기·꾸미기·금리는 남는 돈을 거의 못 뺌(금고 진단)
   // 그 갈매미: 집 대출과 품삯(살림 속사정)
   loanRefused: ({ u }) => u ? [{ room: gullRoom(u), icon: "🏦", text: "금고가 비어서 집 대출을 못 받았어… 다음에 다시 물어볼게", eco: true }] : [],

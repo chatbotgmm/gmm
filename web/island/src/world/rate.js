@@ -19,6 +19,8 @@ export const BAND_LO = 0.9, BAND_HI = 1.1;       // 물가 띠(물가 지수 90~
 export const AUTO_FAR = 0.2;                     // 띠에서 이만큼(물가 지수 20) 넘게 벗어나면 1%p씩
 export const AUTO_TREND = 0.008;                 // 띠 안 가장자리에서 하루 0.8% 넘게 움직이면 미리 0.5%p
 export const AUTO_CALM = 0.002;
+/** 같은 은행장 조언을 다시 하기까지 마을 날(무시해도 날마다 조르지 않게, World.applyRate) */
+export const ADVICE_GAP = 3;
 export const AUTO_HOLD = 2;                      // 띠 안 움직임(미리·잔잔)은 금리를 바꾼 뒤 마을 이틀이 지나야(하루 물가 흔들림에 금리가 오락가락하지 않게). 띠 밖은 날마다                  // 띠 안: 금리가 2%보다 높은데 물가가 하루 0.2% 넘게 오르지 않으면(낮으면 거꾸로) 2%로 0.5%p 돌아감
 export const DEMAND_HI = 1.15, DEMAND_LO = 0.7, DEMAND_SLOPE = 7.5;
 export const SAVE_BASE = 0.1, SAVE_SLOPE = 8, SAVE_MAX = 0.6;
@@ -41,7 +43,7 @@ export const downShareOf = pct => Math.min(DOWN_MAX, DOWN_BASE + DOWN_SLOPE * (p
 
 /** 물가 P → 띠 낱말 "low" | "ok" | "high" */
 export const priceBandOf = P => (P < BAND_LO - 1e-9 ? "low" : P > BAND_HI + 1e-9 ? "high" : "ok");
-/** 은행장 자동: 지금 금리 rate(%) · 물가 P · 오늘 물가 변화 pi · held 금리를 마지막으로 바꾼 뒤 지난 마을 날 → { to, why } (why: "high" 물가가 띠 위 · "rising" 오르는 중 · "low" 띠 아래 · "falling" · "calm" 2%로 돌아감 · null 그대로) */
+/** 은행장 조언(예전 은행장 자동, 2026-12-08부터 금리는 안 바꾸고 이 값을 귀띔만 · famesim RATE=auto 모형도 이 셈): 지금 금리 rate(%) · 물가 P · 오늘 물가 변화 pi · held 금리를 마지막으로 바꾼 뒤 지난 마을 날 → { to, why } (why: "high" 물가가 띠 위 · "rising" 오르는 중 · "low" 띠 아래 · "falling" · "calm" 2%로 돌아감 · null 그대로) */
 export function autoRate(rate, P, pi = 0, held = Infinity) {
   rate = rateFix(rate); let to = rate, why = null;
   if (P > BAND_HI) { to = rate + (P > BAND_HI + AUTO_FAR ? 1 : RATE_STEP); why = "high"; }

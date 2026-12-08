@@ -131,9 +131,10 @@ const NEWS_MAKERS = {
   capFull: () => ({ icon: "🏦", text: "은행이 오늘 살 만큼 다 샀어요. 남은 재료는 내일 팔아요", weight: 0 }),
   monAuto: ({ from, to, up, why }) => ({ icon: "🏛️", text: `은행장이 ${why === "idle" ? "금고에 돈이 남아서" : up ? "값이 내려서" : "값이 올라서"} 재료를 '${stepName(to)}' 사기로 했어요`, weight: 0 }),
   monPrint: ({ n }) => ({ icon: "🖨️", text: `은행이 긴급 발행으로 새 동전 🪙${n}을 찍어 금고에 넣었어요. 동전이 늘면 값도 올라요`, weight: 3 }),
-  monStart: () => ({ icon: "🏛️", text: "은행에 중앙은행 창구가 열렸어요. 처음엔 은행장이 알아서 맡아요", weight: 5 }),
+  monStart: () => ({ icon: "🏛️", text: "은행에 중앙은행 창구가 열렸어요", weight: 5 }),
   // 🏛️ 기준금리(개편 R4, world/rate.js): 바뀐 날 · 금고가 남아돎
-  rateMove: ({ from, to, auto }) => ({ icon: "🏛️", text: `${auto ? "은행장이 " : ""}기준금리를 ${rtPct(from)}에서 ${rtPct(to)}로 ${to > from ? "올렸어요" : "내렸어요"}`, weight: 3 }),
+  rateMove: ({ from, to }) => ({ icon: "🏛️", text: `기준금리를 ${rtPct(from)}에서 ${rtPct(to)}로 ${to > from ? "올렸어요" : "내렸어요"}`, weight: 3 }),
+  rateAdvice: ({ from, to }) => ({ icon: "🏛️", text: `은행장이 기준금리를 ${to > from ? "올리자고" : "내리자고"} 귀띔했어요`, weight: 1 }),
   vaultIdle: ({ vault }) => ({ icon: "🏦", text: `금고에 동전 🪙${Math.floor(vault || 0)}이 놀고 있어요`, weight: 1 }),
   // 🗝️ 메인 스토리(story.js): 조각 · 별씨(알림 줄에만) · 고칠 곳 · 깜빡이는 대답(머릿기사) · 엔딩 · 엽서 · 이야기 반짝이(알림 줄에만)
   storyPiece: ({ piece, who }) => ({ icon: "🗝️", text: `비밀 수첩에 새 쪽: ${piece.title}${who ? `. ${who}에게 들었어요` : ""}`, weight: 4 }),
@@ -149,7 +150,7 @@ const NEWS_MAKERS = {
 export const NEWS_EVENTS = Object.keys(NEWS_MAKERS);
 /** 이 일의 소식 한 줄(없으면 null) */
 /** 살림 속사정 소식(세금·숙박비·대출·물가·중앙은행 창구): 소식지에 eco 표시를 달아 둠 → 쉬운 보기(ui/viewPrefs.js)에서는 소식지가 거름. 규칙과 저장은 그대로 */
-export const ECO_NEWS = new Set(["lodging", "tax", "fee", "rateMove", "vaultIdle", "loanPaid", "loanRefused", "wageOwed", "wagePaid", "monIssue", "monRate", "monGift", "inflation", "deflation", "priceStable", "capFull", "monAuto", "monPrint", "monStart", "clinicVisit"]);   // faintCarried(🚑 실려 감)는 갈매미 일이라 남기고, 쉬운 보기에서는 진료비 꼬리만 뗌(ui/appViews.js)
+export const ECO_NEWS = new Set(["lodging", "tax", "fee", "rateMove", "rateAdvice", "vaultIdle", "loanPaid", "loanRefused", "wageOwed", "wagePaid", "monIssue", "monRate", "monGift", "inflation", "deflation", "priceStable", "capFull", "monAuto", "monPrint", "monStart", "clinicVisit"]);   // faintCarried(🚑 실려 감)는 갈매미 일이라 남기고, 쉬운 보기에서는 진료비 꼬리만 뗌(ui/appViews.js)
 export const newsFor = (ev, arg, world) => { const n = NEWS_MAKERS[ev]?.(arg, world) ?? null; if (n && ECO_NEWS.has(ev)) n.eco = true; return n; };
 
 /** 소식 하나를 넣고 정리: 같은 날 같은 글은 한 번만, 오래된 날은 버리고, 너무 많으면 덜 중요한 것(같으면 오래된 것)부터 버림. 넣었으면 true. */

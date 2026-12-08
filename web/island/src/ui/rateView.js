@@ -1,8 +1,8 @@
 // 🏛️ 은행 앱 기준금리 판 + 금고 알맞음 띠 + 🖨️ 긴급 발행 카드(개편 R4, 시안 m18_bank_rate_v2 · m19_bank_vault_v2). 순수 HTML(DOM을 모름 → tests/rateview.test.js).
-//  · 기준금리 칸: ▼ 금리 ▲(0.5%p, 44px) · 지금과 다음 마을 날 · 은행장 자동 켜기/끄기 · 물가와 띠 90~110 · 7일 물가 그림 + 점선 내일 예상 ·
+//  · 기준금리 칸: ▼ 금리 ▲(0.5%p, 44px) · 지금과 다음 마을 날 · 은행장 조언 말풍선(▲나 ▼가 깜빡임, 금리는 플레이어만 바꿈) · 물가와 띠 90~110 · 7일 물가 그림 + 점선 내일 예상 ·
 //    「n%면 다음 마을 날 예상」 다섯 줄(물가 · 저금 · 이자 지출 · 집 사기 · 장보기) · 예상은 예상이라는 말 · 긴급 발행 카드
 //  · 내 금고 칸에 얹는 것: 알맞음 띠 카드(모자람 · 알맞음 · 남아돎 + 띠 막대) · 기준금리 한 줄(누르면 기준금리 칸)
-//  · 단추: data-rate="down|up|auto" (+ data-v) · data-bktab="rate" · data-mint="open" → ui/bankPhone.js
+//  · 단추: data-rate="down|up" · data-bktab="rate" · data-mint="open" → ui/bankPhone.js
 //  글: 짧고 쉬운 말, 괄호와 가운뎃점 없음, 13px 이상(CSS .rt-*)
 import * as RT from "../world/rate.js";
 import { kEsc } from "./phoneKit.js";
@@ -58,16 +58,16 @@ export function emergCardHtml(ei) {
 /** 🏛️ 기준금리 칸 HTML(w = World). 금리가 없는 섬은 빈 글 */
 export function rateBoardHtml(w) {
   const mi = w?.monInfo?.(); if (!mi) return `<p class="k-foot">이 섬에는 기준금리가 없어요.</p>`;
-  const nx = mi.next ?? mi.rate, fc = w.rateForecast(nx), rows = forecastRows(fc, mi.P), pend = nx !== mi.rateOn;   // 다음 날 금리: 은행장 자동이면 은행장이 고를 값(World.rateNext)
+  const nx = mi.next ?? mi.rate, fc = w.rateForecast(nx), rows = forecastRows(fc, mi.P), pend = nx !== mi.rateOn;   // 다음 날 금리: 플레이어가 고른 값(World.rateNext)
   const idx = mi.index, band = RT.priceBandOf(mi.P);
+  const adv = mi.advice, up = adv && adv.to > nx, hint = d => adv && (d === "up") === up ? " rt-hint" : "";   // 🏛️ 은행장 조언(2026-12-08): 금리는 안 바꾸고 말풍선이 ▲나 ▼를 가리킴
+  const say = adv ? `<p class="rt-say" data-dir="${up ? "up" : "down"}"><span aria-hidden="true">🏛️</span> ${up ? "올리는" : "내리는"} 게 좋겠어요</p>` : "";
   const knob = `<section class="rt-knob k-card" aria-label="기준금리">` +
-    `<div class="rt-kh"><b>🏛️ 기준금리</b><span class="rt-dim">다음 마을 날부터 들어요</span></div>` +
-    `<div class="rt-row"><button type="button" class="rt-step" data-rate="down" aria-label="기준금리 내리기"${nx <= RT.RATE_MIN ? " disabled" : ""}>▼</button>` +
-    `<div class="rt-val"><b class="rt-num" data-v="${nx}">${RT.rateText(nx)}</b><span class="rt-dim">${pend ? `지금 ${RT.rateText(mi.rateOn)} → 다음 날 ${RT.rateText(nx)}${mi.rauto ? " 은행장 예정" : ""}` : `지금 ${RT.rateText(mi.rateOn)}`}</span></div>` +
-    `<button type="button" class="rt-step" data-rate="up" aria-label="기준금리 올리기"${nx >= RT.RATE_MAX ? " disabled" : ""}>▲</button></div>` +
-    `<div class="rt-auto" role="group" aria-label="금리 정하기"><button type="button" data-rate="auto" data-v="1" aria-pressed="${!!mi.rauto}"${mi.rauto ? ` class="on"` : ""}>🏛️ 은행장 자동</button>` +
-    `<button type="button" data-rate="auto" data-v="0" aria-pressed="${!mi.rauto}"${mi.rauto ? "" : ` class="on"`}>✋ 내가 정하기</button></div>` +
-    `<p class="rt-dim">${mi.rauto ? "은행장이 물가를 보고 날마다 정해요. ▼▲를 누르면 내가 정해요." : "높이면 갈매미들이 저금하고 덜 써요. 낮추면 더 쓰고 집도 잘 사요."}</p></section>`;
+    `<div class="rt-kh"><b>🏛️ 기준금리</b><span class="rt-dim">다음 마을 날부터 들어요</span></div>` + say +
+    `<div class="rt-row"><button type="button" class="rt-step${hint("down")}" data-rate="down" aria-label="기준금리 내리기"${nx <= RT.RATE_MIN ? " disabled" : ""}>▼</button>` +
+    `<div class="rt-val"><b class="rt-num" data-v="${nx}">${RT.rateText(nx)}</b><span class="rt-dim">${pend ? `지금 ${RT.rateText(mi.rateOn)} → 다음 날 ${RT.rateText(nx)}` : `지금 ${RT.rateText(mi.rateOn)}`}</span></div>` +
+    `<button type="button" class="rt-step${hint("up")}" data-rate="up" aria-label="기준금리 올리기"${nx >= RT.RATE_MAX ? " disabled" : ""}>▲</button></div>` +
+    `<p class="rt-dim">높이면 갈매미들이 저금하고 덜 써요. 낮추면 더 쓰고 집도 잘 사요.</p></section>`;
   const price = `<section class="rt-price k-card" data-band="${band}"><div class="rt-kh"><b>📈 물가 ${idx}</b><span class="rt-pill">${bandText(mi.P)} ${trendText(mi.pi)}</span></div>` +
     priceSpark(w.bank?.mon?.hist || [], fc ? fc.at.index : null, idx) + `<p class="rt-dim">띠 90에서 110 사이면 알맞아요.</p></section>`;
   const fcH = `<section class="rt-fcard k-card"><div class="rt-kh"><b>${RT.rateText(nx)}면 다음 마을 날 예상</b></div>` +
@@ -94,6 +94,6 @@ export function vaultBandHtml(b, vault, look = null, { auto = true, mode = auto 
 /** 내 금고 칸의 기준금리 한 줄(누르면 기준금리 칸) */
 export function rateMiniHtml(mi) {
   if (!mi) return "";
-  const who = mi.rauto ? "은행장이 맡아요" : "내가 정해요", nx = mi.next ?? mi.rate, pend = nx !== mi.rateOn ? `, 다음 날 ${RT.rateText(nx)}` : "";
+  const nx = mi.next ?? mi.rate, pend = nx !== mi.rateOn ? `, 다음 날 ${RT.rateText(nx)}` : "", who = mi.advice ? (mi.advice.to > nx ? "▲ 은행장 귀띔" : "▼ 은행장 귀띔") : "내가 정해요";
   return `<button type="button" class="k-row rt-mini" data-bktab="rate"><span class="k-ic" aria-hidden="true">🏛️</span><span class="k-tx"><b>기준금리 ${RT.rateText(mi.rateOn)}${pend}</b><span class="k-sub">${who}, 물가 ${mi.index} ${bandText(mi.P)}</span></span><i class="k-chev" aria-hidden="true">›</i></button>`;
 }
