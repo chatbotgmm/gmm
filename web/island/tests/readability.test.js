@@ -125,17 +125,17 @@ test("갈매폰 갈매미 상세: 카드에서 뺀 것이 모두 보임(잃는 �
 
 test("화면 연결: 카드 행동 줄은 쓰다듬기 · 선물 · 이야기 · 자세히(자리 고정, 강조색만 옮김) · 링크는 갈매폰 상세로 · 목록 줄도 상세로 · 누르는 칸 44px", () => {
   const hud = src("src/ui/hud.js"), html = src("index.html");
-  assert.match(hud, /acts\.append\(this\.petBtn, this\.giftBtn, k\.talk, k\.more\)/, "개편 R1: 💞 관계 자리가 💬 이야기로(관계도 앱은 없앰)");
-  assert.match(hud, /k\.talk = el\("button", "", "💬 이야기"\)/); assert.ok(!/k\.rel\b|"💞 관계"|openApp\("rel"\)/.test(hud), "옛 💞 관계 단추와 관계도 앱 열기 없음");
+  assert.match(hud, /acts\.append\(k\.cells, this\.petBtn, this\.giftBtn, k\.talk, k\.more\)/, "개편 R1: 💞 관계 자리가 💬 이야기로 · 2026-12-08: 색 고리 셋이 같은 줄 앞에");
+  assert.match(hud, /k\.talk = el\("button", "", "💬"\); k\.talk\.type = "button"; k\.talk\.setAttribute\("aria-label", "이야기"\)/, "동그란 아이콘 단추(글은 읽어 주기로만, 2026-12-08)"); assert.ok(!/k\.rel\b|"💞 관계"|openApp\("rel"\)/.test(hud), "옛 💞 관계 단추와 관계도 앱 열기 없음");
   assert.match(hud, /k\.talk\.onclick = \(\) => \{ const u = this\.follow; if \(!u\) return; this\.onTalk\?\.\(u, "face"\); \}/, "그 갈매미와 마주 보고 이야기(개편 R11)");
   assert.match(hud, /k\.more\.onclick = \(\) => \{ if \(this\.follow\) this\.openGullDetail\(this\.follow\); \}/);
-  assert.match(hud, /k\.grow\.onclick = k\.growPill\.onclick = \(\) => \{ if \(this\.follow\) this\.openGullDetail\(this\.follow, "growth"\); \}/);
+  assert.match(hud, /k\.growPill\.onclick = \(\) => \{ if \(this\.follow\) this\.openGullDetail\(this\.follow, "growth"\); \}/); assert.ok(!/k\.grow = el/.test(hud), "🌱 성장 노트 링크는 없앰(📒 자세히와 같은 곳)");
   assert.match(hud, /const gl = e\.target\.closest\?\.\("\[data-gull\]"\); if \(gl\) \{ const u = [^}]*; if \(u\) this\.openGullDetail\(u\); return; \}/, "목록 줄 → 상세(따라가기는 상세의 👀 단추, 📞 전화 연락처 줄 data-gull)");
   assert.match(hud, /const petFirst = !p\.cool && !p\.disabled;/);
   assert.ok(!/"피로도"|"포만감"|"만족도", "포만감"/.test(hud), "막대 이름 줄 없음");
   assert.ok(!/k\.name\.onclick/.test(hud), "이름 누르면 이름 바꾸기(28×21px 칸) 없음 → 상세의 ✏️ 단추");
-  assert.match(html, /#info \.iacts button \{ flex: 1 1 0; min-width: max-content; min-height: max\(calc\(44\*var\(--u\)\), var\(--hit-sm\)\);[^}]*white-space: nowrap;/);
-  assert.match(html, /#info \.iacts \{ display: flex; flex-wrap: wrap;/, "크기 130%라 넷이 안 들면 글을 잘라 내지 않고 다음 줄로(예전 격자는 「♥ 쓰다듬기」 양 끝이 잘리고 「관…」「자세…」)");
+  assert.match(html, /#info \.iacts button, #info \.iacts #petBtn, #info \.iacts #giftBtn \{ flex: none; min-width: 0; width: max\(calc\(44\*var\(--u\)\), var\(--hit-sm\)\); height: max\(calc\(44\*var\(--u\)\), var\(--hit-sm\)\);/, "동그란 아이콘 단추도 누르는 칸 44px");
+  assert.match(html, /#info \.iacts \{ flex-wrap: wrap;/, "아이콘 단추는 한 줄, 좁은 폰·큰 글자에서 넘치면 고리 셋이 윗줄로(글을 잘라 내지 않음)");
   assert.ok(!/^  #info \.iacts button \{[^}]*overflow: hidden/m.test(html), "말줄임은 한 줄로 묶는 가로 폰에서만(전역 button min-width 44px를 글 폭으로 바꿔야 줄이 넘어감)");
   assert.match(hud, /b\.classList\.contains\("iprime"\) !== petFirst \|\| this\.giftBtn\.classList\.contains\("iprime"\) === petFirst/, "처음 따라갈 때부터 쉬는 중·집 안이면 선물에 강조색");
   assert.match(html, /:where\(html\[data-form="landscape"\]\) #info:not\(\.mini\) \.ibody \{ display: grid; grid-template-columns: minmax\(0, 1fr\) auto;/, "가로 폰: 세 칸은 제 글 폭만큼, 알약 쪽이 넓게");

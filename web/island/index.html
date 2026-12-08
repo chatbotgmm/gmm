@@ -325,6 +325,7 @@
   #houseCard .bc-pick i { font-style: normal; } #houseCard .bc-pick .bc-dots { color: var(--c-accent-strong, #c56a1c); margin-left: 3px; letter-spacing: 0; font-size: .85em; } #houseCard .bc-pick .bc-oth { margin-left: 2px; }
   #houseCard .bc-icons { display: flex; gap: var(--s-2); justify-content: flex-end; } #houseCard .bc-ib { width: var(--hit); min-width: var(--hit); padding: 0; border-radius: 50%; font-size: var(--fs-icon, 20px); line-height: 1; justify-content: center; }
   #houseCard .bc-ib.bc-help { background: #ffd89a; }
+  #houseCard[data-kind]:not([data-kind="house"]) > span.dim:empty { display: none; } #houseCard[data-kind]:not([data-kind="house"]) > b { flex: 1 1 auto; }
   #houseCard[data-kind]:not([data-kind="house"]) > .mv { order: -1; min-height: var(--hit-sm, 36px); padding: 0 calc(10*var(--u)); font-size: var(--fs-sm); }   /* ↔ 옮기기: 따로 한 줄이던 것을 제목 줄로 */
   #houseCard .bc-tabs { display: flex; gap: var(--s-1); } #houseCard .bc-tabs button { flex: 1; } #houseCard .bc-tabs button.on { font-weight: 700; box-shadow: inset 0 -3px 0 currentColor; }
   #houseCard .bc-tabs2 button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; padding: 6px 4px; line-height: 1.2; }
@@ -450,6 +451,23 @@
   :where(html[data-form="landscape"]) #info .ic-l { order: -1; min-width: 2.4em; text-align: left; } :where(html[data-form="landscape"]) #info .ic-i { font-size: var(--ic-word); }
   :where(html[data-form="landscape"]) #info .ipill { min-height: calc(28*var(--u)); padding-top: calc(2*var(--u)); padding-bottom: calc(2*var(--u)); }
   :where(html[data-form="landscape"]) #info .ibody { min-height: 0; overflow-y: auto; overflow-x: clip; overscroll-behavior: contain; }   /* 낮은 화면: 몸만 스크롤(머리줄·행동 줄은 늘 보임) */
+  /* 2026-12-08 「UI가 화면을 너무 가림」: 따라가기 카드 — 글 줄 대신 이름 앞 모습 아이콘 · 금색 이름표(천직) · ●●○ · 색 고리 셋 · 동그란 아이콘 단추 넷(한 줄) */
+  #info .ibadge { font-size: var(--ic-name); line-height: 1; margin-right: calc(-2*var(--u)); } #info .ibadge:empty, #info .idots:empty { display: none; }
+  #info .iname.gold { color: #8a5a00; background: linear-gradient(transparent 58%, #ffe08a 58%); border-radius: 2px; text-shadow: 0 0 calc(8*var(--u)) #ffd76a99; }
+  #info .idots { color: var(--c-accent-strong); font-size: .9em; margin-right: calc(4*var(--u)); }
+  #info .ibody { margin-top: calc(2*var(--u)); } #info .ibody:has(> .ipills[hidden]) { display: none; }
+  #info .iacts { flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: calc(6*var(--u)); margin-top: calc(6*var(--u)); }   /* 좁은 폰·큰 글자에서 넘치면 고리 셋이 윗줄로 */
+  #info .iacts button, #info .iacts #petBtn, #info .iacts #giftBtn { flex: none; min-width: 0; width: max(calc(44*var(--u)), var(--hit-sm)); height: max(calc(44*var(--u)), var(--hit-sm)); min-height: 0; padding: 0; border-radius: 50%; font-size: calc(20*var(--u)); }
+  #info .iacts #petBtn .pet-t { display: none; }
+  #info .icells, :where(html[data-form="landscape"]) #info .icells { display: flex; gap: calc(5*var(--u)); margin-right: auto; }
+  #info .icell, :where(html[data-form="landscape"]) #info .icell { --ring: var(--c-ok-ink, #2f8a52); position: relative; flex: none; display: grid; place-items: center; width: calc(38*var(--u)); height: calc(38*var(--u)); padding: 0; border-radius: 50%;
+    background: conic-gradient(var(--ring) calc(var(--v, 1) * 360deg), var(--c-line, #e6dccb) 0); }
+  #info .icell::before { content: ""; position: absolute; inset: calc(4*var(--u)); border-radius: 50%; background: var(--c-hud, #fffaf0); }
+  #info .icell .ic-i { position: relative; font-size: calc(18*var(--u)); line-height: 1; }
+  #info .icell em { position: absolute; bottom: calc(-7*var(--u)); left: 50%; transform: translateX(-50%); font-size: calc(10*var(--u)); font-weight: 700; background: var(--c-hud, #fffaf0); padding: 0 2px; border-radius: 4px; }
+  #info .icell[data-tone="mid"] { --ring: #d9a23a; } #info .icell[data-tone="low"] { --ring: #e08a2a; } #info .icell[data-tone="empty"] { --ring: #d64545; animation: icellPulse 1.6s ease-in-out infinite; }
+  @keyframes icellPulse { 50% { transform: scale(1.08); } } @media (prefers-reduced-motion: reduce) { #info .icell[data-tone="empty"] { animation: none; } }
+  :where(html[data-form="landscape"]) #info:not(.mini) .imeta { padding-right: 0; } :where(html[data-form="landscape"]) #info:not(.mini) .ibody { display: flex; }
   :where(html[data-form="landscape"]) #tugBtn { bottom: var(--info-b); left: calc(var(--safe-l) + var(--info-w) + calc(8*var(--u))); }   /* 가로 폰: 당기기는 카드 옆(선물 판과 같은 자리) */
   html[data-form="portrait"] #tugBtn { min-width: min(calc(150*var(--u)), calc(100vw - var(--safe-l) - var(--safe-r) - var(--mm-space))); max-width: calc(100vw - var(--safe-l) - var(--safe-r) - var(--mm-space)); }   /* 크게(130%) + 펼친 카드: 당기기가 미니맵 높이까지 올라가도 그 왼쪽에 */
   :where(html[data-form="portrait"]) #info { max-height: 45dvh; display: flex; flex-direction: column; } :where(html[data-form="portrait"]) #info .ibody { min-height: 0; overflow-y: auto; overflow-x: clip; overscroll-behavior: contain; }
@@ -1700,7 +1718,7 @@
 <div id="chips"><div id="topNav" role="group" aria-label="마을 한눈에"><div class="tn-r1"><span class="tn-isle"><span aria-hidden="true">🏝️</span> <b id="tnName">갈매미섬</b> <span id="tnDay" class="tn-day"></span></span><button id="chipRank" class="tn-stars" data-tip="마을 별과 겨울 대비">☆☆☆☆☆</button><button id="mapBtn" data-tip="미니맵 보이기/숨기기">🗺️ 지도</button><button id="menuBtn" aria-label="설정" data-tip="설정 열기, Esc">☰</button></div><div id="stat" role="group" aria-label="마을 상태"><button id="chipTime" class="tn-c" data-tip="계절·날씨·기온 보기"><b class="tn-v">☀️</b><span class="tn-s"></span></button><button id="chipVault" class="tn-c" data-tip="내 금고: 품삯을 내는 내 돈. 누르면 🏦 은행"><b class="tn-v vv">🏦 0</b><span class="tn-s vt"></span></button><button id="chipPrice" class="tn-c" data-tip="물가: 마을 값이 어느 쪽으로 가는지. 누르면 🏦 은행" hidden><b class="tn-v"></b><span class="tn-s"></span></button><button id="chipPop" class="tn-c" data-tip="주민 수와 마을 기분. 누르면 📞 연락처"><b class="tn-v">🐦 0</b><span class="tn-s"></span></button></div><button id="goalLine" hidden></button></div></div>
 <div id="info" hidden role="region" aria-label="따라가는 갈매미"></div>
 <button id="tugBtn" hidden aria-keyshortcuts="Space">🎣 당기기!</button>
-<div id="bondBar" hidden><div id="giftPick" hidden></div><div class="brow"><button id="giftBtn" data-tip="주머니에서 골라 건네요. 좋아하는 걸 주면 정이 들고, 아니면 조금 줄어요">🎁 선물</button><button id="petBtn" aria-label="쓰다듬기" data-tip="쓰다듬으면 정이 조금씩 들어요. 며칠 못 챙기면 정이 조금씩 옅어져요. 한 번 쓰다듬으면 잠깐 쉬어요 — 하트 둘레 동그라미가 다 차면 다시"><span class="pet-ring" aria-hidden="true"><b>♥</b></span><span class="pet-t">쓰다듬기</span></button></div></div><!-- 두 버튼은 켜질 때 따라가기 카드의 행동 줄로 옮겨짐(hud.js buildInfoCard) -->
+<div id="bondBar" hidden><div id="giftPick" hidden></div><div class="brow"><button id="giftBtn" aria-label="선물" data-tip="주머니에서 골라 건네요. 좋아하는 걸 주면 정이 들고, 아니면 조금 줄어요">🎁</button><button id="petBtn" aria-label="쓰다듬기" data-tip="쓰다듬으면 정이 조금씩 들어요. 며칠 못 챙기면 정이 조금씩 옅어져요. 한 번 쓰다듬으면 잠깐 쉬어요 — 하트 둘레 동그라미가 다 차면 다시"><span class="pet-ring" aria-hidden="true"><b>♥</b></span><span class="pet-t">쓰다듬기</span></button></div></div><!-- 두 버튼은 켜질 때 따라가기 카드의 행동 줄로 옮겨짐(hud.js buildInfoCard) -->
 <button id="phoneBtn" aria-label="갈매폰" data-tip="갈매폰: 전화, 메시지, 끼룩, 은행과 마을 앱">📱<span class="badge-count" hidden></span><span class="dot" hidden></span></button>
 <div id="phone" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="phoneTitle">
   <div class="card" data-screen="home" data-tod="day" data-season="spring">
