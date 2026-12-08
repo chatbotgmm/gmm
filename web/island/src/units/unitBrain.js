@@ -37,6 +37,15 @@ const DEFAULT_CLIP = { Chop: { len: 1, hit: 0.5 }, Mine: { len: 1, hit: 0.5 }, B
   FishCast: { len: 1.2, hit: 1.2 }, FishReel: { len: 1, hit: 0.25 }, Jump: { len: 0.8, hit: 0.4 }, Attack: { len: 0.8, hit: 0.5 },
   Hoe: { len: 1.1, hit: 0.62 }, Pave: { len: 0.9, hit: 0.45 }, Sit: { len: 3, hit: 3 } };   // 새로 만든 동작(모델이 없을 때 길이)
 const clip = (u, k) => (u.clip && u.clip[k]) || DEFAULT_CLIP[k];
+/** 원자재 쌓임 막기: 경제가 켜진 섬에서 벌목(chop: 나무)·채광(mine: 돌·철) 품목을 가방에 WB.SKILL_HAUL개 이상 들었는데
+ *  그중 오늘 남은 매입 예산(buyLeft)으로 살 수 있는 게 하나도 없으면(World.rawCanSell과 같은 판정) true → 새로 캐러 가지 않음.
+ *  못 판 재료가 가방에 끝없이 쌓이지 않게. 맡은 공사(committed)가 있으면 막지 않음 */
+export function rawGlut(u, kind, world) {
+  if (!world.economy || !world.monOn?.()) return false;
+  const ks = kind === "chop" ? ["wood"] : ["stone", "iron"];
+  if (ks.reduce((a, k) => a + (u.inv?.[k] || 0), 0) < WB.SKILL_HAUL) return false;
+  const left = world.buyLeft(); return !ks.some(k => (u.inv[k] || 0) > 0 && world.rawPrice(k) <= left);
+}
 const cellOf = u => [Math.floor(u.x), Math.floor(u.z)];
 const GIVE_UP = 40;                                   // 이 시간(초) 넘게 가는 중이면 포기
 const pick = (a, rnd) => a[Math.floor(rnd() * a.length)];
@@ -459,6 +468,7 @@ function startActivityInner(u, kind, world, rnd) {
       u.focus = f; u.state = US.Visit; emote(u, "?"); return true;
     }
     case "chop": case "mine": {
+      if (!u.committed && rawGlut(u, kind, world)) return false;               // 못 판 원자재가 가방에 가득하면 더 캐지 않음
       // 같은 높이에서 설 칸(workCells)이 있는 것 중 가까운 것부터 3개까지: 길이 없으면(절벽 너머 등) 다음 것
       const list = kind === "chop" ? world.trees : world.ores, d = t => Math.hypot(t.x + 0.5 - u.x, t.z + 0.5 - u.z);
       const t = list.filter(t => t.alive && !t.claimed && workCells(g, t.x, t.z).length).sort((a, b) => d(a) - d(b)).slice(0, 3).find(t => pathBeside(u, world, t.x, t.z, true));
