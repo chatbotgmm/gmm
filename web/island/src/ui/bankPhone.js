@@ -1,0 +1,86 @@
+// 🏦 갈매폰 은행 앱 DOM(얇게, 폰 개편 #46 P4·P8). HTML은 ui/bankApp.js, 찍기 연출 규칙은 ui/mintMoment.js. hud.js는 몇 줄로 여기에 맡김.
+//  · 칸 고르기(data-bktab) · 「은행 앞」 보러 가기(data-bkfront) · 찍기 아래 판(data-mint: open|step|go|close, 판은 기기 안 #phoneSheet)
+//  · 찍은 뒤: 잔액 숫자를 세며 올림(그동안 5Hz 다시 그리기를 쉼) · 첫 찍기면 동전 셋이 카드로 떨어짐. 섬 쪽 연출은 main.js(monPrint) → render/mintFx.js
+import { bankApp2Html, mintSheetHtml } from "./bankApp.js";
+import * as MON from "../world/monetary.js";
+import { mintLackText } from "./dreamShopView.js";
+import { mintPlan, mintFirstToday, mintCountAt } from "./mintMoment.js";
+import { fmtNum } from "./hudParts.js";
+import { VIEW } from "./viewPrefs.js";
+import { rateText, RATE_STEP } from "../world/rate.js";
+
+/** 효과 끄기·움직임 줄이기(설정 또는 기기)면 true */
+export const bankCalm = () => { const h = document.documentElement; return h.dataset.juice === "off" || h.dataset.motion === "reduce" || (h.dataset.motion !== "full" && !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches); };
+
+export class BankPhone {
+  constructor(hud) {
+    this.hud = hud; this.body = document.getElementById("bankBody"); this.sheet = document.getElementById("phoneSheet");
+    this.htmlNow = null; this.sheetNow = null; this.sheetOn = false; this.hint = false; this.busyUntil = 0; this.raf = 0;
+    this.sheet.addEventListener("click", e => this.sheetClick(e));
+  }
+  /** hud.refreshApp(5Hz · 열 때): 바뀐 때만 씀. 숫자를 세는 동안은 쉼 */
+  render(force = false) {
+    const h = this.hud, w = h.world; if (!w) return;
+    if (!force && performance.now() < this.busyUntil) return;
+    const html = bankApp2Html(w, { tab: h.bankTab, adv: VIEW.adv, more: (k, t, x, o) => h.more(k, t, x, o), hint: this.hint, pstep: h.printStep });
+    if (force || html !== this.htmlNow) { this.htmlNow = html; this.body.innerHTML = html; }
+    this.drawSheet();
+  }
+  drawSheet() {
+    if (!this.sheetOn) { if (!this.sheet.hidden) { this.sheet.hidden = true; this.sheet.textContent = ""; this.sheetNow = null; } return; }
+    const html = mintSheetHtml(this.hud.world, { step: this.hud.printStep, easy: !VIEW.adv });
+    if (!html) { this.closeSheet(); return; }
+    if (html !== this.sheetNow) { this.sheetNow = html; this.sheet.innerHTML = html; }
+    if (this.sheet.hidden) { this.sheet.hidden = false; this.sheet.querySelector(".k-sheet")?.focus?.({ preventScroll: true }); }   // 판 자체에 초점(읽기 프로그램이 제목부터, 손가락 화면엔 테두리 없음)
+  }
+  openSheet(step = null) { if (step) this.hud.printStep = step; this.sheetOn = true; this.drawSheet(); }
+  closeSheet() { this.sheetOn = false; this.drawSheet(); }
+  /** ‹ 뒤로 · Esc: 판이 열려 있으면 판만 닫음 */
+  back() { if (!this.sheetOn) return false; this.closeSheet(); return true; }
+  /** 다른 앱으로 가거나 폰을 닫을 때 */
+  leave() { this.closeSheet(); this.hint = false; cancelAnimationFrame(this.raf); this.busyUntil = 0; }
+  /** 은행 앱 본문 누름(hud.bankClick이 먼저 부름). 처리했으면 true */
+  click(e) {
+    const h = this.hud, t = e.target.closest?.("[data-bktab],[data-mint],[data-bkfront],[data-rate]"); if (!t || t.disabled) return false;
+    if (t.dataset.rate) { this.rateClick(t.dataset.rate, t.dataset.v); return true; }   // 🏛️ 기준금리 ▼▲(개편 R4)
+    if (t.dataset.bktab) { h.bankTab = t.dataset.bktab; if (h.sbody) h.sbody.scrollTop = 0; this.render(true); return true; }
+    if (t.dataset.mint === "open") { this.openSheet(); return true; }
+    if (t.dataset.bkfront) { const b = h.world?.bankB?.(); h.closePhone(); if (b) h.onGoto?.(b); return true; }   // 카메라를 은행으로(보던 각도 그대로) 
+    return false;
+  }
+  /** 🏛️ 기준금리 단추: down|up = 0.5%p(다음 마을 날부터). 금리는 플레이어만 바꿈 */
+  rateClick(act, v) {
+    const h = this.hud, w = h.world, mi = w?.monInfo?.(); if (!mi) return;
+    { const to = (mi.next ?? mi.rate) + (act === "up" ? RATE_STEP : -RATE_STEP);   // 판에 보이는 다음 날 금리에서 한 칸(은행장 자동은 없앰, 2026-12-08: 은행장은 귀띔만)
+      if (w.setRate(to)) { h.status(`🏛️ 기준금리 ${rateText(w.monInfo().rate)}, 다음 마을 날부터 들어요`, { kind: "info" }); } }
+    this.render(true);
+  }
+  sheetClick(e) {
+    const t = e.target.closest?.("[data-mint]"); if (!t || t.disabled) return;
+    const act = t.dataset.mint;
+    if (act === "close") this.closeSheet();
+    else if (act === "step") { this.hud.printStep = +t.dataset.v; this.drawSheet(); }
+    else if (act === "go") this.mint(+t.dataset.v);
+  }
+  /** 찍기: World.print → 판 닫기 → 알림 한 줄 → 폰 안 연출(숫자 세기·동전 떨어짐) */
+  mint(n) {
+    const h = this.hud, w = h.world; if (!w || !n) return;
+    const from = Math.floor(w.bank?.vault ?? 0), got = w.print(n);
+    if (!got) { const c = MON.mintCost(n, w); h.status(MON.mintPayable(c, w.mintPurse?.()) ? "🖨️ 지금은 긴급 발행을 쓸 수 없어요" : `🫧 ${mintLackText(c.dream)}`, { kind: "warn" }); this.drawSheet(); return; }   // 꿈방울이 모자라면 그 까닭(#47)
+    this.closeSheet();
+    h.status(VIEW.adv ? `🖨️ 긴급 발행 🪙${got}. 다음 날 물가가 조금 올라요` : `🖨️ 동전 🪙${got}을 찍어 금고에 넣었어요`, { kind: "good" });
+    h.sfx?.play?.("coins", { vol: 0.6 });
+    const plan = mintPlan({ n: got, first: mintFirstToday({ n: got, today: w.bank?.mon?.printed }), calm: bankCalm() });
+    this.render(true); this.playIn(from, Math.floor(w.bank?.vault ?? 0), plan);
+  }
+  /** 폰 안 연출: 잔액 숫자 세기 + 카드로 떨어지는 동전(plan.drop개) */
+  playIn(from, to, plan) {
+    const num = this.body.querySelector(".bk2-num"), card = this.body.querySelector(".bk2-card"); if (!num || !plan.count) return;
+    cancelAnimationFrame(this.raf); const t0 = performance.now(); this.busyUntil = t0 + plan.count + 60;
+    num.textContent = fmtNum(from); card?.classList.add("bk2-minting");
+    const step = now => { const k = (now - t0) / plan.count; num.textContent = fmtNum(mintCountAt(from, to, k));
+      if (k < 1) this.raf = requestAnimationFrame(step); else { num.textContent = fmtNum(to); card?.classList.remove("bk2-minting"); } };
+    this.raf = requestAnimationFrame(step);
+    for (let i = 0; i < plan.drop && card; i++) { const c = document.createElement("i"); c.className = "bk2-drop"; c.textContent = "🪙"; c.setAttribute("aria-hidden", "true"); c.style.setProperty("--i", i); card.appendChild(c); setTimeout(() => c.remove(), 900 + i * 90); }
+  }
+}
