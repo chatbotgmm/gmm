@@ -1,7 +1,7 @@
 // 🎪 마을 잔치(보상 1단계 경제 코어, 설계 vrew/verdict.md + 2026-12-08 사용자 결정 1). 순수 계산만(월드·화면을 모름 → tests/feast.test.js).
 //  월드 연결은 World.js(openFeast · feastInfo). 그림(노점·모닥불·밤 불꽃)은 3단계, 잔치 시트는 2단계.
-//  · 열 수 있을 때: 중앙은행이 있고 · 금고가 띠 가운데 이상(그리고 품삯 몫·바닥 경고선 위) · 마을 하루 한 번 · 그날 긴급 발행을 했으면 잠김
-//  · 크기 S = min(금고 − 멈춤선, 40 × P × 마릿수). 멈춤선 = max(띠 가운데, 품삯 몫 60 × P, 경고선 30)
+//  · 열 수 있을 때: 중앙은행이 있고 · 금고가 멈춤선 위 · 마을 하루 한 번 · 그날 긴급 발행을 했으면 잠김
+//  · 크기 S = min(금고 − 멈춤선, 40 × P × 마릿수). 멈춤선(World.rewardFloor) = max(띠 가운데, 품삯 몫 60 × P, 경고선 30, 갈매미 다섯 마리 전 새 섬은 처음 돈 300)
 //  · 차림:
 //    🎆 불꽃(fire): S가 모두 섬 밖으로(밤하늘로 사라지는 돈, 장부 fete)
 //    🔥 모닥불(bonfire): S로 갈매미 가방의 원자재를 사서(금고 → 판 갈매미, 이동 · 장부 feast) 광장 모닥불에 태움(물건이 사라짐). 살 게 모자라면 덜 씀
@@ -46,6 +46,6 @@ export function feastCan({ mon = true, day = 0, lastDay = 0, emDay = 0, vault = 
   if (!(vault - floor >= 1)) return { ok: false, why: "low" };
   return { ok: true, why: null };
 }
-export const FEAST_WHY = { mon: "중앙은행이 있어야 잔치를 열어요", today: "잔치는 마을 하루에 한 번이에요", print: "오늘은 긴급 발행을 해서 잔치를 쉬어요", low: "금고가 알맞음 가운데보다 많을 때 열 수 있어요", kind: "그런 잔치는 없어요" };
+export const FEAST_WHY = { mon: "중앙은행이 있어야 잔치를 열어요", today: "잔치는 마을 하루에 한 번이에요", print: "오늘은 긴급 발행을 해서 잔치를 쉬어요", low: "금고에 짓기와 품삯 몫을 남기고도 돈이 남을 때 열 수 있어요", kind: "그런 잔치는 없어요" };
 /** 노점 상인 갈래: 섬에 있는 것(has = { airship, port, boat, guest }) 중 차례대로 첫째, 없으면 떠돌이 손님 */
 export const stallVendor = (has = {}) => STALL_VENDORS.find(k => has[k]) || "guest";

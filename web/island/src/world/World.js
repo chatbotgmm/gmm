@@ -54,6 +54,7 @@ import * as MON from "./monetary.js";
 import * as RT from "./rate.js";
 import * as PJ from "./projects.js";
 import * as FEAST from "./feast.js";
+const YOUNG_GULLS = 5;                                                           // 🚩·🎪 갈매미가 이보다 적은 새 섬은 남는 돈 쓰기 멈춤선에 처음 돈(VAULT_START)을 더함(World.rewardFloor)
 import * as P from "./population.js";
 import * as HM from "./homes.js";
 import * as FM from "./farming.js";
@@ -1109,10 +1110,10 @@ export class World {
   vaultFace() { const bk = this.bank || {}; return RT.vaultFace(this.economy ? this.vaultState() : "ok", this.monOn() ? this.vaultBand().word : null, this.economy && Math.floor(bk.vault || 0) < this.vaultKeep()); }
 
   // ---- 🚩 마을 사업 · 🎪 잔치(보상 1단계 경제 코어, world/projects.js · world/feast.js). 플레이어가 부를 때만 돎(저절로 쓰지 않음 → 기본 판 경제는 그대로)
-  /** 남는 돈 쓰기의 멈춤선: 띠 가운데 · 품삯 몫(BUY_KEEP × P) · 경고선(VAULT_LOW) · 새 섬 금고(VAULT_START × P) 중 큰 것.
-   *  품삯 몫·경고선: 붓기·잔치가 금고 경고를 스스로 켜지 않게. 새 섬 금고: 갈매미가 한두 마리인 첫날엔 띠가 아주 작아(바닥 4 × 마릿수) 처음 받은 돈 300이
-   *  「남아돎」이 됨 → famesim(FAMESIM_SPEND)에서 첫날 그 돈을 써 버려 마을이 덜 자람(씨앗2 갈매미 19 → 9). 처음 돈만큼은 짓기 몫으로 남김 */
-  rewardFloor() { const b = this.vaultBand(), P = this.monOn() ? this.bank.mon.P : 1; return Math.max((b.lo + b.hi) / 2, this.vaultKeep(), BK.VAULT_LOW, BK.VAULT_START * P); }
+  /** 남는 돈 쓰기의 멈춤선: 띠 가운데 · 품삯 몫(BUY_KEEP × P) · 경고선(VAULT_LOW) 중 큰 것, 갈매미가 YOUNG_GULLS마리 전인 새 섬은 처음 돈(VAULT_START)도.
+   *  품삯 몫·경고선: 붓기·잔치가 금고 경고를 스스로 켜지 않게. 새 섬: 갈매미가 한두 마리인 첫날엔 띠가 아주 작아(바닥 4 × 마릿수) 처음 받은 돈 300이
+   *  「남아돎」이 됨 → famesim(FAMESIM_SPEND)에서 첫날 그 돈을 써 버려 마을이 덜 자람(씨앗2 갈매미 19 → 9). 넘친 큰 섬에는 걸지 않음(돈 빠짐길을 막지 않게) */
+  rewardFloor() { const b = this.vaultBand(); return Math.max((b.lo + b.hi) / 2, this.vaultKeep(), BK.VAULT_LOW, this.units.length < YOUNG_GULLS ? BK.VAULT_START : 0); }
   /** 사업 상태(옛 받침 은행에도) */
   bizState() { const bk = this.bank; if (!bk.biz) bk.biz = PJ.newBiz(); return bk.biz; }
   /** 잔치 상태(옛 받침 은행에도) */
@@ -1142,7 +1143,7 @@ export class World {
    *  모자란 원자재는 은행 창고에서(공사용 WARE_KEEP개는 남김, 돈 안 움직임), 나머지 돈은 섬 밖 품삯(사라짐, 장부 works) → { ok, reason, poured, bag, works, raw, ware, finished } */
   pourProject(x = null) {
     const max = this.pourMax();
-    if (!(max > 0)) return { ok: false, reason: !this.monOn() ? "중앙은행이 있어야 사업에 부을 수 있어요" : "금고가 남아돎일 때 부을 수 있어요", poured: 0 };
+    if (!(max > 0)) return { ok: false, reason: !this.monOn() ? "중앙은행이 있어야 사업에 부을 수 있어요" : "금고가 남아돎이고 짓기와 품삯 몫을 남기고도 돈이 남을 때 부을 수 있어요", poured: 0 };
     x = Math.floor(x == null ? max : Math.min(max, Math.max(0, +x || 0))); if (!(x > 0)) return { ok: false, reason: "부을 돈이 없어요", poured: 0 };
     const bk = this.bank, P = bk.mon.P, biz = this.bizState(), step = PJ.bizStep(biz), want = PJ.bizRawWant(step, x), cap = Math.floor(x * PJ.BIZ_BAG_SHARE);
     let bag = 0; const raw = {}, ware = {};

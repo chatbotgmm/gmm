@@ -32,7 +32,7 @@ test("사다리: 간척 → 등대 1~3단 → 광장 단장 → 비행선 장터
 
 test("저장에서 읽기: 없거나 이상한 값은 새 사다리 · 모르는 사업 기록은 버림", () => {
   assert.deepEqual(PJ.bizFromSave(undefined), PJ.newBiz());
-  assert.deepEqual(PJ.bizFromSave({ idx: -3, paid: "x", done: [{ id: "moon" }, { id: "plaza", lap: 1, d: 4, cost: 900 }] }), { idx: 0, paid: 0, reclaims: 0, poured: 0, done: [{ id: "plaza", lap: 1, d: 4, cost: 900 }] });
+  assert.deepEqual(PJ.bizFromSave({ idx: -3, paid: "x", done: [{ id: "moon" }, { id: "plaza", lap: 1, d: 4, cost: 900 }] }), { idx: 0, paid: 0, cost: 0, reclaims: 0, poured: 0, done: [{ id: "plaza", lap: 1, d: 4, cost: 900 }] });
 });
 
 test("붓기: 금고가 남아돎이 아니면 못 부음(돈 안 움직임)", () => {
@@ -42,7 +42,7 @@ test("붓기: 금고가 남아돎이 아니면 못 부음(돈 안 움직임)", (
 
 test("붓기: 남아돎이면 멈춤선(띠 가운데·품삯 몫·경고선)까지 · 절반까지 가방 원자재를 사고(갈매미 주머니 +) · 나머지는 섬 밖(works) · 돈의 합은 works만큼 줆", () => {
   const w = town(), b = w.vaultBand(), floor = w.rewardFloor(); w.bank.vault = 2000;
-  assert.equal(floor, Math.max((b.lo + b.hi) / 2, MON.BUY_KEEP * w.bank.mon.P, 30, 300 * w.bank.mon.P), "새 섬 금고 300 × P도 남김");
+  assert.equal(floor, Math.max((b.lo + b.hi) / 2, MON.BUY_KEEP * w.bank.mon.P, 30, w.units.length < 5 ? 300 : 0));
   const m0 = M(w), coins0 = w.units.reduce((a, u) => a + u.coins, 0), stone0 = w.units.reduce((a, u) => a + u.inv.stone, 0), max = w.pourMax(), cost = PJ.bizCost(w.bank.biz, w.bank.mon.P);
   assert.equal(max, Math.floor(Math.min(2000 - floor, cost)));
   const ev = []; w.on("bizPour", e => ev.push(e));
@@ -64,6 +64,19 @@ test("붓기: 값을 다 채우면 다음 사업으로(bizDone) · 손으로 정
   const r = w.pourProject(); assert.ok(r.finished); assert.equal(r.finished.id, "reclaim"); assert.equal(done.length, 1);
   assert.equal(w.bank.biz.idx, 1); assert.equal(w.bank.biz.reclaims, 1); assert.equal(w.projectInfo().step.id, "lighthouse1");
   w.res.stone = 0; w.pourProject(); assert.ok(w.res.stone >= 0, "창고가 비어도 됨");
+});
+
+test("멈춤선: 갈매미 다섯 마리 전 새 섬은 처음 돈 300도 남김(첫날 처음 돈을 써 버리지 않게)", () => {
+  const w = town(2); w.bank.vault = 299; assert.equal(w.rewardFloor(), 300); assert.equal(w.pourMax(), 0); assert.equal(w.feastInfo().why, "low");
+  w.bank.vault = 500; assert.ok(w.pourMax() > 0 && w.bank.vault - w.pourMax() >= 300);
+});
+
+test("물가가 내려도 붓다 만 사업이 멈추지 않음: 처음 부을 때 값으로 고정", () => {
+  const w = town(); w.bank.vault = 1e5; const cost = PJ.bizCost(w.bank.biz, w.bank.mon.P);
+  assert.ok(w.pourProject(cost - 3).ok); w.bank.mon.P *= 0.97;
+  assert.equal(w.projectInfo().cost, cost, "값은 그대로"); assert.equal(w.pourMax(), 3);
+  const r = w.pourProject(); assert.ok(r.finished); assert.equal(w.projectInfo().step.id, "lighthouse1");
+  const j = PJ.bizFromSave(JSON.parse(JSON.stringify({ ...w.bank.biz, paid: 10, cost: 777 }))); assert.equal(PJ.bizCost(j, 2), 777, "저장해도 고정 값 그대로");
 });
 
 test("띠 셈: 사업·잔치 장부 칸(works·bizbuy·fete·feast·stall)은 금고 띠에 안 들어감", () => {

@@ -37,7 +37,8 @@
 //    RATE=n → 접속마다 금리를 n%로 고정(World.setRate) · WORKX=x → 모든 건물 공사량(work) × x · FAMESIM_JSON=경로 → 모든 씨앗의 결과(날마다 줄)를 JSON으로
 //  · 남는 돈 쓰기(보상 1단계 경제 코어, 플레이어 행동 모형 — 켜지 않으면 출력은 예전과 같음):
 //    FAMESIM_SPEND=biz,feast → 접속을 열 때와 접속 한가운데에 플레이어가 남는 돈을 씀(진짜 World.openFeast · World.pourProject를 부름, 규칙을 다시 짜지 않음).
-//      feast: 잔치를 열 수 있으면(금고 ≥ 멈춤선, 마을 하루 한 번, 긴급 발행한 날 아님) 엶 → biz: 금고가 남아돎이면 사업에 부을 수 있는 만큼 부음(잔치 먼저, 설계 시뮬 biz.mjs와 같은 차례)
+//      biz: 금고가 남아돎(띠 윗선 위)이면 사업에 부을 수 있는 만큼 부음 → feast: 그래도 잔치를 열 수 있으면(금고 > 멈춤선, 마을 하루 한 번, 긴급 발행한 날 아님) 엶
+//      (설계서 「윗선 위는 사업, 가운데 위는 잔치」 차례. 잔치를 먼저 하면 잔치 크기가 금고를 멈춤선까지 내려 사업이 한 번도 안 열림)
 //      FAMESIM_FEAST_KIND=mix|fire|bonfire(기본 mix 섞음). 결과: stat.spend { pours, poured, feasts, works, fete, stall, bizbuy, feastBuy, done } · 경제 줄(FAMESIM_ECON)에 works·fete·stall·bizIdx·feasts 칸
 //    FAMESIM_INJECT=d,n → 넘친 판 받침: d일째 첫 접속에서 갈매미마다 주머니 +n(게임이 만든 돈이 아님, stat.injected에 셈)
 import { World } from "../src/world/World.js";
@@ -75,8 +76,8 @@ const INJECT = process.env.FAMESIM_INJECT ? process.env.FAMESIM_INJECT.split(","
 /** 🚩·🎪 플레이어가 남는 돈을 씀(FAMESIM_SPEND): 잔치 먼저(열 수 있으면) → 사업 붓기(남아돎이면). 진짜 World 규칙을 그대로 부름 */
 function spendSpare(w, stat) {
   if (!SPEND.size || !w.monOn?.()) return; const sp = stat.spend ||= { pours: 0, poured: 0, feasts: 0, done: [] };
-  if (SPEND.has("feast") && w.feastInfo?.(FEAST_KIND)?.ok) { const r = w.openFeast(FEAST_KIND); if (r.ok) sp.feasts++; }
   if (SPEND.has("biz") && w.pourMax?.() > 0) { const r = w.pourProject(); if (r.ok) { sp.pours++; sp.poured += r.poured; if (r.finished) sp.done.push(`${r.finished.id}@d${r.finished.d}`); } }
+  if (SPEND.has("feast") && w.feastInfo?.(FEAST_KIND)?.ok) { const r = w.openFeast(FEAST_KIND); if (r.ok) sp.feasts++; }
   const bk = w.bank; Object.assign(sp, { works: Math.round(bk.works || 0), fete: Math.round(bk.fete || 0), stall: Math.round(bk.stallOut || 0), bizbuy: Math.round(bk.bizbuy || 0), feastBuy: Math.round(bk.feastBuy || 0) });
 }
 const NODREAM = !!process.env.FAMESIM_NODREAM;                                    // 🫧 꿈방울을 하나도 안 터뜨리는 플레이어(낮에만 하는 사람: 지갑이 늘 0 → 긴급 발행이 막힘)
