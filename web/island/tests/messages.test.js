@@ -130,13 +130,13 @@ test("검토 고침: 은행장 방은 같은 소식을 실제 한 시간에 한 
   assert.match(MAIN, /a\.via && a\.batch\) sendMsg\(ev, arg, null, null, true\)/);
 });
 
-test("기준금리 메시지: 은행장 귀띔은 살림 속사정(쉬운 보기에선 숨김), 내가 바꾼 것은 늘 보임", () => {
+test("기준금리 메시지: 금리는 플레이어만 바꾸니 은행장 귀띔도 내가 바꾼 것도 쉬운 보기에서 보임", () => {
   const a = M.MSG_KINDS.rateAdvice({ from: 2, to: 2.5, why: "high" })[0], m = M.MSG_KINDS.rateMove({ from: 2, to: 3 })[0];
   assert.match(a.text, /올리는 게 좋겠어요/); assert.match(M.MSG_KINDS.rateAdvice({ from: 3, to: 2.5, why: "low" })[0].text, /내리는 게 좋겠어요/); assert.ok(a.text.length <= 70);
-  assert.equal(a.eco, true); assert.ok(!m.eco); assert.equal(M.visibleMsgs([a, m]).length, 1); assert.equal(M.visibleMsgs([a, m], true).length, 2);
+  assert.ok(!a.eco); assert.ok(!m.eco); assert.equal(M.visibleMsgs([a, m]).length, 2); assert.equal(M.visibleMsgs([a, m], true).length, 2);
 });
 
-test("은행장 방 한 시간 상한: 숨은 귀띔 메시지가 내가 바꾼 금리 메시지를 막지 않음(둘 다 한 시간에 한 번)", () => {
+test("은행장 방 한 시간 상한: 귀띔 메시지가 내가 바꾼 금리 메시지를 막지 않음(둘 다 한 시간에 한 번)", () => {
   const b = M.emptyBox(), T = 1_000_000, a = M.msgsFor("rateAdvice", { from: 2, to: 2.5, why: "high" }, null)[0], m = M.msgsFor("rateMove", { from: 2.5, to: 3 }, null)[0];
   assert.ok(M.postMsg(b, "bank", a, T)); assert.ok(M.postMsg(b, "bank", m, T + 10), "내가 바꾼 것은 보임");
   assert.equal(M.postMsg(b, "bank", a, T + 20), null); assert.equal(M.postMsg(b, "bank", m, T + 30), null, "같은 갈래는 한 시간에 한 번");

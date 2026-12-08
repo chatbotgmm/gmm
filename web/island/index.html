@@ -214,7 +214,7 @@
   #mapBtn { background: var(--c-hud); font-size: var(--fs-body); padding: calc(5*var(--u)) var(--s-2); }
   #minimap { position: fixed; right: var(--safe-r); top: calc(var(--safe-t) + var(--chips-h) + var(--s-2)); z-index: var(--z-hud); padding: calc(4*var(--u)); background: var(--c-hud); border-radius: var(--r-md); box-shadow: var(--e-1); }
   #minimap canvas { display: block; width: calc(176*var(--u)); height: calc(176*var(--u)); border-radius: var(--r-sm); cursor: pointer; touch-action: none; image-rendering: pixelated; }
-  body.inroom #minimap { display: none !important; }
+  body.inroom #minimap, body.inroom .pkHint { display: none !important; }   /* 방 안에선 섬의 「문을 톡」 안내도 숨김 */
   /* 🏝️ 전체 보기(편의성 점검 9번): 미니맵 자리(오른쪽 위) — 미니맵을 켰으면 그 바로 밑. 가까이 보거나 따라갈 때만(main.js가 hidden을 바꿈) */
   #homeBtn { position: fixed; right: var(--safe-r); top: calc(var(--safe-t) + var(--chips-h) + var(--s-2)); z-index: var(--z-hud); min-height: var(--hit-sm); padding: calc(4*var(--u)) var(--s-2); background: var(--c-hud); font-size: var(--fs-sm); font-weight: 700; border-radius: var(--r-md); box-shadow: var(--e-1); touch-action: manipulation; }
   #homeBtn[hidden], body.inroom #homeBtn { display: none !important; }
@@ -1522,8 +1522,8 @@
   .rt-val { flex: 1; display: flex; flex-direction: column; align-items: center; text-align: center; }
   .rt-num { font-size: max(28px, calc(40*var(--u))); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
   .rt-val .rt-dim { margin-top: calc(2*var(--u)); }
-  .rt-say { position: relative; align-self: flex-start; margin: var(--s-2) 0 0; padding: calc(6*var(--u)) calc(12*var(--u)); border-radius: calc(14*var(--u)); background: var(--c-accent-soft); color: #8a3f0b; font-size: max(13px, var(--fs-body)); font-weight: 700; }   /* 🏛️ 은행장 귀띔(금리는 플레이어가 바꿈) */
-  .rt-say[data-dir="up"] { margin-left: auto; width: fit-content; }
+  .rt-say { position: relative; width: fit-content; margin: var(--s-2) 0 0; padding: calc(6*var(--u)) calc(12*var(--u)); border-radius: calc(14*var(--u)); background: var(--c-accent-soft); color: #8a3f0b; font-size: max(13px, var(--fs-body)); font-weight: 700; }   /* 🏛️ 은행장 귀띔(금리는 플레이어가 바꿈) */
+  .rt-say[data-dir="up"] { margin-left: auto; }
   .rt-step.rt-hint { box-shadow: 0 0 0 calc(3*var(--u)) var(--c-accent-strong); animation: rtHint 1.6s ease-in-out infinite; }
   @keyframes rtHint { 50% { box-shadow: 0 0 0 calc(6*var(--u)) transparent; } }
   @media (prefers-reduced-motion: reduce) { .rt-step.rt-hint { animation: none; } }
