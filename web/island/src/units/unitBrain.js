@@ -39,7 +39,11 @@ const DEFAULT_CLIP = { Chop: { len: 1, hit: 0.5 }, Mine: { len: 1, hit: 0.5 }, B
 const clip = (u, k) => (u.clip && u.clip[k]) || DEFAULT_CLIP[k];
 /** 원자재 쌓임 막기: 경제가 켜진 섬에서 벌목(chop: 나무)·채광(mine: 돌·철) 품목을 가방에 WB.SKILL_HAUL개 이상 들었는데
  *  그중 오늘 남은 매입 예산(buyLeft)으로 살 수 있는 게 하나도 없으면(World.rawCanSell과 같은 판정) true → 새로 캐러 가지 않음.
- *  못 판 재료가 가방에 끝없이 쌓이지 않게. 맡은 공사(committed)가 있으면 막지 않음 */
+ *  못 판 재료가 가방에 끝없이 쌓이지 않게. 맡은 공사(committed)가 있으면 막지 않음.
+ *  - 문턱은 몰아 하기 몫(WB.SKILL_HAUL = E.CARRY+3)을 일부러 그대로 씀: CARRY·SKILL_HAUL을 바꾸면 이 문턱도 같이 바뀜.
+ *  - 일의 품목만 셈(벌목은 나무, 채광은 돌·철): 나무가 막힌 나무꾼이 일손 돕기(helpOut)로 채광에 가면 돌·철이 다시
+ *    문턱까지 쌓일 수 있음(한 마리 최대 약 SKILL_HAUL×2). 시뮬 판(CbCNF)과 같은 동작이라 그대로 둠.
+ *  - 플레이어가 끌어다 놓아 직접 시킨 일(interactNear)은 이 판정을 거치지 않음(직접 시킨 일은 허용) */
 export function rawGlut(u, kind, world) {
   if (!world.economy || !world.monOn?.()) return false;
   const ks = kind === "chop" ? ["wood"] : ["stone", "iron"];
@@ -600,7 +604,7 @@ export function interactNear(u, world, rnd = Math.random, R = 2.6, prefer = null
   for (const c of cands) {
     const o = c.obj; let ok = false;
     switch (c.kind) {
-      case "chop": case "mine":
+      case "chop": case "mine":   // 직접 시킨 일: rawGlut(원자재 쌓임) 판정 안 거침
         if (pathBeside(u, world, o.x, o.z, true)) { o.claimed = u.unitId; u.focus = o; u.state = c.kind === "chop" ? US.GoChop : US.GoMine; ok = true; } break;
       case "fish": if (startPath(u, world, o.x, o.z)) { o.claimed = u.unitId; u.focus = o; u.state = US.GoFish; ok = true; } break;
       case "farm": if (startPath(u, world, o.x, o.z)) { o.claimed = u.unitId; u.focus = o; u.state = US.GoFarm; ok = true; } break;
