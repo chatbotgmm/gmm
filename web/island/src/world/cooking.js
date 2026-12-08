@@ -4,13 +4,14 @@
 //    ×2는 배고픔 35에서 먹으면 105로 OVERFULL 100(게으름)을 넘음 → 35 + 56 = 91로 둠. 그래도 넘칠 땐 날것(cookFits)
 //  · 조리 장소: 내 집에 오븐 가구가 있으면 그 집 안 오븐 앞 · 다 지은 카페·베이커리(공용 부엌) 문 앞. 없으면 날것
 //  · 똑똑함: 숨은 영리함 witOf(섬 씨앗 + 갈매미 id 해시, 저장 안 함·월드 난수 안 씀) ≥ SMART_AT(약 40 %) → 요리하면 더 든든한 걸 앎.
-//    아닌 갈매미는 날것. 다만 누가 조리를 마칠 때 곁(LEARN_R칸)에 있으면 LEARN_P로 배움(u.cookKnow, 저장)
+//    아닌 갈매미는 날것. 다만 누가 조리를 마칠 때 같은 곳(밖이면 밖, 집 안이면 그 집 안)의 곁(LEARN_R칸)에 있으면 배울 수 있음(u.cookKnow, 저장)
+//    배우기는 갈매미마다 하루 한 번만 굴림(LEARN_P 5 %) — 문 앞이 붐벼도 하루 기회는 하나라 영리함의 구별이 몇 주는 남음
 //  · 돈은 안 움직임(재료는 이미 가방에 있음) → 금고·주머니 장부 영향 없음
 import { strHash } from "./evolve.js";
 import { OVERFULL } from "./jobs.js";
 
 export const COOK_MULT = 1.6, COOK_SECS = 5, COOK_MIN = 15, COOK_PATH_MAX = 30, COOK_COOL = 90;
-export const SMART_AT = 0.6, LEARN_P = 0.25, LEARN_R = 3;
+export const SMART_AT = 0.6, LEARN_P = 0.05, LEARN_R = 3, LEARN_DAY_SECS = 600;
 /** 날것 포만감(economy.js FOOD_FULL · FISH_FULL과 같은 값) → 요리 */
 export const DISHES = Object.freeze({
   food: Object.freeze({ id: "soup", icon: "🍲", raw: 35, full: Math.round(35 * COOK_MULT) }),
@@ -28,8 +29,8 @@ export const knowsCook = (u, seed = 7) => !!u && (!!u.cookKnow || isSmart(u, see
 export const rawPick = u => (u?.inv?.food > 0 ? "food" : u?.inv?.fish > 0 ? "fish" : null);
 /** 지금 조리하면 너무 부르지 않은가(게으름 문턱 OVERFULL 안) */
 export const cookFits = (u, k = rawPick(u)) => !!k && (u.full ?? 80) + DISHES[k].full <= OVERFULL;
-/** 배우기 굴림(월드 난수 안 씀): 배우는 갈매미 id·요리한 갈매미 id·시간 해시 */
-export const learnRoll = (learner, cook, t = 0) => strHash(`learn:${learner?.unitId}:${cook?.unitId}:${Math.floor(t * 4)}`) / 4294967296 < LEARN_P;
+/** 배우기 굴림(월드 난수 안 씀): 배우는 갈매미 id·마을 날짜 해시 → 갈매미마다 하루 한 번의 기회(그날 몇 번을 봐도 같은 결과) */
+export const learnRoll = (learner, t = 0) => strHash(`learn:${learner?.unitId}:${Math.floor(t / LEARN_DAY_SECS)}`) / 4294967296 < LEARN_P;
 /** 길 길이(칸): 다듬은 길 점 사이 거리 합 */
 export function pathCells(u) {
   const p = u?.path; if (!p?.length) return 0;

@@ -487,7 +487,7 @@ export class RoomLife {
   }
   beginFloor(G, act) {
     G.mode = "stop"; G.spot = G.spot?.kind === "floor" ? G.spot : null; G.cx = G.ax = Math.floor(G.x); G.cz = G.az = Math.floor(G.z);
-    if (!act && G.role !== "warm" && G.chatCD <= 0) { const o = this.chatMate(G, 1.6); if (o && G.rnd() < RL_CHAT_NEAR) return this.beginChat(G, o); }
+    if (!act && !ovenRole(G.role) && G.chatCD <= 0) { const o = this.chatMate(G, 1.6); if (o && G.rnd() < RL_CHAT_NEAR) return this.beginChat(G, o); }
     if (!act) { const W = ovenRole(G.role) ? [0, 0, 0, 0, 1] : this.calm ? FLOOR_W_CALM : FLOOR_W; let r = G.rnd() * W.reduce((a, b) => a + b, 0), i = 0; for (; i < W.length - 1; i++) if ((r -= W[i]) <= 0) break; act = FLOOR_ACTS[i]; }
     G.act = act; G.t = this.dur(G, RL_DUR[act]); const A = ACT[act]; G.animSeq++; this.anim(G, A.anim, A.speed);
     G.onceT = A.once ? (act === "hop" ? 1.33 : 1.17) / A.speed : 0;                 // 한 번만 하는 동작(깡충 1.33초, 날개 1.17초 — 모델 클립 길이) 뒤엔 Idle

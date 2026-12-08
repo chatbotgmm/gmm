@@ -610,11 +610,12 @@ function startCook(u, world, rnd) {
   }
   return false;
 }
-/** 조리를 마침: 요리 하나를 먹고(World.cookMeal) 그릇 말풍선 · 곁(LEARN_R칸)의 모르는 갈매미는 가끔 배움(💡). 먹었으면 요리 */
+/** 조리를 마침: 요리 하나를 먹고(World.cookMeal) 그릇 말풍선 · 같은 곳(밖↔밖, 같은 집 안) 곁(LEARN_R칸)의 모르는 갈매미는 가끔 배움(💡). 먹었으면 요리 */
 function finishCook(u, world) {
   const dish = world.cookMeal(u); u.cookCool = 0; if (!dish) return null;
+  const here = u.insideBuildingId || null;                                       // 집 오븐 조리는 그 집 안에 있는 갈매미만 봄(밖에서는 안 보임)
   for (const o of world.units) {
-    if (o === u || o.cookKnow || !visible(o) || CK.isSmart(o, world.seed ?? 7) || Math.hypot(o.x - u.x, o.z - u.z) > CK.LEARN_R || !CK.learnRoll(o, u, world.time || 0)) continue;
+    if (o === u || o.cookKnow || o.state === US.Held || (o.insideBuildingId || null) !== here || CK.isSmart(o, world.seed ?? 7) || Math.hypot(o.x - u.x, o.z - u.z) > CK.LEARN_R || !CK.learnRoll(o, world.time || 0)) continue;
     o.cookKnow = 1; emote(o, "💡", 2); world.emit("cookLearn", { u: o, from: u });
   }
   return dish;
@@ -1485,7 +1486,7 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
     case US.Inside:
       if (u.deal) { dealStep(u, world, rnd); break; }                            // 🛒🏦 창구 줄(world/counter.js)
       if (u.insideAct === "merchant" || u.insideAct === "process") { marketWorkDone(u, world, rnd); break; }   // 옛 저장의 상인 자리 → 나옴
-      if (u.insideAct === "cook" && u.timer <= 0) { const dish = finishCook(u, world); u.insideAct = "eat"; exitBuilding(u, world, rnd); if (dish) emote(u, dish.icon, 2.2); break; }   // 🍳 다 익음 → 먹고 나옴(그릇 말풍선)
+      if (u.insideAct === "cook" && u.timer <= 0) { const dish = finishCook(u, world); if (dish) { u.insideAct = "eat"; exitBuilding(u, world, rnd); emote(u, dish.icon, 2.2); } else { stepOut(u, world); u.activity = null; done(u, 0.2, rnd, world); } break; }   // 🍳 다 익음 → 먹고 나옴(그릇 말풍선) · 재료가 없어졌으면 못 먹고 그냥 나옴(보람 적게)
       if (u.timer <= 0 && keepInside(u, world)) { u.timer = 2; break; }       // 몸 녹이는 중(체온 39.6까지, 아침형의 밤에 밖이 추우면 기력이 찰 때까지 안에서 쉼)
       // 자는 중이면 피로 0이 되는 대로 일어남(밤이어도)
       if (u.timer <= 0 || (u.insideAct === "sleep" && (u.needs?.energy ?? 100) >= CH.WAKE_AT)) { const ib = world.buildings.get(u.insideBuildingId), taken = ib && ib.owner != null && !HM.livesIn(ib, u) && world.isHouse(ib);   // 손님으로 자던 빈 집을 누가 샀으면 깨서 나옴(다시 잠자리를 고름). 같이 사는 갈매미는 자기 집
@@ -1573,8 +1574,7 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
       if (followPath(u, dt, world, rnd)) { face(u, b.door.x + 0.5, b.door.z + 0.5); u.state = US.Cook; u.timer = CK.COOK_SECS; emote(u, "🍳♨️", CK.COOK_SECS); }
       break;
     }
-    case US.Cook:                                                                // 🍳 문 앞에서 쪼기 몸짓을 이어 함(Attack은 한 번 동작이라 끝날 때마다 다시) → 다 익으면 먹음
-      if (u.once) break;
+    case US.Cook:                                                                // 🍳 문 앞에서 쪼기 몸짓을 이어 함(Attack은 한 번 동작이라 끝날 때마다 다시) → 다 익으면 먹음(u.once 중엔 위에서 먼저 돌아감)
       if (u.timer > 0) { doOnce(u, "Attack", null, null); break; }
       { const dish = finishCook(u, world); u.state = US.Eat;
         doOnce(u, "Attack", () => { if (dish) chatter(u, dish.icon, world, 2.2); }, () => done(u, dish ? 1.2 : 0.2, rnd, world)); }

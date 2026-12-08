@@ -75,8 +75,9 @@ test("내 집에 오븐이 있으면 집에 들어가 오븐 앞에서 조리 ·
 });
 
 test("배우기: 조리를 마칠 때 곁의 모르는 갈매미가 가끔 배움(해시 굴림, 월드 난수 안 씀) · 저장 · 옛 저장은 모름", () => {
-  const a = { unitId: "u1" }, b = { unitId: "u2" }; let hit = 0; for (let t = 0; t < 400; t++) if (CK.learnRoll(a, b, t)) hit++;
-  assert.ok(hit > 60 && hit < 140, `배움 ${hit}/400`);
+  let hit = 0; for (let i = 0; i < 2000; i++) if (CK.learnRoll({ unitId: "u" + i }, 0)) hit++;
+  assert.ok(hit > 50 && hit < 160, `배움 ${hit}/2000`);
+  const a = { unitId: "u1" }, same = new Set(); for (let t = 0; t < 600; t += 7) same.add(CK.learnRoll(a, 1200 + t)); assert.equal(same.size, 1, "같은 날엔 몇 번을 봐도 한 번의 기회");
   const { w, u } = town(); u.cookKnow = 1;
   const s = JSON.parse(JSON.stringify(w.serialize(Date.now()))); assert.equal(s.units[0].cookKnow, 1);
   const w2 = World.fromJSON(JSON.parse(JSON.stringify(s)), seededRandom(3)); assert.equal(w2.units[0].cookKnow, 1);
