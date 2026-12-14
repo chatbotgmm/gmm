@@ -287,6 +287,8 @@ function pathBeside(u, world, tx, tz, sameLevel = false) {
   for (const [x, z] of around.slice(0, 4)) if (startPath(u, world, x, z)) return true;
   return false;
 }
+/** 상대가 내 칸이나 그 8방향 이웃 칸에 있나 — pathBeside가 가는 '옆 칸'과 같은 뜻(칸 구석에 선 상대는 옆 칸 가운데에서 1.6보다 멀 수 있음: 최대 hypot(1.5, 1.5) ≈ 2.12) */
+const besideCell = (u, f) => Math.max(Math.abs(Math.floor(f.x) - Math.floor(u.x)), Math.abs(Math.floor(f.z) - Math.floor(u.z))) <= 1;
 function nearest(u, list, at) {
   let best = null, bd = Infinity;
   for (const it of list) { const [x, z] = at(it), d = Math.hypot(x + 0.5 - u.x, z + 0.5 - u.z); if (d < bd) { bd = d; best = it; } }
@@ -1596,7 +1598,7 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
       const close = Math.hypot(f.x - u.x, f.z - u.z) < 1.6, arrived = followPath(u, dt, world, rnd);
       if (u.state !== US.Visit) break;                                         // 길이 막혀 그만둠
       if (arrived || close) {
-        if (!close) { setIdle(u, rnd, world); break; }                        // 가 보니 친구가 떠남
+        if (!close && !(arrived && besideCell(u, f))) { setIdle(u, rnd, world); break; }   // 가 보니 친구가 떠남(옆 칸에 닿았는데 상대가 아직 이웃 칸이면 닿은 것: 예전엔 칸 구석에서 자는 상대를 두고 제자리 길만 되풀이하다 굶음 — tests/idle.test.js '칸 구석에 가만히')
         u.path = null; face(u, f.x, f.z); u.state = US.Greet; const palUp = world.befriend(u, f, 1);         // 인사하면 서로 친해짐
         let swap = null;                                                         // 음식 사기(돈) 또는 물물교환
         if (world.economy && u.wantFood === "buy" && world.buyFoodFrom(u, f)) swap = `🛒 음식 🪙${world.foodPrice()}`;
