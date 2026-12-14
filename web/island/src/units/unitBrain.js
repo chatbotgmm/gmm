@@ -247,6 +247,31 @@ function nearest(u, list, at) {
 }
 function face(u, x, z) { u.heading = Math.atan2(x - u.x, z - u.z); }
 
+/** 한 걸음(0.45칸 이하) (x0,z0)→(x1,z1)을 걸어도 되나. 칸이 대각선으로 바뀌면: 두 옆 칸을 다 지날 수 있거나(예전 규칙),
+ *  선이 실제로 지나는 옆 칸(x·z 경계 중 먼저 넘는 쪽)을 거쳐 갈 수 있으면 됨. 꼭짓점을 바로 지나면 두 옆 칸 다(모서리 가로지르기 금지).
+ *  길 다듬기(lineClear)는 0.2칸마다 찍은 점으로 보므로 막힌 칸 모서리 곁을 지나는 직선도 받아들이는데, 예전 규칙만 쓰면 그 직선 위의
+ *  걸음이 칸 가운데를 벗어난 자리에서 막혀 제자리걸음을 함(tests/stallgiveup.test.js '모서리 곁 직선') */
+function stepClear(grid, x0, z0, x1, z1) {
+  const cx = Math.floor(x0), cz = Math.floor(z0), nx = Math.floor(x1), nz = Math.floor(z1);
+  if (nx === cx && nz === cz) return true;
+  if (nx === cx || nz === cz) return grid.canStep(cx, cz, nx, nz);
+  if (grid.canStep(cx, cz, nx, nz) && grid.canStep(cx, cz, nx, cz) && grid.canStep(cx, cz, cx, nz)) return true;
+  const tX = (Math.max(cx, nx) - x0) / (x1 - x0), tZ = (Math.max(cz, nz) - z0) / (z1 - z0);   // x·z 경계를 넘는 때(걸음의 몇 할째)
+  if (tX < tZ) return grid.canStep(cx, cz, nx, cz) && grid.canStep(nx, cz, nx, nz);
+  if (tZ < tX) return grid.canStep(cx, cz, cx, nz) && grid.canStep(cx, nz, nx, nz);
+  return false;
+}
+/** 같은 목적지로 길을 다시 찾음. 포기 시계(moveT)는 이어 가고 포기 시간(giveUp)은 줄이지 않음: startPath는 giveUp을 남은 길로만
+ *  재므로 그대로 두면 처음부터 세는 시계에 견줘 짧아져, 꾸준히 걷던 갈매미가 닿기 전에 포기함(bank.test.js 3일 흐름: 나무 베러 가던
+ *  갈매미가 다시 찾기 한 번에 70.1초 → 40초가 되어 나무 6.5초 앞에서 포기했었음).
+ *  늘리지도 않음(제자리걸음하며 다시 찾기를 되풀이해도 끝내 포기하게). 배 길(giveUp 9999)이 끼면 예전대로 새 값 */
+function repath(u, world) {
+  const t0 = u.moveT, g0 = u.giveUp, f0 = u.ferry;
+  if (!u.goal || !startPath(u, world, u.goal.x, u.goal.z, u.running)) return false;
+  u.moveT = t0;
+  if (!f0 && !u.ferry && g0 > u.giveUp) u.giveUp = g0;
+  return true;
+}
 /** 경로를 따라 한 프레임 이동. 도착하면 true. 앞 칸이 막히면 같은 목적지로 다시 길을 찾는다. */
 function followPath(u, dt, world, rnd) {
   const grid = world.grid; let move = (u.running ? u.runSpeed ?? UNIT_SPEED * 1.6 : u.walkSpeed ?? UNIT_SPEED) * dt;   // 모델 정보가 없으면(시험) 기본 속도
@@ -258,8 +283,7 @@ function followPath(u, dt, world, rnd) {
     const [nx, nz] = u.path[u.pathIndex], [cx, cz] = cellOf(u);
     const tx = nx + 0.5, tz = nz + 0.5, dx = tx - u.x, dz = tz - u.z, d = Math.hypot(dx, dz);
     const stepLen = Math.min(d, move, 0.45), ex = d > 1e-6 ? u.x + dx / d * stepLen : tx, ez = d > 1e-6 ? u.z + dz / d * stepLen : tz;
-    const [ncx, ncz] = [Math.floor(ex), Math.floor(ez)];
-    if ((ncx !== cx || ncz !== cz) && !(grid.canStep(cx, cz, ncx, ncz) && (ncx === cx || ncz === cz || (grid.canStep(cx, cz, ncx, cz) && grid.canStep(cx, cz, cx, ncz))))) {
+    if (!stepClear(grid, u.x, u.z, ex, ez)) {
       // 대각선 다음 칸으로 가다 모서리(한쪽 옆이 턱)에서 막힘: 지나갈 수 있는 옆 칸을 거쳐 감(제자리 왔다 갔다 방지)
       if (Math.abs(nx - cx) === 1 && Math.abs(nz - cz) === 1) {
         const via = [[nx, cz], [cx, nz]].find(([ox, oz]) => grid.canStep(cx, cz, ox, oz) && grid.canStep(ox, oz, nx, nz));
@@ -267,9 +291,9 @@ function followPath(u, dt, world, rnd) {
       }
       // 앞이 막힘(새 건물·물 등) → 같은 목적지로 다시 길 찾기. 계속 막히면 포기.
       u.repaths = (u.repaths || 0) + 1;
-      const tries = u.repaths, t0 = u.moveT;
-      if (tries > 5 || !u.goal || !startPath(u, world, u.goal.x, u.goal.z, u.running)) { u.repaths = 0; setIdle(u, rnd, world); return false; }
-      u.repaths = tries; u.moveT = t0;                                       // 다시 찾아도 포기 시계는 이어감
+      const tries = u.repaths;
+      if (tries > 5 || !repath(u, world)) { u.repaths = 0; setIdle(u, rnd, world); return false; }
+      u.repaths = tries;
       continue;
     }
     if (d > 1e-6) u.heading = Math.atan2(dx, dz);
@@ -283,9 +307,7 @@ function followPath(u, dt, world, rnd) {
       u.stallT = 0;
       const last = u.path[u.path.length - 1];
       if (Math.hypot(last[0] + 0.5 - u.x, last[1] + 0.5 - u.z) < 0.7) { u.pathIndex = u.path.length; return true; }
-      const t0 = u.moveT;
-      if (!u.goal || !startPath(u, world, u.goal.x, u.goal.z, u.running)) { setIdle(u, rnd, world); return false; }
-      u.moveT = t0;   // 다시 찾아도 포기 시계는 이어감(위 '앞이 막힘'과 같음): 0으로 돌리면 제자리걸음하며 2.5초마다 여기로 오는 갈매미가 giveUp에 끝내 못 닿음(쓰러질 때까지 그 자리, tests/stallgiveup.test.js)
+      if (!repath(u, world)) { setIdle(u, rnd, world); return false; }
     }
   }
   if (!!u.path && u.pathIndex >= u.path.length && u.ferry) return sail(u, dt, world);   // 선착장에 닿음 → 배 타기
