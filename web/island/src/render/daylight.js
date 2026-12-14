@@ -7,6 +7,7 @@ import { sunPosition } from "../world/sun.js";
 import { dayLook, moonMix, nightLook, lightElev, shadeTint } from "./dayKeys.js";
 import { TOON_SHADE_COL } from "./toon.js";
 import { setLampPools } from "./lampPool.js";
+import { onDate } from "../world/gameClock.js";
 import { lightsOpen } from "../world/hours.js";
 import { lighthouseLook, LH_LIT, LH_EMBER, LH_HALO_LIT, LH_HALO_EMBER, LH_BEACON_LIT, LH_BEACON_EMBER } from "./lampLook.js";
 const DEG = Math.PI / 180;
@@ -24,24 +25,22 @@ function haloTex() {
   return (HALO = new THREE.CanvasTexture(c));
 }
 export class Daylight {
-  /** mode: "real"(기기 시계) | "noon"(낮 고정) | "fast"(1분 = 1시간, 확인용) */
+  /** mode: "game"(게임 시계 — world.time, 하루 10분, world/gameClock.js) | "noon"(낮 고정, 확인용). 예전 "real"(기기 시계)·"fast"는 없앰(2026-12-14 사용자 결정) */
   constructor({ scene, renderer, sun, hemi, water, clouds, skyTex }) {
-    Object.assign(this, { scene, renderer, sun, hemi, water, clouds, skyTex }); this.mode = "real"; this.fastT = 0; this.mult = 1; this.vMs = null; this.last = -1; this.dir = new THREE.Vector3(-0.6, 0.55, 0.32);
+    Object.assign(this, { scene, renderer, sun, hemi, water, clouds, skyTex }); this.mode = "game"; this.mult = 1; this.vMs = null; this.last = -1; this.dir = new THREE.Vector3(-0.6, 0.55, 0.32);
     this.moonColor = C(0xc2c6ce); this.wl = 1; this.grey = C(0x9aa3ad);          // wl: 날씨 밝기(흐림·비·폭풍이면 1보다 작음)
     this.wlShown = 1; this.look = new Float32Array(19); this.white = C(0xffffff);   // 매 계산 새 객체를 안 만들게 다시 씀
     this.top = new THREE.Color(); this.hor = new THREE.Color(); this.moonDir = new THREE.Vector3();
   }
   now() {
-    if (this.mode === "noon") { const d = new Date(); d.setHours(12, 30, 0); return d; }
-    if (this.mode === "fast") { const d = new Date(); d.setHours(0, 0, 0); return new Date(d.getTime() + this.fastT * 3600e3); }
-    if (this.mult > 1 && this.vMs != null) return new Date(this.vMs);           // 시간 배수(테스트용): 기기 시계에서 시작해 배수만큼 빨리 감
-    return new Date();
+    const base = this.mult > 1 && this.vMs != null ? new Date(this.vMs) : new Date();   // 날짜(계절·해 높이)는 진짜 날짜(시간 배수면 빨리 감)
+    if (this.mode === "noon") { base.setHours(12, 30, 0, 0); return base; }
+    return this.world ? onDate(base, this.world.time) : base;                    // 시각은 게임 시계(마을 시간에서 셈 — 꺼 둔 동안은 멈춤)
   }
   /** 시간 배수: 1이면 기기 시계로 돌아감. 1보다 크면 지금 보이는 시각에서 시작해 실제 1초에 mult초씩 감(날짜·계절도 따라 바뀜) */
   setMult(m) { if (m > 1 && this.mult <= 1) this.vMs = this.now().getTime(); this.mult = m; if (m <= 1) this.vMs = null; this.last = -1; }
   /** 매 프레임(내부적으로 0.5초마다만 다시 계산) */
   update(dt, nowMs) {
-    if (this.mode === "fast") this.fastT = (this.fastT + dt / 60) % 24;
     if (this.mult > 1 && this.vMs != null) this.vMs += dt * 1000 * this.mult;
     const wlMoved = Math.abs(this.wl - this.wlShown) > 0.003;                       // 날씨 밝기가 움직이는 동안(1~2초)은 0.5초 간격을 안 기다림: 계단처럼 툭툭 어두워지지 않게
     if (nowMs - this.last < (this.mult > 60 ? 0 : 500)) {                          // 빨리 감을 땐 해가 뚝뚝 끊기지 않게 매 프레임

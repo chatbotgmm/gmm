@@ -15,6 +15,7 @@ import { setFountainQuality, tickFountains } from "./render/fountain.js";
 import { skyBackground, createClouds } from "./render/sky.js";
 import { Daylight } from "./render/daylight.js";
 import { sunPosition } from "./world/sun.js";
+import { gameDate } from "./world/gameClock.js";
 import { PowerRange } from "./render/powerRange.js";
 import { NoPowerBadges } from "./render/noPower.js";
 import { SiteSpendFx } from "./render/spendFx.js";
@@ -293,6 +294,7 @@ function mount(w) {
   world.festKey = festivalKey(new Date());                                      // 계절 축제 열쇠: 진짜 기기 날짜로(설정의 계절 바꿔 보기·시간 배수와 상관없음)
   world.setSeason(seasonNow()); tintGround(); hookSounds(world);
   juice.mount(world, worldRoot, { buildingViews, unitViews, lifeViews, ui: () => ({ unitControl, tools, hud }), ready: () => ready });
+  daylight.world = world;                                                       // 하늘 시각 = 이 섬의 게임 시계(world.time)
   { const d0 = daylight.now(); if (world.isNight == null) world.isNight = (2 - sunPosition(d0).elev) / 8 > 0.5; world.hour ??= d0.getHours() + d0.getMinutes() / 60; }   // 첫 프레임 전에 밤인지·몇 시인지(tickClock과 같은 규칙): 저녁에 고른 부탁엔 밤 부탁이 낄 수 있음
   if (!world.units.length) world.greetDay = dailyKey(new Date());               // 갓 만든 섬: 첫 인사는 다음 날부터(첫날 안내를 가리지 않게)
   world.setDay(dailyKey(new Date()));                                           // 오늘의 부탁: 진짜 기기 날짜로(설정의 시간 배수·계절 바꿔 보기와 상관없음). 계절이 정해진 뒤에 고름
@@ -894,15 +896,13 @@ function frame() {
     requestAnimationFrame(frame);
   }
 }
-let fastDays = 0, fastPrevH = -1;                                              // '빠르게(1분=1시간)'는 날짜가 오늘에 고정된 채 시각만 돌아서, 자정을 넘길 때마다 하루씩 더한 시계를 숙박 키에 넘김
 function tickClock() {
   world.isNight = (daylight.night ?? 0) > 0.5;                                 // 밤(해가 진 뒤): 잠은 기력으로(chrono.js) — 밤엔 아침형이, 낮엔 야행성이 피로가 1.5배로 쌓임
   if (world.isNight && ready) hud?.coach?.night(world);                        // 첫 밤 안내(목수가 있고 풍차가 없을 때 한 번, coach.js)
   if (daylight.time) {
-    const t = daylight.time, h = t.getHours() + t.getMinutes() / 60, fast = daylight.mode === "fast";
-    if (fast && fastPrevH >= 0 && h < fastPrevH - 12) fastDays++; fastPrevH = fast ? h : -1;
-    world.hour = h;                                                            // 기기 시각(소수, 0.5초마다 바뀜) → 기온이 하루 동안 오르내림(오후 3시가 가장 따뜻, climate.js)
-    world.clock = fast && fastDays ? new Date(t.getFullYear(), t.getMonth(), t.getDate() + fastDays, t.getHours(), t.getMinutes()) : t;   // 숙박비 하룻밤 키(BK.stayKey): 빠르게 모드면 넘긴 자정 수만큼 날짜를 더함
+    const t = daylight.time;
+    world.hour = t.getHours() + t.getMinutes() / 60;                           // 게임 시각(소수, world/gameClock.js — 하루 10분) → 영업시간·기온(오후 3시가 가장 따뜻, climate.js)·잠
+    world.clock = daylight.mode === "game" ? gameDate(world.time) : t;          // 숙박비 하룻밤 키(BK.stayKey): 게임 하룻밤마다 날짜가 넘어감
   }
 }
 let kirukAt = 0;                                                                 // 📸 끼룩 1초 틱(실제 시간)
@@ -993,17 +993,17 @@ function frameBody() {
 }
 addEventListener("resize", () => { fitView(); renderer.setSize(innerWidth, innerHeight); });
 // 시간 배수(테스트용): 시각·날짜·계절이 빨리 감 + 마을 진행(눈 쌓임·갈매미 하루)도 simSpeed배. 실제 시간 모드에서만 날짜가 바뀜
-const TIME_MULTS = [[1, 1, "×1"], [60, 2, "×60, 1분에 한 시간"], [1440, 4, "×1440, 1분에 하루"], [86400, 8, "×86400, 1초에 하루"]];   // [시계 배수, 마을 진행 배수, 라벨] — 게임 ⏩ 배속(edition.js)과 따로, 둘이 겹치면 곱(프레임당 최대 12번)
+const TIME_MULTS = [[1, 1, "×1"], [60, 2, "마을 ×2 · 날짜 ×60"], [1440, 4, "마을 ×4 · 날짜 1분에 하루"], [86400, 8, "마을 ×8 · 날짜 1초에 하루"]];   // [날짜(계절) 배수, 마을 진행 배수(게임 시각도 이만큼 빨라짐 — 하루 10분 ÷ 배수), 라벨] — 게임 ⏩ 배속(edition.js)과 따로, 둘이 겹치면 곱(프레임당 최대 12번)
 let simSpeed = 1;
 hud.onTimeMult = to => { const j = TIME_MULTS.findIndex(m => m[0] === to), i = j >= 0 ? j : (TIME_MULTS.findIndex(m => m[0] === daylight.mult) + 1) % TIME_MULTS.length, [m, sp, l] = TIME_MULTS[i];   // to = 고른 배수(없으면 다음 값)
-  if (m > 1 && daylight.mode !== "real") { daylight.mode = "real"; document.getElementById("timeMode").textContent = "시간: 실제 시간"; }
+  if (m > 1 && daylight.mode !== "game") { daylight.mode = "game"; document.getElementById("timeMode").textContent = "시간: 게임 시간"; }
   daylight.setMult(m); simSpeed = sp; return l; };
 // 판·배속 고르기(설정 칸 · 시간 칩 · F 키가 모두 이리로)
 hud.onEdition = v => { const r = edition.setLocal(v); if (!r.ok && r.reason === "account") hud.status("🎟️ 이용권은 계정에 맞춰 정해져요", { kind: "warn" });
   else if (r.ok) hud.status(edition.isPaid ? "🎟️ 유료 이용권: 이제 ⏩ 배속을 쓸 수 있어요" : "🎟️ 무료로 바꿨어요. 배속은 ×1로 돌아갔어요", { kind: edition.isPaid ? "good" : "info" }); };
 hud.onSpeed = v => { const r = v === "next" ? edition.cycleSpeed() : edition.setSpeed(+v); if (!r.ok && r.reason === "locked") { hud.speedLocked(); return; }
   if (r.ok) hud.status(r.speed > 1 ? `⏩ 배속 ×${r.speed}` : "▶ 보통 빠르기"); };
-const TIME_MODES = [["real", "실제 시간"], ["noon", "낮 고정"], ["fast", "빠르게, 1분에 한 시간"]];
+const TIME_MODES = [["game", "게임 시간"], ["noon", "낮 고정"]];   // 게임 시간: 하루 10분(world/gameClock.js) · 낮 고정: 확인용
 hud.onTimeMode = to => { const j = TIME_MODES.findIndex(m => m[0] === to), i = j >= 0 ? j : (TIME_MODES.findIndex(m => m[0] === daylight.mode) + 1) % TIME_MODES.length; daylight.mode = TIME_MODES[i][0]; daylight.last = -1; return TIME_MODES[i][1]; };
 const STYLES = [["toon", "툰"], ["clay", "클레이"], ["basic", "기본"]];
 function applyStyle(s) { toon.setStyle(s); roomView.toon.setStyle(s); peekView.toon.setStyle(s); tintGround(); try { localStorage.setItem("galmaemiman-style", s); } catch { /* 무시 */ } return STYLES.find(x => x[0] === s)[1]; }
