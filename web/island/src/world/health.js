@@ -27,7 +27,13 @@ export const sickCap = n => Math.max(1, Math.floor(n / 3));
 
 export const SICK = {
   cold: { id: "cold", name: "감기", icon: "🤧", left: 300, eff: 0.7, energy: 1.5, sat: -10, work: 0.5, enter: 3 },
+  // 탈진(2026-12-11): 기력이 바닥나 쓰러지면 걸림(World.exhaust — 면역·동시 환자 상한과 상관없이, 옮지 않음). 회복은 감기와 같은 RECOVER:
+  //  밖 0.5/초 → 480초 · 집 침대 2 → 120초 · 병원 3 → 80초 · 병원 + 당번 의사 4.5 → 약 53초. 앓는 동안 능률 ×0.6 · 피로 ×1.5 · 일 비중 ×0.3
+  exhaust: { id: "exhaust", name: "탈진", icon: "😵‍💫", left: 240, eff: 0.6, energy: 1.5, sat: -10, work: 0.3, enter: 3 },
 };
+/** 병원 침대에서 자면(쓰러져 실려 옴·앓으며 누움) 기력이 차는 빠르기(초당 전체 값): 병원 0.24 · 당번 의사나 거드는 플레이어가 있으면 0.32
+ *  (집 침대 0.16 · 건물 안 0.12 · 밖 0.08 — mind.js SLEEP_GAIN). 기력 2 → 99.5에 병원 약 406초 · 의사 약 305초 · 밖 약 1219초 */
+export const CLINIC_SLEEP = { clinic: 0.24, doctor: 0.32 };
 export const WORK_KINDS = new Set(["chop", "mine", "fish", "build", "trade", "farm"]);
 export const RECOVER = { out: 0.5, inside: 1, bed: 2, clinic: 3, doctor: 4.5 };
 export const MED_NOW = 120, MED_BOOST = 1.5;

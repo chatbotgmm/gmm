@@ -430,6 +430,13 @@ const footGlowMat = () => FOOT_GLOW_MAT ??= new THREE.ShaderMaterial({
 const frustum = new THREE.Frustum(), projView = new THREE.Matrix4(), sphere = new THREE.Sphere();
 const SIP_NEAR = 22, SIP_MAX = 8, SIP_CAFE = 10;                                    // ☕ 벤치 코코아: 카메라에서 이 거리(m) 안 · 한 화면에 많아야 8마리 · 카페 문에서 10칸 안의 벤치
 
+/** ☺️ 볼 하나(분홍 둥근 점, render/shiftFx3d.js 목욕탕 볼과 같은 색) — 갈매미 모두가 같이 씀 */
+let blushSpotTex = null;
+function makeBlushSpotTex() {
+  const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), gr = x.createRadialGradient(32, 32, 1, 32, 32, 30);
+  gr.addColorStop(0, "rgba(255,120,150,0.95)"); gr.addColorStop(1, "rgba(255,120,150,0)"); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 export class UnitViews {
   /** pool: 갈매미 모델(불러오는 중 화면에서 한 번 받아 둔 메모리 캐시, gullLoad.js GullPool — get(이름)). 모델이 없는 갈매미는 그리지 않음(캡슐 없음 · 규칙은 그대로 돎) */
   constructor(scene, world, pool = null) {
@@ -515,6 +522,34 @@ export class UnitViews {
       m.material.opacity = 0.55 * (1 - ph) * k;
     });
   }
+  /** 🐧 뒤뚱 걸음(2026-12-12): 땅에서 걸을 때 몸(모델 뿌리)을 좌우로 갸웃 + 걸음마다 통통. 걷기·달리기 동작 한 바퀴(두 걸음, 왼다리 한 번)에 맞춰 흔듦.
+   *  헤엄·앉기·들림·배·쓰러짐·건물 안은 빼고, 멈추면 0.2초에 걸쳐 0으로. swimLook이 매 프레임 기본 자세를 먼저 쓰므로 여기서는 더하기만 함. 모든 모습(새 5종 포함)에 같음 */
+  waddle(v, u, dt, walking) {
+    const body = v.ch?.root; if (!body) return;
+    const on = walking && !u.swimming && !u.sailing && !u.insideBuildingId && u.state !== "Sit" && u.state !== "Faint" && u.state !== "Held";
+    const w = v.wadK = THREE.MathUtils.clamp((v.wadK || 0) + (on ? dt : -dt) * 5, 0, 1); if (w <= 0) return;
+    const name = v.ch.anim, a = v.ch.acts?.[name], clip = a?.getClip?.();
+    let cyc = null; if (clip && clip.duration > 0 && (name === "Walk" || name === "Run")) cyc = a.time / clip.duration;
+    else v.wadPh = (v.wadPh || 0) + dt * (u.running ? 3.2 : 2.2);                  // 다른 동작으로 걸을 땐 시간으로
+    const ph = (cyc ?? v.wadPh) * Math.PI * 2, k = w * (1 - (v.swimK || 0)), run = u.running ? 0.6 : 1;
+    body.rotation.z += Math.sin(ph) * 0.085 * run * k;                              // 갸웃(약 5°, 달릴 땐 작게)
+    body.position.y += Math.abs(Math.sin(ph)) * 0.028 * (u.scale || 1) * k;        // 통통(걸음마다, 몸 크기에 비례)
+  }
+  /** ☺️ 쓰다듬으면 볼이 발그레(main.js hud.onPet → blushOn). 두 볼에 분홍 점 하나씩, 얼굴 쪽 겉에 붙여 깊이를 재므로 등을 돌리면 머리에 가려 안 보임.
+   *  자리는 모델 크기 비율(기본·새 모습 모두 볼이 키의 약 0.66 높이, 앞으로 0.23, 옆으로 ±0.13). 끝날 땐 0.6초에 걸쳐 옅어짐 */
+  blushOn(u, secs = 2.5) { const v = this.views[this.world.units.indexOf(u)]; if (v) v.blushT = Math.max(v.blushT || 0, secs); }
+  blushLook(v, u, dt) {
+    if (!(v.blushT > 0) && !v.cheeks) return;
+    v.blushT = Math.max(0, (v.blushT || 0) - dt); const a = Math.min(1, v.blushT / 0.6), show = a > 0.01 && !u.insideBuildingId;
+    if (!v.cheeks) { if (!show) return; blushSpotTex ||= makeBlushSpotTex(); v.cheeks = [-1, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: blushSpotTex, transparent: true, depthWrite: false })); sp.renderOrder = 3; sp.userData.noToon = true; sp.castShadow = false; v.g.add(sp); return sp; }); }
+    const h = Math.max(0.25, u.height ?? 0.8 * (u.scale || 1)), body = v.ch?.root, lift = body ? body.position.y : 0, tilt = body ? body.rotation.z : 0;
+    v.cheeks.forEach((sp, j) => {
+      sp.visible = show; if (!show) return; const sx = (j ? 1 : -1) * 0.13 * h, y = 0.66 * h;
+      sp.position.set(sx * Math.cos(tilt) - y * Math.sin(tilt), y * Math.cos(tilt) + sx * Math.sin(tilt) + lift, 0.235 * h);   // 뒤뚱 갸웃만큼 같이 기울임
+      sp.scale.setScalar(0.15 * h); sp.material.opacity = 0.8 * a;
+    });
+    if (!show && v.blushT <= 0) { for (const sp of v.cheeks) { sp.parent?.remove(sp); sp.material.dispose(); } v.cheeks = null; }
+  }
   /** 앉은 자세에서 엉덩이(몸통 바닥)가 몸 원점보다 얼마나 위에 있는지(m): 골반 뼈 바로 아래(수평 반지름 안)의 가장 낮은 피부 꼭짓점 */
   measureSeat(v) {
     const g = v.g, ch = v.ch; g.updateMatrixWorld(true); let hips = null, mesh = null;
@@ -551,6 +586,7 @@ export class UnitViews {
       const lie = v.lie = (v.lie || 0) + ((u.state === "Faint" ? 1 : 0) - (v.lie || 0)) * Math.min(1, dt * 6);   // 쓰러짐: 옆으로 눕힘(제 몸 기준 z축) · 몸통을 조금 띄워 땅에 안 묻히게
       g.rotation.z = lie * 1.45; if (lie > 0.01) g.position.y += lie * r * 0.6;
       const walking = !!u.path && u.pathIndex < u.path.length && u.state !== "Held";
+      if (ch) { this.waddle(v, u, dt, walking); this.blushLook(v, u, dt, camera); }   // 🐧 뒤뚱 걸음 · ☺️ 쓰다듬은 뒤 발그레 볼(그림만 — 시뮬은 그대로)
       if (ch) {
         if (ch.clip && u.clip !== ch.clip) u.clip = ch.clip;                                       // 실제 동작 길이를 AI에 알려 줌
         const restart = !!u.once && ch.onceRef !== u.once; if (u.once) ch.onceRef = u.once;      // 같은 한 번 동작을 다시 시작

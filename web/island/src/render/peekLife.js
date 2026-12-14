@@ -33,7 +33,7 @@ export const PL = {
 };
 /** 몸 반지름(칸): 섬(World.separate · units/crowd.js)과 같은 식 */
 const plR = G => 0.16 * (G.scale || 1) + 0.08;
-const PL_SICK_ICON = { cold: "🤒", flu: "🤒" };
+const PL_SICK_ICON = { cold: "🤒", flu: "🤒", exhaust: "😵‍💫" };
 /** 3단계 들르는 곳·수족관(시뮬 상태만 봄): 베이커리 빵(사건 bread가 있었던 갈매미) · 도서관 책 · 목욕탕 체온(visit.warm이 실제로 올림) · 공연장 둘 이상이면 노래 · 박물관·수족관 기증 물고기 구경 */
 export const VISIT_KINDS = new Set(["bakery", "library", "bath", "stage", "museum", "aquarium"]);
 function visitRole(u, ctx) {

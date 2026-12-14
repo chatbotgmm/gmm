@@ -41,7 +41,8 @@ export class BankPhone {
   leave() { this.closeSheet(); this.hint = false; cancelAnimationFrame(this.raf); this.busyUntil = 0; }
   /** 은행 앱 본문 누름(hud.bankClick이 먼저 부름). 처리했으면 true */
   click(e) {
-    const h = this.hud, t = e.target.closest?.("[data-bktab],[data-mint],[data-bkfront],[data-rate]"); if (!t || t.disabled) return false;
+    const h = this.hud, t = e.target.closest?.("[data-bktab],[data-mint],[data-bkfront],[data-rate],[data-tax]"); if (!t || t.disabled) return false;
+    if (t.dataset.tax) { this.taxClick(t.dataset.tax); return true; }   // 🧾 세율 ▼▲(주민 에이전트 트리거)
     if (t.dataset.rate) { this.rateClick(t.dataset.rate, t.dataset.v); return true; }   // 🏛️ 기준금리 ▼▲(개편 R4)
     if (t.dataset.bktab) { h.bankTab = t.dataset.bktab; if (h.sbody) h.sbody.scrollTop = 0; this.render(true); return true; }
     if (t.dataset.mint === "open") { this.openSheet(); return true; }
@@ -53,6 +54,13 @@ export class BankPhone {
     const h = this.hud, w = h.world, mi = w?.monInfo?.(); if (!mi) return;
     { const to = (mi.next ?? mi.rate) + (act === "up" ? RATE_STEP : -RATE_STEP);   // 판에 보이는 다음 날 금리에서 한 칸(은행장 자동은 없앰, 2026-12-08: 은행장은 귀띔만)
       if (w.setRate(to)) { h.status(`🏛️ 기준금리 ${rateText(w.monInfo().rate)}, 다음 마을 날부터 들어요`, { kind: "info" }); } }
+    this.render(true);
+  }
+  /** 🧾 세율 단추: down|up = 1%p(0~10%). 다음 세금 걷기부터 듦 → "taxPolicy" 일로 갈매미들이 반응 */
+  taxClick(act) {
+    const h = this.hud, w = h.world; if (!w?.setTax) return;
+    const to = (w.agents?.tax ?? 5) + (act === "up" ? 1 : -1);
+    if (w.setTax(to)) h.status(`🧾 세율 ${to}%, 다음 세금 걷기부터 들어요`, { kind: "info" });
     this.render(true);
   }
   sheetClick(e) {

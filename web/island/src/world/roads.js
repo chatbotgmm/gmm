@@ -13,6 +13,7 @@ import { isCold, COLD_SAT } from "./climate.js";
 import { SICK } from "./health.js";
 import { newsDay } from "./news.js";
 import { SAT_SHOP, SAT_INTEREST, SAT_PRICEUP, PRICEUP_AT } from "./monetary.js";
+import { AGR } from "../agents/residentAgent.js";
 
 export const PAVED = new Set([GroundType.Cobble, GroundType.WoodDeck]);
 export function isPaved(world, x, z) {
@@ -75,6 +76,7 @@ export function satisfaction(world, u, net = world.roads?.net) {
     if (u.shopDay === day) parts.push(["🛍️ 장 봤다", SAT_SHOP]);
     if (u.intDay === day) parts.push(["🐷 저금이 불었다", SAT_INTEREST]);
     if (mon.pi > PRICEUP_AT) parts.push(["😟 값이 자꾸 올라요", SAT_PRICEUP]); }
+  { const ag = AGR.agMoodPart(u); if (ag) parts.push(["💬 마을 소문·여론", ag]); }   // 🧠 겪은 일·들은 소문으로 오르내린 몫(agents/, 하루에 6씩 0 쪽으로 돌아옴)
   return { value: Math.max(0, Math.min(100, parts.reduce((s, p) => s + p[1], 0))), parts };
 }
 /** 포장도로로 시장이나 은행과 이어진 집 수 */

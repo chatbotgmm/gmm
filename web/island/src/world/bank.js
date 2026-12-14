@@ -81,7 +81,8 @@ export const growthCounts = def => !!def && !def.deco && !def.stairs && !def.bri
 export const downOf = (price, rate = LOAN_DOWN) => Math.ceil(price * rate);
 export const perOf = loan => Math.ceil(loan / LOAN_DAYS);
 /** 이 돈을 가진 갈매미의 하루 세금 */
-export const taxOf = coins => Math.min(TAX_CAP, Math.floor(Math.max(0, (coins || 0) - TAX_KEEP) * TAX_RATE));
+/** rate: 세율(0~0.1, 기본 5%) — 🧾 세율 조절(World.setTax). 한 마리 하루 상한도 세율에 맞춰 늘고 줆(5%면 8 그대로) */
+export const taxOf = (coins, rate = TAX_RATE) => Math.min(Math.round(TAX_CAP * rate / TAX_RATE), Math.floor(Math.max(0, (coins || 0) - TAX_KEEP) * rate));
 /** 지금 갚을 돈: 밀린 몫(loan.due, 없으면 하루 몫 per)과 남은 빚 중 적은 것. 주머니는 keep(기본 REPAY_KEEP — 옷이 필요한 갈매미는 더, World.repayKeep)을 남기고,
  *  모자라면 예금(saved)에서(못 갚으면 0, 벌 없음) */
 export const repayOf = (loan, coins, saved = 0, keep = REPAY_KEEP) => loan ? Math.max(0, Math.min(loan.due ?? loan.per, loan.left, Math.max(0, (coins || 0) - keep) + Math.max(0, saved || 0))) : 0;

@@ -18,7 +18,7 @@ import { LONG_MS, DRAG_PX } from "../systems/unitControl.js";
 import { POKE_COMBO_GAP } from "../units/poke.js";
 import { followZoomLen } from "../systems/camAssist.js";
 
-const JU_POKE_NOTES = { poke: [784, 988], sleep: [392, 330], banned: [330], sulkStart: [440, 349, 294], zoom: [659, 880, 1175] };   // main.js POKE_SFX와 같은 음(나무 소리 + 오음 음계로 오름)
+const JU_POKE_NOTES = { poke: [784, 988], sleep: [392, 330], groggy: [392, 330], forced: [330, 294, 262], rouse: [523, 659, 784], banned: [330], sulkStart: [440, 349, 294], zoom: [659, 880, 1175] };   // main.js POKE_SFX와 같은 음(나무 소리 + 오음 음계로 오름)
 const JU_HELD_TIPS = 3, JU_HELD_KEY = "galmaemiman-juice-held";             // 「들었어요」 안내는 처음 3번만(이 기기에만 셈, 저장에는 안 넣음)
 const JU_DEG = Math.PI / 180;
 const JU_EVENTS_H = { ...JU_EVENTS, buildingRemoved: b => { const r = juCellsBox(b); r.push(BUILDINGS[b.defId]?.height ?? 2); return r; } };   // 철거: 칸 가운데·큰 변 + 높이(먼지 구름을 건물 부피만큼)

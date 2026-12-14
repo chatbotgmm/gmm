@@ -4,6 +4,7 @@
 // 학습: 활동을 마치면 결과(보상)로 그 활동의 기대 보상 v를 고친다(v ← v + α(보상 − v), 이동 평균 = 간단한 강화학습).
 //       다음에 활동을 고를 때 v가 높은 활동을 더 자주 고른다 → 갈매미마다 겪은 일에 따라 취향이 달라진다.
 // 친구: 인사하면 서로 호감이 오르고, 친구를 찾아갈 때 호감 높은 쪽을 더 자주 고른다.
+import * as CH from "./chrono.js";
 export const NEED_KEYS = ["energy", "social", "fun"];
 export const LEARN_RATE = 0.15;
 const ACTIVITIES = ["rest", "wander", "forage", "visit", "zoomies", "chop", "mine", "fish", "build", "enter", "eat", "trade", "farm", "swim", "deposit", "market"];
@@ -21,7 +22,9 @@ export function initMind(u, rnd) {
 // 한 번 쉬면 서서 breathSecs(2~5초) · 벤치 benchSecs(6~12초)만 쉬고 일어남. 그 사이 기력: 서서 +0.6 + REST_GAIN · 벤치 +0.6 + BENCH_GAIN(초당).
 // 기력을 채우는 건 잠(chrono.js: 기력 SLEEP_BELOW 20 이하면 자러 감). 예전(80까지 서서 +2.0/초 · 벤치 +3.0/초 최대 30초)엔
 // 30~50 사이에서 쉬기가 기력을 다시 채워 잠 문턱 20까지 거의 안 내려갔음(시뮬: 기력 회복의 68~76%가 쉬기, 잠은 11~18% → 지금 쉬기 18~20%, 잠 65~68%). 숫자 근거는 커밋 글.
-export const REST_BELOW = 50, TIRED = 30, REST_GAIN = 0.2, BENCH_GAIN = 0.6, BREATH_EVERY = 20;
+// 2026-12-11 사용자 결정 "피로도는 수면과, 카페만 해결가능": 숨 돌리기·벤치·서서 쉬기·건물 안에 깨어 있기는 이제 기력을 채우지 않음(REST_GAIN·BENCH_GAIN 0, 아래 tickNeeds).
+//  숨 돌리기·벤치는 모습(쉬는 몸짓·재미·수다)만 남음. 기력은 잠(SLEEP_GAIN·병원 침대 HL.CLINIC_SLEEP)과 카페 한 잔(chrono.js CAFE_*, 잠깐)으로만 참
+export const REST_BELOW = 50, TIRED = 30, REST_GAIN = 0, BENCH_GAIN = 0, BREATH_EVERY = 20;
 /** 서서 숨 돌리기(초) */
 export const breathSecs = rnd => 2 + rnd() * 3;
 /** 벤치에 앉아 쉬기(초) */
@@ -38,9 +41,10 @@ const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 /** 매 프레임 욕구 변화: 시간이 지나면 줄고, 하는 일에 따라 찬다. */
 export function tickNeeds(u, dt, state, inside) {
   const n = u.needs; if (!n) return;
-  // 기력(= 100 − 피로도): 일하면 피로가 쌓이고(기력 −0.55/초), 앉아 쉬거나 자면 풀림(벤치·침대는 unitBrain에서 더)
-  const working = ["Chop", "Mine", "Build", "Farm", "Trade", "Fish", "Improve"].includes(state), resting = state === "Idle" || state === "Sleep" || state === "Sit";
-  n.energy = clamp(n.energy + dt * (state === "Sleep" ? SLEEP_GAIN.out : inside ? SLEEP_GAIN.inside : resting ? 0.6 : working ? -0.55 : -0.15));
+  // 기력(= 100 − 피로도): 일하면 피로가 쌓이고(기력 −0.55/초), 걸으면 조금(−0.15/초). 풀리는 건 잠뿐(밖 잠 out · 건물 안 잠 inside · 침대·병원은 unitBrain에서 더)과 카페 한 잔(unitBrain).
+  //  서서·앉아 쉬기(Idle·Sit)·쓰러짐(Faint)·건물 안에 깨어 있기는 기력이 그대로(쌓이지도 풀리지도 않음) — 2026-12-11 사용자 결정 "피로도는 수면과, 카페만 해결가능"
+  const working = ["Chop", "Mine", "Build", "Farm", "Trade", "Fish", "Improve"].includes(state), resting = state === "Idle" || state === "Sit" || state === "Faint";
+  n.energy = clamp(n.energy + dt * (state === "Sleep" ? SLEEP_GAIN.out : inside ? (u.insideAct === "sleep" ? SLEEP_GAIN.inside : 0) : resting ? 0 : working ? -0.55 : -0.15));
   n.social = clamp(n.social + dt * (inside ? 0.8 : -0.12));
   n.fun = clamp(n.fun + dt * (state === "Zoomies" || state === "Swim" ? 4 : state === "Fish" ? 0.8 : -0.1));
 }
@@ -52,7 +56,7 @@ export function needMult(u, kind) {
   if (kind === "enter") return 0.4 + (100 - n.energy) / 50 + (100 - n.social) / 50;          // 집 구경(화면에서 사라짐)은 지치거나 친구가 그리울 때 주로
   if (kind === "visit") return 1 + (100 - n.social) / 22;
   if (kind === "zoomies" || kind === "wander" || kind === "swim") return 1 + (100 - n.fun) / 30;
-  if (WORK.has(kind)) return clamp(n.energy / 60, 0.25, 1.3);
+  if (WORK.has(kind)) return CH.grinding(u) ? 1.3 : clamp(n.energy / 60, 0.25, 1.3);   // 😫 무리파·억지로 일하는 중엔 지쳐도 일 비중이 안 줄어듦(chrono.js)
   return 1;
 }
 /** 배운 취향에 따른 배율(기대 보상이 높을수록 자주). */

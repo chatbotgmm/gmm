@@ -36,6 +36,11 @@ export const POKE_TABLE = {
   "물방울":  { act: "hop",   lines: ["퐁!", "찰방찰방~", "바다 가자!", "물 튄다~"] },
   "불씨":    { act: "hop",   lines: ["앗 뜨거!", "화르륵!", "불똥 조심~", "따뜻하지?"] },
   "그림자":  { act: "aside", lines: ["…", "……저리 가", "…조용히 해 줘", "…뭐야"] },
+  "정령":    { act: "hop",   lines: ["살랑~", "꽃잎 날린다~", "후후, 안녕", "연꽃 향기 나지?"] },
+  "어인":    { act: "look",  lines: ["뭐야, 물고기 줄 거야?", "첨벙!", "바다 냄새 나지?", "흥, 안녕"] },
+  "고블린":  { act: "aside", lines: ["뭐, 뭐야!", "아무것도 안 훔쳤어", "쉿…", "킥킥"] },
+  "노움":    { act: "look",  lines: ["안경 떨어지겠다~", "뭐 고칠 거 있어?", "음, 무슨 일이지?", "연장 조심!"] },
+  "도깨비":  { act: "hop",   lines: ["씨름 한 판 할래?", "으랏차!", "헤헤, 나 힘세다", "금 나와라 뚝딱!"] },
 };
 export const POKE_SLEEP = ["음냐…", "으응… 5분만…", "zZ… 뒤척뒤척", "쿨…"];
 export const POKE_BAN_TAP = secs => `😤 흥… (${secs}초)`;          // 금지 동안 톡: 남은 시간
@@ -93,7 +98,9 @@ export class Poke {
       if (isAsleep(u)) return { kind: "sulkStart", ban: POKE_BAN, asleep: true, line: say(POKE_SLEEP_SULK, 3) };
       face(true); return { kind: "sulkStart", ban: POKE_BAN, line: say(POKE_SULK_START[s.k++ % POKE_SULK_START.length], 3) };
     }
-    if (isAsleep(u)) {                                                         // 💤가 커졌다가 뒤척임(안 깨움)
+    if (isAsleep(u)) {                                                         // 💤 깨우기(2026-12-11): 피로가 풀렸으면 일어나 일하러, 아니면 한 번 뒤척이고(😪) 그동안 또 누르면 억지로 깨움(unitBrain rouse)
+      const rz = _pokeApi.rouse?.(u, w, rnd);
+      if (rz && rz.kind !== "faint") { this.later = this.later.filter(l => l.u !== u); return { kind: rz.kind, energy: rz.energy, line: u.emoteText }; }
       emote(u, "💤💤", 0.9); const line = POKE_SLEEP[s.k++ % POKE_SLEEP.length];
       this.later.push({ u, at: now + 0.8, f: () => { if (!isAsleep(u)) return; if (!u.insideBuildingId) u.heading += Math.PI * (0.4 + 0.3 * rnd()); emote(u, line, 2.2); } });
       return { kind: "sleep", line };

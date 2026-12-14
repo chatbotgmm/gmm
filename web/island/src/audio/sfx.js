@@ -21,10 +21,10 @@ const FILE_EQ = { metalPot1: 1.6, metalPot2: -1.6, metalPot3: -12.2, metalClick:
 export const juFileGain = f => 10 ** ((-(FILE_DB[f] ?? -6) + (FILE_EQ[f] ?? 0)) / 20);
 // 소리마다 최소 간격(초). 불꽃 펑은 0.6초(발소리는 sfx.step이 따로: 갈매미마다 걸음대로 + 둘레 갈매미 발소리끼리 0.1초 · 초당 3개). 우선순위 1(배경 일)은 배속을 곱함 — 간격이 0.08초라 ⏩×3에서 줄어드는 몫은 작음(바쁜 섬 10분 두 번씩 잼: 찍기·캐기 분당 수가 ×1의 2.3~2.8배 → 1.9~2.7배)
 const GAP = { chop: 0.08, mine: 0.08, hammer: 0.08, paint: 0.09, coins: 0.15, click: 0.04, fwPop: 0.6, no: 0.25,
-  thud: 0.05, pop: 0.04, whoop: 0.06, plink: 0.025, twinkle: 0.08, bonk: 0.08, crumble: 0.15, whoosh: 0.08, tick: 0.03 };
-const JU_SFX_RANGE = { fwPop: 60 }, JU_SFX_VOL = {};   // 불꽃 펑은 부두가 멀어도 60 m까지
+  thud: 0.05, pop: 0.04, whoop: 0.06, plink: 0.025, twinkle: 0.08, bonk: 0.08, crumble: 0.15, whoosh: 0.08, tick: 0.03, maem: 0.32, maem1: 0.25 };
+const JU_SFX_RANGE = { fwPop: 60, maem: 20, maem1: 20 }, JU_SFX_VOL = {};   // 🐣 갈매미 목소리는 20 m 안(가까이 볼 때만)   // 불꽃 펑은 부두가 멀어도 60 m까지
 // 우선순위: 0 발소리·배경음 · 1 배경(갈매미 혼자 하는 일) · 2 손(단추·놓기·쿵) · 3 보상(종소리)
-const JU_SFX_PRI = { chop: 1, mine: 1, hammer: 1, creak: 1, splash: 1, thunder: 0, fwPop: 1 };
+const JU_SFX_PRI = { chop: 1, mine: 1, hammer: 1, creak: 1, splash: 1, thunder: 0, fwPop: 1, maem: 1, maem1: 1 };
 // 보상 종(우선순위 3 chime: 팡파르·소원·알림·완공 종 등)은 +3.5 dB — 배경 일 소리보다 크게 들리게(결정 D3)
 const JU_REWARD_GAIN = 1.5;
 /** 안전 클리퍼 곡선(입력 ±JU_CLIP_K를 ±1로 줄여 받음): |x| ≤ 0.75면 그대로, 넘으면 0.97로 부드럽게 다가감(tanh) */
@@ -195,6 +195,15 @@ export class Sfx {
   /** 에취(합성): 짧게 들이쉬는 소리 + 터지는 숨. pos가 멀면 작게 */
   sneeze(pos, vol = 1) { if (!this.ctx) return; const k = this.gainAt(pos) * vol; if (k < 0.02 || !this.ok("sneeze", 1)) return; const t = this.ctx.currentTime, out = this.voice(1, t, 0.6, "sfx"); if (!out) return;
     this.noiseBurst(t, 0.18, 0.08 * k, 900, 1800, 1.5, out); this.noiseBurst(t + 0.24, 0.32, 0.45 * k, 4200, 1100, 1.1, out); this.tone(520, t + 0.24, 0.12, 0.05 * k, "triangle", out); }
+  /** 🐣 갈매미 목소리 「매앰」(합성, 이야기의 「아기 새들이 매미처럼 '매앰' 하고 운다」): 말풍선이 새로 뜰 때(render/life.js onSay). 생각(💭)·잠(zZ)·말없음(…)·입질(❗)은 소리 없음.
+   *  몸이 클수록 낮게(자이언트) · 작을수록 높게(미니), 갈매미마다 목소리 높이가 조금씩 다름(번호로 정함 — 월드 난수는 안 씀). 짧은 말(그림 하나·두 글자)은 「맴」 한 번 */
+  gullVoice(u, text, pos = null) {
+    if (!this.ctx || !u || text == null) return; const t = String(text).trim(); if (!t) return;
+    if (t.startsWith("💭") || /^(…|\.{2,}|z+Z|Z+z|zZ)/i.test(t) || t === "❗") return;
+    const s = Math.max(0.25, u.scale || 1), id = String(u.unitId ?? ""); let hsh = 7; for (const ch of id) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
+    const rate = Math.min(1.45, Math.max(0.7, 1 / Math.sqrt(s))) * (0.93 + (hsh % 15) / 100);
+    this.play([...t].length <= 2 ? "maem1" : "maem", { pos, vol: 0.8, rate, rateVar: 0.04, volVar: 0.08 });
+  }
   fanfare() { this.chime([523, 659, 784, 1047], 0.12, 0.25); }
   /** 소환 종. defer(이름) → true면 지금은 안 냄(render/juice.js: 플레이어가 누른 소환은 알이 깨지는 순간에 force로 냄) */
   summon(force = false) { if (!force && this.defer?.("summon")) return; this.chime([659, 880, 1319], 0.07, 0.2); }
@@ -231,5 +240,20 @@ const JU_SYNTH = {
   whoosh:  { dur: 0.19, make: (s, t, k, r, o) => s.noiseBurst(t, 0.18, 1.68 * k, 500 * r, 1800 * r, 1, o) },
   tick:    { dur: 0.04, make: (s, t, k, r, o, f) => s.tone((f || 1568) * r, t, 0.035, 0.84 * k, "triangle", o) },
 };
+// 🐣 「매앰」: 톱니파 → 입 다문 「ㅁ」(낮은 거름)에서 「애」(거름을 열고 두 모음 봉우리 950·2100 Hz를 키움)로, 끝에 다시 「ㅁ」.
+//  높낮이는 살짝 올라갔다 내려오고, 중간부터 떨림(8 Hz). 「매앰」은 가운데서 한 번 숨을 고름(두 마디), 「맴」은 짧게 한 마디
+function juMaem(s, t, k, r, o, len, two) {
+  const c = s.ctx, f0 = 540 * r, end = t + len, osc = c.createOscillator(), vib = c.createOscillator(), vg = c.createGain(), lp = c.createBiquadFilter(), p1 = c.createBiquadFilter(), p2 = c.createBiquadFilter(), g = c.createGain();
+  osc.type = "sawtooth"; osc.frequency.setValueAtTime(f0 * 0.9, t); osc.frequency.exponentialRampToValueAtTime(f0 * 1.16, t + len * 0.4); osc.frequency.exponentialRampToValueAtTime(f0 * 0.98, end);
+  vib.frequency.value = 8; vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(f0 * 0.03, t + len * 0.55); vib.connect(vg).connect(osc.frequency);
+  lp.type = "lowpass"; lp.Q.value = 0.7; lp.frequency.setValueAtTime(420 * r, t); lp.frequency.exponentialRampToValueAtTime(3400 * r, t + 0.06); lp.frequency.setValueAtTime(3400 * r, end - len * 0.3); lp.frequency.exponentialRampToValueAtTime(520 * r, end);
+  p1.type = "peaking"; p1.frequency.value = 950 * r; p1.Q.value = 2.5; p1.gain.value = 9; p2.type = "peaking"; p2.frequency.value = 2100 * r; p2.Q.value = 3; p2.gain.value = 6;
+  const peak = 0.42 * k; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.025);
+  if (two) { g.gain.linearRampToValueAtTime(peak * 0.55, t + len * 0.42); g.gain.linearRampToValueAtTime(peak, t + len * 0.56); }
+  g.gain.setValueAtTime(peak * 0.95, end - len * 0.3); g.gain.exponentialRampToValueAtTime(0.0001, end);
+  osc.connect(lp).connect(p1).connect(p2).connect(g).connect(o); osc.start(t); vib.start(t); osc.stop(end + 0.05); vib.stop(end + 0.05);
+}
+JU_SYNTH.maem = { dur: 0.4, make: (s, t, k, r, o) => juMaem(s, t, k, r, o, 0.38, true) };
+JU_SYNTH.maem1 = { dur: 0.24, make: (s, t, k, r, o) => juMaem(s, t, k, r, o, 0.22, false) };
 JU_SYNTH.fwPop = JU_SYNTH.thud;   // 🎆 불꽃 펑(이름만 다름: 최소 간격 0.6초 · 배경 우선순위 · 부두 자리)
 JU_SYNTH.no = JU_SYNTH.bonk;      // 공용 「안 돼요」(sfx.no)

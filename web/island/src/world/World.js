@@ -76,6 +76,13 @@ import * as FH from "./farmHand.js";
 import * as LV from "./leaving.js";
 import { STORY_PIECES, STORY_CHAPTERS, STORY_CHAIR, STORY_WAVE_SECS } from "../data/story.js";
 import { SPARKLE_EVERY, SPARKLE_FIRST, SPARKLE_PICK_R, SPARKLE_WHERE, SPARKLE_FIRST_WHERE, sparkleNextWhere, sparkleSeed, sparkleCells, sparkleCellFree, rollSparkles, sparklesFromSave, sparkleRoom, sparkleLife, sparkleDusk, sparkleKinds, rareSparkleOf } from "./sparkles.js";
+import { AGD, AG_EVENTS, agentOnEvent, agentStep } from "../agents/agentDirector.js";
+import { AGR } from "../agents/residentAgent.js";
+import { LEGACY_UNITS } from "../data/catalog.js";
+import { WORK_DROP, furniUse } from "../units/unitBrain.js";
+import { KR } from "./kiruk.js";
+import { roadWant } from "./roadAsk.js";
+import * as CH from "../units/chrono.js";
 
 /**
  * 새 넓은 섬에 공식은행을 놓음(예전 저장을 불러올 땐 쓰지 않음). 난수를 쓰지 않아 같은 섬 → 같은 자리.
@@ -198,7 +205,9 @@ export class World {
     this.foodIdx0 = null;                                                         // 저장고가 풀기 전 음식 값 지수(물가 P 곱하기 전, updatePrices가 5초마다 셈. 저장 안 함)
     this.granaryLog = GR.granaryLogFromSave(extra.granaryLog);                    // 저장고 오늘 기록 { day, stock 맡긴 개수, buy 사 먹은 수, free 나눠 받은 수 } — 날이 바뀌면 0부터(granary.js)
     // 소식지: 기억할 만한 일 { day, t, icon, text, weight } · 마지막으로 알린 계절 · 저장한 실제 시각(밖에서 넣어 줌, 다녀온 사이 편지용)
-    this.msgs = MSG.boxFromSave(extra.msgs);                                       // 💬 메시지·📞 통화 기록(개편 R2, world/messages.js): 화면이 받아 적기만 함 — 마을 규칙과 난수는 안 씀. 예전 저장엔 없음 → 빈 상자
+    this.msgs = MSG.boxFromSave(extra.msgs);
+    this.agents = AGD.agentsFromSave(extra.agents);                                // 🧠 주민 에이전트(agents/): 세율 · 마을 게시판 · 오늘 퍼진 소문 · 항의. 갈매미 기억은 fromJSON 끝에서
+    this.kiruk = KR.kirukFromSave(extra.kiruk);                                    // 📸 끼룩 사진 글과 프로필(world/kiruk.js): 사진은 쪽지만 저장, 그림은 화면이 다시 찍음                                       // 💬 메시지·📞 통화 기록(개편 R2, world/messages.js): 화면이 받아 적기만 함 — 마을 규칙과 난수는 안 씀. 예전 저장엔 없음 → 빈 상자
     this.newsLog = newsFromSave(extra.newsLog); this.newsSeason = extra.newsSeason ?? null; this.savedAt = Number.isFinite(extra.savedAt) ? extra.savedAt : null;
     // 수족관: 기증한 물고기 종류 { id: true } · 종류별 가장 큰 크기(cm) · 받은 기증 기념 선물 수(예전 저장엔 없음 → 처음부터)
     this.donated = donatedFromSave(extra.donated); this.fishRecord = recordsFromSave(extra.fishRecord); this.donateGifts = Math.max(0, Math.min(DONATE_GIFTS.length, extra.donateGifts | 0));
@@ -458,7 +467,7 @@ export class World {
   /** 성향 맞히기(카드 칩): 변신할 때 맞혔으면 도장 하나 */
   guessDisp(unitId, disp) { const u = this.units.find(o => o.unitId === unitId); if (!u || u.evo || !EV.DISPS.includes(disp)) return false; u.guess = disp; return true; }
   on(ev, fn) { (this.listeners[ev] ||= []).push(fn); }
-  emit(ev, arg) { this.growthOf(ev, arg); this.fameOf(ev, arg); this.noteNews(ev, arg); for (const fn of this.listeners[ev] || []) fn(arg); this.noteDaily(ev, arg); if (STORY_EVENTS.has(ev)) this.storyEvent(ev, arg); }
+  emit(ev, arg) { this.growthOf(ev, arg); this.fameOf(ev, arg); this.noteNews(ev, arg); for (const fn of this.listeners[ev] || []) fn(arg); this.noteDaily(ev, arg); if (STORY_EVENTS.has(ev)) this.storyEvent(ev, arg); if (AG_EVENTS.has(ev)) agentOnEvent(this, ev, arg); }
   // ---- 오늘의 부탁(daily.js)
   /** 실제 날짜 열쇠(YYYY-MM-DD)를 받음: 날짜가 바뀌었으면(처음이면) 새 부탁을 고름 → 나아간 것은 처음부터, 못 끝낸 부탁은 사라짐. 새로 골랐으면 true */
   setDay(key) { if (!key) return false; if (this.daily?.key === key) { this.topUpDaily(); return false; } this.daily = rollDaily(key, this); this._dailyN = this.units.length; this.winterHint(key); return true; }
@@ -594,12 +603,12 @@ export class World {
   }
 
   /** 옛 섬·옛 저장: 모습 이름마다 한 마리(UNITS 차례 · seededRandom(99) 차례를 그대로 지켜 옛 섬의 다음 진행이 같음). id = u{UNITS 차례+1}, 이름 = 모습 이름(옮기기가 나중에 새 이름을 줌) */
-  spawnUnits(names = UNITS.map(u => u.name)) { return this.spawnLegacy(names); }
-  spawnLegacy(names = UNITS.map(u => u.name)) {
+  spawnUnits(names = LEGACY_UNITS.map(u => u.name)) { return this.spawnLegacy(names); }
+  spawnLegacy(names = LEGACY_UNITS.map(u => u.name)) {
     const r = seededRandom(99);
-    UNITS.forEach((u, i) => {
+    LEGACY_UNITS.forEach((u, i) => {
       if (!names.includes(u.name)) return;
-      const a = i / UNITS.length * Math.PI * 2, c = this.center, spot = nearestWalkable(this.grid, Math.floor(c.x + Math.cos(a) * 5), Math.floor(c.z + Math.sin(a) * 5));
+      const a = i / LEGACY_UNITS.length * Math.PI * 2, c = this.center, spot = nearestWalkable(this.grid, Math.floor(c.x + Math.cos(a) * 5), Math.floor(c.z + Math.sin(a) * 5));
       this.addUnit(u, i, spot[0] + 0.5, spot[1] + 0.5, r); this.formsSeen.add(u.name);
     });
   }
@@ -987,7 +996,7 @@ export class World {
         if (!u.loan) { if (talk) emote(u, "🏠 집값 다 갚았다!", 2.4); said = true; this.emit("loanPaid", { u }); }
         else if (!k && out) { emote(u, "집값은 다음에 갚을게…", 2); said = true; }
       }
-      const t = BK.taxOf(u.coins); if (!t) continue;
+      const t = BK.taxOf(u.coins, this.taxRate()); if (!t) continue;
       u.coins -= t; this.deposit(t, "tax"); total += t; n++;
       if (out && !said) emote(u, `🏦 -${t}`, 1.6);
     }
@@ -1088,6 +1097,13 @@ export class World {
     const mon = this.bank?.mon; if (!this.monOn() || !(+rate >= RT.RATE_MIN && +rate <= RT.RATE_MAX)) return false;
     rate = RT.rateFix(rate); const from = mon.rate; mon.rate = rate;
     if (from !== rate) this.emit("monRate", { from, to: rate }); return true;
+  }
+  /** 🧾 세율(0~0.1): 마을 세율(%) ÷ 100. 기본 5% */
+  taxRate() { return (this.agents?.tax ?? 5) / 100; }
+  /** 🧾 세율(%) 0~10, 1%p 눈금(은행 앱 기준금리 옆). 다음 세금 걷기부터 듦. 바꾸면 "taxPolicy" 일 → 주민 에이전트가 반응(agents/agentDirector.js) */
+  setTax(pct) {
+    pct = Math.round(+pct); if (!this.agents || !(pct >= 0 && pct <= 10)) return false;
+    const from = this.agents.tax; this.agents.tax = pct; if (from !== pct) this.emit("taxPolicy", { from, to: pct }); return true;
   }
   /** 다음 마을 날 들 기준금리(%): 플레이어가 고른 값(은행장 자동은 없앰, 2026-12-08) */
   rateNext() { return this.monOn() ? this.bank.mon.rate : null; }
@@ -1357,6 +1373,7 @@ export class World {
   buyCocoa(u, bar = null, b = null) {
     const price = CLIM.COCOA_PRICE; if ((u.coins || 0) < price) return false;
     u.coins -= price; this.deposit(price, "returned", "shop"); u.bodyT = Math.min(CLIM.BODY_NORMAL, (u.bodyT ?? CLIM.BODY_NORMAL) + CLIM.COCOA_WARM);
+    if (CH.cafeLift(u, this.time) > 0) emote(u, "☕ 기운 난다!", 2.2);             // ☕ 한 잔 = 잠깐 기운(chrono.js CAFE_*, 끝나면 도로 빠짐)
     this.emit("cocoa", { u, price, b: b || (u.insideBuildingId && this.buildings.get(u.insideBuildingId)) || null, barista: bar?.name || null }); return true;   // b·barista: 들여다보기(render/peek.js)가 카운터에서 받는 모습으로
   }
   // ---- ☕ 바리스타(cafe.js): 카페 당번. 플레이어가 카페 카드에서 정함(당번 의사와 같은 방식)
@@ -1607,9 +1624,15 @@ export class World {
     if (!u.insideBuildingId) emote(u, "🤧 에취!", 2.4);
     this.emit("sick", { u, kind, from, why, first: this.healthStats.sick === 1 }); return true;
   }
+  /** 😵‍💫 탈진(쓰러짐 — unitBrain faintNow): 면역·동시 환자 상한과 상관없이 걸림(옮지 않음). 이미 앓는 중이면 그대로. 걸렸으면 true */
+  exhaust(u) {
+    if (!u || u.sick) return false;
+    u.sick = HL.newSick("exhaust"); this.healthStats.sick++;
+    this.emit("sick", { u, kind: "exhaust", from: null, why: "faint", first: false }); return true;
+  }
   /** 다 나음: 면역(IMMUNE_SECS). 당번 의사 품삯은 환자 수가 아니라 자리에 있는 시간으로(stepDuty, duty.js) */
   heal(u, where = "out") {
-    const s = u.sick; if (!s) return false; u.sick = null; u.immune = HL.IMMUNE_SECS;
+    const s = u.sick; if (!s) return false; u.sick = null; if (s.kind !== "exhaust") u.immune = HL.IMMUNE_SECS;   // 탈진은 면역을 주지 않음(감기에 안 걸리는 시간이 생기지 않게)
     const b = u.insideBuildingId && this.buildings.get(u.insideBuildingId), doc = b && BUILDINGS[b.defId].clinic ? this.doctorIn(b) : null;
     if (!u.insideBuildingId) emote(u, "다 나았다! ♪", 2.4);
     this.emit("healed", { u, kind: s.kind, where, doctor: doc?.name || null }); return true;
@@ -1859,6 +1882,9 @@ export class World {
   updateRoads() {
     const net = RD.roadNet(this); this.roads = { net };
     for (const u of this.units) { const s = RD.satisfaction(this, u, net); u.sat = s.value; u.satParts = s.parts; }
+
+    // 길이 이어져 더 바랄 게 없으면 부탁을 바로 지움(갈매미가 오래 자는 동안 지난 부탁이 남지 않게 — 잠은 askRoad를 부르지 않음)
+    if (this.roadAsks) for (const [k, a] of [...this.roadAsks]) if (!a.u || !roadWant(this, a.u)) { this.roadAsks.delete(k); if (a.u) a.u.roadAskAt = null; }
   }
   avgSat() { return this.units.reduce((a, u) => a + (u.sat ?? 50), 0) / Math.max(1, this.units.length); }
   // ---- ⭐ 별(fame.js): 평판은 이미 있는 일에서(주민 소원 · 축제 · 이야기 고치기). 난수를 쓰지 않음
@@ -3589,6 +3615,7 @@ export class World {
       u.x = exact ? clampIn(at.x, x + 0.15, x + 0.85) : spot[0] + 0.5; u.z = exact ? clampIn(at.z, z + 0.15, z + 0.85) : spot[1] + 0.5; u.y = this.standHeight(u.x, u.z); setIdle(u, this.rnd, this);
       const act = interactNear(u, this, this.rnd, 2.6, b);
       if (!act) { emote(u, "휴…"); this.notice(u.x, u.z, "drop", u); return { ok: true }; }
+      if (WORK_DROP.has(act.kind) && u.needs && u.needs.energy <= CH.SLEEP_BELOW) { u.pushT = CH.PUSH_SECS; u.grindSaid = true; emote(u, "😫 졸린데…", 2.2); return { ok: true, act, pushed: true }; }   // 😫 지친(잠 문턱 아래) 갈매미에게 일을 시킴: PUSH_SECS초 동안 잠 문턱을 무시하고 일함(쓰러지면 병원)
       return { ok: true, act };
     }
     if (this.grid.inBounds(x, z) && this.grid.isWater(x, z)) {                                          // 물가(땅에서 2칸 안) 물에 놓으면 헤엄
@@ -3599,6 +3626,8 @@ export class World {
     return { ok: false, reason: b ? "공사장 문 앞이 막혀 있어요" : this.grid.isWater(x, z) ? "바다에는 내려놓을 수 없어요" : "거기에는 내려놓을 수 없어요" };
   }
 
+  /** 🛋️ 방 화면 가구 카드의 「쓰게 하기」(unitBrain furniUse). { ok, say, u? } */
+  useFurniture(b, o) { return furniUse(this, b, o, this.rnd); }
   update(dt) {
     this.time += dt;
     if (this.shaping.size) this.stepShaping(dt);
@@ -3617,6 +3646,7 @@ export class World {
     this.air = this.airNow();
     for (const u of this.units) { if (u.evoFx) { this.stepEvoFx(u, dt); this.crowd.move(u); continue; } updateUnit(u, dt, this, this.rnd); this.crowd.move(u); }   // 변신 연출 중(약 2.2초)엔 제자리에서 빙글
     this.stepHealth(dt); this.stepEvolve(dt); this.stepFade(); this.stepLeaving(dt);
+    agentStep(this, dt);                                                          // 🧠 주민 에이전트: 0.5초마다 생각 줄 · 사교 거점 소문 · 여론(agents/agentDirector.js)
     this.separate();
   }
   // 겹친 갈매미를 살짝 밀어냄. 밀린 자리가 걸을 수 없는 칸이면 밀지 않는다.
@@ -3907,7 +3937,7 @@ export class World {
       nightLight: NL.loveToSave(this.units),                                       // 🌙 갈매미마다 불빛 배움(nightLight.js, 0은 안 적음)
       skySeen: this.skySeen, firstSnowYear: this.firstSnowYear, beachSeen: this.beachSeen,
       festival: this.festival, festivals: this.festivals,
-      daily: this.daily, stamps: this.stamps, stampBought: this.stampBought, dreamPurse: this.dreamPurse, dreamBought: this.dreamBought, dreamBoat: this.dreamBoat, shiftBook: this.shiftBook, farmBook: this.farmBook, greetDay: this.greetDay, msgs: MSG.boxToSave(this.msgs),
+      daily: this.daily, stamps: this.stamps, stampBought: this.stampBought, dreamPurse: this.dreamPurse, dreamBought: this.dreamBought, dreamBoat: this.dreamBoat, shiftBook: this.shiftBook, farmBook: this.farmBook, greetDay: this.greetDay, msgs: MSG.boxToSave(this.msgs), kiruk: KR.kirukToSave(this.kiruk), agents: AGD.agentsToSave(this),
       sparkles: this.sparkles.filter(s => !s.story).map(({ k, x, z, t, rare }) => rare ? { k, x, z, t, r: 1 } : { k, x, z, t }), sparkClock: this.sparkClock, sparkNext: this.sparkNext, waveClock: this.waveClock, story: ST.storyToSave(this.story),
       buildings: [...this.buildings.values()].map(b => ({ id: b.id, defId: b.defId, x: b.x, z: b.z, rot: b.rot, hits: b.hits, interior: b.interior, owner: b.owner || null, ...(b.mates?.length ? { mates: b.mates } : {}), ...(b.bonus > 0 && !this.isDone(b) ? { bonus: b.bonus, bonusPaid: b.bonusPaid || 0 } : {}), order: b.order ? { by: b.order.by, left: b.order.left } : null, ...(b.doctor ? { doctor: b.doctor } : {}), ...(b.barista ? { barista: b.barista } : {}), ...(b.banker ? { banker: b.banker } : {}), ...(b.keeper ? { keeper: b.keeper } : {}), ...(b.dutyT > 0 ? { dutyT: Math.round(b.dutyT * 10) / 10 } : {}), ...(b.upFrom ? { up: b.upFrom } : {}), ...(b.small ? { small: 1 } : {}), ...(GR.matSum(b.mat) > 0 ? { mat: { ...b.mat } } : {}) })), fount: FSZ.FOUNT_SAVE };   // fount: 3×3 분수를 아는 저장(없으면 예전 2×2 → 불러올 때 넓혀 봄)
   }
@@ -3965,6 +3995,7 @@ export class World {
     w.storyRestoreSparks();                                                       // 🗝️ 줍지 않은 이야기 반짝이를 다시 놓음(그사이 막힌 칸이면 옆 칸)
     if (!j.ownership) { w.migrateOwnership(); if (!w.ownershipPending && w.aquariumB()) w.donateStashes(); }   // 소지품 개편 전 저장: 한 번만(다시 저장하면 ownership 표시가 붙음). 수족관이 있으면 옮겨 받은 물고기를 바로 기증
     w.matFix();                                                                   // 저장고 재료 몫이 마을 재료보다 많으면 맞춤(예전 저장엔 없음 → 모두 은행 창고)
+    AGR.agUnitsFromSave(w.units, j.agents);                                       // 🧠 갈매미 기억 · 여론 몫(예전 저장엔 없음 → 빈 기억)
     w.nextId = j.nextId; return w;
   }
 }

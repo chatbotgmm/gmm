@@ -6,13 +6,14 @@ import { seededRandom } from "../src/util.js";
 import { PERSONA } from "../src/data/catalog.js";
 import { Poke, POKE_TABLE, POKE_SLEEP, POKE_COMBO, POKE_COMBO_GAP, POKE_SULK, POKE_BAN, POKE_ZOOM_REST, POKE_SULK_START, POKE_SLEEP_SULK, POKE_BAN_HOLD, comboKind } from "../src/units/poke.js";
 import { BASE_FORM } from "../src/world/evolve.js";
+import * as CH from "../src/units/chrono.js";
 
 const fresh = (seed = 3) => { const w = World.create(7, seededRandom(seed), { wild: true, firstGull: true }); w.instantBuild = true; return w; };
 const idle = (u, w) => { u.state = "Idle"; u.once = null; u.path = null; u.insideBuildingId = null; u.timer = 5; };
 
-test("반응 표: PERSONA 9종 모두, 대사 3~4개, 몸짓 이름이 정해진 것", () => {
+test("반응 표: PERSONA 14종 모두(새 모습 다섯 포함), 대사 3~4개, 몸짓 이름이 정해진 것", () => {
   assert.deepEqual(Object.keys(POKE_TABLE).sort(), Object.keys(PERSONA).sort());
-  assert.equal(Object.keys(POKE_TABLE).length, 9);
+  assert.equal(Object.keys(POKE_TABLE).length, 14);
   for (const [n, r] of Object.entries(POKE_TABLE)) {
     assert.ok(r.lines.length >= 3 && r.lines.length <= 4, n);
     assert.ok(["hop", "flee", "slow", "aside", "look"].includes(r.act), n);
@@ -55,10 +56,14 @@ test("일하는 중이면 말풍선만(하던 일을 안 끊음)", () => {
   }
 });
 
-test("자는 갈매미: 💤가 커졌다가 뒤척임, 깨우지 않음", () => {
-  const w = fresh(), u = w.units[0], p = new Poke(w, 5); u.state = "Sleep"; u.insideBuildingId = null; u.heading = 0;
-  const r = p.poke(u); assert.equal(r.kind, "sleep"); assert.ok(POKE_SLEEP.includes(r.line)); assert.equal(u.emoteText, "💤💤");
-  p.step(0.9); assert.equal(u.emoteText, r.line); assert.notEqual(u.heading, 0, "뒤척"); assert.equal(u.state, "Sleep", "안 깸");
+// 2026-12-11 사용자 결정(깨우기, 숫자는 chrono.js): 자는 갈매미를 톡 → 기력 ROUSE_OK 이상이면 일어나 일하러 · 아래면 GROGGY_SECS초 😪(그대로 잠) · 그 사이 또 톡 → 억지로 일어나 PUSH_SECS초 일함
+test("자는 갈매미 톡: 피로가 풀렸으면 일어남 · 지쳤으면 😪 눈만 떴다가 · 한 번 더 누르면 억지로 일어남", () => {
+  const w = fresh(), u = w.units[0], p = new Poke(w, 5); u.state = "Sleep"; u.insideBuildingId = null; u.needs.energy = CH.ROUSE_OK + 10;
+  const r = p.poke(u); assert.equal(r.kind, "rouse"); assert.notEqual(u.state, "Sleep", "일어남"); assert.match(u.emoteText, /잘 잤다/);
+  const v = w.units[0], q = new Poke(w, 6); v.state = "Sleep"; v.needs.energy = CH.ROUSE_OK - 30; v.pushT = 0;
+  const g = q.poke(v); assert.equal(g.kind, "groggy"); assert.equal(v.state, "Sleep", "눈만 뜸"); assert.match(v.emoteText, /^😪/); assert.equal(v.groggyT, CH.GROGGY_SECS);
+  const f = q.poke(v); assert.equal(f.kind, "forced"); assert.notEqual(v.state, "Sleep", "억지로 일어남"); assert.equal(v.pushT, CH.PUSH_SECS); assert.ok(CH.grinding(v));
+  assert.ok(POKE_SLEEP.length > 0, "뒤척임 대사는 남아 있음(깨우기를 못 쓸 때)");
 });
 
 test("연타 5번: 활발한 갈매미는 뛰어놀기, 바로 또 연타하면 삐침 · 간격이 길면 연타가 아님", () => {
@@ -78,8 +83,9 @@ test("연타 끝: 자이언트·그림자·잠·지침은 삐침, 삐침은 저�
   u.form = "그림자"; assert.equal(comboKind(u), "sulk");
   u.form = "기본"; assert.equal(comboKind(u), "zoom"); u.needs.energy = 10; assert.equal(comboKind(u), "sulk"); u.needs.energy = 80;
   u.state = "Sleep"; assert.equal(comboKind(u), "sulk");
-  const p = new Poke(w, 5); for (let i = 0; i < POKE_COMBO; i++) p.poke(u);
-  assert.equal(u.state, "Sleep", "자는 갈매미는 삐쳐도 안 깸"); assert.ok(p.sulking(u));
+  // 자는 갈매미를 연타하면 첫 톡에 깸(2026-12-11 깨우기, 기력 80 ≥ ROUSE_OK) → 잠든 채 삐치는 일은 없고, 깬 뒤 톡은 깨어 있는 갈매미 반응
+  const p = new Poke(w, 5); const kinds = []; for (let i = 0; i < POKE_COMBO; i++) kinds.push(p.poke(u).kind);
+  assert.equal(kinds[0], "rouse"); assert.notEqual(u.state, "Sleep", "깸"); assert.ok(!kinds.includes("sleep"), kinds.join());
   const s = JSON.stringify(w.serialize()); assert.ok(!/sulk|poke/i.test(s), "저장 데이터에 없음");
 });
 
@@ -124,15 +130,11 @@ test("금지 중 톡은 성향 단서·연타 끝(뛰어놀기)으로 이어지�
   const pr = w.pet(u); assert.ok(pr && "ok" in pr); assert.equal(p.of(u).sulk, end, "쓰다듬기는 금지와 무관"); assert.ok(p.sulking(u));
 });
 
-test("자는 갈매미: 연타 = 1분 찌르기 금지(안 깸, 졸린 말) · 금지 중 톡은 졸린 남은 시간 말풍선 · 뒤척임 없음", () => {
-  const w = fresh(), u = w.units[0], p = new Poke(w, 5); u.state = "Sleep"; u.insideBuildingId = null; u.heading = 0.5;
-  for (let i = 0; i < POKE_COMBO - 1; i++) assert.equal(p.poke(u).kind, "sleep");
-  p.step(1); const later = p.later.length;
-  const r = p.poke(u); assert.equal(r.kind, "sulkStart"); assert.equal(r.asleep, true); assert.equal(r.line, POKE_SLEEP_SULK); assert.ok(r.line.includes("그만 찔러"));
-  assert.equal(p.banLeft(u), 60); p.step(30);
-  const h = u.heading, t = p.poke(u, { x: u.x + 3, z: u.z }); assert.equal(t.kind, "banned"); assert.equal(t.line, "💤 …찌르지 마… (30초)");
-  assert.equal(u.heading, h, "자는 갈매미는 안 돌림"); assert.equal(p.later.length, later, "뒤척임 예약 없음"); assert.equal(u.state, "Sleep");
-  p.step(30.01); assert.equal(p.poke(u).kind, "sleep", "1분 뒤 다시 뒤척임");
+test("지친 채 자는 갈매미 연타: 😪 → 억지로 일어남(잠든 채 찌르기 금지·뒤척임 예약 없음) · 잠든 채 금지 말은 그대로 둠", () => {
+  const w = fresh(), u = w.units[0], p = new Poke(w, 5); u.state = "Sleep"; u.insideBuildingId = null; u.heading = 0.5; u.needs.energy = 10;
+  assert.equal(p.poke(u).kind, "groggy"); assert.equal(p.later.length, 0, "뒤척임 예약 없음"); assert.equal(u.state, "Sleep");
+  assert.equal(p.poke(u).kind, "forced"); assert.notEqual(u.state, "Sleep"); assert.ok(!p.sulking(u), "잠든 채 삐치지 않음");
+  assert.ok(POKE_SLEEP_SULK.includes("그만 찔러"), "잠든 채 금지 말(깨우기를 못 쓸 때)");
 });
 
 test("금지 시작 바로 뒤 연타: \"그만 찔러!\" 말풍선을 덮지 않음(POKE_BAN_HOLD초) · 그 뒤엔 남은 시간", () => {

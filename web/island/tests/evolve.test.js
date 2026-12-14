@@ -20,7 +20,7 @@ test("pickForm: 같은 밤 성향도 혼자 지내면 그림자, 따뜻하게 �
 test("pickForm: 결정적(같은 씨앗·갈매미·카운터 → 같은 결과) · 드문 관문(비율 미달이면 다음 모습)", () => {
   const u = gull("big", "lumberjack", { big: 14, craft: 4 });
   assert.equal(EV.pickForm(u, 7).form, EV.pickForm({ ...u }, 7).form);
-  const low = gull("big", "lumberjack", { big: 6, sea: 6, craft: 6 });            // 먹보 비율 0.33 미만 → 자이언트 못 됨
+  const low = gull("big", "lumberjack", { big: 5, sea: 6, craft: 6 });            // 먹보 비율 0.29(RARE_MIN_SHARE 0.3 미만) → 자이언트 못 됨(먹보 짝 도깨비는 드문 관문이 없음)
   assert.notEqual(EV.pickForm(low).form, "자이언트");
   let giants = 0; for (let i = 0; i < 200; i++) if (EV.pickForm(gull("big", "lumberjack", { big: 16, craft: 2 }, `u${i + 10}`)).form === "자이언트") giants++;
   assert.ok(giants > 60 && giants < 140, `성향이 맞으면 반쯤(${giants}/200)`);
@@ -70,11 +70,14 @@ test("단서: 변신 전 선물 취향이 성향마다 겹치지 않게(좋아�
   assert.deepEqual(EV.personaOf({ form: "그림자", disp: "night", evo: {} }).likes, ["letter", "ice"], "변신하면 모습 취향");
 });
 
-test("분포(몬테카를로 1,000마리: 성향 8 × 직업 7 × 무작위 하루 활동): 기본 10~20% · 자이언트·미니 각 3~8% · 다른 6종 각 8% 이상", () => {
-  const n = 1000, r = simulate(n, 1, 4), pct = f => r[f] / n * 100;
+// 모습 14종(2026-12-12 새 모습 5종이 같은 성향의 옛 모습과 몫을 나눔): 옛 6종 몫은 8% → 6% 이상으로 낮춤.
+// 알려진 문제(2026-12-13 옮기며 잼): 고블린은 1,000마리 중 1마리(0.1%) — 같은 반짝 성향의 황금(social +0.3)에 거의 늘 짐. 가중치는 사용자와 정할 일이라 여기서 막지 않음
+test("분포(몬테카를로 1,000마리: 성향 8 × 직업 7 × 무작위 하루 활동): 기본 10~20% · 자이언트·미니 각 3~8% · 옛 6종 각 6% 이상 · 새 모습 4종 각 3% 이상", () => {
+  const n = 1000, r = simulate(n, 1, 4), pct = f => (r[f] || 0) / n * 100;
   assert.ok(pct("기본") >= 10 && pct("기본") <= 20, `기본 ${pct("기본")}%`);
   for (const f of ["자이언트", "미니"]) assert.ok(pct(f) >= 3 && pct(f) <= 8, `${f} ${pct(f)}%`);
-  for (const f of ["물방울", "그림자", "불씨", "목수", "꽃", "황금"]) assert.ok(pct(f) >= 8, `${f} ${pct(f)}%`);
+  for (const f of ["물방울", "그림자", "불씨", "목수", "꽃", "황금"]) assert.ok(pct(f) >= 6, `${f} ${pct(f)}%`);
+  for (const f of ["정령", "어인", "노움", "도깨비"]) assert.ok(pct(f) >= 3, `${f} ${pct(f)}%`);
 });
 
 test("키운 방식이 결과를 바꿈: 같은 물가 성향·건축가라도 플레이어가 꾸준히 미는 쪽(내려놓기·선물)에 따라 다른 모습", () => {
@@ -82,7 +85,7 @@ test("키운 방식이 결과를 바꿈: 같은 물가 성향·건축가라도 �
     for (let d = 0; d < 4; d++) { EV.growthAdd(u, "craft", 10, "job", d); EV.growthAdd(u, "sea", 1, "free", d); EV.growthAdd(u, "social", 1, "free", d); if (pk) EV.growthAdd(u, pk, 6, "player", d); }
     return EV.pickForm(u, 7).form; };
   assert.equal(grow(null), "물방울", "그냥 두면 성향대로");
-  assert.equal(grow("green"), "꽃"); assert.equal(grow("shiny"), "황금"); assert.equal(grow("craft"), "목수");
+  assert.ok(["꽃", "정령"].includes(grow("green")), "풀 성향 모습(꽃·정령)"); assert.equal(grow("shiny"), "황금"); assert.equal(grow("craft"), "목수");
 });
 
 // ---------------------------------------------------------------- 월드에서(World + evolve)

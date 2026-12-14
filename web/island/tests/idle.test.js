@@ -116,7 +116,11 @@ test("피곤하면(기력 30 아래) 동네 고치기를 새로 시작하지 않
   };
   const tired = Array.from({ length: 30 }, () => trial(25)), fresh = Array.from({ length: 30 }, () => trial(90));
   assert.ok(fresh.includes("improve"), `안 피곤하면 동네를 고침(${fresh.filter(x => x === "improve").length}/30)`);
-  assert.deepEqual(tired.filter(x => x !== "rest"), [], "피곤하면 30번 모두 쉬기부터");
+  // 2026-12-11(라이브 판): 숨 돌리기는 기력을 채우지 않고, 무리파(chrono.js isOverworker — 이 섬의 불씨)는 지쳐도 쉬지 않고 일함.
+  //  그래도 피곤하면 동네 고치기만은 새로 시작하지 않음(기력 TIRED 아래 startImprove 막힘)
+  assert.deepEqual(tired.filter(x => x === "improve"), [], "피곤하면 30번 모두 동네 고치기를 시작하지 않음");
+  const CH = await import("../src/units/chrono.js");
+  if (!CH.grinding(u)) assert.deepEqual(tired.filter(x => x !== "rest"), [], "무리파가 아니면 30번 모두 쉬기부터");
 });
 
 test("피곤하면(기력 30 아래) 심부름을 새로 시작하지 않고 먼저 쉼: 재료를 가득 든 갈매미도 은행 창구는 쉬고 나서", async () => {

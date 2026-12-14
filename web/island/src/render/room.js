@@ -21,6 +21,7 @@ import { objTurnSvg } from "../ui/rotIcons.js";
 import { RoomLife, bubbleFits } from "./roomLife.js";
 import { TalkFocus, modelH } from "./talkFocus.js";
 import { SipSteam, setSip, steamOf } from "./sip.js";
+import { furniFnOf } from "../ui/roomUi.js";
 
 // 마을 가방 가구가 어디서 왔는지(가구 버튼 설명용): 도장 가게 · 계절 축제 · 수족관 기념 선물 · 낚시
 const roomFurniSource = itemId => { const it = ITEMS.find(i => i.id === itemId); if (!it) return "마을 가방의 가구";
@@ -325,6 +326,8 @@ export class RoomView {
     const r = F.relayout(this.world, this.b); this.sel = null; this.ghost = null; this.build(); this.refreshUI(); this.onSound?.("furniture");
     this.status(r.moved ? `가구 ${r.moved}개를 정리했어요${r.stashed.length ? `. 자리가 없는 ${r.stashed.length}개는 창고에 넣었어요` : ""}` : "이미 잘 정리돼 있어요");
   }
+  /** 🛋️ 고른 가구 쓰게 하기(침대 = 지친 주민 재우기, 의자·책장 = 방 안 갈매미가 씀). 결과는 아래 알림 줄에 */
+  useSel() { const o = this.sel != null ? this.L.furniture[this.sel] : null; if (!o) return; const r = this.world.useFurniture?.(this.b, o); if (r) this.status(r.say); this.gullT = 0; this.refreshUI(); }
   stow() { if (this.sel == null) return; const id = this.L.furniture[this.sel].id; F.stow(this.world, this.b, this.sel, this.li); this.sel = null; this.build(); this.refreshUI(); this.status(`${FURNITURE[id].name}을 집 창고에 넣었어요`); }
   cancel() { this.ghost = null; this.sel = null; this.build(); this.refreshUI(); this.status(""); }
   drawSel() {
@@ -377,9 +380,11 @@ export class RoomView {
     const rb = this.ui.querySelector(".rbottom"), mo = this.ui.querySelector(".rmore"), open = !!this.listOpen;
     if (rb) rb.classList.toggle("open", open); if (mo) { mo.setAttribute("aria-expanded", String(open)); mo.setAttribute("aria-label", open ? "목록 접기" : "목록 펼치기"); }
     if (cur) { const h = rel("div", "rsh"); h.append(rel("b", "", cur.name), rel("span", "fcf", `🛋️ +${cur.comfort || 0}`)); act.appendChild(h); }
-    const row = rel("div", "rbtns"), run = { cancel: () => this.cancel(), rotate: () => this.rotate(), commit: () => this.commit(), move: () => this.startMove(), stow: () => this.stow(), tidy: () => this.tidy() };
+    const selO = !this.ghost && this.sel != null ? it.furniture[this.sel] : null;
+    if (selO && cur) act.appendChild(rel("div", "rfn", furniFnOf(cur, w.units.find(u => u.insideBuildingId === b.id && u.useFurni === selO) || null)));   // 고른 가구가 하는 일 · 지금 쓰는 갈매미
+    const row = rel("div", "rbtns"), run = { cancel: () => this.cancel(), rotate: () => this.rotate(), commit: () => this.commit(), move: () => this.startMove(), stow: () => this.stow(), tidy: () => this.tidy(), use: () => this.useSel() };
     const addRot = () => { const bt = rel("button", "rotObj"); bt.type = "button"; bt.innerHTML = `${objTurnSvg()}<span class="rl">돌리기</span>`; bt.setAttribute("aria-label", "가구 방향 돌리기"); bt.dataset.tip = "가구를 시계 방향으로 90° 돌려요. R 키로도 돼요"; bt.onclick = run.rotate; row.appendChild(bt); };   // 섬의 건물 돌리기와 같은 주황 고리 그림
-    for (const a of roomActsOf({ ghost: !!this.ghost, ghostOk: !!this.ghostOk, sel: this.sel != null, hasAuto: F.allFurniture(b).some(o => !o.hand) })) {
+    for (const a of roomActsOf({ ghost: !!this.ghost, ghostOk: !!this.ghostOk, sel: this.sel != null, use: selO && cur?.use || null, hasAuto: F.allFurniture(b).some(o => !o.hand) })) {
       if (a.key === "rotate") { addRot(); continue; }
       const bt = rel("button", [a.key, a.kind === "main" ? "go" : "", a.kind === "danger" ? "stow" : ""].filter(Boolean).join(" ")); bt.type = "button";
       const ic = rel("span", "ri", a.icon); ic.setAttribute("aria-hidden", "true"); bt.append(ic, rel("span", "rl", a.label)); bt.onclick = run[a.key]; row.appendChild(bt);

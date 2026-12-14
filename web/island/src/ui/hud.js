@@ -57,6 +57,8 @@ import { NATURE_GROUPS, natureToolsFor, natureCard, natureAction, moveInfo, move
 import { relocInfo, relocHtml } from "./moveView.js";
 import { camTurnSvg, compassSvg, objTurnSvg, northDeg, northLabel, rotChanged } from "./rotIcons.js";
 import { juHaptic } from "./haptics.js";
+import { kirukFeedHtml, kirukProfileHtml } from "./kirukView.js";
+import { KR } from "../world/kiruk.js";
 
 /** ⏩ 배속 설명은 여기 한 곳에만 둠(설정의 배속 줄 · 도움말 #speedHelp) */
 export const SPEED_NOTE = "갈매미 걸음과 일, 공사, 밭 일이 빨라져요. 해와 날짜는 실제 시각을 따라요.";
@@ -100,6 +102,10 @@ const bigPut = (node, t) => { if (node._big === t) return; node._big = t; const 
 /** 칸 오른쪽 위 작은 표시(.tn-m, 읽어 주지 않음 — 낱말은 aria-label에) */
 const markPut = (chip, t) => { let m = chip._m; if (!m) { m = chip._m = document.createElement("i"); m.className = "tn-m"; m.setAttribute("aria-hidden", "true"); chip.appendChild(m); }
   if (m.textContent !== t) m.textContent = t; m.hidden = !t; };
+/** 📊 🐦 칸 아래 마을 전체 만족도 게이지(.tn-g, 0~100, agents/townOpinion.js와 같은 평균 World.avgSat). 30 아래(항의 문턱)는 빨간 막대 */
+const gaugePut = (chip, sat, show = true) => { let g = chip._g; if (!g) { g = chip._g = document.createElement("span"); g.className = "tn-g"; g.setAttribute("aria-hidden", "true"); g.appendChild(document.createElement("i")); chip.appendChild(g); }
+  const w = `${Math.round(Math.max(0, Math.min(100, sat)))}%`, tone = sat < 30 ? "low" : sat < 55 ? "mid" : "ok";
+  if (g.firstChild.style.width !== w) g.firstChild.style.width = w; if (g.dataset.tone !== tone) g.dataset.tone = tone; g.hidden = !show; };
 /** ☀️ 칸 기온 숫자(.tn-t): 춥거나 더울 때만 「−6°」 — 빈 글이면 숨김 */
 const tempPut = (chip, t) => { let e = chip._t; if (!e) { if (!t) return; e = chip._t = document.createElement("span"); e.className = "tn-t"; chip.appendChild(e); }
   if (e.textContent !== t) e.textContent = t; e.hidden = !t; };
@@ -668,6 +674,7 @@ export class Hud {
     if (this.shell?.back() || this.bankUI?.back()) return;                          // 설정 갈래 쪽 → 설정 목록 · 🖨️ 찍기 판 → 닫기
     if (this.app === "phone" && this.gullSel != null) { this.gullSel = null; this.showGullPage(); return; }   // 갈매미 상세 → 연락처 목록
     if (this.app === "msg" && this.msgThread != null) { this.msgThread = null; this.msgKey = null; this.drawMsg(); this.shell?.drawBar(); return; }   // 대화방 → 대화방 목록
+    if (this.app === "kiruk" && this.krSel != null) { this.krSel = null; this.krKey = null; this.drawKiruk(); this.shell?.drawBar(); return; }   // 📸 갈매미 프로필 → 피드
     if (this.app == null || this.appFrom === "island") this.closePhone();
     else { const to = this.appFrom || null; this.openApp(to, to === "settings" ? this.settingsFrom : null); }   // 저장 · 도움말 → 설정: 설정을 섬에서 열었으면 그 뒤로도 닫기
   }
@@ -695,7 +702,8 @@ export class Hud {
     for (const [k, id] of Object.entries(pages)) document.getElementById(id).hidden = String(app) !== k;
     this.gullSel = null; if (app === "phone") this.showGullPage();                  // 전화 앱은 연락처 목록부터(상세는 openGullDetail이 이 뒤에 고름)
     this.msgThread = null; this.msgKey = null;                                       // 메시지 앱은 대화방 목록부터(대화방은 openThread가 이 뒤에 고름)
-    if (app === "kiruk" || app === "camera") { const b = document.getElementById(app + "Body"); if (b && !b.firstChild) b.innerHTML = soonHtml(app); }   // 곧 열리는 앱: 바뀔 것이 없어 한 번만
+    if (app === "camera") { const b = document.getElementById(app + "Body"); if (b && !b.firstChild) b.innerHTML = soonHtml(app); }
+    this.krSel = null; this.krKey = null;                                           // 📸 끼룩은 피드부터(프로필은 openKirukProfile이 이 뒤에 고름)   // 곧 열리는 앱: 바뀔 것이 없어 한 번만
     if (app === "dex") this.drawDex();                                              // 도감은 열 때 한 번만 그림(읽는 중에 튀지 않게)
     if (app === "settings") { this.showSetTab(this.setTab); this.drawInstant?.(); this.syncEdition(); }   // syncEdition이 빠른 설정 글자도(drawQuick)
     if (app === "bag" && this.appPrev !== "bag") this.bagOpen();                    // 🎒 새로 생긴 물건 ✨ 가르기(지난번 연 때의 개수와 비교)
@@ -742,6 +750,8 @@ export class Hud {
       if (this.wishHtmlNow !== html) { this.wishHtmlNow = html; body.innerHTML = html; }
     } else if (this.app === "msg") {
       this.drawMsg();
+    } else if (this.app === "kiruk") {
+      this.drawKiruk();
     } else if (this.app === "story") {
       this.drawStory();
     } else if (this.app === "log") {
@@ -761,6 +771,7 @@ export class Hud {
     const w = this.world, log = w.newsLog || [], last = log[log.length - 1];
     const si = w.summonInfo();
     return { act: stampBadge(w), summon: si.can ? si.count : 0, msg: w.msgs ? unreadRooms(w.msgs, VIEW.adv) : 0,   // 💬 안 읽은 대화방 수(개편 R2)
+      kiruk: KR.kirukUnseen(w.kiruk),                                              // 📸 안 본 끼룩 사진 수
       news: `${log.length}|${last?.t}|${last?.text}`,
       dex: Object.keys(w.collection || {}).length + Object.keys(w.items || {}).filter(k => w.items[k] && !MATERIAL_ITEMS.some(m => m.id === k)).length + Object.keys(w.skySeen || {}).length };
   }
@@ -773,9 +784,10 @@ export class Hud {
     const story = storyBadge(this.world), started = !!this.world?.story?.chapter;   // 🗝️ 비밀 수첩: 이야기를 시작해야 앱이 보임 · 안 본 새 쪽 수
     const fresh = this.appsFresh?.size || 0;                                         // 새로 생긴 앱(「새 앱」)도 📱에 점
     const bankAlert = bankAlertOf(this.world);                                       // 🏦 「!」: 금고 바닥이고 이번 날 더 찍을 수 있을 때
-    const key = `${now.act}|${newNews}|${newDex}|${now.summon}|${story}|${started}|${fresh}|${bankAlert}|${now.msg}`; if (key === this.badgeKey) return; this.badgeKey = key;
+    const kiruk = !this.phone.hidden && this.app === "kiruk" && this.krSel == null ? 0 : now.kiruk;   // 피드를 보는 중이면 0(drawKiruk가 본 것으로 적음)
+    const key = `${now.act}|${newNews}|${newDex}|${now.summon}|${story}|${started}|${fresh}|${bankAlert}|${now.msg}|${kiruk}`; if (key === this.badgeKey) return; this.badgeKey = key;
     const stb = this.appBtns?.story; if (stb) stb.hidden = !started;
-    this.shell?.drawBadges({ act: now.act, summon: now.summon, story, bankAlert, newNews, newDex, msg: now.msg, fresh: this.appsFresh });   // 숫자 > 점 > 「새 앱」(ui/phoneHome.js)
+    this.shell?.drawBadges({ act: now.act, summon: now.summon, story, bankAlert, newNews, newDex, msg: now.msg, kiruk, fresh: this.appsFresh });   // 숫자 > 점 > 「새 앱」(ui/phoneHome.js)
   }
   /** 앱 칸: 필요할 때 생기는 앱(appUnlock.js). 새로 생긴 앱엔 「새 앱」 꼬리표 — 처음 그릴 때(새 섬·불러온 섬)는 꼬리표 없이 지금 보일 것만.
    *  앱이 다 숨은 묶음은 머리글째 숨김. 🗝️ 비밀은 drawBadges가, 🏠 건설은 늘 숨김 */
@@ -830,6 +842,28 @@ export class Hud {
     box.innerHTML = msgThreadHtml(w, th, opts);
     if (sb && (first || atEnd)) sb.scrollTop = sb.scrollHeight;                     // 대화방은 아래가 최신: 처음 열 때와 맨 아래를 보던 중이면 맨 아래로
     this.drawBadges();
+  }
+  /** 📸 끼룩(ui/kirukView.js): 피드 ↔ 갈매미 프로필. 바뀐 때만 다시 그림. 피드를 보면 안 본 사진을 본 것으로. 사진은 hud.photos(render/gullPhotos.js)가 찍는 대로 채움 */
+  drawKiruk() {
+    const w = this.world, box = w?.kiruk, body = document.getElementById("kirukBody"); if (!body || !box) return;
+    if (this.krSel != null && !w.units.some(u => String(u.unitId) === String(this.krSel))) { this.krSel = null; this.shell?.drawBar(); }   // 보던 갈매미가 떠남 → 피드
+    const sel = this.krSel, now = Date.now();
+    if (!this.phone.hidden && sel == null && KR.kirukMarkSeen(box)) this.drawBadges();
+    const key = `${sel}|${box.posts.map(p => `${p.id}.${p.lk.length}.${p.cm.length}.${p.me ? 1 : 0}`).join(",")}|${Object.entries(box.prof).map(([k, v]) => `${k}.${v.v}`).join(",")}|${w.units.map(u => `${u.unitId}.${u.name}.${u.job}`).join(",")}|${Math.floor(now / 60000)}|${this.krFocus ?? ""}`;
+    if (key === this.krKey) return; this.krKey = key;
+    const v = sel == null ? kirukFeedHtml(w, { photos: this.photos || null, now, focus: this.krFocus }) : kirukProfileHtml(w, sel, { photos: this.photos || null, now });
+    body.innerHTML = v.html; this.fillKiruk(body, v.shots);
+    if (this.krFocus != null) { const el = document.getElementById(`kr-p${this.krFocus}`); this.krFocus = null; el?.scrollIntoView?.({ block: "start" }); }
+  }
+  /** 아직 안 찍은 사진을 맡기고, 찍히면 그 칸에 넣음(그사이 다시 그렸으면 새 칸에) */
+  fillKiruk(body, shots) {
+    const ph = this.photos; if (!ph || !shots?.size) return;
+    for (const [key, { ph: rec, size }] of shots) ph.request(key, rec, size).then(url => { if (!url) return; for (const im of body.querySelectorAll(`img[data-ph="${key}"]`)) if (!im.getAttribute("src")) im.src = url; });
+  }
+  /** 갈매미 프로필을 엶(피드의 얼굴·이름) */
+  openKirukProfile(uid) {
+    const u = this.world.units.find(o => String(o.unitId) === String(uid)); if (!u) return;
+    this.krSel = String(u.unitId); this.krTitle = u.name; this.krKey = null; if (this.shell?.sbody) this.shell.sbody.scrollTop = 0; this.drawKiruk(); this.shell?.drawBar();
   }
   /** 대화방 하나를 엶: "news" = 마을 소식지, "bank" 은행장, "post" 우체국, 그 밖은 갈매미(unitId 또는 "u:unitId" — 카드의 💬 이야기 · 연락처의 💬 메시지 · 얼굴 띠) */
   openThread(id) {
@@ -1304,8 +1338,8 @@ export class Hud {
     if (document.body.dataset.mode === "edit" && this.tools?.mode === "nature") this.drawNatureMeta();
     const sat = w.avgSat ? w.avgSat() : 50, small = this.phoneForm, p = this.chipParts;
     const hungry = hungerCall(w, J.HUNGRY); this.hungry = hungry;                    // 배고픔: 내가 손쓸 수 있을 때만(시장·저장고가 없을 때) 🐦 칸 낱말이 「😣 배고파요」(예전 따로 뜨던 띠)
-    { const c = popCellOf(w.units.length, sat, { hungry: !!hungry, adv: VIEW.adv }); bigPut(p.uv, c.big); cardPut(p.us, this.cellWord(c.word)); toneSet(this.chipPop, c.tone); markPut(this.chipPop, hungry ? "🍗" : moodMark(c.word));   // 낱말 대신 얼굴 표정 · 배고픔은 다른 그림(🍗 — 속상함 😣과 모양으로 구분)
-      const tip = hungry ? `${josa(hungry.name, "이", "가")} 배고파요. 시장을 지으면 배불러요` : "주민 수와 마을 기분. 누르면 📞 연락처"; if (this.chipPop.dataset.tip !== tip) this.chipPop.dataset.tip = tip; labelPut(this.chipPop, `주민 ${w.units.length}마리, ${c.word.replace(/^\p{Extended_Pictographic}\uFE0F? /u, "")}`); }
+    { const c = popCellOf(w.units.length, sat, { hungry: !!hungry, adv: VIEW.adv }); bigPut(p.uv, c.big); cardPut(p.us, this.cellWord(c.word)); toneSet(this.chipPop, c.tone); markPut(this.chipPop, hungry ? "🍗" : moodMark(c.word)); gaugePut(this.chipPop, sat, w.units.length > 0);   // 낱말 대신 얼굴 표정 · 배고픔은 다른 그림(🍗 — 속상함 😣과 모양으로 구분)
+      const tip = hungry ? `${josa(hungry.name, "이", "가")} 배고파요. 시장을 지으면 배불러요` : `주민 수와 마을 기분(전체 만족도 ${Math.round(sat)}). 누르면 📞 연락처`; if (this.chipPop.dataset.tip !== tip) this.chipPop.dataset.tip = tip; labelPut(this.chipPop, `주민 ${w.units.length}마리, ${c.word.replace(/^\p{Extended_Pictographic}\uFE0F? /u, "")}`); }
     { const il = isleOf(w); cardPut(p.name, il.name); cardPut(p.day, `${il.day}일째`); const r = document.getElementById("chipRank"), st = starRow(il.stars); cardPut(r, st);
       const al = `${il.name} ${il.day}일째, 마을 별 ${il.stars}개`; if (r.getAttribute("aria-label") !== al) r.setAttribute("aria-label", al); r.dataset.day = String(il.day); }   // 세로 폰·가로 폰: 섬 이름은 접고 별 칸에 날만 작게(CSS ::before)
     const mb = document.getElementById("mapBtn"), mt = small ? "🗺️" : "🗺️ 지도";       // 글자만 바꿈(키 힌트 칸은 그대로)
@@ -1523,7 +1557,10 @@ export class Hud {
       const t = e.target.closest?.("[data-bag-house]"), b = t && this.world.buildings.get(isNaN(+t.dataset.bagHouse) ? t.dataset.bagHouse : +t.dataset.bagHouse); if (!b) return;
       const furn = t.dataset.furn || null; if (furn) this.bagSel = null;
       this.closePhone(); this.onDecorate?.(b, furn); this.coach?.moment("room"); });     // 🏠 집 고르기 → 그 집 안(가구를 골랐으면 놓을 자리 고르기로 바로)
-    document.getElementById("pageKiruk").addEventListener("click", e => { if (e.target.closest?.('[data-soon="msg"]')) this.openThread("news"); });
+    document.getElementById("pageKiruk").addEventListener("click", e => {   // 📸 ♥ 좋아요(보기만) · 얼굴 → 프로필 · 프로필 격자 → 피드의 그 글
+      const lk = e.target.closest?.("[data-krlike]"); if (lk) { KR.kirukToggleLike(this.world.kiruk, lk.dataset.krlike); this.drawKiruk(); return; }
+      const pf = e.target.closest?.("[data-krprof]"); if (pf) { this.openKirukProfile(pf.dataset.krprof); return; }
+      const po = e.target.closest?.("[data-krpost]"); if (po) { this.krSel = null; this.krFocus = po.dataset.krpost; this.krKey = null; this.drawKiruk(); this.shell?.drawBar(); } });
     document.getElementById("pageSettings").addEventListener("click", e => { const t = e.target.closest?.("[data-open]"); if (t) this.openApp(t.dataset.open, "settings"); });   // 💾 저장 · ❓ 도움말
   }
   /** 🎒 배낭을 새로 열 때: 지난번 개수(이 기기 저장, 없으면 처음이라 새 것 없음)와 비교해 ✨ 새로 생긴 물건을 가르고, 지금 개수를 적어 둠 */

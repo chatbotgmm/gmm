@@ -107,6 +107,12 @@ import { StoryFx } from "./render/storyFx.js";
 import { Juice } from "./render/juice.js";
 import { pickTree, buildingInFront } from "./render/treeTap.js";
 import { SHAKE_CAP_LINE } from "./world/treeShake.js";
+import { CELL, GRID_H } from "./config.js";
+import { GullPhotos } from "./render/gullPhotos.js";
+import { setAvPhoto } from "./ui/homeApps.js";
+import { KR_POST_PX, KR_PROF_PX } from "./ui/kirukView.js";
+import { bondStage } from "./world/bond.js";
+import { KR } from "./world/kiruk.js";
 
 const SAVE_KEY = "galmaemiman-island-v1";
 const TOUCH = matchMedia("(pointer: coarse)").matches;
@@ -264,6 +270,7 @@ function mount(w) {
   fireworks?.dispose(); fireworks = new Fireworks(worldRoot, { lite: !!quality.cfg.boatLite }); fireworks.onBurst = e => { if (e.first) return sfx.chime([392, 523], 0.05, 0.05); sfx.play("fwPop", { pos: e.pos, vol: 0.4, rate: 0.6 + Math.random() * 0.3, rateVar: 0, delay: 0.1 + Math.random() * 0.3 }); };   // 🎆 ★5가 된 날 밤: 종은 그 밤 첫 불꽃에만(소리가 켜지기 전 불꽃이면 다음 불꽃에), 그 뒤는 부두에서 작은 펑
   unitViews = new UnitViews(worldRoot, world, charPool); unitViews.setShadowDist(quality.cfg.shadows ? quality.cfg.gullShadowDist : 0);
   lifeViews = new LifeViews(worldRoot, world, overlay); lifeViews.canTip = u => unitViews.canTip(u);
+  lifeViews.onSay = (u, t, x, z) => sfx.gullVoice(u, t, { x, z });              // 🐣 말풍선이 새로 뜨면 「매앰」(가까이 볼 때만 · audio/sfx.js)
   gullTags = new GullTags(overlay); lifeViews.tagTop = i => gullTags.topOf(i); lifeViews.tagBlock = (i, x0, y0, x1, y1) => gullTags.block(i, x0, y0, x1, y1);   // 🏷️ 갈매미 이름표(render/nameTags.js) · 말풍선·🤧은 이름표 위로   // 물 줄 때 물방울은 손의 물뿌리개 끝에서
   sparkleView?.dispose(); sparkleView = new SparkleView(worldRoot);             // ✨ 반짝이(world.sparkles) · 주운 것은 위로 떠오르며 사라짐
   world.on("sparkleGone", s => { if (s.picked) sparkleView?.pop(s.id); });
@@ -356,6 +363,9 @@ function mount(w) {
   world.on("firstSnow", e => { say("firstSnow", e); sfx.chime([1175, 988, 784], 0.14, 0.12); });
   world.on("starPiece", e => { say("starPiece", e); sfx.chime([1319, 1568], 0.08, 0.14); });
   world.on("wish", e => { const { wish, u } = e, d = WISH_BY_ID[wish.id], text = `💭 ${u.name}: "${wishText(d, world, u, wish)}"`; if (!sendMsg("wish", e, "info", text)) post("wish", text, "info", noteTarget(u)); });   // 개편 R2: 소원은 그 갈매미 메시지 + 🎯 할 일 보기
+  { const mineK = world;                                                         // 📸 끼룩: 큰일이 생기면 그 갈매미가 사진을 올림(world/kiruk.js, 한 마리가 실제 한 시간에 3장까지)
+    for (const ev of KR.KR_EVENTS) world.on(ev, a => { if (world !== mineK || !ready || !world.kiruk) return; const now = Date.now(); let n = 0;
+      const got = []; for (const c of KR.kirukFor(ev, a, world)) { const p = KR.kirukPost(world.kiruk, world, c, now); if (p) { n++; got.push(p); } } if (n) { kirukShootNow(got); hud?.drawBadges(); } }); }
   world.on("friendship", e => { say("friendship", e); if (e.stage >= 2) sfx.chime([659, 784, 988], 0.09, 0.16); });
   world.on("wishLost", ({ wish, u, def }) => post("wishLost", `💭 ${u.name}: "${wishText(def, world, u, wish)}" 소원은 접었어요`, "warn", noteTarget(u)));
   world.on("starUp", e => { say("starUp", e); if (tools?.mode === "build") hud.showMode("build", hud.lastBuild);
@@ -478,7 +488,24 @@ hud = new Hud({ tools, world,
 });
 hud.onCallSkip = c => callSkip?.(c);   // 📞 개편 R2
 // 건설 모드에 들어가고 나와도 카메라는 그대로(플레이 시점 하나): 조작 배치만 tools.applyControls가 도구에 맞춤. 화면(HUD)은 hud.showMode가 맡음
-hud.onViewTurn = dir => viewCam.turn(dir); hud.thumbs = buildingThumbs;   // 화면 돌리기 알약 · Z X: 가까운 비스듬히(둘러보기·건설 모드)에서 90°
+hud.onViewTurn = dir => viewCam.turn(dir); hud.thumbs = buildingThumbs;
+const gullPhotos = new GullPhotos(renderer, charPool); gullPhotos.styleOf = () => toon.style; hud.photos = gullPhotos;
+setAvPhoto(uid => {                                                               // 📸 메시지·연락처 얼굴도 끼룩 프로필 사진: 찍어 둔 게 있으면 바로, 없으면 찍어 달라 하고 다 되면 그 자리 얼굴만 바꿈
+  const p = world?.kiruk?.prof?.[uid]; if (!p) return null; const key = KR.krProfKey(uid, p), url = gullPhotos.peek(key); if (url) return url;
+  gullPhotos.request(key, p.ph, KR_PROF_PX).then(src => avSwap(uid, key, src));
+  return null; });
+function avSwap(uid, key, src) {                                                  // 📸 찍힌 프로필 사진으로 지금 보이는 얼굴을 바꿈(그 사이 프로필이 또 바뀌었으면 그대로 둠)
+  const p = world?.kiruk?.prof?.[uid]; if (!src || !p || KR.krProfKey(uid, p) !== key) return;
+  for (const el of document.querySelectorAll(`[data-avu="${CSS.escape(uid)}"]`)) { const old = el.querySelector(":scope > svg, :scope > img.m-avimg"); if (!old) continue;
+    if (old.tagName === "IMG") { old.src = src; continue; } const im = document.createElement("img"); im.className = "m-avimg"; im.alt = ""; im.src = src; old.replaceWith(im); } }
+gullPhotos.env = {                                                               // 📸 끼룩 사진은 진짜 섬에서 찍음(render/gullPhotos.js shootReal)
+  get scene() { return scene; }, get toon() { return toon; }, ok: () => !!ready && !!world,
+  hide: ids => { const hid = []; if (unitViews?.views && world) world.units.forEach((u, i) => { if (ids.includes(String(u.unitId))) { const g = unitViews.views[i]?.g; if (g?.visible) { g.visible = false; hid.push(g); } } }); return () => { for (const g of hid) g.visible = true; }; },
+  open: (wx, wz, wy) => { const g = world?.grid; if (!g) return true; const x = Math.floor(wx / CELL + GRID_W / 2), z = Math.floor(wz / CELL + GRID_H / 2); if (!g.inBounds(x, z)) return true;
+    const c = g.get(x, z); if (!c) return true; if (c.occupiedId) { const o = g.occupants.get(c.occupiedId); if (!o?.walkable) return false; } return (c.elevation ?? 0) < wy - 0.25; } };
+const kirukShootNow = (posts, profIds) => {                                       // 📸 올린 그 순간의 섬을 바로 찍어 둠(그림은 메모리에만: 다시 열면 같은 자리에서 다시 찍음)
+  for (const p of posts || []) gullPhotos.request(KR.krPostKey(p), p.ph, KR_POST_PX);
+  for (const id of profIds || []) { const uid = String(id), pf = world?.kiruk?.prof?.[uid]; if (!pf) continue; const key = KR.krProfKey(uid, pf); gullPhotos.request(key, pf.ph, KR_PROF_PX).then(src => avSwap(uid, key, src)); } };   // 📸 끼룩 사진(render/gullPhotos.js): 섬과 같은 갈매미 모델·그림체   // 화면 돌리기 알약 · Z X: 가까운 비스듬히(둘러보기·건설 모드)에서 90°
 hud.onCamMode = m => { if (!viewCam.setMode(m)) return viewCam.mode; saveViewPref((k, v) => localStorage.setItem(k, v), m); fitView(); lockView(); hud.setCamMode(m);
   hud.status(m === "near" ? "시점: 가까운 비스듬히 · 아래 화면 돌리기 단추나 Z X 키로 90°씩 돌려요" : "시점: 자유 회전 · 끌어서 돌리고 기울여요", { kind: "info" }); return m; };
 hud.setCamMode(viewCam.mode);
@@ -504,7 +531,8 @@ hud.onDream = (act, arg) => {
 hud.onDreamEvo = (u, act, form) => { const r = act === "peek" ? world.dreamEvoPeek(u.unitId) : act === "tilt" ? world.dreamEvoTilt(u.unitId, form) : null;
   const t = dreamActText(act === "peek" ? "evoPeek" : "evoTilt", r, { josa, w: world }); if (t) hud.status(t, { kind: r?.ok ? "good" : "info" }); if (r?.ok) sfx.chime([659, 784, 988], 0.1, 0.08); return !!r?.ok; };
 // 쓰다듬기는 횟수 제한 없이 짧은 쉬는 시간(bond.js PET_COOL_MS, 실제 시간): 안내 글에도 남은 횟수·초 같은 숫자는 없음(♥ 둘레 동그라미로 보여 줌)
-hud.onPet = u => { const r = world.pet(u), j = juice.pet(u, r, !!poke?.sulking(u)); if (r.ok && !j) sfx.chime([880, 1047], 0.06, 0.1);   // 주스: 몸 출렁·하트·pat 진동·나무 종이 「쓰다듬었어요」를 대신함
+hud.onPet = u => { const r = world.pet(u), j = juice.pet(u, r, !!poke?.sulking(u)); if (r.ok && !j) sfx.chime([880, 1047], 0.06, 0.1);
+  if (r.ok) unitViews?.blushOn(u, bondStage(u.bond) >= 2 ? 3.5 : 2.5);          // ☺️ 쓰다듬으면 볼이 발그레(정이 ♥♥ 넘으면 더 오래)   // 주스: 몸 출렁·하트·pat 진동·나무 종이 「쓰다듬었어요」를 대신함
   if (r.ok && !r.thanks.length) { if (r.bond && r.bondLeft === 0) hud.status(j ? "♥ 오늘 정은 가득 들었어요. 그래도 쓰다듬으면 좋아해요" : `♥ ${josa(u.name, "을", "를")} 쓰다듬었어요. 오늘 정은 가득 들었어요. 그래도 쓰다듬으면 좋아해요`); else if (!j) hud.status(`♥ ${josa(u.name, "을", "를")} 쓰다듬었어요`); }
   else if (!r.ok) hud.status(r.reason === "cool" ? `${josa(u.name, "은", "는")} 잠깐 쉬는 중이에요. 하트 둘레 동그라미가 다 차면 또 쓰다듬어 줘요` : `지금은 ${josa(u.name, "을", "를")} 쓰다듬을 수 없어요`);
   return r; };
@@ -614,8 +642,8 @@ function stepTalkWait(dt) {
     if (!talkView.open(u, { mode: "face", cam: null, where: bd ? `${BUILDINGS[bd.defId]?.name || "건물"} 안에 있어요` : "" })) u.talkHold = false; }
 }
 hud.onTalk = (u, mode) => startTalk(u, mode);
-roomView.onTalk = id => { const u = world.units.find(o => o.unitId === id); if (u) startTalk(u, "face"); };
-peekView.onTalk = id => { const u = world.units.find(o => o.unitId === id); if (u) startTalk(u, "face"); };
+roomView.onTalk = id => { const u = world.units.find(o => o.unitId === id); if (!u) return; if (isAsleep(u)) { const r = poke?.poke(u, null); const m = rouseMsg(u, r); roomView.status(m || r?.line || ""); return; } startTalk(u, "face"); };   // 💤 자는 갈매미를 누르면 깨우기(2026-12-11)
+peekView.onTalk = id => { const u = world.units.find(o => o.unitId === id); if (!u) return; if (isAsleep(u)) { unitControl.onPoke(u, false); return; } startTalk(u, "face"); };
 const roomExit = roomView.onExit, peekExit = peekView.onExit;
 roomView.onExit = () => { talkWait = null; if (talkView.isOpen && talkView.cur?.mode !== "call" && talkView.cur?.u?.insideBuildingId != null) talkView.close(true); roomExit?.(); };
 peekView.onExit = () => { talkWait = null; if (talkView.isOpen && talkView.cur?.mode !== "call" && talkView.cur?.u?.insideBuildingId != null) talkView.close(true); if (world.shift && !SHIFT_KINDS[world.shift.kind]?.island) world.shiftEnd("leave"); peekExit?.(); };   // 🙋 나가기·Esc·문 = 거들기 판도 끝(결과 카드는 섬에서 보임). 섬 화면 판(📮)은 들여다보기와 상관없어 그대로 둠
@@ -754,8 +782,13 @@ function stepPeekHint() {
   peekHint.hidden = !best; if (best) { peekHint.style.left = `${best.x}px`; peekHint.style.top = `${best.y - 26}px`; peekHint.onclick = () => openPeek(best.b); }
 }
 // 👉 톡: 성격별 반응(units/poke.js). 정·돈은 안 바뀜 · 소리만 반응 종류마다
-const POKE_SFX = { poke: [784, 988], sleep: [392, 330], banned: [330], sulkStart: [440, 349, 294], zoom: [659, 880, 1175] };   // banned = 1분 찌르기 금지 중 톡(소리는 1초에 한 번)
-unitControl.onPoke = (u, first) => { if (fuss?.nudge(u)) { hud.status(`🆘 ${josa(u.name, "을", "를")} 꾹 눌러 옮겨 주세요`, { kind: "info" }); return; } const r = poke?.poke(u, { x: toGridX(camera.position.x), z: toGridZ(camera.position.z) }); if (r && !juice.poke(u, r, first) && !r.quiet) sfx.chime(POKE_SFX[r.kind] || POKE_SFX.poke, 0.07, 0.07); };
+const POKE_SFX = { poke: [784, 988], sleep: [392, 330], groggy: [392, 330], forced: [330, 294, 262], rouse: [523, 659, 784], banned: [330], sulkStart: [440, 349, 294], zoom: [659, 880, 1175] };   // banned = 1분 찌르기 금지 중 톡(소리는 1초에 한 번)
+/** 💤 깨운 결과 알림 한 줄(없으면 null). 피로 = 100 − 기력 */
+const rouseMsg = (u, r) => { const tired = Math.round(100 - (r?.energy ?? 100));
+  return r?.kind === "groggy" ? `😪 ${josa(u.name, "이", "가")} 더 자고 싶어해요(피로 ${tired}). 곧바로 한 번 더 누르면 억지로 깨워요`
+    : r?.kind === "forced" ? `😫 ${josa(u.name, "을", "를")} 억지로 깨웠어요(피로 ${tired}). 지친 채로 계속 일하면 쓰러져 병원에 가요`
+    : r?.kind === "rouse" ? `☀️ ${josa(u.name, "이", "가")} 일어나 일하러 가요(피로 ${tired})` : null; };
+unitControl.onPoke = (u, first) => { if (fuss?.nudge(u)) { hud.status(`🆘 ${josa(u.name, "을", "를")} 꾹 눌러 옮겨 주세요`, { kind: "info" }); return; } const r = poke?.poke(u, { x: toGridX(camera.position.x), z: toGridZ(camera.position.z) }); if (r && !juice.poke(u, r, first) && !r.quiet) sfx.chime(POKE_SFX[r.kind] || POKE_SFX.poke, 0.07, 0.07); const m = rouseMsg(u, r); if (m) hud.status(m, { kind: r.kind === "forced" ? "warn" : "info" }); return r; };
 // 🆘 깜짝 소동(units/fuss.js): 시작하면 알림 줄 · 풀면 소리 · 내려놓은 곳이 눈·모래면 쿵 자국(footprints.thud)
 function makeFuss(w) {
   const f = new Fuss(w, 91), at = u => ({ pos: { x: toWorldX(u.x), z: toWorldZ(u.z) } });
@@ -872,12 +905,14 @@ function tickClock() {
     world.clock = fast && fastDays ? new Date(t.getFullYear(), t.getMonth(), t.getDate() + fastDays, t.getHours(), t.getMinutes()) : t;   // 숙박비 하룻밤 키(BK.stayKey): 빠르게 모드면 넘긴 자정 수만큼 날짜를 더함
   }
 }
+let kirukAt = 0;                                                                 // 📸 끼룩 1초 틱(실제 시간)
 function frameBody() {
   if (quality.skip(performance.now())) { requestAnimationFrame(frame); return; }   // 성능 우선: 30fps 상한
   const dt = Math.min(clock.getDelta(), 0.05); simT += dt;
   const steps = shiftSteps(simSteps(simSpeed, edition.speed), world.shift || world.farmHand);   // 🌱 밭 가꾸기도 거들기 판처럼 ×1                                // ⏩ 배속(유료판 ×1·×2·×3) × 시간 배수(시험) — 프레임당 최대 12번, 한 번의 dt는 그대로(0.05초 이하)
   world.showNumbers = !!tools && tools.mode !== "view";                           // 건설 모드에서만 갈매미 말풍선에 자원·돈 숫자(나무+2 · 🪙+12)
-  if (ready) for (let k = 0; k < steps; k++) world.update(dt);                    // 불러오는 동안은 멈춤(탭이 숨으면 프레임 자체가 멈춤 + dt 상한 0.05초)
+  if (ready) for (let k = 0; k < steps; k++) world.update(dt);
+  if (ready && world.kiruk) { const ms = performance.now(); if (ms - kirukAt > 1000) { kirukAt = ms; const r = KR.kirukTick(world.kiruk, world, Date.now()); if (r.posts.length || r.prof.length) kirukShootNow(r.posts, r.prof); if (r.posts.length || r.likes || r.prof.length) hud.drawBadges(); } }   // 📸 늦게 오는 좋아요·프로필·일상 사진                    // 불러오는 동안은 멈춤(탭이 숨으면 프레임 자체가 멈춤 + dt 상한 0.05초)
   if (world.shift && SHIFT_KINDS[world.shift.kind]?.island && (tools.mode !== "view" || inRoom())) world.shiftEnd("leave");   // 📮 섬 판 도중 건설 도구나 집 방으로 가면 판을 끝냄(결과 카드는 보임)
   shiftPanel.update(world, dt, peekView.isOpen);                                   // 🙋 거들기 판·결과 카드(판 동안 위 steps는 1 — 배속 ×1로 묶음, 일시정지 없음)
   shiftFx.update(world, dt, peekView.isOpen);                                      // ✨ 거들기 효과: 판정 팝·입자·콤보·별 막대·결과 카드 별·동전·하트(판 바깥에선 쉼)
@@ -892,7 +927,7 @@ function frameBody() {
     const rv = peekView.isOpen ? peekView : roomView; rv.update(dt); stepTalkWait(dt); quality.frame(dt, performance.now());   // 🚪 카페·병원 들여다보기(peek.js)도 같은 길
     shiftFx3d.update(world, dt);                                               // ✨ 거들기 3D 효과(들여다보기 안만 — peek.update가 갈매미 자리를 정한 다음)
     const ex = renderer.toneMappingExposure; renderer.toneMappingExposure = ROOM_EXPOSURE;   // 방 밝기는 방 조명이 정함(섬 노출과 따로)
-    if (rv.isOpen) renderer.render(rv.scene, rv.camera); renderer.toneMappingExposure = ex; requestAnimationFrame(frame); return;
+    if (rv.isOpen) { gullPhotos.pump(); renderer.render(rv.scene, rv.camera); } renderer.toneMappingExposure = ex; requestAnimationFrame(frame); return;   // 📸 방 안에서도 끼룩 사진을 찍음(이어서 그리는 방이 덮음)
   }
   // 바뀐 청크만 다시 만듦. 높이가 스르르 바뀌는 동안은 60 ms에 한 번만(매 프레임 다시 그리면 무거움)
   const now = performance.now(); if (!world.shaping.size || now - lastSync > 60) { chunks.sync(controls.target, 4, camera.position.distanceTo(controls.target)); lastSync = now; }   // + 거리별 상세도(프레임당 4 ms만큼만 나눠 만듦)
@@ -953,6 +988,7 @@ function frameBody() {
   quality.frame(dt, now, unitViews.casting > 0 || lifeViews.anims.length > 0 || buildingViews.animating || juice.animating);
   poolFor(worldRoot).sync(camera, sun);             // 묶어 그리는 나무·바위·밭 틀: 화면·그림자 범위에 든 것만 인스턴스로
   buildingThumbs.pump();                             // 기다리는 건물 사진이 있으면 한 장(이어서 그리는 섬이 덮음)
+  gullPhotos.pump();                                 // 📸 기다리는 끼룩 사진이 있으면 한 장(같은 방법)
   juice.preRender(); renderer.render(scene, camera); juice.postRender(); requestAnimationFrame(frame);   // 줌 펀치는 그리는 동안만
 }
 addEventListener("resize", () => { fitView(); renderer.setSize(innerWidth, innerHeight); });
@@ -990,6 +1026,6 @@ requestAnimationFrame(frame);
 // 자동 시험용 손잡이
 window.__island = { peekView, peekLog, openPeek, camera, islandTalk, talkView, startTalk, controls, storyFx, sfx, juice, edition, footprints, roomView, festaView, daylight, toon, quality, weatherViews, seasonLook, skyShow,
   sky: kind => kind === "firstSnow" ? world.firstSnow(true) : world.startSky(kind, true),   // 드문 하늘을 바로 띄워 보기: "rainbow" | "meteor" | "firstSnow"
-  setSeason: s => { seasonPick = s; world.setSeason(seasonNow()); }, get world() { return world; }, get chunks() { return chunks; }, get view() { return view; }, get stream() { return stream; }, get waterWin() { return waterWin; }, get tools() { return tools; }, get unitControl() { return unitControl; }, get sparkleView() { return sparkleView; }, get dreams() { return dreams; }, get dreamView() { return dreamView; }, get poke() { return poke; }, get fuss() { return fuss; }, get lifeViews() { return lifeViews; }, get moduleViews() { return moduleViews; }, get decor() { return decor; }, get unitViews() { return unitViews; }, get buildingViews() { return buildingViews; }, get boatViews() { return boatViews; }, get pierDress() { return pierDress; }, get fireworks() { return fireworks; }, get hud() { return hud; }, get rewards() { return rewards; }, reward: (ev, arg) => { const r = rewardOf(ev, arg, world); if (r) rewards.push(r); return r; }, get cloud() { return cloud; }, camera, controls, renderer, scene, viewCam, twoFinger, thumbs: buildingThumbs,
+  setSeason: s => { seasonPick = s; world.setSeason(seasonNow()); }, get world() { return world; }, get chunks() { return chunks; }, get view() { return view; }, get stream() { return stream; }, get waterWin() { return waterWin; }, get tools() { return tools; }, get unitControl() { return unitControl; }, get sparkleView() { return sparkleView; }, get dreams() { return dreams; }, get dreamView() { return dreamView; }, get poke() { return poke; }, get fuss() { return fuss; }, get lifeViews() { return lifeViews; }, get moduleViews() { return moduleViews; }, get decor() { return decor; }, get unitViews() { return unitViews; }, get buildingViews() { return buildingViews; }, get boatViews() { return boatViews; }, get pierDress() { return pierDress; }, get fireworks() { return fireworks; }, get hud() { return hud; }, get rewards() { return rewards; }, reward: (ev, arg) => { const r = rewardOf(ev, arg, world); if (r) rewards.push(r); return r; }, get cloud() { return cloud; }, camera, controls, renderer, scene, viewCam, twoFinger, thumbs: buildingThumbs, photos: gullPhotos,
   run(seconds) { for (let i = 0, n = Math.round(seconds * 30); i < n; i++) world.update(1 / 30); } };
 Object.assign(window.__island, { shiftFx, shiftFx3d });   // ✨ 거들기 효과 층(시험·스크린샷용)

@@ -248,6 +248,7 @@ export class LifeViews {
       showEl(e, true);
       if (e.dataset.t !== u.emoteText) {                                          // 새 말: 모양 고르고 톡 튀어나오게
         e.dataset.t = u.emoteText; e.textContent = u.emoteText;
+        try { this.onSay?.(u, u.emoteText, toWorldX(u.x), toWorldZ(u.z)); } catch { /* 소리는 빠져도 그림은 그대로 */ }   // 🐣 「매앰」 목소리(main.js → audio/sfx.js gullVoice)
         const t = u.emoteText, think = t.startsWith("💭"), icon = [...t].length <= 2 || /^(…|zZ…|!\?)$/.test(t);
         e.className = "emote" + (think ? " think" : icon ? " icon" : "") + (t === "❗" ? " bite" : ""); e._bw = e.offsetWidth; e._bh = e.offsetHeight; e.classList.add("pop");   // 입질(❗)은 크게 · 크기는 남의 이름표 가림 칸에(글이 바뀔 때만 잼)
       }

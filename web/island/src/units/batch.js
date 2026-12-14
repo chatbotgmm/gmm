@@ -11,6 +11,7 @@
 import * as E from "../world/economy.js";
 import * as J from "../world/jobs.js";
 import * as M from "./mind.js";
+import * as CH from "./chrono.js";
 
 /** 몰아 하는 일. 씨앗 줍기(forage)는 뺌: 씨앗을 그 자리에서 먹는 일이라 배고픔이 정함(몰아 하면 너무 불러 게을러짐) */
 export const BATCH_KINDS = new Set(["chop", "mine", "fish", "farm"]);
@@ -80,7 +81,7 @@ export function step(u, world) {
   b.ready = false;
   const k = STOCK_OF[b.kind];
   const why = b.haul >= b.goal ? "full" : b.n >= b.units || (J.isLazy(u) && b.n >= LAZY_UNITS) ? "units"
-    : (u.needs?.energy ?? 100) < M.TIRED ? "tired"
+    : (u.needs?.energy ?? 100) < M.TIRED && !CH.grinding(u) ? "tired"
     : !b.skill && k && (world?.res?.[k] || 0) + (u.inv?.[k] || 0) >= J.HELP_STOCK ? "stock" : null;
   return why ? { go: "end", kind: b.kind, why, haul: b.haul, n: b.n } : { go: "more", kind: b.kind, batch: b };
 }

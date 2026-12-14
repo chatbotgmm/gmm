@@ -4,7 +4,7 @@
 // 할 일이 없으면(Idle) 성격(PERSONA) 비중으로 하나를 고른다:
 //   쉬기(피곤할 때만: 기력 50 아래) · 산책 · 씨앗 먹기 · 친구에게 가서 인사 · 신나서 뛰기 · 벌목 · 채광 · 낚시 · 집 짓기(공사장) · 건물 들어가기
 // 반사 행동: 겁 많은 갈매미(미니)는 큰 갈매미가 다가오면 도망, 혼자 있고 싶은 갈매미(그림자)는 쉬다가 붐비면 자리를 피함.
-import { UnitState as US } from "../data/types.js";
+import { US } from "../data/types.js";
 import { UNIT_SPEED, WATER_Y, MAX_STEP } from "../config.js";
 import { PERSONA, BUILDINGS } from "../data/catalog.js";
 import * as J from "../world/jobs.js";
@@ -32,6 +32,9 @@ import * as WB from "./batch.js";
 import * as CR from "./crowd.js";
 import * as CK from "../world/cooking.js";
 import { formOf, personaOf, strHash, hintLine, HINT_CHANCE, HINT_GAP, HINT_NOTE, addNote } from "../world/evolve.js";
+import { AGZ } from "../agents/socialZone.js";
+import { AGO } from "../agents/townOpinion.js";
+import { josa } from "../util.js";
 
 // 애니메이션 한 번의 길이와 타격 시점(초). 모델을 불러오면 뷰가 u.clip에 실제 값을 넣는다.
 const DEFAULT_CLIP = { Chop: { len: 1, hit: 0.5 }, Mine: { len: 1, hit: 0.5 }, Build: { len: 0.6, hit: 0.25 },
@@ -624,6 +627,8 @@ function finishCook(u, world) {
 /** 끌어다 놓은 갈매미: 놓은 자리 가까이(R칸 안) 있는 것 중 가장 가까운 것과 바로 상호작용한다.
  *  나무→벌목, 광석→채광, 낚시 자리→낚시, 짓는 중인 건물→공사(지을 수 있는 등급일 때), 밭→밭일(직업 무관, 직접 시킨 일이라),
  *  가판대→장사(상인만), 씨앗→줍기, 다른 갈매미→놀러 가기. 할 게 없으면 null. prefer: 먼저 고를 대상(놓은 칸의 공사장 등). */
+/** 끌어다 놓아 시킨 일 중 '일'(지친 갈매미에게 시키면 억지로 일하기가 됨) */
+export const WORK_DROP = new Set(["chop", "mine", "fish", "build", "farm", "trade"]);
 export function interactNear(u, world, rnd = Math.random, R = 2.6, prefer = null) {
   const g = world.grid, cands = [];
   const add = (kind, obj, x, z, label) => { const d = Math.hypot(x - u.x, z - u.z); if (d <= R || obj === prefer) cands.push({ kind, obj, d: obj === prefer ? -1 : d, label }); };
@@ -777,7 +782,8 @@ const canFaint = u => !!u.needs && u.needs.energy <= CH.FAINT_AT && u.faintArm !
 /** 그 자리에서 쓰러짐: 하던 일·맡은 공사를 내려놓고(은행 짐은 창고로) FAINT_LIE초 누워 있음(😵). 알림 한 줄(world "faint") */
 function faintNow(u, world) {
   uncommit(u, world); setIdle(u, null, world, CH.FAINT_LIE);
-  u.state = US.Faint; u.faintArm = false; u.sleepy = false; u.activity = null;
+  u.state = US.Faint; u.faintArm = false; u.sleepy = false; u.activity = null; u.pushT = 0; u.groggyT = 0; u.buzz = null;   // 억지로 일하던 것도 끝
+  world.exhaust?.(u);                                                           // 😵‍💫 탈진(health.js SICK.exhaust): 병원에서 쉬면 빨리 나음
   emote(u, "😵", CH.FAINT_LIE); world.emit?.("faint", { u, clinic: !!world.clinicFor?.(u) });
 }
 /** 누워 있다 깨어나는 대신: 빈 침대가 있는 병원이 있으면 실려 가(문 앞으로 옮겨져 바로 들어감) 침대에서 잠(진료비 World.faintCarried),
@@ -789,6 +795,73 @@ function afterFaint(u, world, rnd) {
     u.sleepy = true; enterBuilding(u, b, rnd, world); u.carried = true; world.faintCarried?.(u, b); return;
   }
   setIdle(u, rnd, world, 10 + rnd() * 6); u.state = US.Sleep; u.nap = false; emote(u, "💤", 2.5);
+}
+// ---------------------------------------------------------------- 깨우기(플레이어가 자는 갈매미를 톡, 2026-12-11 사용자 결정 · 숫자는 chrono.js)
+/** 깨어남: 건물 안이면 나오고(exitBuilding), 밖이면 일어나 다음 일을 고름 */
+function wakeUp(u, world, rnd) {
+  u.groggyT = 0; u.nap = false;
+  if (u.insideBuildingId) { exitBuilding(u, world, rnd); return; }
+  u.activity = null; setIdle(u, rnd, world, 0.3);
+}
+/** 자는 갈매미를 톡: { kind: "rouse" 일어나 일하러 · "groggy" 눈만 뜸(GROGGY_SECS 안에 또 누르면 억지로) · "forced" 억지로 일어남 · "faint" 쓰러져 있음 } 또는 null(자는 중 아님) */
+function rouse(u, world, rnd = Math.random) {
+  if (!u || !asleep(u)) return null;
+  if (u.state === US.Faint) { emote(u, "😵", 1.6); return { kind: "faint", energy: u.needs?.energy ?? 0 }; }
+  const e = u.needs?.energy ?? 100;
+  if (e >= CH.ROUSE_OK) { wakeUp(u, world, rnd); emote(u, "☀️ 잘 잤다! 일하러 가자", 2.4); return { kind: "rouse", energy: e }; }
+  if ((u.groggyT ?? 0) > 0) { wakeUp(u, world, rnd); u.pushT = CH.PUSH_SECS; u.grindSaid = true; emote(u, "😫 으으… 알았어, 일할게…", 2.6); return { kind: "forced", energy: e }; }
+  u.groggyT = CH.GROGGY_SECS; emote(u, "😪 으음… 조금만 더…", CH.GROGGY_SECS); return { kind: "groggy", energy: e };
+}
+/** 매 프레임: 깨우다 만 시간(지나면 다시 💤) · 억지로 일하는 시간 · 카페 한 잔(끝나면 올려 준 만큼 CRASH_SECS초에 걸쳐 도로 빠짐, 잠 문턱 아래로는 안 뺌) */
+function wakeTick(u, dt, world) {
+  if ((u.groggyT ?? 0) > 0 && (u.groggyT -= dt) <= 0) { u.groggyT = 0; if (asleep(u)) emote(u, "💤", 2.5); }
+  if ((u.pushT ?? 0) > 0) { if (asleep(u)) u.pushT = 0; else if ((u.pushT -= dt) <= 0) u.pushT = 0; }
+  const z = u.buzz; if (!z || !u.needs) return;
+  if (asleep(u)) { u.buzz = null; return; }                                      // 잠들면 끝(이미 잠 문턱 아래)
+  if (!z.crash) { if ((z.t -= dt) > 0) return; z.crash = true; z.rate = z.debt / CH.CRASH_SECS; emote(u, "☕ 기운이 빠진다… 😮‍💨", 2.4); }
+  const pay = Math.min(z.debt, z.rate * dt, Math.max(0, u.needs.energy - CH.SLEEP_BELOW));
+  u.needs.energy -= pay; z.debt -= z.rate * dt;
+  if (z.debt <= 0 || u.needs.energy <= CH.SLEEP_BELOW) u.buzz = null;
+}
+/** ☕ 지쳤을 때(기력 TIRED 아래) 카페에서 한 잔: 다 지은 카페가 있고, 밥값 두 번어치 + 한 잔 값이 남으면 가장 가까운 카페로(들어가면 World.cafeArrive → buyCocoa → CH.cafeLift). 갈 수 있으면 true */
+const CAFE_GO_CHANCE = 0.6;
+function startCafe(u, world) {
+  if (!world.economy || u.sick || u.committed) return false;
+  if (spareOf(u) < CLIM.COCOA_PRICE + 2 * (world.foodPrice?.() ?? 0)) return false;
+  if ((world.time || 0) - (u.cafeAt ?? -1e9) < CH.CAFE_SECS) return false;
+  const d = b => Math.hypot(b.door.x + 0.5 - u.x, b.door.z + 0.5 - u.z);
+  for (const b of [...world.buildings.values()].filter(b => b.defId === "cafe" && world.isDone(b)).sort((a, b) => d(a) - d(b)).slice(0, 2)) if (startPath(u, world, b.door.x, b.door.z)) {
+    u.state = US.GoToBuilding; u.targetBuildingId = b.id; u.goFor = "coffee"; u.cocoa = true; emote(u, "☕ 피곤해… 한 잔 마셔야지", 2.2); return true;
+  }
+  return false;
+}
+/** 🛋️ 방 화면에서 가구 쓰게 하기(render/room.js 가구 카드의 「쓰게 하기」). b: 건물, o: 그 가구(층의 furniture 한 줄).
+ *  침대: 이 건물 안에 깨어 있는 갈매미 중 가장 지친 갈매미가 그 침대에 누워 잠(기력이 ROUSE_OK 이상이면 "아직 안 졸려"). 이 건물이 집인데 안에 아무도 없으면 이 집 사는 갈매미 중
+ *   가장 지친(기력 ROUSE_OK 아래·깨어 있고 밖에 있는) 갈매미를 집으로 불러 재움.
+ *  의자·소파: 안에 깨어 있는 갈매미 하나를 앉힘 · 책장: 책을 읽게 함. 돌려줌 { ok, say, u? } */
+const FURNI_SIT_FUN = 0.8;
+export function furniUse(world, b, o, rnd = Math.random) {
+  const f = o && FURNITURE[o.id]; if (!b || !f?.use) return { ok: false, say: "이 가구는 놓아 두기만 해도 집이 아늑해져요" };
+  const inside = world.units.filter(x => x.insideBuildingId === b.id && x.state === US.Inside && !asleep(x) && !DUTY_ACTS.has(x.insideAct) && !x.deal && x.insideAct !== "cook");
+  const user = world.units.find(x => x.insideBuildingId === b.id && x.useFurni === o);
+  if (user && (f.use !== "sleep" || asleep(user))) return { ok: false, say: `${josa(user.name, "이", "가")} 쓰는 중이에요`, u: user };
+  const e = x => x.needs?.energy ?? 100;
+  if (f.use === "sleep") {
+    const who = inside.filter(x => HM.livesIn(b, x)).sort((a, c) => e(a) - e(c))[0];   // 침대는 이 집 사는 갈매미만(놀러 온 손님은 안 재움)
+    if (who) {
+      if (e(who) >= CH.ROUSE_OK) { emote(who, "아직 안 졸려~", 2); return { ok: false, say: `${josa(who.name, "은", "는")} 아직 안 졸려요. 피로가 쌓이면 누울 거예요`, u: who }; }
+      who.insideAct = "sleep"; who.useFurni = o; who.timer = 8; who.activity = null; emote(who, "💤", 2.5);
+      return { ok: true, say: `${josa(who.name, "이", "가")} ${f.name}에 누워 자요`, u: who };
+    }
+    const res = BUILDINGS[b.defId]?.house ? world.units.filter(x => (x.home === b.id || HM.livesIn(b, x)) && !x.insideBuildingId && !asleep(x) && x.state !== US.Held && !x.sailing && e(x) < CH.ROUSE_OK).sort((a, c) => e(a) - e(c)) : [];
+    for (const x of res) { uncommit(x, world); setIdle(x, rnd, world, 0); if (startSleep(x, world, rnd)) { x.wantBed = o; return { ok: true, say: `${josa(x.name, "이", "가")} 자러 집에 와요`, u: x }; } }
+    return { ok: false, say: "지금 누울 만큼 지친 갈매미가 없어요" };
+  }
+  const who = inside.filter(x => x.useFurni !== o).sort((a, c) => (a.useFurni ? 1 : 0) - (c.useFurni ? 1 : 0))[0];
+  if (!who) return { ok: false, say: "지금 방 안에 깨어 있는 갈매미가 없어요" };
+  who.useFurni = o; who.timer = Math.max(who.timer, 8);
+  emote(who, f.use === "read" ? "📖" : "♪", 2);
+  return { ok: true, say: `${josa(who.name, "이", "가")} ${f.useLabel || f.name}`, u: who };
 }
 /** 축제 모이기: 광장 둘레(1.5~4칸)의 빈 자리로 걸어감. 갈 수 있으면 true */
 function startGather(u, world, rnd) {
@@ -952,7 +1025,7 @@ function keepInside(u, world) {
  *  25에서 잠들면 자는 중 배고픔(0.25 × 0.2 = 0.05/초)으로 20까지 100초는 잠 */
 export const SLEEP_EAT_FIRST = CH.SLEEP_HUNGRY + 5;
 /** 기력이 잠 문턱 아래로 떨어지면 멈추고 자러 가는 상태(일·일하러 가는 길·놀이) */
-const SLEEP_STOPS = new Set([US.Build, US.Chop, US.Mine, US.Fish, US.Farm, US.Trade, US.GoBuild, US.GoChop, US.GoMine, US.GoFish, US.GoFarm, US.GoTrade, US.Wander, US.Visit, US.Zoomies, US.Curious, US.GoSwim, US.GoImprove, US.Improve, US.Forage]);
+const SLEEP_STOPS = new Set([US.Build, US.Chop, US.Mine, US.Fish, US.Farm, US.Trade, US.GoBuild, US.GoChop, US.GoMine, US.GoFish, US.GoFarm, US.GoTrade, US.Wander, US.Visit, US.Zoomies, US.Curious, US.GoSwim, US.GoImprove, US.Improve, US.Forage, US.GoAgent, US.Protest]);   // 🧠 마음먹고 가는 길 · 항의 중에도 지치면 잠
 const WORKING = new Set(["Chop", "Mine", "Build", "Farm", "Trade", "Fish", "Improve"]);   // 일하는 중(체감 +2) = 욕구의 "일"과 같은 상태
 /** 체온 한 걸음: 밖이면 공기 기온, 안이면 실내 기온(늘 쾌적) + 옷 + 일 + 종족 덤 + 축제 광장 열기. 처음 추워지면 feltCold +1, 마을 하루 한 번 chill 알림 */
 function bodyTick(u, dt, world) {
@@ -964,6 +1037,72 @@ function bodyTick(u, dt, world) {
   const was = u.bodyT ?? CLIM.BODY_NORMAL, now = CLIM.stepBody(was, CLIM.bodyTarget(feel), dt, CLIM.bodyTau(formOf(u))); u.bodyT = now;
   if (was > CLIM.COLD_AT && now <= CLIM.COLD_AT) world.noteChill?.(u);
 }
+// ---------------------------------------------------------------- 🧠 주민 에이전트 목표(agents/agentDirector.js가 u.agentGoal에 넣음)
+//  행동 종류(명세 4): MOVE_TO_BUILDING · SHOP → 그 건물(들르는 곳이면 들어감, 카페는 코코아 줄, 아니면 문 앞에서 둘러봄) · WORK → 오늘 당번 · CHAT_WITH_NPC → 그 갈매미 곁에서 수다
+//  PROTEST → 광장 둘레 자리에서 항의(US.Protest). 한 번만 시도하고 못 하면 잊음(평소 일 고르기로). 난수 안 씀(자리는 갈매미 차례로 나눔)
+function agentGoalGo(u, world, rnd) {
+  const g = u.agentGoal; u.agentGoal = null;
+  if (!g || (world.time || 0) > g.until || world.festival || u.sick) return false;
+  if ((u.needs?.energy ?? 100) <= CH.sleepBelow(u, world) + 5) return false;       // 지쳤으면 잠이 먼저
+  const bOf = id => [...world.buildings.values()].find(b => String(b.id) === String(id) && world.isDone(b));
+  switch (g.type) {
+    case "WORK": return startDuty(u, world);                                     // 당번이 없으면 평소 일 고르기(대부분 일)
+    case "MOVE_TO_BUILDING": case "SHOP": {
+      const b = bOf(g.target); if (!b) return false;
+      if (b.defId === "cafe" && startCafe(u, world)) return true;                // 카페: 돈이 넉넉하면 코코아 줄(돈 검사는 startCafe)
+      if (b.defId !== "cafe" && (BUILDINGS[b.defId]?.visit || b.defId === "aquarium") && world.canEnter(u, b) && startPath(u, world, b.door.x, b.door.z)) { u.state = US.GoToBuilding; u.targetBuildingId = b.id; return true; }
+      return agentGoNear(u, world, b.door.x, b.door.z, { kind: "near", bId: b.id }, 1.5, 3);
+    }
+    case "CHAT_WITH_NPC": {
+      const o = world.units.find(x => String(x.unitId) === String(g.target)); if (!o || o === u || !visible(o) || o.state === US.Sleep) return false;
+      if (!pathBeside(u, world, Math.floor(o.x), Math.floor(o.z))) return false;
+      u.state = US.GoAgent; u.agentAt = { kind: "chat", oid: o.unitId }; return true;
+    }
+    case "PROTEST": {
+      const p = world.agents?.protest; if (!p) return false;
+      const i = Math.max(0, world.units.indexOf(u)), n = Math.max(1, world.units.length);
+      for (let k = 0; k < 4; k++) {
+        const a = (i + 0.5) / n * Math.PI * 2 + k * 0.5, d = 2.5 + (i % 3) * 0.8 + k * 0.6;
+        const spot = nearestWalkable(world.grid, Math.floor(p.x + Math.cos(a) * d), Math.floor(p.z + Math.sin(a) * d), 2);
+        if (spot && !world.grid.doorOwner(spot[0], spot[1]) && startPath(u, world, spot[0], spot[1])) { u.state = US.GoAgent; u.agentAt = { kind: "protest" }; return true; }
+      }
+      return false;
+    }
+  }
+  return false;
+}
+/** (x,z) 둘레 r1~r2칸의 빈 자리로 걸어감(문 앞 칸 빼고) */
+function agentGoNear(u, world, x, z, at, r1 = 1.5, r2 = 3) {
+  const base = strHash(`${u.unitId}|near|${x},${z}`) / 4294967296 * Math.PI * 2;
+  for (let k = 0; k < 5; k++) {
+    const a = base + k * 1.3, d = r1 + (r2 - r1) * (k % 3) / 2, spot = nearestWalkable(world.grid, Math.floor(x + 0.5 + Math.cos(a) * d), Math.floor(z + 0.5 + Math.sin(a) * d), 2);
+    if (spot && !world.grid.doorOwner(spot[0], spot[1]) && startPath(u, world, spot[0], spot[1])) { u.state = US.GoAgent; u.agentAt = at; return true; }
+  }
+  return false;
+}
+/** 마음먹은 곳에 닿음 */
+function agentArrive(u, world, rnd) {
+  const at = u.agentAt || {}; u.agentAt = null; u.path = null;
+  if (at.kind === "protest") {
+    const p = world.agents?.protest; if (!p) { setIdle(u, rnd, world); return; }
+    face(u, p.x, p.z); u.state = US.Protest; u.protestEnd = (world.time || 0) + AGO.AG_PROTEST_STAY; u.timer = 0.5 + (strHash(`${u.unitId}|pr`) % 30) / 10; return;
+  }
+  if (at.kind === "chat") {
+    const o = world.units.find(x => x.unitId === at.oid);
+    setIdle(u, rnd, world, 4 + rnd() * 3);
+    if (o && visible(o) && Math.hypot(o.x - u.x, o.z - u.z) < 3) {
+      face(u, o.x, o.z); if (o.state === US.Idle) face(o, u.x, u.z);
+      if (u.needs) u.needs.social = Math.min(100, u.needs.social + 10);
+      if (!AGZ.agExchange(world, u, o)) emote(u, "💬", 2);                         // 소문이 있으면 건넴(말풍선은 agExchange), 없으면 그냥 수다
+    }
+    return;
+  }
+  const b = at.bId != null ? world.buildings.get(at.bId) : null;
+  setIdle(u, rnd, world, 5 + rnd() * 4);                                           // 문 앞에서 잠깐 머묾(카페·시장·광장이면 사교 거점 → 소문 교환)
+  if (b) { face(u, b.door.x + 0.5, b.door.z + 0.5); emote(u, pick(["👀", "✨", "흠흠"], rnd), 1.6); }
+}
+/** 항의 말풍선(난수 안 씀) */
+const agentProtestSay = (u, world) => ["✊", "✊ 바꿔 주세요!", "✊ 들어 주세요!", u.agent?.line || "✊"][strHash(`${u.unitId}|${Math.floor((world.time || 0) / 5)}`) % 4];
 /** 축제가 열려 있고 너무 지치지 않았는가(이럴 땐 자다가도 깨어 광장에 감. 지쳤으면 그대로 잠) */
 const festAwake = (u, world) => !!world.festival && (u.needs?.energy ?? 100) > CH.SLEEP_BELOW;
 function chooseNext(u, world, rnd) {
@@ -971,7 +1110,7 @@ function chooseNext(u, world, rnd) {
   batch = darkBatch(u, world, batch);                                             // 🌙 밤에 어둠을 무서워하는 갈매미가 어두운 데서 일을 막 마쳤으면 더 이어 하지 않음(모은 건 가져감)
   // 배고프면 먼저 먹음. 음식이 넉넉하면(30 넘게) 배가 덜 고파도 먹어서 너무 부를 수 있음.
   // 다만 지쳤고(기력 20 이하) 아주 배고프진 않으면(포만감 SLEEP_EAT_FIRST 이상) 잠부터: 먹을 것 찾으러 가는 길(바닷가)에 기력이 바닥나 쓰러지지 않게
-  const sleepFirst = u.needs && u.needs.energy <= CH.SLEEP_BELOW && (u.full ?? 80) >= SLEEP_EAT_FIRST;
+  const sleepFirst = u.needs && u.needs.energy <= CH.sleepBelow(u, world) && (u.full ?? 80) >= SLEEP_EAT_FIRST;
   if (!sleepFirst && ((u.full ?? 80) < J.HUNGRY || (world.res.food > 30 && (u.full ?? 80) < 75))) { if (startActivity(u, "eat", world, rnd)) return; }
   // 아프면 쉬러(의원 → 집), 추우면(체온 39.0 이하) 몸부터 녹임: 집 · 카페 코코아 · 공공건물(난수 안 씀 → 안 추운 계절엔 예전과 똑같음)
   if (u.sick && startSickRest(u, world)) return;
@@ -981,8 +1120,9 @@ function chooseNext(u, world, rnd) {
   // 🗝️ 이야기 모임(엔딩·노을): 맡은 공사가 없고 지치지 않았으면 등대 앞으로(한 모임에 한 번, 난수 안 씀)
   if (world.gather && u.gathered !== world.gather.id && !u.committed && (u.needs?.energy ?? 100) > CH.SLEEP_BELOW && startStoryGather(u, world)) return;
   // (예전 '밤이면 무조건 잠'은 없음: 밤에도 기력이 남아 있으면 일함. 잠은 아래 '지치면 잠'(기력 CH.SLEEP_BELOW 이하) 하나)
-  if (u.committed && !(u.needs && u.needs.energy <= CH.SLEEP_BELOW) && startActivity(u, "build", world, rnd)) return;   // 맡은 공사가 먼저(지쳤으면 아래에서 잠부터 — 공사는 맡은 채)
+  if (u.committed && !(u.needs && u.needs.energy <= CH.sleepBelow(u, world)) && startActivity(u, "build", world, rnd)) return;   // 맡은 공사가 먼저(지쳤으면 아래에서 잠부터 — 공사는 맡은 채)
   if (batch && batchGo(u, world, rnd, batch)) return;                            // 급한 일이 없으면 하던 일을 새로 뽑지 않고 이어 함 → 몫을 채우면 바로 팔러·저장고로
+  if (u.agentGoal && agentGoalGo(u, world, rnd)) return;                       // 🧠 주민 에이전트가 마음먹은 일(agents/agentDirector.js): 급한 일(밥·아픔·추위·축제·맡은 공사·몰아 하기) 다음, 평소 일 고르기 전
   // 피곤하면(기력 TIRED 아래) 심부름(가공·은행·시장·저장고·장보기)을 새로 시작하지 않고 아래에서 먼저 쉼: 상인이 가공 → 은행을 쉬지 않고 이어 가다 기력이 바닥나지 않게
   if (world.economy && (u.needs?.energy ?? 100) >= M.TIRED) {
     if (E.isProducer(u) && world.granaryB() && E.meals(u) >= E.FOOD_KEEP + 5 && world.granary < (world.granaryCap?.() ?? E.GRANARY_MAX) && (world.granaryCanBuy?.() ?? true) && startActivity(u, "stock", world, rnd)) return;   // 남는 음식은 저장고에(은행이 못 사는 날은 안 감)
@@ -1020,7 +1160,8 @@ function chooseNext(u, world, rnd) {
   if (J.isLazy(u) && rnd() < 0.5) { startActivity(u, "rest", world, rnd); chatter(u, pick(["z", "배불러…", "…"], rnd), world); return; }   // 너무 불러서 뒹굴
   if (u.needs && u.needs.energy <= CH.sleepBelow(u, world) && startActivity(u, "sleep", world, rnd)) return;   // 지치면 잠(밤낮·체질 상관없이 기력 20 이하)
   // 피곤하면(기력 TIRED 아래) 잠깐 숨 돌림 — BREATH_EVERY초에 한 번만: 매번 쉬면 숨 돌리기가 기력을 30 가까이 붙잡아 잠 문턱 20까지 안 내려감
-  if (u.needs && u.needs.energy < M.TIRED && !((world.time || 0) - (u.breathAt ?? -1e9) < M.BREATH_EVERY)) { startActivity(u, "rest", world, rnd); chatter(u, pick(["🥱 좀 쉬자", "😮‍💨 피곤해", "후…"], rnd), world); return; }
+  if (u.needs && u.needs.energy < M.TIRED && !CH.grinding(u) && !u.buzz && rnd() < CAFE_GO_CHANCE && startCafe(u, world)) return;   // ☕ 지치면 가끔 카페에서 한 잔(돈·카페가 있을 때) — 잠깐만 기운이 남(chrono.js CAFE_*)
+  if (u.needs && u.needs.energy < M.TIRED && !CH.grinding(u) && !((world.time || 0) - (u.breathAt ?? -1e9) < M.BREATH_EVERY)) { startActivity(u, "rest", world, rnd); chatter(u, pick(["🥱 좀 쉬자", "😮‍💨 피곤해", "후…"], rnd), world); return; }
   // 성격 + 직업 특기 × 욕구(급한 욕구를 채우는 일) × 배운 취향(해 보니 좋았던 일)
   let opts = J.activityWeights(u).map(([k, w]) => [k, w * M.needMult(u, k) * M.prefMult(u, k)]);
   if (u.sick) opts = opts.map(([k, w]) => [k, w * HL.sickWeight(u, k)]);       // 아프면 일 ×0.5 · 집 구경 ×3(집도 의원도 못 가는 갈매미)
@@ -1087,7 +1228,8 @@ export function enterBuilding(u, b, rnd, world = null) {
   release(u);
   u.state = US.Inside; u.insideBuildingId = b.id; u.timer = sleepy ? 15 + rnd() * 10 : 6 + rnd() * 8; u.path = null; u.goal = null; u.running = false;
   u.insideAct = sleepy ? "sleep" : go || act;                                     // go: 몸 녹이러("warm") 들어온 것
-  u.useFurni = HM.livesIn(b, u) ? F.pickUse(b, sleepy || go === "sick", rnd, busyIn(u, b, world)) : null;   // 자기 집(주인·같이 사는 갈매미)이면 가구를 씀(침대에서 낮잠 등, 아프면 침대에서 쉼). 남이 쓰는 침대는 피함
+  u.useFurni = HM.livesIn(b, u) ? F.pickUse(b, sleepy || go === "sick", rnd, busyIn(u, b, world)) : null;
+  if (u.wantBed) { if (sleepy && F.allFurniture(b).includes(u.wantBed) && !busyIn(u, b, world).includes(u.wantBed)) u.useFurni = u.wantBed; u.wantBed = null; }   // 🛋️ 방 화면에서 「이 침대에서 재우기」로 불려 옴   // 자기 집(주인·같이 사는 갈매미)이면 가구를 씀(침대에서 낮잠 등, 아프면 침대에서 쉼). 남이 쓰는 침대는 피함
   if (u.useFurni && FURNITURE[u.useFurni.id].use === "sleep") u.timer += 6;
   if (u.insideAct === "cook") { u.timer = CK.COOK_SECS; u.useFurni = F.allFurniture(b).find(o => o.id === "oven") || u.useFurni; }   // 🍳 내 집 오븐 앞에서 조리
   if (!b.occupants.includes(u.unitId)) b.occupants.push(u.unitId);
@@ -1210,6 +1352,11 @@ export const HUNGRY_SAY = {
   "물방울": ["바다에 뭐 없나?", "물고기 냄새 난다…", "첨벙 해서 잡아 올까"],
   "불씨": ["배고파서 불씨가 꺼지겠어", "뜨끈한 거 먹고 싶어", "꼬르륵… 힘이 안 나"],
   "그림자": ["…배고프다", "조용히 뭐 좀 먹고 싶어", "밤참 생각나…"],
+  "정령": ["이슬만으론 배가 안 차…", "꽃잎이 시들 것 같아", "뭐 좀 먹을까?"],
+  "어인": ["물고기 생각난다", "배고프면 지느러미가 축 처져", "바다 가서 뭐 좀 잡을까"],
+  "고블린": ["배고파… 뭐 숨겨 둔 거 없나", "꼬르륵… 들켰나?", "반짝이 말고 밥…"],
+  "노움": ["배고프면 손이 떨려서 안 돼", "한 끼 먹고 고치자", "꼬르륵… 연장 내려놓고"],
+  "도깨비": ["배고파서 씨름도 못 하겠다!", "한 상 가득 먹고 싶다", "꼬르르륵!"],
 };
 export function moodBubble(u, dt, world) {
   const id = Number.isFinite(u.unitId) ? u.unitId : 0;
@@ -1229,17 +1376,20 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
   u.full = Math.max(0, (u.full ?? 80) - J.HUNGER_PER_SEC * (world.hungerScale ?? 1) * (world.fx?.hunger ?? 1) * dt * (cold ? CLIM.COLD_HUNGER : 1) * (asleep(u) ? CH.SLEEP_HUNGER : 1)); u.eff = J.efficiency(u.full);   // 배고파짐 → 능률
   const e0 = u.needs?.energy; M.tickNeeds(u, dt, u.state, !!u.insideBuildingId);
   if (u.needs && u.insideBuildingId && DUTY_ACTS.has(u.insideAct)) u.needs.energy = Math.max(0, e0 - DU.POST_TIRE * dt);   // 🧑‍🍳 당번 자리에선 기력이 차오르지 않고 걸을 때처럼 조금씩 닳음(아래 체질·병 배율도 붙음)
-  if (u.needs && u.needs.energy < e0) {                                          // 기력이 닳을 때만: 아프면 ×1.5(health.js) · 체질과 어긋난 시간이면 ×CH.OFF_FATIGUE(아침형의 밤·야행성의 낮). 회복은 그대로
-    const k = (u.sick ? HL.sickDef(u).energy : 1) * CH.fatigueMult(u, world);
+  if (u.needs && u.needs.energy < e0) {                                          // 기력이 닳을 때만: 아프면 ×1.5(health.js) · 체질과 어긋난 시간이면 ×CH.OFF_FATIGUE(아침형의 밤·야행성의 낮) · ☕ 카페 한 잔 동안 ×CH.CAFE_DRAIN. 회복은 그대로
+    const k = (u.sick ? HL.sickDef(u).energy : 1) * CH.fatigueMult(u, world) * (u.buzz && !u.buzz.crash ? CH.CAFE_DRAIN : 1);
     if (k !== 1) u.needs.energy = Math.max(0, u.needs.energy - (e0 - u.needs.energy) * (k - 1));
   }
   if (u.sick || u.immune > 0) healthTick(u, dt, world);
+  wakeTick(u, dt, world);                                                       // 😪 깨우다 만 갈매미 · 😫 억지로 일하는 시간 · ☕ 카페 한 잔이 깨는 것(아래 깨우기)
   nightLearn(u, dt, world);                                                     // 🌙 불빛 배움(밤에 불빛 곁이면 늘고 늘 천천히 잊음)
   if (u.useFurni && u.insideBuildingId && u.needs) {                              // 집 가구 쓰기: 침대 = 기력 회복이 M.SLEEP_GAIN.bed가 되게(건물 안 값에 더함), 앉기 = 조금 더, 책장 = 재미
     const k = FURNITURE[u.useFurni.id]?.use, n = u.needs;
-    if (k === "sleep") n.energy = Math.min(100, n.energy + (M.SLEEP_GAIN.bed - M.SLEEP_GAIN.inside) * dt); else if (k === "sit") n.energy = Math.min(100, n.energy + 1 * dt); else if (k === "read") n.fun = Math.min(100, n.fun + 1.5 * dt);
+    if (k === "sleep" && u.insideAct === "sleep") n.energy = Math.min(100, n.energy + (M.SLEEP_GAIN.bed - M.SLEEP_GAIN.inside) * dt); else if (k === "sit") n.fun = Math.min(100, n.fun + FURNI_SIT_FUN * dt); else if (k === "read") n.fun = Math.min(100, n.fun + 1.5 * dt);   // 침대는 자는 동안만 · 앉기는 이제 재미(피로는 잠·카페로만, 2026-12-11)
   }
-  if (u.carried && u.insideBuildingId && u.needs) u.needs.energy = Math.min(100, u.needs.energy + (M.SLEEP_GAIN.bed - M.SLEEP_GAIN.inside) * dt);   // 쓰러져 실려 온 병원 침대 = 침대 잠 빠르기
+  { const cb = u.insideBuildingId && u.needs && (u.carried || u.sick) && world.buildings.get(u.insideBuildingId);   // 🏥 병원 침대: 쓰러져 실려 왔거나 앓으며 누운 갈매미는 병원 침대 잠 빠르기(HL.CLINIC_SLEEP, 의사·거드는 플레이어가 있으면 더)
+    if (cb && BUILDINGS[cb.defId]?.clinic) { const care = (world.careIn?.(cb) ?? world.doctorIn?.(cb)) ? HL.CLINIC_SLEEP.doctor : HL.CLINIC_SLEEP.clinic, base = u.insideAct === "sleep" ? M.SLEEP_GAIN.inside : 0;
+      u.needs.energy = Math.min(100, u.needs.energy + (care - base) * dt); } }
   if (u.insideBuildingId && u.needs && world.buildings.get(u.insideBuildingId)?.defId === "cafe") { u.needs.fun = Math.min(100, u.needs.fun + 2 * dt); u.needs.social = Math.min(100, u.needs.social + 1.5 * dt); }   // 카페: 재미·친구
   if (u.insideBuildingId && u.needs && world.buildings.get(u.insideBuildingId)?.defId === "aquarium") u.needs.fun = Math.min(100, u.needs.fun + 2.5 * dt);   // 수족관 구경: 재미
   if (u.insideBuildingId && u.needs) visitTick(u, dt, BUILDINGS[world.buildings.get(u.insideBuildingId)?.defId]?.visit, world.shift ? world.shiftWarmMul(u) : 1);   // 들르는 곳(베이커리·도서관·목욕탕·야외공연장·박물관)
@@ -1254,7 +1404,7 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
   if (!u.swimming && !u.insideBuildingId && world.grid.isWater(...cellOf(u)) && !world.grid.isWalkable(...cellOf(u))) {   // 헤엄 중이 아닌데 물에 있으면(헤엄을 그만둠 등) 가까운 땅으로(부두 위는 그대로)
     const spot = nearestWalkable(world.grid, ...cellOf(u)); if (spot) { u.x = spot[0] + 0.5; u.z = spot[1] + 0.5; u.anim = null; emote(u, "푸하!"); }
   }
-  if ((u.needs?.energy ?? 0) > CH.SLEEP_BELOW) u.faintArm = true;
+  if ((u.needs?.energy ?? 0) > CH.SLEEP_BELOW) { u.faintArm = true; u.grindSaid = false; }
   if (canFaint(u)) faintNow(u, world);                                  // 기력이 0 가까이(FAINT_AT 이하) → 그 자리에서 쓰러짐
   if (starveStuck(u, dt)) {                                             // 🆘 굶는데 한자리에 20초 넘게 서 있음(길이나 동작이 끊겨 같은 상태에 갇힘) → 하던 것을 놓고 먹을 것부터
     u.once = null; u.path = null; u.ferry = null; setIdle(u, rnd, world, 0); emote(u, "배고파…");
@@ -1274,7 +1424,10 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
   // 지치면(기력 20 이하) 하던 일·놀이를 한 동작 끝에 멈추고 자러 감(맡은 공사는 유지): 일 한 바퀴·산책이 길어 20을 한참 지나 잠자리로 나서면
   //  가는 길(넓은 섬에서 평균 31초, 기력 −6)에 쓰러지기 쉬움. 먹으러·몸 녹이러·아파서 가는 길은 그대로
   //  배가 고파(포만감 SLEEP_EAT_FIRST 아래) 먹을 것을 사러·찾으러 가는 길이면 멈추지 않음(chooseNext가 먹기를 먼저 골라 멈추면 다시 그 길로 — 매 프레임 되풀이)
-  if (u.needs && u.needs.energy <= CH.SLEEP_BELOW && SLEEP_STOPS.has(u.state) && !u.once && (u.full ?? 80) >= SLEEP_EAT_FIRST) {
+  if (u.needs && u.needs.energy <= CH.SLEEP_BELOW && CH.grinding(u) && SLEEP_STOPS.has(u.state) && !u.grindSaid) {   // 😫 무리파·억지로 일하는 중: 잠 문턱 20을 넘겨도 멈추지 않고 한마디만
+    u.grindSaid = true; emote(u, CH.pushed(u) ? "😫 졸린데… 일해야지…" : "💪 조금만 더 하고 잘래!", 2.4);
+  }
+  if (u.needs && u.needs.energy <= CH.sleepBelow(u, world) && SLEEP_STOPS.has(u.state) && !u.once && (u.full ?? 80) >= SLEEP_EAT_FIRST) {
     emote(u, "🥱 졸려…"); setIdle(u, rnd, world, 0);   // 곧장 잠자리로(아프면 병원·집, 추우면 몸 녹이러가 먼저 — chooseNext 순서). chooseNext에 맡기면 그 사이 서서 차는 기력(+0.06/프레임)으로
     if (!(u.sick && startSickRest(u, world)) && !(CLIM.isCold(u.bodyT) && startWarm(u, world))) startActivity(u, "sleep", world, rnd);   //  20을 막 넘어 일을 다시 고르고, 일하며 20 아래로 → 또 멈춤(0.1~0.3초마다 되풀이)
     return settle(u, dt, world);
@@ -1350,6 +1503,16 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
       if (!world.festival) { setIdle(u, rnd, world); break; }
       if (followPath(u, dt, world, rnd)) partyAt(u, world, rnd);
       break;
+    case US.GoAgent:                                                                // 🧠 마음먹은 곳으로 가는 중(항의라면 그사이 항의가 끝나면 그만둠)
+      if (u.agentAt?.kind === "protest" && !world.agents?.protest) { u.agentAt = null; setIdle(u, rnd, world); break; }
+      if (!u.path) { u.agentAt = null; setIdle(u, rnd, world); break; }
+      if (followPath(u, dt, world, rnd)) agentArrive(u, world, rnd);
+      break;
+    case US.Protest: {                                                              // ✊ 광장에서 항의(항의 시간이 끝나면 그만둠)
+      const p = world.agents?.protest; if (!p || (world.time || 0) > Math.min(p.until, u.protestEnd ?? Infinity)) { u.protestEnd = null; setIdle(u, rnd, world); break; }
+      if (u.timer <= 0) { face(u, p.x, p.z); emote(u, agentProtestSay(u, world), 2.4); u.timer = 5 + (strHash(`${u.unitId}|${Math.floor(world.time || 0)}`) % 30) / 10; }
+      break;
+    }
     case US.GoGather:                                                               // 🗝️ 등대 앞 모임으로 가는 중(그사이 모임이 끝나면 그만둠)
       if (!world.gather) { setIdle(u, rnd, world); break; }
       if (followPath(u, dt, world, rnd)) gatherAt(u, world, rnd);
@@ -1487,7 +1650,10 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
       if (u.deal) { dealStep(u, world, rnd); break; }                            // 🛒🏦 창구 줄(world/counter.js)
       if (u.insideAct === "merchant" || u.insideAct === "process") { marketWorkDone(u, world, rnd); break; }   // 옛 저장의 상인 자리 → 나옴
       if (u.insideAct === "cook" && u.timer <= 0) { const dish = finishCook(u, world); if (dish) { u.insideAct = "eat"; exitBuilding(u, world, rnd); emote(u, dish.icon, 2.2); } else { stepOut(u, world); u.activity = null; done(u, 0.2, rnd, world); } break; }   // 🍳 다 익음 → 먹고 나옴(그릇 말풍선) · 재료가 없어졌으면 못 먹고 그냥 나옴(보람 적게)
-      if (u.timer <= 0 && keepInside(u, world)) { u.timer = 2; break; }       // 몸 녹이는 중(체온 39.6까지, 아침형의 밤에 밖이 추우면 기력이 찰 때까지 안에서 쉼)
+      if (u.timer <= 0 && keepInside(u, world)) {                             // 몸 녹이는 중(체온 39.6까지, 아침형의 밤에 밖이 추우면 기력이 찰 때까지 안에서 쉼)
+        // 다 녹았는데 지친 채 밖이 추운 밤이라 머무는 것이면 그 자리에서 잠듦: 깨어 있기는 이제 기력을 채우지 않아(2026-12-11 「피로는 잠·카페로만」) 그냥 두면 영영 못 나옴
+        if (u.insideAct === "warm" && (u.bodyT ?? CLIM.BODY_NORMAL) >= CLIM.WARM_DONE) { u.insideAct = "sleep"; u.timer = 8; break; }
+        u.timer = 2; break; }
       // 자는 중이면 피로 0이 되는 대로 일어남(밤이어도)
       if (u.timer <= 0 || (u.insideAct === "sleep" && (u.needs?.energy ?? 100) >= CH.WAKE_AT)) { const ib = world.buildings.get(u.insideBuildingId), taken = ib && ib.owner != null && !HM.livesIn(ib, u) && world.isHouse(ib);   // 손님으로 자던 빈 집을 누가 샀으면 깨서 나옴(다시 잠자리를 고름). 같이 사는 갈매미는 자기 집
         if (u.insideAct === "sleep" && !taken && keepSleeping(u, world)) { u.timer = 8; if (u.useFurni?.id && !/bed/i.test(u.useFurni.id)) { const b = world.buildings.get(u.insideBuildingId); u.useFurni = b ? F.pickUse(b, true, rnd, busyIn(u, b, world)) : u.useFurni; } } else exitBuilding(u, world, rnd); }   // 기력이 덜 찼으면 계속 잠(배고프거나 축제가 열리면 자다가도 나옴)
@@ -1634,4 +1800,5 @@ function settle(u, dt, world) {
   if (h !== null) u.y += (h - u.y) * Math.min(1, dt * 12);              // 경사면·계단을 따라 부드럽게
 }
 export const _startPathForTest = (...a) => startPath(...a), _followPathForTest = (...a) => followPath(...a);   // 시험용
-export const _pokeApi = { doOnce, startActivity };   // 톡톡 콕 찌르기(units/poke.js)의 폴짝·뛰어놀기
+export const _pokeApi = { doOnce, startActivity, rouse };   // 톡톡 콕 찌르기(units/poke.js)의 폴짝·뛰어놀기
+

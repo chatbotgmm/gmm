@@ -134,10 +134,11 @@ test("도감 「만남 / 우리 마을」: 손님 모습은 fame.forms · 주민
 
 test("★4부터 못 본 모습 보정: 못 본 모습 손님이 다섯 명 이어서 안 오면 다음 손님은 못 본 모습 · 같은 열쇠는 같은 손님", () => {
   const w = fresh(); w.fame.stars = 4; w.rank = 3; w.formsSeen = new Set(["기본", "물방울", "그림자", "불씨", "목수", "꽃", "황금"]);
+  const UNSEEN = EV.FORMS.filter(f => !w.formsSeen.has(f));   // 자이언트·미니 + 새 모습 다섯(정령·어인·고블린·노움·도깨비, 2026-12-12)
   w.fame.dry = GU.FORM_PITY; const [g] = GU.makeGuests(w, "p1", 1);
-  assert.ok(["자이언트", "미니"].includes(g.form), `못 본 모습: ${g.form}`); assert.equal(w.fame.dry, 0);
+  assert.ok(UNSEEN.includes(g.form), `못 본 모습: ${g.form}`); assert.equal(w.fame.dry, 0);
   let streak = 0, worst = 0; w.fame.dry = 0;
-  for (let i = 0; i < 60; i++) { const [x] = GU.makeGuests(w, `s${i}`, 1); if (["자이언트", "미니"].includes(x.form)) { worst = Math.max(worst, streak); streak = 0; w.fame.forms = {}; } else streak++; }
+  for (let i = 0; i < 60; i++) { const [x] = GU.makeGuests(w, `s${i}`, 1); if (UNSEEN.includes(x.form)) { worst = Math.max(worst, streak); streak = 0; w.fame.forms = {}; } else streak++; }
   assert.ok(Math.max(worst, streak) <= GU.FORM_PITY, `연속 ${Math.max(worst, streak)}명`);
   const a = fresh(); a.fame.stars = 4; a.fame.dry = 3; const b = fresh(); b.fame.stars = 4; b.fame.dry = 3;
   assert.deepEqual(GU.makeGuests(a, "k", 2).map(x => x.form), GU.makeGuests(b, "k", 2).map(x => x.form));

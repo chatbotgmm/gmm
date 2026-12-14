@@ -108,11 +108,11 @@ const NEWS_MAKERS = {
   dress: ({ u, put, gift }) => put?.length ? { icon: CLOTHES[put[0]]?.icon || "🧣", text: `${josa(u.name, "이", "가")} ${gift ? "선물 받은 " : ""}${josa(CLOTHES[put[0]]?.name || "옷", "을", "를")} ${CLOTHES[put[0]]?.slot === "neck" ? "둘렀어요" : "입었어요"}`, weight: 0 } : null,
   buyClothes: ({ u, id, price }) => CLOTHES[id] ? { icon: CLOTHES[id].icon, text: `${josa(u.name, "이", "가")} 잡화점에서 ${josa(CLOTHES[id].name, "을", "를")} 샀어요 🪙${price}`, weight: 1 } : null,
   // 병·의원(health.js): 걸림(마을 첫 병은 더 크게) · 나음 · 접수(알림 줄에만) · 당번 의사
-  sick: ({ u, from, first, why }) => ({ icon: "🤧", text: first ? `${josa(u.name, "이", "가")} 감기에 걸렸어요. 따뜻한 데서 푹 쉬면 나아요` : `${josa(u.name, "이", "가")} ${from ? `${from.name}에게서 ` : why === "wet" ? "젖은 채 떨다가 " : why === "overwork" ? "추운 날 너무 오래 일하다 " : ""}감기${from ? "가 옮았어요" : "에 걸렸어요"}`, weight: first ? 3 : 2 }),
-  healed: ({ u, doctor }) => ({ icon: "😊", text: `${josa(u.name, "이", "가")} ${doctor ? `${doctor} 선생님 덕분에 ` : ""}감기가 다 나았어요`, weight: 1 }),
+  sick: ({ u, from, first, why, kind }) => kind === "exhaust" ? null : ({ icon: "🤧", text: first ? `${josa(u.name, "이", "가")} 감기에 걸렸어요. 따뜻한 데서 푹 쉬면 나아요` : `${josa(u.name, "이", "가")} ${from ? `${from.name}에게서 ` : why === "wet" ? "젖은 채 떨다가 " : why === "overwork" ? "추운 날 너무 오래 일하다 " : ""}감기${from ? "가 옮았어요" : "에 걸렸어요"}`, weight: first ? 3 : 2 }),
+  healed: ({ u, doctor, kind }) => ({ icon: "😊", text: kind === "exhaust" ? `${josa(u.name, "이", "가")} ${doctor ? `${doctor} 선생님 덕분에 ` : ""}기운을 차렸어요` : `${josa(u.name, "이", "가")} ${doctor ? `${doctor} 선생님 덕분에 ` : ""}감기가 다 나았어요`, weight: 1 }),
   clinicVisit: ({ u, fee, medicine }) => ({ icon: "🏥", text: `${josa(u.name, "이", "가")} 병원에 누웠어요. 진료비 🪙${fee}${medicine >= 0 ? `, 약값 🪙${medicine}` : ""}`, weight: 0 }),
   // 쓰러짐(chrono.js FAINT_AT): 기력이 0 가까이 → 그 자리에서 쓰러짐 · 병원에 실려 감(알림 줄엔 쓰러짐 한 줄만)
-  faint: ({ u }) => ({ icon: "😵", text: `${josa(u.name, "이", "가")} 너무 지쳐 쓰러졌어요`, weight: 2 }),
+  faint: ({ u, clinic }) => ({ icon: "😵", text: `${josa(u.name, "이", "가")} 너무 지쳐 쓰러졌어요${clinic ? "" : ". 빈 병원 침대가 없어 그 자리에서 앓으며 자요"}`, weight: 2 }),
   faintCarried: ({ u, b, fee }) => ({ icon: "🚑", text: `${josa(u.name, "이", "가")} ${BUILDINGS[b?.defId]?.name || "병원"}에 실려 가 누웠어요. 진료비 🪙${fee}`, weight: 1 }),
   doctor: ({ b, u, was }) => { const n = BUILDINGS[b?.defId]?.name || "병원"; return { icon: "🩺", text: u ? `${josa(u.name, "이", "가")} ${n} 당번 의사를 맡았어요` : `${was} 선생님의 ${n} 당번이 끝났어요`, weight: u ? 2 : 0 }; },
   // 건물 업그레이드(World.startUpgrade): 시작 · 완료
@@ -123,6 +123,9 @@ const NEWS_MAKERS = {
     return { icon: "🛣️", text: n >= 2 ? askNoticeMany(n, label) : askNotice(u.name, label), weight: 0 }; },
   // 중앙은행(monetary.js): 손잡이(찍어내기·매입 예산·금리·축하) · 물가 사태(사태마다 한 번) · 예산 참·자동(알림 줄에만)
   monIssue: ({ from, to }) => ({ icon: "🖨️", text: `은행이 하루에 사들이는 재료를 '${stepName(to)}'${to > from ? "으로 늘렸어요" : to < from ? "으로 줄였어요" : "으로 정했어요"}`, weight: 3 }),
+  taxPolicy: ({ from, to }) => ({ icon: "🧾", text: `세율을 ${from}%에서 ${to}%로 ${to > from ? "올렸어요. 갈매미들이 수군거려요" : "내렸어요. 갈매미들이 반겨요"}`, weight: 4 }),   // 🧠 주민 에이전트(agents/)
+  townOpinion: e => ({ icon: "📌", text: `마을 게시판: ${e.text}`, weight: 3 }),
+  protest: ({ avg }) => ({ icon: "✊", text: `마을 만족도가 ${Math.round(avg)}까지 떨어져 갈매미들이 광장에 모여 항의해요`, weight: 6 }),
   monRate: ({ from, to }) => ({ icon: "🏦", text: `다음 마을 날 기준금리를 ${rtPct(from)}에서 ${rtPct(to)}로 ${to > from ? "올려요. 갈매미들이 저금을 늘려요" : "내려요. 갈매미들이 더 써요"}`, weight: 4 }),
   monGift: ({ per }) => ({ icon: "🎁", text: `은행이 금고에서 모두에게 🪙${per}씩 축하금을 나눠 줬어요`, weight: 3 }),
   inflation: ({ pi, P }) => ({ icon: "📈", text: `값이 하루 새 ${Math.round(pi * 1000) / 10}% 올랐어요. 물가 ${Math.round(P * 100)}`, weight: 6 }),
@@ -150,7 +153,7 @@ const NEWS_MAKERS = {
 export const NEWS_EVENTS = Object.keys(NEWS_MAKERS);
 /** 이 일의 소식 한 줄(없으면 null) */
 /** 살림 속사정 소식(세금·숙박비·대출·물가·중앙은행 창구): 소식지에 eco 표시를 달아 둠 → 쉬운 보기(ui/viewPrefs.js)에서는 소식지가 거름. 규칙과 저장은 그대로 */
-export const ECO_NEWS = new Set(["lodging", "tax", "fee", "rateMove", "rateAdvice", "vaultIdle", "loanPaid", "loanRefused", "wageOwed", "wagePaid", "monIssue", "monRate", "monGift", "inflation", "deflation", "priceStable", "capFull", "monAuto", "monPrint", "monStart", "clinicVisit"]);   // faintCarried(🚑 실려 감)는 갈매미 일이라 남기고, 쉬운 보기에서는 진료비 꼬리만 뗌(ui/appViews.js)
+export const ECO_NEWS = new Set(["taxPolicy", "lodging", "tax", "fee", "rateMove", "rateAdvice", "vaultIdle", "loanPaid", "loanRefused", "wageOwed", "wagePaid", "monIssue", "monRate", "monGift", "inflation", "deflation", "priceStable", "capFull", "monAuto", "monPrint", "monStart", "clinicVisit"]);   // faintCarried(🚑 실려 감)는 갈매미 일이라 남기고, 쉬운 보기에서는 진료비 꼬리만 뗌(ui/appViews.js)
 export const newsFor = (ev, arg, world) => { const n = NEWS_MAKERS[ev]?.(arg, world) ?? null; if (n && ECO_NEWS.has(ev)) n.eco = true; return n; };
 
 /** 소식 하나를 넣고 정리: 같은 날 같은 글은 한 번만, 오래된 날은 버리고, 너무 많으면 덜 중요한 것(같으면 오래된 것)부터 버림. 넣었으면 true. */

@@ -2,7 +2,7 @@
 //  · 기준금리 칸: ▼ 금리 ▲(0.5%p, 44px) · 지금과 다음 마을 날 · 은행장 조언 말풍선(▲나 ▼가 깜빡임, 금리는 플레이어만 바꿈) · 물가와 띠 90~110 · 7일 물가 그림 + 점선 내일 예상 ·
 //    「n%면 다음 마을 날 예상」 다섯 줄(물가 · 저금 · 이자 지출 · 집 사기 · 장보기) · 예상은 예상이라는 말 · 긴급 발행 카드
 //  · 내 금고 칸에 얹는 것: 알맞음 띠 카드(모자람 · 알맞음 · 남아돎 + 띠 막대) · 기준금리 한 줄(누르면 기준금리 칸)
-//  · 단추: data-rate="down|up" · data-bktab="rate" · data-mint="open" → ui/bankPhone.js
+//  · 단추: data-rate="down|up" · data-tax="down|up"(🧾 세율) · data-bktab="rate" · data-mint="open" → ui/bankPhone.js
 //  글: 짧고 쉬운 말, 괄호와 가운뎃점 없음, 13px 이상(CSS .rt-*)
 import * as RT from "../world/rate.js";
 import { kEsc } from "./phoneKit.js";
@@ -73,7 +73,14 @@ export function rateBoardHtml(w) {
   const fcH = `<section class="rt-fcard k-card"><div class="rt-kh"><b>${RT.rateText(nx)}면 다음 마을 날 예상</b></div>` +
     `<div class="rt-fl">${rows.map(r => `<div class="rt-fr"${r.tone ? ` data-tone="${r.tone}"` : ""} data-k="${r.key}"><span class="rt-fi" aria-hidden="true">${r.icon}</span><span class="rt-ft">${kEsc(r.title)}</span><b class="rt-fv">${kEsc(r.value)}</b></div>`).join("")}</div>` +
     `<p class="rt-dim">예상은 지난 3일 마을 숫자로 셈해요. 틀릴 수 있어요.</p></section>`;
-  return `<div class="rt">` + knob + price + fcH + emergCardHtml(w.emergInfo?.()) + `</div>`;
+  const tp = w.agents?.tax ?? 5;                                                      // 🧾 세율(World.setTax, 0~10%): 바꾸면 주민 에이전트가 반응(agents/)
+  const tax = w.agents ? `<section class="rt-knob k-card" aria-label="세율">` +
+    `<div class="rt-kh"><b>🧾 세율</b><span class="rt-dim">다음 세금 걷기부터 들어요</span></div>` +
+    `<div class="rt-row"><button type="button" class="rt-step" data-tax="down" aria-label="세율 내리기"${tp <= 0 ? " disabled" : ""}>▼</button>` +
+    `<div class="rt-val"><b class="rt-num" data-v="${tp}">${tp}%</b><span class="rt-dim">돈 20 넘는 몫에서, 한 마리 하루 ${Math.round(8 * tp / 5)}까지</span></div>` +
+    `<button type="button" class="rt-step" data-tax="up" aria-label="세율 올리기"${tp >= 10 ? " disabled" : ""}>▲</button></div>` +
+    `<p class="rt-dim">올리면 금고가 빨리 차지만 갈매미들이 수군거려요. 내리면 반겨요.</p></section>` : "";
+  return `<div class="rt">` + knob + tax + price + fcH + emergCardHtml(w.emergInfo?.()) + `</div>`;
 }
 
 /** 금고 알맞음 띠 카드(내 금고 칸). b = World.vaultBand(), vault = 금고, look = World.vaultLook()(머리 낱말, 없으면 띠 낱말 그대로) */

@@ -4,10 +4,12 @@
 //        Tripo3D 에셋이 생기면 이 경로만 바꾸면 된다.
 // 건물 모델: Kenney City Kit (Suburban) 2.0, CC0 (assets/suburban/License.txt). 이 모델들의 정문(차양·화단)은 −z 쪽이라
 // modelYaw: π로 돌려 섬 규칙(문 = +z 쪽)에 맞춘다.
-// roof: 지붕 초록색만 바꿀 색(선형 색공간 HSV의 색상 hue 0~1, 채도 배율 sat). 덤불 같은 아래쪽 초록은 그대로(render/roofTint.js).
+// roof: 지붕 초록색만 바꿀 색(선형 색공간 HSV의 색상 hue 0~1, 채도 배율 sat, 밝기 배율 val — 없으면 1). 덤불 같은 아래쪽 초록은 그대로(render/roofTint.js).
 import { GroundType, InteractionType } from "./types.js";
 
 const TERRACOTTA = { hue: 0.03, sat: 1.1 }, SKY = { hue: 0.57, sat: 0.75 }, GOLD = { hue: 0.12, sat: 1.2 }, KENNEY_YAW = Math.PI;
+// 남색 지붕(시장·큰 집, 2026-12-12): 섬의 Tripo 건물 차양(남색·흰 줄무늬)과 같은 색 — val은 밝기 배율(초록보다 짙게). 벽은 render/assets.js villagePaint가 크림으로
+const NAVY = { hue: 0.6, sat: 0.8, val: 0.6 };
 
 // 집 크기: 갈매미(키 약 0.9 m)가 문으로 들어갈 수 있게 처음 크기의 1.5배. work = 망치질 양(처음 크기 기준 칸 수, 3번씩)
 export const BUILDINGS = {
@@ -48,7 +50,7 @@ export const BUILDINGS = {
   },
   // 목수가 짓는 시설
   market: {
-    id: "market", builtBy: "carpenter", market: true, cost: { wood: 1, stone: 1 }, tier: 1, name: "시장", footprint: { w: 4, d: 3 }, work: 6, height: 2.4, asset: "assets/suburban/building-type-b.glb", roof: TERRACOTTA, modelYaw: KENNEY_YAW,
+    id: "market", builtBy: "carpenter", market: true, cost: { wood: 1, stone: 1 }, tier: 1, name: "시장", footprint: { w: 4, d: 3 }, work: 6, height: 2.4, asset: "assets/suburban/building-type-b.glb", roof: NAVY, modelYaw: KENNEY_YAW,
     placeholder: { wall: 0xf7f2e8, roof: 0xc8643c, roof_shape: "flat", awning: 0x9fd3e6 }, interior: { w: 6, d: 5 },
   },
   field: {
@@ -147,7 +149,7 @@ export const BUILDINGS = {
     placeholder: { wall: 0xffffff, roof: 0xe05a5a, roof_shape: "pyramid", awning: 0xe05a5a }, interior: { w: 8, d: 6 },
   },
   manor: {
-    id: "manor", builtBy: "builder", house: true, price: 80, rank: 3, cost: { wood: 3, stone: 3 }, tier: 1, name: "큰 집", footprint: { w: 6, d: 5 }, work: 12, height: 3.3, asset: "assets/suburban/building-type-n.glb", roof: TERRACOTTA, modelYaw: KENNEY_YAW,
+    id: "manor", builtBy: "builder", house: true, price: 80, rank: 3, cost: { wood: 3, stone: 3 }, tier: 1, name: "큰 집", footprint: { w: 6, d: 5 }, work: 12, height: 3.3, asset: "assets/suburban/building-type-n.glb", roof: NAVY, modelYaw: KENNEY_YAW,
     placeholder: { wall: 0xf7f2e8, roof: 0xd9774b, roof_shape: "pyramid", chimney: true }, interior: { w: 9, d: 7 },
   },
   // ---- 사용자 모델 15개(2026-12-05, Tripo · assets/props/README.md). 크림 벽 · 금빛 날개 · 남색 줄무늬 차양. 이름 = 사용자가 준 파일 이름.
@@ -194,7 +196,7 @@ export const BUILDINGS = {
   },
   bathhouse: {
     id: "bathhouse", builtBy: "carpenter", rank: 2, cost: { wood: 2, stone: 3 }, tier: 1, name: "목욕탕", footprint: { w: 5, d: 4 }, work: 7, height: 3.4, asset: "assets/props/bathhouse_{T}.glb", modelYaw: -Math.PI / 2,   // 김 나는 통 간판·굴뚝 둥근 집: 폭 4.15 · 깊이 3.80 · 높이 3.39 m
-    role: { line: "갈매미가 들러 몸을 녹이고 기운을 차려요" }, visit: { energy: 1, warm: 0.05, grow: "warm" },
+    role: { line: "갈매미가 들러 몸을 녹이고 개운해져요" }, visit: { fun: 1, warm: 0.05, grow: "warm" },   // 2026-12-11: 피로는 잠·카페로만 풀림 → 기운(energy) 대신 재미
     placeholder: { wall: 0xf6efdc, roof: 0xe0b84a, roof_shape: "pyramid", chimney: true }, interior: { w: 8, d: 6 },
   },
   stage: {
@@ -330,12 +332,16 @@ export const GROUND_STYLE = {
   [GroundType.Rock]:     { label: "바위",     colors: [0xb39f82, 0xa69176] },   // 따뜻한 회갈색(황토 섞인 돌빛): 잔디·모래 사이에서 아늑하게, 모래보다 어둡게
 };
 
-// 갈매미 8종(web/village/models/chars.json의 이름). 1단계는 캡슐 도형, scale은 몸 크기.
+// 갈매미 모습 14종(assets/gulls/chars.json의 이름). 1단계는 캡슐 도형, scale은 몸 크기.
 export const UNITS = [
   { name: "기본", scale: 1.0 }, { name: "미니", scale: 0.6 }, { name: "자이언트", scale: 1.35 }, { name: "꽃", scale: 1.0 },
   { name: "황금", scale: 1.0 }, { name: "물방울", scale: 0.9 }, { name: "불씨", scale: 0.95 }, { name: "그림자", scale: 1.0 },
   { name: "목수", scale: 1.0 },                                                   // 시설(시장·밭·낚시터)을 짓는 갈매미. 모델은 기본 갈매미를 나무색으로 물들여 씀
+  // 2026-12-12 사용자가 준 모델 5종(gmm_char9~13: Tripo 정지 모델에 기본 갈매미 뼈대·동작을 옮겨 입힘). 옛 섬 처음 9마리(spawnLegacy)에는 안 들어감
+  { name: "정령", scale: 1.0 }, { name: "어인", scale: 1.0 }, { name: "고블린", scale: 1.0 }, { name: "노움", scale: 1.0 }, { name: "도깨비", scale: 1.0 },
 ];
+/** 옛 섬·옛 저장의 처음 9마리(차례·자리 그대로 지킴) */
+export const LEGACY_UNITS = UNITS.slice(0, 9);
 
 // 그루터기(벤 나무 자리)와 손에 드는 도구 모델
 export const PROPS = {
@@ -358,7 +364,13 @@ export const PERSONA = {
   "황금":    { rest: 3, wander: 3, forage: 2, visit: 2, zoomies: 1, chop: 2, mine: 3, fish: 1, build: 5, enter: 2, swim: 1, likes: ["shiny"], dislikes: ["plant"] },
   "물방울":  { rest: 1, wander: 3, forage: 2, visit: 2, zoomies: 4, chop: 1, mine: 0, fish: 5, build: 1, enter: 2, swim: 4, likes: ["sea", "fish"], dislikes: ["plant"] },
   "불씨":    { rest: 2, wander: 2, forage: 2, visit: 2, zoomies: 3, chop: 2, mine: 4, fish: 0, build: 2, enter: 2, swim: 0.5, nocturnal: true, likes: ["shiny"], dislikes: ["ice", "sea"] },
-  "그림자":  { rest: 4, wander: 4, forage: 2, visit: 0, zoomies: 0, chop: 2, mine: 4, fish: 2, build: 0, enter: 1, swim: 2, loner: true, nocturnal: true, likes: ["letter", "ice"], dislikes: ["shiny"] },   // 야행성: 낮에 일하면 피로가 1.5배로 쌓임(chrono.js) → 주로 밤에 깨어 있음
+  "그림자":  { rest: 4, wander: 4, forage: 2, visit: 0, zoomies: 0, chop: 2, mine: 4, fish: 2, build: 0, enter: 1, swim: 2, loner: true, nocturnal: true, likes: ["letter", "ice"], dislikes: ["shiny"] },
+  // 새 모습 5종(2026-12-12): 정령(연꽃·풀) · 어인(바다·헤엄) · 고블린(밤·반짝이·혼자) · 노움(손재주·안경 쓴 장인) · 도깨비(힘·씨름·어울림)
+  "정령":    { rest: 3, wander: 3, forage: 4, visit: 2, zoomies: 2, chop: 0, mine: 0, fish: 3, build: 1, enter: 2, swim: 3, likes: ["plant", "sea"], dislikes: ["ice"] },
+  "어인":    { rest: 2, wander: 3, forage: 2, visit: 1, zoomies: 2, chop: 1, mine: 1, fish: 5, build: 1, enter: 1, swim: 5, likes: ["fish", "sea"], dislikes: ["shiny"] },
+  "고블린":  { rest: 2, wander: 4, forage: 3, visit: 1, zoomies: 3, chop: 1, mine: 4, fish: 1, build: 1, enter: 1, swim: 1, nocturnal: true, likes: ["shiny"], dislikes: ["letter"] },
+  "노움":    { rest: 2, wander: 2, forage: 3, visit: 2, zoomies: 1, chop: 2, mine: 3, fish: 1, build: 5, enter: 3, swim: 0.5, likes: ["shiny", "plant"], dislikes: ["sea"] },
+  "도깨비":  { rest: 2, wander: 3, forage: 2, visit: 4, zoomies: 2, chop: 4, mine: 4, fish: 1, build: 2, enter: 2, swim: 1, likes: ["fish", "shiny"], dislikes: ["ice"] },   // 야행성: 낮에 일하면 피로가 1.5배로 쌓임(chrono.js) → 주로 밤에 깨어 있음
 };
 
 // ---------------------------------------------------------------- 종족(직업)·희귀도
@@ -403,6 +415,7 @@ export const UNIT_JOBS = {
   "기본": ["태초", "builder", "common"], "미니": ["요정", "farmer", "common"], "자이언트": ["거인", "lumberjack", "common"],
   "꽃": ["수목", "farmer", "common"], "황금": ["천익", "miner", "common"], "물방울": ["해인", "fisher", "common"],
   "불씨": ["정령", "miner", "common"], "그림자": ["망령", "miner", "common"], "목수": ["태초", "carpenter", "rare"],   // 목수는 희귀(일반보다 빨리 지음)
+  "정령": ["정령", "farmer", "common"], "어인": ["해인", "fisher", "common"], "고블린": ["야수", "miner", "common"], "노움": ["요정", "builder", "common"], "도깨비": ["거인", "lumberjack", "common"],
 };
 
 // 물고기: 흔한 것은 음식, 희귀 이상은 보물(상인이 팔아 동전으로 바꿈). weight는 기본 확률 비중. cm: 낚일 때 크기 범위([작은, 큰] cm, 수족관 크기 기록)

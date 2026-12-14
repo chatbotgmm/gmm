@@ -2,7 +2,7 @@
 //  · 📞 전화(폰 전화 앱 관습): 아래 탭 ⭐ 즐겨찾기 · 🕘 최근 통화 · 👤 연락처 + 🥚 새 갈매미 부르기 한 줄 · 최근 통화는 실제로 울린 전화와 내가 건 전화만
 //  · 💬 메시지(R2, 메신저 관습으로 다시 짬): 대화방 목록(소제목 없는 한 목록, 오늘 아침 모임이 오면 은행장 방 📌 고정, 끝에 📰 소식 채널) · 대화방 안(프로필 소개 + 날짜 구분선 + 묶음 말풍선 + 통화는 가운데 작은 줄 + 아래 빠른 행동 칩, 자유 입력 칸 없음)
 //  · 🎒 배낭: ui/bagView.js로 옮김(그림 격자 + 누르면 🎁 건네기 · 🏚️ 저장고 · 🏠 집에 놓기)
-//  · 📸 끼룩, 📷 카메라: 아직 없는 기능이라 「곧 열려요」 쪽(꾸민 자료 없음)
+//  · 📷 카메라: 아직 없는 기능이라 「곧 열려요」 쪽(꾸민 자료 없음). 📸 끼룩은 ui/kirukView.js
 // 새로 쓰는 플레이어 글에는 가운뎃점과 괄호를 쓰지 않음(가독성 규칙). 이름은 모두 이스케이프(말풍선 글은 kwHtml이 이스케이프).
 import { kEsc, kEmpty } from "./phoneKit.js";
 import { newsDay } from "../world/news.js";
@@ -161,11 +161,16 @@ const avTone = seed => { let h = 0; for (const c of String(seed ?? "")) h = (h *
 const GULL_SVG = `<svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path d="M7 40c0-9 5-15 13-15s13 6 13 15z" fill="#9aa7b3"/><circle cx="20" cy="19" r="11" fill="#fff"/><path d="M27 18.5l9 2.2-9 2.3z" fill="#f2a33a"/><path d="M27 20.7l7 0.4-7 1.9z" fill="#d9822b"/><circle cx="23.5" cy="16.5" r="1.9" fill="#2f3a44"/><circle cx="24.1" cy="15.9" r=".6" fill="#fff"/></svg>`;
 const ORG_AV = { bank: { bg: "#2e6b5e", icon: "🏦" }, post: { bg: "#b5473a", icon: "✉️" }, news: { bg: "#3b5f8f", icon: "📰" } };
 /** 프로필 동그라미. id = 대화방 id, meta = roomMeta 값, size = "" | "sm" | "lg" */
+/** 갈매미 얼굴 사진: uid → 찍어 둔 프로필 사진 data URL 또는 null(main.js가 끼룩 프로필로 채움. 없으면 그림 얼굴) */
+let AV_PHOTO = null;
+/** main.js가 끼룩 프로필 사진 찾기를 넣음(모듈 바깥에서 let을 바로 바꿀 수 없어서) */
+export function setAvPhoto(fn) { AV_PHOTO = fn; }
 export function avatarHtml(id, meta = {}, size = "") {
   const cls = `m-av${size ? ` ${size}` : ""}`, org = ORG_AV[id];
   if (org) return `<span class="${cls} org" style="background:${org.bg}" aria-hidden="true"><span class="m-avi">${kEsc(org.icon)}</span></span>`;
   const seed = meta.u?.unitId ?? String(id ?? "").replace(/^u:/, "");   // 떠난 뒤에도 같은 바탕색
-  return `<span class="${cls}" style="background:${avTone(seed)}" aria-hidden="true">${GULL_SVG}${meta.gone ? "" : `<span class="m-avb">${kEsc(meta.icon || "🐦")}</span>`}</span>`;
+  const gull = !!meta.u || String(id ?? "").startsWith("u:"), pic = gull && !meta.gone && AV_PHOTO ? AV_PHOTO(String(seed)) : null;   // 📸 끼룩에서 고른 프로필 사진이 있으면 그 사진
+  return `<span class="${cls}" style="background:${avTone(seed)}" aria-hidden="true"${gull ? ` data-avu="${kEsc(seed)}"` : ""}>${pic ? `<img class="m-avimg" src="${pic}" alt="" decoding="async">` : GULL_SVG}${meta.gone ? "" : `<span class="m-avb">${kEsc(meta.icon || "🐦")}</span>`}</span>`;
 }
 /** 대화방 목록 HTML(메신저 관습: 소제목 없이 한 목록, 위에 📌 고정, 이름 줄 오른쪽 시각, 미리보기 줄 오른쪽 안 읽은 수). now = 실제 시각(ms), dayKey = 오늘 날짜 열쇠(오늘 아침 모임이 오면 은행장 방을 📌 고정) */
 export function msgListHtml(w, { adv = false, jobIcon = () => "🐦", now = Date.now(), dayKey = null } = {}) {
@@ -206,14 +211,16 @@ export function msgThreadHtml(w, thread, { adv = false, jobIcon = () => "🐦", 
   const today = newsDay(w?.time || 0);
   if (thread === "news") {
     const list = newsVisible(w?.newsLog, adv), head = `<div class="m-intro">${avatarHtml("news", {}, "lg")}<b>마을 소식지</b><span>📰 마을 <b>${today}일째</b>, 마을에서 일어난 큰일을 날마다 보내 줘요</span></div>`;
-    if (!list.length) return `<div class="m-chat">${head}${kEmpty({ icon: "📰", title: "아직 온 소식이 없어요", text: "집을 짓거나 소원을 들어주면 소식이 와요." })}</div>`;
+    const bd = (w?.agents?.board || []).slice(-3).reverse(), pr = w?.agents?.protest;   // 📌 마을 게시판(agents/townOpinion.js): 하루가 끝날 때마다 「오늘의 마을 민심」 · 많이 퍼진 소문 Top 3
+    const board = `<section class="m-board" aria-label="마을 게시판"><b>📌 마을 게시판</b>${pr ? `<p class="m-bd-pr">✊ 오늘 갈매미들이 광장에 모여 항의하고 있어요</p>` : ""}${bd.length ? bd.map((e, i) => `<div class="m-bd-e"><span class="m-bd-d">${dayName(e.day, today)}, 마을 ${e.day}일째 · 만족도 ${e.avg}</span><p>${kEsc(e.text)}</p>${i === 0 && e.top?.length ? `<ol>${e.top.map(t => `<li>🗣️ ${kEsc(t.text)} <span class="m-bd-n">${t.n}번</span></li>`).join("")}</ol>` : ""}</div>`).join("") : `<p class="m-bd-none">하루가 끝나면 오늘의 마을 민심이 붙어요</p>`}</section>`;
+    if (!list.length) return `<div class="m-chat">${head}${board}${kEmpty({ icon: "📰", title: "아직 온 소식이 없어요", text: "집을 짓거나 소원을 들어주면 소식이 와요." })}</div>`;
     const days = [...new Set(list.map(e => e.day))].sort((a, b) => a - b);
     const body = days.map(d => {
       const items = list.filter(e => e.day === d).sort((a, b) => a.t - b.t), top = items.reduce((m, e) => (e.weight > (m?.weight ?? -1) ? e : m), null);
       return `<div class="m-day" role="separator">${dayName(d, today)}, 마을 ${d}일째</div>` +
         items.map(e => `<div class="m-bub${e === top ? " top" : ""}"><span class="m-ic" aria-hidden="true">${kEsc(e.icon)}</span><span>${kEsc(easy(e.text, adv))}</span></div>`).join("");
     }).join("");
-    return `<div class="m-chat chan">${head}<div class="m-thread" role="log" aria-label="마을 소식지 대화">${body}</div><p class="m-end">읽기만 해요. 최근 7일 소식이 남아요.</p></div>`;
+    return `<div class="m-chat chan">${head}${board}<div class="m-thread" role="log" aria-label="마을 소식지 대화">${body}</div><p class="m-end">읽기만 해요. 최근 7일 소식이 남아요.</p></div>`;
   }
   const id = roomIdOf(thread), box = w?.msgs, meta = roomMeta(w, id, jobIcon, box), u = meta.u || null;
   if (isGullRoom(id) && meta.gone && !box?.rooms?.[id]) return kEmpty({ icon: "💬", title: "대화방을 찾을 수 없어요", text: "이 갈매미는 이제 마을에 없어요." });
@@ -242,7 +249,6 @@ export const msgTitleOf = (w, thread) => (thread === "news" ? "마을 소식지"
 
 // ---- 곧 열리는 앱
 export const SOON_TEXT = {
-  kiruk: { icon: "📸", title: "끼룩은 곧 열려요", text: "📸 갈매미들의 사진 일기. ⏳ 다음 업데이트에 열려요", action: { label: "💬 마을 소식지 보기", attrs: { "data-soon": "msg" } } },
   camera: { icon: "📷", title: "카메라는 곧 열려요", text: "📷 섬 사진 앨범과 액자. ⏳ 다음 업데이트에 열려요" },
 };
 export const soonHtml = app => kEmpty(SOON_TEXT[app] || { icon: "⏳", title: "곧 열려요" });

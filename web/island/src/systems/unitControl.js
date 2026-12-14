@@ -104,7 +104,7 @@ export class UnitControl {
       const g = this.heldGoal; this.heldGoal = null;
       const r = w.dropUnit(u, c.x, c.z, g?.at && Math.floor(g.at.x) === c.x && Math.floor(g.at.z) === c.z ? g.at : null);
       this.lastDrop = { u, ok: r.ok, t: performance.now() };                       // render/juice.js: 못 놓은 것은 제자리 통통
-      const moved = r.ok && !r.building && !r.act; if (!(moved && this.quiet?.("moved"))) this.onStatus(r.ok ? (r.building ? `${josa(u.name, "이", "가")} 건물에 들어갔어요` : r.act ? `${u.name}: ${r.act.label}` : `${josa(u.name, "을", "를")} 옮겼어요`) : r.reason);
+      const moved = r.ok && !r.building && !r.act; if (!(moved && this.quiet?.("moved"))) this.onStatus(r.ok ? (r.building ? `${josa(u.name, "이", "가")} 건물에 들어갔어요` : r.act ? `${u.name}: ${r.act.label}${r.pushed ? " · 😫 지친 채로 일해요. 계속 시키면 쓰러져요" : ""}` : `${josa(u.name, "을", "를")} 옮겼어요`) : r.reason);
       return;
     }
     if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > DRAG_PX) return;   // 시야를 돌린 드래그

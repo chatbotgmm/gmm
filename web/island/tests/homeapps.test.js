@@ -117,7 +117,7 @@ test("💬 메시지 목록(메신저 관습): 대화방은 실제로 온 메시
   assert.equal(A.msgRoomsOf(w).find(r => r.id === "post").last, "📞 음성 통화", "남은 말이 없는 통화는 빈 📞 대신 음성 통화");
   assert.doesNotMatch(A.msgThreadHtml(w, "post", { now: T + 9900 }).split('class="m-sys ok"').pop(), /class="m-row/, "남은 말 없는 통화는 빈 말풍선 없이 가운데 줄만"); assert.doesNotMatch(A.msgListHtml(w, { now: T + 9900 }), /통화했어요|못 받은 전화예요/);
   // 프로필: 갈매미는 갈매기 얼굴 + 직업 표, 은행장과 우체국은 계정 그림
-  assert.match(dl, new RegExp(`data-thread="u:${a.unitId}"><span class="m-av" style="background:#[0-9a-f]{6}" aria-hidden="true"><svg`)); assert.match(dl, /data-thread="bank"><span class="m-av org"[^>]*><span class="m-avi">🏦/);
+  assert.match(dl, new RegExp(`data-thread="u:${a.unitId}"><span class="m-av" style="background:#[0-9a-f]{6}" aria-hidden="true" data-avu="${a.unitId}"><svg`));   // data-avu: 📸 끼룩 프로필 사진이 찍히면 그 자리 얼굴만 바꿈(main.js avSwap) assert.match(dl, /data-thread="bank"><span class="m-av org"[^>]*><span class="m-avi">🏦/);
 });
 
 test("💬 대화방 안(메신저 관습): 묶음 말풍선 · 아침 모임 3줄 · 가운데 통화 줄 · 아래 빠른 행동 칩(자유 입력 칸 없음) · 소식지는 날짜 구분선 · 이스케이프", () => {
@@ -175,13 +175,13 @@ test("🕘 최근 통화: 실제로 울린 전화와 내가 건 전화만 · 들
   assert.match(A.callsHtml(w.msgs, T + 120000), /data-thread="post"/, "w 없이 불러도 그림");
 });
 
-test("📸 끼룩 · 📷 카메라: 꾸민 자료 없이 「곧 열려요」만 · 끼룩은 마을 소식지로 가는 단추", () => {
-  for (const a of ["kiruk", "camera"]) { const h = A.soonHtml(a); assert.match(h, /곧 열려요/); assert.match(h, /다음 업데이트에 열려요/); clean(h, a); }
-  assert.match(A.soonHtml("kiruk"), /data-soon="msg"/); assert.ok(!/data-/.test(A.soonHtml("camera")));
+test("📷 카메라: 꾸민 자료 없이 「곧 열려요」만(📸 끼룩은 2026-12-11에 열림 — ui/kirukView.js)", () => {
+  const h = A.soonHtml("camera"); assert.match(h, /곧 열려요/); assert.match(h, /다음 업데이트에 열려요/); clean(h, "camera");
+  assert.ok(!/data-/.test(h)); assert.equal(A.SOON_TEXT.kiruk, undefined, "끼룩은 「곧 열려요」가 아님");
 });
 
 test("연결: 새 화면의 누르는 곳(data-*)마다 hud에 받는 곳이 있음 · ⚙️ 설정의 💾 저장 · ❓ 도움말 · 편지 단추 · 단축키 · 옛 안내 기록", () => {
-  for (const sel of ["[data-ptab]", '[data-call="summon"]', "[data-dial]", "[data-gull]", "[data-thread]", "#callsBody [data-thread]", "[data-mact]", "[data-mgo]", "[data-bag-house]", '[data-soon="msg"]', "[data-open]"]) assert.ok(hud.includes(`closest?.(${sel.includes('"') ? `'${sel}'` : `"${sel}"`})`), `hud가 ${sel}를 받음`);
+  for (const sel of ["[data-ptab]", '[data-call="summon"]', "[data-dial]", "[data-gull]", "[data-thread]", "#callsBody [data-thread]", "[data-mact]", "[data-mgo]", "[data-bag-house]", "[data-open]"]) assert.ok(hud.includes(`closest?.(${sel.includes('"') ? `'${sel}'` : `"${sel}"`})`), `hud가 ${sel}를 받음`);
   const set = html.slice(html.indexOf('<div id="pageSettings"'), html.indexOf('<div class="spanel col" data-stab="screen">'));
   assert.match(set, /data-open="files" class="k-row"[^>]*><span class="k-ic" aria-hidden="true">💾<\/span><span class="k-tx"><b>저장<\/b>/);
   assert.match(set, /data-open="help" class="k-row"[^>]*><span class="k-ic" aria-hidden="true">❓<\/span><span class="k-tx"><b>도움말<\/b>/);

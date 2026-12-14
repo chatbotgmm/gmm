@@ -33,6 +33,8 @@ import { dutyJobLine, careerLine, isProFor, holdJob, isDutyJob, dutyDays, JOB_DA
 import { BOND_STAGES, bondHearts } from "../world/bond.js";
 import { RARITY, TRIBES } from "../data/catalog.js";
 import { leavePills } from "../world/leaving.js";
+import { AGR } from "../agents/residentAgent.js";
+import * as CH from "../units/chrono.js";
 
 /** ♥ 쓰다듬기 단추(따라가기 카드 행동 줄). now = 실제 시각(world.nowMs). away = 집 안·들고 있음(그땐 꺼짐).
  *  쉬는 동안(bond.js PET_COOL_MS): cool = true, fill = 동그라미가 찬 정도 0~1(1/200 단위로 끊어 같은 값이면 화면을 안 건드림), 글은 "쉬는 중".
@@ -52,7 +54,8 @@ export const STATE_LABEL = { [UnitState.Forage]: "씨앗 찾는 중", [UnitState
   [UnitState.Sleep]: "자는 중", [UnitState.Curious]: "구경하러 가는 중", [UnitState.GoSwim]: "헤엄치러 가는 중", [UnitState.Swim]: "헤엄치는 중", [UnitState.GoBank]: "은행에 팔러 가는 중", [UnitState.GoMarket]: "시장 가는 중", [UnitState.GoShore]: "바닷가로 먹이 잡으러", [UnitState.GoImprove]: "동네 고치러 가는 중", [UnitState.Improve]: "동네 고치는 중", [UnitState.GoSit]: "벤치로 가는 중", [UnitState.Sit]: "벤치에 앉아 쉬는 중", [UnitState.Faint]: "😵 쓰러져 있어요",
   [UnitState.GoTrade]: "시장으로 가는 중", [UnitState.Trade]: "장사 중", [UnitState.GoFarm]: "밭으로 가는 중", [UnitState.Farm]: "밭일 중",
   [UnitState.GoFest]: "축제 광장으로 가는 중", [UnitState.GoGather]: "등대 앞으로 가는 중", [UnitState.Inside]: "건물 안", [UnitState.GoToFurniture]: "가구로 가는 중", [UnitState.Interact]: "가구 쓰는 중", [UnitState.Held]: "들려 있음",
-  [UnitState.GoFetch]: "공사 재료 가지러 은행 가는 중", [UnitState.GoWater]: "물 뜨러 가는 중", [UnitState.Water]: "밭에 물 주는 중", [UnitState.GoCook]: "🍳 부엌으로 가는 중", [UnitState.Cook]: "🍳 요리하는 중" };
+  [UnitState.GoFetch]: "공사 재료 가지러 은행 가는 중", [UnitState.GoWater]: "물 뜨러 가는 중", [UnitState.Water]: "밭에 물 주는 중", [UnitState.GoCook]: "🍳 부엌으로 가는 중", [UnitState.Cook]: "🍳 요리하는 중",
+  [UnitState.GoAgent]: "마음먹은 곳으로 가는 중", [UnitState.Protest]: "✊ 광장에서 항의 중" };
 /** 지금 하는 일 글: 물 들고 가면 "밭에 물 주러 가는 중", 물가에서 뜨는 중이면 "물 뜨는 중" */
 export function stateLabelOf(u) {
   const has = (u.can || 0) > 0;
@@ -105,7 +108,7 @@ export function gullChips(u, world) {
 }
 
 // ---- 모습·성향(evolve.js): 갈매미 상세 🌱 성장 노트의 첫 줄(변신한 갈매미는 카드에 짧은 줄 formShortOf)
-export const FORM_ICONS = { "기본": "🥚", "물방울": "💧", "그림자": "🌑", "불씨": "🔥", "목수": "🪚", "꽃": "🌼", "황금": "👑", "자이언트": "🗿", "미니": "🐣" };
+export const FORM_ICONS = { "기본": "🥚", "물방울": "💧", "그림자": "🌑", "불씨": "🔥", "목수": "🪚", "꽃": "🌼", "황금": "👑", "자이언트": "🗿", "미니": "🐣", "정령": "🪷", "어인": "🐟", "고블린": "🗡️", "노움": "🔧", "도깨비": "👹" };
 /** 모습 줄: 변신 전 "🥚 기본 갈매미, 성향은 아직 몰라요" · 변신 뒤 "💧 물방울 갈매미, 🌊 물가 성향. 낚시꾼 일이 잘 맞아요" · 든든한 기본 */
 export function formLineOf(u) {
   const line = formLineBase(u);
@@ -250,6 +253,12 @@ export function gullDetailParts(u, world, extra = {}) {
   else if (u.satParts?.length) { const good = u.satParts.filter(p => p[1] > 0 && p[0] !== "기본").map(p => gvEsc(p[0])), bad = u.satParts.filter(p => p[1] < 0).map(p => gvEsc(p[0]));
     why = `<p class="gd-why">${good.length ? `👍 ${good.join(", ")}` : ""}${good.length && bad.length ? "<br>" : ""}${bad.length ? `👎 ${bad.join(", ")}` : ""}${good.length || bad.length ? "" : `<span class="dim">기분은 그냥 그래요</span>`}</p>`; }
   out.push(`<section class="gd-sec"><h4>💗 몸 상태</h4>${body}${why}</section>`);
+  // 🧠 생각과 기억(주민 에이전트, agents/): 속마음 · 마지막 한마디 · 중요한 기억 5개(🗣️ 소문은 몇 다리 건너 들었는지) · 소문으로 오르내린 만족도
+  { const a = u.agent, mem = a ? AGR.agTopMem(u, 5) : [], md = AGR.agMoodPart(u);
+    const rows = gdRows([["💭 속마음", a?.thought ? gvEsc(a.thought) : `<span class="dim">아직 별생각 없어요</span>`], ["💬 한마디", a?.line ? `「${gvEsc(a.line)}」` : ""],
+      ["📣 소문·여론", md ? `만족도 ${md > 0 ? "+" : ""}${md}` : ""]]);
+    const list = mem.length ? `<ul class="gd-mem">${mem.map(m => `<li>${m.origin === "RUMOR" ? `🗣️ ${gvEsc(m.text)} <span class="dim">(${m.hop}다리 건너 들음)</span>` : `👀 ${gvEsc(m.text)}`}${VIEW.adv ? ` <span class="dim">중요도 ${m.imp}</span>` : ""}</li>`).join("")}</ul>` : `<p class="dim">아직 기억해 둔 일이 없어요</p>`;
+    out.push(more("gd.mind", "🧠 생각과 기억", rows + list, { open: false, note: mem.length ? `기억 ${a.mem.length}` : "" })); }
   // 🏠 살림: 돈 · 집(같이 사는 이 · 🏠 집 보기) · 밀린 품삯 · 입은 옷 · 짐 · 소지품 · 일감 가방 · 가진 옷
   const homeB = u.home && world.buildings?.get(u.home);
   const st = stashList(u), bag = world.economy ? ITEMS_ORDER.filter(k => u.inv?.[k]).map(k => `${ITEM_ICON[k]}${u.inv[k]}`).join(" ") : null;
@@ -270,6 +279,7 @@ export function gullDetailParts(u, world, extra = {}) {
     ["종족", tr ? `${tr.icon} ${gvEsc(u.tribe)}, ${gvEsc(tr.desc)}` : gvEsc(u.tribe || "")],
     ["등급", gvEsc(rar.name)],
     ["체질", gvEsc(chronoLineOf(u))],
+    ...(CH.isOverworker(u) ? [["일 버릇", "💪 무리파: 지쳐도 쉬지 않고 일하다 자주 쓰러져요"]] : []),
     ["🌙 밤길", gvEsc(lightLineOf(u))],                                       // 어둠을 겪고 불빛을 배운 만큼(world/nightLight.js). 배운 게 적으면 줄 없음
     ["직업", job ? `${job.icon} ${gvEsc(job.name)}` : ""],
     ["좋아하는 일", gvEsc(extra.fav || "아직 몰라요")],

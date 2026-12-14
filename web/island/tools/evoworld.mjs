@@ -36,7 +36,7 @@ function shoreSpot(w) {
 const HABITS = ["none", "pet", "sea", "field", "cafe"];
 export function habitOf(mode, k) { return mode === "mix" ? HABITS[k % HABITS.length] : mode; }
 
-/** 한 섬 돌리기. 돌려줌 { forms: {모습: 수}, rows: [{ disp, job, habit, form, age }] } */
+/** 한 섬 돌리기. 돌려줌 { forms: {모습: 수}, rows: [{ disp, job, habit, form, age }], left: [{ id, why, detail, day }] 떠난 갈매미 } */
 export function runVillage(seed, n = 12, mode = "mix", { dt = 0.25, maxDays = 30, only = null } = {}) {
   const w = World.create(seed, seededRandom(seed * 7 + 1), { wild: true, firstGull: false });
   w.vault = 1e6; if (w.bank) w.bank.vault = 1e6;
@@ -78,7 +78,7 @@ export function runVillage(seed, n = 12, mode = "mix", { dt = 0.25, maxDays = 30
   }
   const forms = Object.fromEntries(FORMS.map(f => [f, 0])), rows = [];
   for (const u of w.units) { const f = u.evo ? u.evo.to : "(아직)"; forms[f] = (forms[f] || 0) + 1; rows.push({ id: u.unitId, disp: u.disp, job: u.job, habit: habit.get(u.unitId), form: f, age: u.evo ? u.evo.day - u.bornDay : null, growth: u.growth }); }
-  return { forms, rows, days: newsDay(w.time) };
+  return { forms, rows, days: newsDay(w.time), left: (w.leftLog || []).map(x => ({ id: x.id, why: x.why, detail: x.detail ?? null, day: x.day })) };   // 떠난 갈매미(rows에 없음)
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

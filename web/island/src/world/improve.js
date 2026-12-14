@@ -44,13 +44,13 @@ export function orderCost(id) {
 }
 /** 이 갈매미가 장식을 주문할 돈이 있나(경제가 없으면 늘 됨): (가장 비싼 장식의 맡길 돈 + REPAY_KEEP) ÷ 금리 씀씀이 배수 */
 export const canOrder = (world, u) => !world.economy || (u?.coins || 0) >= (Math.max(...DECO_IDS.map(orderCost)) + REPAY_KEEP) / (world.demandNow?.() ?? 1);   // 🏛️ 기준금리가 높으면 더 모일 때까지 미룸(÷ V, rate.js demandOf · 2%에서 예전과 같음)
-/** 장식 공사장 놓기: 집 문에서 2~5칸 안의 빈 땅에 화단 또는 벤치. u(주문한 갈매미)가 있으면 그 갈매미가 값을 맡김(설계비는 늘 없음).
+/** 장식 공사장 놓기: 집 문에서 2~5칸 안의 빈 땅에 화단 또는 벤치(둘레 걸어 다니던 길을 끊는 자리는 건너뜀: World.keepsLinks — 화단 하나가 은행 앞 외길을 막아 은행 문 앞에 갇혀 굶던 일, evoworld 씨앗 23). u(주문한 갈매미)가 있으면 그 갈매미가 값을 맡김(설계비는 늘 없음).
  *  u 없이 부르면 예전처럼 맡긴 돈 없음(품삯은 금고에서) */
 export function orderDeco(world, home, rnd, u = null) {
   const id = rnd() < 0.5 ? "flowerbed" : "bench", opt = u && world.economy ? { free: true, order: { u, cost: orderCost(id) } } : { free: true };
   for (let r = 2; r <= 5; r++) for (let k = 0; k < 16; k++) {
     const a = k / 16 * 6.283 + rnd() * 0.3, x = Math.round(home.door.x + Math.cos(a) * r), z = Math.round(home.door.z + Math.sin(a) * r);
-    for (let rot = 0; rot < 4; rot++) if (world.check(id, x, z, rot, opt).ok) { const res = world.placeBuilding(id, x, z, rot, null, null, opt); if (res.ok) { (world.decoOrder ||= new Set()).add(home.id); return res.building; } }
+    for (let rot = 0; rot < 4; rot++) { const ck = world.check(id, x, z, rot, opt); if (ck.ok && (!world.keepsLinks || world.keepsLinks(ck.cells))) { const res = world.placeBuilding(id, x, z, rot, null, null, opt); if (res.ok) { (world.decoOrder ||= new Set()).add(home.id); return res.building; } } }
   }
   return null;
 }

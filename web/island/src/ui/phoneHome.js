@@ -1,6 +1,6 @@
 // 갈매폰 홈(순수: DOM을 모름 → tests/phonehome.test.js). 폰 개편 #46 P1.
 //  · 앱 이름과 아이콘, 홈 격자와 독의 차례(생긴 앱만 빈칸 없이 앞으로 당김)
-//  · 배지 규칙: 한 아이콘엔 하나만(숫자 > 점 > 「새 앱」), 9를 넘으면 9+, 정보만 있는 앱(마을 별, 갈매마켓)과 곧 열리는 앱(끼룩, 카메라)은 배지 없음
+//  · 배지 규칙: 한 아이콘엔 하나만(숫자 > 점 > 「새 앱」), 9를 넘으면 9+, 정보만 있는 앱(마을 별, 갈매마켓)과 곧 열리는 앱(카메라)은 배지 없음. 📸 끼룩 = 안 본 사진 수
 //  · 배경 화면: 때(새벽, 낮, 노을, 밤) × 계절 16가지 색 묶음 + 그 위 글자 색(대비 4.5:1 넘게)
 //  · 위젯(오늘의 마을)과 상태 막대 값
 import { newsDay } from "../world/news.js";
@@ -21,10 +21,10 @@ export const APP_ALIAS = { gulls: "phone", news: "msg", rel: "phone", decor: "ba
 /** 앱 id 하나를 지금 쓰는 id로(모르는 id는 그대로) */
 export const appIdOf = id => (id != null && Object.prototype.hasOwnProperty.call(APP_ALIAS, id) ? APP_ALIAS[id] : id);
 /** 아직 다 열리지 않은 앱(정직한 「곧 열려요」 쪽): 배지를 달지 않음 */
-export const SOON_APPS = new Set(["kiruk", "camera"]);
+export const SOON_APPS = new Set(["camera"]);
 export const GRID_COLS = 4, GRID_PAGE = 16;
 /** 정보만 있는 앱: 배지를 달지 않음 */
-export const NO_BADGE = new Set(["town", "market", "kiruk", "camera"]);
+export const NO_BADGE = new Set(["town", "market", "camera"]);
 
 /** 홈 배치: vis = 지금 보이는 앱(Set 또는 배열). 생긴 것만 차례대로(빈칸 없음), 한 쪽 16칸 */
 export function homeLayout(vis) {
@@ -55,7 +55,7 @@ export function homeBadges(s = {}) {
   const fresh = s.fresh instanceof Set ? s.fresh : new Set(s.fresh || []), out = {};
   for (const a of [...DOCK_APPS, ...GRID_APPS]) {
     const b = NO_BADGE.has(a) ? appBadge({ fresh: fresh.has(a) }) : appBadge({
-      count: a === "wish" ? s.act || 0 : a === "phone" ? s.summon || 0 : a === "story" ? s.story || 0 : a === "msg" ? s.msg || 0 : 0,   // 💬 = 안 읽은 대화방 수(개편 R2)
+      count: a === "wish" ? s.act || 0 : a === "phone" ? s.summon || 0 : a === "story" ? s.story || 0 : a === "msg" ? s.msg || 0 : a === "kiruk" ? s.kiruk || 0 : 0,   // 💬 = 안 읽은 대화방 수(개편 R2)
       alert: a === "bank" && !!s.bankAlert,
       dot: (a === "msg" && !!s.newNews) || (a === "dex" && !!s.newDex),
       fresh: fresh.has(a) });

@@ -46,8 +46,8 @@ export class PhoneShell {
   }
   /** 머리 막대: ‹ 이전 이름 + 제목. 갈매미 상세는 hud가 이름을 제목에 씀(여기선 뒤로 글만) · 대화방은 ‹ 메시지 + 대화방 이름 */
   drawBar() {
-    const h = this.hud, app = h.app, detail = app === "phone" && h.gullSel != null, thread = app === "msg" && h.msgThread != null;
-    const bar = appBarOf(app, { from: h.appFrom, sub: this.sub, title: thread ? h.msgTitle || null : null }), back = detail ? "연락처" : thread ? APP_NAMES.msg : bar.back;
+    const h = this.hud, app = h.app, detail = app === "phone" && h.gullSel != null, thread = app === "msg" && h.msgThread != null, kprof = app === "kiruk" && h.krSel != null;
+    const bar = appBarOf(app, { from: h.appFrom, sub: this.sub, title: thread ? h.msgTitle || null : kprof ? h.krTitle || null : null }), back = detail ? "연락처" : thread ? APP_NAMES.msg : kprof ? APP_NAMES.kiruk : bar.back;
     put(this.el.back, back ? `‹ ${back}` : "‹"); if (this.el.back.hidden !== !back) this.el.back.hidden = !back;
     this.el.back.setAttribute("aria-label", back ? `뒤로, ${back}` : "뒤로");
     if (!detail) put(this.el.title, bar.title || "갈매폰");

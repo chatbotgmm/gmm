@@ -14,7 +14,7 @@ import { VIEW } from "./viewPrefs.js";
 import { DISP_INFO, GROWTH_LABEL, topGrowth, rarityName } from "../world/evolve.js";
 import { STAR_CHANGES, STAR_MOMENT, DEX_TEXT } from "../data/guests.js";
 /** 모습 아이콘(카드·도감) */
-export const FORM_EMOJI = { "기본": "🥚", "물방울": "💧", "그림자": "🌑", "불씨": "🔥", "목수": "🪚", "꽃": "🌼", "황금": "👑", "자이언트": "🗿", "미니": "🐣" };
+export const FORM_EMOJI = { "기본": "🥚", "물방울": "💧", "그림자": "🌑", "불씨": "🔥", "목수": "🪚", "꽃": "🌼", "황금": "👑", "자이언트": "🗿", "미니": "🐣", "정령": "🪷", "어인": "🐟", "고블린": "🗡️", "노움": "🔧", "도깨비": "👹" };
 
 export const RF_MEDIUM_MS = 2600;   // 띠가 떠 있는 시간
 export const RF_BIG_MS = 4200;      // 큰 카드가 저절로 받아지는 시간(그 전에 누르면 바로)

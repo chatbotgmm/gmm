@@ -64,7 +64,8 @@ export const ROUTES = {
 /** 이 소식이 어디로 가나: { via, from } | null(지금처럼 알림 줄) */
 export const routeOf = ev => (ALERTS[ev]?.via ? { via: ALERTS[ev].via, from: ALERTS[ev].from } : ROUTES[ev] || null);
 /** 일부러 알림 줄에 안 띄우는 소식(소식지에는 실림): 세금·숙박비 영수증은 금고 칩의 작은 +N(rewardFx small)과 소식지로 충분 · 설계비는 건설 도구가 상태 줄에 이미 씀 · 병원 접수·쓰러져 실려 감은 소식지만(쓰러짐 알림 한 줄이 이미 알림) */
-export const SILENT = ["tax", "lodging", "fee", "clinicVisit", "faintCarried", "monIssue", "monRate", "monGift", "monPrint", "capFull", "monAuto", "guestWish", "guestDelight", "guestLeave", "guestSettle", "guestMeet", "islandName"];   // 중앙은행 손잡이(찍기·예산·금리·축하)는 플레이어가 누른 일 → 판의 상태 줄이 대답(hud.bankClick), 예산 참·자동 바꿈은 잦아서 소식지에만
+// 🧠 주민 여론(agents/, 2026-12-11): 세율 바꿈·마을 게시판·항의는 알림 줄 없이 소식지·📌 게시판·광장 모습으로만
+export const SILENT = ["tax", "lodging", "fee", "clinicVisit", "faintCarried", "monIssue", "monRate", "monGift", "monPrint", "capFull", "monAuto", "guestWish", "guestDelight", "guestLeave", "guestSettle", "guestMeet", "islandName", "taxPolicy", "townOpinion", "protest"];   // 중앙은행 손잡이(찍기·예산·금리·축하)는 플레이어가 누른 일 → 판의 상태 줄이 대답(hud.bankClick), 예산 참·자동 바꿈은 잦아서 소식지에만
 
 /** 🔧 자세히 보기(관리자)에서만 알림 줄에 띄우는 살림 속사정: 물가 사태·중앙은행 창구·대출·품삯 하나하나. 쉬운 보기(기본)에서는 지난 알림에만 남김
  *  (금고가 바닥나 품삯이 밀리는 일은 vaultShort 한 줄이 이미 알림 — 손쓸 길은 은행 앱의 🖨️ 동전 찍기) */

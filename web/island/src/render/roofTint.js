@@ -29,16 +29,16 @@ export function tintRoofs(obj, roof, cut = 0.3) {
     g.setAttribute("roofMask", new THREE.BufferAttribute(mask, 1));
     const m = o.material = o.material.clone();
     m.onBeforeCompile = sh => {
-      sh.uniforms.uRoofHue = { value: roof.hue }; sh.uniforms.uRoofSat = { value: roof.sat ?? 1 };
+      sh.uniforms.uRoofHue = { value: roof.hue }; sh.uniforms.uRoofSat = { value: roof.sat ?? 1 }; sh.uniforms.uRoofVal = { value: roof.val ?? 1 };
       sh.vertexShader = "attribute float roofMask;\nvarying float vRoof;\n" +
         sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvRoof = roofMask;");
-      sh.fragmentShader = "uniform float uRoofHue;\nuniform float uRoofSat;\nvarying float vRoof;\n" + HSV + "\n" +
+      sh.fragmentShader = "uniform float uRoofHue;\nuniform float uRoofSat;\nuniform float uRoofVal;\nvarying float vRoof;\n" + HSV + "\n" +
         sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
         if (vRoof > 0.5) {
           vec3 hsv = roofRgb2hsv(diffuseColor.rgb);
-          if (hsv.y > 0.3 && hsv.x > 0.3 && hsv.x < 0.5) { hsv.x = uRoofHue; hsv.y = clamp(hsv.y * uRoofSat, 0.0, 1.0); diffuseColor.rgb = roofHsv2rgb(hsv); }
+          if (hsv.y > 0.3 && hsv.x > 0.3 && hsv.x < 0.5) { hsv.x = uRoofHue; hsv.y = clamp(hsv.y * uRoofSat, 0.0, 1.0); hsv.z *= uRoofVal; diffuseColor.rgb = roofHsv2rgb(hsv); }
         }`);
     };
-    m.customProgramCacheKey = () => `roof-${roof.hue}-${roof.sat ?? 1}`;
+    m.customProgramCacheKey = () => `roof-${roof.hue}-${roof.sat ?? 1}-${roof.val ?? 1}`;
   });
 }

@@ -319,7 +319,7 @@ export const clueLines = (c, clue) => (clue ? [{ t: sayLine(c, "clue"), tag: "cl
 // ---- 👂 마을 소식: 다른 갈매미나 마을의 진짜 일 하나. [{ t, key }]
 export function rumorFacts(w, u) {
   const out = [], others = (w?.units || []).filter(o => o !== u);
-  for (const o of others) if (o.sick) out.push({ key: `sick:${o.unitId}`, t: `${josa(o.name, "이", "가")} ${SICK[o.sick.kind]?.name || "감기"}에 걸렸대. 따뜻하게 해 주면 좋겠어.` });
+  for (const o of others) if (o.sick) out.push({ key: `sick:${o.unitId}`, t: o.sick.kind === "exhaust" ? `${josa(o.name, "이", "가")} 너무 무리하다 쓰러졌대. 푹 쉬어야 할 텐데.` : `${josa(o.name, "이", "가")} ${SICK[o.sick.kind]?.name || "감기"}에 걸렸대. 따뜻하게 해 주면 좋겠어.` });
   const pairs = new Set();
   for (const o of others) { const b = bestieOf(o, w.units); if (b && b !== u) { const k = [o.unitId, b.unitId].sort().join("+"); if (!pairs.has(k)) { pairs.add(k); out.push({ key: `pair:${k}`, t: `${josa(o.name, "이랑", "랑")} ${josa(b.name, "이", "가")} 요즘 단짝이래.` }); } } }
   for (const x of w?.wishes || []) { const o = others.find(g => g.unitId === x.unitId), d = WISH_BY_ID[x.id]; if (o && d) out.push({ key: `wish:${o.unitId}`, t: `${josa(o.name, "이", "가")} 요즘 자꾸 이런 말을 한대. "${wishText(d, w, o, x)}"` }); }

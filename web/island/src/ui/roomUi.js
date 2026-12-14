@@ -3,6 +3,8 @@
 //  · 행동: 고른 가구 = 옮기기(주요) · 돌리기 · 치우기(위험), 놓는 중 = 놓기(주요) · 돌리기 · 취소. 그림 + 낱말
 //  · 가구 카드: 이름, 개수, 크기, 아늑함 값을 따로 칸에
 //  · 빈 화면 칸: 판(머리·아래 판·옆 판)이 덮지 않는 가장 큰 네모 — 카메라가 방을 그 안에 맞춤(문·계단 글씨가 판 뒤로 숨지 않게)
+import { josa } from "../util.js";
+import * as M from "../units/mind.js";
 
 /** 머리 줄. who = { owner: 이름|null, mates: [이름], count, cap }, comfort = 아늑함 합 */
 export function roomHeadOf(name, who, comfort) {
@@ -18,12 +20,27 @@ export function roomActsOf(st) {
     { key: "rotate", icon: "", label: "돌리기", kind: "plain" },
     { key: "commit", icon: "✅", label: "놓기", kind: st.ghostOk ? "main" : "plain" },
   ];
+  if (st.sel && st.use) return [                                               // 옮기기 모드가 아닐 때 가구를 누르면 그 가구의 쓰임이 먼저(2026-12-11)
+    { key: "use", icon: st.use === "sleep" ? "💤" : st.use === "read" ? "📖" : "🪑", label: st.use === "sleep" ? "재우기" : "쓰게 하기", kind: "main" },
+    { key: "move", icon: "↔", label: "옮기기", kind: "plain" },
+    { key: "rotate", icon: "", label: "돌리기", kind: "plain" },
+    { key: "stow", icon: "📦", label: "치우기", kind: "danger" },
+  ];
   if (st.sel) return [
     { key: "move", icon: "↔", label: "옮기기", kind: "main" },
     { key: "rotate", icon: "", label: "돌리기", kind: "plain" },
     { key: "stow", icon: "📦", label: "치우기", kind: "danger" },
   ];
   return st.hasAuto ? [{ key: "tidy", icon: "🪄", label: "정리하기", kind: "plain" }] : [];
+}
+
+/** 고른 가구가 하는 일 한 줄. user = 지금 그 가구를 쓰는 갈매미(없으면 null). 침대 배수 = M.SLEEP_GAIN.bed ÷ out(0.16 ÷ 0.08 = 2) */
+export function furniFnOf(f, user) {
+  const k = f?.use, by = user ? ` · 지금 ${josa(user.name, "이", "가")} ${k === "sleep" ? "자는" : "쓰는"} 중` : "";
+  if (k === "sleep") return `💤 여기서 자면 밖에서 잘 때보다 피로가 ${Math.round(M.SLEEP_GAIN.bed / M.SLEEP_GAIN.out * 10) / 10}배 빨리 풀려요${by}`;
+  if (k === "sit") return `🪑 앉아 쉬면 재미가 차요. 피로는 잠과 카페로만 풀려요${by}`;
+  if (k === "read") return `📖 책을 보면 재미가 차요${by}`;
+  return `🛋️ 놓아 두면 집이 아늑해져요(아늑함 +${f?.comfort || 0})`;
 }
 
 /** 가구 카드. f = FURNITURE 한 줄, n = 개수, bag = 마을 가방에서 옴 */

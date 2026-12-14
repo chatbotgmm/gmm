@@ -90,7 +90,8 @@ test("경제 없는 예전 섬: 집 없는 갈매미의 손님 잠자리는 '집
   const w = World.create(3, seededRandom(3), {}); w.instantBuild = true; assert.equal(w.economy, false);
   const c = w.center; for (const id of ["clinic", "market", "cafe", "house"]) assert.ok(placeAt(w, id, c.x, c.z, 4), id);
   w.finishAll(); w.isNight = true; const slept = {}; for (const u of w.units) u.needs.energy = 10;   // 모두 지쳐서 잠
-  for (let t = 0; t < 200; t += 0.1) { w.update(0.1); for (const u of w.units) { const b = u.insideBuildingId && w.buildings.get(u.insideBuildingId); if (b && u.insideAct === "sleep" && !u.sick) slept[b.defId] = (slept[b.defId] || 0) + 0.1; } }
+  const fainted = new Set();   // 2026-12-11: 무리파는 잠 문턱이 낮아 기력이 바닥나면 쓰러져 병원으로 실려 감(탈진) — 그 갈매미가 병원 침대에서 자는 것은 손님 잠자리가 아님
+  for (let t = 0; t < 200; t += 0.1) { w.update(0.1); for (const u of w.units) { if (u.sick?.kind === "exhaust") fainted.add(u); const b = u.insideBuildingId && w.buildings.get(u.insideBuildingId); if (b && u.insideAct === "sleep" && !u.sick && !fainted.has(u)) slept[b.defId] = (slept[b.defId] || 0) + 0.1; } }
   assert.ok((slept.house || 0) > 0, "빈 집에서 손님으로 잠: " + JSON.stringify(slept));
   assert.deepEqual(Object.keys(slept), ["house"], "집 말고는 안 잠: " + JSON.stringify(slept));
 });
