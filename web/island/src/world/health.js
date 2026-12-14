@@ -1,11 +1,11 @@
 // 병(감기)과 갈매미 의원(순수 계산: 숫자·판단만. 굴림은 world.hrnd로 World가 함). 설계: health_climate_design.md 4~5장 + 사용자 결정(2026-11-26).
-//  · 아늑하게: 아무도 죽거나 떠나지 않음. 병은 한 번에 하나(u.sick = { kind, left, med }), 회복 점수 left를 다 깎으면 나음.
+//  · 아늑하게: 아무도 죽지 않음(오래 아프면 기분이 처져 떠날 마음에 보탬 — leaving.js). 병은 한 번에 하나(u.sick = { kind, left, med }), 회복 점수 left를 다 깎으면 나음.
 //  · 걸림: 30초마다 한 번(HEALTH_EVERY) 꽁꽁(체온 ≤ 38.3, 밖)인 갈매미가 FREEZE_CHANCE(5%, 설계 8%에서 시뮬로 낮춤)로 감기. 아니면 젖음·과로(아래).
 //  · 옮음(전염): 30초마다 밖에 있는 감기 갈매미의 CONTAGION_R칸 안, 밖에 있는 건강한 갈매미가 CONTAGION_P로(목도리를 두르면 절반). 같은 건물 안(의원 빼고)은 INDOOR_P.
 //    마을이 멈추지 않게: 나은 뒤 IMMUNE_SECS 동안은 다시 안 걸림 · 동시에 앓는 갈매미는 갈매미 수의 1/3(내림, 적어도 1)까지.
 //  · 회복(초당 left 감소): 밖 0.5 · 건물 안 1 · 잠(침대) 2 · 의원 침대 3 · 의원 + 당번 의사 4.5 · 약을 먹으면 바로 −120, 그 뒤 ×1.5.
 //  · 의원: 진료비 3🪙(가진 만큼, 없으면 무료) · 약 4🪙(의사가 있을 때만, 가진 만큼) → 금고(돌아온 돈, 장부 clinic 칸).
-//    당번 의사(플레이어가 world.setDoctor로 정함)는 환자가 나을 때마다 품삯 2🪙(금고에서, 모자라면 밀림 = 공사 품삯과 같은 규칙).
+//    당번 의사(플레이어가 world.setDoctor로 정함)는 근무 시간 내내 의원에 상주하고 품삯은 있는 시간으로(world/duty.js, 금고에서, 모자라면 밀림).
 export const HEALTH_EVERY = 30;
 export const FREEZE_CHANCE = 0.05;
 export const CONTAGION_R = 2, CONTAGION_P = 0.08, SCARF_GUARD = 0.5;   // 2% → 8%: 겨울 5일 시뮬 20판에서 밖 2칸 안 마주침이 14번뿐이라 2%면 옮음이 거의 안 보임(설계 문서 '빈도 조정 결과')
@@ -27,11 +27,17 @@ export const sickCap = n => Math.max(1, Math.floor(n / 3));
 
 export const SICK = {
   cold: { id: "cold", name: "감기", icon: "🤧", left: 300, eff: 0.7, energy: 1.5, sat: -10, work: 0.5, enter: 3 },
+  // 탈진(2026-12-11): 기력이 바닥나 쓰러지면 걸림(World.exhaust — 면역·동시 환자 상한과 상관없이, 옮지 않음). 회복은 감기와 같은 RECOVER:
+  //  밖 0.5/초 → 480초 · 집 침대 2 → 120초 · 병원 3 → 80초 · 병원 + 당번 의사 4.5 → 약 53초. 앓는 동안 능률 ×0.6 · 피로 ×1.5 · 일 비중 ×0.3
+  exhaust: { id: "exhaust", name: "탈진", icon: "😵‍💫", left: 240, eff: 0.6, energy: 1.5, sat: -10, work: 0.3, enter: 3 },
 };
+/** 병원 침대에서 자면(쓰러져 실려 옴·앓으며 누움) 기력이 차는 빠르기(초당 전체 값): 병원 0.24 · 당번 의사나 거드는 플레이어가 있으면 0.32
+ *  (집 침대 0.16 · 건물 안 0.12 · 밖 0.08 — mind.js SLEEP_GAIN). 기력 2 → 99.5에 병원 약 406초 · 의사 약 305초 · 밖 약 1219초 */
+export const CLINIC_SLEEP = { clinic: 0.24, doctor: 0.32 };
 export const WORK_KINDS = new Set(["chop", "mine", "fish", "build", "trade", "farm"]);
 export const RECOVER = { out: 0.5, inside: 1, bed: 2, clinic: 3, doctor: 4.5 };
 export const MED_NOW = 120, MED_BOOST = 1.5;
-export const CLINIC_FEE = 3, MEDICINE_PRICE = 4, DOCTOR_WAGE = 2;
+export const CLINIC_FEE = 3, MEDICINE_PRICE = 4;
 
 /** 새 병 */
 export const newSick = (kind = "cold") => ({ kind, left: (SICK[kind] || SICK.cold).left, med: false });

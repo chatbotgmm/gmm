@@ -42,7 +42,7 @@ test("마을 전체 보기: 처음 중심·높이·거리로(세로 83.8 m · �
   assert.deepEqual(top.off, { ...HOME_OFF.wide });
 });
 
-test("🏝 전체 보기 단추: 따라가거나 가까이 볼 때만 · 건설 모드·방 안에서는 숨김", () => {
+test("🏝️ 전체 보기 단추: 따라가거나 가까이 볼 때만 · 건설 모드·방 안에서는 숨김", () => {
   assert.equal(showOverviewBtn({ len: 83.8, following: false, portrait: true, mode: "view" }), false);
   assert.equal(showOverviewBtn({ len: 25, following: false, portrait: false, mode: "view" }), true);
   assert.equal(showOverviewBtn({ len: 83.8, following: true, portrait: true, mode: "view" }), true);
@@ -50,7 +50,7 @@ test("🏝 전체 보기 단추: 따라가거나 가까이 볼 때만 · 건설 
   assert.equal(showOverviewBtn({ len: 10, following: true, portrait: true, mode: "view", inRoom: true }), false);
 });
 
-test("🏝 전체 보기 단추: 열린 세계에서 섬 밖 멀리(보통 높이) 나가도 보임 · 섬 안이면 그대로 숨김 · 건설 모드는 숨김", () => {
+test("🏝️ 전체 보기 단추: 열린 세계에서 섬 밖 멀리(보통 높이) 나가도 보임 · 섬 안이면 그대로 숨김 · 건설 모드는 숨김", () => {
   assert.equal(showOverviewBtn({ len: 83.8, following: false, portrait: true, mode: "view", away: 1140 }), true);
   assert.equal(showOverviewBtn({ len: 72.2, following: false, portrait: false, mode: "view", away: OVERVIEW_AWAY + 1 }), true);
   assert.equal(showOverviewBtn({ len: 83.8, following: false, portrait: true, mode: "view", away: 40 }), false);

@@ -13,11 +13,12 @@ import { juHaptic } from "../ui/haptics.js";
 import { JuPoints, JuRings, juAtlas, juColor } from "./juiceBurst.js";
 import { toWorldX, toWorldZ } from "../config.js";
 import { BUILDINGS } from "../data/catalog.js";
+import { defOf } from "../world/sizedDef.js";
 import { LONG_MS, DRAG_PX } from "../systems/unitControl.js";
 import { POKE_COMBO_GAP } from "../units/poke.js";
 import { followZoomLen } from "../systems/camAssist.js";
 
-const JU_POKE_NOTES = { poke: [784, 988], sleep: [392, 330], sulk: [440, 370], sulkStart: [523, 440, 370], zoom: [659, 880, 1175] };   // main.js POKE_SFX와 같은 음(나무 소리 + 오음 음계로 오름)
+const JU_POKE_NOTES = { poke: [784, 988], sleep: [392, 330], groggy: [392, 330], forced: [330, 294, 262], rouse: [523, 659, 784], banned: [330], sulkStart: [440, 349, 294], zoom: [659, 880, 1175] };   // main.js POKE_SFX와 같은 음(나무 소리 + 오음 음계로 오름)
 const JU_HELD_TIPS = 3, JU_HELD_KEY = "galmaemiman-juice-held";             // 「들었어요」 안내는 처음 3번만(이 기기에만 셈, 저장에는 안 넣음)
 const JU_DEG = Math.PI / 180;
 const JU_EVENTS_H = { ...JU_EVENTS, buildingRemoved: b => { const r = juCellsBox(b); r.push(BUILDINGS[b.defId]?.height ?? 2); return r; } };   // 철거: 칸 가운데·큰 변 + 높이(먼지 구름을 건물 부피만큼)
@@ -135,6 +136,7 @@ export class Juice {
     const now = this.now = this.t += dt * 1000;                                    // 주스 시계: 실제 프레임 간격(0.1초 상한)의 합 — 배속과 상관없고, 시험은 timeScale로 느리게 볼 수 있음
     this.syncLevel(this.quality && this.quality.mode !== this.mode);
     this.animating = false;
+    if (!this.on && this.world && this.refs?.ready?.()) { this.offFrame(now); return; }
     if (!this.on || !this.world || !this.refs?.ready?.()) { this.q.clear(); return; }
     if (!this.hooked) this.hook();
     this.camera.updateMatrixWorld(); _juM.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse); _juF.setFromProjectionMatrix(_juM);
@@ -171,6 +173,17 @@ export class Juice {
   /** 땅 고리 하나. 움직임 줄이기면 퍼지지 않고 제 크기에서 옅어지기만 */
   ring(x, y, z, r0, r1, ms, fade, col, a, thick, hold = 0) { if (this.calm) r0 = r1 * 0.92; return this.rings.spawn(x, y, z, r0, r1, ms, fade, col, a, thick, hold); }
   sound(name, opts) { try { this.sfx?.play(name, opts); } catch { /* 소리 실패는 무시 */ } }
+  /** 효과 끔: 움직임·화면 연출은 없이 손으로 한 일의 소리만 냄(들기 whoop · 못 놓음 bonk · 🧹 철거 무너짐 — 내려놓기 쿵은 land_). 소리 끔·크기 설정만 따름(효과음 검토 D5) */
+  offFrame(now) {
+    if (!this.hooked) this.hook();                                                   // 🧹 철거 기대(tools.juExpect)가 효과 끔에서도 이어지게
+    let r; while ((r = this.q.shift())) if (r.key === "demolish") this.removeSound(toWorldX(r.x), toWorldZ(r.z), 1);
+    if (this.later.length) for (let i = 0; i < this.later.length; i++) { const l = this.later[i]; if (l.at <= now) { this.later.splice(i--, 1); try { l.fn(); } catch { /* 무시 */ } } }
+    const { unitControl: uc } = this.ui(), h = uc?.held || null; if (h === this.pHeld) return;
+    const p = this.pHeld; this.pHeld = h;
+    if (p && uc && this.world.units.includes(p) && !p.insideBuildingId && !p.swimming) { const d = uc.lastDrop;
+      if (d && d.u === p && !d.ok && performance.now() - d.t < 300) { this.offFail = { id: p.unitId, t: now }; this.sound("bonk", { pos: { x: toWorldX(p.x), z: toWorldZ(p.z) }, vol: 1 }); } }
+    if (h) this.sound("whoop", { pos: { x: toWorldX(h.x), z: toWorldZ(h.z) }, vol: 1, rateVar: 0.06 });
+  }
   haptic(kind, opt) { juHaptic(kind, opt); }
   doPunch(pct) { if (!pct || !this.rate("punch", this.now)) return; this.punch = { t0: this.now, pct }; }
   /** 「강하게」 흔들기: 처방이 미리 풀린 값이라 손가락·건설 모드·방 안은 여기서 다시 봄(카메라 금지 조건 — 짓기 확정·🧹 철거는 건설 모드라 흔들지 않음) */
@@ -212,7 +225,7 @@ export class Juice {
   // ---- 3 짓기 확정 쿵(↔ 옮기기 포함 · 다리는 40 ms 도미노 8칸까지)
   onPlace(id, moved, age) {
     const b = this.world.buildings.get(id), v = this.refs.buildingViews.views.get(id), rec = this.R.place; if (!b || !v || !rec || v.home) return;
-    const def = BUILDINGS[b.defId], hp = v.holder.position, foot = Math.max(def.footprint.w, def.footprint.d);
+    const def = defOf(b), hp = v.holder.position, foot = Math.max(def.footprint.w, def.footprint.d);
     if (!this.seen(hp.x, hp.y + 0.5, hp.z, foot)) return;
     const bridge = !!def.bridge, idx = bridge ? this.domino++ : 0; if (bridge && idx >= 8) { this.later_(8 * 40, () => this.dust(b, v, def, 0.5)); return; }
     const st = this.bst(id, v), k = idx ? 1 : this.fatigue(moved ? "move" : "place", this.now), delay = Math.max(0, idx * 40 - age);
@@ -241,7 +254,7 @@ export class Juice {
   // ---- 4 완공: 솟음이 끝난 뒤(shown ≥ 0.97) 팝 + 금빛 고리 + 별 + twinkle · 펀치·진동은 플레이어가 놓은 건물이 화면 안일 때만
   onDone(id) {
     const b = this.world.buildings.get(id), v = this.refs.buildingViews.views.get(id); if (!b || !v || v.home) return;
-    const def = BUILDINGS[b.defId], hp = v.holder.position; if (!this.seen(hp.x, hp.y + 1, hp.z, Math.max(def.footprint.w, def.footprint.d))) return;
+    const def = defOf(b), hp = v.holder.position; if (!this.seen(hp.x, hp.y + 1, hp.z, Math.max(def.footprint.w, def.footprint.d))) return;
     const st = this.bst(id, v); if (this.now - st.placedAt < 500) return;          // 방금 놓은 즉시 완공은 쿵에서 같이 냄
     st.pop = { t0: this.now, player: !b.order };
     this.busyUntil = Math.max(this.busyUntil, this.now + (this.R.done?.busy || 900));
@@ -262,6 +275,10 @@ export class Juice {
   }
 
   // ---- 7 🧹 철거: 건물은 바로 떼고(views.remove 그대로), 그 자리에 발자국만 한 먼지 구름으로 가림 · 무너지는 소리는 🧹 확인(expect)일 때만, 아니면 작은 whoosh + 먼지 3
+  removeSound(x, z, k) {
+    this.sound("crumble", { pos: { x, z }, vol: 0.6 + 0.4 * k }); this.sound("creak", { pos: { x, z }, vol: 0.5 * (0.6 + 0.4 * k), rate: 0.7 });
+    this.later_(220, () => this.sound("thud", { pos: { x, z }, vol: 0.6 + 0.4 * k, rateVar: 0.06 }));
+  }
   onRemove(kind, gx, gz, size, h) {
     const x = toWorldX(gx), z = toWorldZ(gz), sh = this.world.standHeight(gx, gz), y = Number.isFinite(sh) ? Math.max(sh, -0.18) : 0, foot = Math.max(1, size) / 2, ht = Math.max(1, h || 2);
     const seen = this.seen(x, y + ht / 2, z, foot + ht / 2);
@@ -272,8 +289,7 @@ export class Juice {
     }
     this.shadows?.kickShadow?.();                                                   // 그림자 지도도 지금 다시(사라진 건물 그림자가 남지 않게)
     const rec = this.R.demolish, k = this.fatigue("demolish", this.now); if (!rec) return;
-    this.sound("crumble", { pos: { x, z }, vol: 0.6 + 0.4 * k }); this.sound("creak", { pos: { x, z }, vol: 0.5 * (0.6 + 0.4 * k), rate: 0.7 });
-    this.later_(220, () => this.sound("thud", { pos: { x, z }, vol: 0.6 + 0.4 * k, rateVar: 0.06 }));
+    this.removeSound(x, z, k);
     this.haptic("thud", { hand: true, k }); this.doShake(rec.shake);
     if (!seen) return;
     if (rec.ring) this.ring(x, y + 0.03, z, foot * rec.ring.r0k, foot * rec.ring.k + 0.3, rec.ring.ms, rec.ring.fade, rec.ring.col, rec.ring.a, rec.ring.thick);
@@ -319,6 +335,16 @@ export class Juice {
     this.sound("paint", { pos: { x, z }, vol: 0.25, rate: 1.3 });
     this.haptic("pat", { hand: true, k });
     return true;
+  }
+
+  // ---- 6-1 💔 좋아하지 않는 선물(main.js hud.onGift가 부름 — world.on 줄에서는 주스를 부르지 않음): 쓰다듬기 쉬는 중과 같은 고개 저음(petNo).
+  //      꺼리는 것(strong)이면 작은 bonk도 — 정이 준 걸 말풍선만 보고 놓치지 않게. 소리를 냈으면 true
+  giftNo(u, strong = false) { try { return this.giftNo_(u, strong); } catch (e) { this.oops(e); return false; } }
+  giftNo_(u, strong) {
+    if (!this.on || !u || !this.world?.units.includes(u)) return false;
+    const st = this.ust(u), rec = this.R.petNo; if (rec?.wig) st.wig = { t0: this.t, ms: rec.wig.ms, amp: rec.wig.deg * JU_DEG, n: rec.wig.n };
+    if (!strong) return false;
+    this.sound("bonk", { pos: { x: toWorldX(u.x), z: toWorldZ(u.z) }, vol: 0.6 }); return true;
   }
 
   // ---- 8 🪙 동전 연속(rewardView.flyNumber가 부름): +N은 그 자리에서 톡 커졌다 작아지고, 동전 k개(금액 1~7개, DOM 풀)가 45 ms씩 엇갈려 520 ms 곡선으로 금고 칩에.
@@ -420,7 +446,7 @@ export class Juice {
     const px = toWorldX(u.x), py = u.y + 0.25, pz = toWorldZ(u.z), yaw = Math.atan2(ox, oz), h = Math.hypot(ox, oz) * k, y = oy * k;
     const blocked = d => { const a = yaw + d * Math.PI / 2; _juO.set(Math.sin(a) * h, y, Math.cos(a) * h).normalize(); _juR.set(_juV.set(px, py, pz), _juO);
       for (const v of this.refs.buildingViews.views.values()) {
-        const b = v.building, def = BUILDINGS[b.defId], hp = v.holder.position; if (!def || def.field || Math.hypot(hp.x - px, hp.z - pz) > L + 4) continue;
+        const b = v.building, def = defOf(b), hp = v.holder.position; if (!def || def.field || Math.hypot(hp.x - px, hp.z - pz) > L + 4) continue;
         const w = (b.rot % 2 ? def.footprint.d : def.footprint.w) * 0.42, dd = (b.rot % 2 ? def.footprint.w : def.footprint.d) * 0.42;   // 모델은 발자국보다 작음(0.84배 상자)
         _juB.min.set(hp.x - w, hp.y, hp.z - dd); _juB.max.set(hp.x + w, hp.y + Math.max(0.6, (v.height || 2) - 0.6), hp.z + dd);
         if (_juB.containsPoint(_juV)) continue; const hit = _juR.intersectBox(_juB, _juA); if (hit && hit.distanceTo(_juV) < L) return true;
@@ -510,7 +536,10 @@ export class Juice {
   /** fuss.onLand(u, shook)가 부름(땅에 내려앉음 — 건물·헤엄은 오지 않음). 떨어지는 중이면 닿는 순간에, 아니면 바로 */
   land(u, surface, shook) { try { this.land_(u, surface, shook); } catch (e) { this.oops(e); } }
   land_(u, surface, shook) {
-    if (!this.on || !u) return; const st = this.ust(u);
+    if (!u) return;
+    if (!this.on) { const f = this.offFail; if (f && f.id === u.unitId && this.now - f.t < 400) return;   // 효과 끔: 쿵 소리만(못 놓은 것은 bonk가 대신)
+      this.sound("thud", { pos: { x: toWorldX(u.x), z: toWorldZ(u.z) }, vol: (surface ? 0.2 : 0.35) / 0.3, rateVar: 0.08 }); return; }
+    const st = this.ust(u);
     if (this.now - st.fail < 400) return;                                          // 못 놓은 것(제자리로 돌아감)은 통통이 대신함
     st.landed = { surface, shook: !!shook };
     if (!(st.landAt > this.now)) this.impact(st);
@@ -530,10 +559,22 @@ export class Juice {
   poke(u, r, first) { try { return this.poke_(u, r, first); } catch (e) { this.oops(e); return false; } }
   poke_(u, r, first) {
     if (!this.on || !u || !r) return false;
-    const st = this.ust(u), now = this.t, n = this.combo(u.unitId, now), x = toWorldX(u.x), z = toWorldZ(u.z);
+    const st = this.ust(u), now = this.t, x = toWorldX(u.x), z = toWorldZ(u.z);
+    if (r.kind === "banned") {                                                      // 찌르기 금지 중: 연타 음계를 안 올림 · 살짝 움츠림 · 소리는 1초에 한 번(poke.js quiet)
+      if (!(st.sq && now - st.sqT0 < 300)) this.playSq(st, this.R.sulk, now);
+      if (first) { const s = this.R.select.ring; this.ring(x, u.y + 0.03, z, s.r0 * Math.sqrt(u.scale || 1), s.r1 * Math.sqrt(u.scale || 1), s.ms, s.fade, s.col, s.a, s.thick, s.hold); }   // 처음 고른 탭이면 발밑 고리(금지 중이어도)
+      if (!r.quiet) try { this.sfx?.chime(JU_POKE_NOTES.banned, 0.05, 0.05, { family: "wood", cents: 10, pri: 1 }); } catch { /* 무시 */ }
+      return true;
+    }
+    const n = this.combo(u.unitId, now);
     if (r.kind === "poke" && (r.act === "hop" || r.act === "flee")) {               // Jump 동작(1.29초)에 맞춤: 웅크림 꼭대기 0.19 · 이륙 0.26 · 착지 0.74(엉덩이 높이를 잰 값)
       const len = (u.clip?.Jump?.len ?? 1.29) * 1000; this.later_(Math.max(0, len * 0.19 - 70), () => this.sqU(u, this.R.hop)); this.later_(len * 0.74 - 70, () => this.sqU(u, this.R.flinch)); }
-    else if (r.kind === "sulk" || r.kind === "sulkStart") this.playSq(st, this.R.sulk, now);
+    else if (r.kind === "sulkStart") {                                              // "그만 찔러!": 발 쿵쿵 + 고개 홱홱 + 콧김 먼지(자는 갈매미는 몸만 움찔)
+      const rec = this.R.ban || this.R.sulk; this.playSq(st, rec, now);
+      if (!r.asleep && rec.wig) st.wig = { t0: now + 40, ms: rec.wig.ms, amp: rec.wig.deg * JU_DEG, n: rec.wig.n };
+      if (!r.asleep && rec.bursts) { const h = Math.max(0.6, u.height ?? 0.8 * (u.scale || 1)); for (const bu of rec.bursts) this.points.burst(bu.kind, this.count(bu.n), x, u.y + h * 0.75, z, { rad: 0.18, calm: this.calm }); }
+      this.haptic("warn", { hand: true });
+    }
     else if (r.kind !== "zoom" && !(st.sq && now - st.sqT0 < 300)) this.playSq(st, this.R.flinch, now);   // 둘레 탭(누를 때 움찔이 없었음)
     else if (r.kind === "zoom") {
       const rec = this.R.combo5; this.playSq(st, this.R.hop, now);
@@ -597,7 +638,7 @@ export class Juice {
     const v = st.v; if (this.refs.buildingViews.views.get(st.id) !== v || v.home) { this.restoreBld(st); this.blds.delete(st.id); return; }
     const H = v.holder; let a = 0, active = false;
     if (st.pop) {                                                                    // 완공 팝: 솟음이 거의 끝난 뒤
-      if ((v.shown ?? 1) >= 0.97) { const b = this.world.buildings.get(st.id), p = st.pop; st.pop = null; if (b) this.donePop(b, v, BUILDINGS[b.defId], p.player); }
+      if ((v.shown ?? 1) >= 0.97) { const b = this.world.buildings.get(st.id), p = st.pop; st.pop = null; if (b) this.donePop(b, v, defOf(b), p.player); }
       else if (now - st.pop.t0 > 2500) st.pop = null;
       active = true;
     }

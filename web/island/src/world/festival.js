@@ -19,7 +19,7 @@ export const FESTIVAL_SAT = 10;          // 여운이 남아 있는 동안 만�
 // 계절마다의 축제: gift = 끝나면 마을 가방에 들어오는 계절 한정 가구(ITEMS의 id)
 export const FESTIVALS = {
   spring: { name: "봄꽃 축제", icon: "🌸", gift: "festSpring" },
-  summer: { name: "여름 바다 축제", icon: "🏖", gift: "festSummer" },
+  summer: { name: "여름 바다 축제", icon: "🏖️", gift: "festSummer" },
   autumn: { name: "가을 달맞이 축제", icon: "🎃", gift: "festAutumn" },
   winter: { name: "겨울 눈꽃 축제", icon: "⛄", gift: "festWinter" },
 };

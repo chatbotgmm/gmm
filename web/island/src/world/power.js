@@ -5,6 +5,7 @@
 //  · 짓는 중인 건물·가로등은 전기를 못 받음(다 지어야 켜짐)
 //  · 저장에는 따로 적지 않음 — 불러오면 건물 목록에서 다시 계산
 import { BUILDINGS } from "../data/catalog.js";
+import { wallLanternCount } from "../data/wallLanterns.js";
 
 export const POWER_RANGE = 18;                                                    // 풍차 전기가 닿는 칸 수(범위 고리의 반지름도 이 값)
 /** 건물 가운데(칸 좌표, 연속): 차지한 칸들의 가운데 */
@@ -12,8 +13,8 @@ export function centerOf(b) {
   let x = 0, z = 0; for (const [cx, cz] of b.cells) { x += cx + 0.5; z += cz + 0.5; }
   return { x: x / b.cells.length, z: z / b.cells.length };
 }
-/** 불이 달린 건물인가: 가로등 · 등불 달린 건물(lit) · 집(창가 불빛) */
-export const usesPower = def => !!def && (def.id === "streetlamp" || !!def.lit || !!def.house);
+/** 불이 달린 건물인가: 가로등·랜턴(lamp) · 등불 달린 건물(lit) · 집(창가 불빛) */
+export const usesPower = def => !!def && (def.id === "streetlamp" || !!def.lamp || !!def.lit || !!def.house);
 /** 전기를 내는 풍차들(다 지은 것)의 가운데. 건물이 놓이거나 다 지어지거나 철거될 때(world.powerRev)만 다시 셈 */
 export function powerSources(world) {
   const c = world._power;
@@ -46,6 +47,20 @@ export function unpowered(world) {
 export function powerOpen(world) {
   const c = world._powerOpen;
   if (c && c.rev === world.powerRev && c.n === world.buildings.size) return c.v;
-  let v = false; for (const b of world.buildings.values()) { const d = BUILDINGS[b.defId]; if (d && (d.power || d.id === "streetlamp")) { v = true; break; } }
+  let v = false; for (const b of world.buildings.values()) { const d = BUILDINGS[b.defId]; if (d && (d.power || d.id === "streetlamp" || d.lamp)) { v = true; break; } }
   world._powerOpen = { rev: world.powerRev, n: world.buildings.size, v }; return v;
+}
+/** 마을의 불빛 자리(밤 불빛 지도·반짝이·불빛 찾아가기가 함께 쓸 목록). 다 지은 건물만, 칸 좌표(문 칸 가운데, 문이 없으면 건물 가운데).
+ *  kind: "lamp"(가로등·예전 랜턴) · "lit"(모델에 등불이 있는 건물) · "wall"(문 옆 벽 등불, data/wallLanterns.js — n = 등불 수).
+ *  on: 지금 전기가 들어오나(밤이면 켜짐). 기본은 지금 규칙(nearLight·sparkles)이 세는 것과 같은 lamp·lit만, { wall: true }면 벽 등불 달린 건물도 넣음
+ *  (지금 마을 규칙은 이 목록을 아직 안 씀 — 밤 불빛 갈래가 들어오면 여기서 벽 등불을 셈) */
+export function lightSourcesOf(world, { wall = false } = {}) {
+  const out = [];
+  for (const b of world.buildings.values()) {
+    const d = BUILDINGS[b.defId]; if (!d || !world.isDone(b)) continue;
+    const kind = b.defId === "streetlamp" || d.lamp ? "lamp" : d.lit ? "lit" : wall && wallLanternCount(d) ? "wall" : null; if (!kind) continue;
+    const c = b.door ? { x: b.door.x + 0.5, z: b.door.z + 0.5 } : centerOf(b);
+    out.push({ b, kind, x: c.x, z: c.z, n: kind === "wall" ? wallLanternCount(d) : 1, on: powered(world, b) });
+  }
+  return out;
 }

@@ -7,6 +7,8 @@ import { sunPosition } from "../world/sun.js";
 import { dayLook, moonMix, nightLook, lightElev, shadeTint } from "./dayKeys.js";
 import { TOON_SHADE_COL } from "./toon.js";
 import { setLampPools } from "./lampPool.js";
+import { onDate } from "../world/gameClock.js";
+import { lightsOpen } from "../world/hours.js";
 import { lighthouseLook, LH_LIT, LH_EMBER, LH_HALO_LIT, LH_HALO_EMBER, LH_BEACON_LIT, LH_BEACON_EMBER } from "./lampLook.js";
 const DEG = Math.PI / 180;
 const C = (h) => new THREE.Color(h);
@@ -23,29 +25,27 @@ function haloTex() {
   return (HALO = new THREE.CanvasTexture(c));
 }
 export class Daylight {
-  /** mode: "real"(기기 시계) | "noon"(낮 고정) | "fast"(1분 = 1시간, 확인용) */
+  /** mode: "game"(게임 시계 — world.time, 하루 10분, world/gameClock.js) | "noon"(낮 고정, 확인용). 예전 "real"(기기 시계)·"fast"는 없앰(2026-12-14 사용자 결정) */
   constructor({ scene, renderer, sun, hemi, water, clouds, skyTex }) {
-    Object.assign(this, { scene, renderer, sun, hemi, water, clouds, skyTex }); this.mode = "real"; this.fastT = 0; this.mult = 1; this.vMs = null; this.last = -1; this.dir = new THREE.Vector3(-0.6, 0.55, 0.32);
+    Object.assign(this, { scene, renderer, sun, hemi, water, clouds, skyTex }); this.mode = "game"; this.mult = 1; this.vMs = null; this.last = -1; this.dir = new THREE.Vector3(-0.6, 0.55, 0.32);
     this.moonColor = C(0xc2c6ce); this.wl = 1; this.grey = C(0x9aa3ad);          // wl: 날씨 밝기(흐림·비·폭풍이면 1보다 작음)
     this.wlShown = 1; this.look = new Float32Array(19); this.white = C(0xffffff);   // 매 계산 새 객체를 안 만들게 다시 씀
     this.top = new THREE.Color(); this.hor = new THREE.Color(); this.moonDir = new THREE.Vector3();
   }
   now() {
-    if (this.mode === "noon") { const d = new Date(); d.setHours(12, 30, 0); return d; }
-    if (this.mode === "fast") { const d = new Date(); d.setHours(0, 0, 0); return new Date(d.getTime() + this.fastT * 3600e3); }
-    if (this.mult > 1 && this.vMs != null) return new Date(this.vMs);           // 시간 배수(테스트용): 기기 시계에서 시작해 배수만큼 빨리 감
-    return new Date();
+    const base = this.mult > 1 && this.vMs != null ? new Date(this.vMs) : new Date();   // 날짜(계절·해 높이)는 진짜 날짜(시간 배수면 빨리 감)
+    if (this.mode === "noon") { base.setHours(12, 30, 0, 0); return base; }
+    return this.world ? onDate(base, this.world.time) : base;                    // 시각은 게임 시계(마을 시간에서 셈 — 꺼 둔 동안은 멈춤)
   }
   /** 시간 배수: 1이면 기기 시계로 돌아감. 1보다 크면 지금 보이는 시각에서 시작해 실제 1초에 mult초씩 감(날짜·계절도 따라 바뀜) */
   setMult(m) { if (m > 1 && this.mult <= 1) this.vMs = this.now().getTime(); this.mult = m; if (m <= 1) this.vMs = null; this.last = -1; }
   /** 매 프레임(내부적으로 0.5초마다만 다시 계산) */
   update(dt, nowMs) {
-    if (this.mode === "fast") this.fastT = (this.fastT + dt / 60) % 24;
     if (this.mult > 1 && this.vMs != null) this.vMs += dt * 1000 * this.mult;
     const wlMoved = Math.abs(this.wl - this.wlShown) > 0.003;                       // 날씨 밝기가 움직이는 동안(1~2초)은 0.5초 간격을 안 기다림: 계단처럼 툭툭 어두워지지 않게
     if (nowMs - this.last < (this.mult > 60 ? 0 : 500)) {                          // 빨리 감을 땐 해가 뚝뚝 끊기지 않게 매 프레임
       if (wlMoved && this.elev != null) this.light(); this.beam(dt);
-      const fill = this.lampFill ?? 1;                                              // 🗝 등불 켜는 연출·차오름 중, 잠든 등대 불씨가 숨 쉬는 밤엔 매 프레임
+      const fill = this.lampFill ?? 1;                                              // 🗝️ 등불 켜는 연출·차오름 중, 잠든 등대 불씨가 숨 쉬는 밤엔 매 프레임
       if (this.lampBoost > 0 || this.lampBoostWas > 0 || this.lampLit !== this.lampLitWas || fill < 1 || this.lampFillWas < 1 || (this.lampLit === false && (this.glow ?? 0) > 0.005)) {
         this.lampBoostWas = this.lampBoost || 0; this.lampLitWas = this.lampLit; this.lampFillWas = fill; this.lamp(nowMs);
       }
@@ -90,7 +90,7 @@ export class Daylight {
   }
   /** 날씨 밝기(0.45~1). 움직이는 동안은 다음 프레임에 바로, 그 밖에는 0.5초마다 하는 다시 계산 때 반영 */
   setWeatherLight(v) { this.wl = v; }
-  /** 등대: 램프 발광(밤에 세게), 둘레를 비추는 불빛, 회전하는 빛줄기. 세기·색은 render/lampLook.js(🗝 등불을 고치기 전엔 빛줄기 없이 숨 쉬는 불씨) */
+  /** 등대: 램프 발광(밤에 세게), 둘레를 비추는 불빛, 회전하는 빛줄기. 세기·색은 render/lampLook.js(🗝️ 등불을 고치기 전엔 빛줄기 없이 숨 쉬는 불씨) */
   lamp(nowMs = performance.now()) {
     const lamp = this.lhFind("lighthouseLamp"); if (!lamp) return;
     const k = this.lhLook(nowMs), m = lamp.material, src = m.userData.src;
@@ -106,7 +106,7 @@ export class Daylight {
     this.lampHalo.visible = k.halo > 0.005; this.lampHalo.material.opacity = k.halo;   // 보일락 말락 할 때 켜짐(툭 나타나지 않게)
     this.lampHalo.scale.setScalar(k.haloScale); this.lampHalo.material.color.copy(LH_C.haloEmber).lerp(LH_C.haloLit, k.warm);
   }
-  /** 등대 불빛 값(render/lampLook.js): 밤(glow) · 🗝 등불을 고쳤나(lampLit, 모르면 켜진 것으로) · 연출(lampBoost) · 고친 뒤 차오름(lampFill) */
+  /** 등대 불빛 값(render/lampLook.js): 밤(glow) · 🗝️ 등불을 고쳤나(lampLit, 모르면 켜진 것으로) · 연출(lampBoost) · 고친 뒤 차오름(lampFill) */
   lhLook(nowMs = performance.now()) { return lighthouseLook({ glow: this.glow ?? 0, lit: this.lampLit !== false, boost: this.lampBoost || 0, fill: this.lampFill ?? 1, t: nowMs / 1000 }); }
   /** 등대 램프·빛줄기 찾기: 장면 전체를 매 프레임 훑지 않게 기억해 두고, 장면에서 빠졌으면(새 섬·불러오기) 다시 찾음. 없으면 0.5초마다만 다시 봄 */
   lhFind(name) {
@@ -139,7 +139,7 @@ export class Daylight {
     if (h === undefined) { h = o; while (h && h.userData.buildingId == null) h = h.parent; o.userData.powerHolder = h = h || null; }
     const w = this.world; if (!h || !w) return true;
     const u = h.userData; if (u.powerRev !== w.powerRev || u.powerWorld !== w) { u.powerRev = w.powerRev; u.powerWorld = w; u.powerOn = !!w.powered(w.buildings.get(u.buildingId)); }
-    return u.powerOn;
+    return u.powerOn && lightsOpen(w, w.buildings.get(u.buildingId));   // 🕘 문 닫은 공공건물은 불을 끔(world/hours.js — 집은 늘 엶)
   }
   streetLamps() {
     const n = this.glow ?? 0, glow = 0.15 + 2.6 * n, lamps = [];   // 창·등불 유리: 아늑한 불빛이 밤 장면의 주인공이 되게(예전 2.2)
@@ -153,9 +153,10 @@ export class Daylight {
       if (!o.userData.halo) {                                                      // 처음 볼 때 한 번: 모델 크기에 맞춰 머리에 빛 번짐을 붙이고 발밑 자리를 적어 둠
         o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox, s = o.getWorldScale(new THREE.Vector3()).y || 1, hgt = bb.max.y - bb.min.y;
         const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: LAMP_HALO, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: true }));
-        halo.position.set(0, bb.min.y + hgt * 0.88, 0);                            // 등불 유리 높이(가는 가로등)
+        const at = src.userData?.lamp;                                             // 랜턴(lantern2): glb 재질 extras.lamp = 유리 가운데(모델 좌표, tools/lantern_mask.py)
+        if (Array.isArray(at) && at.length === 3) halo.position.set(at[0], at[1], at[2]); else halo.position.set(0, bb.min.y + hgt * 0.88, 0);   // 가는 가로등: 등불 유리 높이
         halo.scale.setScalar(LAMP_HALO_M / s); halo.userData.noToon = true; halo.raycast = () => {}; o.add(halo);   // 예전엔 이 줄이 주석 끝에 붙어 있어 빛 번짐이 장면에 없었고, 실제 빛도 섬 가운데(원점)에 몰려 있었음
-        o.userData.halo = halo; o.userData.lampFoot = new THREE.Vector3(0, bb.min.y, 0);
+        o.userData.halo = halo; o.userData.lampFoot = new THREE.Vector3(halo.position.x, bb.min.y, halo.position.z);
       }
       const halo = o.userData.halo; halo.visible = on && n > 0.005; halo.material.opacity = LAMP_HALO_A * n;   // 예전 0.8
       if (on) lamps.push(o);
@@ -166,7 +167,7 @@ export class Daylight {
     setLampPools(near.map(it => it[1]), n);
     (this.lampLights || []).forEach((l, i) => { const it = near[i]; if (it && n > 0.005) { l.position.copy(it[0]).y += 0.6; l.intensity = LAMP_I * n; } else l.intensity = 0; });
   }
-  /** 등대 불빛 세기(0~1): 밤(glow) · 🗝 이야기 등불을 아직 안 고쳤으면(lampLit === false) 0 · 엔딩·불 켜는 연출(lampBoost)은 낮에도 · 고친 순간엔 차오름(lampFill) */
+  /** 등대 불빛 세기(0~1): 밤(glow) · 🗝️ 이야기 등불을 아직 안 고쳤으면(lampLit === false) 0 · 엔딩·불 켜는 연출(lampBoost)은 낮에도 · 고친 순간엔 차오름(lampFill) */
   lampGlow() { return this.lhLook().n; }
   beam(dt) {
     const b = this.lhFind("lighthouseBeam"); if (!b) return;

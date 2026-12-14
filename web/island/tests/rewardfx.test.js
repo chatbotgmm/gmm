@@ -17,7 +17,7 @@ test("rewardOf: 받는 것마다 알맞은 단계", () => {
   assert.equal(R.rewardOf("sparkle", { item: item("shell") }).to, "bag");
   assert.equal(R.rewardOf("medalGift", { item: item("medalRug"), gift: { label: "금메달 4종" } }).tier, "big");
   const m = R.rewardOf("medalGift", { item: item("medalRug"), gift: { label: "금메달 4종" } });
-  assert.equal(m.title, "금빛 비늘 깔개 획득!"); assert.equal(m.icon, "🏅"); assert.match(m.line, /집 꾸미기/);
+  assert.equal(m.title, "금빛 비늘 깔개 획득!"); assert.equal(m.icon, "🏅"); assert.match(m.line, /배낭/);
   assert.equal(R.rewardOf("donateGift", { item: item("chair"), gift: { label: "3종" } }).line.startsWith("🐠 수족관 기증 3종 기념"), true);
   assert.equal(R.rewardOf("festivalEnd", { item: item("festWinter"), def: { name: "겨울 축제" } }).tier, "big");
   assert.equal(R.rewardOf("festivalEnd", { item: null, def: { name: "겨울 축제" } }), null, "기념품이 없으면 보상 아님");
@@ -108,4 +108,12 @@ test("월드 이벤트에서: 반짝이 줍기 → medium, 수족관 기념 선�
   assert.deepEqual(seen[0], ["sparkle", "medium"]);
   w.tellDonation(null, { id: "x", name: "도미" }, [{ item: item("chair"), gift: { label: "3종" } }]);
   assert.ok(seen.some(([ev, t]) => ev === "donateGift" && t === "big"));
+});
+
+test("띠는 누르면 바로 끝나고(dismiss), 큰 카드는 dismiss로 끝나지 않음(collect로만)", () => {
+  const q = R.makeRewardQueue();
+  q.push({ tier: "medium", key: "a" }, 0); let s = q.step(0); assert.equal(s.show?.tier, "medium");
+  assert.equal(q.dismiss(100), true); s = q.step(100); assert.equal(s.end?.key, "a"); assert.equal(q.cur, null);
+  q.push({ tier: "big", key: "b" }, 1000); s = q.step(5000); assert.equal(s.show?.tier, "big");
+  assert.equal(q.dismiss(5100), false); assert.equal(q.collect(5100), false, "너무 빨리 누르면 무시(bigMin)"); assert.equal(q.collect(6000), true);
 });

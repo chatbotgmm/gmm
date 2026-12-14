@@ -110,11 +110,11 @@ test("드문 반짝이: 주우면 드문 물건, 저장·불러오기 그대로,
   assert.deepEqual(S.sparklesFromSave([{ k: "shell", x: 1, z: 1, t: 30, r: 1 }, { k: "acorn", x: 5, z: 5, t: 30 }]).map(s => !!s.rare), [true, false]);
   assert.equal(w.pickSparkle(991).id, "pinkShell"); assert.deepEqual(seen, ["pinkShell"]); assert.equal(w.items.pinkShell, 1);
   for (const v of ITEMS.filter(i => i.rareOf)) {
-    const base = ITEMS.find(i => i.id === v.rareOf); assert.ok(base?.sparkle, v.id); assert.equal(v.sparkle, undefined, "따로 생기지 않음");
+    const base = ITEMS.find(i => i.id === v.rareOf); assert.ok(base?.sparkle || base?.tree, v.id);   // 🌲 눈꽃 솔방울의 바탕 솔방울은 나무 흔들기로 assert.equal(v.sparkle, undefined, "따로 생기지 않음");
     assert.equal(B.giftDef(v.id).cat, B.giftDef(base.id).cat, "바탕과 같은 선물 갈래"); assert.equal(v.sparkleTime, base.sparkleTime, "밤 반짝이 부탁도 셈");
     assert.notEqual(R.itemIcon(v), "🎁");
   }
-  assert.equal(ITEMS.filter(i => i.rareOf).length, ITEMS.filter(i => i.sparkle).length, "반짝이마다 드문 모습 하나");
+  assert.equal(ITEMS.filter(i => i.rareOf).length, ITEMS.filter(i => i.sparkle || i.tree).length, "반짝이마다(나무에서 떨어지는 솔방울 포함) 드문 모습 하나");
 });
 
 test("소원: 같은 때 이루어진 소원은 한 띠에 누구의 것인지와 축하금 합", () => {

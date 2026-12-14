@@ -20,7 +20,7 @@ const OLD_ITEM_IDS = ["bottle", "pearl", "chair", "table", "bookshelf", "bed", "
 const fishPos = (u, id, season) => { const m = J.skillMult(u, "fish"), ws = FISH.map(f => J.inSeason(f, season) ? f.weight * (f.rarity === "common" ? 1 : m) : 0), tot = ws.reduce((a, b) => a + b, 0);
   let acc = 0; for (let i = 0; i < FISH.length; i++) { if (FISH[i].id === id) return (acc + ws[i] / 2) / tot; acc += ws[i]; } throw new Error(id); };
 const itemPos = (u, id, season) => { const w = { common: 50, rare: 30, epic: 15, legend: 5 }, m = J.skillMult(u, "fish");
-  const ws = ITEMS.map(i => J.inSeason(i, season) && !i.sky && !i.fest && !i.stamp && !i.medal && !i.gift ? w[i.rarity] * (i.rarity === "common" ? 1 : m) : 0), tot = ws.reduce((a, b) => a + b, 0);
+  const ws = ITEMS.map(i => J.inSeason(i, season) && !i.sky && !i.fest && !i.stamp && !i.medal && !i.gift && !i.story && !i.dream ? w[i.rarity] * (i.rarity === "common" ? 1 : m) : 0), tot = ws.reduce((a, b) => a + b, 0);
   let acc = 0; for (let i = 0; i < ITEMS.length; i++) { if (ITEMS[i].id === id) return (acc + ws[i] / 2) / tot; acc += ws[i]; } throw new Error(id); };
 /** 정해 둔 물고기(+ 물건)를 낚게 함. 쓴 난수 수를 calls에 셈 */
 function land(w, u, fishId, itemId = null) {
@@ -40,23 +40,23 @@ function econ() {
 
 test("카탈로그: 반짝이 9 + 밤 반짝이 4 + 도장 선물 8은 플레이어 몫 선물거리, 기존 줄·도장 가구는 그대로, 갈매미마다 계절마다 좋아하는 반짝이가 있음", () => {
   const gifts = ITEMS.filter(i => i.gift);
-  assert.equal(gifts.length, 34, "반짝이 13 + 도장 선물 8 + 드문 반짝이 13"); assert.deepEqual(ITEMS.slice(0, OLD_ITEM_IDS.length).map(i => i.id), OLD_ITEM_IDS, "앞부분 순서 그대로");
-  assert.ok(ITEMS.slice(OLD_ITEM_IDS.length).every(i => i.gift || i.medal || i.story), "새 줄은 모두 맨 뒤(선물거리·금메달 기념 가구·이야기 엔딩 가구)");
+  assert.equal(gifts.length, 37, "반짝이 13 + 도장 선물 8 + 드문 반짝이 13 + 밭 가꾸기 꼬마 작물 3"); assert.deepEqual(ITEMS.slice(0, OLD_ITEM_IDS.length).map(i => i.id), OLD_ITEM_IDS, "앞부분 순서 그대로");
+  assert.ok(ITEMS.slice(OLD_ITEM_IDS.length).every(i => i.gift || i.medal || i.story || i.dream), "새 줄은 모두 맨 뒤(선물거리·금메달 기념 가구·이야기 엔딩 가구·꿈 가게 가구)");
   for (const i of gifts) {
     assert.ok(!i.furniture && !i.price && !("season" in i) && !("stamp" in i) && !i.sky && !i.fest, i.id);
     const d = B.giftDef(i.id); assert.equal(d.kind, "item"); assert.ok(B.GIFT_CAT_NAME[d.cat], `${i.name} 갈래`);
     assert.equal(Be.stashDef(i.id), null, "플레이어 몫은 소지품이 될 수 없음");
   }
-  assert.equal(gifts.filter(i => i.sparkle).length, 13); assert.equal(gifts.filter(i => i.sparkle && i.sparkleTime === "night").length, 4); assert.ok(gifts.filter(i => i.sparkle).every(i => ["beach", "village"].includes(i.sparkle)));
+  assert.equal(gifts.filter(i => i.sparkle).length, 12); assert.ok(ITEMS.find(i => i.id === "pinecone").gift && !ITEMS.find(i => i.id === "pinecone").sparkle, "🌲 솔방울은 나무 흔들기로(world/treeShake.js)"); assert.equal(gifts.filter(i => i.sparkle && i.sparkleTime === "night").length, 4); assert.ok(gifts.filter(i => i.sparkle).every(i => ["beach", "village"].includes(i.sparkle)));
   assert.equal(D.STAMP_SHOP.length, 4); assert.ok(D.STAMP_SHOP.every(s => FURNITURE[s.furniture]), "도장 가게 가구는 예전 그대로(화면이 FURNITURE로 읽음)");
   assert.equal(D.STAMP_GIFTS.length, 8); assert.deepEqual([...new Set(D.STAMP_GIFTS.map(i => B.giftDef(i.id).cat))].sort(), ["best", "fish", "ice", "letter", "plant", "sea", "shiny", "warm"]);   // warm: 손뜨개 목도리(옷 선물)
   assert.ok(D.STAMP_GIFTS.every(i => D.stampCost(i) > 0)); assert.equal(D.stampCost(ITEMS.find(i => i.id === "crownCookie")), 2); assert.equal(D.stampCost(null), 0);
   for (const name of Object.keys(PERSONA)) for (const season of ["spring", "summer", "autumn", "winter", null]) {
-    const kinds = [...S.sparkleKinds("beach", season), ...S.sparkleKinds("village", season)];
+    const kinds = [...S.sparkleKinds("beach", season), ...S.sparkleKinds("village", season), ...ITEMS.filter(i => i.tree)];   // 🌲 솔방울은 반짝이 대신 나무 흔들기로(목수의 겨울 선물)
     assert.ok(kinds.some(i => B.giftTier(name, i.id) === 2), `${name} ${season}: 좋아하는 반짝이`);
   }
   for (const name of Object.keys(PERSONA)) assert.equal(B.giftTier(name, "crownCookie"), 2, "왕관 쿠키는 누구나");
-  assert.deepEqual(S.sparkleKinds("village", "winter").map(i => i.id), ["postcard", "pinecone", "icicle"]);
+  assert.deepEqual(S.sparkleKinds("village", "winter").map(i => i.id), ["postcard", "icicle"]);   // 🌲 솔방울은 반짝이가 아니라 나무 흔들기로(world/treeShake.js)
   assert.deepEqual(S.sparkleKinds("village", null).map(i => i.id), ["postcard", "clover"]);
   // 낚시·바닷가로는 플레이어 몫이 안 나옴
   const r = seededRandom(5), u = { skill: {} }, got = new Set();
@@ -96,7 +96,7 @@ test("수족관: 처음 낚은 종류는 바로 기증, 수족관 전에 낚아 
   land(w, u, "flatfish"); land(w, u, "flatfish"); assert.equal(u.stash.flatfish, 2);
   const ev = []; w.on("donate", e => ev.push(e)); w.rank = 2;
   const pre = World.create(7, seededRandom(3), { empty: true }), pu = pre.addUnit(UNITS[5], 5, pre.center.x + 0.5, pre.center.z + 0.5); land(pre, pu, "flatfish"); placeAny(pre, "aquarium");
-  assert.equal(pu.stash.flatfish, 1, "놓자마자 완공(시험·불러오기)에는 기증하지 않음 → 팔러 갈 때 기증"); assert.deepEqual(pre.sellStash(pu).donated, [], "시장이 없으면 아무 일 없음");
+  assert.equal(pu.stash.flatfish, 1, "놓자마자 완공(시험·불러오기)에는 기증하지 않음 → 팔러 갈 때 기증"); assert.deepEqual(pre.sellStash(pu).donated, [], "은행도 시장도 없으면 아무 일 없음");
   buildAquarium(w); assert.ok(w.aquariumB());
   assert.equal(w.donated.flatfish, true); assert.equal(u.stash.flatfish, 1, "한 마리만 기증"); assert.equal(ev.length, 1); assert.equal(ev[0].u, u); assert.equal(ev[0].kept, true);
   assert.match(w.newsLog.at(-1).text, /^물방울이 아껴 둔 광어를 수족관에 기증했어요!$/);
@@ -111,24 +111,27 @@ test("수족관: 처음 낚은 종류는 바로 기증, 수족관 전에 낚아 
   assert.ok(N.length > 0); assert.equal(N[0].u, u2); assert.ok(!N[0].kept);
 });
 
-test("팔기: 갈매미가 소지품을 시장에서 스스로 팖 — 조개는 주인에게, 상인 몫 1개에 1, 좋아하는 건 하나 간직, 가구는 안 팖, 은행이 금고 돈으로 삼(MON-5)", () => {
+test("팔기: 갈매미가 소지품을 은행 창구에서 스스로 팖 — 조개는 주인에게, 창구 몫 1개에 1은 금고에 남음, 좋아하는 건 하나 간직, 가구는 안 팖, 은행이 금고 돈으로 삼(MON-5, 상인 B안)", () => {
   const { w, gold, fisher } = econ();
   fisher.stash = { tuna: 2, bottle: 1, chair: 1 }; const f0 = fisher.coins || 0, g0 = gold.coins, issued = w.bank.issued, v0 = w.bank.vault, ev = []; w.on("stashSale", e => ev.push(e));
   assert.deepEqual(Be.stashSellable(fisher), { tuna: 1, bottle: 1 }, "물방울은 물고기를 좋아해서 참치 하나는 간직");
   const r = w.sellStash(fisher);
   assert.equal(r.n, 2); assert.equal(r.coins, 25 + 4); assert.equal(r.cut, 2); assert.deepEqual(r.items, [{ id: "tuna", n: 1 }, { id: "bottle", n: 1 }]);
-  assert.equal(fisher.coins, f0 + 27); assert.equal(gold.coins, g0 + 2); assert.equal(w.bank.issued, issued, "새로 찍지 않음"); assert.equal(w.bank.vault, v0 - 29, "금고에서 29"); assert.deepEqual(fisher.stash, { tuna: 1, chair: 1 });
-  assert.equal(ev.length, 1); assert.equal(ev[0].u, fisher);
+  assert.equal(fisher.coins, f0 + 27); assert.equal(gold.coins, g0, "상인 몫 없음"); assert.equal(w.bank.issued, issued, "새로 찍지 않음"); assert.equal(w.bank.vault, v0 - 27, "금고에서 29 − 창구 몫 2 = 27"); assert.deepEqual(fisher.stash, { tuna: 1, chair: 1 });
+  assert.equal(ev.length, 1); assert.equal(ev[0].u, fisher); assert.equal(ev[0].m, null); assert.equal(ev[0].b, w.bankB(), "시장 당번이 없으면 은행 창구");
   assert.equal(w.sellStash(fisher).n, 0, "남은 건 간직하는 것과 가구뿐");
-  // 상인 자신이 팔 때는 몫 없음
+  // 누가 팔든 창구 몫은 같음
   gold.stash = { pearl: 2, maple: 1 }; const g1 = gold.coins; const r2 = w.sellStash(gold);
-  assert.deepEqual(r2.items, [{ id: "pearl", n: 1 }, { id: "maple", n: 1 }]); assert.equal(r2.cut, 0); assert.equal(gold.coins, g1 + 25); assert.deepEqual(gold.stash, { pearl: 1 });
+  assert.deepEqual(r2.items, [{ id: "pearl", n: 1 }, { id: "maple", n: 1 }]); assert.equal(r2.cut, 2); assert.equal(gold.coins, g1 + 23); assert.deepEqual(gold.stash, { pearl: 1 });
   // 집을 사면 들고 다니던 낚시 가구는 그 집 창고로
   const q = spotFor(w, "house"); const h = w.placeBuilding("house", q[0], q[1], 0, null, 1e9).building; fisher.coins = 100;
   assert.ok(w.buyHouse(fisher, h)); assert.equal(fisher.stash.chair, undefined); assert.equal(F.room(h).stash.driftChair, 1);
-  // 시장이 없으면 아무 일 없음
-  const w0 = World.create(7, seededRandom(1), { wild: true, firstGull: true }); w0.addUnitByName("황금"); const b = w0.units[0]; b.stash = { tuna: 3 };
-  assert.deepEqual(w0.sellStash(b), { n: 0, coins: 0, cut: 0, items: [], donated: [] }); assert.deepEqual(b.stash, { tuna: 3 });
+  // 시장이 없어도 은행 창구에서 팖(상인이 없어도)
+  const w0 = World.create(7, seededRandom(1), { wild: true, firstGull: true }); const b = w0.units[0]; b.stash = { tuna: 3 }; assert.ok(!w0.marketB() && w0.units.every(o => o.job !== "merchant"));
+  const r0 = w0.sellStash(b); assert.equal(r0.n, 3); assert.equal(r0.cut, 3); assert.equal(r0.coins, 75); assert.deepEqual(b.stash, {}, "참치를 좋아하지 않으면 다 팖");
+  // 은행도 시장도 없으면 아무 일 없음
+  const we = World.create(7, seededRandom(3), { empty: true }), eu = we.addUnit(UNITS[5], 5, we.center.x + 0.5, we.center.z + 0.5); eu.stash = { tuna: 3 };
+  assert.deepEqual(we.sellStash(eu), { n: 0, coins: 0, cut: 0, items: [], donated: [] }); assert.deepEqual(eu.stash, { tuna: 3 });
   // 수족관이 있으면 팔기 전에 아껴 둔 종류를 기증
   w.rank = 2; fisher.stash = { octopus: 3 }; placeAny(w, "aquarium"); assert.equal(fisher.stash.octopus, 3, "놓자마자 완공은 기증 안 함");
   const r3 = w.sellStash(fisher); assert.deepEqual(r3.donated.map(f => f.id), ["octopus"], "팔러 가서 먼저 기증"); assert.equal(w.donated.octopus, true); assert.deepEqual(fisher.stash, { octopus: 1 }, "좋아하는 물고기 하나는 간직");
@@ -144,7 +147,7 @@ test("팔기: 경제 마을에서 팔 것이 모인 갈매미는 스스로 시�
 });
 
 test("옛 섬 가판대(trade)는 내 주머니의 반짝이·도장 선물을 팔지 않음", () => {
-  const w = World.create(7, seededRandom(33)), merchant = w.units.find(u => u.job === "merchant");
+  const w = World.create(7, seededRandom(33)), merchant = w.units[0];
   Object.assign(w.items, { shell: 2, goldLetter: 1, bottle: 1 }); w.trade(merchant);
   assert.equal(w.items.shell, 2); assert.equal(w.items.goldLetter, 1); assert.equal(w.items.bottle, 0, "예전 칸의 물건은 예전처럼 팖"); assert.ok(Number.isFinite(w.res.coins));
 });
@@ -174,7 +177,7 @@ test("반짝이: 20초 뒤 마을 1(화면 안) → 다음 회차 바닷가 1(�
   // 마을 이틀(1200초)을 줍지 않고 돌려도 동시에 많아야 2개 · 하루 2개(20·320 / 620·920초) · 바닷가·마을 번갈아 · 다 사라지고 새로 생김
   const v = World.create(9, seededRandom(2), { wild: true, firstGull: true }); let most = 0; const made = [];
   v.on("sparkleSpawn", s => made.push([Math.floor(v.time / 600) + 1, v.grid.get(s.x, s.z).groundType === GroundType.Sand ? "beach" : "village"]));
-  const plain = () => v.sparkles.filter(s => !s.story);   // 🗝 이야기 반짝이(둘째 날 등대 문패)는 따로 셈(줍기 전까지 안 사라짐 · tests/story.test.js)
+  const plain = () => v.sparkles.filter(s => !s.story);   // 🗝️ 이야기 반짝이(둘째 날 등대 문패)는 따로 셈(줍기 전까지 안 사라짐 · tests/story.test.js)
   for (let i = 0; i < 1200; i++) { v.update(1); most = Math.max(most, plain().length); }
   assert.equal(most, S.SPARKLE_MAX); assert.deepEqual(made, [[1, "village"], [1, "beach"], [2, "village"], [2, "beach"]], "하루 2개, 마을 → 바닷가 번갈아");
   for (let i = 0; i < 300; i++) v.update(1);
@@ -190,7 +193,7 @@ test("반짝이: 20초 뒤 마을 1(화면 안) → 다음 회차 바닷가 1(�
   const item = w.pickSparkle(s.id); assert.equal(item.id, s.k); assert.equal(w.items[s.k], 1); assert.equal(w.sparkles.length, n0 - 1); assert.deepEqual(got, [s.k]);
   assert.equal(w.pickSparkle(s.id), null, "두 번은 못 주움"); assert.equal(w.pickSparkle(9999), null);
   assert.deepEqual(B.giftables(w).map(g => [g.id, g.n]), [[s.k, 1]]);
-  const r = w.giveGift(u, s.k); assert.equal(r.tier, B.giftTier(u.name, s.k)); assert.equal(u.bond, B.GIFT_TIERS[r.tier].bond); assert.equal(w.items[s.k], 0);
+  const r = w.giveGift(u, s.k); assert.equal(r.tier, B.giftTier(u.name, s.k)); assert.equal(u.bond, Math.max(0, B.GIFT_TIERS[r.tier].bond), "처음 정 0에서: 좋아하면 오르고 아니면 0 그대로(0 아래로는 안 감)"); assert.equal(w.items[s.k], 0);
   // 그사이 그 칸에 건물이 들어서면 사라짐
   w.spawnSparkles(); const t = w.sparkles[0]; assert.ok(t); w.grid.get(t.x, t.z).occupiedId = "막음"; w.stepSparkles(0.1); assert.ok(!w.sparkles.includes(t)); w.grid.get(t.x, t.z).occupiedId = null;
 });
@@ -256,7 +259,7 @@ test("화면(hud.js·main.js)이 부르는 이름과 돌려주는 모양은 그�
   w.items.shell = 2; w.treasures.tuna = 1;
   const list = B.giftables(w); assert.deepEqual(list.map(g => [g.id, g.kind, g.cat, g.n]), [["shell", "item", "sea", 2], ["tuna", "fish", "fish", 1]]); assert.ok(list.every(g => typeof g.name === "string"));
   assert.equal(w.toggleKeep("shell"), true); assert.equal(w.toggleKeep("shell"), false); assert.equal(w.toggleKeep("chair"), false);
-  const r = w.giveGift(u, "shell"); assert.deepEqual(Object.keys(r).sort(), ["bond", "item", "say", "thanks", "tier"]); assert.ok(Array.isArray(r.thanks));
+  const r = w.giveGift(u, "shell"); assert.deepEqual(Object.keys(r).sort(), ["bond", "delta", "item", "say", "thanks", "tier"]); assert.ok(Array.isArray(r.thanks));
   assert.equal(w.buyStamp("stampRug"), false); assert.ok(D.STAMP_SHOP.find(s => s.id === "stampRug").name);
   assert.ok(D.STAMP_SHOP.every(s => FURNITURE[s.furniture].colors), "hud.js 233줄: FURNITURE[s.furniture].colors");
   for (const k of Object.keys(B.GIFT_CAT_NAME)) assert.equal(typeof B.GIFT_CAT_NAME[k], "string");

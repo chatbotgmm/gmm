@@ -1,6 +1,6 @@
 // 🗼 등대 불빛(render/lampLook.js)과 등대를 눌렀을 때 한 줄(world/story.js lighthouseNote). node --test tests/
 //  · 켜진 등대는 예전(이야기 전) 그대로: 낮 유리 0.9 · 밤 유리 4.4 · 둘레 불빛 30 · 빛줄기
-//  · 🗝 3장 「등대 등불」을 고치기 전엔 '잠든 등대': 빛줄기 없이 밤에만 숨 쉬는 불씨(깜깜해서 고장 난 것처럼 보이지 않게)
+//  · 🗝️ 3장 「등대 등불」을 고치기 전엔 '잠든 등대': 빛줄기 없이 밤에만 숨 쉬는 불씨(깜깜해서 고장 난 것처럼 보이지 않게)
 //  · 고친 순간 밤 불빛은 불씨에서 차오름(fill) · 연출(boost)은 낮에도 켬
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -71,12 +71,12 @@ test("등대를 누르면: 왜 꺼져 있고 무엇을 하면 켜지는지(장�
   w.pickSparkle(w.sparkles.find(o => o.story === "c1_sign").id); assert.equal(s.chapter, 1);
   n = ST.lighthouseNote(s, w, 2); assert.equal(n.app, "story"); assert.match(n.text, /3장 「등대 등불」을 고치면 다시 켜져요\. 지금은 1장이에요/);
   s.chapter = 3; w.res.iron = 0; for (const u of w.units) if (u.inv) u.inv.iron = 0;
-  n = ST.lighthouseNote(s, w, 5); assert.match(n.text, /남은 것: 🧩 조각 0\/3, 🌟 별씨 0\/3, ⛓ 철 0\/1/); assert.equal(n.app, "story");
+  n = ST.lighthouseNote(s, w, 5); assert.match(n.text, /남은 것: 🧩 조각 0\/3, 🌟 별씨 0\/3, ⛓️ 철 0\/1/); assert.equal(n.app, "story");
   for (const id of ["c3_seed", "c3_bottle", "c3_secret2"]) s.found[id] = { day: 3, who: null };
   s.seeds = 3; w.res.iron = 1;
   n = ST.lighthouseNote(s, w, 5); assert.match(n.text, /고칠 준비가 됐어요/); assert.equal(ST.restoreCheck(s, w, 3).ok, true);
   assert.ok(w.storyRestore(3).ok); n = ST.lighthouseNote(s, w, 5); assert.equal(n.lit, true); assert.match(n.text, /불이 켜져 있어요/);
-  assert.equal(atLabel(w, { app: "story" }), "🗝 비밀 수첩 열기", "알림을 누르면 수첩으로");
+  assert.equal(atLabel(w, { app: "story" }), "🗝️ 비밀 수첩 열기", "알림을 누르면 수첩으로");
 });
 
 test("등대 한 줄 글: 괄호·대괄호·가운뎃점 없음(한 줄 UI 글쓰기 규칙), 장면마다 다른 글", () => {

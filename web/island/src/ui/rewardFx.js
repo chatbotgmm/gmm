@@ -1,8 +1,8 @@
 // 플레이어가 받는 보상을 크게 보여 주는 효과의 순수 로직(DOM·소리·타이머 없음 → tests/rewardfx.test.js). 화면은 ui/rewardView.js.
 //  · 단계(tier) 셋:
 //    small  = 큰 「+N 🪙」 숫자가 떠올라 금고 칩으로 날아감(세금·숙박비처럼 자주·저절로 들어오는 돈). 같은 곳으로 가는 것은 RF_SUM_MS 안에 합침
-//    medium = 화면 위쪽 가운데 띠(큰 아이콘 + 굵은 한 줄 + 짧은 덧말). RF_MEDIUM_MS 뒤 저절로 사라짐, 누를 수 없음(놀이를 막지 않음)
-//    big    = 화면 가운데 큰 카드(빛·색종이·통통 튐 + 팡파르). 누르면 받기, 안 눌러도 RF_BIG_MS 뒤 저절로 받음
+//    medium = 화면 위쪽 가운데 띠(큰 아이콘 + 굵은 한 줄 + 짧은 덧말). 위쪽 알림 줄(#msg) 아래에 뜨고, RF_MEDIUM_MS 뒤 저절로 사라지거나 누르면 바로 사라짐
+//    big    = 화면 가운데 큰 카드(빛·색종이·통통 튐 + 팡파르). 카드나 화면 어디를 눌러도 받기, 안 눌러도 RF_BIG_MS 뒤 저절로 받음
 //  · 한 번에 하나만(띠·카드가 겹치지 않음): 차례(큐)로. 큰 카드가 먼저. 건설 모드·방 안·편지가 떠 있는 동안 큰 카드는 기다렸다가 돌아오면 보여 줌
 //    (띠는 그대로 보임 — 작고 저절로 사라짐). 너무 밀리면(RF_MAX_Q) 오래된 띠부터 버림(알림 기록엔 남음)
 //  · rewardOf(ev, arg, world): 월드 이벤트 → 보상 모양 { tier, icon, title, line, n?, to, snd, key } 또는 null(플레이어 보상이 아님)
@@ -14,7 +14,7 @@ import { VIEW } from "./viewPrefs.js";
 import { DISP_INFO, GROWTH_LABEL, topGrowth, rarityName } from "../world/evolve.js";
 import { STAR_CHANGES, STAR_MOMENT, DEX_TEXT } from "../data/guests.js";
 /** 모습 아이콘(카드·도감) */
-export const FORM_EMOJI = { "기본": "🥚", "물방울": "💧", "그림자": "🌑", "불씨": "🔥", "목수": "🪚", "꽃": "🌼", "황금": "👑", "자이언트": "🗿", "미니": "🐣" };
+export const FORM_EMOJI = { "기본": "🥚", "물방울": "💧", "그림자": "🌑", "불씨": "🔥", "목수": "🪚", "꽃": "🌼", "황금": "👑", "자이언트": "🗿", "미니": "🐣", "정령": "🪷", "어인": "🐟", "고블린": "🗡️", "노움": "🔧", "도깨비": "👹" };
 
 export const RF_MEDIUM_MS = 2600;   // 띠가 떠 있는 시간
 export const RF_BIG_MS = 4200;      // 큰 카드가 저절로 받아지는 시간(그 전에 누르면 바로)
@@ -23,7 +23,7 @@ export const RF_GAP_MS = 180;       // 띠·카드 사이 잠깐 빈 틈
 export const RF_SUM_MS = 1200;      // small: 같은 곳으로 가는 +N은 이 안에 들어오면 합쳐서 하나로 날림
 export const RF_FLY_MS = 1500;      // small: 떠올랐다 금고 칩까지 날아가는 시간
 export const RF_MAX_Q = 6;          // 기다리는 띠·카드 상한
-export const RF_STORY_MS = 9000;    // 🗝 이야기 카드(조각 글을 읽을 시간)
+export const RF_STORY_MS = 9000;    // 🗝️ 이야기 카드(조각 글을 읽을 시간)
 export const RF_RARE_MS = 3800;     // 🌟 드문 반짝이 띠(보통 띠보다 조금 오래·크게)
 export const RF_MERGE_MS = 1400;    // 보이는 띠·카드에 같은 갈래가 더 붙으면 적어도 이만큼 더 보임
 export const RF_LIST_MAX = 3;       // 모은 띠·카드에 이름을 늘어놓는 수(나머지는 "외 n개")
@@ -37,14 +37,16 @@ export const REWARD_ITEM_ICON = {
   fireflyJar: "✨", starNote: "⭐", moonShell: "🌙", glowWeed: "🌿",
   pinkShell: "🐚", heartGlass: "💗", rainbowGoby: "🐠", farPostcard: "💌", doubleBlossom: "🌸", fiveClover: "🍀", goldAcorn: "🌰", snowCone: "❄️", starIcicle: "🌟",
   blueFirefly: "💫", wishNote: "🌠", crescentShell: "🌙", rainbowWeed: "🌈",
-  goldLetter: "💌", starBrooch: "⭐", bouquet: "💐", rainbowShell: "🌈", snowGlobe: "❄️", fishTin: "🥫", crownCookie: "👑", knitScarf: "🧣",
+  goldLetter: "💌", starBrooch: "⭐", bouquet: "💐", rainbowShell: "🌈", snowGlobe: "❄️", fishTin: "🥫", crownCookie: "👑", knitScarf: "🧣", babyCarrot: "🥕", babyCabbage: "🥬", babyOnion: "🧅",
+  firewood: "🪵",
   medalRug: "🏅", medalLamp: "🎣", medalShelf: "🏆", plant: "🪴", bormChair: "🪑",
+  dreamRug: "🧶", moonLamp: "🌙", starPot: "🪴", cloudSofa: "☁️", starShelf: "📚", dreamBed: "🛏️",
 };
 export const itemIcon = it => REWARD_ITEM_ICON[typeof it === "string" ? it : it?.id] || "🎁";
 const isFurni = it => !!(it && (it.furniture || it.kind === "furniture"));
 const nameOf = it => it?.name || ITEMS.find(i => i.id === it?.id)?.name || "선물";
 const got = name => `${name} 획득!`;
-const FURNI_LINE = "🏠 집 꾸미기에서 놓아요";
+const FURNI_LINE = "🎒 배낭에서 집을 골라 놓아요";
 
 /** 월드 이벤트 → 보상 모양. 플레이어 몫이 아니면 null */
 export function rewardOf(ev, a, world) {
@@ -53,10 +55,18 @@ export function rewardOf(ev, a, world) {
     case "sparkle": { const it = a.item; if (!it) return null;   // 직접 주운 반짝이 → 내 주머니. 같은 때 여러 개면 한 띠로(group)
       if (it.rareOf) return { tier: "medium", rare: true, icon: itemIcon(it), title: got(nameOf(it)), line: `🌟 드문 반짝이! ${nameOf(ITEMS.find(i => i.id === it.rareOf))}의 귀한 모습`, to: "bag", snd: "glint", key: `sparkleRare:${it.id}`, ms: RF_RARE_MS };   // 🌟 드문 반짝이: 조금 더 큰 띠, 따로 보임
       return { tier: it.rarity && it.rarity !== "common" ? "big" : "medium", icon: itemIcon(it), title: got(nameOf(it)), line: "🎁 내 주머니에 쏙!", to: "bag", snd: "glint", key: `sparkle:${it.id}`, group: "sparkle", gift: { id: it.id, name: nameOf(it) } }; }
+    case "treeDrop": { const it = a.item; if (!it) return null;   // 🌲 나무를 흔들어 떨어진 것 → 내 주머니(장작은 오늘 몇 개째인지)
+      const line = a.kind === "wood" ? `🪵 오늘 ${a.today ?? 1}/${a.cap ?? 8} · 🎒 배낭에서 저장고에 넣어요` : a.kind === "cone" ? `🌲 나무에서 툭! 아주 드물게 떨어져요` : "🌳 나무에서 떨어졌어요 · 🎁 내 주머니에 쏙!";
+      return { tier: "medium", ...(it.rareOf ? { rare: true, ms: RF_RARE_MS } : {}), icon: itemIcon(it), title: got(nameOf(it)), line, to: "bag", snd: "glint", key: `tree:${it.id}` }; }
+    case "farmGift": { const it = a.item; if (!it) return null;   // 🌱 내 손으로 거둔 밭에서 가끔 나온 꼬마 작물 → 내 주머니(오늘 몇 개째인지)
+      return { tier: "medium", icon: itemIcon(it), title: got(nameOf(it)), line: `🌱 밭에서 쏙 오늘 ${a.today ?? 1}/${a.cap ?? 2}개 내 주머니로`, to: "bag", snd: "glint", key: `farm:${it.id}`, gift: { id: it.id, name: nameOf(it) } }; }
     case "greet": { const it = a.item, u = a.u; if (!it || !u) return null;   // 오늘의 첫 인사: 실제 날짜마다 한 번 갈매미가 문 앞으로 달려와 준 작은 물건
-      return { tier: "medium", icon: itemIcon(it), title: got(nameOf(it)), line: `💛 ${u.name}의 오늘의 첫 인사 · 🎁 내 주머니로`, to: "bag", snd: "glint", key: "greet" }; }
+      const n = a.meet?.length || 0;   // ☀️ 아침 모임(World.morningMeet): 모인 수
+      return { tier: "medium", icon: itemIcon(it), title: got(nameOf(it)), line: n > 1 ? `💛 오늘의 첫 인사 ☀️ 은행 앞에 ${n}마리가 모였어요` : `💛 ${u.name}의 오늘의 첫 인사 🎁 내 주머니로`, to: "bag", snd: "glint", key: "greet" }; }
     case "stampBuy": { const it = a.item; if (!it) return null;   // 도장 가게: 도장으로 바꾼 한정 가구·귀한 선물
       return { tier: "big", icon: itemIcon(it), title: got(it.name), line: it.furniture ? `🏪 도장 가게 한정 가구 · ${FURNI_LINE}` : "🏪 도장 가게 귀한 선물 · 🎁 내 주머니로", to: "bag", snd: "fanfare", key: `stamp:${it.id}` }; }
+    case "dreamBuy": { const it = a.item; if (!it) return null;   // 🫧 꿈 가게: 꿈방울로 바꾼 꿈 가구
+      return { tier: "big", icon: itemIcon(it), title: got(it.name), line: `🫧 꿈 가게 가구 · ${FURNI_LINE}`, to: "bag", snd: "fanfare", key: `dream:${it.id}` }; }
     case "medalGift": case "donateGift": { const it = a.item; if (!it) return null;   // 수족관 금메달·기증 기념 가구
       const why = ev === "medalGift" ? `🥇 물고기 ${a.gift?.label ?? "금메달"} 기념` : `🐠 수족관 기증 ${a.gift?.label ?? ""} 기념`.replace(/\s+기념$/, " 기념");
       return { tier: "big", icon: itemIcon(it), title: got(it.name), line: `${why} · ${FURNI_LINE}`, to: "bag", snd: "fanfare", key: `${ev}:${it.id}` }; }
@@ -92,15 +102,15 @@ export function rewardOf(ev, a, world) {
       return { tier: "medium", icon: "🐠", title: `${f.name} 기증!`, line: "📖 수족관 도감에 새로 올랐어요", to: null, snd: "chime", key: `donate:${f.id}` }; }
     case "fishRecord": { if (!a.up || !(a.medal >= 2) || !a.fish) return null; const m = MEDALS[a.medal];   // 은·금메달로 오를 때만(흔한 첫 기록은 조용히)
       return { tier: "medium", icon: m?.icon || "🏅", title: `${a.fish.name} ${m?.name ?? "메달"}!`, line: a.size ? `📏 ${a.size}cm 새 기록` : "📏 새 기록", to: null, snd: "chime", key: `medal:${a.fish.id}` }; }
-    // 🗝 메인 스토리: 조각·고칠 곳·엔딩은 큰 카드(내 갈매폰 비밀 수첩으로 쏙), 별씨·엽서는 띠
+    // 🗝️ 메인 스토리: 조각·고칠 곳·엔딩은 큰 카드(내 갈매폰 비밀 수첩으로 쏙), 별씨·엽서는 띠
     case "storyPiece": { const p = a.piece; if (!p) return null;
-      return { tier: "big", icon: p.icon, kick: p.bonus ? "🗝 덤 조각 발견! 🗝" : "🗝 비밀 조각 발견! 🗝", title: p.title, line: a.text || p.text, to: "bag", snd: "fanfare", key: `story:${a.id}`, story: true, ms: RF_STORY_MS }; }
+      return { tier: "big", icon: p.icon, kick: p.bonus ? "🗝️ 덤 조각 발견! 🗝️" : "🗝️ 비밀 조각 발견! 🗝️", title: p.title, line: a.text || p.text, to: "bag", snd: "fanfare", key: `story:${a.id}`, story: true, ms: RF_STORY_MS }; }
     case "storyRestore": { const r = a.restore; if (!r) return null;
       return { tier: "big", icon: r.icon, kick: "🔧 고쳤어요! 🔧", title: `${r.title} 완성!`, line: r.outro, to: null, snd: "fanfare", key: `storyFix:${r.id}`, story: true, ms: RF_STORY_MS }; }
     case "storyEnd":
       return { tier: "big", icon: "💌", kick: "🌟 이야기 완결 🌟", title: "보름의 답장", line: `🏮 등불지기 도장 · 🪑 ${josa(a.item?.name ?? "보름의 흔들의자", "을", "를")} 받았어요`, to: "bag", snd: "fanfare", key: "storyEnd", story: true, ms: RF_STORY_MS };
-    case "storySeed": return { tier: "medium", icon: "🌟", title: `별씨 ${a.n ?? 1}/3`, line: "🗝 비밀 수첩에 모아 둬요", to: "bag", snd: "glint", key: "storySeed" };
-    case "storyPostcard": return { tier: "medium", icon: "📮", title: "할머니 엽서가 왔어요", line: "🗝 비밀 수첩 → 엽서함", to: "bag", snd: "chime", key: `postcard:${a.key ?? ""}` };
+    case "storySeed": return { tier: "medium", icon: "🌟", title: `별씨 ${a.n ?? 1}/3`, line: "🗝️ 비밀 수첩에 모아 둬요", to: "bag", snd: "glint", key: "storySeed" };
+    case "storyPostcard": return { tier: "medium", icon: "📮", title: "할머니 엽서가 왔어요", line: "🗝️ 비밀 수첩 → 엽서함", to: "bag", snd: "chime", key: `postcard:${a.key ?? ""}` };
     // ⛵ 손님: 숙박비는 금고로 날아가는 +N · ③ 꿈 ✨과 반했어요는 띠 · 떠나며 두고 간 선물은 띠(내 주머니로). ①② ✓는 머리 위 ✨만(보상이 겹치지 않게)
     case "guestPay": { const n = Math.floor(a.n || 0); if (!(n > 0) || !world?.economy) return null;
       return { tier: "small", icon: "🪙", n, title: `+${n}`, line: VIEW.adv ? "손님 숙박비" : "금고에 들어온 돈", to: "vault", snd: "coins", key: "vault" }; }
@@ -120,7 +130,7 @@ export function rewardOf(ev, a, world) {
   }
 }
 /** 이 이벤트들은 보상 화면이 알림을 맡음(알림 줄에는 안 띄우고 지난 알림에만 남김). small(세금·숙박비)은 알림 줄 한 줄도 그대로 */
-export const REWARD_EVENTS = ["greet", "storyPiece", "storyRestore", "storyEnd", "storySeed", "storyPostcard", "sparkle", "stampBuy", "medalGift", "donateGift", "festivalEnd", "starUp", "dailyDone", "bondStage", "wishDone", "fussSolved", "donate", "fishRecord", "tax", "lodging", "evolve", "giantMove", "guestPay", "guestWish", "guestDelight", "guestLeave", "guestSettle", "guestMeet"];
+export const REWARD_EVENTS = ["greet", "storyPiece", "storyRestore", "storyEnd", "storySeed", "storyPostcard", "sparkle", "stampBuy", "medalGift", "donateGift", "festivalEnd", "starUp", "dailyDone", "bondStage", "wishDone", "fussSolved", "donate", "fishRecord", "tax", "lodging", "evolve", "giantMove", "guestPay", "guestWish", "guestDelight", "guestLeave", "guestSettle", "guestMeet", "treeDrop", "farmGift"];
 
 /** small 합치기: add(r, now) → 새로 띄울 것인지 합친 것인지. due(now) → 합치기가 끝나 날릴 것들 [{ to, n, icon, line }] */
 export function makeSmallSum(win = RF_SUM_MS) {
@@ -175,16 +185,24 @@ export function makeRewardQueue({ mediumMs = RF_MEDIUM_MS, bigMs = RF_BIG_MS, bi
       if (same) { join(same); return true; }
       q.push({ ...r, count: 1, members: [r] });
       q.sort((a, b) => TIER_RANK[b.tier] - TIER_RANK[a.tier]);                    // 큰 카드가 먼저(같은 단계는 온 차례 — sort는 안정적)
-      while (q.length > maxQ) { let i = q.map(x => x.tier).lastIndexOf("medium"); if (i < 0) i = q.length - 1; q.splice(i, 1); }   // 넘치면 맨 뒤 띠부터 버림
+      for (const cap = maxQ * (api.roomy || q.length > maxQ + 1 ? 2 : 1); q.length > cap;) { let i = q.map(x => x.tier).lastIndexOf("medium"); if (i < 0) i = q.length - 1; q.splice(i, 1); }   // 넘치면 맨 뒤 띠부터 버림 · 판이 닫힌 뒤 아직 다 못 꺼낸 띠(maxQ 넘게 남음)는 버리지 않음
       return true;
     },
     /** 큰 카드 받기(누름). 너무 빨리 누르면(bigMin 전) 무시(force면 언제나) */
     collect(now, force = false) { if (!cur || cur.tier !== "big" || (!force && now - cur.t0 < bigMin)) return false; cur.until = now; return true; },   // force: 건설 모드·방에 들어가면 보이던 카드는 바로 받음
-    step(now, { hold = false } = {}) {
+    /** 띠 닫기(누름): 보이는 띠를 바로 끝냄. 큰 카드는 collect로 */
+    dismiss(now) { if (!cur || cur.tier === "big") return false; cur.until = now; return true; },
+    /** 알림 미루기(overlayGate.js): 읽는 판이 열려 있는 동안 roomy = 띠를 더 많이 기다리게(넘쳐 버리는 일이 없게) */
+    roomy: false,
+    /** 판이 열릴 때 보이던 띠를 대기열 맨 앞으로 되돌림(닫힌 뒤 다시). 돌려주는 값 = 되돌린 띠(화면은 숨김) 또는 null */
+    requeue() { if (!cur || cur.tier === "big") return null; const r = cur; cur = null; q.unshift(r); return r; },
+    /** quiet = 읽는 판이 열려 있음: 큰 카드와 방금 누른 것의 띠(now)만 꺼냄. hold = 건설 모드·방 안 등: 큰 카드는 기다림 */
+    step(now, { hold = false, quiet = false } = {}) {
       let end = null;
       if (cur && now >= cur.until) { end = cur; cur = null; freeAt = now + gap + (end.tier === "big" ? 380 : 0); }   // 큰 카드는 날아가는 동안 조금 더 비움
       if (!cur && now >= freeAt && q.length) {
-        const i = hold ? q.findIndex(x => x.tier !== "big") : 0;                  // 기다리는 동안 큰 카드는 건너뛰고 띠만
+        const ok = x => (x.tier === "big" ? !hold : !quiet || !!x.now);
+        const i = q.findIndex(ok);                                                 // 건설 모드 등에선 큰 카드를 건너뛰고 띠만 · 판이 열려 있으면 띠를 건너뛰고 큰 카드만
         if (i >= 0) { cur = q.splice(i, 1)[0]; cur.t0 = now; cur.until = now + (cur.ms || (cur.tier === "big" ? bigMs : mediumMs)); return { show: cur, end }; }   // ms: 읽을 글이 긴 카드(이야기)는 더 오래
       }
       return { show: null, end };

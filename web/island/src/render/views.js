@@ -11,23 +11,33 @@ import { poolFor } from "./instances.js";
 import { placeEl, showEl, textEl } from "../util.js";
 import { siteStepOf } from "../ui/bldView.js";
 import { fountainWater } from "./fountain.js";
+import { defOf } from "../world/sizedDef.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { instanceChar } from "./charInstance.js";
 import { formOf } from "../world/evolve.js";
+import { isNocturnal, fatigueMult } from "../units/chrono.js";
+import { packLook } from "./loadPack.js";
+import { WallLanterns } from "./wallLanterns.js";
+import { SipSteam, setSip, steamOf } from "./sip.js";
 
 const _badgeP = new THREE.Vector3(), _badgeQ = new THREE.Vector3(), _lineP = new THREE.Vector3(), _tipP = new THREE.Vector3();
+/** 건물 위 「안의 갈매미 수」를 숫자로 보이는 거리(m): 이보다 멀면 작은 점만(기본 시점 폰 30 m에서는 점) */
+export const OCC_NEAR = 20;
+/** 안의 갈매미 수 → 작은 점(셋까지, 넘으면 +) */
+export const occDots = n => "●".repeat(Math.min(3, Math.max(0, n | 0))) + (n > 3 ? "+" : "");
 const SITE_NEAR = 34;                                                            // 공사장 배지 둘째 줄은 카메라에서 이 거리(m) 안에서만(전기 없음 배지와 같은 거리)
 
 export class BuildingViews {
   constructor(scene, world, overlay) {
     this.scene = scene; this.world = world; this.views = new Map(); this.overlay = overlay; this.economy = () => world.economy;
+    this.lanterns = new WallLanterns(scene, world);                                 // 문 옆 벽 등불(data/wallLanterns.js): 섬 전체를 묶어 그리기 1번, 밤·전기는 render/wallLanterns.js
     world.on("buildingAdded", b => this.add(b));
     world.on("buildingRemoved", b => this.remove(b.id));
     world.on("buildingMoved", e => { this.remove(e.b.id); this.add(e.b); });        // ↔ 옮기기(relocate.js): 새 자리에 다시 그림(모델은 받아 둔 것 — 진행률·불빛·벤치 좌판 높이도 새로)
     this.ready = Promise.allSettled([...world.buildings.values()].map(b => this.add(b)));   // 처음 있던 건물들을 다 그렸을 때
   }
   async add(b) {
-    const def = BUILDINGS[b.defId], holder = new THREE.Group();
+    const def = defOf(b), holder = new THREE.Group();
     holder.position.set(toWorldX(b.x + (b.rot % 2 ? def.footprint.d : def.footprint.w) / 2), b.elevation ?? 0,
                         toWorldZ(b.z + (b.rot % 2 ? def.footprint.w : def.footprint.d) / 2));
     holder.rotation.y = b.rot * Math.PI / 2; holder.userData.buildingId = b.id;
@@ -36,11 +46,12 @@ export class BuildingViews {
     const v = { holder, badge, building: b, height: def.height + 0.4 }; this.views.set(b.id, v); this.scene.add(holder);
     const model = await buildingModel(def, { ramp: b.ramp, season: this.world.season });
     if (this.views.get(b.id) !== v) return;                                       // 불러오는 사이 철거됐으면 버림
-    holder.add(model); v.model = model; v.baseY = model.scale.y;
-    if (def.field && def.prop) poolFor(this.scene).add(model);                      // 밭 틀(칸마다 같은 모델)은 묶어 그림
-    if (def.id === "bench") {                                                       // 좌판 높이를 모델에서 직접 잼(앉을 때 엉덩이를 맞춤): 칸 가운데(앞쪽으로 0.12)에서 위→아래 광선
-      holder.updateMatrixWorld(true); const o = new THREE.Vector3(0, 5, 0.2).applyMatrix4(holder.matrixWorld);
-      const hit = new THREE.Raycaster(o, new THREE.Vector3(0, -1, 0)).intersectObject(model, true)[0]; if (hit) b.seatY = hit.point.y;
+    holder.add(model); v.model = model; v.baseY = model.scale.y; this.lanterns.add(v, def);
+    if ((def.field && def.prop) || def.asset?.startsWith("assets/deco/")) poolFor(this.scene).add(model);   // 밭 틀(칸마다 같은 모델)·Kenney 장식(종류마다 같은 모양·재질)은 묶어 그림
+    if (def.seat) {                                                       // 좌판 높이를 모델에서 직접 잼(앉을 때 엉덩이를 맞춤): 칸 가운데(앞쪽으로 0.12)에서 위→아래 광선
+      holder.updateMatrixWorld(true);
+      for (const f of [0.2, 0.12, 0.05]) { const o = new THREE.Vector3(0, 5, f).applyMatrix4(holder.matrixWorld);   // 앞쪽 0.2에서 못 맞히면(장식 벤치는 좌판 앞 끝이 0.18) 조금씩 안쪽으로
+        const hit = new THREE.Raycaster(o, new THREE.Vector3(0, -1, 0)).intersectObject(model, true)[0]; if (hit) { b.seatY = hit.point.y; break; } }
     }
     holder.updateWorldMatrix(true, false);                                          // 모델이 이미 받아져 있으면(불러오기·같은 건물 또 짓기) 아직 한 번도 안 그려져 holder의 월드 행렬이 비어 있음 → 먼저 맞춤
     const box = new THREE.Box3().setFromObject(model); v.height = box.max.y - holder.position.y + 0.35;   // 🐦 표시는 실제 지붕 위에(holder 기준 높이)
@@ -53,13 +64,15 @@ export class BuildingViews {
   /** 공사 중인 건물은 진행만큼 아래에서부터 솟아오르고, 반투명한 비계 상자가 둘러싼다. */
   updateConstruction(dt, focus = null) {
     this.animating = false;                                                         // 그림자가 바뀌는 중인지(솟아오르는 공사 · 보는 곳 근처의 풍차 날개) → main이 그림자 다시 그리기 간격을 정함
+    if (this.liftT > 0) { this.liftT -= dt; this.animating = true; }               // ↔ 든 건물이 막 움직임(마우스를 따라옴): 잠깐 그림자를 자주 다시 그려 옛 자리에 그림자가 남지 않게
     for (const v of this.views.values()) {
       const b = v.building, p = Math.min(1, b.hits / b.need);
       if (!v.model) continue;
       v.shown = v.shown ?? p; if (Math.abs(p - v.shown) > 0.002) this.animating = true; v.shown += (p - v.shown) * Math.min(1, dt * (p >= 1 && this.juice ? 14 : 4));   // 주스: 다 지으면 남은 솟음을 빨리 끝내고 팝(render/juice.js)
+      const lit = p >= 1 && v.shown >= 0.97; if (lit !== v.lanternDone) { v.lanternDone = lit; this.lanterns.dirty = true; }   // 다 지어 다 솟으면 벽 등불이 붙음(짓는 중·솟는 중엔 없음 — 낮은 모델 앞에 뜨지 않게, 주스 완공 팝과 같은 0.97)
       v.model.scale.y = v.baseY * Math.max(0.04, 0.08 + 0.92 * v.shown);
       if (p < 1 && !v.scaffold) {
-        const def = BUILDINGS[b.defId], box = new THREE.Box3().setFromObject(v.model), size = box.getSize(new THREE.Vector3());
+        const def = defOf(b), box = new THREE.Box3().setFromObject(v.model), size = box.getSize(new THREE.Vector3());
         v.scaffold = new THREE.Mesh(new THREE.BoxGeometry(def.footprint.w * 0.95, Math.max(0.6, v.height - 0.3), def.footprint.d * 0.95),
           new THREE.MeshBasicMaterial({ color: 0xc8955a, wireframe: true, transparent: true, opacity: 0.55 }));
         v.scaffold.position.y = Math.max(0.6, v.height - 0.3) / 2; v.holder.add(v.scaffold); void size;
@@ -93,11 +106,14 @@ export class BuildingViews {
   }
   /** ↔ 옮기기 미리보기: 든 건물 모델을 p = { x, y, z, angle }(월드 좌표·라디안)로 띄워 옮겨 보임. null이면 제자리로(밑동 그늘도 다시) */
   preview(id, p) {
-    const v = this.views.get(id); if (!v) return;
+    const v = this.views.get(id); if (!v) return; this.lanterns.dirty = true;     // 벽 등불도 따라 움직임
+    const h = v.holder; if (p ? h.position.x !== p.x || h.position.y !== p.y || h.position.z !== p.z || h.rotation.y !== p.angle : v.home) this.liftT = 0.5;
     if (p) { v.home ||= { pos: v.holder.position.clone(), rot: v.holder.rotation.y }; v.holder.position.set(p.x, p.y, p.z); v.holder.rotation.y = p.angle; if (v.ground) v.ground.visible = false; return; }
     if (!v.home) return; v.holder.position.copy(v.home.pos); v.holder.rotation.y = v.home.rot; v.home = null; if (v.ground) v.ground.visible = true;
   }
-  remove(id) { const v = this.views.get(id); if (!v) return; this.scene.remove(v.holder); if (v.ground) this.scene.remove(v.ground); v.badge.remove(); this.views.delete(id); }
+  /** 섬을 바꿀 때(main.js mount): 묶어 그리던 벽 등불을 GPU에서 내림 */
+  dispose() { this.lanterns.dispose(); }
+  remove(id) { const v = this.views.get(id); if (!v) return; this.lanterns.remove(v); this.scene.remove(v.holder); poolFor(this.scene).remove(v.holder); if (v.ground) this.scene.remove(v.ground); v.badge.remove(); this.views.delete(id); }   // 묶어 그리던 모델(밭 틀·Kenney 장식)은 바로 빼기(기다리면 4프레임쯤 남아 보임)
   setHighlight(id) {                                                              // 철거 도구가 가리키는 건물을 붉게
     for (const [bid, v] of this.views) v.holder.traverse(o => { if (o.isMesh) {
       if (!o.userData.baseMat) o.userData.baseMat = o.material;
@@ -119,8 +135,11 @@ export class BuildingViews {
       if (n === 0 && !building && !forSale) { showEl(v.badge, false); continue; }
       tmp.set(v.holder.position.x, v.holder.position.y + v.height, v.holder.position.z).project(camera);
       if (tmp.z > 1 || Math.abs(tmp.x) > 1.2 || Math.abs(tmp.y) > 1.2) { showEl(v.badge, false); continue; }   // 카메라 뒤·화면 밖은 숨기고 건드리지 않음
-      textEl(v.badge.b1, building ? `🔨 ${Math.round(b.hits / b.need * 100)}%` : n ? `🐦 ${n}` : `🪧 🪙${this.world.housePrice(b)}`);   // 매물 값은 물가를 따름(시장 앱과 같은 값)
-      const near = building && camera.position.distanceTo(_badgeQ.set(v.holder.position.x, v.holder.position.y + v.height, v.holder.position.z)) < SITE_NEAR;
+      const camD = camera.position.distanceTo(_badgeQ.set(v.holder.position.x, v.holder.position.y + v.height, v.holder.position.z));
+      const far = camD >= OCC_NEAR, dots = !building && !!n && far;                     // 안의 갈매미 수: 멀면 작은 점 몇 개(●●●+), 가까이 확대했을 때만 「🐦 3」(정신없음 정리)
+      textEl(v.badge.b1, building ? `🔨 ${Math.round(b.hits / b.need * 100)}%` : n ? (dots ? occDots(n) : `🐦 ${n}`) : far ? "🪧" : `🪧 🪙${this.world.housePrice(b)}`);   // 매물: 멀면 팻말만, 가까이 값(물가를 따름 — 시장 앱과 같은 값)
+      if (v.badge._dots !== dots) { v.badge._dots = dots; v.badge.classList.toggle("dots", dots); }
+      const near = building && camD < SITE_NEAR;
       if (near) textEl(v.badge.b2, siteStepOf(b, this.world).text); showEl(v.badge.b2, near);   // 공사장 둘째 줄: 🪵 3/5 · 🪨 0/5 모으는 중 · 🏦 재료 가지러 가는 중 · 🔨 짓는 중 · 2바퀴 남음 · ⏳ 일꾼을 기다려요
       showEl(v.badge, true);
       const key = v.badge.b1._txt + "|" + (near ? v.badge.b2._txt : ""); if (v.badge._key !== key || !v.badge._w) { v.badge._key = key; v.badge._w = v.badge.offsetWidth; }   // 폭은 글이 바뀔 때만 잼(방 안이라 겹이 숨어 0으로 쟀으면 다음에 다시)
@@ -130,10 +149,12 @@ export class BuildingViews {
   }
 }
 
+/** 코드로 만든 분수(모델을 못 받았을 때)는 2×2칸 크기로 만들어 둠(폭 1.8 m) → 칸 수에 맞춰 키움(3×3이면 1.5배, 2×2로 남은 예전 분수는 그대로) */
+function fitDeco(g, def) { if (def.decoShape === "fountain") g.scale.setScalar(def.footprint.w / 2); return g; }
 /** 건물 종류 하나의 모델(문 = +z, 바닥 가운데가 원점). 섬에 놓인 건물과 건설 갤러리 사진(thumbs.js)이 같은 것을 씀.
  *  ramp: 계단 높이({ h0, h1 }), season: 계절 장식의 모습 */
 export async function buildingModel(def, { ramp = null, season = null } = {}) {
-  const model = def.stairs ? await stairsProp(def, ramp) : def.field ? await fieldProp(def) : def.dock ? dockModel() : def.bridge ? bridgeModel() : def.pier ? pierModel() : def.decoShape && !def.asset ? decoModel(def.decoShape, season) : await modelFor(def, () => def.power ? windmillModel() : def.decoShape ? decoModel(def.decoShape, season) : buildingPlaceholder(def));   // 풍차·분수: 사용자 모델, 못 받으면 코드로 만든 풍차·분수
+  const model = def.stairs ? await stairsProp(def, ramp) : def.field ? await fieldProp(def) : def.dock ? dockModel() : def.bridge ? bridgeModel() : def.pier ? pierModel() : def.decoShape && !def.asset ? decoModel(def.decoShape, season) : await modelFor(def, () => def.power ? windmillModel() : def.decoShape ? fitDeco(decoModel(def.decoShape, season), def) : buildingPlaceholder(def));   // 풍차·분수: 사용자 모델, 못 받으면 코드로 만든 풍차·분수
   if (def.fountainFx && model.children.length === 1 && !model.getObjectByName("fountainWater")) { const fx = fountainWater(); fx.position.copy(model.children[0].position); model.add(fx); }   // 분수 모델(normalize한 wrap 안, 원본 좌표) 위에 셰이더 물·물줄기·물방울
   if (def.asset) { tintRoofs(model, def.roof); model.rotation.y = def.modelYaw ?? 0; model.position.x += def.modelShift ?? 0; }   // 지붕 초록 → 테라코타·하늘색, 정문을 +z로, 문이 문 칸 앞에 오게 옆으로(modelShift m, 칸 안에서)
   return model;
@@ -397,14 +418,63 @@ const BLOB_GEO = new THREE.CircleGeometry(1, 20);
 const WAKE_GEO = new THREE.RingGeometry(0.86, 1, 28);
 const WAKE_MAT = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false });
 const BLOB_MAT = new THREE.MeshBasicMaterial({ color: 0x1d2b14, transparent: true, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+/** 🌙 밤 발밑 빛(정신없음 정리): 이름표를 기본 시점에서 숨겨도 어두운 밤에 갈매미가 어디 있는지 보이게 — 화면 겹(#overlay) 대신 섬 위의 은은한 둥근 빛.
+ *  가운데가 밝고 가장자리로 사라지는 원판(uv 반지름) · 더하기 섞기 · 밤 정도(setNight 0~1)만큼만 */
+export const FOOT_GLOW_R = 0.95, FOOT_GLOW_OP = 0.5;
+const FOOT_GLOW_GEO = new THREE.CircleGeometry(1, 24);
+let FOOT_GLOW_MAT = null;
+const footGlowMat = () => FOOT_GLOW_MAT ??= new THREE.ShaderMaterial({
+  uniforms: { uColor: { value: new THREE.Color(0xffd27a) }, uOp: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+  fragmentShader: "uniform vec3 uColor; uniform float uOp; varying vec2 vUv; void main(){ float r = length(vUv - 0.5) * 2.0; float a = (1.0 - smoothstep(0.15, 1.0, r)) * uOp; gl_FragColor = vec4(uColor * a, a); }",
+});
 const frustum = new THREE.Frustum(), projView = new THREE.Matrix4(), sphere = new THREE.Sphere();
+const SIP_NEAR = 22, SIP_MAX = 8, SIP_CAFE = 10;                                    // ☕ 벤치 코코아: 카메라에서 이 거리(m) 안 · 한 화면에 많아야 8마리 · 카페 문에서 10칸 안의 벤치
 
+/** ☺️ 볼 하나(분홍 둥근 점, render/shiftFx3d.js 목욕탕 볼과 같은 색) — 갈매미 모두가 같이 씀 */
+let blushSpotTex = null;
+function makeBlushSpotTex() {
+  const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), gr = x.createRadialGradient(32, 32, 1, 32, 32, 30);
+  gr.addColorStop(0, "rgba(255,120,150,0.95)"); gr.addColorStop(1, "rgba(255,120,150,0)"); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+// 🌙 야행성 눈빛 · 😪 체질에 어긋난 시간의 졸음 · 💤 섬 위에서 웅크려 잠(2026-12-14 사용자: "모델도 주행성, 야행성 차이가 나야 할텐데" → 1~4 모두). 그림만 — 시뮬은 그대로
+/** 눈빛: 밤 정도(setNight)가 이 값 넘으면 켜짐 · 자리(키 비율: 볼 0.66보다 조금 위·안쪽, 앞 0.24) · 크기 · 세기 */
+export const EYE_NIGHT = 0.3, EYE_Y = 0.74, EYE_X = 0.085, EYE_Z = 0.24, EYE_S = 0.13, EYE_OP = 1;
+/** 얼굴 앞면을 잴 높이 띠(키 비율 — 부리 0.6~0.65 위, 머리 꼭대기 아래) · 앞면에서 띄울 거리(키 비율, 머리에 묻히지 않게) */
+export const EYE_BAND = [0.68, 0.82], EYE_GAP = 0.03;
+/** 졸음: 끄덕(앞으로 숙임) 세기·빠르기, 갸웃 세기 */
+export const DOZE_NOD = 0.09, DOZE_HZ = 0.55, DOZE_SWAY = 0.05;
+/** 웅크린 잠: 앞으로 숙임(라디안) · 앉기 동작 빠르기 */
+export const CURL_TILT = 0.6, CURL_ANIM = 0.35;
+/** 졸린가(그림): 밖에서 깨어 있고 체질과 어긋난 시간이라 더 빨리 지치는 중(카드의 체질 알약과 같은 조건 fatigueMult > 1) */
+export const drowsyNow = (u, world) => !u.insideBuildingId && u.state !== "Sleep" && u.state !== "Faint" && u.state !== "Held" && !u.swimming && !u.sailing && fatigueMult(u, world) > 1;
+/** 밖에서 자는 중(웅크림): 쓰러짐·건물 안은 아님 */
+export const curledNow = u => u.state === "Sleep" && !u.insideBuildingId;
+/** 야행성 눈빛이 켜질까: 야행성 · 밤 · 밖에서 깨어 있음 */
+let eyeTmp = null;
+export const eyesGlowNow = (u, night) => isNocturnal(u) && night > EYE_NIGHT && !u.insideBuildingId && u.state !== "Sleep" && u.state !== "Faint";
+let eyeGlowTex = null;
+function makeEyeGlowTex() {
+  const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), gr = x.createRadialGradient(32, 32, 1, 32, 32, 30);
+  gr.addColorStop(0, "rgba(255,252,210,1)"); gr.addColorStop(0.3, "rgba(255,214,60,1)"); gr.addColorStop(0.55, "rgba(240,150,20,0.85)"); gr.addColorStop(1, "rgba(240,140,20,0)");   // 흰 얼굴 위에서도 보이게 진한 노랑·주황 테
+  x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 export class UnitViews {
   /** pool: 갈매미 모델(불러오는 중 화면에서 한 번 받아 둔 메모리 캐시, gullLoad.js GullPool — get(이름)). 모델이 없는 갈매미는 그리지 않음(캡슐 없음 · 규칙은 그대로 돎) */
   constructor(scene, world, pool = null) {
     this.world = world; this.chars = []; this.scene = scene; this.pool = pool; this.views = [];
+    this.sipSteam = new SipSteam(SIP_MAX); scene.add(this.sipSteam.points); this.sipList = []; this.benchCafe = new Map();   // ☕ 벤치 코코아 김(장면 하나, 마시는 갈매미가 있을 때만 그리기 호출 1)
     for (const u of world.units) this.add(u);
     world.on("unitAdded", u => this.add(u));                                     // 🥚 소환
+    world.on("unitRemoved", e => this.removeAt(e.index));                         // 🧳 섬을 떠남(views는 world.units와 같은 차례)
+  }
+  /** i번째 갈매미 모습을 뺌(떠남): 장면에서 떼고 애니메이션을 멈춤. 뒤 갈매미들은 한 칸씩 당겨짐 */
+  removeAt(i) {
+    const v = this.views[i]; if (!v) return; this.views.splice(i, 1);
+    v.ch?.mixer?.stopAllAction?.(); this.scene.remove(v.g); if (v.line) this.scene.remove(v.line, v.bob);   // 낚싯줄·찌도
+    v.pick?.geometry?.dispose?.(); v.pick?.material?.dispose?.();                // 누르기 원기둥(갈매미마다 따로 만든 것)
   }
   add(u) {
     const scene = this.scene;
@@ -415,7 +485,9 @@ export class UnitViews {
       // 발밑 둥근 그림자(가벼움)
       const blob = new THREE.Mesh(BLOB_GEO, BLOB_MAT); blob.rotation.x = -Math.PI / 2; blob.position.y = 0.02; blob.renderOrder = 1;
       blob.scale.setScalar(0.32 * (u.scale || 1) + 0.08); g.add(blob);
-      const v = { g, ch: null, pick, blob }; this.views.push(v);
+      const glow = new THREE.Mesh(FOOT_GLOW_GEO, footGlowMat()); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03; glow.renderOrder = 2; glow.visible = (this.night || 0) > 0.05;   // 🌙 밤 발밑 빛
+      glow.scale.setScalar(FOOT_GLOW_R * (0.7 + 0.3 * (u.scale || 1))); glow.raycast = () => {}; g.add(glow);   // 누르기 광선에 안 잡힘(옆 문·땅을 가리지 않게)
+      const v = { g, ch: null, pick, blob, glow }; this.views.push(v);
     this.attach(v, u);
     return v;
   }
@@ -437,6 +509,18 @@ export class UnitViews {
     const v = this.views[this.world.units.indexOf(u)], can = v?.ch?.inHand.can; if (!can?.visible || !v.g.visible) return null;
     const tip = can.getObjectByName("tip"); return tip ? tip.getWorldPosition(_tipP) : null;
   }
+  /** ☕ 카페(다 지은 것) 둘레 SIP_CAFE칸 안의 벤치인가(10초마다 다시 봄) — 그 벤치에 앉은 갈매미는 가까이 볼 때 코코아를 홀짝(화면만, 시뮬은 그대로) */
+  benchByCafe(u) {
+    const b = u.sitOn != null && this.world.buildings.get(u.sitOn); if (!b || !defOf(b).seat) return false;
+    const c = this.benchCafe.get(b.id), now = this.frameNo; if (c && now - c.at < 600) return c.ok;
+    const ok = [...this.world.buildings.values()].some(o => o.defId === "cafe" && this.world.isDone(o) && Math.hypot(o.door.x - b.door.x, o.door.z - b.door.z) <= SIP_CAFE);
+    this.benchCafe.set(b.id, { at: now, ok }); return ok;
+  }
+  /** 🌙 밤 정도(0 낮 ~ 1 밤): 발밑 빛의 밝기. 낮에는 빛을 숨김(그리기 호출 없음) */
+  setNight(k) {
+    k = Math.max(0, Math.min(1, +k || 0)); if (Math.abs((this.night ?? -1) - k) < 0.02) return; this.night = k;
+    footGlowMat().uniforms.uOp.value = FOOT_GLOW_OP * k; const on = k > 0.05; for (const v of this.views) if (v.glow) v.glow.visible = on && !v.swimK;
+  }
   /** 그래픽 설정: 카메라에서 이 거리(m) 안의 갈매미만 실제 그림자, 그 밖은 발밑 원판(0이면 모두 원판) */
   setShadowDist(d) { this.shadowDist = d; for (const v of this.views) v.castOn = undefined; }
   /** 헤엄: 몸이 물 위에서 출렁이고 좌우로 살짝 기울며 앞으로 숙임, 발밑 그림자 대신 물결 고리 두 개가 퍼짐. */
@@ -445,6 +529,7 @@ export class UnitViews {
     v.swimK = THREE.MathUtils.clamp((v.swimK || 0) + (sw ? dt : -dt) * 2.5, 0, 1);       // 들어가고 나올 때 부드럽게
     const k = v.swimK;
     v.blob.visible = !v.castOn && k < 0.5;                                           // 실제 그림자를 안 드리우는 갈매미(멀거나 설정)는 발밑 원판
+    if (v.glow) v.glow.visible = (this.night || 0) > 0.05 && k < 0.5;                  // 🌙 밤 발밑 빛: 헤엄칠 땐 물결 고리가 대신
     if (body && v.ch?.humanSwim) {                                                       // 사람형: 몸을 앞으로 눕혀 엎드린 자세(자유형), 등이 물 위로 살짝
       const lean = 1.15, h = u.height ?? 0.8 * s;
       body.rotation.x = lean * k; body.rotation.z = 0;
@@ -461,6 +546,72 @@ export class UnitViews {
       m.material.opacity = 0.55 * (1 - ph) * k;
     });
   }
+  /** 🐧 뒤뚱 걸음(2026-12-12): 땅에서 걸을 때 몸(모델 뿌리)을 좌우로 갸웃 + 걸음마다 통통. 걷기·달리기 동작 한 바퀴(두 걸음, 왼다리 한 번)에 맞춰 흔듦.
+   *  헤엄·앉기·들림·배·쓰러짐·건물 안은 빼고, 멈추면 0.2초에 걸쳐 0으로. swimLook이 매 프레임 기본 자세를 먼저 쓰므로 여기서는 더하기만 함. 모든 모습(새 5종 포함)에 같음 */
+  waddle(v, u, dt, walking) {
+    const body = v.ch?.root; if (!body) return;
+    const on = walking && !u.swimming && !u.sailing && !u.insideBuildingId && u.state !== "Sit" && u.state !== "Faint" && u.state !== "Held";
+    const w = v.wadK = THREE.MathUtils.clamp((v.wadK || 0) + (on ? dt : -dt) * 5, 0, 1); if (w <= 0) return;
+    const name = v.ch.anim, a = v.ch.acts?.[name], clip = a?.getClip?.();
+    let cyc = null; if (clip && clip.duration > 0 && (name === "Walk" || name === "Run")) cyc = a.time / clip.duration;
+    else v.wadPh = (v.wadPh || 0) + dt * (u.running ? 3.2 : 2.2);                  // 다른 동작으로 걸을 땐 시간으로
+    const ph = (cyc ?? v.wadPh) * Math.PI * 2, k = w * (1 - (v.swimK || 0)), run = u.running ? 0.6 : 1;
+    body.rotation.z += Math.sin(ph) * 0.085 * run * k;                              // 갸웃(약 5°, 달릴 땐 작게)
+    body.position.y += Math.abs(Math.sin(ph)) * 0.028 * (u.scale || 1) * k;        // 통통(걸음마다, 몸 크기에 비례)
+  }
+  /** ☺️ 쓰다듬으면 볼이 발그레(main.js hud.onPet → blushOn). 두 볼에 분홍 점 하나씩, 얼굴 쪽 겉에 붙여 깊이를 재므로 등을 돌리면 머리에 가려 안 보임.
+   *  자리는 모델 크기 비율(기본·새 모습 모두 볼이 키의 약 0.66 높이, 앞으로 0.23, 옆으로 ±0.13). 끝날 땐 0.6초에 걸쳐 옅어짐 */
+  blushOn(u, secs = 2.5) { const v = this.views[this.world.units.indexOf(u)]; if (v) v.blushT = Math.max(v.blushT || 0, secs); }
+  blushLook(v, u, dt) {
+    if (!(v.blushT > 0) && !v.cheeks) return;
+    v.blushT = Math.max(0, (v.blushT || 0) - dt); const a = Math.min(1, v.blushT / 0.6), show = a > 0.01 && !u.insideBuildingId;
+    if (!v.cheeks) { if (!show) return; blushSpotTex ||= makeBlushSpotTex(); v.cheeks = [-1, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: blushSpotTex, transparent: true, depthWrite: false })); sp.renderOrder = 3; sp.userData.noToon = true; sp.castShadow = false; v.g.add(sp); return sp; }); }
+    const h = Math.max(0.25, u.height ?? 0.8 * (u.scale || 1)), body = v.ch?.root, lift = body ? body.position.y : 0, tilt = body ? body.rotation.z : 0;
+    v.cheeks.forEach((sp, j) => {
+      sp.visible = show; if (!show) return; const sx = (j ? 1 : -1) * 0.13 * h, y = 0.66 * h;
+      sp.position.set(sx * Math.cos(tilt) - y * Math.sin(tilt), y * Math.cos(tilt) + sx * Math.sin(tilt) + lift, 0.235 * h);   // 뒤뚱 갸웃만큼 같이 기울임
+      sp.scale.setScalar(0.15 * h); sp.material.opacity = 0.8 * a;
+    });
+    if (!show && v.blushT <= 0) { for (const sp of v.cheeks) { sp.parent?.remove(sp); sp.material.dispose(); } v.cheeks = null; }
+  }
+  /** 🌙 야행성 눈빛: 밤에 깨어 있는 야행성 갈매미 두 눈에 노란 빛 점(더하기 섞음). 볼처럼 얼굴 겉에 붙여 깊이를 재므로 등을 돌리면 머리에 가려 안 보임 */
+  eyesLook(v, u, dt, camera) {
+    const on = eyesGlowNow(u, this.night || 0) && !!v.ch && v.g.visible;
+    v.eyeK = THREE.MathUtils.clamp((v.eyeK || 0) + (on ? dt : -dt) * 2, 0, 1);
+    if (!v.eyes) { if (v.eyeK <= 0) return; eyeGlowTex ||= makeEyeGlowTex(); v.eyes = [-1, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: eyeGlowTex, transparent: true, depthWrite: false, depthTest: false, fog: false, toneMapped: false })); sp.renderOrder = 3; sp.userData.noToon = true; sp.raycast = () => {}; v.g.add(sp); return sp; }); }
+    const h = Math.max(0.25, u.height ?? 0.8 * (u.scale || 1)), body = v.ch?.root, lift = body ? body.position.y : 0, tilt = body ? body.rotation.z : 0, k = v.eyeK;
+    if (v.face === undefined || v.faceOf !== v.ch) { v.faceOf = v.ch; v.face = this.measureFace(v, h); }   // 모습마다 얼굴 앞면을 한 번 잼(머리 속에 묻히지 않게)
+    const ez = v.face ? v.face.z + EYE_GAP * h : EYE_Z * h, ey = v.face ? v.face.y : EYE_Y * h;
+    let front = 1; if (camera) { v.g.updateMatrixWorld(); const c = (eyeTmp ||= new THREE.Vector3()).copy(camera.position); v.g.worldToLocal(c); front = THREE.MathUtils.smoothstep(c.z - ez, 0, 0.35 * h); }   // 머리에 가리지 않게 늘 위에 그리되, 등 쪽에서 보면 감춤
+    v.eyes.forEach((sp, j) => {
+      sp.visible = k * front > 0.01; if (!sp.visible) return; const sx = (j ? 1 : -1) * EYE_X * h, y = ey;
+      sp.position.set(sx * Math.cos(tilt) - y * Math.sin(tilt), y * Math.cos(tilt) + sx * Math.sin(tilt) + lift, ez);
+      sp.scale.setScalar(EYE_S * h * (0.9 + 0.1 * Math.sin((v.eyePh = (v.eyePh || 0) + dt * 2.1)))); sp.material.opacity = EYE_OP * k * front;   // 아주 살짝 일렁임
+    });
+  }
+  /** 눈 높이 띠(키의 EYE_BAND)에서 얼굴 가운데 가까이(|x| ≤ EYE_X·키 × 1.6)의 가장 앞 피부 꼭짓점 → { y, z }(몸 원점 기준, 서 있는 자세). 못 찾으면 null */
+  measureFace(v, h) {
+    const g = v.g, ch = v.ch; if (!ch) return null; g.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), p = new THREE.Vector3(); let best = null;
+    ch.root.traverse(o => {
+      if (!o.isMesh || !o.geometry?.attributes?.position) return; const pos = o.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i += 1) {
+        if (o.isSkinnedMesh) o.getVertexPosition(i, p); else p.fromBufferAttribute(pos, i);
+        p.applyMatrix4(o.matrixWorld).applyMatrix4(inv);
+        if (p.y < EYE_BAND[0] * h || p.y > EYE_BAND[1] * h || Math.abs(p.x) > EYE_X * h * 1.6) continue;
+        if (!best || p.z > best.z) best = { y: p.y, z: p.z };
+      }
+    });
+    return best;
+  }
+  /** 😪 졸음(체질과 어긋난 시간에 깨어 있음): 몸을 천천히 앞으로 끄덕이며 살짝 갸웃 · 💤 웅크린 잠: 앞으로 숙임. swimLook이 기본 자세를 먼저 쓰므로 더하기만 */
+  dozeLook(v, u, dt, time, i) {
+    const body = v.ch?.root; if (!body) return;
+    const dz = v.dozeK = THREE.MathUtils.clamp((v.dozeK || 0) + (drowsyNow(u, this.world) ? dt : -dt) * 1.5, 0, 1);
+    const cu = v.curlK = THREE.MathUtils.clamp((v.curlK || 0) + (curledNow(u) ? dt : -dt) * 2, 0, 1);
+    if (dz > 0) { const ph = time * DOZE_HZ * Math.PI * 2 + i * 1.7, nod = Math.max(0, Math.sin(ph)) ** 3; body.rotation.x += DOZE_NOD * nod * dz; body.rotation.z += Math.sin(ph * 0.5) * DOZE_SWAY * dz; }
+    if (cu > 0) body.rotation.x += CURL_TILT * cu;
+  }
   /** 앉은 자세에서 엉덩이(몸통 바닥)가 몸 원점보다 얼마나 위에 있는지(m): 골반 뼈 바로 아래(수평 반지름 안)의 가장 낮은 피부 꼭짓점 */
   measureSeat(v) {
     const g = v.g, ch = v.ch; g.updateMatrixWorld(true); let hips = null, mesh = null;
@@ -473,7 +624,7 @@ export class UnitViews {
   /** 매 프레임: 위치·방향, 동작(AI가 정한 u.anim, 아니면 걷기·달리기·서 있기), 손의 도구, 낚싯줄과 찌. */
   sync(dt, playAnim, walkScale = 2.2, runScale = 1.5, speedBoost = 1, time = 0, camera = null) {
     if (camera) { projView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(projView); }
-    this.frameNo = (this.frameNo || 0) + 1; this.casting = 0;                       // casting: 실제 그림자를 드리우는(밖에 나와 있는) 갈매미 수
+    this.frameNo = (this.frameNo || 0) + 1; this.casting = 0; this.sipList.length = 0;                       // casting: 실제 그림자를 드리우는(밖에 나와 있는) 갈매미 수
     this.world.units.forEach((u, i) => {
       const v = this.views[i]; if (!v) return;                                     // 막 소환돼 아직 모습이 안 만들어진 갈매미
       if (!v.ch || v.form !== formOf(u)) this.attach(v, u);                        // 모델이 아직 없으면 올 때까지 안 그림 · 변신하면 새 모습으로(월드가 연출의 빛이 가장 밝을 때 form을 바꿈)
@@ -486,7 +637,8 @@ export class UnitViews {
       }
       if (v.castOn && g.visible) this.casting++;
       this.swimLook(v, u, i, dt, time);
-      if (u.state === "Sit" && v.ch) {                                               // 앉기: 몸통 바닥(엉덩이)이 좌판 높이(u.y)에 오게 모델을 내림. 자세가 잡힌 뒤 한 번 잼
+      const curl = curledNow(u);                                                      // 💤 섬 위에서 자면 앉아 웅크림(앉기와 같은 높이 맞춤)
+      if ((u.state === "Sit" || curl) && v.ch) {                                               // 앉기: 몸통 바닥(엉덩이)이 좌판 높이(u.y)에 오게 모델을 내림. 자세가 잡힌 뒤 한 번 잼
         v.sitT = (v.sitT || 0) + dt;
         if (v.sitT > 0.5 && v.sitBottom === undefined) v.sitBottom = this.measureSeat(v);
         g.position.y = u.y - (v.sitBottom ?? 0);
@@ -497,15 +649,19 @@ export class UnitViews {
       const lie = v.lie = (v.lie || 0) + ((u.state === "Faint" ? 1 : 0) - (v.lie || 0)) * Math.min(1, dt * 6);   // 쓰러짐: 옆으로 눕힘(제 몸 기준 z축) · 몸통을 조금 띄워 땅에 안 묻히게
       g.rotation.z = lie * 1.45; if (lie > 0.01) g.position.y += lie * r * 0.6;
       const walking = !!u.path && u.pathIndex < u.path.length && u.state !== "Held";
+      if (ch) { this.waddle(v, u, dt, walking); this.dozeLook(v, u, dt, time, i); this.blushLook(v, u, dt, camera); this.eyesLook(v, u, dt, camera); }   // 😪 졸음·💤 웅크림 · 🌙 야행성 눈빛   // 🐧 뒤뚱 걸음 · ☺️ 쓰다듬은 뒤 발그레 볼(그림만 — 시뮬은 그대로)
       if (ch) {
         if (ch.clip && u.clip !== ch.clip) u.clip = ch.clip;                                       // 실제 동작 길이를 AI에 알려 줌
         const restart = !!u.once && ch.onceRef !== u.once; if (u.once) ch.onceRef = u.once;      // 같은 한 번 동작을 다시 시작
         const workSpeed = ["Chop", "Mine", "Build"].includes(u.anim) ? (u.eff ?? 1) : 1;            // 일 동작은 능률만큼 빠르게/느리게
-        if (!(u.anim && playAnim(ch, u.anim, workSpeed, 0.12, restart))) {
+        if (curl ? !playAnim(ch, "Sit", CURL_ANIM, 0.3) : !(u.anim && playAnim(ch, u.anim, workSpeed, 0.12, restart))) {
           if (!walking) playAnim(ch, "Idle", 1); else if (u.running) playAnim(ch, "Run", runScale * speedBoost); else playAnim(ch, "Walk", walkScale * speedBoost);
         }
         const watering = u.state === "GoWater" || u.state === "Water";               // 물주기 길(물 뜨러·밭으로) 내내 물뿌리개를 듦
         for (const [k, t] of Object.entries(ch.inHand)) { const on = k === "can" ? watering || u.tool === k : u.tool === k && !watering; if (t.visible !== on) t.visible = on; }
+        if (v.sipOn === undefined || (this.frameNo + i) % 15 === 0) v.sipOn = u.state === "Sit" && !!camera && camera.position.distanceTo(g.position) < SIP_NEAR && this.benchByCafe(u);   // ☕ 가까이 볼 때만 컵(멀면 컵 없이 — 예전 그대로)
+        if (setSip(ch, v.sipOn && g.visible && this.sipList.length < SIP_MAX ? "sit" : null)) this.sipList.push({ root: ch.root, cup: v.sipCup && v.sipOf === ch ? v.sipCup : (v.sipOf = ch, v.sipCup = ch.root.getObjectByName("sipCup")), k: steamOf(ch), ph: i * 0.37 });   // 많으면 SIP_MAX마리까지만
+        packLook(v, u);                                                              // 등짐: 몰아 하는 일로 모은 것 · 팔러 가는 짐(render/loadPack.js)
         if (ch.wear) for (const [slot, kind] of WEAR_SLOT) { const m = ch.wear[kind], on = u.wear?.[slot] === kind; if (m && m.visible !== on) m.visible = on; }   // 입은 옷(바뀔 때만)
         const sick = !!u.sick; if (v.sickOn !== sick || v.sickOf !== ch) { v.sickOn = sick; v.sickOf = ch; sickTint(ch, sick); }   // 아픈 동안 몸이 살짝 붉게
         // 애니메이션 계산: 화면 밖이면 건너뛰고, 멀면 두 프레임에 한 번(시간은 모아서)
@@ -529,5 +685,6 @@ export class UnitViews {
         const lp = v.line.geometry.attributes.position; lp.setXYZ(0, from.x, from.y, from.z); lp.setXYZ(1, v.bob.position.x, v.bob.position.y, v.bob.position.z); lp.needsUpdate = true; v.line.geometry.computeBoundingSphere();
       }
     });
+    this.sipSteam.update(this.sipList, time);                                       // ☕ 김(마시는 갈매미가 없으면 안 그림)
   }
 }

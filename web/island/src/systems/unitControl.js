@@ -104,7 +104,7 @@ export class UnitControl {
       const g = this.heldGoal; this.heldGoal = null;
       const r = w.dropUnit(u, c.x, c.z, g?.at && Math.floor(g.at.x) === c.x && Math.floor(g.at.z) === c.z ? g.at : null);
       this.lastDrop = { u, ok: r.ok, t: performance.now() };                       // render/juice.js: 못 놓은 것은 제자리 통통
-      const moved = r.ok && !r.building && !r.act; if (!(moved && this.quiet?.("moved"))) this.onStatus(r.ok ? (r.building ? `${josa(u.name, "이", "가")} 건물에 들어갔어요` : r.act ? `${u.name}: ${r.act.label}` : `${josa(u.name, "을", "를")} 옮겼어요`) : r.reason);
+      const moved = r.ok && !r.building && !r.act; if (!(moved && this.quiet?.("moved"))) this.onStatus(r.ok ? (r.building ? `${josa(u.name, "이", "가")} 건물에 들어갔어요` : r.act ? `${u.name}: ${r.act.label}${r.pushed ? " · 😫 지친 채로 일해요. 계속 시키면 쓰러져요" : ""}` : `${josa(u.name, "을", "를")} 옮겼어요`) : r.reason);
       return;
     }
     if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > DRAG_PX) return;   // 시야를 돌린 드래그
@@ -156,7 +156,7 @@ export class UnitControl {
     if (u) { if (!this.quiet?.("follow")) this.onStatus(`${josa(u.name, "을", "를")} 따라가요`); }   // quiet: 고르기 고리가 대신 보여 줌(render/juice.js) — 글만 빼고 따라가기는 그대로
     else if (this.backLen != null) { if (!this.held && !keepDist) this.zoom = { to: null, len: this.backLen }; this.backLen = null; }   // ✕·Esc·땅 누르기: 다가가기 전 거리로
   }
-  /** 🏝 마을 전체 보기(편의성 점검 9번): 따라가기를 풀고 처음 시점(높이·거리·중심)으로 부드럽게. 보던 가로 방향은 그대로.
+  /** 🏝️ 마을 전체 보기(편의성 점검 9번): 따라가기를 풀고 처음 시점(높이·거리·중심)으로 부드럽게. 보던 가로 방향은 그대로.
    *  goal: 목표를 정하는 함수(없으면 camAssist.overviewGoal — 자유 회전의 처음 시점, 가까운 비스듬히는 main.js가 viewCam.overviewGoal을 넘김) */
   overview(portrait, goal = overviewGoal) {
     this.backLen = null; if (this.follow) this.setFollow(null);

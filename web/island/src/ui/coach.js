@@ -1,24 +1,28 @@
-// 처음 안내: 첫 세션 3단계 말풍선(둘러보기 → 갈매미 누르기 → 집 한 채 짓기)과, 앱·상호작용을 처음 만날 때 한 번 뜨는 짧은 안내.
+// 처음 안내: 첫 세션 3단계 말풍선(둘러보기 → 갈매미 누르기 → 집 한 채 짓기 · 건축가가 없으면 먼저 소환)과, 앱·상호작용을 처음 만날 때 한 번 뜨는 짧은 안내.
 // 첫 밤 안내도 같은 말풍선: 기기 시계로 처음 밤이 됐을 때 목수가 있고 풍차가 없으면 한 번(🔨 풍차 놓기 지름길 — night, 알림 줄이 아님).
 // 화면을 막지 않는 말풍선(버튼만 눌림)이고 저절로 닫히지 않음(「처음이에요」·「처음 안내 끝」은 몇 초 뒤 한 줄로 접히고 건설·방 화면에선 숨음 — coachRules.js). 상태는 이 기기에만(galmaemiman-hints) — 섬 저장과는 따로.
 // 매 프레임 돌지 않음: 안내가 떠 있거나 기다릴 때만 0.4초마다 살핌(글자·자리는 바뀔 때만 고침).
 import { BUILDINGS } from "../data/catalog.js";
-import { pickMoment, momentFolded, nightTipFits, coachTopic, coachDodge } from "./coachRules.js";
+import { coachQuiet } from "./overlayGate.js";
+import { pickMoment, momentFolded, nightTipFits, coachTopic, coachDodge, builderFirst } from "./coachRules.js";
 
 const COACH_KEY = "galmaemiman-hints";
 /** 앱 페이지를 처음 열 때 위에 붙는 안내(2문장 이내, 도움말·화면에 있던 말을 줄여 씀) */
 const COACH_APP_HINTS = {
-  rel: "친한 갈매미끼리는 선으로 이어져요. 선이 굵고 따뜻한 색일수록 더 친해요.",
-  news: "마을에서 일어난 큰일을 하루에 몇 건씩 골라 실어요. 🔔 지난 알림에서 지나간 알림도 다시 볼 수 있어요.",
+  kiruk: "갈매미들이 스스로 찍어 올린 사진이에요. 얼굴을 누르면 그 갈매미가 고른 프로필 사진을 봐요. 🤍를 누르면 좋아요.",
+  phone: "갈매미에게 전화를 거는 곳이에요. 📞을 누르면 바로 통화하고, 👤 연락처에서 이름을 누르면 자세히 봐요.",
+  msg: "갈매미와 은행장이 부탁이나 소식을 메시지로 보내요. 말풍선 단추를 누르면 바로 그곳으로 가요.",
   dex: "낚은 물고기와 바닷가에서 건진 물건이 여기에 모여요. 그 계절에만 나오는 것도 있어요.",
-  wish: "갈매미가 바라는 걸 들어주면 기뻐하고 축하금을 받아요. 맨 위 오늘의 부탁을 모두 들어주면 도장을 하나 받아요.",
-  decor: "집에 들어가 가구를 놓고 바닥과 벽지를 바꿔요. 놓은 가구는 그 집 갈매미가 써요.",
+  wish: "🎯 위 카드 단추를 누르면 바로 가요. 📋 부탁 3개를 다 들어주면 🏵️ 도장 1개.",
+  bag: "👆 물건을 누르면 🎁 건네기, 🏚️ 저장고, 🏠 집에 놓기",
 };
+/** 옛 앱 안내를 본 기록 → 새 앱(같은 내용이 옮겨 간 것만: 소식 → 메시지, 꾸미기 → 배낭). 불러올 때 옮겨 적어 옛 기록이 깨지지 않게 */
+export const COACH_HINT_ALIAS = { news: "msg", decor: "bag" };
 /** 화면에서 처음 만나는 상호작용(말풍선으로) */
 const COACH_MOMENT_HINTS = {
-  room: { touch: "🛋 가구를 눌러 고르고, 놓을 자리를 눌러요. 끌면 방이 돌아가요. 다 꾸몄으면 🚪 나가기.", mouse: "🛋 가구를 눌러 고르고, 놓을 자리를 눌러요. R로 가구를 돌리고, 다 꾸몄으면 Esc." },
+  room: { touch: "🛋️ 가구를 눌러 고르고, 놓을 자리를 눌러요. 끌면 방이 돌아가요. 다 꾸몄으면 🚪 나가기.", mouse: "🛋️ 가구를 눌러 고르고, 놓을 자리를 눌러요. R로 가구를 돌리고, 다 꾸몄으면 Esc." },
   tug: { touch: "❗ 입질이 오면 🎣 당기기!를 눌러요. 같이 당기면 귀한 물고기가 잘 걸려요.", mouse: "❗ 입질이 오면 스페이스나 🎣 당기기! 같이 당기면 귀한 물고기가 잘 걸려요." },
-  gift: { touch: "🎁 주머니에 모은 ✨ 반짝이를 골라 건네요. 정이 조금 들면 좋아하는 걸 ♥로 알려 줘요.", mouse: "🎁 주머니에 모은 ✨ 반짝이를 골라 건네요. 정이 조금 들면 좋아하는 걸 ♥로 알려 줘요." },
+  gift: { touch: "🎁 좋아하는 걸 건네면 정이 들고, 아니면 조금 줄어요. 쓰다듬어 친해지면 좋아하는 걸 ♥로 알려 줘요.", mouse: "🎁 좋아하는 걸 건네면 정이 들고, 아니면 조금 줄어요. 쓰다듬어 친해지면 좋아하는 걸 ♥로 알려 줘요." },   // 호감도 관리: 아무거나 주면 정이 깎이므로 처음 안내에서 바로 알림
   // 첫 밤(night): 창·가로등은 풍차 전기가 있어야 켜짐. 지름길을 누르면 풍차를 고른 채 건설 모드
   night: { touch: "🌙 밤이 깜깜하죠? 풍차를 지으면 창과 가로등이 켜져요", mouse: "🌙 밤이 깜깜하죠? 풍차를 지으면 창과 가로등이 켜져요", title: "첫 밤", go: { label: "🔨 풍차 놓기", build: "windmill" } },
 };
@@ -28,7 +32,8 @@ const COACH_STEPS = 3;
 export class CoachMarks {
   constructor(hud) {
     this.hud = hud; this.state = { coach: 0, seen: {} };
-    try { const j = JSON.parse(localStorage.getItem(COACH_KEY) || "null"); if (j && typeof j === "object") { if (j.coach !== undefined) this.state.coach = j.coach; if (j.seen && typeof j.seen === "object") this.state.seen = j.seen; } } catch { /* 저장을 못 쓰는 곳: 처음처럼 */ }
+    try { const j = JSON.parse(localStorage.getItem(COACH_KEY) || "null"); if (j && typeof j === "object") { if (j.coach !== undefined) this.state.coach = j.coach; if (j.seen && typeof j.seen === "object") this.state.seen = j.seen; }
+      for (const [o, n] of Object.entries(COACH_HINT_ALIAS)) if (this.state.seen[o] && !this.state.seen[n]) this.state.seen[n] = this.state.seen[o]; } catch { /* 저장을 못 쓰는 곳: 처음처럼 */ }
     this.step = 0; this.wait = null; this.moments = []; this.momentAt = {}; this.momentKeep = {}; this.timer = 0; this.key = null; this.hi = null; this.done = false;
     const box = this.box = document.createElement("div"); box.id = "coach"; box.hidden = true; box.setAttribute("role", "region"); box.setAttribute("aria-label", "처음 안내");
     box.innerHTML = `<div class="ctop"><span class="cstep"></span><span class="cdots" aria-hidden="true"></span><button class="cexp ghost" type="button" hidden>펼치기</button><button class="cskip ghost" type="button">건너뛰기</button></div><div class="cmain"><p class="ctext" aria-live="polite"></p><button class="cgo go" type="button" hidden></button><button class="cok go" type="button">알겠어요</button></div>`;
@@ -99,15 +104,15 @@ export class CoachMarks {
   /** 0.4초마다: 단계 넘김 살피기 + 보일 글·자리 정하기(바뀐 때만 DOM을 고침) */
   tick() {
     const h = this.hud, inRoom = document.body.classList.contains("inroom"), editMode = document.body.dataset.mode === "edit";
-    if (inRoom) this.moment("room");
+    if (inRoom && !document.body.classList.contains("inpeek")) this.moment("room");   // 🚪 카페·병원 들여다보기(inpeek)는 꾸미는 방이 아님 → 가구 안내 없음
     let want = null;                                                              // { kind, text, stepNo, target, fold }
-    const blocked = this.blocked();
+    const blocked = this.blocked(), quiet = coachQuiet(h.gate, performance.now());   // quiet: 읽는 카드·판이 열려 있음(overlayGate.js) → 단계·첫 밤·끝 안내는 닫힌 뒤로(방·낚시·선물처럼 방금 만난 것의 안내는 그대로)
     if (!inRoom) this.moments = this.moments.filter(k => k !== "room");          // 방을 이미 나왔으면 방 안내는 안 보여 줌
     if (this.moments.includes("night") && (!nightTipFits(h.world, isPower) || (!this.state.seen.night && !h.world?.isNight)))   // 풍차를 놓았거나, 못 본 채 아침이 됐으면 거둠(다음 밤에 다시)
       this.moments = this.moments.filter(k => k !== "night");
     this.momentK = null;
     if (!blocked && this.moments.length) {
-      const k = pickMoment(this.moments, { inRoom, editMode, stepping: !!this.step });   // 선물·입질·첫 밤 안내는 둘러보기에서만(건설 모드·방 안이면 기다림)
+      const k = pickMoment(quiet ? this.moments.filter(x => x !== "night") : this.moments, { inRoom, editMode, stepping: !!this.step });   // 선물·입질·첫 밤 안내는 둘러보기에서만(건설 모드·방 안이면 기다림)
       if (k) { const m = COACH_MOMENT_HINTS[k], now = performance.now(); this.momentK = k; this.momentAt[k] ??= now;
         if (k === "night" && !this.state.seen.night) { this.state.seen.night = 1; this.save(); }   // 화면에 뜬 첫 밤 안내: 다시는 안 띄움
         want = { kind: "moment", text: m[document.documentElement.dataset.input === "touch" ? "touch" : "mouse"], title: m.title, go: m.go, fold: momentFolded(this.momentAt[k], now, !!this.momentKeep[k]) }; }
@@ -119,21 +124,23 @@ export class CoachMarks {
       if (!this.wait) {
         if (this.step === 2 && h.follow) { this.advance(2); return; }
         if (this.step === 3) { const n = this.houseCount(); if (this.houses == null || this.housesWorld !== h.world) { this.houses = n; this.housesWorld = h.world; } else if (n > this.houses) { this.advance(3); return; } }
-        want = this.stepView();
+        if (!quiet) want = this.stepView();
       }
     }
     if (!want && this.done && !blocked && !inRoom) { const now = performance.now(); this.doneAt ??= now;   // 「처음 안내 끝」도 몇 초 뒤 한 줄로 접음(화면 위를 오래 가리지 않게)
-      want = { kind: "done", text: "🔨 첫 공사장이 섰어요. 갈매미들이 나무를 날라 오면 망치질이 시작돼요. 더 궁금하면 📱 ❓ 도움말을 봐요.", fold: momentFolded(this.doneAt, now, !!this.doneKeep) }; }
+      want = { kind: "done", text: "🔨 첫 공사 시작! 🪵 나무가 오면 망치질해요. ❓ 도움말은 📱 ⚙️ 설정에", fold: momentFolded(this.doneAt, now, !!this.doneKeep) }; }
     this.show(want);
     if (!want && !this.step && !this.done && !this.moments.length && this.timer) { clearInterval(this.timer); this.timer = 0; }
   }
   stepView() {
     const h = this.hud, tools = h.tools, touch = document.documentElement.dataset.input === "touch";
-    if (this.step === 1) return { kind: "step", stepNo: 1, text: touch ? "👆 화면을 한 손가락으로 끌어 마을을 둘러봐요. 두 손가락으로 벌리면 가까이 봐요." : "🖱 화면을 끌어 마을을 둘러봐요. 휠로 가까이 보고, WASD로도 옮겨요." };
-    if (this.step === 2) return { kind: "step", stepNo: 2, text: h.world?.units?.length ? "🐦 갈매미를 눌러 봐요. 따라가며 무얼 하는지 볼 수 있어요." : "🐦 아직 갈매미가 없어요. 📱 → 🥚 소환으로 불러서 눌러 봐요." };
+    if (this.step === 1) return { kind: "step", stepNo: 1, text: touch ? "👆 화면을 한 손가락으로 끌어 마을을 둘러봐요. 두 손가락으로 벌리면 가까이 봐요." : "🖱️ 화면을 끌어 마을을 둘러봐요. 휠로 가까이 보고, WASD로도 옮겨요." };
+    if (this.step === 2) return { kind: "step", stepNo: 2, text: h.world?.units?.length ? "🐦 갈매미를 눌러 봐요. 따라가며 무얼 하는지 볼 수 있어요." : "🐦 아직 갈매미가 없어요. 📱 → 📞 전화 → 🥚 새 갈매미로 불러서 눌러 봐요." };
+    // 첫 갈매미는 목수라 집을 지을 건축가가 아직 없으면 소환부터(구제 규칙으로 집이 없어도 옴 · coachRules.js builderFirst). 건축가가 오면 아래 짓기 안내로
+    if (builderFirst(h.world)) return { kind: "step", stepNo: 3, text: "🔨 집은 건축가가 지어요. 📱 → 📞 전화 → 🥚 새 갈매미로 한 마리 더 불러요." };
     if (tools.mode === "view") return { kind: "step", stepNo: 3, text: "🔨 이제 집을 한 채 지어 봐요. 「🔨 건설」을 눌러요.", target: "#editBtn" };
     if (tools.mode !== "build") return { kind: "step", stepNo: 3, text: "🏠 「짓기」를 골라요.", target: '#tools [data-mode="build"]' };
-    if (tools.plan) return { kind: "step", stepNo: 3, text: "🔨 「건설」을 누르면 갈매미들이 지어요.", target: "#cfBuild" };
+    if (tools.plan && !tools.following) return { kind: "step", stepNo: 3, text: "🔨 「건설」을 누르면 갈매미들이 지어요.", target: "#cfBuild" };   // 마우스로 고스트가 따라오는 동안은 먼저 땅을 눌러 정하게(정하지 않고 곧장 🔨로 가면 짓지 않고 먼저 누르라고 알림)
     return { kind: "step", stepNo: 3, text: touch ? "🏠 집을 고르고 지을 땅을 톡 눌러요." : "🏠 집을 고르고 지을 땅을 눌러요. R로 돌릴 수 있어요." };
   }
   show(want) {
@@ -158,7 +165,7 @@ export class CoachMarks {
   place() {
     const box = this.box; box.style.left = "";                                   // 기본 자리(가운데)에서 재고, 끝에 정한 자리로(같은 프레임이라 깜빡이지 않음)
     const b = box.getBoundingClientRect(); let top = 0;
-    for (const sel of ["#chips", "#msg", "#minimap", "#homeBtn", "#room .rhead", "#tools", "#ebar", "#sub"]) {
+    for (const sel of ["#chips", "#msg", "#callBand", "#minimap", "#homeBtn", "#room .rhead", "#tools", "#ebar", "#sub"]) {
       const e = document.querySelector(sel); if (!e || e.hidden || !e.getClientRects().length) continue;
       const q = e.getBoundingClientRect(); if (q.width < 2 || q.height < 2 || q.top > innerHeight * 0.45) continue;   // 아래쪽에 있는 것은 상관없음
       if (q.right > b.left && q.left < b.right) top = Math.max(top, q.bottom);
@@ -172,7 +179,7 @@ export class CoachMarks {
       const q = e.getBoundingClientRect(); if (q.width < 2 || q.top >= bottom || q.bottom <= top || q.right <= b.left || q.left >= b.right) continue;
       if (q.right + 8 + b.width > innerWidth - 8) continue;
       const nl = q.right + 8, hit = ["#minimap", "#phoneBtn", "#homeBtn"].some(t => { const o = document.querySelector(t); if (!o || o.hidden || !o.getClientRects().length) return false;
-        const r = o.getBoundingClientRect(); return r.left < nl + b.width && r.right > nl && r.top < bottom && r.bottom > top; });   // 🏝 전체 보기 단추도 덮지 않음
+        const r = o.getBoundingClientRect(); return r.left < nl + b.width && r.right > nl && r.top < bottom && r.bottom > top; });   // 🏝️ 전체 보기 단추도 덮지 않음
       if (!hit) left = `${Math.round(nl + b.width / 2)}px`;
     }
     box.style.left = left;
@@ -181,9 +188,9 @@ export class CoachMarks {
       for (const sel of ["#tugBtn"]) { const e = document.querySelector(sel); if (!e || e.hidden || !e.getClientRects().length) continue;
         const q = e.getBoundingClientRect(); if (q.width >= 2 && q.top < bottom && q.bottom > top && q.right > b.left && q.left < b.right) lim = Math.min(lim, q.top); }
       if (lim < Infinity) { const up = `${Math.round(Math.max(8, lim - b.height - 8))}px`; if (box.style.top !== up) box.style.top = up; } }
-    // 따라가기 카드·선물 판·건물 카드를 가리면: 접힌 알약은 잠깐 숨김(비키면 다시 보임), 펼친 안내는 위쪽 칩·알림·🏝 전체 보기를 덮지 않는 데까지만 올림(자리가 없으면 제자리) — 가독성 개편 #31
+    // 따라가기 카드·선물 판·건물 카드를 가리면: 접힌 알약은 잠깐 숨김(비키면 다시 보임), 펼친 안내는 위쪽 칩·알림·🏝️ 전체 보기를 덮지 않는 데까지만 올림(자리가 없으면 제자리) — 가독성 개편 #31
     const avoid = ["#info", "#giftPick", "#houseCard"].map(sel => { const e = document.querySelector(sel); return e && !e.hidden && e.getClientRects().length ? e.getBoundingClientRect() : null; });
-    const block = ["#chips", "#msg", "#minimap", "#homeBtn"].map(sel => { const e = document.querySelector(sel); return e && !e.hidden && e.getClientRects().length ? e.getBoundingClientRect() : null; });
+    const block = ["#chips", "#msg", "#callBand", "#minimap", "#homeBtn"].map(sel => { const e = document.querySelector(sel); return e && !e.hidden && e.getClientRects().length ? e.getBoundingClientRect() : null; });
     const r = box.getBoundingClientRect(), d = coachDodge(r, avoid, box.classList.contains("cfold"), 8, block);
     if (Math.round(d.top) !== Math.round(r.top)) box.style.top = `${Math.round(d.top)}px`;
     if (box.classList.contains("cout") !== d.hide) box.classList.toggle("cout", d.hide);

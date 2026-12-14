@@ -125,5 +125,75 @@
    "Build": 0.25
   },
   "tint": "#c99a66"
+ },
+ {
+  "file": "models/gmm_char9.glb",
+  "name": "정령",
+  "height": 0.843,
+  "scale": 1.0,
+  "walk": 0.14,
+  "run": 0.461,
+  "hit": 0.5,
+  "workHit": {
+   "Chop": 0.5,
+   "Mine": 0.5,
+   "Build": 0.25
+  }
+ },
+ {
+  "file": "models/gmm_char10.glb",
+  "name": "어인",
+  "height": 0.849,
+  "scale": 1.0,
+  "walk": 0.193,
+  "run": 0.635,
+  "hit": 0.5,
+  "workHit": {
+   "Chop": 0.5,
+   "Mine": 0.5,
+   "Build": 0.25
+  }
+ },
+ {
+  "file": "models/gmm_char11.glb",
+  "name": "고블린",
+  "height": 0.786,
+  "scale": 1.0,
+  "walk": 0.173,
+  "run": 0.569,
+  "hit": 0.5,
+  "workHit": {
+   "Chop": 0.5,
+   "Mine": 0.5,
+   "Build": 0.25
+  }
+ },
+ {
+  "file": "models/gmm_char12.glb",
+  "name": "노움",
+  "height": 0.901,
+  "scale": 1.0,
+  "walk": 0.143,
+  "run": 0.47,
+  "hit": 0.5,
+  "workHit": {
+   "Chop": 0.5,
+   "Mine": 0.5,
+   "Build": 0.25
+  }
+ },
+ {
+  "file": "models/gmm_char13.glb",
+  "name": "도깨비",
+  "height": 0.826,
+  "scale": 1.0,
+  "walk": 0.143,
+  "run": 0.47,
+  "hit": 0.5,
+  "workHit": {
+   "Chop": 0.5,
+   "Mine": 0.5,
+   "Build": 0.25
+  }
  }
 ]

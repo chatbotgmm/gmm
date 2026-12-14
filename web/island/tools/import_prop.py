@@ -39,8 +39,12 @@ def main():
     name, src, out = sys.argv[1:4]
     j, b = read_glb(src); pr = j["meshes"][0]["primitives"][0]
     pos, uv = (acc(j, b, pr["attributes"][k]) for k in ("POSITION", "TEXCOORD_0")); idx = acc(j, b, pr["indices"]).ravel().astype(int)
-    nb = j["bufferViews"][j["accessors"][pr["attributes"]["NORMAL"]]["bufferView"]]; assert nb["byteStride"] == 4 and len(pos) < 65536
-    nrm = bytes(b[nb.get("byteOffset", 0):nb.get("byteOffset", 0) + nb["byteLength"]])
+    na = j["accessors"][pr["attributes"]["NORMAL"]]; nb = j["bufferViews"][na["bufferView"]]; assert len(pos) < 65536
+    if na["componentType"] == 5126:   # Tripo 원본(meshopt 없음): float 노멀 → int8 정규화(4바이트 줄, 넷째 0) — demopt를 거친 파일과 같은 형식
+        n3 = acc(j, b, pr["attributes"]["NORMAL"]); n3 /= np.maximum(np.linalg.norm(n3, axis=1, keepdims=True), 1e-9)
+        q = np.zeros((len(n3), 4), "i1"); q[:, :3] = np.clip(np.round(n3 * 127), -127, 127); nrm = q.tobytes()
+    else:
+        assert nb["byteStride"] == 4; nrm = bytes(b[nb.get("byteOffset", 0):nb.get("byteOffset", 0) + nb["byteLength"]])
     bv = j["bufferViews"][j["images"][0]["bufferView"]]; o = bv.get("byteOffset", 0)
     img = Image.open(io.BytesIO(bytes(b[o:o + bv["byteLength"]]))).convert("RGB")
     print(name, "tris", len(idx) // 3, "verts", len(pos), "texture", img.size)

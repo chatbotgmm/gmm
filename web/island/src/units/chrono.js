@@ -6,6 +6,7 @@
 //  · world.isNight를 모르면(시험 받침·화면 없음) 체질 효과 없음.
 import { PERSONA } from "../data/catalog.js";
 import { formOf, halfNight } from "../world/evolve.js";
+import { evoHash } from "../world/evolve.js";
 
 /** 이 기력 이하면 자러 감(사용자 결정: "기력이 20이하로 떨어지면 자러가고"). 체질과 상관없이 하나 — 어긋난 시간엔 피로가 OFF_FATIGUE배로 쌓여 더 빨리 닿을 뿐.
  *  (예전엔 어긋난 시간 문턱 30이 따로 있었음.) 20~30은 피곤함: 가끔 잠깐 숨만 돌림(mind.js TIRED·BREATH_EVERY) */
@@ -37,8 +38,32 @@ export const nightOwl = u => isNocturnal(u) || halfNight(u);
 export const offHours = (u, world) => world?.isNight == null ? false : (isNocturnal(u) ? !world.isNight : !!world.isNight);
 /** 지금 피로가 쌓이는 배율(기력이 닳을 때만 곱함) */
 export const fatigueMult = (u, world) => halfNight(u) ? (world?.isNight === false ? HALF_NIGHT_FATIGUE : 1) : offHours(u, world) ? OFF_FATIGUE : 1;
-/** 자러 가는 기력 문턱(이 값 이하면 잠) — 체질·밤낮과 상관없이 SLEEP_BELOW */
-export const sleepBelow = () => SLEEP_BELOW;
+// ---- 깨우기·억지로 일하기·무리파·카페 한 잔(2026-12-11 사용자 결정, 숫자는 바꿔 보기 쉽게 여기 모음)
+//  · 자는 갈매미를 톡: 기력이 ROUSE_OK 이상이면 일어나 일하러 감. 아래면 GROGGY_SECS초 동안 눈만 떴다가(😪) 더 누르지 않으면 다시 잠.
+//    그 사이 한 번 더 누르면 억지로 일어남 → PUSH_SECS초 동안 잠 문턱을 무시하고 일함(지친 갈매미를 끌어다 일감에 놓아도 같음).
+//    기력이 FAINT_AT까지 닳으면 쓰러져 병원으로(탈진, health.js SICK.exhaust).
+//  · 무리파(OVERWORK_SHARE, 느긋 성향은 빼고 갈매미 id 해시로 정해짐 — 저장 안 해도 늘 같음): 잠 문턱이 OVERWORK_SLEEP으로 낮고 숨 돌리기·"지쳐서 그만"이 없음 → 자주 쓰러져 병원에 감.
+//  · 카페 한 잔(코코아·차 아무거나): 기력 +CAFE_LIFT(CAFE_CAP까지) · CAFE_SECS초 동안 피로가 CAFE_DRAIN배로 쌓임. 끝나면 CRASH_SECS초에 걸쳐 올려 준 만큼 도로 빠짐
+//    (잠 문턱 SLEEP_BELOW 아래로는 안 뺌 — 잠은 결국 자야 함). CAFE_TOL_SECS 안에 또 마시면 반만 오름.
+export const ROUSE_OK = 60, GROGGY_SECS = 5, PUSH_SECS = 60;
+export const OVERWORK_SLEEP = 4, OVERWORK_SHARE = 25;
+export const CAFE_LIFT = 25, CAFE_CAP = 70, CAFE_SECS = 150, CAFE_DRAIN = 0.6, CRASH_SECS = 30, CAFE_TOL_SECS = 600;
+/** 무리파인가(지쳐도 쉬지 않고 일함): 느긋 성향이 아니고 갈매미 id 해시 % 100 < OVERWORK_SHARE */
+export const isOverworker = u => !!u && u.unitId != null && u.disp !== "easy" && evoHash(String(u.unitId), "grind") % 100 < OVERWORK_SHARE;
+/** 플레이어가 억지로 일을 시키는 중(PUSH_SECS) */
+export const pushed = u => (u?.pushT ?? 0) > 0;
+/** 잠 문턱·숨 돌리기·"지쳐서 그만"을 무시하고 일하는 중(억지로 · 무리파) */
+export const grinding = u => pushed(u) || isOverworker(u);
+/** 자러 가는 기력 문턱(이 값 이하면 잠): 보통 SLEEP_BELOW · 무리파 OVERWORK_SLEEP · 억지로 일하는 중엔 없음(쓰러질 때까지) */
+export const sleepBelow = u => pushed(u) ? -1 : isOverworker(u) ? OVERWORK_SLEEP : SLEEP_BELOW;
+/** 카페 한 잔(World.buyCocoa가 부름): 기력을 올리고 u.buzz = { t: 남은 초, debt: 도로 뺄 몫, crash: 빠지는 중 }. 올린 기력 */
+export function cafeLift(u, now = 0) {
+  if (!u?.needs) return 0;
+  const half = now - (u.cafeAt ?? -1e9) < CAFE_TOL_SECS, lift = Math.max(0, Math.min(CAFE_LIFT * (half ? 0.5 : 1), CAFE_CAP - u.needs.energy));
+  u.cafeAt = now; u.needs.energy += lift;
+  u.buzz = { t: CAFE_SECS, debt: (u.buzz?.debt ?? 0) + lift, rate: 0, crash: false };
+  return lift;
+}
 /** 카드 표시: 체질 이름 */
 export const chronoLabel = u => isNocturnal(u) ? "🌙 야행성" : "🌅 아침형";
 /** 카드 표시: 지금 피로 영향(어긋난 시간일 때만, 아니면 빈 글) */

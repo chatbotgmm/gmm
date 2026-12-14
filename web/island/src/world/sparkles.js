@@ -62,7 +62,7 @@ const villageCore = (world, b) => { const d = BUILDINGS[b.defId]; return !!d && 
 export function sparkleCells(world) {
   const g = world.grid, near = new Set(), lit = new Set(), out = { beach: [], village: [], lamp: { beach: [], village: [] } };   // 칸 번호 모음(끝없는 세계라 상자 배열 대신)
   for (const b of world.buildings.values()) {
-    if (b.defId !== "streetlamp" || !world.isDone(b) || !world.powered?.(b)) continue;
+    if ((b.defId !== "streetlamp" && !BUILDINGS[b.defId]?.lamp) || !world.isDone(b) || !world.powered?.(b)) continue;   // 가로등·랜턴
     for (const [bx, bz] of b.cells) for (let z = bz - SPARKLE_LAMP_R; z <= bz + SPARKLE_LAMP_R; z++) for (let x = bx - SPARKLE_LAMP_R; x <= bx + SPARKLE_LAMP_R; x++) if (g.inBounds(x, z)) lit.add(g.index(x, z));
   }
   for (const b of world.buildings.values()) {

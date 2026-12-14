@@ -11,10 +11,10 @@ import { BOAT_TEXT, DEX_TEXT } from "../data/guests.js";
 
 const svEsc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 /** 먼저 오는 직업이 마을에 주는 것 */
-export const NEXT_WHY = { builder: "집을 지을 수 있어요", carpenter: "시장을 지을 수 있어요", merchant: "시장에 새 돈이 돌아요", farmer: "밭에서 음식을 길러요", fisher: "물고기를 낚아요" };
+export const NEXT_WHY = { builder: "집을 지을 수 있어요", carpenter: "시장을 지을 수 있어요", farmer: "밭에서 음식을 길러요", fisher: "물고기를 낚아요", lumberjack: "나무를 베어 은행에 팔아요", miner: "돌과 철을 캐서 은행에 팔아요" };
 export const RULES = ["다 지은 집 한 채에 갈매미 한 마리, 🏡 2층집은 두 마리", "새 친구는 모두 🥚 기본 갈매미로 와요. 며칠 지내면 한 번 변신해요", "짓는 중인 집은 세지 않아요",
-  "🗿 자이언트가 된 갈매미는 자이언트의 집이 있어야 들어가 살아요", "온 갈매미는 떠나지 않아요"];
-export const FORM_ICON = { "기본": "🥚", "물방울": "💧", "그림자": "🌑", "불씨": "🔥", "목수": "🪚", "꽃": "🌼", "황금": "👑", "자이언트": "🗿", "미니": "🐣" };
+  "🗿 자이언트가 된 갈매미는 자이언트의 집이 있어야 들어가 살아요", "처음 사흘은 섬에 적응하는 때예요. 밥·집·품삯이 오래 모자라거나 정이 멀어지면 떠날 수도 있어요"];
+export const FORM_ICON = { "기본": "🥚", "물방울": "💧", "그림자": "🌑", "불씨": "🔥", "목수": "🪚", "꽃": "🌼", "황금": "👑", "자이언트": "🗿", "미니": "🐣", "정령": "🪷", "어인": "🐟", "고블린": "🗡️", "노움": "🔧", "도깨비": "👹" };
 export const SEARCH_TIP = "갈매미마다 타고난 성향이 있어요. 하는 짓을 잘 보세요";
 
 /** 소환 단추 상태: { disabled, text, why } */
@@ -46,7 +46,7 @@ export function summonHtml(info, units, more = (k, t, h, o) => moreBox(k, t, h, 
   const homeOf = u => buildings?.find?.(b => b.id === u.home);
   const waiting = units.filter(u => SPECIAL_HOME[formOf(u)] && homeOf(u)?.defId !== SPECIAL_HOME[formOf(u)]);
   const giantBtn = waiting.length > 0;
-  if (giantBtn) lines.push(`<div class="sm-giant"><p>🗿 ${waiting.map(u => svEsc(u.name)).join(", ")}에게 맞는 '자이언트의 집'이 필요해요</p><button class="sm-go" data-act="giantHouse">🏗 자이언트의 집 지으러 가기</button></div>`);
+  if (giantBtn) lines.push(`<div class="sm-giant"><p>🗿 ${waiting.map(u => svEsc(u.name)).join(", ")}에게 맞는 '자이언트의 집'이 필요해요</p><button class="sm-go" data-act="giantHouse">🏗️ 자이언트의 집 지으러 가기</button></div>`);
   const rules = `<ul class="sm-rules">${RULES.map(r => `<li>${svEsc(r)}</li>`).join("")}</ul>`;
   const bottom = more("summon.rules", "소환 규칙", info.gated ? rules : `<p>이 섬은 공식은행이 없어 집 수와 상관없이 ${info.cap ?? 9}마리까지 와요.</p>`);
   return { head, mid: lines.join(""), bottom, giantBtn, giantOnly: false };

@@ -104,7 +104,7 @@ export function generateIsland(seed = 7, w = 64, h = 64) {
   // 시장 가판대(상인이 사고팖): 광장 동쪽 가장자리, 상인은 광장 쪽 칸에 서서 장사
   const stall = { x: 35, z: 30, standX: 34, standZ: 30 };
   if (!used.has("35,30") && !grid.isWater(35, 30)) { modules.push({ id: "stall-1", defId: "stall", cells: [[35, 30]], rot: 3 }); used.add("35,30"); }
-  const zones = [{ id: "forest", label: "🌲 숲", x: forest.x, z: forest.z }, { id: "mine", label: "⛏ 광산", x: mine.x, z: mine.z },
+  const zones = [{ id: "forest", label: "🌲 숲", x: forest.x, z: forest.z }, { id: "mine", label: "⛏️ 광산", x: mine.x, z: mine.z },
                  { id: "fishing", label: "🎣 낚시터", x: 32, z: pierEnd - 1 }, { id: "farm", label: "🌾 밭", x: 26, z: 32 },
                  { id: "market", label: "🛒 시장", x: 35, z: 30 }];
   grid.markAllDirty();
@@ -391,7 +391,7 @@ export function generateWildIsland(seed = 7, w = WILD.size, h = WILD.size) {
       modules.push(palm ? { id: `palm-h${++t}`, defId: "palm", cells: [[x, z]], rot: Math.floor(r2() * 4), variant: 0 } : { id: `tree-h${++t}`, defId: "tree", cells: [[x, z]], rot: Math.floor(r2() * 4), variant: t % 5 });
       used.add(key(x, z));
     } }
-  const zones = [{ id: "highland", label: "⛰ 고지대", x: hl.x, z: hl.z }, { id: "cave", label: "🕳 동굴", x: caveAt.x, z: caveAt.z + 1 },
+  const zones = [{ id: "highland", label: "⛰️ 고지대", x: hl.x, z: hl.z }, { id: "cave", label: "🕳️ 동굴", x: caveAt.x, z: caveAt.z + 1 },
     ...forests.map((f, i) => ({ id: `forest${i}`, label: "🌲 숲", x: f.x, z: f.z })), { id: "bank", label: "🏦 공식은행", x: cx, z: cz - 3 }];
   if (typeof pondAt !== "undefined") zones.push({ id: "pond", label: "💧 연못", x: pondAt.x, z: pondAt.z });
   addIslets(grid, rnd, noise, modules, used, zones, cx, cz, coast);
@@ -403,7 +403,7 @@ export function generateWildIsland(seed = 7, w = WILD.size, h = WILD.size) {
 // 가까운 섬은 목수가 다리를 놓아 걸어가고, 먼 섬은 선착장에서 배를 타고 감. 섬마다 특색: 숲·광석·야자·들판·조개
 export const ISLETS = [
   { kind: "forest", label: "🌲 숲섬", a: Math.PI * 0.86, gap: 8, r: 12 },
-  { kind: "mine", label: "⛏ 바위섬", a: -Math.PI * 0.62, gap: 9, r: 11 },
+  { kind: "mine", label: "⛏️ 바위섬", a: -Math.PI * 0.62, gap: 9, r: 11 },
   { kind: "meadow", label: "🌼 들판섬", a: Math.PI * 0.08, gap: 9, r: 12 },
   { kind: "palm", label: "🌴 야자섬", a: Math.PI * 0.36, gap: 18, r: 10 },
   { kind: "shell", label: "🐚 조개섬", a: Math.PI * 0.62, gap: 24, r: 6 },

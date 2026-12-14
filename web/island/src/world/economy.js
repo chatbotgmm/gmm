@@ -11,7 +11,7 @@ export const WAGE = 2;                                                         /
 export const COMMISSION = 1;                                                   // 시장에서 한 번 팔릴 때 상인 몫
 export const ITEMS_ORDER = ["wood", "stone", "iron", "fish", "food"];
 export const ITEM_NAME = { wood: "나무", stone: "돌", iron: "철", fish: "물고기", food: "음식" };
-export const ITEM_ICON = { wood: "🪵", stone: "🪨", iron: "⛓", fish: "🐟", food: "🍗" };
+export const ITEM_ICON = { wood: "🪵", stone: "🪨", iron: "⛓️", fish: "🐟", food: "🍗" };
 
 export const newBag = () => ({ wood: 0, stone: 0, iron: 0, fish: 0, food: 0 });
 /** 은행에 팔 것: 자재는 전부, 음식·물고기는 합쳐서 FOOD_KEEP개를 남기고. */
@@ -40,7 +40,6 @@ export const MARKET_BUY = { wood: 2, stone: 3, iron: 6 };                       
 export const BANK_PROCESSED = { wood: 4, stone: 5, iron: 10 };                  // 은행이 가공품 1개를 사 주는 값(새로 찍는 돈). 시장 값이 오르내려도 상인이 손해 보지 않게 넉넉히
 export const PROCESSED_NAME = { wood: "목재", stone: "석재", iron: "철괴" };
 export const FOOD_PRICE = 3;                                                   // 농부·어부에게서 음식 1개 값
-export const MERCHANT_START = 40;                                              // 상인 창업 자금(은행이 소환 때 찍어 줌)
 export const rawOf = u => ({ wood: u.inv?.wood || 0, stone: u.inv?.stone || 0, iron: u.inv?.iron || 0 });
 export const isProducer = u => u.job === "farmer" || u.job === "fisher";
 export const total = o => Object.values(o || {}).reduce((s, n) => s + (n || 0), 0);
@@ -60,5 +59,7 @@ export function foodPriceFor(spareFood, hungryShare, seasonExtra = 0) {
 
 // ---- 저장고(겨울 대비)
 export const GRANARY_BUY = 2;                                                  // 은행이 저장고용으로 음식 1개를 사 주는 값(새 돈)
-export const GRANARY_MAX = 80;                                                 // 저장고에 쌓을 수 있는 음식
+export const GRANARY_MAX = 80;                                                 // 저장고 한 채에 쌓을 수 있는 음식(여러 채면 채 수만큼 곱함: World.granaryCap)
+export const MAT_CAP = 60;                                                     // 저장고 한 채에 둘 수 있는 공사 재료(나무·돌·철 합)
+export const FOOD_FULL = 35, FISH_FULL = 30;                                   // 음식·물고기 한 개를 먹으면 오르는 포만감(World.eatFood)
 export const RATION_FULL = 25;                                                 // 돈이 없어도 이보다 배고프면 저장고에서 나눠 줌

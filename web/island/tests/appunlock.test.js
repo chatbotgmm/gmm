@@ -1,4 +1,4 @@
-// 갈매폰 앱이 필요할 때 생기기(ui/appUnlock.js) · 쉬운 보기에서 살림 속사정 거르기(newsAlerts ADV_ALERTS · 소식지 eco)
+// 갈매폰 앱이 필요할 때 생기기(ui/appUnlock.js) · 쉬운 보기에서 살림 속사정 거르기(newsAlerts ADV_ALERTS · 💬 메시지의 마을 소식지 eco)
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { World } from "../src/world/World.js";
@@ -6,30 +6,37 @@ import { seededRandom } from "../src/util.js";
 import { appsVisible, APPS_ALWAYS, APP_WHEN } from "../src/ui/appUnlock.js";
 import { advOnlyAlert, ADV_ALERTS, ALERTS } from "../src/ui/newsAlerts.js";
 import { newsFor, addNews, newsFromSave } from "../src/world/news.js";
-import { newsAppHtml } from "../src/ui/appViews.js";
-import { setAdv } from "../src/ui/viewPrefs.js";
+import { msgThreadHtml } from "../src/ui/homeApps.js";
+import { setAdv, VIEW } from "../src/ui/viewPrefs.js";
+/** 💬 메시지의 마을 소식지 대화방(개편 R1: 옛 소식지 앱 자리) — hud.drawMsg처럼 지금 보기(VIEW.adv)를 넘김 */
+const newsAppHtml = w => msgThreadHtml(w, "news", { adv: VIEW.adv });
 
 const fresh = () => World.create(7, seededRandom(3), { wild: true });
 
-test("새 섬: 늘 보이는 앱만(소원·갈매미·소식지·소환·저장·설정·도움말) — 처음 안내가 가리키는 🥚 소환은 늘 보임", () => {
+test("새 섬(개편 R1): 늘 보이는 앱만(전화, 메시지, 끼룩, 할 일, 카메라, 설정) — 처음 안내가 가리키는 📞 전화(🥚 새 갈매미 부르기)는 늘 보임", () => {
   const w = fresh(), on = appsVisible(w);
   assert.deepEqual([...on].sort(), [...APPS_ALWAYS].sort());
-  assert.ok(on.has("summon") && on.has("wish"));
+  assert.ok(on.has("phone") && on.has("wish") && on.has("msg"));
+  for (const gone of ["summon", "files", "help", "gulls", "news", "rel", "decor"]) assert.ok(!on.has(gone), `${gone}는 홈 아이콘 없음`);
 });
 
-test("쓸 일이 생기면 앱이 생김: 관계도는 셋부터 · 은행은 첫 공사 · 도감은 처음 모으면 · 시장은 시장을 지으면", () => {
+test("쓸 일이 생기면 앱이 생김: 배낭은 둘부터 또는 가방에 물건 · 마을 별은 셋 · 은행은 첫 공사 · 도감은 처음 모으면 · 갈매마켓은 시장을 지으면", () => {
   const w = fresh();
-  w.units.push({ name: "a" }, { name: "b" }); assert.ok(!appsVisible(w).has("rel")); assert.ok(appsVisible(w).has("decor"), "둘이면 꾸미기");
-  w.units.push({ name: "c" }); assert.ok(appsVisible(w).has("rel")); assert.ok(appsVisible(w).has("town"), "셋이면 마을");
+  assert.ok(!appsVisible(w).has("bag")); w.items.pearl = 1; assert.ok(appsVisible(w).has("bag"), "가방에 물건이 생기면 배낭"); delete w.items.pearl;
+  w.units.push({ name: "a" }, { name: "b" }); assert.ok(appsVisible(w).has("bag"), "둘이면 배낭");
+  w.units.push({ name: "c" }); assert.ok(appsVisible(w).has("town"), "셋이면 마을");
   assert.ok(!appsVisible(w).has("bank")); w.led("fees", 10); assert.ok(appsVisible(w).has("bank"), "설계비를 내면 은행");
   assert.ok(!appsVisible(w).has("dex")); w.collection.mackerel = 1; assert.ok(appsVisible(w).has("dex"));
   assert.ok(!appsVisible(w).has("market")); w.buildings.set(999, { id: 999, defId: "market" }); assert.ok(appsVisible(w).has("market"));
   for (const a of Object.keys(APP_WHEN)) assert.ok(appsVisible(w).has(a), a);
+  assert.deepEqual(Object.keys(APP_WHEN).sort(), ["bag", "bank", "dex", "market", "town"]);
 });
 
 test("한 번 연 앱은 늘 보이고, 자세히 보기면 모두 보임", () => {
   const w = fresh();
   assert.ok(appsVisible(w, { opened: new Set(["bank"]) }).has("bank"), "금고 칩으로 연 은행은 남음");
+  assert.ok(appsVisible(w, { opened: new Set(["decor"]) }).has("bag"), "옛 꾸미기를 연 기록은 배낭으로");
+  assert.ok(!appsVisible(w, { opened: new Set(["summon", "files", "rel"]) }).has("summon"), "홈 아이콘이 없는 화면은 홈에 안 생김");
   const all = appsVisible(w, { adv: true }); for (const a of [...APPS_ALWAYS, ...Object.keys(APP_WHEN)]) assert.ok(all.has(a), a);
 });
 

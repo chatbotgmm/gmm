@@ -10,6 +10,7 @@
     cd web/island
     python3 tools/bundle.py dist/index.html --flat
     cp -r assets/suburban dist/assets/
+    cp -r assets/gulls assets/props assets/sfx assets/deco assets/thumbs dist/assets/   # deco: Kenney 장식(2026-11-29 새 폴더) · thumbs: 건설 갤러리 사진
 (`--flat`: 모델을 같은 폴더의 `models/`, `assets/`에서만 찾게 함)
 
 ## 올리기 (Windows PowerShell 예시)

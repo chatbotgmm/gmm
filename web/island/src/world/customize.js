@@ -51,7 +51,7 @@ export function customCostOf(op, kind, economy = true, mult = 1) {
   const t = CUSTOM_COST[op], base = typeof t === "number" ? t : t?.[kind] ?? 0;
   return CUSTOM_SCALE && base > 0 ? Math.max(1, Math.round(base * mult)) : base;
 }
-/** 금고가 모자랄 때 실패 글(bank.js feeReason과 같은 꼴) */
+/** 금고가 모자랄 때 실패 글 */
 export const customReason = (cost, vault) => `🏦 금고에 동전이 모자라요. 꾸미기 🪙${cost}, 금고 🪙${Math.floor(vault)}`;
 
 /** 칸 좌표 해시(views.js 나무 크기 해시와 같은 식). 난수 대신 씀 */

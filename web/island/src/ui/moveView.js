@@ -19,11 +19,15 @@ export function relocHtml(info) {
   const sub = `${nw("돌리기로 방향을 바꿔요")} · ${nw("↶ 되돌릴 수 있어요")}`;
   return `<div class="cf-main">${main}</div>${bad}<div class="cf-sub">${sub}</div>`;
 }
-/** 상태 줄. phase: pick(고를 건물) · picked(들었음) · done(옮김) · cancel(내려놓음) · undo(↶ 제자리) · redo(↷) */
+/** 상태 줄. phase: pick(고를 건물) · picked(들었음) · follow · pin · pickFirst(마우스) · done(옮김) · cancel(내려놓음) · undo(↶ 제자리) · redo(↷) */
 export function relocStatus(name, phase, extra = "") {
   switch (phase) {
     case "pick": return "↔ 옮길 건물을 톡 눌러요. 끌면 화면이 움직여요";
     case "picked": return `↔ ${josa(name, "을", "를")} 들었어요. 옮길 자리를 눌러요`;
+    // 마우스(짓기 고스트와 같이): 든 건물이 커서를 따라옴 → 누르면 자리를 정함 → ↔ 옮기기나 같은 곳을 한 번 더 누르면 옮김
+    case "follow": return `↔ ${josa(name, "을", "를")} 들었어요. 마우스를 따라와요. 놓을 곳을 눌러요`;
+    case "pin": return `↔ ${name} 자리를 정했어요. ↔ 옮기기를 누르거나 같은 곳을 한 번 더 누르면 옮겨요`;
+    case "pickFirst": return `↔ ${name}: 옮길 곳을 먼저 눌러요`;
     case "done": return `↔ ${josa(name, "을", "를")} 옮겼어요. ↶ 누르면 제자리로`;
     case "cancel": return `${josa(name, "은", "는")} 제자리에 그대로 있어요`;
     case "undo": return extra ? `🚫 ${extra}` : `↶ ${josa(name, "을", "를")} 제자리로 돌려놨어요`;

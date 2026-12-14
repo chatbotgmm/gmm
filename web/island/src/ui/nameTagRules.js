@@ -1,13 +1,16 @@
 // 머리 위 이름표 규칙(순수: DOM·three를 모름). 갈매미 이름표(render/nameTags.js)가 쓰고, 나중에 손님 같은 다른 머리 위 표시도 같은 규칙을 씀.
 // 보이기 갈래(기기 설정 galmaemiman-uiprefs의 tags): near 가까이 볼 때(기본) · always 항상 · off 끄기
-// · 거리: 카메라에서 머리까지(m). 가까운 비스듬히 기본 거리(폰 30 m · 넓은 화면 26 m)에서는 다 보이고, 멀어지면 옅어지다 사라짐
+// · 거리: 카메라에서 머리까지(m). 확대해 가까이 볼 때(16 m 안)만 보이고 기본 거리(폰 30 m · 넓은 화면 26 m)에서는 숨김 — 고른(따라가는) 갈매미는 늘 보임
 // · 수: 화면이 어지럽지 않게 가까운 것부터 TAG_CAP개까지, 화면에서 서로 겹치면 가까운 쪽만(따라가는 갈매미는 늘 먼저)
 // · 크기: 멀수록 작게(TAG_SCALE 범위 안)
 export const TAG_MODES = ["near", "always", "off"];
 export const TAG_MODE_DEFAULT = "near";
 export const TAG_MODE_LABEL = { near: "가까이 볼 때", always: "항상", off: "끄기" };
 /** [다 보이는 거리, 사라지는 거리](m). 구간은 좁게(가독성 개편 #31): 예전 [42, 56]은 전체 보기에서 이름표 아홉 개가 투명도 0.03~0.37로 남아 읽을 수 없는 잔상이 됐음 */
-export const TAG_FADE = Object.freeze({ near: Object.freeze([46, 52]), always: Object.freeze([77, 85]) });
+//  정신없음 정리: 「가까이 볼 때」는 기본 시점(폰 30 m · 넓은 화면 26 m)에서는 숨기고, 확대(가장 가까이 9 m)했을 때만 — 기본 화면엔 고른(따라가는) 갈매미 이름표만. 예전 [46, 52]는 기본 시점에서 이름표·♥가 다 떠서 겹쳤음
+export const TAG_FADE = Object.freeze({ near: Object.freeze([16, 22]), always: Object.freeze([77, 85]) });
+/** 건설 모드의 「가까이 볼 때」 구간(m): 옛 구간 그대로 — 건설 중엔 기본 거리(30 m)에서도 옅게(TAG_BUILD_DIM) 보여 어느 갈매미가 어디 있는지 알게 */
+export const TAG_FADE_BUILD = Object.freeze([46, 52]);
 export const TAG_CAP = Object.freeze({ portrait: 8, landscape: 8, medium: 12, wide: 16 });
 export const TAG_SCALE = Object.freeze([0.86, 1.08]);
 export const TAG_BUILD_DIM = 0.5;                                              // 건설 모드: 지우지 않고 옅게(어느 갈매미가 어디 있는지는 보이게)
@@ -20,7 +23,7 @@ export const tagScale = d => Math.min(TAG_SCALE[1], Math.max(TAG_SCALE[0], 1.2 -
 /** 거리·갈래 → 목표 투명도(0~1). focus: 따라가는 갈매미(끄기가 아니면 늘 보임) · build: 건설 모드 */
 export function tagAlpha(d, mode, focus = false, build = false) {
   const m = tagMode(mode); if (m === "off") return 0;
-  const [full, end] = TAG_FADE[m];
+  const [full, end] = build && m === "near" ? TAG_FADE_BUILD : TAG_FADE[m];
   const a = focus ? 1 : d <= full ? 1 : d >= end ? 0 : 1 - (d - full) / (end - full);
   return build ? a * TAG_BUILD_DIM : a;
 }

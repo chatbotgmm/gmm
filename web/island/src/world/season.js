@@ -4,16 +4,17 @@ export const SEASONS = {
   spring: { name: "봄", icon: "🌸", grow: 1.25, hunger: 1, harvest: 0, foodPrice: 0, weights: { clear: 5, cloudy: 3, rain: 3, storm: 0.5, snow: 0 } },
   summer: { name: "여름", icon: "🌻", grow: 1.1, hunger: 1, harvest: 0, foodPrice: 0, weights: { clear: 5, cloudy: 2, rain: 3, storm: 1.5, snow: 0 } },
   autumn: { name: "가을", icon: "🍂", grow: 1, hunger: 1, harvest: 1, foodPrice: 0, weights: { clear: 6, cloudy: 3, rain: 2, storm: 1, snow: 0 } },
-  winter: { name: "겨울", icon: "❄️", grow: 0.5, hunger: 1.25, harvest: 0, foodPrice: 1, weights: { clear: 4, cloudy: 4, rain: 0, storm: 1, snow: 3 } },
+  winter: { name: "겨울", icon: "❄️", grow: 0.5, hunger: 1.25, harvest: 0, foodPrice: 1, fish: 0.75, weights: { clear: 4, cloudy: 4, rain: 0, storm: 1, snow: 3 } },
 };
 export const SEASON_ORDER = ["spring", "summer", "autumn", "winter"];
+// SEASONS fish: 그 계절 낚시 성공 확률 배수(없으면 1 · 겨울 0.75 = 찬 바다에 물고기가 덜 묾, 저장고 겨울 대비). 아래 날씨 fish와 곱함
 // grow: 밭 자라는 속도 배수 · fish: 낚시 성공 확률 배수(0이면 낚시 못 함) · hunger: 배고파지는 속도 배수 · light: 햇빛 밝기 배수
 export const WEATHER = {
   clear: { name: "맑음", icon: "☀️", grow: 1, fish: 1, hunger: 1, light: 1 },
   cloudy: { name: "흐림", icon: "☁️", grow: 1, fish: 1, hunger: 1, light: 0.8 },
-  rain: { name: "비", icon: "🌧", grow: 1.5, fish: 1.2, hunger: 1, light: 0.65 },
-  storm: { name: "폭풍", icon: "⛈", grow: 1, fish: 0, hunger: 1.15, light: 0.45 },
-  snow: { name: "눈", icon: "🌨", grow: 0.7, fish: 0.9, hunger: 1.1, light: 0.85 },
+  rain: { name: "비", icon: "🌧️", grow: 1.5, fish: 1.2, hunger: 1, light: 0.65 },
+  storm: { name: "폭풍", icon: "⛈️", grow: 1, fish: 0, hunger: 1.15, light: 0.45 },
+  snow: { name: "눈", icon: "🌨️", grow: 0.7, fish: 0.9, hunger: 1.1, light: 0.85 },
 };
 const NEUTRAL = { name: "", icon: "", grow: 1, hunger: 1, harvest: 0, foodPrice: 0, weights: SEASONS.autumn.weights };
 
@@ -33,5 +34,5 @@ export const weatherDuration = (kind, rnd) => kind === "storm" ? 50 + rnd() * 50
 /** 계절 × 날씨를 합친 효과 */
 export function effects(season, weather) {
   const s = SEASONS[season] || NEUTRAL, w = WEATHER[weather] || WEATHER.clear;
-  return { grow: s.grow * w.grow, hunger: s.hunger * w.hunger, fish: w.fish, harvest: s.harvest, foodPrice: s.foodPrice, light: w.light, item: 1 };   // item: 물건을 찾을 확률 배수(드문 하늘이 바꿈, World.fx)
+  return { grow: s.grow * w.grow, hunger: s.hunger * w.hunger, fish: (s.fish ?? 1) * w.fish, harvest: s.harvest, foodPrice: s.foodPrice, light: w.light, item: 1 };   // item: 물건을 찾을 확률 배수(드문 하늘이 바꿈, World.fx)
 }

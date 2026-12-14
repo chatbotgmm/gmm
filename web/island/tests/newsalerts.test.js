@@ -19,7 +19,7 @@ test("news.js에 문장이 있는데 알림 줄(main.js 직접 연결 또는 ALE
   assert.deepEqual(SILENT.filter(ev => !NEWS_EVENTS.includes(ev)), [], "일부러 뺀 목록도 news.js에 있는 이름");
   assert.equal(Object.keys(ALERTS).filter(ev => !NEWS_EVENTS.includes(ev)).length, 0, "표의 이벤트는 모두 문장이 있음");
   assert.equal(Object.keys(ALERTS).filter(ev => direct.has(ev)).length, 0, "표와 직접 연결이 겹치지 않음(같은 알림 두 번 방지)");
-  assert.equal(Object.keys(ALERTS).length, 26, "26개(업그레이드 시작·완료 · 갈매미 길 부탁 · 쓰러짐 · 중앙은행 물가 사태 3개·판 생김 · 배 도착 포함) + 일부러 뺀 14개(세금·숙박비 영수증 · 설계비·병원 접수·쓰러져 실려 감 · 중앙은행 손잡이·예산 참·자동 6개 · 손님 바람·반했어요·떠남)");
+  assert.equal(Object.keys(ALERTS).length, 36, "36개(🏛️ 은행장 귀띔 · 🔄 당번 마치고 새 일 · 🎓 당번 전직 · 🛒 시장 당번 정함·끝남(상인 B안) · 🏛️ 기준금리 바뀜 · 금고 남아돎(개편 R4) · ☕ 바리스타 정함·끝남 · 🏦 은행원 정함·끝남 · 업그레이드 시작·완료 · 갈매미 길 부탁 · 가을 겨울 알림 · 갇힌 갈매미 데려옴 · 쓰러짐 · 중앙은행 물가 사태 3개·판 생김 · 배 도착 포함) + 일부러 뺀 14개(세금·숙박비 영수증 · 설계비·병원 접수·쓰러져 실려 감 · 중앙은행 손잡이·예산 참·자동 6개 · 손님 바람·반했어요·떠남)");
   assert.match(MAIN, /Object\.entries\(ALERTS\)/, "main.js가 표를 돌며 연결");
 });
 
@@ -45,7 +45,8 @@ test("한 줄에 일 하나: 덧말(길안내·조언·금고 잔액) 없이 소
   assert.ok(s, "반짝이가 생김"); w.pickSparkle(s.id);
   assert.match(line, /^✨ .+ 주웠어요$/);
   const sick = alertLine("sick", { u, first: true }, w); assert.equal((sick.match(/나아요/g) || []).length, 1, sick);
-  assert.doesNotMatch(alertLine("summonBlocked", w.summonInfo(), w), /📱/);
+  w.summon(); const blocked = w.summonInfo(); assert.equal(blocked.can, false, "목수(첫 갈매미) + 구제로 온 건축가 → 집이 모자라 막힘");   // 첫 갈매미가 목수라 한 마리로는 안 막힘(population.js)
+  assert.doesNotMatch(alertLine("summonBlocked", blocked, w), /📱/);
   for (const ev of Object.keys(ALERTS)) { assert.equal(typeof ALERTS[ev].kind, "string", ev); assert.equal(ALERTS[ev].tail, undefined, ev); }
   assert.equal(newsFor("fee", { b: { defId: "house" }, fee: 10 }, w).weight, 0, "설계비는 소식지에도 안 실림(알림 줄은 tools 상태 줄)");
   assert.ok(newsFor("tax", { total: 5, n: 1 }, w).weight > 0 && newsFor("lodging", { total: 2, n: 1 }, w).weight > 0, "세금·숙박비 영수증은 소식지에");

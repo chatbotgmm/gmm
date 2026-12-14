@@ -1,8 +1,10 @@
 // 섬 전체 상태: 격자, 해안 모듈, 자원(나무·광석·씨앗·낚시 자리), 건물, 유닛.
 // 그림과 입력은 모르고, 바뀐 일을 이벤트(on/emit)로 알린다. 뷰가 이벤트와 매 프레임 상태를 읽어 그린다.
-import { BUILDINGS, MODULES, UNITS, RARITY, JOBS, FISH, ITEMS, PRICES, FURNITURE, CLOTHES } from "../data/catalog.js";
+import * as MSG from "./messages.js";
+import { BUILDINGS, MODULES, UNITS, RARITY, JOBS, FISH, ITEMS, PRICES, FURNITURE, CLOTHES, BUILD_SPEED } from "../data/catalog.js";
 import { WATER_Y, SEA_LEVEL, MAX_STEP } from "../config.js";
 import * as J from "./jobs.js";
+import * as GR from "./granary.js";
 import { createBuildingData, createUnitAIState, UnitState } from "../data/types.js";
 import { Grid } from "./Grid.js";
 import { ChunkGrid } from "./chunkGrid.js";
@@ -10,8 +12,11 @@ import { CompLabels, FrozenComps } from "./chunkComps.js";
 import * as SD from "./saveDelta.js";
 import { generateIsland, generateWildIsland } from "./islandGen.js";
 import { checkPlacement, footprint } from "./placement.js";
+import { smallDef } from "./sizedDef.js";
+import * as FSZ from "./fountainSize.js";
 import { terrainHeight } from "./terrain.js";
 import { nearestWalkable, findPath } from "./pathfinding.js";
+import { Crowd, CROWD, bodyR } from "../units/crowd.js";
 import { updateUnit, exitBuilding, enterBuilding, setIdle, emote, uncommit, interactNear, startSwimHere } from "../units/unitBrain.js";
 import { isNocturnal, nightOwl } from "../units/chrono.js";
 import * as EV from "./evolve.js";
@@ -22,11 +27,12 @@ import * as E from "./economy.js";
 import * as S from "./season.js";
 import { WISHES, WISH_BY_ID, WISH_REWARD, WISH_RESCUE } from "./wishes.js";
 import { dreamWishId } from "./dreams.js";
+import * as DS from "./dreamShop.js";
 import { RANK_REWARD, rankNeed } from "./rank.js";
 import * as FA from "./fame.js";
 import * as GU from "./guests.js";
 import * as BT from "./boats.js";
-import { stepGuest } from "../units/guestBrain.js";
+import { stepGuest, guestBody } from "../units/guestBrain.js";
 import { SETTLE_TEXT } from "../data/guests.js";
 import * as F from "./furniture.js";
 import * as RD from "./roads.js";
@@ -35,25 +41,49 @@ import { sizeNoise, fishSize, donatable, giftsEarned, DONATE_GIFTS, donatedFromS
 import { fishMedal, grantMedalGifts, medalGiftsFromSave } from "./medals.js";
 import { newsFor, addNews, newsFromSave, awayHours, awayCasts, newsDay, awayBuildCycles, awayDuesDays, awayGiftCount } from "./news.js";
 import { SKY_EVENTS, skySeed, RAINBOW_CHANCE, METEOR_CHECK_SECS, METEOR_CHANCE, STAR_CHECK_SECS, STAR_CHANCE, STAR_MAX, STAR_ITEM, SKY_LOOK_CHANCE, skySeenFromSave } from "./skywatch.js";
+import * as MM from "./morningMeet.js";
 import { FESTIVAL_RANK, FESTIVAL_SECS, FESTIVAL_CHEER_SECS, festivalOf, festivalGift, festivalPlaza, festiveCount, festivalFromSave, festivalsFromSave } from "./festival.js";
 import { paintableUnder, matchGround } from "./groundMatch.js";
 import { rollDaily, dailyNote, dailyAllDone, dailyFromSave, stampBoughtFromSave, STAMP_SHOP, STAMP_GIFTS, stampCost, hashText, STAMP_COINS, DAILY_COUNT, DAILY_GROUP, DAILY_POOL } from "./daily.js";
-import { BOND_MAX, BOND_STAGES, bondStage, GIFT_TIERS, GIFT_CAT_NAME, giftDef, giftTier, PET_BOND, PET_FUN, PET_COOL_MS, petBondsLeft, petCoolLeft, thanksFor, keepFromSave, STAMP_GIFT_BOND } from "./bond.js";
+import { BOND_MAX, BOND_STAGES, bondStage, bondReached, GIFT_CAT_NAME, giftDef, giftReaction, learnTaste, tasteFromSave, fadeBond, careBond, missesYou, FADE_CHECK_MS, MISS_SAY_MS, MISS_SAYS, PET_BOND, PET_FUN, PET_COOL_MS, petBondsLeft, petCoolLeft, thanksFor, keepFromSave } from "./bond.js";
 import { STASH_CUT, stashDef, stashPrice, stashFurniture, stashSellable, stashFromSave, stashAdd } from "./belongings.js";
 import * as BK from "./bank.js";
-import { undoBlock, feeUndoLedger } from "./buildUndo.js";
+import { undoBlock } from "./buildUndo.js";
 import * as RL from "./relocate.js";
 import * as MON from "./monetary.js";
+import * as RT from "./rate.js";
+import * as PJ from "./projects.js";
+import * as FEAST from "./feast.js";
+const YOUNG_GULLS = 5;                                                           // 🚩·🎪 갈매미가 이보다 적은 새 섬은 남는 돈 쓰기 멈춤선에 처음 돈(VAULT_START)을 더함(World.rewardFloor)
 import * as P from "./population.js";
 import * as HM from "./homes.js";
+import * as CK from "./cooking.js";
 import * as FM from "./farming.js";
 import * as CU from "./customize.js";
 import * as CLIM from "./climate.js";
 import * as CLO from "./clothes.js";
 import * as HL from "./health.js";
+import * as CF from "./cafe.js";
+import * as CT from "./counter.js";
+import * as DU from "./duty.js";
+import * as SH from "./shift.js";
+const SH_HOUSE_ICON = { house: "🏠", cottage: "🏡", manor: "🏘️", giantHouse: "🏛️" };   // 📮 편지 칸 집 그림
 import * as ST from "./story.js";
+import * as NL from "./nightLight.js";
+import * as TK from "./talk.js";
+import * as TS from "./treeShake.js";
+import * as FH from "./farmHand.js";
+import * as LV from "./leaving.js";
 import { STORY_PIECES, STORY_CHAPTERS, STORY_CHAIR, STORY_WAVE_SECS } from "../data/story.js";
 import { SPARKLE_EVERY, SPARKLE_FIRST, SPARKLE_PICK_R, SPARKLE_WHERE, SPARKLE_FIRST_WHERE, sparkleNextWhere, sparkleSeed, sparkleCells, sparkleCellFree, rollSparkles, sparklesFromSave, sparkleRoom, sparkleLife, sparkleDusk, sparkleKinds, rareSparkleOf } from "./sparkles.js";
+import { AGD, AG_EVENTS, agentOnEvent, agentStep } from "../agents/agentDirector.js";
+import { AGR } from "../agents/residentAgent.js";
+import { LEGACY_UNITS } from "../data/catalog.js";
+import { WORK_DROP, furniUse } from "../units/unitBrain.js";
+import { KR } from "./kiruk.js";
+import { roadWant } from "./roadAsk.js";
+import * as CH from "../units/chrono.js";
+import * as HR from "./hours.js";
 
 /**
  * 새 넓은 섬에 공식은행을 놓음(예전 저장을 불러올 땐 쓰지 않음). 난수를 쓰지 않아 같은 섬 → 같은 자리.
@@ -117,6 +147,7 @@ export function placeTownBank(w, R = 16) {
 
 /** 이야기(story.js)가 듣는 월드 알림: 반짝이 줍기 · 하트 단계 · 쓰다듬기 · 기증 · 축제 끝 · 첫눈 · 무지개·유성우 */
 /** ★1부터 주민 대신 손님이 바라는 건물 소원(첫 시장·밭은 주민에게 남김: 처음 15분의 「소원 → 축하금」 고리) */
+export const BREAD_PRICE = 1, BREAD_FULL = 8;   // 베이커리 빵 한 조각(🪙 → 금고) · 배부름(끼니 한 번의 일부)
 export const GUEST_TAKES = new Set(["dock", "stairs", "storehouse", "cafe", "lamp", "bench", "power"]);
 const STORY_EVENTS = new Set(["sparkle", "bondStage", "pet", "donate", "festivalEnd", "firstSnow", "sky"]);
 export const SPEED_BOOST = 1.6;        // 섬은 마을보다 넓어서 걷기·달리기를 이만큼 빠르게(애니메이션도 같은 배율로 빨라짐)
@@ -128,6 +159,8 @@ export const WISH_NAG_AFTER = 60, WISH_NAG_DAY = 2, WISH_NAG_GAP = 120, WISH_NAG
 const clampIn = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /** 계단 디딤판: 단 수는 높이 0.12 m에 한 단(3~12단), t(0 입구 → 1 위쪽)에서 밟는 높이. 그림(views.js)과 같은 식. */
+/** 갈매미 차례(unitId 번호 순): 떠남 판정처럼 난수 없이 늘 같은 차례로 돌 때 */
+const byUnitId = (a, b) => String(a.unitId).localeCompare(String(b.unitId), "en", { numeric: true });
 export const stairCount = r => Math.max(3, Math.min(12, Math.round((r.h1 - r.h0) / 0.12)));
 export const stairStep = (r, t) => { const n = stairCount(r), i = Math.min(n - 1, Math.max(0, Math.floor(t * n))); return r.h0 + (r.h1 - r.h0) * (i + 1) / n; };
 
@@ -146,7 +179,7 @@ export class World {
     this.animateShape = false; this.shaping = new Map(); // 높이 바꾸기를 스르르(화면에서만 켬)
     this.spots = (extra.spots || []).map(s => ({ ...s, claimed: null }));
     this.zones = extra.zones || [];
-    this.plots = (extra.plots || []).map(p => ({ x: p.x, z: p.z, stage: p.stage || "empty", t: p.t || 0, grow: p.grow || 40, claimed: null, moisture: p.moisture ?? 1 }));   // moisture: 밭 촉촉함 0~1(farming.js, 예전 저장은 다 젖은 것으로)
+    this.plots = (extra.plots || []).map(p => ({ x: p.x, z: p.z, stage: p.stage || "empty", t: p.t || 0, grow: p.grow || 40, claimed: null, moisture: p.moisture ?? 1, ...(FH.CROPS[p.crop] ? { crop: p.crop, cropN: Math.max(1, Math.floor(p.cropN) || FH.cropPlan(p.crop).n) } : {}) }));   // crop·cropN: 플레이어가 심은 작물과 거둘 양(farmHand.js, 없으면 농부가 심은 칸) · moisture: 밭 촉촉함 0~1(farming.js, 예전 저장은 다 젖은 것으로)
     this.stall = extra.stall || null;
     this.trees = []; this.ores = []; this.seeds = []; this.seedId = 1;
     // 계절(화면이 기기 날짜로 정해 줌, 없으면 효과 없음)·날씨(따로 굴리는 난수라 다른 일의 순서를 바꾸지 않음)
@@ -169,7 +202,13 @@ export class World {
     this.guests = GU.guestsFromSave(extra.guests); this.boatClock = null; this.boatHold = false; this.boatSkip = false; this.maxGuests = BT.MAX_GUESTS;
     this.boat = null; this.boatPrev = undefined; this.harborAt = null; this.guestClock = 0;
     this.granary = extra.granary || 0;                                            // 저장고에 쌓인 음식
+    this.granaryStab = GR.stabFromSave(extra.granaryStab);                        // 저장고 물가 안정 세기 0 끄기 · 1 보통 · 2 강하게(예전 저장엔 없음 → 보통, granary.js)
+    this.foodIdx0 = null;                                                         // 저장고가 풀기 전 음식 값 지수(물가 P 곱하기 전, updatePrices가 5초마다 셈. 저장 안 함)
+    this.granaryLog = GR.granaryLogFromSave(extra.granaryLog);                    // 저장고 오늘 기록 { day, stock 맡긴 개수, buy 사 먹은 수, free 나눠 받은 수 } — 날이 바뀌면 0부터(granary.js)
     // 소식지: 기억할 만한 일 { day, t, icon, text, weight } · 마지막으로 알린 계절 · 저장한 실제 시각(밖에서 넣어 줌, 다녀온 사이 편지용)
+    this.msgs = MSG.boxFromSave(extra.msgs);
+    this.agents = AGD.agentsFromSave(extra.agents);                                // 🧠 주민 에이전트(agents/): 세율 · 마을 게시판 · 오늘 퍼진 소문 · 항의. 갈매미 기억은 fromJSON 끝에서
+    this.kiruk = KR.kirukFromSave(extra.kiruk);                                    // 📸 끼룩 사진 글과 프로필(world/kiruk.js): 사진은 쪽지만 저장, 그림은 화면이 다시 찍음                                       // 💬 메시지·📞 통화 기록(개편 R2, world/messages.js): 화면이 받아 적기만 함 — 마을 규칙과 난수는 안 씀. 예전 저장엔 없음 → 빈 상자
     this.newsLog = newsFromSave(extra.newsLog); this.newsSeason = extra.newsSeason ?? null; this.savedAt = Number.isFinite(extra.savedAt) ? extra.savedAt : null;
     // 수족관: 기증한 물고기 종류 { id: true } · 종류별 가장 큰 크기(cm) · 받은 기증 기념 선물 수(예전 저장엔 없음 → 처음부터)
     this.donated = donatedFromSave(extra.donated); this.fishRecord = recordsFromSave(extra.fishRecord); this.donateGifts = Math.max(0, Math.min(DONATE_GIFTS.length, extra.donateGifts | 0));
@@ -183,14 +222,24 @@ export class World {
     this.festKey = null; this.festival = festivalFromSave(extra.festival); this.festivals = festivalsFromSave(extra.festivals); this.festClock = 0;
     // 오늘의 부탁: 그날의 부탁 { key 실제 날짜, reqs, stamped }(화면이 setDay로 날짜를 넣어 줄 때 고름. 그 전엔 null) · 모은 도장 · 도장 가게에서 산 것 { id: 개수 }
     this.daily = null; this.stamps = Math.max(0, extra.stamps | 0); this.stampBought = stampBoughtFromSave(extra.stampBought);
+    // 🫧 꿈방울 지갑(dreamShop.js, #47): 가진 꿈방울(예전 저장엔 없음 → 0, 이상한 값도 0) · 꿈 가게에서 산 것 { id: 개수 } · 꿈으로 손님 배를 부른 실제 날짜 열쇠
+    this.dreamPurse = DS.purseFromSave(extra.dreamPurse); this.dreamBought = DS.dreamBoughtFromSave(extra.dreamBought); this.dreamBoat = DS.boatDayFromSave(extra.dreamBoat);
+    // 🙋 옆에서 거들기(world/shift.js): 지금 판(저장 안 함 — 닫히면 그냥 끝) · 마지막 판 결과(저장 안 함, 결과 카드용) · 하루 상한 장부(저장, 예전 저장엔 없음 → 빈 장부)
+    //  helper: 플레이어 표시 객체(careIn이 돌려줌). 이름·unitId가 갈매미와 겹치지 않게 — 기존 doctorIn·baristaIn은 그대로 두고 careIn만 이것을 씀
+    this.shift = null; this.shiftResult = null; this.shiftBook = SH.bookFromSave(extra.shiftBook); this.helper = { unitId: "@me", name: "나", isPlayer: true };
+    this.farmHand = null; this.farmBook = FH.farmBookFromSave(extra.farmBook);   // 🌱 밭 가꾸기(farmHand.js): 지금 가꾸는 밭 { bId }(저장 안 함) · 하루 장부 { day, n, gifts }(저장)
+    //  shiftHeld: 손님마다 붙잡아 둔 초(저장 안 함). 판 바깥에 두어 「한 판 더」를 이어 해도 손님마다 SHIFT_HOLD_MAX초까지만 — 그 건물을 나가면 지움
+    this.shiftHeld = {};
     // 오늘의 첫 인사(greetToday): 마지막으로 인사받은 실제 날짜 열쇠(예전 저장엔 없음 → 다음 접속에 인사) · 다녀온 사이 문 앞에서 기다리는 갈매미 id(저장 안 함)
-    this.greetDay = typeof extra.greetDay === "string" ? extra.greetDay : null; this.doorGull = null; this.doorSay = null;
+    this.greetDay = typeof extra.greetDay === "string" ? extra.greetDay : null; this.doorGull = null; this.doorSay = null; this.meet = null;   // meet: ☀️ 아침 모임(저장 안 함, 90초)
     // ✨ 반짝이(sparkles.js): 지도에 있는 것 [{ id, k 물건 id, x, z, t 남은 초 }] · 다음 회차까지 쌓는 시계(SPARKLE_EVERY) · 다음 회차가 먼저 찾을 곳(바닷가·마을 번갈아) ·
     //  이야기 차례 시계(STORY_WAVE_SECS — 반짝이 회차와 따로, 예전 200초 그대로) · 반짝이만 쓰는 난수(다른 일의 순서를 바꾸지 않음)
     this.sparkles = []; this.sparkId = 1; this.sparkClock = SPARKLE_EVERY - SPARKLE_FIRST; this.sparkNext = SPARKLE_FIRST_WHERE; this.waveClock = STORY_WAVE_SECS - SPARKLE_FIRST;
     this.showNumbers = false;                                                     // 건설 모드인지(화면이 넣어 줌): 그때만 갈매미 말풍선에 "나무+2"·"🪙+12" 같은 숫자를 보임. 저장 안 함
     this.sparkRnd = seededRandom(sparkleSeed(extra.seed ?? 7, extra.time));
-    // 🗝 메인 스토리(story.js): 기록(예전 저장엔 없음 → 0장부터) · 1초 시계 · 이야기 모임(엔딩 연출·노을 모임 { id, x, z, lx, lz, t }, 저장 안 함) · storyOff: 이야기를 끔(시험 비교용)
+    // 🌲 나무 흔들기(treeShake.js): 기록 { day, wood 그날 주운 장작, gave 그날 저장고에 넣은 장작 }(예전 저장엔 없음 → 0) · 나무마다 마지막으로 떨군 실제 시각(초, 저장 안 함) · 흔들기만 쓰는 난수(처음 흔들 때 만듦)
+    this.shake = TS.shakeFromSave(extra.shake); { const tt = TK.talkTodayFromSave(extra.talkToday); if (tt) this.talkToday = tt; } this.shakeAt = new Map(); this.shakeRnd = null;
+    // 🗝️ 메인 스토리(story.js): 기록(예전 저장엔 없음 → 0장부터) · 1초 시계 · 이야기 모임(엔딩 연출·노을 모임 { id, x, z, lx, lz, t }, 저장 안 함) · storyOff: 이야기를 끔(시험 비교용)
     this.story = ST.storyFromSave(extra.story); this.storyClock = 0; this.storyBlinkClock = 0; this.gather = null; this.gatherSeq = 0; this.storyOff = false; this.storyLitAt = -1;
     // 섬 꾸미기(customize.js): 놓은 덤불·꽃과 치운 소품 자리(불러오기는 fromJSON이 건물을 다시 놓은 뒤 채움) · 플레이어가 판 물 칸 · 되돌리기 표(저장 안 함)
     this.decor = CU.newDecor(); this.dug = CU.dugFromSave(extra.dug); this.undo = new Map(); this.undoSeq = 0;
@@ -199,14 +248,16 @@ export class World {
     // 병(health.js): 병만 쓰는 난수(다른 일의 순서를 바꾸지 않음, 저장 안 함) · 30초 굴림 시계 · 기록 { sick: 마을에서 걸린 병 수 }
     this.hrnd = seededRandom(((extra.seed ?? 7) * 104729 + 31 + Math.floor(extra.time || 0)) >>> 0); this.healthClock = 0;
     this.healthStats = { sick: Math.max(0, extra.healthStats?.sick | 0) };
+    // 🧳 떠나는 갈매미(leaving.js): 떠난 기록 { id, name, form, day, why, detail }(예전 저장엔 없음 → 빈 목록, 불러온 갈매미는 하루 쉼) · 부두로 걸어가는 작별 갈매미(저장 안 함, 손님 머리로 걸음) · 판정 시계
+    this.leftLog = LV.leftLogFromSave(extra.leftLog); this.leavers = []; this.leaveClock = 0; this.leftDay = 0; this.leftToday = 0;
     for (const m of modules) {
       const def = MODULES[m.defId];
       grid.occupy(m.cells, m.id, { kind: "module", walkable: def.walkable, surface: def.surface ?? 0 });
       this.trackModule(m);
     }
   }
-  /** empty: 갈매미 없이 시작. wild: 넓은 섬(자연만 + 가운데 공식은행 + 다 지은 작은 집 한 채, 갈매미 없음 → 첫 갈매미는 🥚 소환으로. 게임 화면).
-   *  firstGull: 넓은 섬에 기본 갈매미를 미리 불러 둠(시험 받침). 시험은 기본값(예전 섬, 8마리 모두). */
+  /** empty: 갈매미 없이 시작. wild: 넓은 섬(자연만 + 가운데 공식은행 + 다 지은 작은 집 한 채, 갈매미 없음 → 첫 갈매미는 📞 전화의 🥚 새 갈매미 부르기로. 게임 화면).
+   *  firstGull: 넓은 섬에 기본 갈매미를 미리 불러 둠(시험 받침 · 소환이 아니라 addUnitByName이라 직업은 모습 표대로 건축가. 플레이어가 부르는 첫 갈매미는 목수, population.js). 시험은 기본값(예전 섬, 8마리 모두). */
   static create(seed = 7, rnd = Math.random, { empty = false, wild = false, firstGull = false } = {}) {
     const g = wild ? generateWildIsland(seed) : generateIsland(seed), grid = wild ? ChunkGrid.fromStart(seed, g.grid) : g.grid;   // 넓은 섬 = 끝없는 시뮬 격자(시작 섬 192칸은 고정 청크), 옛 64칸 섬은 그대로 Grid
     const w = new World(grid, g.modules, rnd, g);
@@ -282,12 +333,13 @@ export class World {
       case "fish": if (a.u) this.noteGrowth(a.u, "sea", 2, job(a.u, "fisher")); break;
       case "beachcomb": this.noteGrowth(a.u, "sea", 1); break;
       case "ate": { const fb = a.fullBefore; a.fullBefore = null; if ((fb ?? 0) >= 80) this.noteGrowth(a, "big", 0.5); break; }   // 포만감 80 넘는데 더 먹음(먹보의 "한 그릇 더") · 누구나 먹는 끼니는 안 셈
-      case "trade": this.noteGrowth(a.u, "shiny", 1, job(a.u, "merchant")); break;
+      case "trade": this.noteGrowth(a.u, "shiny", 1); break;
       case "barter": this.noteGrowth(a.a, "shiny", 1); this.noteGrowth(a.b, "shiny", 1); break;
       case "stashSale": this.noteGrowth(a.u, "shiny", 1); break;
       case "friendship": this.noteGrowth(a.a, "social", 1); this.noteGrowth(a.b, "social", 1); break;
       case "pet": if (a.bond === false) break; this.noteGrowth(a.u, "social", 0.5, "player"); if (this.isNight) this.noteGrowth(a.u, "night", 0.5, "player"); break;   // 정이 오르는 쓰다듬기(하루 PET_BOND_DAILY번)만 성장에 셈 — 쉬는 시간마다 끝없이 쌓이지 않게
       case "cocoa": this.noteGrowth(a.u, "warm", 2); break;
+      case "nightOut": for (const k of NL.NIGHT_SPOTS[a.spot]?.grow || []) this.noteGrowth(a.u, k, NL.NIGHT_OUT_GROW); break;   // 🌙 밤 나들이 장소에 닿음(nightLight.js 표의 키, 하루 상한 그대로)
       case "starPiece": this.noteGrowth(a.u, "night", 3); break;
       case "fussSolved": this.noteGrowth(a.u, a.kind === "perch" ? "timid" : "night", 2); break;
       case "festivalEnd": for (const u of this.units) if (u.cheer > 0) this.noteGrowth(u, "warm", 2); break;
@@ -330,7 +382,7 @@ export class World {
   /** 불빛 곁인가: 등불이 있는 다 지은 건물(lit) 안이거나, 그 문·가로등에서 NEAR_LIGHT칸 안 */
   nearLight(u) {
     if (u.insideBuildingId) return !!BUILDINGS[this.buildings.get(u.insideBuildingId)?.defId]?.lit;
-    for (const b of this.buildings.values()) { const d = BUILDINGS[b.defId]; if (!(d.lit || b.defId === "streetlamp") || !this.isDone(b)) continue;
+    for (const b of this.buildings.values()) { const d = BUILDINGS[b.defId]; if (!(d.lit || d.lamp || b.defId === "streetlamp") || !this.isDone(b)) continue;
       if (Math.hypot((b.door?.x ?? b.x) + 0.5 - u.x, (b.door?.z ?? b.z) + 0.5 - u.z) <= NEAR_LIGHT) return true; }
     return false;
   }
@@ -347,7 +399,7 @@ export class World {
   }
   /** 그날 변신할 차례를 정함(evoQueue: 하루 한 마리, 밀리면 두 마리) · 내일 차례 예고 · 집을 기다리는 자이언트 이사 */
   evoJudge(day = newsDay(this.time)) {
-    const stage = u => bondStage(u.bond);
+    const stage = u => bondReached(u);                                          // 아는 사이에 한 번 닿았으면 빠른 길 그대로(정이 옅어져도 변신 날이 오락가락하지 않게)
     this.evoPending = EV.evoQueue(this.units, day, stage).map(u => u.unitId);
     for (const u of EV.evoSoon(this.units, day, stage)) u.evoSoon = day;
     this.moveGiantsHome();
@@ -368,13 +420,15 @@ export class World {
     if (!f.swapped && f.t <= f.dur / 2) { f.swapped = true; this.evolve(u, f.to); }
     if (f.t <= 0) { u.evoFx = null; u.heading = u.heading0 ?? u.heading; emote(u, f.stayed ? "든든!" : "짠!", 2.4); this.emit("evolve", { u, from: f.from, to: f.to, disp: u.disp, stayed: f.stayed, calling: EV.isCalling(f.to, u.job), first: u.evoFirst, guessHit: u.guessHit }); }
   }
-  /** 변신(딱 한 번, 난수 안 씀): 모습 → 몸 크기·속도(applyProfile) · 성격 · 희귀도(rarityAfter). 직업은 그대로. 기본으로 남으면 칭호 "든든한" + 정 +3. 이벤트는 연출 끝(stepEvoFx) */
+  /** 변신(딱 한 번, 난수 안 씀): 모습 → 몸 크기·속도(applyProfile) · 성격 · 희귀도(rarityAfter). 직업은 그대로. 기본으로 남으면 칭호 "든든한" + 정 +3(addBond: 하트 단계에 닿으면 답례도).
+   *  알게 된 취향(u.taste)은 비움: 모습이 바뀌면 취향도 바뀜(bond.js giftKnown). 이벤트는 연출 끝(stepEvoFx) */
   evolve(u, to) {
     if (!u || u.evo) return false;
     const from = EV.formOf(u), day = newsDay(this.time), stayed = to === EV.BASE_FORM;
-    u.evo = { day, from, to, ...(stayed ? { stayed: true } : {}) }; u.form = to; u.evoSoon = null;
+    u.evo = { day, from, to, ...(stayed ? { stayed: true } : {}) }; u.form = to; u.evoSoon = null; u.dreamPeek = false; u.dreamTilt = null;
     u.evoFirst = !this.formsSeen.has(to); this.formsSeen.add(to);
-    if (stayed) { u.title = "든든한"; u.bond = Math.min(BOND_MAX, (u.bond || 0) + 3); }
+    u.taste = {};
+    if (stayed) { u.title = "든든한"; this.addBond(u, 3); }
     else { const r = EV.rarityAfter(to, u.job, u.rarity); if (r) u.rarity = r; const i = UNITS.findIndex(d => d.name === to); if (i >= 0) u.scale = UNITS[i].scale; }
     if (this.profiles) this.applyProfile(u);
     u.guessHit = !!u.guess && u.guess === u.disp; if (u.guessHit) this.stamps++;
@@ -414,10 +468,15 @@ export class World {
   /** 성향 맞히기(카드 칩): 변신할 때 맞혔으면 도장 하나 */
   guessDisp(unitId, disp) { const u = this.units.find(o => o.unitId === unitId); if (!u || u.evo || !EV.DISPS.includes(disp)) return false; u.guess = disp; return true; }
   on(ev, fn) { (this.listeners[ev] ||= []).push(fn); }
-  emit(ev, arg) { this.growthOf(ev, arg); this.fameOf(ev, arg); this.noteNews(ev, arg); for (const fn of this.listeners[ev] || []) fn(arg); this.noteDaily(ev, arg); if (STORY_EVENTS.has(ev)) this.storyEvent(ev, arg); }
+  emit(ev, arg) { this.growthOf(ev, arg); this.fameOf(ev, arg); this.noteNews(ev, arg); for (const fn of this.listeners[ev] || []) fn(arg); this.noteDaily(ev, arg); if (STORY_EVENTS.has(ev)) this.storyEvent(ev, arg); if (AG_EVENTS.has(ev)) agentOnEvent(this, ev, arg); }
   // ---- 오늘의 부탁(daily.js)
   /** 실제 날짜 열쇠(YYYY-MM-DD)를 받음: 날짜가 바뀌었으면(처음이면) 새 부탁을 고름 → 나아간 것은 처음부터, 못 끝낸 부탁은 사라짐. 새로 골랐으면 true */
-  setDay(key) { if (!key) return false; if (this.daily?.key === key) { this.topUpDaily(); return false; } this.daily = rollDaily(key, this); this._dailyN = this.units.length; return true; }
+  setDay(key) { if (!key) return false; if (this.daily?.key === key) { this.topUpDaily(); return false; } this.daily = rollDaily(key, this); this._dailyN = this.units.length; this.winterHint(key); return true; }
+  /** ❄️ 가을 알림: 겨울(12월 1일)까지 WINTER_HINT_DAYS일 안쪽이면 새 날마다 한 번 소식 { days 겨울까지, has 저장고가 있나, food 저장고 음식, hold 겨울에 버틸 날 } */
+  winterHint(key) {
+    const d = GR.dateOfKey(key), days = d ? GR.daysToWinter(d, this.season) : 0; if (!(days > 0 && days <= GR.WINTER_HINT_DAYS)) return null;
+    const e = { days, has: !!this.granaryB(), food: this.granary || 0, hold: GR.winterDaysOf(this) }; this.emit("winterSoon", e); return e;
+  }
   /** 부탁 채우기: 고를 때 할 수 있는 게 모자라 DAILY_COUNT개가 안 됐고(갈매미가 없던 새 섬의 첫날 등) 아직 도장 전이면, 갈매미 수가 바뀔 때 같은 날짜 열쇠로 다시 골라
    *  모자란 만큼 뒤에 덧붙임(이미 있는 부탁·나아간 것은 그대로, 난수는 날짜 열쇠로만). 덧붙였으면 true */
   topUpDaily() {
@@ -435,11 +494,101 @@ export class World {
     }
   }
   /** 도장 가게: 도장으로 한정 가구(STAMP_SHOP)나 귀한 선물(STAMP_GIFTS)을 사서 내 가방에 넣음
-   *  (가구 → 🏠 집 꾸미기에서 아무 집에나, 선물 → 내 주머니). 샀으면 true */
+   *  (가구 → 🎒 배낭의 집에 놓기에서 아무 집에나, 선물 → 내 주머니). 샀으면 true */
   buyStamp(id) {
     const item = STAMP_SHOP.concat(STAMP_GIFTS).find(s => s.id === id), cost = stampCost(item); if (!item || !cost || this.stamps < cost) return false;
     this.stamps -= cost; this.items[id] = (this.items[id] || 0) + 1; this.stampBought[id] = (this.stampBought[id] || 0) + 1;
     this.emit("stampBuy", { item }); return true;
+  }
+  // ---- 🫧 꿈방울 재화(dreamShop.js, #47). 얻기는 밤 꿈방울 터뜨리기뿐(dreams.js Dreams.pop → addDream). 쓰는 곳은 모두 플레이어가 누를 때만 → 마을 진행·난수 순서는 그대로
+  /** 긴급 발행 비용 훅(monetary.js mintCost): 가진 꿈방울 */
+  mintPurse() { return { dream: this.dreamPurse }; }
+  /** 긴급 발행 비용을 냄(World.print이 낼 수 있나 본 뒤에 부름) */
+  mintSpend(cost) { const n = Math.max(0, cost?.dream | 0); this.dreamPurse = Math.max(0, this.dreamPurse - n); return n; }
+  /** 꿈방울 얻기(+n, 상한 DREAM_PURSE_MAX). 지금 가진 수 */
+  addDream(n = DS.DREAM_GAIN) { n = Math.max(0, Math.floor(n || 0)); this.dreamPurse = Math.min(DS.DREAM_PURSE_MAX, this.dreamPurse + n); return this.dreamPurse; }
+  /** 꿈방울 내기: 모자라면 false(그대로) */
+  spendDream(cost) { if (!DS.canPay(this.dreamPurse, cost)) return false; this.dreamPurse -= cost; return true; }
+  /** 🫧 꿈 가게: 꿈 가구를 사서 내 가방에(🎒 배낭에서 아무 집에나). 샀으면 true */
+  buyDream(id) {
+    const item = DS.DREAM_SHOP.find(s => s.id === id), cost = DS.dreamCost(item); if (!item || !this.spendDream(cost)) return false;
+    this.items[id] = (this.items[id] || 0) + 1; this.dreamBought[id] = (this.dreamBought[id] || 0) + 1;
+    this.emit("dreamBuy", { item, cost }); return true;
+  }
+  /** 이 갈매미가 지금 빌 만한 소원들(makeWish와 같은 거르기, 축제·자이언트 소원 빼고). except = 뺄 소원 id */
+  wishCands(u, except = null) {
+    return WISHES.filter(d => d.id !== except && d.id !== "festival" && d.id !== "giant" && !this.wishes.some(x => x.id === d.id) && d.ok(this, u) && !((this.fame?.stars || 0) >= 1 && GUEST_TAKES.has(d.id)));
+  }
+  /** 바꿀 수 있는 소원인가(축제·자이언트 소원은 못 바꿈) */
+  wishSwappable(wish) { return !!wish && wish.id !== "festival" && wish.id !== "giant"; }
+  /** 💭 지금 소원 하나를 꿈방울로 다른 소원으로(난수 없이 갈매미·마을 날·이룬 수로 고름). { ok, why: "none" 소원 없음 | "fixed" 못 바꿈 | "other" 다른 소원 없음 | "dream" 꿈방울 모자람, wish, from, u } */
+  dreamSwapWish(unitId) {
+    const u = this.units.find(o => o.unitId === unitId), wish = u && this.wishOf(u);
+    if (!wish) return { ok: false, why: "none" }; if (!this.wishSwappable(wish)) return { ok: false, why: "fixed" };
+    const d = DS.dreamPickKey(this.wishCands(u, wish.id), `${u.unitId}|${newsDay(this.time)}|${this.wishDone}|${wish.id}`); if (!d) return { ok: false, why: "other" };
+    if (!this.spendDream(DS.WISH_SWAP_COST)) return { ok: false, why: "dream" };
+    const from = wish.id; wish.id = d.id; wish.base = d.base ? d.base(this, u) : this.units.length; wish.age = 0; delete wish.had;
+    emote(u, `💭 ${d.icon}`, 3); this.emit("wishSwap", { wish, u, from }); return { ok: true, wish, from, u };
+  }
+  /** 다음에 빌 소원(꿈에서 본 소원 u.dreamWish가 있는, 아직 소원이 없는 첫 갈매미 — makeWish가 먼저 고르는 차례). 없으면 null */
+  nextDreamWish() {
+    for (const u of this.units) { if (this.wishOf(u)) continue; const id = dreamWishId(u, this.time), d = id && WISH_BY_ID[id]; if (d && this.wishCands(u).includes(d)) return { u, def: d }; }   // 지금 빌 수 없는 소원(남이 빌고 있음 등)은 makeWish도 안 고르니 보여 주지 않음
+    return null;
+  }
+  /** 💭 다음 소원 미리보기: 꿈방울로 소원 없는 갈매미 하나의 꿈속 소원을 봄(u.dreamWish → 다음 소원이 그것). 이미 본 게 있으면 그대로(공짜).
+   *  { ok, why: "full" 모두 소원이 있음 | "none" 빌 만한 소원 없음 | "dream", u, def, seen: 이미 본 것 } */
+  dreamPeekWish() {
+    const had = this.nextDreamWish(); if (had) return { ok: true, ...had, seen: true };
+    const free = this.units.filter(u => !this.wishOf(u)); if (!free.length) return { ok: false, why: "full" };
+    const day = newsDay(this.time), order = free.slice().sort((a, b) => DS.dreamKeyHash(`${a.unitId}|${day}`) - DS.dreamKeyHash(`${b.unitId}|${day}`));
+    for (const u of order) {
+      const d = DS.dreamPickKey(this.wishCands(u), `${u.unitId}|${day}|peek`); if (!d) continue;
+      if (!this.spendDream(DS.WISH_PEEK_COST)) return { ok: false, why: "dream" };
+      u.dreamWish = { id: d.id, t: this.time }; return { ok: true, u, def: d, seen: false };
+    }
+    return { ok: false, why: "none" };
+  }
+  /** 🌱 변신 쪽 힌트(꿈으로 본 뒤에만): 앞선 두 모습 · 기울인 모습 · blur(아직 흐릿함: pickForm 문턱 EVO_MIN_GROWTH·EVO_MIN_REL 밑이거나 기본보다 앞선 모습이 없음 → 지금 변신하면 기본). 볼 수 없으면 null */
+  evoHintOf(u) {
+    if (!u || u.evo || !u.disp) return null;
+    const { scores, total, rel } = EV.evoScores({ ...u, dreamTilt: null }, EV.villageRef(this.units, u, newsDay(this.time)));
+    const leads = total < EV.EVO_MIN_GROWTH || rel < EV.EVO_MIN_REL ? [] : DS.evoLeads(scores, EV.BASE_FORM);
+    return { leads, blur: !leads.length, tilt: u.dreamTilt || null, seen: !!u.dreamPeek };
+  }
+  /** 🌱 꿈방울로 변신 힌트 보기(갈매미마다 변신 전에 한 번). { ok, why: "gone" 변신했거나 없음 | "seen" 이미 봄 | "dream", leads } */
+  dreamEvoPeek(unitId) {
+    const u = this.units.find(o => o.unitId === unitId); if (!u || u.evo || !u.disp || u.evoFx) return { ok: false, why: "gone" };
+    if (u.dreamPeek) return { ok: false, why: "seen" }; const h = this.evoHintOf(u); if (h.blur) return { ok: false, why: "blur" };   // 흐릿하면 꿈방울을 받지 않음
+    if (!this.spendDream(DS.EVO_PEEK_COST)) return { ok: false, why: "dream" };
+    u.dreamPeek = true; return { ok: true, u, leads: h.leads };
+  }
+  /** 🌱 꿈방울로 변신 쪽 살짝 기울이기: 힌트로 본 앞선 두 모습 가운데 하나에 DREAM_TILT(변신 한 번에 한 번). { ok, why: "gone" | "peek" 힌트 먼저 | "done" 이미 기울임 | "form" 고를 수 없는 모습 | "dream", form } */
+  dreamEvoTilt(unitId, form) {
+    const u = this.units.find(o => o.unitId === unitId); if (!u || u.evo || !u.disp || u.evoFx) return { ok: false, why: "gone" };
+    if (!u.dreamPeek) return { ok: false, why: "peek" }; if (u.dreamTilt) return { ok: false, why: "done" };
+    if (!this.evoHintOf(u).leads.includes(form)) return { ok: false, why: "form" };
+    if (!this.spendDream(DS.EVO_TILT_COST)) return { ok: false, why: "dream" };
+    u.dreamTilt = form; return { ok: true, u, form };
+  }
+  /** ⛵ 꿈방울로 오늘 손님 배를 한 척 더 부를 수 있나: { ok, why: "clock" 시계 모름 | "first" 첫 배 전 | "today" 오늘 이미 부름 | "sail" 배가 들어오는 중 |
+   *  "full" 손님 꽉 참 | "wait" 아직 안 온 오늘 정기 배 손님 자리 | "dream", cost, size: 내릴 손님 수 } */
+  dreamBoatInfo() {
+    const clock = this.boatClock, cost = DS.BOAT_CALL_COST, no = why => ({ ok: false, why, cost, size: 0 });
+    if (!clock || !BT.validKey(clock.key)) return no("clock"); if (!this.fame?.firstBoat) return no("first");
+    if (!DS.boatCallFree(this.dreamBoat, clock)) return no("today");
+    if (this.boat?.t > 0) return no("sail");                                          // 들어오는 배 연출을 끊지 않게(guestBrain이 slot을 봄)
+    const room = (this.maxGuests ?? BT.MAX_GUESTS) - this.guests.length; if (room <= 0) return no("full");
+    const keep = BT.nextBoatToday(this.fame.lastSlot, clock) ? BT.boatSize(this.fame.stars) : 0, size = Math.min(BT.boatSize(this.fame.stars), room - keep);   // 오늘 아침 배가 아직이면 그 손님 자리는 남김
+    if (size <= 0) return no("wait");
+    if (!DS.canPay(this.dreamPurse, cost)) return { ...no("dream"), size };
+    return { ok: true, why: null, cost, size };
+  }
+  /** ⛵ 꿈방울로 손님 배 한 척 더(실제 하루에 한 번, 시간표 배 fame.lastSlot과 따로). 손님이 내리면 그때 냄. { ok, why, guests } */
+  dreamCallBoat() {
+    const info = this.dreamBoatInfo(); if (!info.ok) return info;
+    const key = this.boatClock.key, list = this.boatArrive(DS.dreamSlot(key), info.size, { live: true });
+    if (!list.length) return { ok: false, why: "full", cost: info.cost };
+    this.spendDream(info.cost); this.dreamBoat = key; return { ok: true, why: null, cost: info.cost, guests: list };
   }
   /** 소식지에 적기(news.js가 고른 일만). 계절은 바뀔 때만: 처음 정해질 때·불러온 뒤 같은 계절은 소식이 아님. */
   noteNews(ev, arg) {
@@ -455,12 +604,12 @@ export class World {
   }
 
   /** 옛 섬·옛 저장: 모습 이름마다 한 마리(UNITS 차례 · seededRandom(99) 차례를 그대로 지켜 옛 섬의 다음 진행이 같음). id = u{UNITS 차례+1}, 이름 = 모습 이름(옮기기가 나중에 새 이름을 줌) */
-  spawnUnits(names = UNITS.map(u => u.name)) { return this.spawnLegacy(names); }
-  spawnLegacy(names = UNITS.map(u => u.name)) {
+  spawnUnits(names = LEGACY_UNITS.map(u => u.name)) { return this.spawnLegacy(names); }
+  spawnLegacy(names = LEGACY_UNITS.map(u => u.name)) {
     const r = seededRandom(99);
-    UNITS.forEach((u, i) => {
+    LEGACY_UNITS.forEach((u, i) => {
       if (!names.includes(u.name)) return;
-      const a = i / UNITS.length * Math.PI * 2, c = this.center, spot = nearestWalkable(this.grid, Math.floor(c.x + Math.cos(a) * 5), Math.floor(c.z + Math.sin(a) * 5));
+      const a = i / LEGACY_UNITS.length * Math.PI * 2, c = this.center, spot = nearestWalkable(this.grid, Math.floor(c.x + Math.cos(a) * 5), Math.floor(c.z + Math.sin(a) * 5));
       this.addUnit(u, i, spot[0] + 0.5, spot[1] + 0.5, r); this.formsSeen.add(u.name);
     });
   }
@@ -478,6 +627,8 @@ export class World {
       for (const k2 of EV.GROWTH_KEYS) if (Number.isFinite(+s.growth?.[k2]) && +s.growth[k2] > 0) u.growth[k2] = +s.growth[k2];
       for (const k2 of EV.GROWTH_KEYS) if (Number.isFinite(+s.gp?.[k2]) && +s.gp[k2] > 0) (u.growthP ||= {})[k2] = Math.min(+s.gp[k2], u.growth[k2] || 0);   // 그중 플레이어 몫
       u.title = typeof s.title === "string" ? s.title : null; u.guess = EV.DISPS.includes(s.guess) ? s.guess : null; u.guessHit = !!s.guessHit;
+      if (s.dw && typeof s.dw === "object" && WISH_BY_ID[s.dw.id] && Number.isFinite(s.dw.t)) u.dreamWish = { id: s.dw.id, t: s.dw.t };   // 💭 꿈에서 본 다음 소원(꿈방울로 본 것도, 마을 이틀 동안)
+      if (!u.evo) { u.dreamPeek = !!s.dPeek; u.dreamTilt = s.dTilt && EV.FORM_WEIGHTS[s.dTilt] && u.dreamPeek ? s.dTilt : null; }   // 🫧 꿈으로 본 변신 힌트 · 기울인 모습(변신하면 지움)
       if (s.came && typeof s.came === "object" && typeof s.came.home === "string") u.came = { home: s.came.home.slice(0, 12), kind: typeof s.came.kind === "string" ? s.came.kind.slice(0, 16) : "traveler" };   // 손님에서 주민이 된 갈매미
       const no = +String(u.unitId).slice(1); if (no >= this.nextGullNo) this.nextGullNo = no + 1;
       this.formsSeen.add(def.name);
@@ -491,11 +642,13 @@ export class World {
     if (!opts.restoring) this.evoDay ??= newsDay(this.time);                   // 변신 판정 날짜의 시작점(첫 갈매미가 온 날)
     s.disp = opts.disp ?? null; s.growth = {}; s.bornDay = opts.bornDay ?? newsDay(this.time); s.evo = opts.evo ?? null; s.title = null; s.guess = null;   // 숨은 성향 · 자란 방식 · 온 날 · 변신(evolve.js)
     s.coins = 0; s.inv = E.newBag(); s.home = null; s.stash = {};              // 돈·가방·내 집·소지품(잡거나 주운 것, belongings.js)
+    s.dutyLog = DU.newDutyLog();                                                // 🎓 역할별 근무일 · 오늘 자리 초(world/duty.js 전직)
     s.loan = null; s.wageOwed = 0; s.loanRefused = false;                       // 집 대출 { left, per } · 밀린 품삯 · 금고가 비어 대출을 거절당함(bank.js)
     s.bond = 0; s.bondGifts = 0; s.petDay = 0; s.petN = 0; s.petAt = 0; s.cheer = 0;        // 나와의 정 · 받은 답례 수 · 쓰다듬은 날(실제 날짜 열쇠, petKey)과 그날 횟수 · 마지막으로 쓰다듬은 실제 시각(ms)
-    s.raw = { wood: 0, stone: 0, iron: 0 }; s.goods = { wood: 0, stone: 0, iron: 0 };   // 상인: 사 들인 원자재 · 가공한 물건
+    s.careAt = null; s.fadeN = 0; s.taste = {};                                 // 마지막으로 돌본 실제 시각(없으면 처음 볼 때부터 셈) · 옅어진 번 수 · 알게 된 취향(bond.js)
+    s.lv = LV.newLeave();                                                       // 🧳 떠남 상태(적응 기간은 소환·정착 때만 startAdjust)
+    s.raw = { wood: 0, stone: 0, iron: 0 }; s.goods = { wood: 0, stone: 0, iron: 0 };   // 예전 상인 가방(상인 B안 뒤로는 늘 비어 있음, 옛 저장을 읽을 때만 retireMerchants가 가방으로 옮김)
     s.clothes = []; s.wear = CLO.emptyWear();                                   // 가진 옷 · 입은 옷(clothes.js)
-    if (this.economy && s.job === "merchant" && !opts.restoring) this.issue(s, E.MERCHANT_START);  // 상인 창업 자금(중앙은행이 켜진 섬은 금고에서, issue)
     if (this.profiles) this.applyProfile(s);
     this.units.push(s); return s;
   }
@@ -518,7 +671,7 @@ export class World {
     for (let k = 0; k < 20 && !spot; k++) { const a = this.rnd() * Math.PI * 2, d = d0 + this.rnd() * 3; spot = nearestWalkable(this.grid, Math.floor(c.x + Math.cos(a) * d), Math.floor(c.z + 3 + Math.sin(a) * d), 4); }
     if (!spot) return null;
     const u = this.addUnit(def, 0, spot[0] + 0.5, spot[1] + 0.5, this.rnd, { id: `u${this.nextGullNo++}`, name: this.newName(), job: info.nextJob, rarity: "common", tribe: "태초", disp: EV.dispFor(this.seed ?? 7, this.gullsMade) });
-    this.gullsMade++; this.formsSeen.add(def.name);
+    this.gullsMade++; this.formsSeen.add(def.name); LV.startAdjust(u);           // 🧳 새로 온 갈매미: 적응 기간
     u.y = this.standHeight(u.x, u.z); emote(u, "안녕!", 2.2);
     for (const o of this.units) if (o !== u && !o.insideBuildingId && Math.hypot(o.x - u.x, o.z - u.z) < 9) o.curious = { x: u.x, z: u.z, kind: "drop" };   // 둘레 갈매미가 쳐다봄
     this.migrateLate(); this.emit("unitAdded", u); return u;
@@ -558,10 +711,29 @@ export class World {
   eatFood(u) {
     if (this.economy && u.inv) {                                                     // 경제가 있으면 자기 가방에서(음식 +35, 물고기 +30)
       const k = u.inv.food > 0 ? "food" : u.inv.fish > 0 ? "fish" : null; if (!k) return false;
-      u.fullBefore = u.full ?? 80; u.inv[k]--; u.full = Math.min(J.FULL_MAX, (u.full ?? 80) + (k === "food" ? 35 : 30)); this.emit("ate", u); return true;
+      u.fullBefore = u.full ?? 80; u.inv[k]--; u.full = Math.min(J.FULL_MAX, (u.full ?? 80) + (k === "food" ? E.FOOD_FULL : E.FISH_FULL)); this.emit("ate", u); return true;
     }
     if (this.res.food < 1) return false;
-    u.fullBefore = u.full ?? 80; this.res.food--; u.full = Math.min(J.FULL_MAX, (u.full ?? 80) + 35); this.emit("ate", u); return true;
+    u.fullBefore = u.full ?? 80; this.res.food--; u.full = Math.min(J.FULL_MAX, (u.full ?? 80) + E.FOOD_FULL); this.emit("ate", u); return true;
+  }
+
+  // ---- 🍳 요리(world/cooking.js): 가방의 날것 하나를 조리해 먹음(같은 재료로 포만감 × COOK_MULT). 돈은 안 움직임. 먹었으면 요리(DISHES 줄), 아니면 null
+  cookMeal(u) {
+    if (!this.economy || !u?.inv) return null;
+    const k = CK.rawPick(u); if (!k) return null; const dish = CK.DISHES[k];
+    u.fullBefore = u.full ?? 80; u.inv[k]--; u.full = Math.min(J.FULL_MAX, (u.full ?? 80) + dish.full);
+    this.emit("ate", u); this.emit("cooked", { u, dish, raw: k }); return dish;
+  }
+  /** 이 갈매미가 쓸 수 있는 부엌: 내 집(오븐 가구가 있으면, home: true) · 다 지은 카페·베이커리. 가까운 차례 */
+  kitchensFor(u) {
+    const out = [];
+    for (const b of this.buildings.values()) {
+      if (!this.isDone(b) || !b.door) continue;
+      if (BUILDINGS[b.defId]?.house && HM.livesIn(b, u) && F.allFurniture(b).some(o => o.id === "oven")) out.push({ b, home: true });
+      else if (CK.KITCHEN_DEFS.has(b.defId)) out.push({ b, home: false });
+    }
+    const d = k => Math.hypot(k.b.door.x + 0.5 - u.x, k.b.door.z + 0.5 - u.z);
+    return out.sort((a, b) => d(a) - d(b));
   }
 
   // ---- 경제: 공식은행(발행)·시장(회수)·물물교환
@@ -583,59 +755,89 @@ export class World {
     const bk = this.bank, n = Math.max(0, Math.min(Math.floor(coins || 0), Math.floor(bk.vault - (keep ? this.vaultKeep() : 0)))); if (!(n > 0)) return 0;
     bk.vault -= n; if (key === "buy") bk.bought += n; else bk.granted += n; this.led(key, n); u.coins = (u.coins || 0) + n; this.checkLow(); return n;
   }
-  /** 설계비 내기(b.fee): 금고에서. 중앙은행이 켜진 섬은 지을 갈매미(feeTaker)에게 가서 마을로 돎(MON-5: 없어지면 찍지 않는 섬의 돈이 줄기만 함). 꺼진 예전 규칙은 그냥 나감 */
-  payFee(b) {
-    if (!b?.fee) return; const bk = this.bank; bk.vault -= b.fee; bk.fees += b.fee; this.led("fees", b.fee);
-    if (this.monOn()) { b.feeHeld = true; if (this.isDone(b)) this.releaseFee(b); }   // 중앙은행: 공사가 시작될 때(첫 망치질·첫 재료) 건축가에게 감 — 그 전 ↶ 되돌리기·철거는 맡아 둔 설계비를 그대로 금고로(정확, 갈매미 주머니를 건드리지 않음)
-    this.emit("fee", { b, fee: b.fee }); this.checkLow();
+  /** 공사 웃돈 품삯(값 없는 건설): 놓을 때 금고에서 아무것도 안 나감. 예전 설계비만큼(b.bonus)을 공사가 나아간 만큼 실제로 망치질한 갈매미에게 품삯에 얹어 줌.
+   *  지금까지 줄 몫 = 다 지었으면 전부, 아니면 floor(bonus × hits ÷ need) → 이번 몫 = 그 값 − 이미 준 몫(b.bonusPaid). 금고가 모자라면 기본 품삯과 함께 밀림(payWage) */
+  bonusDue(b, hits = b?.hits) {
+    if (!(b?.bonus > 0)) return 0;
+    const to = hits >= b.need ? b.bonus : Math.floor(b.bonus * hits / b.need);
+    return Math.max(0, to - (b.bonusPaid || 0));
   }
-  /** 맡아 둔 설계비(b.feeHeld)를 지을 갈매미(feeTaker)에게: 공사가 실제로 시작될 때(hammer · 재료 쓰기 unitBrain.useMaterials · ⚡ 바로 완공). 받은 갈매미 이름은 b.feeTo(철거 때 그 갈매미에게서만 되돌려 받음) */
-  releaseFee(b) {
-    if (!b?.feeHeld) return; if (!b.fee) { b.feeHeld = false; return; }
-    const t = this.feeTaker(b.defId); if (!t) return;                               // 갈매미가 하나도 없으면 계속 맡아 둠(돈이 사라지지 않게)
-    t.coins = (t.coins || 0) + b.fee; b.feeTo = t.unitId; b.feeHeld = false;
-  }
-  /** 금고가 맡아 둔(아직 건축가에게 안 간) 설계비 합: 돈의 합 M = 금고 + 주머니 + 예금 + 밀린 품삯 + 주문 공사 맡긴 돈 + 이것 */
-  feesHeld() { let n = 0; for (const b of this.buildings.values()) if (b.feeHeld) n += b.fee || 0; return n; }
-  /** 설계비를 받는 갈매미: 그 건물을 짓는 직업(builtBy) → 건축가·목수 → 첫 갈매미 */
-  feeTaker(defId) { const job = BUILDINGS[defId]?.builtBy || "builder"; return this.units.find(u => u.job === job) || this.units.find(u => u.job === "builder" || u.job === "carpenter") || this.units[0] || null; }
-  merchantU() { return this.units.find(u => u.job === "merchant") || null; }
-  /** 시장: 원자재(나무·돌·철)를 상인에게 팖. 상인 돈이 허락하는 만큼. */
-  sellToMarket(u) {
-    const m = this.merchantU(), items = { wood: 0, stone: 0, iron: 0 }; let coins = 0;
-    if (!this.marketB() || !m || m === u) return { items, coins };
-    for (const k of E.RAW) {
-      const price = this.prices[k] ?? this.rawBase(k), n = Math.min(u.inv[k] || 0, Math.floor((m.coins || 0) / price)); if (!n) continue;
-      const c = n * price; u.inv[k] -= n; m.raw[k] += n; m.coins -= c; u.coins = (u.coins || 0) + c; items[k] = n; coins += c;
+  takeBonus(b) { const n = this.bonusDue(b); if (n) b.bonusPaid = (b.bonusPaid || 0) + n; return n; }
+  /** 예전 저장(값 없는 건설 전): 금고가 맡아 둔 설계비(feeHeld, 아직 아무 갈매미에게도 안 감)는 돈의 합에 들어 있던 돈 → 사라지거나 두 번 나가지 않게.
+   *  · 짓는 중: 금고로 되돌리고 같은 값을 웃돈 품삯(b.bonus)으로 → 결국 짓는 갈매미에게 한 번만 감
+   *  · 다 지음(예전 ⚡ 완공 저장): 예전 규칙대로 그 건물을 짓는 직업 갈매미에게(없으면 금고로)
+   *  이미 건축가에게 간 설계비(feeTo)는 그대로 두고 웃돈도 없음(두 번 주지 않음) · 철거 환불도 없음 */
+  heldFeesFromSave(list) {
+    for (const [b, fee] of list) {
+      if (!(fee > 0)) continue;
+      if (!this.isDone(b)) { this.bank.vault += fee; this.bank.fees = Math.max(0, this.bank.fees - fee); b.bonus = (b.bonus || 0) + fee; continue; }
+      const job = BUILDINGS[b.defId]?.builtBy || "builder", t = this.units.find(u => u.job === job) || this.units.find(u => u.job === "builder" || u.job === "carpenter") || this.units[0];
+      if (t) t.coins = (t.coins || 0) + fee; else this.bank.vault += fee;
     }
-    this.emit("market", { u, kind: "sell", items, coins }); return { items, coins };
   }
-  /** 상인: 사 들인 원자재를 가공(목재·석재·철괴). 가공한 개수를 돌려줌. */
-  processRaw(m) { let n = 0; for (const k of E.RAW) { const c = m.raw[k] || 0; m.raw[k] = 0; m.goods[k] = (m.goods[k] || 0) + c; n += c; } return n; }
-  /** 상인: 가공품을 공식은행에 팖 → 새 돈, 은행 창고(공사 재료)로 */
-  sellProcessed(m) {
-    if (this.monOn()) return this.sellProcessedMon(m);
-    let coins = 0; const items = { ...m.goods };
-    for (const k of E.RAW) { const n = m.goods[k] || 0; if (!n) continue; coins += n * E.BANK_PROCESSED[k]; this.res[k] = (this.res[k] || 0) + n; m.goods[k] = 0; }
-    if (coins) this.issue(m, coins);
-    this.emit("bank", { u: m, items, coins }); return { items, coins };
+  // ---- 🪵 원자재 매입(상인 B안): 상인 직업 없음. 나무·돌·철을 든 갈매미가 은행 창구(시장 당번이 근무 중이면 시장 창구)에서 바로 팖 → 은행 창고(공사 재료)로.
+  //  · 값: 원자재 기본값(2·3·6) × 물가 × 창고 배수(E.marketPrice: 은행 창고에 많이 쌓인 것은 싸게, 모자라면 비싸게) = this.prices[k](5초마다 updatePrices)
+  //  · 중앙은행이 켜진 섬: 금고에서, 오늘 매입 예산(monLeft)과 금고 여윳돈(금고 − BUY_KEEP × P) 안에서만(buyLeft). 못 산 것은 가방에 남고 다음 날 팖(벌점 없음)
+  //  · 중앙은행이 없는 섬(bank.mon == null, 옛 규칙): 예전 은행 팔기처럼 원자재 값(E.BANK_BUY 2·3·6)을 새 돈으로(issue)
+  //  · 다듬기(원자재 → 가공품)는 없음: 산 그대로 공사 재료
+  /** 지금 원자재를 받는 창구: 시장 당번이 근무 중인 시장이 있으면 그 시장, 아니면 은행(은행이 없으면 시장). 없으면 null */
+  rawCounter() {
+    for (const b of this.markets()) { const k = this.keeperOf(b); if (k && this.onShiftNow(k)?.b === b) return b; }
+    const bk = this.bankB(), mk = this.marketB(); return [bk, mk].find(b => b && this.isOpen(b)) || null;   // 🕘 닫힌 창구는 안 씀(hours.js)
   }
-  /** 중앙은행 판 가공품 매입(금고에서 냄, 새로 찍지 않음): 오늘 남은 예산과 금고 여윳돈(금고 − BUY_KEEP × P) 안에서만. 못 사는 가공품은 상인 가방에 남아 다음 날 팖 */
-  sellProcessedMon(m) {
-    const mon = this.bank.mon, items = { wood: 0, stone: 0, iron: 0 }, left0 = this.monLeft(); let left = this.buyLeft(), coins = 0;
-    for (const k of [...E.RAW].sort((a, b) => (this.res[a] || 0) - (this.res[b] || 0))) {   // 창고에 적은 것부터(늘 나무부터 사면 예산이 작은 날 돌이 안 들어와 공사가 멈춤: 검토 시뮬 2일마다 100 찍기 씨앗 17, 25일째 상인 가방 석재 2,765개·창고 돌 0)
-      const n = m.goods[k] || 0, price = this.procPrice(k), can = Math.min(n, Math.floor(left / price)); if (!(can > 0)) continue;
-      items[k] = can; coins += can * price; left -= can * price; this.res[k] = (this.res[k] || 0) + can; m.goods[k] -= can;
+  /** 원자재 1개 매입 값(물가·창고 배수를 곱한 오늘 값) */
+  rawPrice(k) { return this.prices[k] ?? this.rawBase(k); }
+  /** 갈매미 AI: 원자재를 팔러 가도 될까 = 가방의 원자재 중 오늘 남은 예산·금고 여윳돈으로 1개라도 살 수 있는 게 있음(없으면 헛걸음하지 않고 다음 날 팖) */
+  rawCanSell(u) {
+    if (!(E.total(E.rawOf(u)) > 0)) return false; if (!this.monOn()) return true;
+    const left = this.buyLeft(); return E.RAW.some(k => (u.inv[k] || 0) > 0 && this.rawPrice(k) <= left);
+  }
+  /** 원자재 팔기(은행·시장 창구): 은행 창고에 적은 것부터 산다. { items, coins } */
+  sellRaw(u) {
+    const items = { wood: 0, stone: 0, iron: 0 }; let coins = 0;
+    const at = (u.insideBuildingId && this.buildings.get(u.insideBuildingId)) || this.rawCounter();
+    if (this.monOn()) {
+      const mon = this.bank.mon, left0 = this.monLeft(); let left = this.buyLeft();
+      for (const k of [...E.RAW].sort((a, b) => (this.res[a] || 0) - (this.res[b] || 0))) {   // 창고에 적은 것부터(예산이 작은 날에도 돌·철이 들어오게)
+        const price = this.rawPrice(k), can = Math.min(u.inv[k] || 0, Math.floor(left / price)); if (!(can > 0)) continue;
+        items[k] = can; coins += can * price; left -= can * price; u.inv[k] -= can; this.res[k] = (this.res[k] || 0) + can;
+      }
+      mon.left = left0 - coins; mon.used += coins;
+      if (coins) this.payOut(u, coins, "buy");
+      if (!mon.flags.cap && left < Math.min(...E.RAW.map(k => this.rawPrice(k)))) { mon.flags.cap = 1; this.emit("capFull", { cap: mon.cap }); }
+    } else {
+      for (const k of E.RAW) { const n = u.inv[k] || 0; if (!n) continue; items[k] = n; coins += n * E.BANK_BUY[k]; u.inv[k] = 0; this.res[k] = (this.res[k] || 0) + n; }
+      if (coins) this.issue(u, coins);
     }
-    mon.left = left0 - coins; mon.used += coins;
-    if (coins) this.payOut(m, coins, "buy");
-    if (!mon.flags.cap && left < Math.min(...E.RAW.map(k => this.procPrice(k)))) { mon.flags.cap = 1; this.emit("capFull", { cap: mon.cap }); }
-    this.emit("bank", { u: m, items, coins }); return { items, coins };
+    this.noteRaw(u, items, coins, at);
+    const o = at?.door || u, dist = b => Math.hypot(b.door.x - o.x, b.door.z - o.z);
+    const st = E.total(items) > 0 ? this.storeBs().filter(b => this.matRoom(b) > 0).sort((a, b) => dist(a) - dist(b) || String(a.id).localeCompare(String(b.id)))[0] : null;   // 🏚️ 산 재료는 창구에서 가장 가까운 자리 있는 저장고로(자리만큼, 나머지는 은행 창고) → 건축가가 가까운 창고에서 꺼내 감
+    const put = st ? this.matPut(st, items) : null; if (put && Object.keys(put).length) this.emit("storeMat", { u, b: st, items: put });
+    this.emit("market", { u, kind: "sell", items, coins, wh: true, b: at || null, at: at ? CT.counterKind(BUILDINGS[at.defId]) : null }); return { items, coins };
   }
-  /** 상인 AI(unitBrain chooseNext): 은행에 가도 될까 = 가방의 가공품 중 오늘 남은 예산·금고 여윳돈으로 1개라도 살 수 있는 게 있음(없으면 헛걸음하지 않고 다음 날 팖) */
-  bankCanBuy(u) {
-    if (!(E.total(u?.goods) > 0)) return false; if (!this.monOn()) return true;
-    const left = this.buyLeft(); return E.RAW.some(k => (u.goods[k] || 0) > 0 && this.procPrice(k) <= left);
+  /** 오늘 원자재 매입 기록(시장·은행 카드 「오늘 산 재료」, 저장 안 함: 다시 열면 그날 0부터) */
+  noteRaw(u, items, coins, at) {
+    const d = newsDay(this.time); let t = this.rawToday; if (!t || t.d !== d) t = this.rawToday = { d, n: 0, coins: 0, items: { wood: 0, stone: 0, iron: 0 }, who: [], at: { bank: 0, market: 0 } };
+    const n = E.total(items); if (!(n > 0)) return;
+    for (const k of E.RAW) t.items[k] += items[k] || 0; t.n += n; t.coins += coins;
+    const kind = at ? CT.counterKind(BUILDINGS[at.defId]) : null; if (kind) t.at[kind] += n;
+    const w = t.who.find(x => x.id === u.unitId); if (w) { w.n += n; w.coins += coins; } else t.who.push({ id: u.unitId, name: u.name, n, coins });
+  }
+  /** 오늘 원자재 매입 { n, coins, items, who: [{ name, n, coins }], at: { bank, market } }(없으면 0) */
+  rawTodayInfo() { const d = newsDay(this.time), t = this.rawToday; return t && t.d === d ? t : { d, n: 0, coins: 0, items: { wood: 0, stone: 0, iron: 0 }, who: [], at: { bank: 0, market: 0 } }; }
+  /** 옛 저장의 상인 갈매미(상인 B안): 갈매미는 그대로 두고 직업만 바꿈(가장 적은 직업, population.js jobForMerchant). 상인 가방의 원자재·가공품은 그 갈매미 가방(원자재)으로 → 창구에서 팖 */
+  retireMerchants() {
+    const done = [...this.buildings.values()].filter(b => this.isDone(b)), out = [];
+    for (const u of this.units) {
+      if (u.job !== "merchant") continue;
+      u.job = P.jobForMerchant(this.units, P.placesOf(done), EV.formJob(EV.formOf(u)));
+      for (const k of E.RAW) { const n = (u.raw?.[k] || 0) + (u.goods?.[k] || 0); if (n) u.inv[k] = (u.inv[k] || 0) + n; }
+      u.raw = { wood: 0, stone: 0, iron: 0 }; u.goods = { wood: 0, stone: 0, iron: 0 };
+      if (u.insideAct === "merchant" || u.insideAct === "process") { u.insideAct = null; u.timer = 0; }   // 시장 안에서 일하던 채로 저장됨 → 그냥 나옴
+      if (u.state === UnitState.Trade || u.state === UnitState.GoTrade) { u.state = UnitState.Idle; u.timer = 0; u.path = null; }
+      u.processing = false; out.push(u);
+    }
+    return out;
   }
   /** 금고가 저절로 나가는 돈(매입·이자·축하금)을 내고도 남기는 돈 = BUY_KEEP × P(중앙은행이 꺼졌으면 0) */
   vaultKeep() { return this.monOn() ? MON.BUY_KEEP * this.bank.mon.P : 0; }
@@ -657,22 +859,18 @@ export class World {
     this.emit("bank", { u, items, coins }); return { items, coins };
   }
   /** 공사 한 바퀴 품삯: 금고에서(새로 찍지 않음). 금고가 모자라거나 이미 밀린 게 있으면 밀림(일은 계속) → 금고에 돈이 들어오면 나눠 갚음.
-   *  b가 갈매미 주문 공사(b.order)면 금고가 아니라 주문한 갈매미 돈에서(payOrder), 다 지었으면 남은 돈을 돌려줌 */
-  payWage(u, b = null) {
+   *  b가 갈매미 주문 공사(b.order)면 금고가 아니라 주문한 갈매미 돈에서(payOrder), 다 지었으면 남은 돈을 돌려줌. site: 공사 한 바퀴(웃돈 몫을 얹음, unitBrain) */
+  payWage(u, b = null, site = false) {
     if (!this.economy || !u) return;
-    const WG = this.wage();                                                        // 품삯 = round(2 × 물가)
-    if (b?.order || b?.orderBy != null) { const n = this.payOrder(b, WG); u.coins = (u.coins || 0) + n; if (b.order && this.isDone(b)) this.settleOrder(b); return; }   // 이미 정산된 주문 공사(orderBy)의 마지막 품삯도 금고가 아니라 주문한 갈매미 지갑에서
+    if (b?.order || b?.orderBy != null) { const n = this.payOrder(b, this.wage()); u.coins = (u.coins || 0) + n; if (b.order && this.isDone(b)) this.settleOrder(b); return; }   // 이미 정산된 주문 공사(orderBy)의 마지막 품삯도 금고가 아니라 주문한 갈매미 지갑에서(주문 공사엔 웃돈 없음)
+    const WG = this.wage() + (site ? this.takeBonus(b) : 0);                      // 품삯 = round(2 × 물가) + 공사 웃돈 몫(공사 바퀴만)
     this.settleOwed();
     if (this.bank.vault >= WG && !(u.wageOwed > 0)) { this.bank.vault -= WG; this.bank.wages += WG; this.led("wages", WG); u.coins = (u.coins || 0) + WG; this.emit("wage", { u, b, n: WG }); this.checkLow(); return; }   // wage: 금고 칩 −n·공사장 위 🪙−n(ui/vaultFx.js · 밀린 품삯 갚기는 wagePaid)
     u.wageOwed = (u.wageOwed || 0) + WG; this.bank.owed += WG;
     emote(u, "품삯이 밀렸어…", 2); this.emit("wageOwed", { u, n: WG, b }); this.vaultShort("wage", u);
   }
-  /** 시장에서 낸 돈: 상인이 가판에 있으면 몫을 주고 나머지는 금고로(회수) */
-  pay(u, price, part = null) {
-    u.coins -= price; const m = this.units.find(o => o.job === "merchant" && o.state === UnitState.Trade);
-    const cut = m && m !== u ? Math.min(price, E.COMMISSION) : 0; if (cut) m.coins = (m.coins || 0) + cut;
-    this.deposit(price - cut, "returned", part);
-  }
+  /** 시장에서 낸 돈: 모두 금고로(회수). 상인 몫은 없음(상인 B안, 시장 당번은 자리에 있는 시간으로 품삯) */
+  pay(u, price, part = null) { u.coins -= price; this.deposit(price, "returned", part); }
 
   // ---- 갈매미 주문 공사(improve.js orderDeco): 주문한 갈매미가 놓을 때 맡긴 돈(b.order.left)으로 품삯·자재값을 냄. 금고는 품삯을 내지 않음
   /** 주문 열기: 갈매미 돈에서 cost를 떼어 공사장에 맡김 */
@@ -735,32 +933,21 @@ export class World {
   checkLow() { const bk = this.bank; if (this.economy && !bk.low && bk.vault < BK.VAULT_LOW) { bk.low = 1; this.emit("vaultLow", { vault: Math.floor(bk.vault) }); } }
   /** 화면용: "ok" | "low" | "empty" */
   vaultState() { const bk = this.bank; return bk.short || bk.vault < E.WAGE ? "empty" : bk.vault < BK.VAULT_LOW ? "low" : "ok"; }
-  /** 화면용: 이 건물을 놓을 때 금고에서 낼 설계비(경제가 없으면 0) */
-  feeFor(defId) {
-    if (!this.economy) return 0;
-    if (this.firstFree(defId)) return 0;
-    const fee = BK.scaled(BK.feeOf(defId), this.priceMult());
-    return this.rescueHouse(defId, fee) || this.rescueDeco(defId, fee) ? 0 : fee;
+  /** 값 없는 건설: 이 건물 공사의 웃돈 품삯 = 예전 설계비(기본값 × 성장 배수 × 물가, 경제가 없으면 0). 놓을 때 금고에서 안 나가고 짓는 갈매미에게 바퀴마다 나눠 감(takeBonus) */
+  bonusFor(defId) { return this.economy ? BK.scaled(BK.feeOf(defId), this.priceMult()) : 0; }
+  /** 공사 남은 기본 품삯 어림: 남은 바퀴(보통 건축가 망치 힘) × 지금 품삯 */
+  baseWagesLeft(need, hits = 0) { return Math.ceil(Math.max(0, need - hits) / (3 * BUILD_SPEED.common) - 1e-9) * this.wage(); }
+  /** 화면용: 이 건물 공사가 끝까지 줄 품삯 합(기본 + 웃돈) */
+  siteWageFor(defId) { if (!this.economy) return 0; const def = BUILDINGS[defId]; return this.baseWagesLeft(3 * (def.work ?? def.footprint.w * def.footprint.d)) + this.bonusFor(defId); }
+  /** 짓는 중인 공사장들이 앞으로 금고에서 줄 품삯 합(갈매미 주문 공사는 빼고) */
+  siteWagesLeft() {
+    let n = 0; for (const b of this.buildings.values()) if (!this.isDone(b) && !b.order && b.orderBy == null && !BUILDINGS[b.defId].fixed) n += this.baseWagesLeft(b.need, b.hits) + Math.max(0, (b.bonus || 0) - (b.bonusPaid || 0));
+    return n;
   }
-  /** 설계비 없는 첫 건물: 짓는 중 포함해 아직 하나도 없으면 0(철거하면 다시 첫 건물). 돈이 오가지 않을 뿐이라 돈의 합은 그대로
-   *  · 첫 시장: 금고로 돈이 돌아오는 첫 건물이라, 금고가 바닥나도 빠져나올 길을 남김
-   *  · 첫 풍차: 첫날 밤 불을 켜는 일이 금고 걱정과 엮이지 않게(둘째부터 설계비 15). 풍차는 처음부터 지을 수 있음(data/catalog.js) */
-  firstFree(defId) {
-    const def = BUILDINGS[defId], key = def?.market ? "market" : def?.power ? "power" : null;
-    return !!key && ![...this.buildings.values()].some(b => BUILDINGS[b.defId]?.[key]);
-  }
-  /** 막힘 풀기(금고가 말라도 할 일 하나는 남게): 값싼 장식(설계비 BK.DECO_FREE_MAX 이하 — 벤치·화단·가로등·깃발 줄…)은 금고가 그 설계비도 안 되면 설계비 없이.
-   *  재료·품삯은 그대로(품삯은 밀렸다가 돈이 들어오면 갚음) */
-  rescueDeco(defId, fee = BK.scaled(BK.feeOf(defId), this.priceMult())) {
-    return !!(this.economy && BUILDINGS[defId]?.deco && BK.feeOf(defId) <= BK.DECO_FREE_MAX && this.bank.vault < fee);
-  }
-  /** 막힘 풀기(인구 = 집 수): 금고가 작은 집 설계비도 안 되고, 집이 모자라 소환이 막혀 있고, 짓는 중인 보통 집이 없으면 작은 집 한 채는 설계비 없이 놓을 수 있음.
-   *  (금고 0 · 갈매미 수 = 집 수에서 영영 못 빠져나오는 일을 막음. 품삯은 그대로 금고에서 → 밀렸다가 돈이 들어오면 갚음) */
-  rescueHouse(defId, fee = BK.scaled(BK.feeOf(defId), this.priceMult())) {
-    if (defId !== "house" || !this.economy || this.bank.vault >= fee) return false;
-    if ([...this.buildings.values()].some(b => !this.isDone(b) && BUILDINGS[b.defId].house && !BUILDINGS[b.defId].forUnit)) return false;
-    return this.summonInfo().needHouse;
-  }
+  /** 금고가 앞으로 댈 품삯 = 밀린 품삯 + 짓는 중 공사 품삯 */
+  wagePending() { return this.bank.owed + this.siteWagesLeft(); }
+  /** 화면용 경고: 금고가 앞으로 댈 품삯 + 이번 공사 품삯(extra)이 금고보다 많음 → 품삯이 밀릴 수 있음(놓기는 막지 않음) */
+  wageShort(extra = 0, pend = this.wagePending()) { return !!this.economy && pend + extra > this.bank.vault; }
   /** 물가에 세는 다 지은 집·시설 수(bank.js growthCounts) */
   growthCount() { let n = 0; for (const b of this.buildings.values()) if (this.isDone(b) && BK.growthCounts(BUILDINGS[b.defId])) n++; return n; }
   /** 지금 물가 배수(경제가 없으면 1). 설계비·집값에 곱함 */
@@ -777,7 +964,7 @@ export class World {
   housePrice(b) { const def = BUILDINGS[typeof b === "string" ? b : b?.defId]; return BK.scaled(def?.price || 30, this.priceMult()); }
   /** 집 거래 판단 { ok, price, down, loan, reason }(난수 안 씀). 값은 지금 물가로 */
   houseDeal(u, b) {
-    if (this.monOn()) return BK.houseDealFor(this.housePrice(b), (u.coins || 0) + (u.saved || 0), this.bank.vault, true, MON.downShare(this.bank.mon.rate / 100, BK.LOAN_DOWN));   // 예금도 집값에 씀 · 계약금 비율은 금리를 따라감
+    if (this.monOn()) return BK.houseDealFor(this.housePrice(b), (u.coins || 0) + (u.saved || 0), this.bank.vault, true, MON.downShare(this.rateNow() / 100));   // 예금도 집값에 씀 · 계약금 비율은 오늘 기준금리를 따라감(공사 수요 길, rate.js downShareOf)
     return BK.houseDealFor(this.economy ? this.housePrice(b) : BUILDINGS[b.defId].price || 30, u.coins, this.bank.vault, this.economy);
   }
   /** 화면용: 갈매미 대출 { left, per, days } 또는 null */
@@ -787,12 +974,11 @@ export class World {
     if (u.loanRefused) return; u.loanRefused = true; const bk = this.bank; bk.need = Math.max(bk.need || 0, deal.loan + BK.LOAN_RESERVE);
     emote(u, "은행에 돈이 없대…", 2.5); this.emit("loanRefused", { u, loan: deal.loan }); if (bk.vault < BK.VAULT_LOW) this.vaultShort("loan", u);
   }
-  /** 마을 날이 바뀔 때 한 번(난수 안 씀): 대출 상환을 먼저 받고, 남은 돈으로 세금 */
+  /** 마을 날이 바뀔 때 한 번(난수 안 씀): 대출 상환을 먼저 받고(이자는 collectDues가 다 갚은 날에만), 남은 돈으로 세금 */
   stepBank() {
     const bk = this.bank, d = newsDay(this.time); if (d === bk.day) return;
     const prev = bk.day; bk.day = d; if (!this.economy) return;
     const mon = this.monOn() ? bk.mon : null;
-    if (mon) for (const u of this.units) if (u.loan && u.loan.left > 0) u.loan.left = Math.ceil(u.loan.left * (1 + mon.rate / 100 + 0.01));   // 대출 이자(금리 + 1%p, 갚을 때 금고로)
     for (const b of this.buildings.values()) if (b.order && this.isDone(b)) this.settleOrder(b);   // 다 지었는데 마지막 품삯 전에 일이 끊긴 주문 공사: 남은 돈 돌려줌
     const { total, n } = this.collectDues(true);
     this.emit("tax", { total, n });
@@ -805,19 +991,42 @@ export class World {
     for (const u of this.units) {
       const out = talk && !u.insideBuildingId; let said = false;
       if (u.loan) {
-        const k = BK.repayOf(u.loan, u.coins);
-        if (k) { u.coins -= k; u.loan.left -= k; bk.repaid += k; repaid += k; this.deposit(k, "returned", "repay"); }
-        if (u.loan.left <= 0) { u.loan = null; if (talk) emote(u, "🏠 집값 다 갚았다!", 2.4); said = true; this.emit("loanPaid", { u }); }
+        u.loan = BK.loanDay(u.loan, this.monOn() ? this.rateNow() : null);    // 이자(밀린 몫이 없을 때만, 처음 빚의 LOAN_CAP배까지) + 오늘 몫을 밀린 몫에(bank.js)
+        const k = u.loan ? BK.repayOf(u.loan, u.coins, u.saved, this.repayKeep(u)) : 0;   // 주머니(REPAY_KEEP · 옷값은 남김, repayKeep) → 모자라면 예금에서
+        if (k) { this.takeRepay(u, k); repaid += k; }
+        if (!u.loan) { if (talk) emote(u, "🏠 집값 다 갚았다!", 2.4); said = true; this.emit("loanPaid", { u }); }
         else if (!k && out) { emote(u, "집값은 다음에 갚을게…", 2); said = true; }
       }
-      const t = BK.taxOf(u.coins); if (!t) continue;
+      const t = BK.taxOf(u.coins, this.taxRate()); if (!t) continue;
       u.coins -= t; this.deposit(t, "tax"); total += t; n++;
       if (out && !said) emote(u, `🏦 -${t}`, 1.6);
     }
     return { total, n, repaid };
   }
 
-  // ---- 중앙은행(monetary.js): 물가 P · 🖨 하루 발행(가공품 매입 한도) · 🏦 금리(예금·대출) · 🎁 축하 나눠주기 · 🤖 자동
+  /** 대출을 갚고도 주머니에 남길 돈: REPAY_KEEP과 밥값 두 번어치 중 큰 것, 추웠던 적이 있어 다음 옷을 사야 하는 갈매미는 옷값 + 밥값 두 번어치(unitBrain이 옷을 사러 가는 문턱).
+   *  낮 동안 갚기가 REPAY_KEEP 위를 5초마다 다 가져가 빚진 갈매미가 겨우내 목도리·외투를 못 사던 것을 막음(밥과 같이 옷도 빚보다 먼저) */
+  repayKeep(u) {
+    const cw = (u.feltCold || 0) >= 1 && this.shopB() ? CLO.nextClothes(u) : null, meals = 2 * this.foodPrice();   // 밥값 두 번어치: 물가 P가 2까지 오르면 음식 값이 10까지 → REPAY_KEEP 10이 한 끼뿐이라 늘 둘 중 큰 쪽
+    return Math.max(BK.REPAY_KEEP, meals, cw ? CLOTHES[cw].price + meals : 0);
+  }
+  /** 대출 k 갚기(repayOf가 정한 돈): 주머니(repayKeep 위) → 모자라면 예금에서 → 금고(장부 repay) */
+  takeRepay(u, k) {
+    const c = Math.min(k, Math.max(0, (u.coins || 0) - this.repayKeep(u))); u.coins -= c; if (k > c) u.saved = Math.max(0, (u.saved || 0) - (k - c));
+    u.loan = BK.loanPay(u.loan, k); this.bank.repaid += k; this.deposit(k, "returned", "repay");
+  }
+  /** 낮 동안 갚기(5초마다, 난수 안 씀): 밀린 몫이 있는 갈매미가 주머니에 repayKeep보다 많이 가지면 그만큼 바로 갚음(예금은 안 건드림).
+   *  번 돈을 날이 바뀌기 전에 다 써 버려 늘 0~10닢으로 날을 넘기던 일을 막음. 다 갚으면 날이 바뀔 때처럼 말풍선 · loanPaid */
+  payDueLoans() {
+    if (!this.economy) return;
+    for (const u of this.units) {
+      const l = u.loan, keep = l && l.due > 0 ? this.repayKeep(u) : 0; if (!l || !(l.due > 0) || (u.coins || 0) <= keep) continue;
+      const k = BK.repayOf(l, u.coins, 0, keep); if (!k) continue; this.takeRepay(u, k);
+      if (!u.loan) { if (!u.insideBuildingId) emote(u, "🏠 집값 다 갚았다!", 2.4); this.emit("loanPaid", { u }); }
+    }
+  }
+
+  // ---- 중앙은행(monetary.js): 물가 P · 🖨️ 하루 발행(가공품 매입 한도) · 🏦 금리(예금·대출) · 🎁 축하 나눠주기 · 🤖 자동
   /** 중앙은행 규칙이 켜졌나(경제 마을) */
   monOn() { return !!(this.economy && this.bank?.mon); }
   /** 지금 물가(경제가 없으면 1) */
@@ -830,47 +1039,42 @@ export class World {
   wage() { return this.monOn() ? MON.scaleP(E.WAGE, this.bank.mon.P, 1) : E.WAGE; }
   /** 오늘 남은 매입 한도(처음이면 단계 × 마릿수로 채움) */
   monLeft() { const m = this.bank.mon; if (m.left == null) { m.cap = MON.capOf(m.step, this.units.length); m.left = m.cap; m.used = 0; } return m.left; }
-  /** 일감 없음 시간 재기(5초마다): 원자재 CARRY개 이상을 들었는데 상인 돈이 가장 싼 원자재 값보다 적음 */
-  tallyJobless(dt) {
-    if (!this.monOn()) return; const m = this.merchantU(); if (!m || (m.coins || 0) >= Math.min(this.prices.wood, this.prices.stone)) return;
-    for (const u of this.units) if (u !== m && E.total(E.rawOf(u)) >= E.CARRY) u.jlSecs = (u.jlSecs || 0) + dt;
-  }
   /** 마을 날이 바뀔 때(stepBank 끝, 난수 안 씀): 예금 이자·옮기기 → 저녁 장보기 → 물가 → (자동이면) 발행 단계 → 오늘 한도 채우기 */
   stepMon(d) {
-    const bk = this.bank, mon = bk.mon, n = this.units.length, m = this.merchantU(), r = mon.rate / 100, P = mon.P;
+    const bk = this.bank, mon = bk.mon, n = this.units.length;
     mon.days++;
+    this.applyRate(d);                                                             // 🏛️ 기준금리(R4): 은행장은 어제 물가로 귀띔만 하고, 플레이어가 고른 다음 날 금리를 오늘부터 듦
+    const r = mon.rateOn / 100, V = RT.demandOf(mon.rateOn), P = mon.P;
     const usedShare = mon.cap > 0 ? mon.used / mon.cap : 1;                        // 어제 한도 중 쓴 몫(자동 와인드업 방지)
-    let jl = 0; for (const u of this.units) { if ((u.jlSecs || 0) > MON.JOBLESS_SECS) { u.jlDay = d; jl++; } u.jlSecs = 0; }
-    mon.jlShare = jl / Math.max(1, n);
     // 예금: 이자(금고에서, 한 마리 ICAP × P까지. 금고 여윳돈이 모자라면 같은 비율로 줄임) → 목표 쪽으로 하루에 절반씩
     const want = this.units.map(u => MON.interestOf(u.saved, r, P)), wantSum = want.reduce((a, x) => a + x, 0), pay = MON.payableOf(wantSum, bk.vault, P);
     let interest = 0;
     this.units.forEach((u, i) => {
       const it = wantSum > 0 ? Math.floor(want[i] * pay / wantSum) : 0; if (it > 0) { u.saved = (u.saved || 0) + it; interest += it; u.intDay = d; }
-      const mv = MON.saveMove(u.coins, u.saved, r, P, u.job === "merchant"); if (mv) { u.saved = (u.saved || 0) + mv; u.coins -= mv; }
+      u.saveDue = MON.saveMove(u.coins, u.saved, r, P);          // 🏦 예금 옮기기: 오늘 몫을 정해 두면(저장 안 함) 갈매미가 은행 창구에 와서 맡기거나 찾음(world/counter.js · bankSave)
     });
     if (interest) { bk.vault -= interest; bk.interest += interest; this.led("interest", interest); this.checkLow(); }
-    // 저녁 장보기: 여윳돈의 SHOP. 그중 SHOP_MERCHANT는 상인에게, 나머지는 은행 가게(창고 가공품을 WARE_KEEP개 넘게 있으면 그것부터)에서 → 금고(장부 evening)
+    // 저녁 장보기: 여윳돈의 SHOP → 은행 가게(창고 재료를 WARE_KEEP개 넘게 있으면 그것부터)에서 → 금고(장부 evening). 상인이 없어 예전 60% 상인 몫(SHOP_MERCHANT)도 모두 금고로
     let toVault = 0;
     for (const u of this.units) {
-      const s = MON.shopOf(u.coins, P, u.job === "merchant", !!m && m !== u); if (!(s.x > 0)) continue;
+      const s = MON.shopOf((u.coins || 0) - Math.max(0, u.saveDue || 0), P, false, false, V); if (!(s.x > 0)) continue;   // V: 금리가 높으면 덜 씀(rate.js demandOf)   // 맡기기로 정한 몫은 쓰지 않음(예전엔 장보기 전에 이미 예금으로 옮김)
       let rest = s.rest, burn = 0;
       for (const k of ["wood", "stone"]) { const price = this.procPrice(k), can = Math.min(Math.floor(rest / price), Math.max(0, (this.res[k] || 0) - MON.WARE_KEEP)); if (can > 0) { this.res[k] -= can; burn += can * price; rest -= can * price; } }
-      burn += rest; if (s.toM) m.coins = (m.coins || 0) + s.toM;
-      u.coins -= s.toM + burn; toVault += burn; u.shopDay = d;
+      burn += rest; u.coins -= burn; toVault += burn; u.shopDay = d;
     }
     this.deposit(toVault, "returned", "evening");
     // 물가: 주머니 돈 ÷ (RREF × 만든 물건)을 천천히 따라감(적응 기간엔 그대로)
-    const A = this.moneySupply(); mon.Yd.push(mon.made); mon.made = 0; while (mon.Yd.length > 3) mon.Yd.shift();
+    const A = this.moneySupply() - this.units.reduce((a, u) => a + Math.max(0, u.saveDue || 0), 0); mon.Yd.push(mon.made); mon.made = 0; while (mon.Yd.length > 3) mon.Yd.shift();
     const Ybar = Math.max(1, mon.Yd.reduce((a, x) => a + x, 0) / mon.Yd.length);
-    mon.Pstar = MON.targetP(A, MON.yEff(Ybar, n));
+    mon.Pstar = MON.targetP(A, MON.yEff(Ybar, n)) * V * (1 + (mon.push || 0)); mon.push = 0;   // MV = PY: 금리가 돈이 도는 빠르기 V를 바꿈 · 🖨️ 긴급 발행 다음 날 +3%
     const adapting = mon.adapt > 0; if (adapting) mon.adapt--;
     mon.pi = adapting ? 0 : MON.piOf(mon.Pstar, mon.P); mon.P = MON.nextP(mon.P, mon.pi);
     if (!mon.started) { mon.started = 1; this.emit("monStart", {}); }
-    // 자동: 하루 한 칸
-    if (mon.auto && !adapting) {
-      const i = Math.max(0, MON.STEPS.indexOf(mon.step)), k = MON.autoStep(i, mon.pi, mon.P, mon.jlShare, usedShare);
-      if (k !== i) { this.emit("monAuto", { from: mon.step, to: MON.STEPS[k], up: k > i }); mon.step = MON.STEPS[k]; }
+    // 자동: 하루 한 칸. 금고가 남아돎이면(띠 vaultBand, 저녁 장보기를 넣은 뒤) 물가 대신 금고를 봄: 내리지 않고 한 칸 올림(출구인 원자재 매입을 엶).
+    //  손으로 고른 단계(setIssue → auto 꺼짐)는 이 블록을 안 거치므로 그대로 지킴
+    if (mon.auto && !adapting) {   // vw = 금고 한 낱말(vaultLook: 띠 + 얼마 안 남음이면 모자람) — 화면 낱말과 같은 판정
+      const vw = this.vaultLook().key, i = Math.max(0, MON.STEPS.indexOf(mon.step)), k = MON.autoStep(i, mon.pi, mon.P, usedShare, vw);
+      if (k !== i) { this.emit("monAuto", { from: mon.step, to: MON.STEPS[k], up: k > i, why: vw === "idle" ? "idle" : null }); mon.step = MON.STEPS[k]; }
     }
     mon.cap = MON.capOf(mon.step, n); mon.left = mon.cap; mon.used = 0; mon.flags.cap = 0; mon.printed = 0;
     // 소식(사태마다 한 번)
@@ -880,18 +1084,174 @@ export class World {
     if (mon.downRun >= 3) { if (!f.defl) { f.defl = 1; this.emit("deflation", { P: mon.P }); } } else if (!mon.downRun) f.defl = 0;
     mon.stableRun = !adapting && MON.stableDay(mon.pi) ? mon.stableRun + 1 : 0;
     if (mon.stableRun >= MON.STABLE_DAYS) { if (!f.stable) { f.stable = 1; this.emit("priceStable", { P: mon.P }); } } else if (!mon.stableRun) f.stable = 0;
-    mon.hist.push({ d, P: Math.round(mon.P * 1000) / 1000, pi: Math.round(mon.pi * 10000) / 10000, step: mon.step, rate: mon.rate, A, saved: this.units.reduce((a, u) => a + (u.saved || 0), 0) });
+    this.checkIdle();                                                              // 금고 「남아돎」: 은행장 한 줄(사태마다 한 번)
+    mon.hist.push({ d, P: Math.round(mon.P * 1000) / 1000, pi: Math.round(mon.pi * 10000) / 10000, step: mon.step, rate: mon.rateOn, A, saved: this.units.reduce((a, u) => a + (u.saved || 0), 0) });
     while (mon.hist.length > MON.HIST_DAYS) mon.hist.shift();
   }
-  /** 🖨 하루 발행 단계를 고름(STEPS 값). 고르면 자동은 꺼짐. 다음 마을 날부터 한도에 들어감 */
+  /** 🖨️ 하루 발행 단계를 고름(STEPS 값). 고르면 자동은 꺼짐. 다음 마을 날부터 한도에 들어감 */
   setIssue(step) {
     const mon = this.bank.mon; if (!this.monOn() || !MON.STEPS.includes(step)) return false;
     const from = mon.step; mon.step = step; mon.auto = false; if (from !== step) this.emit("monIssue", { from, to: step }); return true;
   }
-  /** 🏦 금리(%) 0~RATE_MAX. 다음 마을 날 예금·이자·대출 이자에 들어감 */
+  /** 🏛️ 기준금리(%) 0~RATE_MAX, 0.5%p 눈금. 다음 마을 날부터 듦(저금·장보기·집 사기·이자). 금리는 플레이어만 바꿈(은행장은 조언만, rateAdvice) */
   setRate(rate) {
-    const mon = this.bank.mon; rate = Math.round(rate); if (!this.monOn() || !(rate >= 0 && rate <= MON.RATE_MAX)) return false;
-    const from = mon.rate; mon.rate = rate; if (from !== rate) this.emit("monRate", { from, to: rate }); return true;
+    const mon = this.bank?.mon; if (!this.monOn() || !(+rate >= RT.RATE_MIN && +rate <= RT.RATE_MAX)) return false;
+    rate = RT.rateFix(rate); const from = mon.rate; mon.rate = rate;
+    if (from !== rate) this.emit("monRate", { from, to: rate }); return true;
+  }
+  /** 🧾 세율(0~0.1): 마을 세율(%) ÷ 100. 기본 5% */
+  taxRate() { return (this.agents?.tax ?? 5) / 100; }
+  /** 🧾 세율(%) 0~10, 1%p 눈금(은행 앱 기준금리 옆). 다음 세금 걷기부터 듦. 바꾸면 "taxPolicy" 일 → 주민 에이전트가 반응(agents/agentDirector.js) */
+  setTax(pct) {
+    pct = Math.round(+pct); if (!this.agents || !(pct >= 0 && pct <= 10)) return false;
+    const from = this.agents.tax; this.agents.tax = pct; if (from !== pct) this.emit("taxPolicy", { from, to: pct }); return true;
+  }
+  /** 다음 마을 날 들 기준금리(%): 플레이어가 고른 값(은행장 자동은 없앰, 2026-12-08) */
+  rateNext() { return this.monOn() ? this.bank.mon.rate : null; }
+  /** 🏛️ 지금 보여 줄 은행장 조언 { to, why, d } | null: 플레이어가 이미 그 값으로 정해 뒀으면 숨김 */
+  rateAdvice() { const mon = this.monOn() ? this.bank.mon : null, a = mon?.radv; return a && a.to !== mon.rate ? a : null; }
+  /** 오늘 들고 있는 기준금리(%). 중앙은행이 없으면 null */
+  rateNow() { return this.monOn() ? this.bank.mon.rateOn : null; }
+  /** 금리가 씀씀이에 주는 배수 V(rate.js demandOf, 2%에서 1). 경제가 없으면 1 */
+  demandNow() { return this.monOn() ? RT.demandOf(this.bank.mon.rateOn) : 1; }
+  /** 마을 날이 바뀔 때(stepMon 처음): 은행장이 어제 물가로 조언(rateAdvice, 금리는 안 바꿈)하고, 플레이어가 고른 다음 날 금리(rate)를 오늘 금리(rateOn)로. 바뀌면 rateMove.
+   *  조언은 오늘 금리를 들기 전에 냄: 같은 걸음에서 듣고 setRate하면(famesim RATE=auto) 예전 은행장 자동과 같은 날 듦. 플레이어가 이미 금리를 바꿔 뒀으면 조언하지 않음.
+   *  같은 조언은 ADVICE_GAP일 안에 다시 하지 않음(무시해도 날마다 조르지 않게) */
+  applyRate(d) {
+    const mon = this.bank.mon; let why = null;
+    mon.rquiet = (mon.rquiet || 0) + 1;
+    if (mon.adapt <= 0 && mon.rate === mon.rateOn) { const a = RT.autoRate(mon.rateOn, mon.P, mon.pi, mon.rquiet), old = mon.radv;
+      if (a.why && !(old && old.to === a.to && old.why === a.why && d - old.d < RT.ADVICE_GAP)) { mon.radv = { to: a.to, why: a.why, d }; why = a.why; this.emit("rateAdvice", { from: mon.rateOn, to: a.to, why: a.why, P: mon.P, d }); }
+      else if (!a.why) mon.radv = null; }
+    else if (mon.adapt > 0) mon.radv = null;                                       // 적응 기간엔 조언 없음: 지난 귀띔도 지움
+    const from = mon.rateOn; mon.rateOn = mon.rate; if (from !== mon.rateOn) { mon.rquiet = 0; mon.radv = null; }   // 플레이어가 금리를 바꿨으면(조언과 달라도) 지난 귀띔은 끝: 다음 마을 날 새 물가로 다시 셈
+    if (from !== mon.rateOn) this.emit("rateMove", { from, to: mon.rateOn, why, P: mon.P, d });
+  }
+  /** 금고 알맞음 띠 { need, lo, hi, word }(rate.js vaultBand): 최근 3일(오늘 빼고) 금고가 낸 설계비·품삯·예금 이자·축하금 */
+  vaultBand() {
+    const d = newsDay(this.time), outs = (this.bank?.ledger || []).filter(e => e.day < d).map(e => (e.fees || 0) + (e.wages || 0) + (e.interest || 0) + (e.grant || 0));
+    const b = RT.vaultBand(outs, this.units.length), v = Math.floor(this.bank?.vault || 0); let word = RT.vaultWord(v, b);
+    if (word === "idle" && v < this.vaultKeep()) word = "ok";   // 띠 윗선이 품삯 몫(BUY_KEEP × P)보다 낮은 작은 섬: 경고 얼굴은 「빠듯함」인데 판정이 「남아돎」(자동 매입 한 칸 올림·남는 돈 알림)이 되지 않게
+    return { ...b, word };
+  }
+  /** 금고 한 낱말(rate.js vaultLook): 위 칸·은행 앱 머리·띠 카드·자세히 보기가 모두 이것을 씀 → { key: empty|short|ok|idle, text } */
+  vaultLook() { return RT.vaultLook(this.economy ? this.vaultState() : "ok", this.monOn() ? this.vaultBand().word : null); }
+  /** 금고가 띠 위(남아돎)로 처음 올라가면 vaultIdle 한 번(띠 안으로 돌아오면 다시 알림) */
+  checkIdle() {
+    const mon = this.bank.mon, f = mon.flags, b = this.vaultBand();
+    if (this.vaultLook().key === "idle") { if (!f.idle) { f.idle = 1; this.emit("vaultIdle", { vault: Math.floor(this.bank.vault), hi: b.hi, tip: this.idleMode() }); } } else f.idle = 0;
+  }
+  /** 금고 남아돎 안내 갈래(rate.js idleTip): 손으로 정함 · 적응 중 · 맨 위 단계 · 자동 */
+  idleMode() {
+    const mon = this.bank?.mon; if (!mon) return "auto";
+    return !mon.auto ? "hand" : mon.adapt > 0 ? "adapt" : mon.step >= MON.STEPS[MON.STEPS.length - 1] ? "top" : "auto";
+  }
+  /** 금고 경고 얼굴(rate.js vaultFace): 위 칸·칩·은행 앱 잔액 카드·KPI가 씀. 경고 색·「!」는 금고 VAULT_LOW 미만이거나 품삯 몫(BUY_KEEP × P) 아래일 때만(「빠듯함」),
+   *  띠 「모자람」은 은행 앱 띠 카드에만(vaultLook). 판정(자동 매입·남아돎 알림)은 vaultLook 그대로 → { key: empty|tight|ok|idle, text } */
+  vaultFace() { const bk = this.bank || {}; return RT.vaultFace(this.economy ? this.vaultState() : "ok", this.monOn() ? this.vaultBand().word : null, this.economy && Math.floor(bk.vault || 0) < this.vaultKeep()); }
+
+  // ---- 🚩 마을 사업 · 🎪 잔치(보상 1단계 경제 코어, world/projects.js · world/feast.js). 플레이어가 부를 때만 돎(저절로 쓰지 않음 → 기본 판 경제는 그대로)
+  /** 남는 돈 쓰기의 멈춤선: 띠 가운데 · 품삯 몫(BUY_KEEP × P) · 경고선(VAULT_LOW) 중 큰 것, 갈매미가 YOUNG_GULLS마리 전인 새 섬은 처음 돈(VAULT_START)도.
+   *  품삯 몫·경고선: 붓기·잔치가 금고 경고를 스스로 켜지 않게. 새 섬: 갈매미가 한두 마리인 첫날엔 띠가 아주 작아(바닥 4 × 마릿수) 처음 받은 돈 300이
+   *  「남아돎」이 됨 → famesim(FAMESIM_SPEND)에서 첫날 그 돈을 써 버려 마을이 덜 자람(씨앗2 갈매미 19 → 9). 넘친 큰 섬에는 걸지 않음(돈 빠짐길을 막지 않게) */
+  rewardFloor() { const b = this.vaultBand(); return Math.max((b.lo + b.hi) / 2, this.vaultKeep(), BK.VAULT_LOW, this.units.length < YOUNG_GULLS ? BK.VAULT_START : 0); }
+  /** 사업 상태(옛 받침 은행에도) */
+  bizState() { const bk = this.bank; if (!bk.biz) bk.biz = PJ.newBiz(); return bk.biz; }
+  /** 잔치 상태(옛 받침 은행에도) */
+  feastState() { const bk = this.bank; if (!bk.feast) bk.feast = FEAST.newFeast(); return bk.feast; }
+  /** 🚩 지금 부을 수 있는 돈: 금고가 띠 윗선을 넘었을 때(남아돎)만, 멈춤선까지 · 지금 사업의 남은 값까지(0 = 못 부음) */
+  pourMax() {
+    if (!this.monOn() || this.vaultState() !== "ok" || this.vaultBand().word !== "idle") return 0;
+    const bk = this.bank; return Math.max(0, Math.floor(Math.min(bk.vault - this.rewardFloor(), PJ.bizLeft(this.bizState(), bk.mon.P))));
+  }
+  /** 갈매미 가방의 원자재 k를 n개까지, 돈 budget 안에서 삼(많이 가진 갈매미부터, 값 rawPrice). 금고 → 판 갈매미 주머니(이동). 금고·장부는 부른 쪽이 고침.
+   *  은행 창구 매입 길(sellRaw: 오늘 한도·만든 물건·창고)은 거치지 않음: 산 원자재는 사업·모닥불에 들어가 없어짐 → { n 산 개수, paid } */
+  buyBagRaw(k, n, budget) {
+    const price = this.rawPrice(k); let got = 0, paid = 0; if (!(n > 0) || !(price > 0) || !(budget >= price)) return { n: 0, paid: 0 };
+    for (const u of [...this.units].sort((a, b) => (b.inv?.[k] || 0) - (a.inv?.[k] || 0))) {
+      if (got >= n || budget - paid < price) break;
+      const can = Math.min(u.inv?.[k] || 0, n - got, Math.floor((budget - paid) / price)); if (!(can > 0)) continue;
+      u.inv[k] -= can; got += can; paid += can * price; u.coins = (u.coins || 0) + can * price;
+    }
+    return { n: got, paid };
+  }
+  /** 🚩 사업 정보(화면·famesim용) { step, lap, cost, paid, left, max 지금 부을 수 있는 돈, levels, poured 누계 } · 중앙은행이 없으면 null */
+  projectInfo() {
+    if (!this.monOn()) return null; const biz = this.bizState(), P = this.bank.mon.P, step = PJ.bizStep(biz);
+    return { step: { id: step.id, icon: step.icon, name: step.name }, lap: PJ.bizLap(biz), cost: PJ.bizCost(biz, P), paid: Math.floor(biz.paid), left: PJ.bizLeft(biz, P), max: this.pourMax(), levels: PJ.bizLevels(biz), poured: Math.floor(biz.poured || 0), done: biz.done.length };
+  }
+  /** 🚩 지금 사업에 금고 돈 x를 부음(없으면 부을 수 있는 만큼 다, pourMax까지). 붓는 돈의 절반까지 갈매미 가방 원자재를 사고(이동, 장부 bizbuy),
+   *  모자란 원자재는 은행 창고에서(공사용 WARE_KEEP개는 남김, 돈 안 움직임), 나머지 돈은 섬 밖 품삯(사라짐, 장부 works) → { ok, reason, poured, bag, works, raw, ware, finished } */
+  pourProject(x = null) {
+    const max = this.pourMax();
+    if (!(max > 0)) return { ok: false, reason: !this.monOn() ? "중앙은행이 있어야 사업에 부을 수 있어요" : "금고가 남아돎이고 짓기와 품삯 몫을 남기고도 돈이 남을 때 부을 수 있어요", poured: 0 };
+    x = Math.floor(x == null ? max : Math.min(max, Math.max(0, +x || 0))); if (!(x > 0)) return { ok: false, reason: "부을 돈이 없어요", poured: 0 };
+    const bk = this.bank, P = bk.mon.P, biz = this.bizState(), step = PJ.bizStep(biz), want = PJ.bizRawWant(step, x), cap = Math.floor(x * PJ.BIZ_BAG_SHARE);
+    let bag = 0; const raw = {}, ware = {};
+    for (const [k, n] of Object.entries(want)) {
+      const r = this.buyBagRaw(k, n, cap - bag); bag += r.paid; if (r.n) raw[k] = r.n;
+      const w = Math.max(0, Math.min(n - r.n, Math.floor((this.res[k] || 0) - MON.WARE_KEEP))); if (w > 0) { this.res[k] -= w; ware[k] = w; }
+    }
+    const works = x - bag; bk.vault -= x;
+    if (bag) { bk.bizbuy = (bk.bizbuy || 0) + bag; this.led("bizbuy", bag); }
+    if (works) { bk.works = (bk.works || 0) + works; this.led("works", works); }
+    const d = newsDay(this.time), r = PJ.bizPay(biz, x, P, d); bk.biz = r.biz;
+    this.emit("bizPour", { x, bag, works, raw, ware, step: step.id });
+    if (r.finished) this.emit("bizDone", { ...r.finished, name: step.name, icon: step.icon });
+    this.checkLow(); return { ok: true, reason: null, poured: x, bag, works, raw, ware, finished: r.finished };
+  }
+  /** 노점을 여는 섬 밖 상인 갈래(feast.js stallVendor: 비행선 승강장 → 무역 항구 → 배 → 손님). 그림·소식용 */
+  stallVendorNow() {
+    const built = id => [...this.buildings.values()].some(b => b.defId === id && this.isDone(b));
+    return FEAST.stallVendor({ airship: built("airshipDock"), port: built("tradePort"), boat: !!this.boat || this.guests.length > 0, guest: true });
+  }
+  /** 🎪 잔치 정보(화면·famesim용) { ok, why, reason, size 잔치 크기, stall 장터에서 나갈 돈 어림, n 연 횟수, vendor } · 중앙은행이 없으면 null */
+  feastInfo(kind = "mix") {
+    if (!this.monOn()) return null; const bk = this.bank, f = this.feastState(), floor = this.rewardFloor(), P = bk.mon.P;
+    const can = FEAST.feastCan({ mon: true, day: newsDay(this.time), lastDay: f.day, emDay: bk.mon.emDay, vault: bk.vault, floor, kind });
+    return { ...can, reason: can.why ? FEAST.FEAST_WHY[can.why] : null, size: FEAST.feastSize(bk.vault, floor, P, this.units.length), stall: this.units.reduce((a, u) => a + FEAST.stallSpend(u.coins, P), 0), n: f.n, vendor: this.stallVendorNow() };
+  }
+  /** 🎪 잔치를 엶(마을 하루 한 번, 금고가 멈춤선 위, 그날 긴급 발행을 안 했으면). kind: "mix" 섞음(기본) · "fire" 불꽃 · "bonfire" 모닥불.
+   *  🛍️ 장터: 갈매미가 주머니 여윳돈(20P 넘는 몫) × 0.15를 섬 밖 상인 노점에서 씀(주머니 → 섬 밖, 장부 stall) · 🔥 모닥불: 가방 원자재를 사서 태움(금고 → 갈매미, 장부 feast) ·
+   *  🎆 불꽃: 나머지가 섬 밖으로(장부 fete) → { ok, why, reason, kind, size, fire, bonfire, raw, stall, vendor } */
+  openFeast(kind = "mix") {
+    const info = this.feastInfo(kind); if (!info) return { ok: false, why: "mon", reason: FEAST.FEAST_WHY.mon };
+    if (!info.ok) return { ok: false, why: info.why, reason: info.reason };
+    const bk = this.bank, P = bk.mon.P, S = info.size, f = this.feastState(), d = newsDay(this.time);
+    let stall = 0; for (const u of this.units) { const x = FEAST.stallSpend(u.coins, P); if (x > 0) { u.coins -= x; stall += x; } }
+    if (stall) { bk.stallOut = (bk.stallOut || 0) + stall; this.led("stall", stall); }
+    const bonBudget = Math.floor(S * FEAST.bonfireShare(kind)); let bon = 0, raw = 0;
+    if (bonBudget > 0) {
+      const rawOf = u => E.RAW.reduce((a, k) => a + (u.inv?.[k] || 0), 0);
+      for (const u of [...this.units].sort((a, b) => rawOf(b) - rawOf(a))) {
+        for (const k of E.RAW) { const price = this.rawPrice(k), can = price > 0 ? Math.min(u.inv?.[k] || 0, Math.floor((bonBudget - bon) / price)) : 0;
+          if (can > 0) { u.inv[k] -= can; u.coins = (u.coins || 0) + can * price; bon += can * price; raw += can; } }
+        if (bonBudget - bon < 1) break;
+      }
+      if (bon) { bk.vault -= bon; bk.feastBuy = (bk.feastBuy || 0) + bon; this.led("feast", bon); }
+    }
+    const fire = kind === "bonfire" ? 0 : S - bon;
+    if (fire > 0) { bk.vault -= fire; bk.fete = (bk.fete || 0) + fire; this.led("fete", fire); }
+    const vendor = info.vendor, e = { d, kind, fire: Math.max(0, fire), bonfire: bon, raw, stall, vendor };
+    bk.feast = { day: d, n: (f.n || 0) + 1, log: [...(f.log || []), e].slice(-FEAST.FEAST_LOG) };
+    this.emit("feast", { ...e, size: S }); this.checkLow();
+    return { ok: true, why: null, reason: null, kind, size: S, fire: e.fire, bonfire: bon, raw, stall, vendor };
+  }
+  /** 🖨️ 긴급 발행 상태 { ready, wait 남은 마을 날, short 금고가 모자람, cost, max } */
+  emergInfo() {
+    if (!this.monOn()) return null; const mon = this.bank.mon, d = newsDay(this.time), st = this.vaultState(), short = st !== "ok" || this.vaultBand().word === "short", wait = RT.emergWait(mon.emDay, d);
+    const cost = MON.mintCost(RT.EMERG_MAX, this);
+    return { ready: wait === 0 && short, wait, short, cost, pay: MON.mintPayable(cost, this.mintPurse()), have: this.dreamPurse | 0, max: RT.EMERG_MAX };   // pay: 꿈방울 비용을 낼 수 있나 · have: 가진 꿈방울(#47)
+  }
+  /** 🏛️ 내일 예상(rate.js forecastDay): 기준금리 pct(%)로 다음 마을 날 하루치. 지금 금리 그대로일 때(base)와 함께 */
+  rateForecast(pct = this.rateNext()) {
+    if (!this.monOn()) return null; const mon = this.bank.mon;
+    const sale = this.housesForSale().map(b => this.housePrice(b)).sort((a, b) => a - b)[0] || 0;
+    const s = { P: mon.P, n: this.units.length, vault: this.bank.vault, adapt: mon.adapt, push: mon.push || 0, hasMerchant: false, pocket: this.moneySupply(),
+      Ybar: Math.max(1, mon.Yd.length ? mon.Yd.reduce((a, x) => a + x, 0) / mon.Yd.length : mon.made || 1),
+      gulls: this.units.map(u => ({ coins: u.coins || 0, saved: u.saved || 0, merchant: false, homeless: !u.home, price: sale })) };
+    const K = { saveMove: MON.saveMove, interestOf: MON.interestOf, shopOf: (c, P, me, hm, V) => MON.shopOf(c, P, me, hm && !me, V), payableOf: MON.payableOf, targetP: MON.targetP, yEff: MON.yEff, piOf: MON.piOf, nextP: MON.nextP };
+    return { pct: RT.rateFix(pct), now: mon.rateOn, at: RT.forecastDay(s, RT.rateFix(pct), K), base: RT.forecastDay(s, mon.rateOn, K), P: mon.P };
   }
   /** 🤖 자동 모드 켜기·끄기 */
   setAuto(on) { if (!this.monOn()) return false; this.bank.mon.auto = !!on; return true; }
@@ -902,14 +1262,16 @@ export class World {
     for (const u of this.units) this.payOut(u, per, "grant", false);
     mon.giftDay = d; this.emit("monGift", { per, n: this.units.length }); return per * this.units.length;
   }
-  /** 🖨 찍어내기(유일한 새 돈): n(PRINT_STEPS)만큼 금고에. 마을 하루 합 PRINT_DAY_MAX까지. 찍은 양(못 하면 0) */
+  /** 🖨️ 긴급 발행(유일한 새 돈, 개편 R4): n(PRINT_STEPS 50·100)만큼 금고에. 마을 3일에 한 번, 금고가 모자랄 때만(rate.js emergOk). 다음 날 목표 물가 +3%. 찍은 양(못 하면 0) */
   print(n) {
     const bk = this.bank, mon = bk?.mon, d = newsDay(this.time); if (!this.monOn()) return 0;
     if (mon.printDay !== d) { mon.printDay = d; mon.printed = 0; }
-    if (!MON.canPrint(n, mon.printed)) return 0;
-    mon.printed += n; bk.vault += n; bk.issued += n; bk.printed += n; this.led("printed", n);
+    const ei = this.emergInfo(), cost = MON.mintCost(n, this);
+    if (!RT.emergOk(n, mon.emDay, d, ei.short) || !MON.mintPayable(cost, this.mintPurse?.())) return 0;   // 🫧 꿈방울 비용 훅(#47): 지갑(mintPurse)이 생기면 3개, 지금은 0
+    if (cost.dream > 0) this.mintSpend?.(cost);
+    mon.emDay = d; mon.push = Math.min(0.2, (mon.push || 0) + RT.EMERG_PUSH); mon.printed += n; bk.vault += n; bk.issued += n; bk.printed += n; this.led("printed", n);
     if (bk.vault >= BK.VAULT_REARM) bk.low = 0;
-    this.emit("monPrint", { n, today: mon.printed, left: MON.printLeftOf(mon.printed) }); this.settleOwed(); return n;
+    this.emit("monPrint", { n, today: mon.printed, left: 0, wait: RT.EMERG_GAP }); this.settleOwed(); return n;
   }
   /** 보상으로 금고에 넣는 새 돈(도장 · 금고가 바닥일 때 소원 축하금): 중앙은행이 켜진 섬은 찍은 돈 장부(printed)에 — 찍기 하루 한도와는 따로.
    *  돈의 합 M은 찍은 돈만큼만 바뀜(monconserve). 경제가 없으면 0. 넣은 양 */
@@ -920,13 +1282,13 @@ export class World {
     this.settleOwed(); return n;
   }
   /** 오늘 더 찍을 수 있는 양 */
-  printLeft() { const mon = this.bank?.mon; if (!this.monOn()) return 0; return MON.printLeftOf(mon.printDay === newsDay(this.time) ? mon.printed : 0); }
+  printLeft() { const ei = this.emergInfo(); return ei?.ready ? ei.max : 0; }   // 🖨️ 지금 긴급 발행할 수 있는 양(못 하면 0)
   /** 화면용 중앙은행 숫자 */
   monInfo() {
     if (!this.monOn()) return null; const mon = this.bank.mon;
-    return { P: mon.P, index: MON.priceIndex(mon.P), pi: mon.pi, Pstar: mon.Pstar, step: mon.step, rate: mon.rate, auto: mon.auto, cap: mon.cap, left: this.monLeft(), used: mon.used, adapt: mon.adapt,
+    return { P: mon.P, index: MON.priceIndex(mon.P), pi: mon.pi, Pstar: mon.Pstar, step: mon.step, rate: mon.rate, rateOn: mon.rateOn, next: this.rateNext(), advice: this.rateAdvice(), auto: mon.auto, cap: mon.cap, left: this.monLeft(), used: mon.used, adapt: mon.adapt,
       pocket: this.moneySupply(), saved: this.units.reduce((a, u) => a + (u.saved || 0), 0), giftDone: mon.giftDay === newsDay(this.time), stable: mon.stableRun >= MON.STABLE_DAYS,
-      buyLeft: this.buyLeft(), printLeft: this.printLeft(), printed: this.bank.printed, guestIn: this.bank.guestIn || 0 };   // guestIn: 손님 숙박비(섬 밖 돈) 누계
+      buyLeft: this.buyLeft(), printLeft: this.printLeft(), printed: this.bank.printed, guestIn: this.bank.guestIn || 0, leftOut: this.bank.leftOut || 0 };   // guestIn: 손님 숙박비(섬 밖 돈) 누계 · leftOut: 떠난 갈매미가 들고 간 돈 누계
   }
   /** 밤이 끝나면(아침, 숙박 키가 바뀜) 그 밤(+ 그날 낮잠) 숙박비 합계 소식 한 줄. 들어온 돈이 0(모두 공짜)이면 조용 — 동전 없는 첫 갈매미가 손님이면 매일 "🪙0" 줄이 뜸. 합계는 저장 안 함 */
   stepLodging() {
@@ -949,7 +1311,7 @@ export class World {
     if (!deal.ok) { if (deal.reason === "vault") this.refuseLoan(u, deal); return false; }
     if (u.saved > 0) { u.coins = (u.coins || 0) + u.saved; u.saved = 0; }             // 집 살 때는 예금을 다 꺼내 씀(중앙은행)
     this.pay(u, deal.down, "house");                                                    // 빌려준 돈은 곧바로 집값으로 돌아오므로 금고에는 계약금만큼 늘어남
-    if (deal.loan) { u.loan = { left: deal.loan, per: BK.perOf(deal.loan) }; this.bank.lent += deal.loan; this.led("lent", deal.loan); }
+    if (deal.loan) { u.loan = { left: deal.loan, per: BK.perOf(deal.loan), orig: deal.loan, due: 0 }; this.bank.lent += deal.loan; this.led("lent", deal.loan); }
     u.loanRefused = false; b.owner = u.unitId; u.home = b.id;
     for (const [id, n] of Object.entries(u.stash || {})) { const fid = stashFurniture(id); if (!fid || !(n > 0)) continue; const it = F.room(b); it.stash[fid] = (it.stash[fid] || 0) + n; delete u.stash[id]; }   // 들고 다니던 낚시 가구는 새 집 창고로
     this.emit("market", { u, kind: "house", b, down: deal.down, loan: deal.loan }); return true;
@@ -1009,14 +1371,137 @@ export class World {
     if (u.chillDay !== day) { u.chillDay = day; this.emit("chill", { u }); }
   }
   /** 카페 코코아: 2🪙(금고로) → 체온 즉시 +0.6(40까지). 돈이 모자라면 그냥 몸만 녹임. 샀으면 true */
-  buyCocoa(u) {
+  buyCocoa(u, bar = null, b = null) {
     const price = CLIM.COCOA_PRICE; if ((u.coins || 0) < price) return false;
     u.coins -= price; this.deposit(price, "returned", "shop"); u.bodyT = Math.min(CLIM.BODY_NORMAL, (u.bodyT ?? CLIM.BODY_NORMAL) + CLIM.COCOA_WARM);
-    this.emit("cocoa", { u, price }); return true;
+    if (CH.cafeLift(u, this.time) > 0) emote(u, "☕ 기운 난다!", 2.2);             // ☕ 한 잔 = 잠깐 기운(chrono.js CAFE_*, 끝나면 도로 빠짐)
+    this.emit("cocoa", { u, price, b: b || (u.insideBuildingId && this.buildings.get(u.insideBuildingId)) || null, barista: bar?.name || null }); return true;   // b·barista: 들여다보기(render/peek.js)가 카운터에서 받는 모습으로
+  }
+  // ---- ☕ 바리스타(cafe.js): 카페 당번. 플레이어가 카페 카드에서 정함(당번 의사와 같은 방식)
+  cafes() { return [...this.buildings.values()].filter(b => b.defId === "cafe" && this.isDone(b)); }
+  baristaOf(b) { return b?.barista ? this.units.find(o => o.unitId === b.barista) || null : null; }
+  /** 바리스타가 지금 카운터 뒤에 있나(있으면 그 갈매미) */
+  baristaIn(b) { const d = this.baristaOf(b); return d && d.insideBuildingId === b.id && d.insideAct === "barista" && !d.sick ? d : null; }
+  /** 이 갈매미가 맡은 카페(다 지은 것, 없으면 null) */
+  dutyCafe(u) { return this.cafes().find(b => b.barista === u.unitId) || null; }
+  /** 바리스타 정하기(플레이어가 카페 카드에서): unitId가 null이면 비움. 한 마리는 한 카페만, 당번 의사와 겸하지 않음(맡으면 의사 당번은 풀림). { ok, reason } */
+  setBarista(cafeId, unitId) {
+    const b = this.buildings.get(cafeId); if (!b || b.defId !== "cafe") return { ok: false, reason: "카페가 아니에요" };
+    if (unitId == null) { const was = this.baristaOf(b); b.barista = null; if (was) { this.cafeLeft(b); if (!DU.isDutyJob(was.job)) this.emit("barista", { b, u: null, was: was.name }); } this.freeDutyJobs(); return { ok: true, reason: "" }; }   // 전직한 갈매미면 끝남 소식 대신 새 일 소식 하나(jobFound)
+    const u = this.units.find(o => o.unitId === unitId); if (!u) return { ok: false, reason: "그런 갈매미가 없어요" };
+    for (const o of this.buildings.values()) { if (o !== b && o.barista === u.unitId) { o.barista = null; this.cafeLeft(o); } if (o.doctor === u.unitId) o.doctor = null; }
+    this.dropBanker(u); this.dropKeeper(u); b.barista = u.unitId; emote(u, "☕ 오늘은 내가 바리스타!", 2.4); this.emit("barista", { b, u }); this.freeDutyJobs(); return { ok: true, reason: "" };
+  }
+  /** 코코아 손님이 카페에 들어옴: 바리스타가 정해져 있고 아프지 않으면 카운터 줄에 섬(바리스타가 내려 줌), 아니면 예전처럼 바로 삼 */
+  cafeArrive(u, b) {
+    const bar = this.baristaOf(b);
+    if (bar && bar !== u && (this.baristaIn(b) || this.onShiftNow(bar)?.b === b)) { u.cafeWait = this.time; u.cocoaQ = true; this.emit("cafeQueue", { u, b }); return; }
+    this.buyCocoa(u, null, b);
+  }
+  /** 바리스타가 안에 있을 때 들른 손님(밤 나들이·들르기): 밥값 두 번어치가 남으면 한 잔 주문(줄에 섬) */
+  cafeOrder(u, b) {
+    if (u.cafeWait != null || u.sick || !this.baristaIn(b) || this.baristaIn(b) === u || !CF.wantsCup(u, this.foodPrice?.() ?? 0)) return false;
+    u.cafeWait = this.time; this.emit("cafeQueue", { u, b }); return true;
+  }
+  /** 바리스타가 일하러 들어옴: 안에 쉬는 손님 중 주문할 만한 갈매미가 줄에 섬 */
+  baristaArrived(bar, b) { this.emit("baristaIn", { u: bar, b }); for (const o of CF.cafeGuestsOf(this.units, b, bar)) this.cafeOrder(o, b); }
+  /** 바리스타가 없어짐(비움·다른 카페): 줄 선 손님은 예전처럼 스스로 사 마심 */
+  cafeLeft(b) { for (const o of CF.cafeQueueOf(this.units, b)) { o.cafeWait = null; const self = o.cocoaQ; o.cocoaQ = false; if (self) this.buyCocoa(o, null, b); } }
+  /** 한 잔 내림: 맨 앞 손님 → 값(손님 돈 → 금고). 바리스타 품삯은 잔 수가 아니라 자리에 있는 시간으로(stepDuty, duty.js) */
+  serveCocoa(bar, b) {
+    const c = CF.cafeQueueOf(this.units, b)[0]; if (!c) return false;
+    c.cafeWait = null; c.cocoaQ = false; if (!this.buyCocoa(c, bar, b)) return false;
+    b.cups = (b.cups || 0) + 1; this.emit("serve", { u: bar, to: c, b });
+    return true;
+  }
+  /** 매 걸음: 바리스타가 있으면 SERVE_SECS마다 한 잔 · 바리스타를 CAFE_WAIT_MAX초 넘게 기다린 손님은 스스로 삼(예전 규칙) */
+  stepCafes(dt) {
+    for (const b of this.buildings.values()) {
+      if (b.defId !== "cafe") continue; const q = this.units.some(u => u.cafeWait != null && u.insideBuildingId === b.id); if (!q) { b.serveT = CF.SERVE_SECS; continue; }
+      const bar = this.baristaIn(b);
+      if (bar) { if ((b.serveT = (b.serveT ?? CF.SERVE_SECS) - dt) <= 0) { b.serveT = CF.SERVE_SECS; this.serveCocoa(bar, b); } continue; }
+      for (const u of CF.cafeQueueOf(this.units, b)) if (this.time - u.cafeWait >= CF.CAFE_WAIT_MAX || !this.baristaOf(b) || this.onShiftNow(this.baristaOf(b))?.b !== b) { u.cafeWait = null; const self = u.cocoaQ; u.cocoaQ = false; if (self) this.buyCocoa(u, null, b); }
+    }
+  }
+  // ---- 🛒🏦 시장·은행 창구(counter.js): 거래는 건물 안 카운터에서. 손님은 줄을 서고, 안에 있는 상인·은행원이 받거나(없으면 스스로) 거래하고 나감
+  banks() { return [...this.buildings.values()].filter(b => BUILDINGS[b.defId].bank && this.isDone(b)); }
+  bankerOf(b) { return b?.banker ? this.units.find(o => o.unitId === b.banker) || null : null; }
+  /** 은행원이 지금 창구 뒤에 있나(있으면 그 갈매미) */
+  bankerIn(b) { const d = this.bankerOf(b); return d && d.insideBuildingId === b.id && d.insideAct === "banker" && !d.sick ? d : null; }
+  /** 이 갈매미가 맡은 은행(다 지은 것, 없으면 null) */
+  dutyBank(u) { return this.banks().find(b => b.banker === u.unitId) || null; }
+  /** 은행원 정하기(플레이어가 은행 앱에서): unitId가 null이면 비움. 한 마리는 한 역할만(바리스타·당번 의사는 풀림). { ok, reason } */
+  setBanker(bankId, unitId) {
+    const b = this.buildings.get(bankId); if (!b || !BUILDINGS[b.defId]?.bank) return { ok: false, reason: "은행이 아니에요" };
+    if (unitId == null) { const was = this.bankerOf(b); b.banker = null; if (was && !DU.isDutyJob(was.job)) this.emit("banker", { b, u: null, was: was.name }); this.freeDutyJobs(); return { ok: true, reason: "" }; }
+    const u = this.units.find(o => o.unitId === unitId); if (!u) return { ok: false, reason: "그런 갈매미가 없어요" };
+    for (const o of this.buildings.values()) { if (o !== b && o.banker === u.unitId) o.banker = null; if (o.doctor === u.unitId) o.doctor = null; if (o.barista === u.unitId) { o.barista = null; this.cafeLeft(o); } }
+    this.dropKeeper(u); b.banker = u.unitId; emote(u, "🏦 오늘은 내가 은행원!", 2.4); this.emit("banker", { b, u }); this.freeDutyJobs(); return { ok: true, reason: "" };
+  }
+  /** 다른 역할(바리스타·당번 의사)을 맡으면 은행원은 풀림 */
+  dropBanker(u) { for (const o of this.buildings.values()) if (o.banker === u.unitId) o.banker = null; }
+  /** 은행원이 일하러 들어옴 */
+  bankerArrived(u, b) { this.emit("bankerIn", { u, b }); }
+  // ---- 🛒 시장 당번(상인 B안, duty.js): 바리스타·은행원처럼 플레이어가 시장 카드에서 정함. 근무 시간 내내 시장 창구에 상주(원자재 사기·집 팔기·소지품 사기), 품삯은 있는 시간으로
+  markets() { return [...this.buildings.values()].filter(b => BUILDINGS[b.defId].market && this.isDone(b)); }
+  keeperOf(b) { return b?.keeper ? this.units.find(o => o.unitId === b.keeper) || null : null; }
+  /** 시장 당번이 지금 창구 뒤에 있나(있으면 그 갈매미) */
+  keeperIn(b) { const d = this.keeperOf(b); return d && d.insideBuildingId === b.id && d.insideAct === "keeper" && !d.sick ? d : null; }
+  /** 이 갈매미가 맡은 시장(다 지은 것, 없으면 null) */
+  dutyMarket(u) { return this.markets().find(b => b.keeper === u.unitId) || null; }
+  /** 시장 당번 정하기(플레이어가 시장 카드에서): unitId가 null이면 비움. 한 마리는 한 역할만(바리스타·은행원·당번 의사는 풀림). { ok, reason } */
+  setKeeper(marketId, unitId) {
+    const b = this.buildings.get(marketId); if (!b || !BUILDINGS[b.defId]?.market) return { ok: false, reason: "시장이 아니에요" };
+    if (unitId == null) { const was = this.keeperOf(b); b.keeper = null; if (was && !DU.isDutyJob(was.job)) this.emit("keeper", { b, u: null, was: was.name }); this.freeDutyJobs(); return { ok: true, reason: "" }; }
+    const u = this.units.find(o => o.unitId === unitId); if (!u) return { ok: false, reason: "그런 갈매미가 없어요" };
+    for (const o of this.buildings.values()) { if (o !== b && o.keeper === u.unitId) o.keeper = null; if (o.doctor === u.unitId) o.doctor = null; if (o.barista === u.unitId) { o.barista = null; this.cafeLeft(o); } }
+    this.dropBanker(u); b.keeper = u.unitId; emote(u, "🛒 오늘은 내가 시장 당번!", 2.4); this.emit("keeper", { b, u }); this.freeDutyJobs(); return { ok: true, reason: "" };
+  }
+  /** 다른 역할을 맡으면 시장 당번은 풀림 */
+  dropKeeper(u) { for (const o of this.buildings.values()) if (o.keeper === u.unitId) o.keeper = null; }
+  /** 시장 당번이 일하러 들어옴 */
+  keeperArrived(u, b) { this.emit("keeperIn", { u, b }); }
+  /** 창구 일꾼: 은행 = 은행원, 시장 = 시장 당번 */
+  counterServer(b) { const k = CT.counterKind(BUILDINGS[b.defId]); return k === "bank" ? this.bankerIn(b) : k === "market" ? this.keeperIn(b) : null; }
+  /** 손님이 창구 건물 안으로 들어와 줄에 섬(unitBrain이 문에서 부름). 줄 시각은 들어온 때 */
+  dealArrive(u, b, deal) {
+    u.deal = deal; u.dealAt = this.time; u.dealTo = null; u.dealGo = null;
+    this.emit("dealQueue", { u, b, kind: deal.kind, n: deal.n ?? null });
+  }
+  /** 매 걸음: 창구마다 맨 앞 손님 차례 정하기(난수 안 씀). 차례가 온 손님은 u.dealGo = { by }(다음 걸음에 unitBrain이 거래하고 나감) */
+  stepCounters(dt) {
+    for (const b of this.buildings.values()) {
+      const kind = CT.counterKind(BUILDINGS[b.defId]); if (!kind) continue;
+      if (!this.units.some(u => u.deal && u.insideBuildingId === b.id)) { b.serveT = CT.DEAL_SERVE_SECS; b.frontId = null; continue; }
+      const q = CT.dealQueueOf(this.units, b).filter(u => !u.dealGo), front = q[0]; if (!front) continue;
+      if (b.frontId !== front.unitId) { b.frontId = front.unitId; b.frontAt = this.time; }
+      const srv = this.counterServer(b), want = kind === "bank" ? this.bankerOf(b) : this.keeperOf(b);
+      if (srv) b.serveT = (b.serveT ?? CT.DEAL_SERVE_SECS) - dt;
+      const turn = CT.frontTurn({ srv, waitFor: CT.bankerMayCome(want) && this.onShiftNow(want)?.b === b, front, t: this.time, at: b.frontAt, T: b.serveT ?? 0 });
+      if (!turn.go) continue;
+      front.dealGo = { by: turn.by ? turn.by.unitId : null }; b.serveT = CT.DEAL_SERVE_SECS; b.frontId = null;
+      if (turn.by) {
+        this.emit("dealServe", { u: turn.by, to: front, b, kind: front.deal.kind });
+        b.deals = (b.deals || 0) + 1;                                            // 은행원·시장 당번 품삯은 받은 손님 수가 아니라 자리에 있는 시간으로(stepDuty, duty.js)
+      }
+    }
+  }
+  /** 🏦 예금 맡기기·찾기(은행 창구에서): 날이 바뀔 때 정해 둔 몫(u.saveDue)을 지금 가진 만큼만 옮김. 옮긴 돈(+ 맡김, − 찾음) */
+  bankSave(u) {
+    const due = u.saveDue || 0; u.saveDue = 0; if (!due) return 0;
+    const n = Math.max(-(u.saved || 0), Math.min(due, Math.max(0, u.coins || 0))); if (!n) return 0;
+    u.saved = (u.saved || 0) + n; u.coins = (u.coins || 0) - n;
+    this.emit("bankSave", { u, n, b: (u.insideBuildingId && this.buildings.get(u.insideBuildingId)) || this.bankB() }); return n;
   }
   // ---- 옷(clothes.js): 잡화점에서 자기 돈으로 사거나(금고로) 도장 가게 선물 "손뜨개 목도리"로 받음
   /** 입은 옷의 보온(°C, 체감에 더함) */
   warmthOf(u) { return CLO.warmthOf(u); }
+  /** 베이커리 빵 한 조각: 🪙BREAD_PRICE가 있으면 → 금고(가게 몫), 배부름 +BREAD_FULL. 끼니는 아니라 조금만(장보기·농부 수입을 건너뛰지 않게). 먹었으면 true */
+  buyBread(u) {
+    if (!u || (u.coins || 0) < BREAD_PRICE || (u.full ?? 80) >= 95) return false;
+    u.coins -= BREAD_PRICE; this.deposit(BREAD_PRICE, "returned", "shop"); u.full = Math.min(100, (u.full ?? 80) + BREAD_FULL); emote(u, "🥐 냠", 2);
+    this.emit("bread", { u, price: BREAD_PRICE, b: (u.insideBuildingId && this.buildings.get(u.insideBuildingId)) || null }); return true;   // 🚪 들여다보기(world/peekLog.js): 진열대에서 한 조각 받는 동작
+  }
   /** 지금 기온에 맞게 갈아입힘(난수 안 씀). 바꿨으면 dress 알림, 새로 입은 옷이 있으면 말풍선. 바꿨으면 true */
   dressUnit(u) {
     if (!u.clothes?.length && !u.wear) return false;
@@ -1035,7 +1520,75 @@ export class World {
     const fresh = !(u.clothes ||= []).includes(id); if (fresh) u.clothes.push(id);
     u.wear ||= CLO.emptyWear(); u.wear[def.slot] = id; u.dressT = CLO.DRESS_EVERY; this.emit("dress", { u, put: [id], gift: true }); return fresh;
   }
+  // ---- 🧑‍🍳 당번(duty.js): 근무 시간 동안 맡은 건물에 상주, 자리에 있는 시간만큼 품삯
+  /** 이 갈매미가 맡은 당번 { role, b }(다 지은 건물, 없으면 null) */
+  dutyOf(u) {
+    if (!u) return null; let b;
+    if ((b = this.dutyCafe(u))) return { role: "barista", b };
+    if ((b = this.dutyBank(u))) return { role: "banker", b };
+    if ((b = this.dutyClinic(u))) return { role: "doctor", b };
+    if ((b = this.dutyMarket(u))) return { role: "keeper", b };
+    return null;
+  }
+  /** 지금 근무 중이면 { role, b }(근무 시간 · 아프지·배고프지·지치지 않음), 아니면 null */
+  onShiftNow(u) { const d = this.dutyOf(u); return d && DU.onShift(u, this, d.role) && this.isOpen(d.b) ? d : null; }   // 🕘 건물이 문 연 동안만(hours.js)
+  /** 당번이 맡은 건물 자리(카운터 뒤)에 있나 */
+  atPost(u, d = this.dutyOf(u)) { return !!d && !u.sick && u.insideBuildingId === d.b.id && u.insideAct === DU.DUTY_ROLES[d.role].act; }
+  /** 매 걸음: 자리에 있는 당번마다 근무일을 세고(전직, duty.js) 품삯 시계(b.dutyT)를 돌려 DUTY_PAY_SECS초마다 금고에서 품삯(payWage, 모자라면 밀림).
+   *  그 역할로 전직한 갈매미는 PRO_PAY_SECS(60초)마다 → 같은 시간에 1.25배. 근무일은 경제가 없는 섬에서도 셈(품삯만 경제 섬) */
+  stepDuty(dt) {
+    this.freeDutyJobs();                                                         // 🔄 자리를 잃은 전직 갈매미는 새 일을 찾음(철거 등 어느 길로 풀렸든)
+    for (const b of this.buildings.values()) {
+      const id = b.barista || b.banker || b.doctor || b.keeper; if (!id) continue;
+      for (const role of ["barista", "banker", "doctor", "keeper"]) {
+        const uid = b[role]; if (!uid) continue; const u = this.units.find(o => o.unitId === uid);
+        if (!u || !this.isDone(b) || !this.atPost(u, { role, b }) || !DU.onShift(u, this, role) || !this.isOpen(b)) continue;   // 근무 시간 밖(체질에 안 맞는 때 · 배고픔 · 지침)은 자리에 남아 있어도 세지 않음(머리가 곧 데리고 나가지만 늦어져도 날·품삯이 새지 않게)
+        this.notePost(u, role, dt);
+        if (!this.economy) continue;
+        const c = DU.dutyClock(b.dutyT, dt, DU.paySecsFor(u, role)); b.dutyT = c.t;
+        for (let i = 0; i < c.pay; i++) this.payWage(u, b);
+      }
+    }
+  }
+  /** 🎓 근무일 세기(duty.js notePost): 그날 자리 POST_DAY_SECS초를 넘으면 그 역할 근무일 +1(dutyDay) → JOB_DAYS일이면 전직.
+   *  섬에 하나뿐인 건축가·목수는 미룸(duty.js holdJob): 날만 쌓이고, 같은 직업이 또 생기면 다음 근무일에 바뀜 */
+  notePost(u, role, dt) {
+    const log = (u.dutyLog ||= DU.newDutyLog());
+    if (!DU.notePost(log, newsDay(this.time), role, dt)) return;
+    this.emit("dutyDay", { u, role, n: DU.dutyDays(u, role) });
+    if (DU.readyToChange(u, role) && !DU.holdJob(u, this.units)) this.changeJob(u, role);
+  }
+  /** 🎓 전직: 직업이 그 역할의 당번 직업으로(원래 직업은 사라짐). 맡은 공사·몰아 하던 일은 내려놓음(다른 건축가가 이어 지음). 당번 자리는 그대로.
+   *  굶음·밀린 품삯은 건드리지 않음. 바꿨으면 true */
+  changeJob(u, role) {
+    const job = DU.DUTY_JOB[role]; if (!u || !JOBS[job] || u.job === job) return false;
+    const from = u.job; u.job = job;
+    if (u.committed) uncommit(u, this);
+    u.batch = null;
+    emote(u, DU.jobUpSay(job), 3);                                              // 방 보기에서는 바로 보임
+    if (u.insideBuildingId) u.sayLater = DU.jobUpSay(job);                       // 섬 화면은 건물 안 말풍선을 안 그림(render/life.js) → 나올 때 한 번 더(unitBrain stepOut)
+    this.emit("jobUp", { u, role, from, job }); return true;
+  }
+  /** 🔄 당번 자리를 모두 잃은 전직 갈매미(duty.js): 마을에 가장 모자란 생산 직업을 새로 찾음. 자리는 건물의 당번 칸만 봄(duty.js heldDutyIds).
+   *  매 걸음(stepDuty) · 당번 정하기 직후 · 불러오기(quiet: 소식·말풍선 없이)에서 부름. 바꾼 갈매미 목록 */
+  freeDutyJobs({ quiet = false } = {}) {
+    if (!this.units.some(u => DU.isDutyJob(u.job))) return [];
+    const held = DU.heldDutyIds(this.buildings.values()), out = [];
+    for (const u of this.units) if (DU.isDutyJob(u.job) && !held.has(u.unitId)) { this.findJobAfterDuty(u, quiet); out.push(u); }
+    return out;
+  }
+  /** 🔄 새 일 찾기(population.js jobAfterDuty, 난수 없음): 직업만 바꿈. 이제 그 직업처럼 일을 고름(품삯 없음). 굶음·밀린 품삯·근무 기록은 그대로 */
+  findJobAfterDuty(u, quiet = false) {
+    const done = [...this.buildings.values()].filter(b => this.isDone(b)), from = u.job, job = P.jobAfterDuty(u, this.units, P.placesOf(done));
+    u.job = job; u.batch = null;
+    if (quiet) return job;
+    emote(u, DU.jobFoundSay(job), 3);
+    if (u.insideBuildingId) u.sayLater = DU.jobFoundSay(job);                    // 건물 안이면 나올 때 섬 화면에 한 번 더(unitBrain stepOut)
+    this.emit("jobFound", { u, from, job }); return job;
+  }
   // ---- 병과 갈매미 의원(health.js)
+  /** 🚑 응급실: 쓰러지거나 자다 꽁꽁 언 갈매미를 실어 갈 병원(빈 침대가 있는 가장 가까운 곳). 영업시간과 상관없이 받음(2026-12-14 사용자: "응급실행 되는건 자연스러운 것") */
+  erFor(u) { const d = b => Math.hypot(b.door.x + 0.5 - u.x, b.door.z + 0.5 - u.z); return this.clinics().filter(b => this.bedsFree(b, u) > 0).sort((a, b) => d(a) - d(b))[0] || null; }
   clinics() { return [...this.buildings.values()].filter(b => BUILDINGS[b.defId].clinic && this.isDone(b)); }
   /** 의원에 누워 있는 환자 수 */
   patientsIn(b) { return this.units.filter(o => o.insideBuildingId === b.id && o.sick).length; }
@@ -1044,22 +1597,28 @@ export class World {
   /** 이 갈매미가 갈 의원: 빈 침대가 있는 것 중 가장 가까운 것(없으면 null) */
   clinicFor(u) {
     const d = b => Math.hypot(b.door.x + 0.5 - u.x, b.door.z + 0.5 - u.z);
-    return this.clinics().filter(b => this.bedsFree(b, u) > 0).sort((a, b) => d(a) - d(b))[0] || null;
+    return this.clinics().filter(b => this.bedsFree(b, u) > 0 && this.isOpen(b)).sort((a, b) => d(a) - d(b))[0] || null;
   }
   /** 당번 의사 갈매미(없으면 null) */
   doctorOf(b) { return b?.doctor ? this.units.find(o => o.unitId === b.doctor) || null : null; }
   /** 당번 의사가 지금 의원 안에 있나(있으면 그 갈매미) */
   doctorIn(b) { const d = this.doctorOf(b); return d && d.insideBuildingId === b.id && !d.sick ? d : null; }
+  /** 돌봄이 있나: 당번 의사가 안에 있거나(그 갈매미) 플레이어가 이 병원에서 거드는 중(this.helper). 회복 빠르기(unitBrain healthTick)에만 씀(약 주기는 아래 medIn).
+   *  당번 의사가 있을 때 거들어도 돌려주는 것은 의사 → 회복은 의사가 있을 때의 4.5를 넘지 않음(사용자 결정: 플레이어 몫이 당번 몫과 겹치지 않게 —
+   *  의사가 있으면 마을 값은 그대로이고 판 결과와 보상만 받음. 의사가 없으면 의사가 있을 때와 같은 값을 채움. 새 수치를 만들지 않음) */
+  careIn(b) { return this.doctorIn(b) || (b && this.shift?.kind === "clinic" && this.shift.bId === b.id ? this.helper : null); }
+  /** 약을 줄 사람이 있나: 당번 의사, 또는 SHIFT_PAY_MIN초 넘게 거든 플레이어. 열었다 닫기만으로 약(판 뒤까지 남는 효과)을 돌리지 않게 — 회복 값(careIn)은 판 동안만 */
+  medIn(b) { return !!this.doctorIn(b) || (!!this.careIn(b) && this.shift.t >= SH.SHIFT_PAY_MIN); }
   /** 이 갈매미가 당번인 의원(다 지은 것, 없으면 null) */
   dutyClinic(u) { return this.clinics().find(b => b.doctor === u.unitId) || null; }
   /** 당번 의사 정하기(플레이어가 의원 카드에서): unitId가 null이면 당번을 비움. 한 갈매미는 한 의원만(다른 의원 당번은 풀림).
    *  돌려주는 값: { ok, reason } */
   setDoctor(clinicId, unitId) {
     const b = this.buildings.get(clinicId); if (!b || !BUILDINGS[b.defId].clinic) return { ok: false, reason: "병원이 아니에요" };
-    if (unitId == null) { const was = this.doctorOf(b)?.name; b.doctor = null; if (was) this.emit("doctor", { b, u: null, was }); return { ok: true, reason: "" }; }   // was = 이름(b.doctor는 unitId)
+    if (unitId == null) { const d = this.doctorOf(b); b.doctor = null; if (d && !DU.isDutyJob(d.job)) this.emit("doctor", { b, u: null, was: d.name }); this.freeDutyJobs(); return { ok: true, reason: "" }; }   // was = 이름(b.doctor는 unitId). 전직한 갈매미면 새 일 소식 하나(jobFound)
     const u = this.units.find(o => o.unitId === unitId); if (!u) return { ok: false, reason: "그런 갈매미가 없어요" };
-    for (const o of this.buildings.values()) if (o !== b && o.doctor === u.unitId) o.doctor = null;
-    b.doctor = u.unitId; emote(u, "🩺 오늘은 내가 당번!", 2.4); this.emit("doctor", { b, u }); return { ok: true, reason: "" };
+    for (const o of this.buildings.values()) { if (o !== b && o.doctor === u.unitId) o.doctor = null; if (o.barista === u.unitId) { o.barista = null; this.cafeLeft(o); } } this.dropBanker(u); this.dropKeeper(u);   // 바리스타·은행원·시장 당번과 겸하지 않음
+    b.doctor = u.unitId; emote(u, "🩺 오늘은 내가 당번!", 2.4); this.emit("doctor", { b, u }); this.freeDutyJobs(); return { ok: true, reason: "" };
   }
   /** 병에 걸림(한 번에 하나). from: 옮긴 갈매미(전염) · why: 까닭("freeze" 꽁꽁 · "wet" 젖음 · "overwork" 과로 · "spread" 옮음) */
   makeSick(u, kind = "cold", from = null, why = from ? "spread" : null) {
@@ -1068,11 +1627,16 @@ export class World {
     if (!u.insideBuildingId) emote(u, "🤧 에취!", 2.4);
     this.emit("sick", { u, kind, from, why, first: this.healthStats.sick === 1 }); return true;
   }
-  /** 다 나음: 면역(IMMUNE_SECS) · 의원에서 당번 의사가 돌봤으면 의사 품삯(금고에서, 모자라면 밀림) */
+  /** 😵‍💫 탈진(쓰러짐 — unitBrain faintNow): 면역·동시 환자 상한과 상관없이 걸림(옮지 않음). 이미 앓는 중이면 그대로. 걸렸으면 true */
+  exhaust(u) {
+    if (!u || u.sick) return false;
+    u.sick = HL.newSick("exhaust"); this.healthStats.sick++;
+    this.emit("sick", { u, kind: "exhaust", from: null, why: "faint", first: false }); return true;
+  }
+  /** 다 나음: 면역(IMMUNE_SECS). 당번 의사 품삯은 환자 수가 아니라 자리에 있는 시간으로(stepDuty, duty.js) */
   heal(u, where = "out") {
-    const s = u.sick; if (!s) return false; u.sick = null; u.immune = HL.IMMUNE_SECS;
+    const s = u.sick; if (!s) return false; u.sick = null; if (s.kind !== "exhaust") u.immune = HL.IMMUNE_SECS;   // 탈진은 면역을 주지 않음(감기에 안 걸리는 시간이 생기지 않게)
     const b = u.insideBuildingId && this.buildings.get(u.insideBuildingId), doc = b && BUILDINGS[b.defId].clinic ? this.doctorIn(b) : null;
-    if (doc) this.payWage(doc);                                                    // 공사 품삯과 같은 규칙(E.WAGE = 2🪙)
     if (!u.insideBuildingId) emote(u, "다 나았다! ♪", 2.4);
     this.emit("healed", { u, kind: s.kind, where, doctor: doc?.name || null }); return true;
   }
@@ -1094,23 +1658,23 @@ export class World {
   clinicCheckIn(u, b) {
     if (!u.sick || !b) return;
     const fee = Math.min(HL.CLINIC_FEE, Math.max(0, Math.floor(u.coins || 0))); if (fee) { u.coins -= fee; this.deposit(fee, "returned", "clinic"); }
-    const med = this.doctorIn(b) ? this.giveMedicine(u) : 0;
+    const med = this.medIn(b) ? this.giveMedicine(u) : 0;
     this.emit("clinicVisit", { u, fee, medicine: med });
   }
   /** 쓰러져 병원에 실려 옴(unitBrain afterFaint): 진료비는 접수와 같은 규칙(가진 만큼, 없으면 무료) → 금고 · 감기도 앓고 당번 의사가 있으면 약. 낸 진료비 */
   faintCarried(u, b) {
     const fee = Math.min(HL.CLINIC_FEE, Math.max(0, Math.floor(u.coins || 0))); if (fee) { u.coins -= fee; this.deposit(fee, "returned", "clinic"); }
-    const med = u.sick && this.doctorIn(b) ? this.giveMedicine(u) : -1;
+    const med = u.sick && this.medIn(b) ? this.giveMedicine(u) : -1;
     this.emit("faintCarried", { u, b, fee, medicine: med }); return fee;
   }
   /** 약(당번 의사가 있을 때, 한 번 앓을 때 한 번): 값은 가진 만큼(없으면 무료) → 금고. 낸 값을 돌려줌(못 먹였으면 −1) */
   giveMedicine(u) {
     if (!u.sick || u.sick.med) return -1;
     const price = Math.min(HL.MEDICINE_PRICE, Math.max(0, Math.floor(u.coins || 0))); if (price) { u.coins -= price; this.deposit(price, "returned", "clinic"); }
-    HL.takeMedicine(u.sick); return price;
+    HL.takeMedicine(u.sick); this.emit("medicine", { u, price, b: (u.insideBuildingId && this.buildings.get(u.insideBuildingId)) || null }); return price;   // medicine: 들여다보기(render/peek.js)의 💊
   }
   /** 당번 의사가 의원에 들어옴: 누운 환자 중 약을 안 먹은 갈매미에게 약 */
-  doctorArrived(doc, b) { for (const o of this.units) if (o.insideBuildingId === b.id && o.sick && !o.sick.med) this.giveMedicine(o); emote(doc, "🩺", 2); }
+  doctorArrived(doc, b) { this.emit("doctorIn", { u: doc, b }); for (const o of this.units) if (o.insideBuildingId === b.id && o.sick && !o.sick.med) this.giveMedicine(o); emote(doc, "🩺", 2); }
   /** 30초마다(hrnd만 씀): 꽁꽁인 갈매미 감기 굴림 → 밖에 있는 감기 갈매미 둘레 전염 굴림. 동시 환자는 sickCap까지 */
   stepHealth(dt) {
     if ((this.healthClock += dt) < HL.HEALTH_EVERY) return; this.healthClock = 0;
@@ -1207,6 +1771,17 @@ export class World {
   /** 칸의 덩어리 번호. 걸을 수 없으면 −1. 넓은 섬은 안 가 본 곳도 처음 물을 때 만들어 셈(−1 = 못 닿음이 아님) */
   compAt(x, z) { return this.comps().at(x, z); }
   piers() { return [...this.buildings.values()].filter(b => BUILDINGS[b.defId].pier && this.isDone(b)); }
+  /** 🆘 갇힌 배고픈 갈매미 데려오기: 걸어서도 배로도 은행 쪽 땅에 못 가는 곳(건물·물에 둘러싸인 빈터, 다리가 없어진 작은 섬)에서
+   *  먹을 것을 못 구하면(unitBrain "eat"이 다 실패하고 포만감이 RATION_FULL 밑) 은행 앞 빈칸으로 옮김 → 저장고에서 나눠 받을 수 있게.
+   *  (famesim 열심히 씨앗 1, 28일째: 나무꾼이 은행과 다른 덩어리에 혼자 남아 포만감 0으로 1,000초 넘게 돌아다님) 옮겼으면 true */
+  rescueTrapped(u) {
+    const bk = this.bankB(); if (!bk || !u || u.insideBuildingId || u.sailing || u.swimming) return false;
+    const sx = Math.floor(u.x), sz = Math.floor(u.z), a = this.compAt(sx, sz), b = this.compAt(bk.door.x, bk.door.z);
+    if (a < 0 || b < 0 || a === b || this.ferryRoute(sx, sz, bk.door.x, bk.door.z)) return false;
+    const spot = nearestWalkable(this.grid, bk.door.x, bk.door.z, 6); if (!spot || this.compAt(spot[0], spot[1]) !== b) return false;
+    u.x = spot[0] + 0.5; u.z = spot[1] + 0.5; u.y = this.standHeight?.(u.x, u.z) ?? u.y; u.path = null; u.pathIndex = 0; u.goal = null;
+    emote(u, "🆘 살았다!", 2.4); this.emit("rescued", { u, x: u.x, z: u.z }); return true;
+  }
   /** 배 길: 출발 칸 덩어리의 선착장 → 도착 칸 덩어리의 선착장(가장 가까운 것끼리). 없으면 null */
   ferryRoute(sx, sz, gx, gz) {
     const a0 = this.compAt(sx, sz), b0 = this.compAt(gx, gz); if (a0 < 0 || b0 < 0 || a0 === b0) return null;
@@ -1235,9 +1810,15 @@ export class World {
 
   // ---- 실내 꾸미기: 잡화점(별 2개 마을)에서 집주인이 자기 돈으로 가구를 사서 자기 집에 놓음(낸 돈은 은행으로 = 회수)
   shopB() { for (const b of this.buildings.values()) if (b.defId === "shop" && this.isDone(b)) return b; return null; }
+  /** 가구를 파는 곳(다 지은 잡화점·가구가게 가운데 집에서 가까운 것). 가구가게는 잡화점과 같이 팖: 잡화점만 있는 예전 섬은 그대로, 옷은 잡화점에서만 */
+  furnShopB(u = null) {
+    const home = u?.home && this.buildings.get(u.home), d = b => home ? Math.hypot(b.door.x - home.door.x, b.door.z - home.door.z) : 0; let best = null;
+    for (const b of this.buildings.values()) if ((b.defId === "shop" || BUILDINGS[b.defId]?.furnShop) && this.isDone(b) && (!best || d(b) < d(best))) best = b;
+    return best;
+  }
   buyFurniture(u, id) {
     const def = FURNITURE[id], home = u.home && this.buildings.get(u.home);
-    if (!def?.price || !home || !this.shopB() || (u.coins || 0) < def.price) return false;
+    if (!def?.price || !home || !this.furnShopB(u) || (u.coins || 0) < def.price) return false;
     u.coins -= def.price; this.deposit(def.price, "returned", "shop");
     if (!F.autoPlace(this, home, id)) { const it = F.room(home); it.stash[id] = (it.stash[id] || 0) + 1; emote(u, F.NO_ROOM_SAY, 2.4); }   // 자리가 없으면 억지로 안 놓고 창고에
     this.emit("furnitureBought", { u, id, b: home }); return true;
@@ -1258,6 +1839,14 @@ export class World {
     }
     return gifts;
   }
+  /** 🎒 배낭의 이 물건을 수족관에 기증할 수 있나: 예전 저장에 남은 보물 물고기(world.treasures) 가운데 donateFish와 같은 규칙(희귀 이상 · 아직 안 한 종류 · 다 지은 수족관) */
+  canDonate(id) { const f = FISH.find(o => o.id === id); return !!f && (this.treasures[id] || 0) > 0 && donatable(f) && !this.donated[id] && !!this.aquariumB(); }
+  /** 🎒 배낭에서 기증(canDonate일 때): 한 마리를 donateFish로 기증하고 알림(tellDonation). 받은 기념 선물들을 돌려줌, 못 하면 null */
+  donateTreasure(id) {
+    if (!this.canDonate(id)) return null; const f = FISH.find(o => o.id === id), gifts = this.donateFish(f); if (!gifts) return null;
+    if (!--this.treasures[id]) { delete this.treasures[id]; delete this.keep[id]; }
+    this.tellDonation(null, f, gifts); return gifts;
+  }
   /** 기증 알림(알림 줄·소식지): 기증 한 줄 + 선물마다 한 줄. kept: 갈매미가 아껴 둔(소지품의) 물고기를 기증 */
   tellDonation(u, fish, gifts, size = null, kept = false) { this.emit("donate", { u, fish, size, kept }); for (const g of gifts) this.emit("donateGift", { ...g, count: Object.keys(this.donated).length }); }
   /** 이 갈매미가 아껴 둔(소지품의) 아직 기증 안 한 희귀 이상 물고기를 종류마다 한 마리씩 기증(수족관이 있을 때). 기증한 물고기들을 돌려줌 */
@@ -1276,19 +1865,19 @@ export class World {
   /** 갈매미 AI: 시장에 소지품을 팔러 가도 될까. 중앙은행이 켜진 섬은 금고 − BUY_KEEP × P로 팔 것 하나라도 살 수 있을 때만(못 사는데 가면 0개 팔고 돌아와 또 가는 헛걸음이 되풀이되어 공사를 안 맡음. 60일 시뮬 찍지 않음 씨앗 3·5·7: 이 조건이 없으면 다 지은 건물 29·짓는 중 26·물가 2.20, 있으면 60·0.67·0.70) */
   stashCanSell(u) { if (!this.monOn()) return true; const budget = this.bank.vault - this.vaultKeep(); return Object.keys(stashSellable(u)).some(id => stashPrice(id) <= budget); }
   /** 갈매미가 스스로 소지품을 팖: 먼저 수족관 기증, 그다음 팔 것(belongings.js stashSellable)을 카탈로그 값에 팖.
-   *  동전은 주인에게(상인 몫 STASH_CUT/개, 상인 자신이 팔 땐 없음). 경제 마을이면 은행이 사들임(중앙은행이 켜진 섬은 금고 돈으로, 금고가 허락하는 만큼; 꺼진 예전 규칙은 새 돈)(물건은 마을 밖으로).
-   *  시장(경제가 없으면 가판대)이나 상인이 없으면 아무 일 없음. 돌려주는 값: { n 판 개수, coins 판 값, cut 상인 몫, items [{ id, n }], donated [물고기] } */
+   *  상인 B안: 은행 창구(시장 당번이 근무 중이면 시장 창구)에서 팖. 창구 몫 STASH_CUT/개는 금고에 남음(갈매미는 값 − 몫을 받음).
+   *  경제 마을이면 은행이 사들임(중앙은행이 켜진 섬은 금고 돈으로, 금고가 허락하는 만큼; 꺼진 예전 규칙은 새 돈)(물건은 마을 밖으로).
+   *  창구(은행·시장, 경제가 없으면 가판대)가 없으면 아무 일 없음. 돌려주는 값: { n 판 개수, coins 판 값, cut 창구 몫, items [{ id, n }], donated [물고기] } */
   sellStash(u) {
-    const m = this.merchantU(), place = this.economy ? this.marketB() : this.stall;
-    if (!u || !place || !m) return { n: 0, coins: 0, cut: 0, items: [], donated: [] };
+    const place = this.rawCounter();                                           // 은행 창구(시장 당번이 근무 중이면 시장 창구). 은행도 시장도 없으면 못 팖
+    if (!u || !place) return { n: 0, coins: 0, cut: 0, items: [], donated: [] };
     const donated = this.donateFromStash(u), items = []; let n = 0, coins = 0;
     const mon = this.monOn(); let budget = mon ? Math.max(0, Math.floor(this.bank.vault - this.vaultKeep())) : Infinity;   // 중앙은행: 은행이 금고 돈으로 사 줌(금고 − BUY_KEEP × P 만큼만, 나머지는 소지품에 남음)
     for (const [id, k0] of Object.entries(stashSellable(u))) { const p = stashPrice(id), k = Math.min(k0, p > 0 ? Math.floor(budget / p) : k0); if (!(k > 0)) continue; budget -= p * k; coins += p * k; n += k; if (!(u.stash[id] -= k)) delete u.stash[id]; items.push({ id, n: k }); }
-    const cut = m !== u ? Math.min(coins, STASH_CUT * n) : 0;
-    if (cut) m.coins = (m.coins || 0) + cut;
-    if (mon) { const bk = this.bank; bk.vault -= coins; bk.bought += coins; if (coins) this.led("buy", coins); this.checkLow(); }
-    u.coins = (u.coins || 0) + coins - cut; if (this.economy && !mon) this.bank.issued += coins;
-    if (n) this.emit("stashSale", { u, m, items, coins, cut });
+    const cut = Math.min(coins, STASH_CUT * n), paid = coins - cut;              // 창구 몫은 금고에 남음(금고가 내는 돈 = 값 − 몫)
+    if (mon) { const bk = this.bank; bk.vault -= paid; bk.bought += paid; if (paid) this.led("buy", paid); this.checkLow(); }
+    u.coins = (u.coins || 0) + paid; if (this.economy && !mon) this.bank.issued += paid;
+    if (n) this.emit("stashSale", { u, m: null, items, coins, cut, b: (u.insideBuildingId && this.buildings.get(u.insideBuildingId)) || place });
     return { n, coins, cut, items, donated };
   }
   postB() { for (const b of this.buildings.values()) if (b.defId === "post" && this.isDone(b)) return b; return null; }
@@ -1296,6 +1885,9 @@ export class World {
   updateRoads() {
     const net = RD.roadNet(this); this.roads = { net };
     for (const u of this.units) { const s = RD.satisfaction(this, u, net); u.sat = s.value; u.satParts = s.parts; }
+
+    // 길이 이어져 더 바랄 게 없으면 부탁을 바로 지움(갈매미가 오래 자는 동안 지난 부탁이 남지 않게 — 잠은 askRoad를 부르지 않음)
+    if (this.roadAsks) for (const [k, a] of [...this.roadAsks]) if (!a.u || !roadWant(this, a.u)) { this.roadAsks.delete(k); if (a.u) a.u.roadAskAt = null; }
   }
   avgSat() { return this.units.reduce((a, u) => a + (u.sat ?? 50), 0) / Math.max(1, this.units.length); }
   // ---- ⭐ 별(fame.js): 평판은 이미 있는 일에서(주민 소원 · 축제 · 이야기 고치기). 난수를 쓰지 않음
@@ -1360,7 +1952,7 @@ export class World {
   stepGuests(dt) {
     if (!this.guests.length) return;
     for (const g of [...this.guests]) {
-      stepGuest(g, dt, this); if (!this.guests.includes(g) || g.state === "boat") continue;
+      stepGuest(g, dt, this); this.crowd?.move(g); if (!this.guests.includes(g) || g.state === "boat") continue;
       g.stayed += dt;
       if (!g.ready && g.stayed >= GU.stayNeed(g)) { g.ready = true; g.readyAt = g.stayed; if (!(g.sayT > 0.5)) { const say = GU.kindLine(g, "leave", g.rng); if (say) { g.say = say; g.sayT = 2.6; } } }   // 떠날 준비: 종류마다 다른 작별 말(반말)
       else if (g.ready && g.readyAt == null) g.readyAt = g.stayed;                  // 준비된 채 저장한 손님(readyAt은 저장 안 함): 불러온 때부터 LEAVE_WAIT를 셈
@@ -1407,7 +1999,7 @@ export class World {
       rarity: base ? "common" : (EV.rarityAfter(form, job, "common") || "common"), tribe: "태초",
       disp: base ? EV.dispFor(this.seed ?? 7, this.gullsMade) : EV.FORM_DISP[form], evo: base ? null : { day, from: EV.BASE_FORM, to: form, via: "guest" } });
     if (base) this.gullsMade++;                                                    // 성향 덱 차례는 기본 모습만 씀(소환과 같은 덱 → 진화 분포가 그대로)
-    u.came = { home: g.home, kind: g.kind }; u.y = this.standHeight(u.x, u.z); u.heading = g.heading || 0;
+    u.came = { home: g.home, kind: g.kind }; LV.startAdjust(u); u.y = this.standHeight(u.x, u.z); u.heading = g.heading || 0;
     this.formsSeen.add(form); this.fame.settled++; this.fame.settleDay = GU.settleDayKey(this);
     emote(u, SETTLE_TEXT.hello, 2.8);
     if (P.SPECIAL_HOME[form]) this.moveGiantsHome();                               // 자이언트 손님: 묵던 자이언트의 집으로 이사
@@ -1426,33 +2018,70 @@ export class World {
 
   // ---- 저장고(겨울 대비): 은행이 남는 음식을 사서 쌓아 두고, 배고픈 갈매미에게 시세대로 팔거나(돈 없고 아주 배고프면) 나눠 줌
   granaryB() { for (const b of this.buildings.values()) if (BUILDINGS[b.defId].storehouse && this.isDone(b)) return b; return null; }
+  /** 다 지은 저장고 모두(여러 채 가능) */
+  storeBs() { const a = []; for (const b of this.buildings.values()) if (BUILDINGS[b.defId].storehouse && this.isDone(b)) a.push(b); return a; }
+  /** 저장고 음식 칸: 한 채에 GRANARY_MAX개 × 채 수(음식은 마을 저장고 모두가 같이 씀) */
+  granaryCap() { return E.GRANARY_MAX * this.storeBs().length; }
+  /** (x, z)에서 가장 가까운 저장고(ok(b)를 만족하는 것만). 없으면 null */
+  nearStore(x, z, ok = null) { let best = null, bd = Infinity; for (const b of this.storeBs()) { if (ok && !ok(b)) continue; const d = Math.hypot(b.door.x - x, b.door.z - z); if (d < bd) { bd = d; best = b; } } return best; }
+  /** 🏚️ 공용 창고: 저장고 b에 놓인 재료 { wood, stone, iron } (마을 재료 res의 일부) */
+  matOf(b) { return (b.mat ||= { wood: 0, stone: 0, iron: 0 }); }
+  /** 저장고 b에 더 둘 수 있는 재료 수(E.MAT_CAP − 지금) */
+  matRoom(b) { return Math.max(0, E.MAT_CAP - GR.matSum(b.mat)); }
+  /** 은행 창고 몫 = 마을 재료 − 저장고들에 놓인 것 */
+  bankMat(k) { let n = Math.floor(this.res[k] || 0); for (const b of this.storeBs()) n -= b.mat?.[k] || 0; return Math.max(0, n); }
+  /** 재료 개수 맞추기: 다른 곳(공사·되팔기·옛 규칙)이 마을 재료 res를 바로 줄여 저장고 몫 합이 res보다 커지면, 저장고 몫을 줄임(뒤 저장고부터). 다 짓지 않은·없어진 저장고 몫은 은행으로 */
+  matFix() {
+    for (const b of this.buildings.values()) if (b.mat && !(BUILDINGS[b.defId].storehouse && this.isDone(b))) b.mat = null;
+    const sb = this.storeBs();
+    for (const k of GR.MATS) { let over = sb.reduce((s, b) => s + (b.mat?.[k] || 0), 0) - Math.max(0, Math.floor(this.res[k] || 0));
+      for (let i = sb.length - 1; i >= 0 && over > 0; i--) { const m = sb[i].mat; if (!m?.[k]) continue; const t = Math.min(m[k], over); m[k] -= t; over -= t; } }
+  }
+  /** 재료를 저장고 b에 둠(이미 마을 재료 res에 든 것 중 은행 창고 몫에서 옮김): 둔 개수 { k: n } */
+  matPut(b, items) {
+    const m = this.matOf(b), put = {};
+    for (const k of GR.MATS) { const n = Math.min(items[k] || 0, this.matRoom(b), this.bankMat(k)); if (n > 0) { m[k] += n; put[k] = n; } }
+    return put;
+  }
   /** 갈매미 AI: 저장고에 음식을 팔러 가도 될까. 중앙은행이 켜진 섬은 금고 − BUY_KEEP × P로 1개(GRANARY_BUY)라도 살 수 있을 때만(못 사는데 가면 0개 팔고 문 앞에서 또 가기를 되풀이: MON-5 검토 60일 찍지 않음 씨앗 11·13·17에서 stockFood 호출 약 7만 번 중 99.9%가 0개) */
-  granaryCanBuy() { return !this.monOn() || this.bank.vault - this.vaultKeep() >= E.GRANARY_BUY; }
+  granaryCanBuy() { return this.stabBuyOk() && (!this.monOn() || this.bank.vault - this.vaultKeep() >= E.GRANARY_BUY); }
+  /** 물가 안정: 지금 음식 값(저장고가 풀기 전)이 사 모으는 값 이하인가. 끄기면 늘 사 모음. 저장고가 STAB_FLOOR(반)도 안 찼으면 값과 상관없이 겨울 몫부터 모음
+   *  (famesim 무겁게 씨앗 4: 겨울에 값이 비싸 안 사 모으자 저장고가 닷새 0개 → 돈 없는 갈매미 둘이 굶음) */
+  stabBuyOk() { const b = this.stabBand(); return !Number.isFinite(b.buy) || (this.granary || 0) < this.granaryCap() * GR.STAB_FLOOR || (this.foodIdx0 ?? E.FOOD_PRICE) <= b.buy; }
+  /** 지금 계절의 물가 안정 띠 { n 평소 값, buy 사 모으는 값, cap 푸는 값 } (지수, 물가 P를 곱하기 전) */
+  stabBand() { const n = E.FOOD_PRICE + (this.fx.foodPrice || 0); return { n, ...GR.stabBand(this.granaryStab, n, E.FOOD_PRICE) }; }
+  /** 저장고가 풀 때 값(지수, 물가 P 곱하기 전): 보통은 지금 값보다 한 칸 싸게, 강하게는 평소 값 */
+  stabPrice() { return GR.stabPrice(this.granaryStab, this.stabBand().n, this.foodIdx0 ?? E.FOOD_PRICE, E.FOOD_PRICE); }
+  /** 물가 안정 세기 바꾸기(저장고 카드): 0 끄기 · 1 보통 · 2 강하게. 바뀌었으면 true(음식 값을 바로 다시 셈) */
+  setGranaryStab(v) { if (![0, 1, 2].includes(v) || v === this.granaryStab) return false; this.granaryStab = v; this.updatePrices(); this.emit("granaryStab", { v }); return true; }
+  /** 저장고가 지금 음식을 풀고 있나(값이 평소 값보다 비싸고 음식이 STAB_MIN개 이상) */
+  stabSelling() { return !!this.granaryB() && (this.granary || 0) >= GR.STAB_MIN && (this.foodIdx0 ?? 0) > this.stabBand().sell; }
   /** 농부·어부: 먹을 것 FOOD_KEEP+2개를 남기고 나머지를 저장고에 팖(1개 🪙GRANARY_BUY, 중앙은행이 켜진 섬은 금고에서·꺼진 예전 규칙은 새로 찍음) */
   stockFood(u) {
-    let n = Math.min(E.meals(u) - (E.FOOD_KEEP + 2), E.GRANARY_MAX - this.granary); if (this.monOn()) n = Math.min(n, Math.floor(Math.max(0, this.bank.vault - this.vaultKeep()) / E.GRANARY_BUY));   // 중앙은행: 금고 돈으로 삼(금고 − BUY_KEEP × P 만큼)
+    let n = Math.min(E.meals(u) - (E.FOOD_KEEP + 2), this.granaryCap() - this.granary); if (!this.stabBuyOk()) n = 0;   // 물가 안정: 값이 비싼 때는 사 모으지 않음(저장고가 반도 안 찼으면 그래도 모음)
+    if (this.monOn()) n = Math.min(n, Math.floor(Math.max(0, this.bank.vault - this.vaultKeep()) / E.GRANARY_BUY));   // 중앙은행: 금고 돈으로 삼(금고 − BUY_KEEP × P 만큼)
     if (!this.granaryB() || n <= 0) return 0;
     const sold = n;
     for (const k of ["fish", "food"]) { const t = Math.min(u.inv[k], n); u.inv[k] -= t; n -= t; }
-    this.granary += sold; if (this.monOn()) this.payOut(u, sold * E.GRANARY_BUY, "buy"); else this.issue(u, sold * E.GRANARY_BUY); this.emit("granary", { u, kind: "stock", n: sold }); return sold;
+    this.granary += sold; GR.granaryTally(this.granaryLog, newsDay(this.time), "stock", sold); if (this.monOn()) this.payOut(u, sold * E.GRANARY_BUY, "buy"); else this.issue(u, sold * E.GRANARY_BUY); this.emit("granary", { u, kind: "stock", n: sold }); return sold;
   }
   /** 저장고에서 음식 하나: 돈이 있으면 시세대로 사고(은행으로 돌아감), 없고 아주 배고프면(포만감 E.RATION_FULL 아래) 나눠 받음 */
   takeFood(u) {
     if (!this.granaryB() || this.granary <= 0) return null;
     const price = this.foodPrice();
-    if ((u.coins || 0) >= price) { u.coins -= price; this.deposit(price, "returned", "shop"); this.granary--; u.inv.food++; this.emit("granary", { u, kind: "buy" }); return "buy"; }
-    if ((u.full ?? 80) < E.RATION_FULL) { this.granary--; u.inv.food++; this.emit("granary", { u, kind: "free" }); return "free"; }
+    if ((u.coins || 0) >= price) { u.coins -= price; this.deposit(price, "returned", "shop"); this.granary--; u.inv.food++; GR.granaryTally(this.granaryLog, newsDay(this.time), "buy"); this.emit("granary", { u, kind: "buy" }); return "buy"; }
+    if ((u.full ?? 80) < E.RATION_FULL) { this.granary--; u.inv.food++; GR.granaryTally(this.granaryLog, newsDay(this.time), "free"); this.emit("granary", { u, kind: "free" }); return "free"; }
     return null;
   }
 
   // ---- 시세
   foodPrice() { return this.prices.food; }
   updatePrices() {
-    const m = this.merchantU();
-    for (const k of E.RAW) this.prices[k] = E.marketPrice(k, m ? (m.raw[k] || 0) + (m.goods[k] || 0) : 0, this.rawBase(k), this.procPrice(k));
+    for (const k of E.RAW) this.prices[k] = E.marketPrice(k, this.bankMat(k), this.rawBase(k), this.procPrice(k));   // 원자재 매입 값: 은행 창고(저장고 몫 빼고)에 많으면 싸게, 모자라면 비싸게
     const spare = this.units.filter(E.isProducer).reduce((s, u) => s + Math.max(0, E.meals(u) - E.FOOD_KEEP), 0);
     const hungry = this.units.filter(u => (u.full ?? 80) < J.HUNGRY + 10).length / Math.max(1, this.units.length);
-    this.prices.food = E.foodPriceFor(spare, hungry, this.fx.foodPrice);
+    this.prices.food = this.foodIdx0 = E.foodPriceFor(spare, hungry, this.fx.foodPrice);
+    if (this.stabSelling()) this.prices.food = this.stabPrice();                // 🏚️ 물가 안정: 저장고가 모은 음식을 푸는 값 위로는 안 오름(사 먹는 갈매미가 저장고로 감)
     if (this.monOn()) this.prices.food = MON.scaleP(this.prices.food, this.bank.mon.P);   // 음식 값 × 물가
   }
 
@@ -1466,34 +2095,246 @@ export class World {
     this.emit("friendship", { a, b, stage }); return stage;
   }
 
+  // ---- 🙋 옆에서 거들기 한 판(world/shift.js 머리 글): 시작 · 손 하나 · 한 걸음 · 끝(보상). 판 상태는 저장 안 함
+  /** 이 건물에서 거들 수 있나(다 지은 병원·목욕탕·카페·빵집). 당번이 있어도 됨(옆에서 거들기, 사용자 결정) */
+  canShift(b) { return !!b && !!SH.shiftKindOf(b.defId) && this.buildings.get(b.id) === b && this.isDone(b); }
+  /** 판 시작(약은 여기서 주지 않음 — stepShift가 SHIFT_PAY_MIN초를 넘긴 뒤에 줌). 판(없으면 null) */
+  shiftStart(b) {
+    if (!this.canShift(b)) return null; if (this.shift) this.shiftEnd("leave");
+    const kind = SH.shiftKindOf(b.defId), run = this.shift = SH.newRun(kind, b.id); this.shiftResult = null;
+    Object.assign(run, SH.runExtra3a(kind, run.secs));   // 📚 도서관 · 🎭 공연장 칸(그 밖의 판은 그대로)
+    this.pruneShiftHeld(b.id);
+    this.emit("shiftStart", { b, kind }); return run;
+  }
+  /** 판 손님: 그 건물 안의 실제 갈매미(병원은 누운 환자, 목욕탕·카페·빵집은 들른 갈매미). 당번(바리스타 등)은 손님이 아님 */
+  shiftGuests(run = this.shift) {
+    if (!run) return []; const duty = new Set(Object.values(DU.DUTY_ROLES).map(r => r.act));
+    return this.units.filter(u => u.insideBuildingId === run.bId && !duty.has(u.insideAct) && (run.kind !== "clinic" || !!u.sick));
+  }
+  /** 판에서 손 하나. clinic: "beat"(arg = 환자 unitId) · "prep"(환자가 없을 때 침대 정리). bath: "heat"(arg = 누르는 중 true/false) · "cold"(찬물 한 번).
+   *  돌려주는 값: beat → { judge: "good"|"ok"|"miss"|"wait", size } · 그 밖 → true · 못 함 → null */
+  shiftAct(type, arg) {
+    const run = this.shift; if (!run || run.done) return null;
+    if (run.kind === "clinic") {
+      if (type === "beat") {
+        const u = this.shiftGuests(run).find(o => o.unitId === arg); if (!u) return null;
+        const g = run.guests[u.unitId] ||= { good: 0, last: -9 }; if (run.t - g.last < SH.BEAT_GAP) return { judge: "wait", size: 0 };
+        const max = (HL.SICK[u.sick.kind] || HL.SICK.cold).left, size = SH.breathSize(run.t, SH.breathPeriod(u.sick.left, max), SH.breathOffset(u.unitId)), judge = SH.judgeBeat(size);
+        g.last = run.t; run.taps++; if (judge === "good") { run.good++; g.good++; } else if (judge === "ok") run.ok++;
+        return { judge, size };
+      }
+      if (type === "prep") { if (this.shiftGuests(run).length) return null; run.prep++; return true; }
+      return null;
+    }
+    if (run.kind === "bath") {
+      if (type === "heat") { run.heat = !!arg; return true; }
+      if (type === "cold") { run.water = Math.max(SH.BATH_MIN, run.water - SH.BATH_COLD_TAP); return true; }
+    }
+    // ☕ 주문 맞추기: "cup"(arg = 잔 id) · "prep"(손님이 없을 때 컵 닦기). 돈과 체온은 바꾸지 않음 — 손님 말풍선(emote, 보이기만)과 판 점수뿐
+    //  당번 바리스타가 있어도 그대로: 바리스타는 코코아 줄(stepCafes·serveCocoa)을 예전처럼 받고, 이 주문은 쉬러 온 손님 대접이라 겹치지 않음
+    if (run.kind === "cafe") {
+      if (type === "prep") { if (this.shiftGuests(run).length) return null; run.prep++; return true; }
+      if (type !== "cup" || !run.order) return null;
+      if (run.t < (run.cupLock || 0)) return { judge: "lock" };   // 틀린 뒤 잠깐 잠김: 셈 안 함
+      const o = run.order, judge = SH.judgeCup(o.drink, arg, run.t - o.t0);
+      if (judge === "wrong") { run.miss++; run.cupLock = run.t + SH.CUP_LOCK; return { judge }; }
+      const u = this.units.find(x => x.unitId === o.id); run[judge]++; (run.guests[o.id] ||= { good: 0 }).good++;
+      if (u) { emote(u, `${SH.DRINKS[o.drink].icon} 고마워요`, 2); this.emit("shiftCup", { u, b: this.buildings.get(run.bId), drink: o.drink }); }
+      run.order = null; run.orderGap = SH.ORDER_GAP; return { judge, drink: o.drink };
+    }
+    // 🥐 굽기 타이밍: "bake"(꺼내기). 빵집엔 당번 자리가 없어 늘 플레이어 혼자. 구운 빵은 점수뿐(진열대·지갑·저장고 그대로)
+    if (run.kind === "bakery") {
+      if (type !== "bake") return null;
+      if (run.ovenGap > 0) return { judge: "wait" };
+      const judge = SH.judgeBake(run.oven); if (judge === "wait") { run.early = (run.early || 0) + 1; return { judge }; }   // 반죽일 때 일찍: 분모에만
+      run[judge]++; for (const u of this.shiftGuests(run)) { const g = run.guests[u.unitId] ||= { good: 0 }; if (judge === "good") g.good++; }   // 그때 안에 있던 손님 = 갓 구운 냄새를 맡은 손님
+      run.tray++; run.oven = 0; run.ovenGap = SH.BAKE_GAP; return { judge };
+    }
+    // 📚 책 제자리 꽂기: "shelf"(arg = 책장 칸 id). 당번 자리가 없어 늘 플레이어 혼자. 꽂은 책은 점수뿐(마을 값 그대로)
+    if (run.kind === "library") {
+      if (type !== "shelf" || !run.book) return null;
+      if (run.t < (run.shelfLock || 0)) return { judge: "lock" };   // 틀린 뒤 잠깐 잠김: 셈 안 함
+      const bk = run.book, judge = SH.judgeShelf(bk.kind, arg, run.t - bk.t0);
+      if (judge === "wrong") { run.miss++; run.shelfLock = run.t + SH.SHELF_LOCK; return { judge }; }
+      run[judge]++; if (bk.id) (run.guests[bk.id] ||= { good: 0 }).good++;
+      const u = bk.id && this.units.find(x => x.unitId === bk.id && x.insideBuildingId === run.bId);
+      if (u) { emote(u, "📖 고마워요", 2); this.emit("shiftShelf", { u, b: this.buildings.get(run.bId), book: bk.kind }); }
+      run.book = null; run.bookGap = SH.BOOK_GAP; return { judge, book: bk.kind };
+    }
+    // 🎭 박자 맞추기: "note"(톡). 다음 음표와의 어긋남으로 판정. 노래하던 손님(그때 안에 있던 손님)은 good 음표에 정 셈. 연속 STAGE_CHEER번마다 손님 🎶 신나요(보이기만)
+    if (run.kind === "stage") {
+      if (type !== "note") return null;
+      const n = SH.notesPassed(run.notes, run.ni, run.t); if (n) { run.pass += n; run.ni += n; run.combo = 0; }
+      const judge = SH.judgeNote(run.notes[run.ni], run.t);
+      if (judge === "empty") { run.empty++; run.combo = 0; return { judge }; }
+      run.ni++; run[judge]++; run.combo++; const gs = this.shiftGuests(run);
+      for (const u of gs) { const g = run.guests[u.unitId] ||= { good: 0 }; if (judge === "good") g.good++; }
+      if (run.combo % SH.STAGE_CHEER === 0) { for (const u of gs) emote(u, "🎶 신나요", 1.5); if (gs.length) this.emit("shiftCheer", { u: gs[0], b: this.buildings.get(run.bId), combo: run.combo }); }
+      return { judge, combo: run.combo };
+    }
+    if (SH.TASK_KINDS.has(run.kind)) return this.shiftTask(run, type, arg);   // 🏦📮 3단계(아래 shiftTask)
+    return null;
+  }
+  /** 숨결 방울 크기(화면용): 이 환자의 지금 방울 0~1 */
+  shiftBreath(u) { const run = this.shift; if (!run || !u?.sick) return 0; const max = (HL.SICK[u.sick.kind] || HL.SICK.cold).left; return SH.breathSize(run.t, SH.breathPeriod(u.sick.left, max), SH.breathOffset(u.unitId)); }
+  /** 판 한 걸음(World.update, 판 동안 배속 ×1이라 마을 초 = 실제 초): 시계 · 손님이 머문 초 · 물 온도와 점수 · 시간이 다 되면 끝 */
+  stepShift(dt) {
+    const run = this.shift; if (!run) return; const b = this.buildings.get(run.bId);
+    if (!b || !this.isDone(b)) { this.shiftEnd("gone"); return; }
+    const t0 = run.t; run.t += dt; const gs = this.shiftGuests(run);
+    // 병원: 의사가 없으면 SHIFT_PAY_MIN초를 넘긴 순간 한 번, 의사가 들어올 때(doctorArrived)처럼 누운 환자에게 약(값은 가진 만큼 → 금고). 그 뒤 접수한 환자는 clinicCheckIn이 medIn으로 줌
+    if (run.kind === "clinic" && t0 < SH.SHIFT_PAY_MIN && run.t >= SH.SHIFT_PAY_MIN && !this.doctorIn(b)) for (const u of gs) if (!u.sick.med) this.giveMedicine(u);
+    this.pruneShiftHeld(run.bId); for (const u of gs) this.shiftHeld[u.unitId] = (this.shiftHeld[u.unitId] || 0) + dt;
+    if (run.kind === "bath") {
+      run.water = SH.stepWater(run.water, run.heat, dt, this.air);
+      if (gs.length) for (const u of gs) { const g = run.guests[u.unitId] ||= { inT: 0 }; run.guestT += dt; if (SH.inBand(run.water, SH.bathBand(EV.formOf(u)))) { g.inT += dt; run.bandT += dt; } }
+      else if (SH.inBand(run.water, SH.BATH_PREP_BAND)) run.prepT += dt;
+    }
+    if (run.kind === "cafe") {
+      // 주문: 손님이 나가면 그 주문은 셈 없이 지움 · ORDER_SECS 안에 못 맞추면 "괜찮아요 ♪"로 넘김(late, 벌 없음) · 쉬는 틈 뒤 다음 손님 차례로 새 주문
+      const o = run.order;
+      if (o && !gs.some(u => u.unitId === o.id)) { run.order = null; run.orderGap = SH.ORDER_GAP; }
+      else if (o && run.t - o.t0 >= SH.ORDER_SECS) { run.late++; const u = gs.find(x => x.unitId === o.id); if (u) { emote(u, "괜찮아요 ♪", 2); this.emit("shiftPass", { u, b }); } run.order = null; run.orderGap = SH.ORDER_GAP; }
+      else if (!o && gs.length && (run.orderGap -= dt) <= 0) {
+        const id = SH.nextGuest(gs.map(u => u.unitId), run.orderN), u = gs.find(x => x.unitId === id);
+        run.order = { id, drink: SH.orderOf(id, run.orderN, EV.formOf(u)), t0: run.t }; run.orderN++; run.guests[id] ||= { good: 0 };
+        emote(u, `💭 ${SH.DRINKS[run.order.drink].icon}`, SH.ORDER_SECS); this.emit("shiftOrder", { u, b, drink: run.order.drink });   // 손님 머리 위 주문 그림(보이기만 — 판이 있을 때만 돎 · 들여다보기 말풍선은 peekLog가 이 알림으로 띄움)
+      }
+    }
+    if (run.kind === "bakery") {
+      // 오븐: 쉬는 틈 뒤 막대가 trayPeriod초에 1까지 참. BAKE_LOST까지 그냥 두면 타서 버림(burnt) → 다음 판
+      if (run.ovenGap > 0) run.ovenGap = Math.max(0, run.ovenGap - dt);
+      else if ((run.oven += dt / SH.trayPeriod(run.tray)) >= SH.BAKE_LOST) { run.burnt++; run.tray++; run.oven = 0; run.ovenGap = SH.BAKE_GAP; run.lost = (run.lost || 0) + 1; }
+    }
+    if (run.kind === "library") {
+      // 수레: 쉬는 틈 뒤 다음 책. 손님이 있으면 차례로 돌며 그 손님이 다 읽은 책(머리 위 책 그림), 없으면 수레에 쌓인 책. BOOK_SECS 안에 못 꽂으면 나중에 꽂을 책(late, 벌 없음)
+      const bk = run.book;
+      if (bk && run.t - bk.t0 >= SH.BOOK_SECS) { run.late++; run.book = null; run.bookGap = SH.BOOK_GAP; }
+      else if (!bk && (run.bookGap -= dt) <= 0) {
+        const id = gs.length ? SH.nextGuest(gs.map(u => u.unitId), run.bookN) : null, u = id && gs.find(x => x.unitId === id);
+        run.book = { id, kind: SH.bookOf(id ?? "@cart", run.bookN, u ? EV.formOf(u) : null), t0: run.t }; run.bookN++;
+        if (u) { run.guests[id] ||= { good: 0 }; emote(u, `${SH.BOOKS[run.book.kind].icon} 다 읽었어요`, 2); this.emit("shiftBook", { u, b, book: run.book.kind }); }
+      }
+    }
+    if (run.kind === "stage") { const n = SH.notesPassed(run.notes, run.ni, run.t); if (n) { run.pass += n; run.ni += n; run.combo = 0; } }   // 줄을 지나간 음표 = 놓친 음표
+    if (SH.TASK_KINDS.has(run.kind)) this.stepShiftTask(run, gs, b, run.t - t0);
+    if (run.t >= run.secs) this.shiftEnd("time");
+  }
+  /** 손님을 붙잡아 두나(unitBrain keepInside): 판 건물 안 손님이 SHIFT_HOLD_MAX초 안이고 배고프지 않을 때 */
+  //  판 손님(shiftGuests와 같은 기준)만: 병원의 아프지 않은 갈매미는 붙잡지 않음. 📮 섬 판은 손님이 집 주민이라 우체국 안 갈매미를 붙잡지 않음
+  shiftHolds(u) { const run = this.shift; if (!run || SH.SHIFT_KINDS[run.kind]?.island || u.insideBuildingId !== run.bId || u.insideAct === "sleep" || (run.kind === "clinic" && !u.sick)) return false; if (Object.values(DU.DUTY_ROLES).some(r => r.act === u.insideAct)) return false; return SH.holdOk(this.shiftHeld[u.unitId], u.full); }
+  /** 붙잡은 초 장부에서 그 건물을 나간 갈매미를 지움(다시 들어오면 0부터) */
+  pruneShiftHeld(bId) { for (const id of Object.keys(this.shiftHeld)) { const u = this.units.find(o => o.unitId === id); if (!u || u.insideBuildingId !== bId) delete this.shiftHeld[id]; } }
+  /** 몸 녹는 배수(unitBrain visitTick): 목욕탕 판 동안 좋아하는 구간 안 손님만 BATH_WARM_MUL, 그 밖엔 1 */
+  shiftWarmMul(u) { const run = this.shift; return run?.kind === "bath" && u.insideBuildingId === run.bId ? SH.warmMul(run.water, SH.bathBand(EV.formOf(u)), u.bodyT) : 1; }
+  /** 판 끝: 별 → 금고 수고비(vaultBonus — 곧바로 밀린 품삯부터 갚음, 의도된 효과) · 도와준 손님 정. 하루 상한 장부(shiftBook, petKey 날짜)에 적음.
+   *  reason: "time" 시간 끝 | "stop" 그만하기 | "leave" 나가기·Esc·문 | "gone" 건물이 없어짐. 결과(없으면 null) */
+  shiftEnd(reason = "stop") {
+    const run = this.shift; if (!run) return null; this.shift = null; run.done = true;
+    // 판이 끝나면 손님 머리 위에 남은 주문·금액 말풍선을 지움(그만하기·Esc 뒤 9초씩 남지 않게) — 그 말풍선 그대로일 때만
+    const ask = run.kind === "bank" && run.task?.id != null ? [run.task.id, `🪙 ${run.task.target}`] : run.kind === "cafe" && run.order ? [run.order.id, `💭 ${SH.DRINKS[run.order.drink].icon}`] : null;
+    if (ask) { const u = this.units.find(o => o.unitId === ask[0]); if (u && u.emoteText === ask[1]) u.emoteT = 0; }
+    const sc = SH.scoreRun(run), book = this.shiftBook = SH.bookFor(this.shiftBook, this.petKey()), P = this.monOn() ? this.bank.mon.P || 1 : 1;
+    const want = this.economy ? SH.shiftPay(sc.stars, run.t, book, P) : 0, coins = want ? this.vaultBonus(want) : 0; book.coins += coins;
+    const bonds = [], played = run.t >= SH.SHIFT_PAY_MIN;
+    if (played) for (const [id, g] of Object.entries(run.guests)) {
+      if (run.kind === "bath" ? !(g.inT >= SH.BATH_HELPED) : !(g.good > 0)) continue;   // 병원 좋은 숨 · 카페 맞게 낸 잔 · 빵집 노릇한 빵 냄새 · 목욕탕 구간 안 3초
+      const u = this.units.find(o => o.unitId === id), amt = u ? Math.min(SH.SHIFT_BOND, SH.bondLeft(book, id)) : 0; if (!(amt > 0)) { if (u) bonds.push({ name: u.name, amt: 0 }); continue; }
+      book.bond[id] = (book.bond[id] || 0) + amt; careBond(u, this.nowMs()); const thanks = this.addBond(u, amt); bonds.push({ name: u.name, amt, thanks });
+    }
+    const res = this.shiftResult = { kind: run.kind, bId: run.bId, reason, stars: sc.stars, score: sc.score, guests: sc.guests, played: run.t, short: !played, coins, full: this.economy && played && coins < SH.payFor(sc.stars, P), economy: !!this.economy, bonds, say: SH.RESULT_SAY[sc.stars], made: run.kind === "cafe" || run.kind === "bakery" ? run.good + run.ok : 0 };
+    res.count = SH.count3a(run);   // 📚 꽂은 책 · 🎭 맞힌 음표(그 밖의 판은 0)
+    if (SH.TASK_KINDS.has(run.kind)) res.tasks = run.good + run.ok;   // 🏦📮 결과 카드 「동전 n번 · 편지 n통」(SH.TASK_ROW)
+    this.emit("shiftEnd", res); return res;
+  }
+  // ---- 🏦 동전 세기 · 📮 편지 나누기(3단계, world/shift.js 아래 블록): 일감 하나씩. 돈·예금·은행 창고·창구 차례·편지함은 건드리지 않음(점수 · 말풍선 · 알림뿐)
+  /** 편지 칸에 쓸 집: 다 지은 집 중 주민이 사는 집(마을에 있는 주민만) → [{ id, icon, names, ids }] */
+  postHouses() {
+    const out = [];
+    for (const b of this.buildings.values()) {
+      if (!BUILDINGS[b.defId]?.house || !this.isDone(b)) continue;
+      const us = HM.residentsOf(b).map(id => this.units.find(o => o.unitId === id)).filter(Boolean); if (!us.length) continue;
+      out.push({ id: b.id, icon: SH_HOUSE_ICON[b.defId] || "🏠", names: us.map(u => u.name), ids: us.map(u => u.unitId) });
+    }
+    return out;
+  }
+  /** 일감 판 첫 준비(판마다 한 번): 일감 · 차례 · 잠김 · 📮 오늘의 편지 칸 */
+  taskInit(run) {
+    if (run.taskReady) return; run.taskReady = true; run.task = null; run.taskN = 0; run.taskGap = SH.ORDER_GAP; run.lock = 0;
+    if (run.kind === "post") { run.slots = SH.postSlots(this.postHouses(), this.petKey()); run.seed = `${this.petKey()}|${run.bId}|${Math.round(this.time)}`; }
+  }
+  /** 손 하나. bank: "coin"(arg = 10 · 5 · 1). post: "slot"(arg = 칸 번호) · "prep"(칸이 없을 때 우표 붙이기).
+   *  돌려주는 값: { judge: "add"|"over"|"good"|"ok"|"wrong"|"lock", sum? } · prep → true · 못 함 → null */
+  shiftTask(run, type, arg) {
+    this.taskInit(run);
+    if (run.kind === "post" && type === "prep") { if (run.slots.length) return null; run.prep++; return true; }
+    const o = run.task; if (!o) return null;
+    if (run.t < run.lock) return { judge: "lock" };   // 틀린 뒤 잠깐 잠김: 셈 안 함
+    let judge;
+    if (run.kind === "bank") {
+      if (type !== "coin" || !SH.COINS.includes(arg)) return null;
+      o.sum += arg; o.taps++;
+      if (o.sum < o.target) return { judge: "add", sum: o.sum };
+      if (o.sum > o.target) { run.miss++; o.sum = 0; o.taps = 0; run.lock = run.t + SH.TASK_LOCK; return { judge: "over", sum: 0 }; }   // 넘치면 처음부터 다시
+      judge = SH.judgeCoins(o.taps, o.target, run.t - o.t0);
+    } else {
+      if (type !== "slot") return null;
+      judge = SH.judgeLetter(o.slot, arg, run.t - o.t0);
+      if (judge === "wrong") { run.miss++; run.lock = run.t + SH.TASK_LOCK; return { judge }; }
+    }
+    run[judge]++; const u = o.id != null ? this.units.find(x => x.unitId === o.id) : null;
+    if (o.id != null) (run.guests[o.id] ||= { good: 0 }).good++;
+    if (u) { emote(u, run.kind === "bank" ? "🪙 딱 맞아요 ♪" : "💌 편지 왔다 ♪", 2); this.emit("shiftTaskDone", { u, b: this.buildings.get(run.bId), kind: run.kind }); }
+    run.task = null; run.taskGap = SH.TASK_GAP; return { judge, sum: o.sum };
+  }
+  /** 한 걸음: 일감이 오래되면 "괜찮아요 ♪"로 넘김(late, 벌 없음) · 쉬는 틈 뒤 새 일감. 🏦 손님은 안에 있는 갈매미 차례(없으면 준비 묶음) · 📮 오늘의 칸 주민 앞 편지 */
+  stepShiftTask(run, gs, b, dt) {
+    this.taskInit(run); const o = run.task, limit = run.kind === "bank" ? SH.COIN_SECS : SH.LETTER_SECS;
+    if (o && run.t - o.t0 >= limit) { run.late++; const u = run.kind === "bank" && o.id != null ? gs.find(x => x.unitId === o.id) : null; if (u) emote(u, "괜찮아요 ♪", 2); run.task = null; run.taskGap = SH.TASK_GAP; return; }
+    if (o || (run.taskGap -= dt) > 0) return;
+    const n = run.taskN++;
+    if (run.kind === "bank") {
+      const id = gs.length ? SH.nextGuest(gs.map(u => u.unitId), n) : null, u = id != null ? gs.find(x => x.unitId === id) : null;
+      run.task = { id, target: SH.coinTarget(id ?? `prep|${run.bId}`, n), sum: 0, taps: 0, t0: run.t };
+      if (u) { run.guests[id] ||= { good: 0 }; emote(u, `🪙 ${run.task.target}`, SH.COIN_SECS); this.emit("shiftTaskAsk", { u, b, kind: "bank", n: run.task.target }); }   // 손님 머리 위 셀 금액(보이기만)
+    } else if (run.slots.length) {
+      const L = SH.letterOf(run.slots, run.seed, n); run.task = { id: L.to, slot: L.slot, name: L.name, t0: run.t };
+      // 받는 이는 맞는 칸에 넣었을 때 shiftTask가 손님으로 셈(놓치거나 틀린 편지의 받는 이는 「거든 갈매미」가 아님)
+    }
+  }
+
   // ---- 나와의 정: 간직하기 · 선물 · 쓰다듬기 · 답례(bond.js)
   /** 간직하기 켜고 끄기(선물할 수 있는 물건·보물만). 켜 두면 상인이 팔지 않음. 바뀐 뒤의 값을 돌려줌 */
   toggleKeep(id) { if (!giftDef(id)) return false; if (this.keep[id]) delete this.keep[id]; else this.keep[id] = true; return !!this.keep[id]; }
-  /** 정을 올리고, 하트 단계에 처음 닿았으면 답례를 남김(단계마다 한 번). 돌려주는 값: 이번에 받은 답례들 [{ stage, gift }] */
+  /** 정을 더함(amt가 음수면 줄임, 0~BOND_MAX). 하트 단계에 처음 닿았으면 답례를 남김(단계마다 한 번 — u.bondGifts).
+   *  줄었다가 같은 단계에 다시 닿으면 답례 없이 bondBack 알림만. 돌려주는 값: 이번에 받은 답례들 [{ stage, gift }] */
   addBond(u, amt) {
-    u.bond = Math.min(BOND_MAX, (u.bond || 0) + amt); const got = [];
+    const s0 = bondStage(u.bond); u.bond = Math.max(0, Math.min(BOND_MAX, (u.bond || 0) + (+amt || 0))); const got = [];
     for (const top = bondStage(u.bond); (u.bondGifts || 0) < top;) {
       const stage = u.bondGifts = (u.bondGifts || 0) + 1, home = u.home && this.buildings.get(u.home), gift = thanksFor(stage, !!home, u);   // 취향 답례: 그 갈매미의 취향(personaOf — 변신 전이면 숨은 성향의 취향)
       if (gift?.kind === "furniture") { const it = F.room(home); it.stash[gift.id] = (it.stash[gift.id] || 0) + 1; gift.where = BUILDINGS[home.defId].name; }
       else if (gift) { this.items[gift.id] = (this.items[gift.id] || 0) + 1; if (giftDef(gift.id)) this.keep[gift.id] = true; }   // 답례로 받은 물건은 팔리지 않게 간직
       got.push({ stage, gift }); this.emit("bondStage", { u, stage, gift });
     }
+    const s1 = bondStage(u.bond); if (s1 > s0 && !got.length) this.emit("bondBack", { u, stage: s1 });
     return got;
   }
-  /** 선물 주기: 내 주머니의 선물거리(가구 빼고)나 예전 저장에 남은 보물 물고기 하나를 건넴 → 정·재미가 오르고 취향에 따라 세 가지 반응.
-   *  도장 선물(ITEMS의 stampGift)이면 오르는 정이 STAMP_GIFT_BOND배.
-   *  돌려주는 값: { item, tier(0 꺼림 · 1 보통 · 2 좋아함), say, bond, thanks } 또는 null(줄 수 없음) */
+  /** 선물 주기: 내 주머니의 선물거리(가구 빼고)나 예전 저장에 남은 보물 물고기 하나를 건넴 → 취향에 따라 세 가지 반응(bond.js giftReaction).
+   *  좋아하는 것만 정·재미가 오르고(도장 선물은 STAMP_GIFT_BOND배) 돌봄으로 셈 · 보통은 정이 조금, 꺼리는 것은 더 줄어듦 · 목도리는 조금 오름.
+   *  반응은 알게 된 취향(u.taste)에 적음 → 선물 판이 다음부터 미리 알려 줌.
+   *  돌려주는 값: { item, tier(0 꺼림 · 1 보통 · 2 좋아함), say, bond, delta(실제로 바뀐 정), thanks } 또는 null(줄 수 없음) */
   giveGift(u, id) {
     const item = giftDef(id), bag = item?.kind === "fish" ? this.treasures : this.items;
     if (!u || !item || !this.units.includes(u) || !((bag[id] || 0) > 0)) return null;
     bag[id]--; if (!bag[id]) delete this.keep[id];                            // 마지막 하나를 건넸으면 간직 표시도 지움(가방에 없으면 끌 단추가 안 보이므로)
-    const tier = giftTier(u, id), t = GIFT_TIERS[tier];
-    if (u.needs) u.needs.fun = Math.min(100, u.needs.fun + t.fun);
-    emote(u, t.say, 2.4); if (!u.evo && u.disp && tier !== 1 && GIFT_CAT_NAME[item.cat]) EV.addNote(u, tier === 2 ? `♥ ${josa(GIFT_CAT_NAME[item.cat], "을", "를")} 좋아했어요` : `${josa(GIFT_CAT_NAME[item.cat], "은", "는")} 별로래요`);   // 변신 전 선물 반응 = 단서(관찰 노트)
-    this.emit("gift", { u, item, tier });
+    const rx = giftReaction(u, id), tier = rx.tier, before = u.bond || 0, delta = Math.max(0, Math.min(BOND_MAX, before + rx.bond)) - before;
+    if (u.needs) u.needs.fun = Math.max(0, Math.min(100, u.needs.fun + rx.fun));
+    learnTaste(u, item.cat, tier); if (rx.care) careBond(u, this.nowMs()); if (tier !== 1) LV.noteCare(u, tier === 2 ? "gift" : "badGift", newsDay(this.time));
+    emote(u, rx.say, 2.4); if (!u.evo && u.disp && tier !== 1 && GIFT_CAT_NAME[item.cat]) EV.addNote(u, tier === 2 ? `♥ ${josa(GIFT_CAT_NAME[item.cat], "을", "를")} 좋아했어요` : `${josa(GIFT_CAT_NAME[item.cat], "은", "는")} 별로래요`);   // 변신 전 선물 반응 = 단서(관찰 노트)
+    this.emit("gift", { u, item, tier, say: rx.say, delta, drop: bondStage(before + delta) < bondStage(before) });
     if (item.clothes) this.giveClothes(u, item.clothes);                        // 손뜨개 목도리: 그 갈매미 옷이 되어 바로 둘러 줌
-    const thanks = this.addBond(u, t.bond * (item.stampGift ? STAMP_GIFT_BOND : 1));
-    return { item, tier, say: t.say, bond: u.bond, thanks };
+    const thanks = this.addBond(u, rx.bond);
+    return { item, tier, say: rx.say, bond: u.bond, delta, thanks };
   }
   /** 쓰다듬기 날짜 열쇠: 실제 날짜(오늘의 부탁과 같은 daily.key, 화면이 기기 날짜로 넣어 줌). 날짜를 모르면(시험 받침) 마을 날짜 */
   petKey() { return this.daily?.key ?? newsDay(this.time); }
@@ -1508,10 +2349,159 @@ export class World {
     if (wait > 0) return { ok: false, reason: "cool", wait };
     const day = this.petKey(); if (u.petDay !== day) { u.petDay = day; u.petN = 0; }
     const bond = petBondsLeft(u, day) > 0;
-    u.petAt = now; u.petN++; if (u.needs) u.needs.fun = Math.min(100, u.needs.fun + PET_FUN);
+    u.petAt = now; u.petN++; if (u.needs) u.needs.fun = Math.min(100, u.needs.fun + PET_FUN); careBond(u, now);   // 쓰다듬기는 늘 돌봄(오늘 정이 가득 차도 옅어지기는 멈춤)
     emote(u, bondStage(u.bond) >= 2 ? "♥ 좋아" : "♥", 1.6);
+    LV.noteCare(u, "pet", newsDay(this.time));                                // 🧳 적응 기간이면 마음이 놓임
     const thanks = bond ? this.addBond(u, PET_BOND) : []; this.emit("pet", { u, bond });
     return { ok: true, bond, bondLeft: petBondsLeft(u, day), wait: PET_COOL_MS, thanks };
+  }
+  // ---- 💬 이야기(개편 R11, world/talk.js): 고르기의 결과만 여기서(정 · 취향 · 소문). 갈매미마다 하루(petKey) 한 번씩, 저장은 u.talk 작은 표시만
+  /** 오늘 이야기 표시(없으면 새로, 아직 적지는 않음) */
+  talkFlags(u) { return TK.talkDay(u, this.petKey()); }
+  /** 이야기를 하나 시작함(오늘 몇 번째인지 셈, 말 고르기 차례에 씀) */
+  talkBegin(u) { if (!u || !this.units.includes(u)) return 0; const f = u.talk = TK.talkDay(u, this.petKey()); f.n = Math.min(99, (f.n | 0) + 1); return f.n; }
+  /** 대꾸(warm 맞장구 · play 장난): 오늘 처음이면 정이 오름(좋아하는 쪽 TALK_BOND_LIKED, 아니면 TALK_BOND) + 돌봄(옅어지기 시계를 처음부터) + 재미 조금.
+   *  쓰다듬기 쉬는 시간·하루 쓰다듬기 정 상한과는 따로(이야기 몫은 하루 한 번뿐). 돌려주는 값 { liked, bond: 올랐나, amt, thanks } 또는 null */
+  talkReply(u, kind) {
+    if (!u || !this.units.includes(u) || (kind !== "warm" && kind !== "play")) return null;
+    const f = u.talk = TK.talkDay(u, this.petKey()), liked = TK.LIKES_REPLY[TK.voiceOf(u)] === kind;
+    if (f.b) return { liked, bond: false, amt: 0, thanks: [] };
+    f.b = 1; const amt = liked ? TK.TALK_BOND_LIKED : TK.TALK_BOND; careBond(u, this.nowMs()); LV.noteCare(u, "talk", newsDay(this.time));
+    if (u.needs) u.needs.fun = Math.min(100, u.needs.fun + TK.TALK_FUN);
+    const thanks = this.addBond(u, amt); this.emit("talk", { u, amt }); return { liked, bond: true, amt, thanks };
+  }
+  /** 🎁 취향 단서: 오늘 처음이면 아직 모르는 진짜 취향 하나를 알려 주고 알게 된 취향에 적음. { clue | null, done: 오늘 이미 들음 } */
+  talkClue(u) {
+    if (!u || !this.units.includes(u)) return null; const f = u.talk = TK.talkDay(u, this.petKey());
+    if (f.c) return { clue: null, done: true }; f.c = 1;
+    const clue = TK.pickClue(u); if (clue) learnTaste(u, clue.cat, clue.tier); return { clue, done: false };
+  }
+  /** 👂 마을 소식: 오늘 처음이면 진짜 일 하나 */
+  talkRumor(u) {
+    if (!u || !this.units.includes(u)) return null; const f = u.talk = TK.talkDay(u, this.petKey());
+    if (f.r) return { fact: null, done: true }; f.r = 1; return { fact: TK.pickRumor(this, u, this.petKey()), done: false };
+  }
+  /** 정이 옅어지기(bond.js fadeBond, 난수 안 씀): 모든 갈매미를 지금(now, 실제 ms)까지 따라잡음.
+   *  돌려주는 값: 정이 준 갈매미들 [{ u, lost, from, to }](from·to = 하트 단계). 답례 수(bondGifts)·별·이야기 조각은 그대로 */
+  fadeAll(now = this.nowMs()) {
+    const out = [];
+    for (const u of this.units) { const from = bondStage(u.bond), lost = fadeBond(u, now); if (lost > 0) out.push({ u, lost, from, to: bondStage(u.bond) }); }
+    return out;
+  }
+  /** 켜 둔 동안(update): 실제 FADE_CHECK_MS마다 옅어지기를 따라잡고, 하트가 준 갈매미가 있으면 bondFade 알림 하나(화면이 한 줄로) ·
+   *  보고 싶어하는 갈매미(missesYou)가 있으면 MISS_SAY_MS에 한 번 한 마리가 말풍선(가장 오래 말 안 한 갈매미부터, 밖에 있고 깨어 있을 때만) */
+  stepFade() {
+    const now = this.nowMs(); if (this.fadeAt != null && now >= this.fadeAt && now - this.fadeAt < FADE_CHECK_MS) return;
+    this.fadeAt = now; this.missAt ??= now;                                       // 첫 말풍선은 켠 지 MISS_SAY_MS 뒤(편지·첫 인사와 겹치지 않게)
+    const drop = this.fadeAll(now).filter(x => x.to < x.from); if (drop.length) this.emit("bondFade", { u: drop[0].u, drop });   // u: 알림 줄을 누르면 그 갈매미로
+    if (now - this.missAt < MISS_SAY_MS && now >= this.missAt) return;
+    const awake = u => !u.insideBuildingId && !u.sailing && !u.evoFx && ![UnitState.Held, UnitState.Sleep, UnitState.Faint].includes(u.state);
+    const u = this.units.filter(o => missesYou(o) && awake(o)).sort((a, b) => (a.missSaid || 0) - (b.missSaid || 0) || String(a.unitId).localeCompare(String(b.unitId)))[0];
+    if (!u) return; this.missAt = now; u.missSaid = now;
+    emote(u, MISS_SAYS[(u.fadeN | 0) % MISS_SAYS.length], 4); this.emit("missYou", { u });
+  }
+
+  // ---- 🧳 떠나는 갈매미(leaving.js): 적응 기간 · 정이 멀어짐 · 살기 힘듦 → 떠날 마음(알림·하루 틈) → 작별 · 부두 · 배
+  /** 판정 조건: 오늘(마을 날) 떠난 수를 세고 { day, worry: 새 떠날 마음을 먹어도 되나(갈매미가 MIN_GULLS마리보다 많음), leave: 떠나도 되나(+ 오늘 LEAVE_PER_DAY마리 안쪽) } */
+  leaveCtx() {
+    const d = newsDay(this.time); if (this.leftDay !== d) { this.leftDay = d; this.leftToday = 0; }
+    const many = this.units.length > LV.MIN_GULLS; return { day: d, worry: many, leave: many && this.leftToday < LV.LEAVE_PER_DAY };
+  }
+  /** 걱정 말풍선을 띄울 수 있나(밖에서 깨어 있음) */
+  leaveCanSay(u) { return !u.insideBuildingId && !u.sailing && !u.evoFx && ![UnitState.Held, UnitState.Sleep, UnitState.Faint].includes(u.state); }
+  /** 지금 걸어서 떠날 수 있나(밖 · 들려 있지 않음 · 배·헤엄·변신 연출 중이 아님). 아니면 다음 판정까지 기다림 */
+  leaveCanGo(u) { return !u.insideBuildingId && !u.sailing && !u.swimming && !u.evoFx && u.state !== UnitState.Held && u.state !== UnitState.Faint; }
+  /** 켜 둔 동안: 마을 시간 LV.LEAVE_STEP초마다 갈매미마다 판정(unitId 차례, 난수 없음). 떠날 마음인 갈매미는 WORRY_SAY_SECS마다 걱정 말풍선 */
+  stepLeaving(dt) {
+    if ((this.leaveClock += dt) < LV.LEAVE_STEP) return; const step = this.leaveClock; this.leaveClock = 0;
+    for (const u of [...this.units].sort(byUnitId)) {
+      if (!this.units.includes(u)) continue;
+      const ev = LV.stepLeave(u, step, this.leaveCtx());
+      if (ev) this.leaveEvent(u, ev);
+      else if (u.lv?.warn && this.time - u.lv.said >= LV.WORRY_SAY_SECS && this.leaveCanSay(u)) { u.lv.said = this.time; emote(u, LV.WORRY_SAY, 3.5); }
+    }
+  }
+  /** 판정 결과 하나를 마을에: worry 떠날 마음(말풍선·소식·알림) · stay 마음을 고쳐 먹음 · go 떠남. away = 다녀온 사이(말풍선 없음, 바로 떠남).
+   *  돌려줌 { kind, name, text } 또는 null(떠나야 하는데 지금은 못 걸어 다음 판정으로 미룸) */
+  leaveEvent(u, ev, away = false) {
+    if (ev.kind === "worry") {
+      const text = LV.worryText(u.lv.warn), help = LV.helpText(u.lv.warn);
+      if (!away && this.leaveCanSay(u)) { emote(u, LV.WORRY_SAY, 4); u.lv.said = this.time; }
+      this.noteNews("leaveWorry", { u, text }); this.emit("leaveWorry", { u, why: ev.why, text, help, away });
+      return { kind: "worry", name: u.name, text };
+    }
+    if (ev.kind === "stay") {
+      if (!away && this.leaveCanSay(u)) emote(u, LV.STAY_SAY, 3);
+      this.noteNews("leaveStay", { u }); this.emit("leaveStay", { u, why: ev.why, away });
+      return { kind: "stay", name: u.name, text: "" };
+    }
+    if (!away && !this.leaveCanGo(u)) return null;
+    const r = this.gullLeave(u, ev.why, ev.detail, { away }); return r ? { kind: "go", name: r.name, text: r.text } : null;
+  }
+  /** 갈매미가 섬을 떠남: 집(주인이면 같이 사는 갈매미가 주인) · 당번 자리 · 맡은 공사·찜 · 소원 · 변신 차례를 비우고, 남은 대출은 금고가 떠안음(bank.forgiven에 더함 + 기록 debt) ·
+   *  밀린 품삯은 못 받은 채 떠남(bank.owed에서 뺌) · 주머니·예금·소지품·옷은 들고 감(마을 돈이 그만큼 줄어듦, 기록 took) · 친구는 재미·친구 욕구가 조금 줄고 가장 친한 갈매미가 한마디 ·
+   *  별·정착 기록(fame.settled)은 그대로. 다녀온 사이가 아니면 부두로 걸어가는 작별 갈매미를 남김(leavers, 손님 머리로 걸음 → 닿으면 쪽배 "leaverSail").
+   *  알림: unitRemoved { u, index }(화면이 그 갈매미 모습을 뺌) → gullLeft { u, why, detail, text, away, debt, took, friend }. 돌려줌 { name, text, entry } 또는 null */
+  gullLeave(u, why = "hard", detail = null, { away = false } = {}) {
+    const i = this.units.indexOf(u); if (i < 0) return null;
+    const id = u.unitId, name = u.name, form = EV.formOf(u), day = newsDay(this.time), text = LV.goneText(name, why, detail);
+    const inB = u.insideBuildingId && this.buildings.get(u.insideBuildingId), x = inB?.door ? inB.door.x + 0.5 : u.x, z = inB?.door ? inB.door.z + 0.5 : u.z;
+    uncommit(u, this); setIdle(u, this.rnd, this, 1);                              // 맡은 공사(들고 온 은행 짐은 창고로)·찜한 나무·낚시 자리를 내려놓음
+    for (const b of this.buildings.values()) {
+      if (b.owner === id) { const next = (b.mates || [])[0] ?? null; b.owner = next; b.mates = (b.mates || []).filter(m => m !== next); }   // 같이 살던 갈매미가 주인이 됨(homes.js)
+      else if (b.mates?.includes(id)) b.mates = b.mates.filter(m => m !== id);
+      if (b.barista === id) { b.barista = null; this.cafeLeft(b); }                // 당번 자리는 빈 자리가 됨(플레이어가 다시 정함)
+      if (b.banker === id) b.banker = null; if (b.doctor === id) b.doctor = null; if (b.keeper === id) b.keeper = null;
+      if (b.busy === id) b.busy = null; if (b.guest === id) b.guest = null;
+    }
+    for (const list of [this.trees, this.ores, this.spots, this.plots, this.seeds]) for (const o of list || []) if (o.claimed === id) o.claimed = null;
+    const debt = Math.max(0, u.loan?.left || 0), owed = Math.max(0, u.wageOwed || 0), took = (u.coins || 0) + (u.saved || 0);   // 반올림하지 않음(돈의 합 보존: 금고 + 주머니 + 예금 − 들고 간 돈이 정확히 맞게)
+    if (debt) this.bank.forgiven = (this.bank.forgiven || 0) + debt;               // 남은 집 대출은 금고가 떠안음(없애 준 빚)
+    if (owed) this.bank.owed = Math.max(0, (this.bank.owed || 0) - owed);          // 밀린 품삯은 받지 못한 채
+    if (took) this.bank.leftOut = (this.bank.leftOut || 0) + took;                 // 들고 간 돈 = 섬 밖으로 나간 돈(돈의 합 보존의 예외)
+    u.loan = null; u.wageOwed = 0; u.home = null;
+    this.wishes = this.wishes.filter(x => x.unitId !== id); this.evoPending = this.evoPending.filter(x => x !== id);
+    if (this.meet?.ids) this.meet.ids = this.meet.ids.map(x => (x === id ? null : x));   // 모임 말 차례(plan.i)는 ids 번호를 가리키므로 빼지 않고 비움
+    if (this.doorGull === id) { this.doorGull = null; this.doorSay = null; } if (this.watchId === id) this.watchId = null;
+    let friend = null, best = 0;                                                    // 친구들: 조금 쓸쓸해짐(친구 단계 이상)
+    for (const o of this.units) {
+      if (o === u || !o.friends) continue; const a = o.friends[id] || 0; delete o.friends[id];
+      if (a < FRIEND_STAGES[1].min) continue;
+      if (o.needs) { o.needs.fun = Math.max(0, o.needs.fun - LV.FRIEND_FUN); o.needs.social = Math.max(0, o.needs.social - LV.FRIEND_SOCIAL); }
+      if (a > best || (a === best && friend && byUnitId(o, friend) < 0)) { best = a; friend = o; }
+    }
+    this.units.splice(i, 1);
+    const entry = { id, name, form, day, why, ...(detail ? { detail } : {}), ...(debt >= 0.5 ? { debt: Math.round(debt) } : {}), ...(took >= 0.5 ? { took: Math.round(took) } : {}) };   // 기록엔 반올림한 값
+    this.leftLog.push(entry); if (this.leftLog.length > LV.LOG_MAX) this.leftLog.splice(0, this.leftLog.length - LV.LOG_MAX);
+    this.leaveCtx(); this.leftToday++;
+    if (GU.assignBeds) GU.assignBeds(this);
+    this.emit("unitRemoved", { u, index: i, away });
+    if (!away) {
+      if (friend && this.leaveCanSay(friend)) emote(friend, `💧 ${name}, 보고 싶을 거야…`, 3.5);
+      const body = guestBody(this, form), g = { gid: `lv-${id}`, leaver: true, name, form, x, z, y: this.standHeight(x, z), heading: u.heading || 0, scale: body.scale, height: body.height, speed: body.speed,
+        rng: GU.guestRng(this.seed ?? 7, id, 0x1ea7), state: "idle", t: 1.2, think: 0, path: null, pi: 0, been: {}, met: {}, went: {}, wishes: [], ready: true, stayed: 0, say: LV.BYE_SAY, sayT: 3 };
+      if (this.harbor()) this.leavers.push(g);
+    }
+    this.noteNews("gullLeft", { name, text, friend: friend?.name || null });
+    this.emit("gullLeft", { u, why, detail, text, away, debt, took, friend: friend?.name || null, entry });
+    return { name, text, entry };
+  }
+  /** 부두로 걸어가는 작별 갈매미 한 프레임(손님 머리 guestBrain을 그대로 씀 → 닿으면 leaverGone). 너무 오래 걸리면 그 자리에서 배를 탐 */
+  stepLeavers(dt) {
+    if (!this.leavers.length) return;
+    for (const g of [...this.leavers]) { stepGuest(g, dt, this); g.stayed += dt; if (this.leavers.includes(g) && g.stayed > LV.WALK_MAX) this.leaverGone(g); }
+  }
+  /** 작별 갈매미가 부두에 닿음: 쪽배를 타고 떠남(화면 render/boats.js가 "leaverSail"로 쪽배를 띄움) */
+  leaverGone(g) { const i = this.leavers.indexOf(g); if (i < 0) return; this.leavers.splice(i, 1); this.emit("leaverSail", { g, x: g.x, z: g.z }); }
+  /** 다녀온 사이(applyAway): awayDuesDays일 몫으로 떠남 판정(unitId 차례, 난수 없음). { gone: [{ name, text }], worry: [{ name, text }] } */
+  awayLeaving(hours) {
+    const days = awayDuesDays(hours), gone = [], worry = []; if (!days) return { gone, worry };
+    for (const u of [...this.units].sort(byUnitId)) {
+      if (!this.units.includes(u)) continue;
+      const ev = LV.awayLeave(u, days, this.leaveCtx()); if (!ev) continue;
+      const r = this.leaveEvent(u, ev, true); if (r?.kind === "go") gone.push(r); else if (r?.kind === "worry") worry.push(r);
+    }
+    return { gone, worry };
   }
 
   // ---- 계절 축제의 날(festival.js)
@@ -1657,15 +2647,19 @@ export class World {
    *  짓는 갈매미가 공사를 해 두고(awayBuild: 품삯은 금고에서, 모자라면 멈춤 — 새 돈 없음), 세금·집값·숙박비를 걷고(awayDues),
    *  문 앞에 반짝이 선물을 두고(awayGifts), 한 마리가 은행 앞에서 기다림(awayWaiter). 뒤의 넷은 rnd를 쓰지 않음(선물만 따로 만든 난수).
    *  now: 지금 시각(숙박비 하룻밤을 가림, 없으면 화면 시계·기기 시계).
-   *  돌려주는 값: { ms, hours, ripened, catches: [{ who, fish, item }], built, buildStop, money, gifts, waiter, story } 또는 null(10분 안쪽·이상한 시각) */
+   *  정이 옅어지기(fadeAll)도 여기서 따라잡음(한 번에 FADE_CATCHUP_MAX번까지) → missed: 보고 싶어한 갈매미 이름(정이 준 순서대로, 편지 한 줄).
+   *  돌려주는 값: { ms, hours, ripened, catches: [{ who, fish, item }], built, buildStop, money, gifts, waiter, story, missed } 또는 null(10분 안쪽·이상한 시각) */
   applyAway(ms, rnd = this.rnd, now = this.clock || new Date()) {
     const hours = awayHours(ms); if (!hours) return null;
+    const missed = this.fadeAll().sort((a, b) => b.lost - a.lost || String(a.u.unitId).localeCompare(String(b.u.unitId))).map(x => x.u.name);   // 난수 안 씀(낚시 순서 그대로)
+    this.fadeAt = this.nowMs();
+    const leave = this.awayLeaving(hours);                                      // 🧳 떠날 마음·떠남(정이 옅어진 뒤에, 난수 안 씀)
     let ripened = 0; const catches = [], made = this.bank.mon?.made;                 // 다녀온 사이 낚은 것은 물가 식의 '만든 물건'에 세지 않음
     for (const p of this.plots) if (p.stage === "growing") { p.stage = "ripe"; p.t = 0; ripened++; this.emit("plot", p); }
     this.stepCustom(Infinity);                                                    // 심은 묘목·빈 광석 바위도 다 자람(밭과 같은 규칙)
     const fishers = this.spots.length ? this.units.filter(u => u.job === "fisher") : [];
     for (let i = 0, n = fishers.length ? awayCasts(hours) : 0; i < n; i++) {
-      const u = fishers[i % fishers.length]; if (rnd() >= J.catchChance(u)) continue;
+      const u = fishers[i % fishers.length]; if (rnd() >= J.catchChance(u) * (S.SEASONS[this.season]?.fish ?? 1)) continue;   // 겨울엔 덜 묾(season.js fish)
       const got = this.landFish(u, rnd); catches.push({ who: u.name, fish: got.fish, item: got.item, size: got.size, donated: got.donated });
       if (got.gifts) { this.noteNews("donate", { u, fish: got.fish }); for (const g of got.gifts) this.noteNews("donateGift", g); }   // 그동안의 기증은 소식지에만
       for (const g of got.medalGifts) this.noteNews("medalGift", g);               // 그동안 받은 금메달 기념 가구도 소식지에(가방에만 조용히 들어가던 것)
@@ -1676,8 +2670,8 @@ export class World {
     const fished = catches.length ? `물고기 ${catches.length}마리를 낚았어요` : "", did = ripened ? `밭 ${ripened}칸이 ${fished ? `익고 ${fished}` : "익었어요"}` : fished;
     if (did) addNews(this.newsLog, this.time, { icon: "💌", text: `다녀온 사이에 ${did}`, weight: 3 });
     for (const b of built) if (b.done) addNews(this.newsLog, this.time, { icon: "🔨", text: `다녀온 사이에 ${josa(b.who, "이", "가")} ${josa(b.name, "을", "를")} 다 지었어요`, weight: 2 });
-    this.storyLines = []; this.storyEvent("away"); const story = this.storyLines; this.storyLines = null;   // 🗝 엽서·깜빡임 소식(편지에 한 줄씩)
-    return { ms, hours, ripened, catches, built, buildStop, money, gifts, waiter, story };
+    this.storyLines = []; this.storyEvent("away"); const story = this.storyLines; this.storyLines = null;   // 🗝️ 엽서·깜빡임 소식(편지에 한 줄씩)
+    return { ms, hours, ripened, catches, built, buildStop, money, gifts, waiter, story, missed, left: leave.gone, worry: leave.worry };
   }
   /** 다녀온 사이 공사: 짓는 갈매미마다 awayBuildCycles 바퀴. 한 바퀴 = 재료(가방 → 들고 온 짐 → 은행 창고, 모자라면 모으러 다녀온 셈으로 바퀴 둘 몫) +
    *  망치질 3번(hammerPower) + 품삯(금고에서 payWage와 같은 값 — 금고가 모자라거나 밀린 품삯이 있으면 그 갈매미는 멈춤, 새로 밀리지 않음).
@@ -1695,7 +2689,7 @@ export class World {
         const mine = sites().filter(b => J.canBuild(u, BUILDINGS[b.defId])); if (!mine.length) break;
         const b = mine.find(x => x.id === u.committed) || mine[0];
         const ordered = !!b.order || b.orderBy != null;                                // 갈매미 주문 공사: 품삯·자재값은 주문한 갈매미가(payWage·orderMaterials와 같음)
-        if (WG && !ordered && (this.bank.vault < WG || u.wageOwed > 0)) { stop = true; break; }
+        if (WG && !ordered && (this.bank.vault < WG + this.bonusDue(b, Math.min(b.need, b.hits + 3 * J.hammerPower(u))) || u.wageOwed > 0)) { stop = true; break; }   // 웃돈 몫까지 낼 수 있어야(새로 밀리지 않게)
         const cost = { ...(BUILDINGS[b.defId].cost || { wood: 1, stone: 1 }) }; if ((BUILDINGS[b.defId].tier || 1) >= 3) cost.iron = (cost.iron || 0) + 1;   // unitBrain costOf와 같은 재료
         const has = k => [u.inv, u.load, this.res].reduce((a, bag) => a + Math.max(0, Math.floor(bag?.[k] || 0)), 0);
         const lack = Object.entries(cost).some(([k, n]) => has(k) < n);                 // 모자란 것은 그동안 벌목·채광으로 모아 바로 쓴 셈(바퀴 둘 몫)
@@ -1706,10 +2700,10 @@ export class World {
         }
         if (b.order) this.orderMaterials(b, u, mineUsed, wareUsed);
         const rec = out.get(b.id) || { id: b.id, name: BUILDINGS[b.defId].name, who: u.name, uid: u.unitId, from: Math.floor(100 * b.hits / b.need), to: 0, done: false }; out.set(b.id, rec);
-        b.used = true; this.releaseFee(b); b.lastBuilder = u.unitId;
+        b.used = true; b.lastBuilder = u.unitId;
         b.hits = Math.min(b.need, b.hits + 3 * J.hammerPower(u)); this.emit("buildingProgress", b);
         if (WG && ordered) u.coins = (u.coins || 0) + this.payOrder(b, WG);
-        else if (WG) { this.bank.vault -= WG; this.bank.wages += WG; this.led("wages", WG); u.coins = (u.coins || 0) + WG; wages += WG; }
+        else if (WG) { const n = WG + this.takeBonus(b); this.bank.vault -= n; this.bank.wages += n; this.led("wages", n); u.coins = (u.coins || 0) + n; wages += n; }   // 품삯 + 웃돈 몫(payWage와 같음)
         rec.to = Math.floor(100 * b.hits / b.need);
         if (this.isDone(b)) { rec.done = true; rec.who = u.name; rec.uid = u.unitId; b.supply = null; if (u.committed === b.id) uncommit(u, this); this.completed(b); this.emit("buildingDone", b); this.builtNow(b); if (b.order) this.settleOrder(b); }
       }
@@ -1717,13 +2711,11 @@ export class World {
     if (wages) this.checkLow();
     return { built: [...out.values()].filter(r => r.done || r.to > r.from), stop, wages };
   }
-  /** 다녀온 사이 세금·집값 갚기(마을 awayDuesDays일치, collectDues와 같은 규칙 · 대출 이자도 그날마다)와 숙박비(밤을 넘겼으면 집 없는 갈매미가
+  /** 다녀온 사이 세금·집값 갚기(마을 awayDuesDays일치, collectDues와 같은 규칙 · 대출 이자도 그날 몫을 다 갚은 날만)와 숙박비(밤을 넘겼으면 집 없는 갈매미가
    *  주인 없는 빈 집에서 하룻밤 — lodge와 같은 값). 갈매미 돈에서 금고로 옮길 뿐(새 돈 없음). 돌려주는 값: { tax, repay, lodging } */
   awayDues(hours, ms, now) {
     const r = { tax: 0, repay: 0, lodging: 0 }; if (!this.economy) return r;
-    const mon = this.monOn() ? this.bank.mon : null;
     for (let d = awayDuesDays(hours); d > 0; d--) {
-      if (mon) for (const u of this.units) if (u.loan && u.loan.left > 0) u.loan.left = Math.ceil(u.loan.left * (1 + mon.rate / 100 + 0.01));
       const g = this.collectDues(false); r.tax += g.total; r.repay += g.repaid;
     }
     const at = d => BK.stayKey(d, d.getHours() < 6 || d.getHours() >= 18), key = at(now);
@@ -1793,10 +2785,38 @@ export class World {
     const rnd = seededRandom(hashText(`greet:${this.seed ?? 7}:${key}`)), pool = [...this.units].sort((a, b) => a.unitId.localeCompare(b.unitId));
     const outside = pool.filter(u => !u.insideBuildingId && !u.sailing && u.state !== UnitState.Held), pick = Math.floor(rnd() * pool.length), k = kinds[Math.floor(rnd() * kinds.length)].id;
     const u = outside.find(o => o.unitId === this.doorGull) || outside[pick % Math.max(1, outside.length)] || pool[pick];
-    const item = ITEMS.find(it => it.id === k), says = ["좋은 아침! 이거 주웠어 ♪", "오늘 처음 만났네! 선물이야", "히히, 너 주려고 챙겼어", "왔다! 이거 받아 ♪"], say = says[Math.floor(rnd() * says.length)];
+    const item = ITEMS.find(it => it.id === k), says = [MM.meetMorning(this.hour) ? "좋은 아침! 이거 주웠어 ♪" : "반가워! 이거 주웠어 ♪", "오늘 처음 만났네! 선물이야", "히히, 너 주려고 챙겼어", "왔다! 이거 받아 ♪"], say = says[Math.floor(rnd() * says.length)];
     this.items[k] = (this.items[k] || 0) + 1; this.doorGull = null;
-    if (!this.meetAtDoor(u, say, 10)) emote(u, say, 6);
-    this.emit("greet", { u, item, say }); return { u, item, say };
+    const free = MM.meetFree(u); if (!free && !this.meetAtDoor(u, say, 10)) emote(u, say, 6);   // 바쁜 갈매미는 예전처럼 잠깐(10초)만 문 앞에
+    const meet = this.isNight === true || this.festival || this.gather ? [] : this.morningMeet(u, say, rnd);   // ☀️ 아침 모임(밤 · 축제 · 등대 이야기 모임 중이면 한 마리 인사만, 예전처럼: 그 자리의 갈매미를 데려오지 않음)
+    if (free && !meet.includes(u) && !this.meetAtDoor(u, say, 10)) emote(u, say, 6);
+    this.emit("greet", { u, item, say, meet }); return { u, item, say, meet };
+  }
+  /** ☀️ 아침 모임(world/morningMeet.js): 첫 인사의 따로 난수(rnd)를 이어 써서 한가한 갈매미 많아야 8마리를 은행 문 앞 반원에 세움(i번째는 meetStay(i)초 쉬며 차례로 말풍선).
+   *  둘이 안 되면(한가한 갈매미가 없음) 모이지 않음 → 빈 배열. 사이 점수 없음 · 마을 난수 안 씀. 돌려주는 값: 모인 갈매미들 */
+  morningMeet(greeter, say, rnd) {
+    const pool = [...this.units].sort((a, b) => a.unitId.localeCompare(b.unitId)), who = MM.meetPick(pool, greeter, rnd);
+    const b = this.bankB(); if (who.length < 2 || !b) return [];
+    const door = { x: b.door.x, z: b.door.z }, cx = b.cells.reduce((a, c) => a + c[0], 0) / b.cells.length, cz = b.cells.reduce((a, c) => a + c[1], 0) / b.cells.length;
+    const spots = MM.meetSpots(door, { x: door.x - cx, z: door.z - cz }, who.length, (x, z) => this.grid.isWalkable(x, z) && this.grid.doorOwner(x, z) == null && !this.sparkles.some(s => s.x === x && s.z === z)
+      && (who.includes(greeter) || Math.floor(greeter.x) !== x || Math.floor(greeter.z) !== z));   // 문 앞에 먼저 선 바쁜 인사꾼 자리는 비킴
+    const go = who.map((u, i) => [u, spots[i]]).filter(([u, at]) => at && u.state !== UnitState.Held); if (go.length < 2) return [];   // 둘이 안 서면 아무도 옮기지 않음
+    const here = go.map(([u, at], i) => {
+      setIdle(u, null, this, MM.meetStay(i)); u.x = at[0] + 0.5; u.z = at[1] + 0.5; u.y = this.standHeight(u.x, u.z);
+      u.heading = Math.atan2(door.x + 0.5 - u.x, door.z + 0.5 - u.z); return u;
+    });
+    if (here[0] === greeter) emote(greeter, say, 8);
+    this.meet = { t: MM.MEET_SECS, age: 0, ids: here.map(u => u.unitId), morning: MM.meetMorning(this.hour), plan: MM.meetPlan(here.length, this.hour, rnd) };
+    return here;
+  }
+  /** 모임 말풍선 차례(난수 안 씀): 아직 그 자리에서 쉬는 갈매미만 말함(플레이어가 들어 옮겼으면 넘김) */
+  stepMeet(dt) {
+    const m = this.meet; if (!m) return;
+    m.age += dt; if ((m.t -= dt) <= 0) { this.meet = null; return; }
+    while (m.plan.length && m.plan[0].at <= m.age) {
+      const p = m.plan.shift(), u = this.units.find(o => o.unitId === m.ids[p.i]);
+      if (u && u.state === UnitState.Idle && !u.insideBuildingId) emote(u, p.say, 3);
+    }
   }
 
   // ---- 시장(상인만): 남는 자재·음식·보물·물건을 팔고, 공사에 모자란 나무·돌·철을 사 온다. 상인 희귀도만큼 비싸게 팔고 싸게 산다.
@@ -1818,8 +2838,53 @@ export class World {
   farmPlot(p, u) {
     if (p.stage !== "growing") this.noteGrowth(u, "green", 1, u?.job === "farmer" ? "job" : "free");
     if (p.stage === "empty") { p.stage = "growing"; p.grow = J.growSeconds(u); p.t = p.grow; this.emit("plot", p); return "plant"; }
-    if (p.stage === "ripe") { const n = J.harvestYield(u) + this.fx.harvest; this.gain(u, "food", n); p.stage = "empty"; p.t = 0; p.lastYield = n; this.emit("plot", p); return "harvest"; }
+    if (p.stage === "ripe") { const n = FH.yieldOf(J.harvestYield(u) + this.fx.harvest, p); this.gain(u, "food", n); p.stage = "empty"; p.t = 0; p.lastYield = n; delete p.crop; delete p.cropN; this.emit("plot", p); return "harvest"; }   // 플레이어가 심은 칸이면 심을 때 정한 양(farmHand.js yieldOf, 농부가 심은 칸은 예전 그대로)
     return null;
+  }
+  // ---- 🌱 밭 가꾸기(farmHand.js 머리 글): 플레이어가 칸마다 심기·물주기·거두기. 값은 농부와 같음, 돈 보상 없음
+  /** 가꿀 수 있는 밭인가: 다 지은 밭 건물이고 칸이 있음 */
+  canFarm(b) { return !!b && !!BUILDINGS[b.defId]?.field && this.buildings.get(b.id) === b && this.isDone(b) && this.fieldPlots(b).length > 0; }
+  /** 밭 건물의 칸들(칸 좌표로 찾음 — 저장에는 p.field가 없어서) */
+  fieldPlots(b) { if (!b) return []; const set = new Set(b.cells.map(([x, z]) => `${x},${z}`)); return this.plots.filter(p => set.has(`${p.x},${p.z}`)); }
+  /** 그 밭의 농부: 밭 가운데에서 가장 가까운 농부(떠나는 배에 탄 갈매미 빼고). 없으면 null */
+  fieldFarmer(b) {
+    if (!b) return null; const xs = b.cells.map(q => q[0]), zs = b.cells.map(q => q[1]), cx = (Math.min(...xs) + Math.max(...xs) + 1) / 2, cz = (Math.min(...zs) + Math.max(...zs) + 1) / 2;
+    let best = null, bd = Infinity; for (const u of this.units) { if (u.job !== "farmer" || u.sailing) continue; const d = Math.hypot(u.x - cx, u.z - cz); if (d < bd) { bd = d; best = u; } }
+    return best ? { u: best, d: bd } : null;
+  }
+  /** 가꾸기 시작(판 상태는 저장 안 함). 거들기 판이 열려 있으면 먼저 끝냄. { bId } 또는 null */
+  farmStart(b) { if (!this.canFarm(b)) return null; if (this.shift) this.shiftEnd("leave"); this.farmHand = { bId: b.id, n: 0 }; this.emit("farmStart", { b }); return this.farmHand; }
+  /** 가꾸기 끝: reason "stop" 그만하기 · "gone" 밭이 없어짐 */
+  farmEnd(reason = "stop") { const f = this.farmHand; if (!f) return null; this.farmHand = null; for (const p of this.fieldPlots(this.buildings.get(f.bId))) delete p.bug; this.emit("farmEnd", { bId: f.bId, reason, n: f.n }); return f; }   // 남은 🐛는 사라짐(나가 있는 동안 손해 없게)
+  /** 그 밭에 이 작물을 심으면: { n 거둘 양, grow 자랄 시간 } — 그 밭 농부(없으면 특기 배율 1)가 심을 때를 기준으로(farmHand.js cropPlan) */
+  farmCropPlan(b, crop) { const u = this.fieldFarmer(b)?.u || {}; return FH.cropPlan(crop, { y: J.harvestYield(u) + this.fx.harvest, g: J.growSeconds(u) }); }
+  /** 가꾸는 밭의 벌레: 플레이어가 심은 칸이 반쯤 자라면 한 번(결정적, 난수 없음 — farmHand.js bugDue) */
+  stepFarmBugs() { for (const p of this.fieldPlots(this.buildings.get(this.farmHand.bId))) if (FH.bugDue(p)) { p.bug = true; p.bugDone = true; this.emit("farmBug", { p }); } }
+  /** 손 하나: act "plant"(crop 작물 id) · "water" · "harvest". 가꾸는 밭의 칸만.
+   *  돌려주는 값 { ok, act, why(안 될 때 까닭), crop, n 거둔 수, to 간 곳("farmer"|"granary"|"store"), farmer 이름, gift 선물거리 줄, bond 오른 정 } */
+  farmAct(p, act, crop = null) {
+    const f = this.farmHand, b = f && this.buildings.get(f.bId); if (!b || !p || !this.fieldPlots(b).includes(p)) return { ok: false, act, why: "가꾸는 밭이 아니에요" };
+    const why = FH.canHand(p, act, crop, this.season); if (why) return { ok: false, act, why };
+    const fm = this.fieldFarmer(b), r = { ok: true, act, crop: act === "plant" ? crop : FH.cropOf(p, this.season), n: 0, to: null, farmer: fm?.u.name ?? null, gift: null, bond: 0 };
+    if (act === "plant") { const plan = r.plan = this.farmCropPlan(b, crop); FH.plantPlot(p, crop, plan); this.emit("plot", p); }
+    else if (act === "water") this.waterPlot(p, null);                             // 농부 물 한 번과 같음(촉촉함 1)
+    else if (act === "bug") delete p.bug;                                          // 🐛 쫓기: 제 빠르기로(손해를 막을 뿐)
+    else {                                                                          // 거두기: 심을 때 정한 양(농부가 심은 칸은 그 농부 몫) → 간 곳은 farmHand.js 머리 글
+      const n = r.n = FH.yieldOf(J.harvestYield(fm?.u || {}) + this.fx.harvest, p), gr = this.granaryB(), room = gr ? Math.max(0, this.granaryCap() - (this.granary || 0)) : 0;
+      if (fm && this.monOn()) { this.gain(fm.u, "food", n); r.to = "farmer"; }     // 중앙은행 섬: 농부 가방(농부가 팔면 금고에서 나감)
+      else if (room >= n) { this.granary += n; GR.granaryTally(this.granaryLog, newsDay(this.time), "stock", n); r.to = "granary"; }   // 예전 규칙 섬·농부 없음: 돈 없이 저장고로(새 돈을 찍지 않게). granary 알림은 동전 소리라 안 냄
+      else { this.gain(null, "food", n); r.to = "store"; }
+      p.stage = "empty"; p.t = 0; p.lastYield = n; delete p.crop; delete p.cropN; delete p.bug; this.emit("plot", p); this.emit("plotPulled", { p, crop: r.crop });
+      // 선물거리(결정적): 그날 내 손으로 거둔 FARM_GIFT_EVERY번째마다 그 작물의 꼬마 작물, 하루 FARM_GIFT_DAY개까지
+      const book = this.farmBook = FH.farmBookFor(this.farmBook, this.petKey()); book.n++;
+      if (FH.giftDue(book.n, book.gifts)) { const it = ITEMS.find(i => i.id === FH.CROPS[r.crop].gift); if (it) { book.gifts++; this.items[it.id] = (this.items[it.id] || 0) + 1; r.gift = it; this.emit("farmGift", { item: it, crop: r.crop, today: book.gifts, cap: FH.FARM_GIFT_DAY }); } }
+    }
+    // 정: 밭 근처(FARM_NEAR칸) 농부만, 거들기 판과 같은 하루 장부(shiftBook.bond)
+    if (fm && fm.d <= FH.FARM_NEAR) {
+      const sb = this.shiftBook = SH.bookFor(this.shiftBook, this.petKey()), id = fm.u.unitId, amt = Math.min(FH.FARM_BOND, SH.bondLeft(sb, id));
+      if (amt > 0) { sb.bond[id] = (sb.bond[id] || 0) + amt; careBond(fm.u, this.nowMs()); this.addBond(fm.u, amt); r.bond = amt; }
+    }
+    f.n++; this.emit("farmHand", { p, ...r }); return r;
   }
   /** 밭에 물을 줌(농부가 물가에서 떠 온 물): 촉촉함이 다 참 */
   waterPlot(p, u = null) { p.moisture = 1; this.noteGrowth(u, "green", 0.5, u?.job === "farmer" ? "job" : "free"); this.emit("plotWater", { p, u }); return true; }
@@ -2001,6 +3066,26 @@ export class World {
     if (near.length < 2) return true;
     const after = this.probeComps(cells, free, null, near), pair = new Map();
     for (const [x, z] of near) { const b = before.at(x, z), a = after.at(x, z); if (!pair.has(b)) pair.set(b, a); else if (pair.get(b) !== a) return false; }
+    return true;
+  }
+  /** (x, z) 높이를 e로 바꿔도 걸어서 갈 수 있던 땅이 끊기지 않나(마당 고르기, #60). 둘레 3×3에서 큰 땅(cap칸 넘게 이어짐)에 붙어 있던 칸이
+   *  바꾼 뒤 작은 조각으로 떨어지면 끊김. 처음부터 작은 조각(울퉁불퉁한 마당 둔덕)이 나뉘는 것은 괜찮음. 큰 조각 둘로 나뉘는 듯하면 섬 전체로 다시 셈 */
+  heightKeepsLinks(x, z, e, cap = 48) {
+    const g = this.grid, c = g.get(x, z); if (!c) return false;
+    const flood = (sx, sz) => { const seen = new Set([g.index(sx, sz)]), q = [[sx, sz]];
+      while (q.length && seen.size <= cap) { const [px, pz] = q.pop(); for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = px + dx, nz = pz + dz;
+        if (!g.inBounds(nx, nz) || seen.has(g.index(nx, nz)) || !g.canStep(px, pz, nx, nz)) continue; seen.add(g.index(nx, nz)); q.push([nx, nz]); } }
+      return { seen, big: seen.size > cap }; };
+    const before = this.comps(), groups = new Map();
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const px = x + dx, pz = z + dz, k = before.at(px, pz); if (k < 0) continue; if (!groups.has(k)) groups.set(k, []); groups.get(k).push([px, pz]); }
+    const todo = [...groups.values()].filter(G => G.length > 1 && flood(G[0][0], G[0][1]).big); if (!todo.length) return true;
+    const e0 = c.elevation, wide = []; c.elevation = e;
+    try {
+      for (const G of todo) { let left = G, pieces = 0;
+        while (left.length) { const [px, pz] = left[0]; if (g.walkHeight(px, pz) === null) return false; const f = flood(px, pz); if (!f.big) return false; pieces++; left = left.filter(([qx, qz]) => !f.seen.has(g.index(qx, qz))); }
+        if (pieces > 1) wide.push(G); }
+    } finally { c.elevation = e0; }
+    for (const G of wide) { const after = this.probeComps([[x, z]], [], e, G), a = after.at(G[0][0], G[0][1]); if (!G.every(([px, pz]) => after.at(px, pz) === a)) return false; }
     return true;
   }
   /** 파기: 다 지은 건물 문 → 공식은행 문 이어짐이 끊기지 않나(은행이 없으면 검사 안 함) */
@@ -2329,9 +3414,10 @@ export class World {
   }
 
   // ---- 건물(지시서 4-1). 놓으면 공사장이 되고, 갈매미가 나무 1·돌 1을 들고 와서 망치질 3번씩 해서 완공한다.
-  /** 놓을 수 있나. 경제가 있으면 마지막에 설계비(금고)를 봄 → 통과하면 { ...r, fee }. opt.free: 갈매미가 스스로 주문한 공사(설계비 없음) */
+  /** 놓을 수 있나 → 통과하면 { ...r, bonus }. 값 없는 건설: 금고는 놓기를 막지 않고, 예전 설계비만큼(bonus)을 짓는 갈매미 웃돈 품삯으로 줌. opt.free: 갈매미가 스스로 주문한 공사(웃돈 없음) */
   check(defId, ax, az, rot, opt = {}) {
     const def = BUILDINGS[defId], r = checkPlacement(this.grid, def, ax, az, rot, this.units);
+    if (def.retired) return { ...r, ok: false, reason: `${def.name}은 이제 따로 짓지 않고 건물 문 옆에 달려요` };   // 예전 건물(저장에 있던 것만 남음, catalog.js lantern2)
     if (def.upgradeFrom) return { ...r, ok: false, reason: `${def.name}은 다 지은 ${BUILDINGS[def.upgradeFrom].name}을 업그레이드해서 지어요` };   // 업그레이드로만 생기는 건물(startUpgrade)
     if (!r.ok) return r;
     if (r.cells.some(([x, z]) => this.isPlot(x, z))) return { ...r, ok: false, reason: "밭에는 지을 수 없어요" };
@@ -2339,24 +3425,22 @@ export class World {
     if (def.winterOnly && this.season !== "winter") return { ...r, ok: false, reason: `${def.name}은 겨울에만 만들 수 있어요` };
     if (rankNeed(def) > this.rank) return { ...r, ok: false, reason: `${FA.starNeedText(rankNeed(def))} 되면 지을 수 있어요` };
     const job = def.builtBy || "builder", word = { builder: "건축", carpenter: "목수" }[job] || job;
-    if (!this.units.some(u => u.job === job)) return { ...r, ok: false, reason: `${word} 갈매미가 있어야 지을 수 있어요. 🥚 소환으로 불러요` };
+    if (!this.units.some(u => u.job === job)) return { ...r, ok: false, reason: `${word} 갈매미가 있어야 지을 수 있어요. 📞 전화에서 🥚 새 갈매미를 불러요` };
     if (!this.builderFor(def)) return { ...r, ok: false, reason: `${RARITY[["", "common", "rare", "epic", "legend"][def.tier]].name} 이상 건축가가 있어야 지을 수 있어요` };
     if (opt.order && (opt.order.u?.coins || 0) < opt.order.cost) return { ...r, ok: false, reason: `주문한 갈매미 돈이 모자라요 (🪙${opt.order.cost})` };
-    const fee = opt.free ? 0 : this.feeFor(defId);
-    if (fee > this.bank.vault) return { ...r, ok: false, fee, reason: BK.feeReason(fee, this.bank.vault) };
-    return { ...r, fee };
+    return { ...r, bonus: opt.free ? 0 : this.bonusFor(defId) };
   }
-  /** 건물 놓기. hits를 넘기면(불러오기·섬 만들기·시험 받침) 검사·설계비 없이. 플레이어가 놓으면 설계비를 금고에서 내고 b.fee에 적음 */
+  /** 건물 놓기. hits를 넘기면(불러오기·섬 만들기·시험 받침) 검사·웃돈 없이. 플레이어가 놓으면 웃돈 품삯을 b.bonus에 적음(금고에서는 아직 안 나감) */
   placeBuilding(defId, ax, az, rot, id = null, hits = null, opt = {}) {
-    const def = BUILDINGS[defId], r = hits !== null ? checkPlacement(this.grid, def, ax, az, rot, this.units) : this.check(defId, ax, az, rot, opt);
-    if (!r.ok) return { ok: false, reason: r.reason, fee: r.fee };
+    const def = opt.small && BUILDINGS[defId]?.fountainFx ? smallDef(BUILDINGS[defId]) : BUILDINGS[defId], r = hits !== null ? checkPlacement(this.grid, def, ax, az, rot, this.units) : this.check(defId, ax, az, rot, opt);   // opt.small: 불러오기만 — 2×2로 남은 예전 분수(fountainSize.js)
+    if (!r.ok) return { ok: false, reason: r.reason };
     const b = createBuildingData(id || `b${this.nextId++}`, def, ax, az, rot, r.cells, r.door);
+    if (def.small) b.small = true;
     b.elevation = r.elevation; b.need = 3 * (def.work ?? def.footprint.w * def.footprint.d); b.hits = hits ?? (this.instantBuild ? b.need : 0); b.busy = null;
     b.ramp = r.ramp; if (b.ramp) b.hits = Math.min(b.hits, b.need);
-    b.fee = hits === null ? r.fee || 0 : 0;
+    b.bonus = hits === null ? r.bonus || 0 : 0; b.bonusPaid = 0;
     b.order = null; if (hits === null && opt.order && this.economy) this.openOrder(b, opt.order.u, opt.order.cost);   // 갈매미 주문 공사: 품삯·자재값을 맡김
     if (hits === null && !opt.order) { b.undoable = true; b.placedDay = newsDay(this.time); b.lowWas = this.bank.low || 0; }   // 플레이어가 놓은 공사장: 아직 아무것도 안 썼으면 ↶로 무를 수 있음(undoBuild · 저장 안 함)
-    this.payFee(b);
     this.grid.occupy(b.cells, b.id, { kind: "building", walkable: (!!b.ramp && this.isDone(b)) || !!def.field || (!!def.bridge && this.isDone(b)), surface: r.elevation, ramp: b.ramp });   // 밭은 처음부터 걸어 다님   // 길찾기 장애물로 반영(grid.version 증가). 계단은 다 지으면 걸을 수 있음
     if (!def.bridge) this.grid.reserveDoor(b.door.x, b.door.z, b.id);            // 다리는 문이 없음(줄로 이어 놓음)
     if (b.ramp) this.grid.reserveDoor(b.ramp.bx, b.ramp.bz, b.id);              // 계단 위쪽 칸도 비워 둠(다른 건물·높이 바꾸기 못 함)
@@ -2367,16 +3451,14 @@ export class World {
     if (this.isDone(b)) { this.completed(b); if (hits === null) this.builtNow(b); if (b.order) this.settleOrder(b); }   // ⚡ 바로 완공도 다 지은 것(불러오기·시험 받침은 hits를 넘김 → 아님)
     return { ok: true, building: b };
   }
-  /** 짓기 되돌리기(편의성 점검 8번, 규칙은 buildUndo.js): 방금 놓고 아직 망치질·재료 쓰기 전인 공사장을 없애고 설계비를 그대로 돌려줌. { ok, reason, refund } */
+  /** 짓기 되돌리기(편의성 점검 8번, 규칙은 buildUndo.js): 방금 놓고 아직 망치질·재료 쓰기 전인 공사장을 없앰. 값 없는 건설이라 금고에서 나간 돈이 없어 돌려줄 것도 없음(refund 0) */
   undoBuild(id) {
     const b = this.buildings.get(id), why = undoBlock(b, !!b && this.isDone(b)); if (why) return { ok: false, reason: why, refund: 0 };
-    const fee = b.fee || 0, bk = this.bank;
-    if (fee) { const L = feeUndoLedger(fee, b.placedDay, newsDay(this.time)); bk.vault += fee; bk.fees -= fee; this.led(L.key, L.n); b.fee = 0; b.feeHeld = false; if (bk.vault >= BK.VAULT_REARM || (!b.lowWas && bk.vault >= BK.VAULT_LOW)) bk.low = 0; }   // 놓기 전에 안 켜져 있던 '얼마 안 남음'은 다시 끔 · 같은 날이면 그날 설계비 칸에서 뺌, 날이 바뀌었으면 오늘 환불 칸에
-    this.removeBuilding(id); if (fee) this.settleOwed();                           // b.fee를 0으로 해 둬서 removeBuilding이 또 돌려주지 않음
+    this.removeBuilding(id);
     for (const [x, z, t, was] of b.matched || []) if (this.grid.get(x, z)?.groundType === t && this.grid.setGround(x, z, was)) this.emit("ground", { x, z });   // 자동 맞춤(matchGround)으로 바뀐 칸: 그 뒤 손으로 다시 칠하지 않았으면 놓기 전 바닥으로
     b.matched = null;
-    this.emit("buildUndo", { b, refund: fee });
-    return { ok: true, reason: "", refund: fee, building: b };
+    this.emit("buildUndo", { b, refund: 0 });
+    return { ok: true, reason: "", refund: 0, building: b };
   }
   // ---- 건물 옮기기(relocate.js): 돈 안 듦, id·주인·실내·공사·전기 범위가 따라감, ↶로 제자리
   moveBlock(b) { return RL.moveBlock(this, b); }
@@ -2387,14 +3469,13 @@ export class World {
   resWithLoads() { const r = { ...this.res }; for (const u of this.units) for (const [k, n] of Object.entries(u.load || {})) r[k] = (r[k] || 0) + n; return r; }
   hammer(b, u) {
     if (this.isDone(b)) return;
-    this.releaseFee(b);                                                             // 첫 망치질 = 공사 시작 → 맡아 둔 설계비가 건축가에게
     b.hits = Math.min(b.need, b.hits + (u ? J.hammerPower(u) : 1));       // 건축가는 한 번에 배율만큼
     b.lastBuilder = u ? u.unitId : null; this.noteGrowth(u, "craft", 1); if (u) (b.crew ||= new Set()).add(u.unitId);   // 망치질은 직업 일이어도 ×0.4 하지 않음(짓는 일이 곧 손재주 · 목수로 갈 길)
     if (this.isDone(b) && b.crew) { for (const id of b.crew) this.noteGrowth(this.units.find(o => o.unitId === id), "craft", 2); b.crew = null; }   // 다 지으면 거든 갈매미 모두 +2
     this.emit("buildingProgress", b);
     if (this.isDone(b)) { this.completed(b); this.emit("buildingDone", b); this.builtNow(b); if (!u && b.order) this.settleOrder(b); if (u) emote(u, b.ramp ? "계단 완성!" : "🏠!"); this.notice(b.door.x + 0.5, b.door.z + 0.5, "building", u); }
   }
-  finishAll() { for (const b of this.buildings.values()) if (!this.isDone(b)) { this.releaseFee(b); b.hits = b.need; this.completed(b); this.emit("buildingDone", b); this.builtNow(b); if (b.order) this.settleOrder(b); } }
+  finishAll() { for (const b of this.buildings.values()) if (!this.isDone(b)) { b.hits = b.need; this.completed(b); this.emit("buildingDone", b); this.builtNow(b); if (b.order) this.settleOrder(b); } }
   /** 공사가 끝나 다 지어졌을 때(망치질·finishAll·⚡ 바로 완공. 불러오기는 아님): 수족관이면 갈매미들이 아껴 둔 물고기를 기증 */
   builtNow(b) { if (b.defId === "aquarium") this.donateStashes(); if (b.upFrom) { const from = b.upFrom; b.upFrom = null; this.emit("upgraded", { b, from }); } }
 
@@ -2423,38 +3504,33 @@ export class World {
     if (this.units.some(u => !u.insideBuildingId && Math.floor(u.x) === x && Math.floor(u.z) === z)) return "옆 칸에 갈매미가 서 있어요";
     return "";
   }
-  /** 업그레이드할 수 있나: { ok, reason, to, fee, spot }. 화면 단추(ui/upgradeView.js)와 startUpgrade가 같은 판정을 씀 */
+  /** 업그레이드할 수 있나: { ok, reason, to, bonus, spot }. 업그레이드도 같은 공사(공사장을 짓는 갈매미가 품삯을 받음)라 값 없이, 웃돈 품삯으로. 화면 단추(ui/upgradeView.js)와 startUpgrade가 같은 판정을 씀 */
   upgradeCheck(b) {
     const def = b && BUILDINGS[b.defId], to = def && BUILDINGS[def.upgradeTo];
-    const fail = (reason, extra = {}) => ({ ok: false, reason, to: to || null, fee: extra.fee ?? (to ? this.upgradeFee(to.id) : 0), spot: extra.spot || null });
+    const fail = (reason, extra = {}) => ({ ok: false, reason, to: to || null, bonus: to ? this.bonusFor(to.id) : 0, spot: extra.spot || null });
     if (!to) return fail("업그레이드할 수 없는 건물이에요");
     if (!this.isDone(b)) return fail(`${def.name}을 다 지은 뒤에 업그레이드할 수 있어요`);
     if (rankNeed(to) > this.rank) return fail(`${FA.starNeedText(rankNeed(to))} 되면 업그레이드할 수 있어요`);
     const job = to.builtBy || "builder", word = { builder: "건축", carpenter: "목수" }[job] || job;
-    if (!this.units.some(u => u.job === job) || !this.builderFor(to)) return fail(`${word} 갈매미가 있어야 지을 수 있어요. 🥚 소환으로 불러요`);
+    if (!this.units.some(u => u.job === job) || !this.builderFor(to)) return fail(`${word} 갈매미가 있어야 지을 수 있어요. 📞 전화에서 🥚 새 갈매미를 불러요`);
     const spot = this.upgradeSpot(b, to); if (!spot) return fail(`${to.name}이 들어갈 자리를 못 찾았어요`);
     for (const [x, z] of spot.extra) { const why = this.upgradeBlock(b, x, z, b.elevation ?? 0); if (why) return fail(`${why}. ${to.name}은 ${to.footprint.w}×${to.footprint.d}칸이라 옆과 뒤로 넓혀요`, { spot }); }
-    const fee = this.upgradeFee(to.id);
-    if (fee > this.bank.vault) return fail(BK.feeReason(fee, this.bank.vault), { fee, spot });
-    return { ok: true, reason: "", to, fee, spot };
+    return { ok: true, reason: "", to, bonus: this.bonusFor(to.id), spot };
   }
-  /** 업그레이드 설계비: 새 건물의 설계비 × 물가(경제가 없으면 0) */
-  upgradeFee(toId) { return this.economy ? BK.scaled(BK.feeOf(toId), this.priceMult()) : 0; }
-  /** 업그레이드 시작: 설계비를 내고, 예전 건물 자리(같은 id)에 새 건물 공사장을 놓음. { ok, reason, building } */
+  /** 업그레이드 시작: 웃돈 품삯을 적고, 예전 건물 자리(같은 id)에 새 건물 공사장을 놓음. { ok, reason, building } */
   startUpgrade(id) {
     const old = this.buildings.get(id), r = this.upgradeCheck(old); if (!r.ok) return { ok: false, reason: r.reason };
     const from = old.defId, keep = { doctor: old.doctor || null };
     for (const u of this.units) if (u.state === UnitState.GoToBuilding && u.targetBuildingId === id) setIdle(u, this.rnd, this);   // 가던 환자·의사는 그만(공사장에 들어가지 않게)
-    this.removeBuilding(id);                                                        // 안에 있던 갈매미는 문 앞으로 · 다 지은 건물이라 설계비 환불 없음
+    this.removeBuilding(id);                                                        // 안에 있던 갈매미는 문 앞으로
     const put = this.placeBuilding(r.to.id, r.spot.ax, r.spot.az, old.rot, id, this.instantBuild ? 1e9 : 0);
     if (!put.ok) {                                                                  // 거의 없음(같은 판정을 앞에서 함): 예전 건물을 그대로 되돌림
       const back = this.placeBuilding(from, old.x, old.z, old.rot, id, 1e9); if (back.ok) Object.assign(back.building, { interior: old.interior, doctor: keep.doctor });
       return { ok: false, reason: put.reason };
     }
-    const b = put.building; b.hits = Math.min(b.hits, b.need); b.doctor = keep.doctor; b.upFrom = from; b.fee = r.fee;
-    this.payFee(b);
+    const b = put.building; b.hits = Math.min(b.hits, b.need); b.doctor = keep.doctor; b.upFrom = from; b.bonus = r.bonus; b.bonusPaid = 0;
     this.notice(b.door.x + 0.5, b.door.z + 0.5, "site");
-    this.emit("upgradeStart", { b, from, fee: b.fee });
+    this.emit("upgradeStart", { b, from, bonus: b.bonus });
     if (this.isDone(b)) this.builtNow(b);                                           // ⚡ 바로 완공
     return { ok: true, reason: "", building: b };
   }
@@ -2478,8 +3554,12 @@ export class World {
   openStairs(b) { const o = b.ramp && this.grid.occupants.get(b.id); if (o && !o.walkable) { o.walkable = true; this.grid.version++; } }
   isHouse(b) { const d = BUILDINGS[b.defId]; return this.economy ? !!d.house : !d.stairs && !d.field && !d.dock && !d.deco; }   // 들어가 쉬는 건물(경제가 있으면 집만)
   /** 이 갈매미가 이 건물에 들어갈 수 있나: 전용 집(forUnit)은 그 갈매미만, 전용 집이 있는 갈매미(자이언트)는 그 집에만 */
+  /** 🕘 지금 문을 열었나(world/hours.js 영업시간 · 시각을 모르면 늘) */
+  isOpen(b) { return HR.openAt(b.defId, this.hour); }
+  /** 🕘 닫혔어도 들어가도 되나: 몸 녹이기·아파서 쉬기·잠자리(how = goFor 또는 insideAct) */
+  mayEnter(b, how) { return this.isOpen(b) || HR.AFTER_HOURS_OK.has(how); }
   canEnter(u, b) {
-    if ((b.defId === "cafe" || b.defId === "aquarium") && this.isDone(b)) return true;   // 카페·수족관은 누구나(카페: 재미·친구, 수족관: 재미가 차오름)
+    if ((b.defId === "cafe" || b.defId === "aquarium" || BUILDINGS[b.defId].visit) && this.isDone(b)) return this.isOpen(b);   // 🕘 영업시간 안에만(hours.js)   // 카페·수족관·들르는 곳(visit: 베이커리·도서관·목욕탕·야외공연장·박물관)은 누구나
     if (BUILDINGS[b.defId].clinic) return this.isDone(b) && (!!u.sick || b.doctor === u.unitId);   // 의원: 아픈 갈매미와 당번 의사만
     if (!this.isHouse(b) || !this.isDone(b)) return false;
     if (this.economy) return HM.livesIn(b, u) && this.canFit(u, b);               // 경제가 있으면 사는 집만(산 주인 + 같이 사는 갈매미, homes.js) · 몸에 맞아야(변신한 자이언트는 작은 집에 못 들어감)
@@ -2487,12 +3567,6 @@ export class World {
   }
   removeBuilding(id) {
     const b = this.buildings.get(id); if (!b) return false;
-    if (b.feeHeld && this.isDone(b)) this.releaseFee(b);                          // 다 지었는데 맡아 둔 설계비가 남음(예전 ⚡ 완공 저장): 건축가에게 보내고 철거(돈이 사라지지 않게)
-    if (b.fee && !this.isDone(b)) {                                                // 다 짓기 전 철거(공사 취소): 설계비를 돌려줌(쓴 자재·치른 품삯은 그대로). 중앙은행: 받은 갈매미가 가진 만큼만 되돌려 받음(돈이 새로 생기지 않게)
-      const t = !b.feeHeld && this.monOn() ? (this.units.find(u => u.unitId === b.feeTo) || (b.feeTo ? null : this.feeTaker(b.defId))) : null;   // 맡아 둔 설계비는 그대로 · 이미 건축가에게 간 건 그 갈매미가 가진 만큼만(마을을 떠났으면 0)
-      const n = b.feeHeld || !this.monOn() ? b.fee : t ? Math.min(b.fee, Math.max(0, Math.floor(t.coins || 0))) : 0; if (t) t.coins -= n;
-      this.bank.vault += n; this.bank.fees -= n; this.led("refunds", n); b.refunded = n; b.fee = 0; b.feeHeld = false; this.settleOwed();
-    }
     if (b.order) this.settleOrder(b);                                              // 갈매미 주문 공사를 철거: 남은 맡긴 돈을 주문한 갈매미에게
     for (const u of this.units) if (u.insideBuildingId === id) exitBuilding(u, this, this.rnd);   // 안에 있던 갈매미는 문 앞으로
     for (const u of this.units) { if (u.focus === b) setIdle(u, this.rnd, this); if (u.committed === id) uncommit(u, this); }   // 짓던 갈매미는 그만(은행에서 꺼내 온 짐은 창고로)
@@ -2538,7 +3612,7 @@ export class World {
     const b = this.grid.inBounds(x, z) ? this.buildingAt(x, z) : null, back = u.heldFrom; u.heldFrom = null;
     if (b && b.ramp && this.isDone(b) && this.grid.inBounds(x, z)) { u.x = x + 0.5; u.z = z + 0.5; u.y = this.standHeight(u.x, u.z); setIdle(u, this.rnd, this); return { ok: true }; }   // 다 지은 계단 위
     if (b && this.isDone(b) && !this.canEnter(u, b)) { u.x = back.x; u.z = back.z; u.y = back.y; setIdle(u, this.rnd, this);
-      const only = BUILDINGS[b.defId].forUnit; return { ok: false, reason: only ? `${only} 전용 집이에요` : BUILDINGS[b.defId].clinic ? "병원에는 아픈 갈매미와 당번 의사만 들어가요" : `${u.name}에게는 너무 작아요. 전용 집이 따로 있어요` }; }
+      const only = BUILDINGS[b.defId].forUnit; return { ok: false, reason: only ? `${only} 전용 집이에요` : !this.isOpen(b) ? `지금은 문을 닫았어요(${HR.hoursLine(b.defId).replace("🕘 ", "")})` : BUILDINGS[b.defId].clinic ? "병원에는 아픈 갈매미와 당번 의사만 들어가요" : `${u.name}에게는 너무 작아요. 전용 집이 따로 있어요` }; }
     if (b && this.isDone(b)) { u.x = b.door.x + 0.5; u.z = b.door.z + 0.5; u.y = this.grid.walkHeight(b.door.x, b.door.z) ?? 0; enterBuilding(u, b, this.rnd, this); return { ok: true, building: b }; }
     let spot = null;
     if (b) spot = this.grid.isWalkable(b.door.x, b.door.z) ? [b.door.x, b.door.z] : null;                 // 공사장: 문 앞에
@@ -2548,6 +3622,7 @@ export class World {
       u.x = exact ? clampIn(at.x, x + 0.15, x + 0.85) : spot[0] + 0.5; u.z = exact ? clampIn(at.z, z + 0.15, z + 0.85) : spot[1] + 0.5; u.y = this.standHeight(u.x, u.z); setIdle(u, this.rnd, this);
       const act = interactNear(u, this, this.rnd, 2.6, b);
       if (!act) { emote(u, "휴…"); this.notice(u.x, u.z, "drop", u); return { ok: true }; }
+      if (WORK_DROP.has(act.kind) && u.needs && u.needs.energy <= CH.SLEEP_BELOW) { u.pushT = CH.PUSH_SECS; u.grindSaid = true; emote(u, "😫 졸린데…", 2.2); return { ok: true, act, pushed: true }; }   // 😫 지친(잠 문턱 아래) 갈매미에게 일을 시킴: PUSH_SECS초 동안 잠 문턱을 무시하고 일함(쓰러지면 병원)
       return { ok: true, act };
     }
     if (this.grid.inBounds(x, z) && this.grid.isWater(x, z)) {                                          // 물가(땅에서 2칸 안) 물에 놓으면 헤엄
@@ -2558,37 +3633,51 @@ export class World {
     return { ok: false, reason: b ? "공사장 문 앞이 막혀 있어요" : this.grid.isWater(x, z) ? "바다에는 내려놓을 수 없어요" : "거기에는 내려놓을 수 없어요" };
   }
 
+  /** 🛋️ 방 화면 가구 카드의 「쓰게 하기」(unitBrain furniUse). { ok, say, u? } */
+  useFurniture(b, o) { return furniUse(this, b, o, this.rnd); }
   update(dt) {
     this.time += dt;
     if (this.shaping.size) this.stepShaping(dt);
     this.stepCustom(dt);
-    this.stepWeather(dt); this.stepSnow(dt); this.stepSky(dt); this.stepSparkles(dt); this.stepStory(dt);
+    this.stepWeather(dt); this.stepSnow(dt); this.stepSky(dt); this.stepSparkles(dt); this.stepStory(dt); this.stepMeet(dt);
     const grow = this.fx.grow;                                                   // 계절·비에 따라 밭이 빨리/늦게 자람 × 촉촉함(마른 밭은 1/4 빠르기까지 느려짐, farming.js)
-    for (const p of this.plots) { FM.stepMoisture(p, dt, this.season, this.weather.kind); if (p.stage === "growing" && (p.t -= dt * grow * FM.waterFactor(p.moisture)) <= 0) { p.stage = "ripe"; this.emit("plot", p); } }
-    if ((this.priceClock += dt) >= 5) { this.priceClock = 0; this.updatePrices(); this.tallyJobless(5); }
+    for (const p of this.plots) { FM.stepMoisture(p, dt, this.season, this.weather.kind); if (p.stage === "growing" && (p.t -= dt * grow * FM.waterFactor(p.moisture) * (p.bug ? FH.BUG_SLOW : 1)) <= 0) { p.stage = "ripe"; delete p.bug; this.emit("plot", p); } }   // 🐛 p.bug는 가꾸는 중인 플레이어 칸에만(farmHand.js)
+    if (this.farmHand) this.stepFarmBugs();
+    if ((this.priceClock += dt) >= 5) { this.priceClock = 0; this.matFix(); this.updatePrices(); this.payDueLoans(); }
     if ((this.histClock += dt) >= 20) { this.histClock = 0; this.priceHist.push({ t: Math.round(this.time), ...this.prices }); if (this.priceHist.length > 48) this.priceHist.shift(); }
-    this.stepWishes(dt); this.stepFestival(dt); this.stepBank(); this.stepLodging();
-    this.stepBoats(dt); this.stepGuests(dt);
+    this.stepWishes(dt); this.stepFestival(dt); this.stepBank(); this.stepLodging(); this.stepCafes(dt); this.stepCounters(dt); this.stepDuty(dt); if (this.shift) this.stepShift(dt); if (this.farmHand && !this.canFarm(this.buildings.get(this.farmHand.bId))) this.farmEnd("gone");
+    (this.crowd ||= new Crowd()).rebuild(this);                                   // 🐦 비켜 가기(units/crowd.js): 보이는 몸을 칸마다 담음 — 손님·갈매미 걸음이 둘레만 봄
+    this.stepBoats(dt); this.stepGuests(dt); this.stepLeavers(dt);
     if ((this.rankClock += dt) >= 2) { this.rankClock = 0; this.updateRoads(); if (this.guests.length) GU.assignBeds(this); this.stepRank(); }
     for (let i = this.timers.length - 1; i >= 0; i--) if ((this.timers[i].t -= dt) <= 0) { const f = this.timers[i].fn; this.timers.splice(i, 1); f(); }
     this.air = this.airNow();
-    for (const u of this.units) { if (u.evoFx) { this.stepEvoFx(u, dt); continue; } updateUnit(u, dt, this, this.rnd); }   // 변신 연출 중(약 2.2초)엔 제자리에서 빙글
-    this.stepHealth(dt); this.stepEvolve(dt);
+    for (const u of this.units) { if (u.evoFx) { this.stepEvoFx(u, dt); this.crowd.move(u); continue; } updateUnit(u, dt, this, this.rnd); this.crowd.move(u); }   // 변신 연출 중(약 2.2초)엔 제자리에서 빙글
+    this.stepHealth(dt); this.stepEvolve(dt); this.stepFade(); this.stepLeaving(dt);
+    agentStep(this, dt);                                                          // 🧠 주민 에이전트: 0.5초마다 생각 줄 · 사교 거점 소문 · 여론(agents/agentDirector.js)
     this.separate();
   }
   // 겹친 갈매미를 살짝 밀어냄. 밀린 자리가 걸을 수 없는 칸이면 밀지 않는다.
-  // 걷는 중인 갈매미는 밀지 않음(잠깐 겹쳐 지나감) → 좁은 곳에서 서로 밀다가 제자리에서 떠는 일이 없음.
+  // 걷는 중인 갈매미는 밀지 않음(걸음은 units/crowd.js가 비켜 감) → 좁은 곳에서 서로 밀다가 제자리에서 떠는 일이 없음.
+  // 둘레만 봄(칸 묶음 world.crowd): 예전엔 모든 둘을 다 견줌(갈매미 40마리면 걸음마다 780번)
   separate() {
-    const us = this.units.filter(u => !u.insideBuildingId && !u.swimming && u.state !== UnitState.Held && !(u.path && u.pathIndex < u.path.length));
-    for (let i = 0; i < us.length; i++) for (let j = i + 1; j < us.length; j++) {
-      const A = us[i], B = us[j], dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz);
-      const ra = 0.16 * (A.scale || 1) + 0.08, rb = 0.16 * (B.scale || 1) + 0.08, min = ra + rb;
-      if (d >= min || d < 1e-5) continue;
-      const push = (min - d) / d, wa = rb / min, wb = ra / min;
-      const move = (u, mx, mz) => { const nx = u.x + mx, nz = u.z + mz;
-        if (this.grid.isWalkable(Math.floor(nx), Math.floor(nz))) { u.x = nx; u.z = nz; } };
-      move(A, -dx * push * wa, -dz * push * wa); move(B, dx * push * wb, dz * push * wb);
+    const anchored = u => !!this.meet?.ids?.includes(u.unitId) || (!!this.gather && u.gathered === this.gather.id);
+    const C = this.crowd, still = u => !u.insideBuildingId && !u.swimming && u.state !== UnitState.Held && !u.sailing && !(u.path && u.pathIndex < u.path.length);
+    for (const A of this.units) {
+      if (!still(A)) continue;
+      C.near(A.x, A.z, B => {
+        if (B === A || B.gid != null || !still(B) || String(B.unitId) <= String(A.unitId)) return;   // 둘마다 한 번(번호 순)
+        let dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz);
+        const ra = bodyR(A), rb = bodyR(B), min = ra + rb;
+        if (d >= min || Math.abs((A.y ?? 0) - (B.y ?? 0)) > CROWD.LEVEL) return;
+        if (d < 1e-5) { const a = (String(A.unitId).length * 7 + String(B.unitId).length * 3) % 8 * Math.PI / 4; dx = Math.sin(a) * 1e-3; dz = Math.cos(a) * 1e-3; d = 1e-3; }   // 같은 자리(둘이 같은 문으로 같이 나옴): 정해진 쪽으로 떼어 냄(예전엔 영영 겹친 채)
+        const push = (min - d) / d, ka = anchored(A), kb = anchored(B); let wa = rb / min, wb = ra / min;
+        if (ka !== kb) { wa = ka ? 0 : 1; wb = kb ? 0 : 1; }                       // 모임 자리에 선 갈매미는 그대로, 다른 쪽이 비킴
+        const move = (u, mx, mz) => { const nx = u.x + mx, nz = u.z + mz;
+          if (this.grid.isWalkable(Math.floor(nx), Math.floor(nz))) { u.x = nx; u.z = nz; } };
+        move(A, -dx * push * wa, -dz * push * wa); move(B, dx * push * wb, dz * push * wb);
+      });
     }
+    for (const u of this.units) C.move(u);
   }
 
   // ---- ✨ 반짝이(sparkles.js): 마을 하루 두 번 생기고, 플레이어가 주우면 내 주머니로
@@ -2597,12 +3686,12 @@ export class World {
     sparkleDusk(this);   // 🌙 해 뜨면 밤 반짝이 옅어짐 · 해 지면 첫 밤 반짝이를 곧
     for (let i = this.sparkles.length - 1; i >= 0; i--) {
       const s = this.sparkles[i];
-      if (s.story) { if (!sparkleCellFree(this, s.x, s.z)) this.storyRelocate(s); continue; }   // 🗝 이야기 반짝이는 줍기 전까지 안 사라짐(칸이 막히면 옆 칸으로)
+      if (s.story) { if (!sparkleCellFree(this, s.x, s.z)) this.storyRelocate(s); continue; }   // 🗝️ 이야기 반짝이는 줍기 전까지 안 사라짐(칸이 막히면 옆 칸으로)
       if ((s.t -= dt) > 0 && sparkleCellFree(this, s.x, s.z)) continue;
       this.sparkles.splice(i, 1); this.emit("sparkleGone", s);
     }
     if ((this.sparkClock += dt) >= SPARKLE_EVERY) { this.sparkClock = 0; this.spawnSparkles(); }
-    if ((this.waveClock += dt) >= STORY_WAVE_SECS) { this.waveClock = 0; this.storyEvent("wave"); }   // 🗝 이야기 차례: 보통 반짝이 자리가 없어도
+    if ((this.waveClock += dt) >= STORY_WAVE_SECS) { this.waveClock = 0; this.storyEvent("wave"); }   // 🗝️ 이야기 차례: 보통 반짝이 자리가 없어도
   }
   /** 한 회차: 1개(sparkRnd만 씀), 바닷가·마을을 회차마다 번갈아(this.sparkNext). 생긴 반짝이들을 돌려줌(시험 손잡이로도 씀) */
   spawnSparkles() {
@@ -2622,6 +3711,40 @@ export class World {
     this.items[item.id] = (this.items[item.id] || 0) + 1;
     this.emit("sparkleGone", { ...s, picked: true }); this.emit("sparkle", { item, s }); return item;
   }
+  // ---- 🌲 나무 흔들기(treeShake.js): 플레이어가 다 자란 나무를 누르면 흔들리고 가끔 장작·드물게 솔방울·가끔 선물이 내 주머니로
+  /** 나무 id를 흔듦. now = 실제 시각(초, 방금 흔든 나무 쉬는 시간 셈). 흔들 수 없는 나무면 null.
+   *  돌려주는 값 { t, light: 쉬는 중이라 살짝만, kind, item, capped: 오늘 장작 몫을 다 채움 } · 알림: treeShake(같은 것) → 떨어졌으면 treeDrop({ item, kind, t, today }) */
+  shakeTree(id, now = 0) {
+    const t = this.trees.find(o => o.id === id); if (!TS.canShake(t)) return null;
+    const last = this.shakeAt.get(id);
+    if (last != null && now - last < TS.SHAKE_COOLDOWN && now >= last) { const r = { t, light: true, kind: null, item: null, capped: false }; this.emit("treeShake", r); return r; }
+    this.shakeAt.set(id, now);
+    this.shakeRnd ||= seededRandom(TS.shakeSeed(this.seed ?? 7, this.time));     // 마을 난수와 따로(시뮬 결과가 그대로)
+    const day = newsDay(this.time), roll = TS.rollShake(this.shakeRnd, { season: this.season, woodLeft: TS.woodLeft(this.shake, day) }), r = { t, light: false, ...roll };
+    if (roll.item) { this.items[roll.item.id] = (this.items[roll.item.id] || 0) + 1; if (roll.kind === "wood") TS.shakeTally(this.shake, day, "wood"); }
+    this.emit("treeShake", r);
+    if (roll.item) this.emit("treeDrop", { item: roll.item, kind: roll.kind, t, today: TS.shakeToday(this.shake, day).wood, cap: TS.SHAKE_WOOD_DAY });
+    return r;
+  }
+  /** 오늘 흔들기 기록 { wood 주운 장작, gave 저장고에 넣은 장작, left 더 주울 수 있는 장작 } */
+  shakeInfo() { const d = newsDay(this.time); return { ...TS.shakeToday(this.shake, d), left: TS.woodLeft(this.shake, d) }; }
+  /** 배낭의 장작을 저장고 공사 재료 칸에 넣을 수 있나: { ok, have, room, reason } (저장고가 없거나 칸이 꽉 차면 까닭) */
+  firewoodInfo() {
+    const have = Math.max(0, Math.floor(+this.items[TS.FIREWOOD] || 0)), sb = this.storeBs(), room = Math.floor(sb.reduce((a, b) => a + this.matRoom(b), 0) / TS.FIREWOOD_WOOD);
+    const reason = !sb.length ? "🏚️ 저장고를 지으면 넣을 수 있어요" : !room ? "🏚️ 저장고 재료 칸이 꽉 찼어요" : !have ? "🪵 장작이 없어요" : "";
+    return { ok: !reason, have, room, reason };
+  }
+  /** 장작 n개(기본 모두)를 저장고 공사 재료(나무)로 맡김 — 돈은 받지 않음(기부). 자리 있는 저장고부터(id 차례). { ok, n, reason }
+   *  알림: firewoodGive({ n, wood, bs }) */
+  depositFirewood(n = Infinity) {
+    const f = this.firewoodInfo(); if (!f.ok) return { ok: false, n: 0, reason: f.reason };
+    const give = Math.max(0, Math.min(f.have, f.room, Math.floor(n))); if (!give) return { ok: false, n: 0, reason: "🪵 넣을 장작이 없어요" };
+    const wood = give * TS.FIREWOOD_WOOD, bs = []; this.res.wood = (this.res.wood || 0) + wood;
+    let left = wood; for (const b of this.storeBs().sort((a, c) => String(a.id).localeCompare(String(c.id)))) { if (left <= 0) break; const put = this.matPut(b, { wood: left }).wood || 0; if (put) { left -= put; bs.push(b); } }
+    this.items[TS.FIREWOOD] = f.have - give; if (!this.items[TS.FIREWOOD]) delete this.items[TS.FIREWOOD];
+    TS.shakeTally(this.shake, newsDay(this.time), "gave", give);
+    this.emit("firewoodGive", { n: give, wood, bs }); return { ok: true, n: give };
+  }
   /** 이 자리(격자 좌표, 연속값도 됨)에서 r칸 안의 가장 가까운 반짝이(칸 가운데와의 거리). 없으면 null */
   sparkleNear(x, z, r = SPARKLE_PICK_R) {
     let best = null, bd = r;
@@ -2629,7 +3752,7 @@ export class World {
     return best;
   }
 
-  // ---- 🗝 메인 스토리 「갈매미섬의 비밀」(story.js가 정하고, 여기서는 이야기 반짝이를 놓고·알림을 냄). 난수를 쓰지 않음
+  // ---- 🗝️ 메인 스토리 「갈매미섬의 비밀」(story.js가 정하고, 여기서는 이야기 반짝이를 놓고·알림을 냄). 난수를 쓰지 않음
   /** 월드 알림 하나를 이야기에 넘기고 행동을 함 */
   storyEvent(ev, arg) { if (this.storyOff || !this.story) return; this.storyApply(ST.storyOnEvent(this.story, ev, arg, this, newsDay(this.time))); }
   storyApply(acts) {
@@ -2726,7 +3849,7 @@ export class World {
       if (n <= 0) break; const c = Math.min(n, Math.floor(u.inv?.[k] || 0)); if (c <= 0) continue;
       u.inv[k] -= c; this.res[k] = (this.res[k] || 0) + c; n -= c;
       if (this.economy && this.bank) { const pay = Math.min(c * price, Math.max(0, Math.floor(this.bank.vault))); if (pay > 0) { this.bank.vault -= pay; this.bank.bought += pay; this.led("buy", pay); this.checkLow(); } u.coins = (u.coins || 0) + pay; }
-      emote(u, `${({ wood: "🪵", stone: "🪨", iron: "⛓" })[k] || ""} 등대에 써!`, 2.4);
+      emote(u, `${({ wood: "🪵", stone: "🪨", iron: "⛓️" })[k] || ""} 등대에 써!`, 2.4);
     }
   }
   /** 엔딩: 보름의 답장 → 등불지기 도장 · 흔들의자 · 갈매미들이 등대 앞에 모여 수평선을 봄 */
@@ -2790,7 +3913,7 @@ export class World {
    *  이름으로 적던 것(당번 의사·설계비 받은 갈매미·옆집 소원 단짝)은 id로 · 이미 다른 모습인 갈매미는 변신한 셈 · 기본은 성향을 받아 이제부터 자람 · 새 이름(KEEP_OLD_NAMES면 그대로) */
   migrateGulls(saved = null, keepNames = KEEP_OLD_NAMES) {
     const day = newsDay(this.time), idOfForm = n => this.units.find(u => EV.formOf(u) === n)?.unitId ?? null, isForm = v => typeof v === "string" && UNITS.some(d => d.name === v);
-    for (const b of this.buildings.values()) { if (isForm(b.doctor)) b.doctor = idOfForm(b.doctor); if (isForm(b.feeTo)) b.feeTo = idOfForm(b.feeTo); }
+    for (const b of this.buildings.values()) { if (isForm(b.doctor)) b.doctor = idOfForm(b.doctor); if (isForm(b.barista)) b.barista = idOfForm(b.barista); if (isForm(b.banker)) b.banker = idOfForm(b.banker); }
     for (const x of this.wishes) if (x.id === "neighbor" && isForm(x.base)) x.base = idOfForm(x.base);
     const renamed = [];
     for (const u of this.units) {
@@ -2802,7 +3925,7 @@ export class World {
     for (const r of renamed) { const u = this.units.find(o => o.unitId === r.id); if (u) u.name = r.to; }
     this.nextGullNo = Math.max(10, ...this.units.map(u => +String(u.unitId).slice(1) + 1)); this.gullsMade = this.units.length;
     for (const u of this.units) this.formsSeen.add(EV.formOf(u));
-    if (renamed.length) { this.renamed = renamed; addNews(this.newsLog, this.time, { icon: "🏷", text: `갈매미들이 이름을 갖게 됐어요. ${renamed.map(r => `${josa(r.form, "은", "는")} ${r.to}`).join(", ")}`, weight: 4 }); }
+    if (renamed.length) { this.renamed = renamed; addNews(this.newsLog, this.time, { icon: "🏷️", text: `갈매미들이 이름을 갖게 됐어요. ${renamed.map(r => `${josa(r.form, "은", "는")} ${r.to}`).join(", ")}`, weight: 4 }); }
   }
 
   // ---- 저장/불러오기
@@ -2814,15 +3937,16 @@ export class World {
       spots: this.spots.map(({ x, z, dir, dock }) => dock ? { x, z, dir, dock } : { x, z, dir }), zones: this.zones,
       decor: CU.decorToSave(this.decor), dug: [...this.dug].map(k => k.split(",").map(Number)), res: this.resWithLoads(),
       treasures: this.treasures, collection: this.collection, items: this.items, stall: this.stall,
-      plots: this.plots.map(({ x, z, stage, t, grow, moisture }) => ({ x, z, stage, t, grow, moisture: Math.round((moisture ?? 1) * 1000) / 1000 })),
+      plots: this.plots.map(({ x, z, stage, t, grow, moisture, crop, cropN }) => ({ x, z, stage, t, grow, moisture: Math.round((moisture ?? 1) * 1000) / 1000, ...(crop ? { crop, cropN } : {}) })),
       gulls: 1, minClient: "gulls1", nextGullNo: this.nextGullNo, gullsMade: this.gullsMade, formsSeen: [...this.formsSeen], evoDay: this.evoDay,
       evoPending: [...new Set(this.evoPending.concat(this.units.filter(u => u.evoFx && !u.evo).map(u => u.unitId)))],   // 연출 첫 절반(모습이 바뀌기 전)에 저장해도 차례를 잃지 않게
-      units: this.units.map(u => ({ id: u.unitId, name: u.name, form: EV.formOf(u), disp: u.disp || null, growth: Object.fromEntries(Object.entries(u.growth || {}).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])), ...(u.growthP && Object.values(u.growthP).some(v => v > 0) ? { gp: Object.fromEntries(Object.entries(u.growthP).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])) } : {}), born: u.bornDay ?? 0, evo: u.evo || null, job: u.job, rarity: u.rarity, tribe: u.tribe, ...(u.title ? { title: u.title } : {}), ...(u.guess ? { guess: u.guess } : {}), ...(u.guessHit ? { guessHit: 1 } : {}), ...(u.came ? { came: u.came } : {}), x: Math.round(u.x * 100) / 100, z: Math.round(u.z * 100) / 100, coins: u.coins || 0, saved: u.saved || 0, inv: u.inv, home: u.home || null, raw: u.raw, goods: u.goods, friends: friendsToIds(u, this.units), bond: u.bond || 0, bondGifts: u.bondGifts || 0, petDay: u.petDay || 0, petN: u.petN || 0, ...(u.petAt ? { petAt: u.petAt } : {}), lodgeNight: u.lodgeNight || null, cheer: Math.round(u.cheer || 0), stash: u.stash || {}, loan: u.loan || null, wageOwed: u.wageOwed || 0, loanRefused: !!u.loanRefused, bodyT: Math.round((u.bodyT ?? CLIM.BODY_NORMAL) * 10) / 10, feltCold: u.feltCold || 0, clothes: u.clothes || [], wear: u.wear || CLO.emptyWear(), sick: u.sick ? { kind: u.sick.kind, left: Math.round(u.sick.left), med: !!u.sick.med } : null, immune: Math.round(u.immune || 0), wet: Math.round((u.wet || 0) * 100) / 100 })), healthStats: this.healthStats, keep: this.keep, bank: this.bank, wild: !!this.wild, weather: this.weather, wishDone: this.wishDone, rank: this.rank, fame: FA.fameToSave(this.fame), guests: this.guests.map(GU.guestToSave), granary: this.granary, wishes: this.wishes, priceHist: this.priceHist, time: this.time, snow: this.snow, newsLog: this.newsLog, newsSeason: this.newsSeason, savedAt, donated: this.donated, fishRecord: this.fishRecord, donateGifts: this.donateGifts, medalGifts: this.medalGifts,
+      units: this.units.map(u => ({ id: u.unitId, name: u.name, form: EV.formOf(u), disp: u.disp || null, growth: Object.fromEntries(Object.entries(u.growth || {}).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])), ...(u.growthP && Object.values(u.growthP).some(v => v > 0) ? { gp: Object.fromEntries(Object.entries(u.growthP).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v * 10) / 10])) } : {}), born: u.bornDay ?? 0, evo: u.evo || null, job: u.job, rarity: u.rarity, tribe: u.tribe, ...(u.title ? { title: u.title } : {}), ...(u.guess ? { guess: u.guess } : {}), ...(u.guessHit ? { guessHit: 1 } : {}), ...(u.dreamPeek && !u.evo ? { dPeek: 1 } : {}), ...(u.dreamTilt && !u.evo ? { dTilt: u.dreamTilt } : {}), ...(dreamWishId(u, this.time) ? { dw: { id: u.dreamWish.id, t: Math.round(u.dreamWish.t) } } : {}), ...(u.came ? { came: u.came } : {}), x: Math.round(u.x * 100) / 100, z: Math.round(u.z * 100) / 100, coins: u.coins || 0, saved: u.saved || 0, inv: u.inv, home: u.home || null, raw: u.raw, goods: u.goods, friends: friendsToIds(u, this.units), bond: u.bond || 0, bondGifts: u.bondGifts || 0, petDay: u.petDay || 0, petN: u.petN || 0, ...(u.petAt ? { petAt: u.petAt } : {}), ...(u.careAt > 0 ? { careAt: u.careAt } : {}), ...(u.fadeN > 0 ? { fadeN: u.fadeN } : {}), ...(u.taste && Object.keys(u.taste).length ? { taste: u.taste } : {}), ...(u.talk?.d ? { talk: u.talk } : {}), ...(u.talkMem?.s?.length ? { tm: u.talkMem } : {}), lodgeNight: u.lodgeNight || null, cheer: Math.round(u.cheer || 0), stash: u.stash || {}, loan: u.loan || null, wageOwed: u.wageOwed || 0, ...(DU.dutyLogToSave(u.dutyLog) ? { dutyLog: DU.dutyLogToSave(u.dutyLog) } : {}), loanRefused: !!u.loanRefused, ...(u.cookKnow ? { cookKnow: 1 } : {}), bodyT: Math.round((u.bodyT ?? CLIM.BODY_NORMAL) * 10) / 10, feltCold: u.feltCold || 0, clothes: u.clothes || [], wear: u.wear || CLO.emptyWear(), sick: u.sick ? { kind: u.sick.kind, left: Math.round(u.sick.left), med: !!u.sick.med } : null, immune: Math.round(u.immune || 0), wet: Math.round((u.wet || 0) * 100) / 100, ...(LV.lvToSave(u) ? { lv: LV.lvToSave(u) } : {}) })), healthStats: this.healthStats, leftLog: this.leftLog, keep: this.keep, bank: this.bank, wild: !!this.wild, weather: this.weather, wishDone: this.wishDone, rank: this.rank, fame: FA.fameToSave(this.fame), guests: this.guests.map(GU.guestToSave), granary: this.granary, granaryLog: { ...this.granaryLog }, shake: { ...this.shake }, ...(this.talkToday?.k?.length ? { talkToday: this.talkToday } : {}), granaryStab: this.granaryStab, wishes: this.wishes, priceHist: this.priceHist, time: this.time, snow: this.snow, newsLog: this.newsLog, newsSeason: this.newsSeason, savedAt, donated: this.donated, fishRecord: this.fishRecord, donateGifts: this.donateGifts, medalGifts: this.medalGifts,
+      nightLight: NL.loveToSave(this.units),                                       // 🌙 갈매미마다 불빛 배움(nightLight.js, 0은 안 적음)
       skySeen: this.skySeen, firstSnowYear: this.firstSnowYear, beachSeen: this.beachSeen,
       festival: this.festival, festivals: this.festivals,
-      daily: this.daily, stamps: this.stamps, stampBought: this.stampBought, greetDay: this.greetDay,
+      daily: this.daily, stamps: this.stamps, stampBought: this.stampBought, dreamPurse: this.dreamPurse, dreamBought: this.dreamBought, dreamBoat: this.dreamBoat, shiftBook: this.shiftBook, farmBook: this.farmBook, greetDay: this.greetDay, msgs: MSG.boxToSave(this.msgs), kiruk: KR.kirukToSave(this.kiruk), agents: AGD.agentsToSave(this),
       sparkles: this.sparkles.filter(s => !s.story).map(({ k, x, z, t, rare }) => rare ? { k, x, z, t, r: 1 } : { k, x, z, t }), sparkClock: this.sparkClock, sparkNext: this.sparkNext, waveClock: this.waveClock, story: ST.storyToSave(this.story),
-      buildings: [...this.buildings.values()].map(b => ({ id: b.id, defId: b.defId, x: b.x, z: b.z, rot: b.rot, hits: b.hits, interior: b.interior, owner: b.owner || null, ...(b.mates?.length ? { mates: b.mates } : {}), fee: b.fee || 0, ...(b.feeHeld ? { feeHeld: 1 } : {}), ...(b.feeTo ? { feeTo: b.feeTo } : {}), order: b.order ? { by: b.order.by, left: b.order.left } : null, ...(b.doctor ? { doctor: b.doctor } : {}), ...(b.upFrom ? { up: b.upFrom } : {}) })) };
+      buildings: [...this.buildings.values()].map(b => ({ id: b.id, defId: b.defId, x: b.x, z: b.z, rot: b.rot, hits: b.hits, interior: b.interior, owner: b.owner || null, ...(b.mates?.length ? { mates: b.mates } : {}), ...(b.bonus > 0 && !this.isDone(b) ? { bonus: b.bonus, bonusPaid: b.bonusPaid || 0 } : {}), order: b.order ? { by: b.order.by, left: b.order.left } : null, ...(b.doctor ? { doctor: b.doctor } : {}), ...(b.barista ? { barista: b.barista } : {}), ...(b.banker ? { banker: b.banker } : {}), ...(b.keeper ? { keeper: b.keeper } : {}), ...(b.dutyT > 0 ? { dutyT: Math.round(b.dutyT * 10) / 10 } : {}), ...(b.upFrom ? { up: b.upFrom } : {}), ...(b.small ? { small: 1 } : {}), ...(GR.matSum(b.mat) > 0 ? { mat: { ...b.mat } } : {}) })), fount: FSZ.FOUNT_SAVE };   // fount: 3×3 분수를 아는 저장(없으면 예전 2×2 → 불러올 때 넓혀 봄)
   }
   /** 저장의 격자: version 3 = 바뀐 칸만(ChunkGrid) · 넓은 섬 예전 저장(192칸 격자 전체) = 그 격자를 시작 섬 기준으로 옮김 · 옛 작은 섬 = Grid 그대로 */
   static gridFromSave(j) {
@@ -2837,28 +3961,37 @@ export class World {
     if (j.firstSnowYear === undefined && w.snow > 0.02) w.firstSnowYear = "?";    // 예전 저장(첫눈 기록 없음)인데 눈이 쌓여 있으면 이번 겨울 첫눈은 지난 일
     w.seed = j.seed; if (j.res) Object.assign(w.res, j.res);
     Object.assign(w.treasures, j.treasures || {}); Object.assign(w.collection, j.collection || {}); Object.assign(w.items, j.items || {});
-    for (const s of j.buildings) { const r = w.placeBuilding(s.defId, s.x, s.z, s.rot, s.id, s.hits ?? 1e9); if (r.ok) { r.building.interior = s.interior; r.building.hits = Math.min(r.building.hits, r.building.need); r.building.owner = s.owner || null; r.building.mates = HM.matesFromSave(s.mates); r.building.fee = Math.max(0, +s.fee || 0); r.building.feeHeld = !!s.feeHeld && r.building.fee > 0; r.building.feeTo = typeof s.feeTo === "string" ? s.feeTo : null; r.building.order = s.order && s.order.by != null ? { by: s.order.by, left: Math.max(0, Math.floor(+s.order.left || 0)) } : null; r.building.doctor = BUILDINGS[s.defId]?.clinic && typeof s.doctor === "string" ? s.doctor : null;
-      r.building.upFrom = !w.isDone(r.building) && BUILDINGS[s.defId]?.upgradeFrom === s.up ? s.up : null; } }   // 업그레이드 공사 중(예전 저장엔 없음 → 보통 공사)
+    const oldFount = j.fount !== FSZ.FOUNT_SAVE, grow = [], held = [];            // held: 예전 저장의 맡아 둔 설계비(값 없는 건설 전) — 은행을 읽은 뒤 옮김                       // 예전 저장의 분수는 2×2(fountainSize.js) — 다 불러온 뒤 넓혀 봄
+    for (const s of j.buildings) { const small = !!BUILDINGS[s.defId]?.fountainFx && (oldFount || !!s.small), r = w.placeBuilding(s.defId, s.x, s.z, s.rot, s.id, s.hits ?? 1e9, { small }); if (r.ok) { if (small && oldFount) grow.push(r.building); r.building.interior = s.interior; r.building.hits = Math.min(r.building.hits, r.building.need); r.building.owner = s.owner || null; r.building.mates = HM.matesFromSave(s.mates); r.building.bonus = Math.max(0, Math.floor(+s.bonus || 0)); r.building.bonusPaid = Math.min(r.building.bonus, Math.max(0, Math.floor(+s.bonusPaid || 0))); if (s.feeHeld && +s.fee > 0) held.push([r.building, Math.floor(+s.fee)]); r.building.order = s.order && s.order.by != null ? { by: s.order.by, left: Math.max(0, Math.floor(+s.order.left || 0)) } : null; r.building.doctor = BUILDINGS[s.defId]?.clinic && typeof s.doctor === "string" ? s.doctor : null; r.building.barista = s.defId === "cafe" && typeof s.barista === "string" ? s.barista : null; r.building.banker = BUILDINGS[s.defId]?.bank && typeof s.banker === "string" ? s.banker : null; r.building.keeper = BUILDINGS[s.defId]?.market && typeof s.keeper === "string" ? s.keeper : null; r.building.dutyT = Math.max(0, Math.min(DU.DUTY_PAY_SECS, +s.dutyT || 0));
+      r.building.upFrom = !w.isDone(r.building) && BUILDINGS[s.defId]?.upgradeFrom === s.up ? s.up : null; if (s.mat) r.building.mat = GR.matFromSave(s.mat); } }   // 업그레이드 공사 중(예전 저장엔 없음 → 보통 공사)
     w.wild = !!j.wild; if (w.wild) { w.hungerScale = 0.48; w.seedFood = 20; }
     w.decor = CU.decorFromSave(j.decor, (x, z, k) => !w.landProblem(x, z, k));      // 덤불·꽃 겹(예전 저장엔 없음 → 빈 겹). 건물을 다시 놓은 뒤에(그사이 못 쓰게 된 칸은 버림)
     const saved = (j.units || null)?.map(u => typeof u === "string" ? { name: u } : u), gulls = !!j.gulls;
     if (gulls) w.spawnSaved(saved || []);                                           // 새 저장: id·이름·모습을 저장한 그대로
     else w.spawnLegacy(saved ? saved.map(u => u.name) : undefined);                 // 예전 저장(이름 = 모습): 옛 차례 그대로(units 없음은 9마리 모두) → 아래 migrateGulls가 id로 옮김
     const byIdx = (s, k) => gulls ? w.units[k] : w.units.find(o => o.name === s.name);
+    let loanCut = 0;
     (saved || []).forEach((s, k) => { const u = byIdx(s, k); if (!u) return; u.coins = s.coins || 0; u.saved = Math.max(0, Math.floor(+s.saved || 0)); if (s.inv) u.inv = { ...E.newBag(), ...s.inv }; u.home = s.home || null; if (s.raw) u.raw = { ...u.raw, ...s.raw }; if (s.goods) u.goods = { ...u.goods, ...s.goods }; if (gulls) friendsFromIds(u, s.friends, w.units); else friendsFromNames(u, s.friends, w.units);
-      u.bond = Math.max(0, Math.min(BOND_MAX, +s.bond || 0)); u.bondGifts = Math.max(0, Math.min(BOND_STAGES.length - 1, s.bondGifts | 0)); u.lodgeNight = typeof s.lodgeNight === "string" ? s.lodgeNight : null; u.petDay = typeof s.petDay === "string" ? s.petDay : s.petDay | 0; u.petN = Math.max(0, s.petN | 0); u.petAt = Number.isFinite(+s.petAt) ? Math.max(0, +s.petAt) : 0; u.cheer = Math.max(0, Math.min(FESTIVAL_CHEER_SECS, +s.cheer || 0)); u.stash = stashFromSave(s.stash);
-      u.loan = BK.loanFromSave(s.loan); u.wageOwed = Math.max(0, Math.floor(+s.wageOwed || 0)); u.loanRefused = !!s.loanRefused;   // 대출·밀린 품삯(예전 저장엔 없음 → 없음)                       // 정·답례·쓰다듬기(예전 저장엔 없음 → 0)   // 친구 사이는 이름으로(예전 저장엔 없음 → 처음부터)
+      u.bond = Math.max(0, Math.min(BOND_MAX, +s.bond || 0)); u.bondGifts = Math.max(0, Math.min(BOND_STAGES.length - 1, s.bondGifts | 0)); u.lodgeNight = typeof s.lodgeNight === "string" ? s.lodgeNight : null; u.petDay = typeof s.petDay === "string" ? s.petDay : s.petDay | 0; u.petN = Math.max(0, s.petN | 0); u.petAt = Number.isFinite(+s.petAt) ? Math.max(0, +s.petAt) : 0; u.careAt = +s.careAt > 0 ? +s.careAt : null; u.fadeN = Math.max(0, s.fadeN | 0); u.taste = tasteFromSave(s.taste); u.talk = TK.talkFromSave(s.talk); { const tm = TK.talkMemFromSave(s.tm); if (tm) u.talkMem = tm; } u.cheer = Math.max(0, Math.min(FESTIVAL_CHEER_SECS, +s.cheer || 0)); u.stash = stashFromSave(s.stash);
+      u.loan = BK.loanFromSave(s.loan); if (u.loan) loanCut += Math.max(0, Math.floor(+s.loan.left || 0) - u.loan.left); u.wageOwed = Math.max(0, Math.floor(+s.wageOwed || 0)); u.loanRefused = !!s.loanRefused; u.cookKnow = s.cookKnow ? 1 : 0; u.dutyLog = DU.dutyLogFromSave(s.dutyLog);   // 🎓 근무 기록(duty.js, 옛 저장엔 없음 → 빈 기록)   // 대출·밀린 품삯(예전 저장엔 없음 → 없음)                       // 정·답례·쓰다듬기(예전 저장엔 없음 → 0)   // 친구 사이는 이름으로(예전 저장엔 없음 → 처음부터)
       u.bodyT = Number.isFinite(+s.bodyT) && s.bodyT != null ? Math.max(35, Math.min(43, +s.bodyT)) : CLIM.BODY_NORMAL; u.feltCold = Math.max(0, s.feltCold | 0);   // 체온·추웠던 횟수(예전 저장엔 없음 → 40.0 · 0)
       u.clothes = CLO.clothesFromSave(s.clothes); u.wear = CLO.wearFromSave(s.wear, u.clothes);   // 가진 옷·입은 옷(예전 저장엔 없음 → 빈 옷장)
+      u.lv = LV.lvFromSave(s.lv, !Array.isArray(j.leftLog));                     // 🧳 떠남 상태(예전 저장 → 하루 쉼: 불러오자마자 아무도 안 떠남)
       u.sick = HL.sickFromSave(s.sick); u.immune = Math.max(0, Math.min(HL.IMMUNE_SECS, +s.immune || 0)); u.wet = Math.max(0, Math.min(1, +s.wet || 0)); });   // 병·면역(예전 저장엔 없음 → 건강)
+    if (!Array.isArray(j.leftLog)) for (const u of w.units) u.lv.calm = Math.max(u.lv?.calm || 0, LV.CALM_DAYS * LV.DAY);   // 🧳 예전 저장: 모든 갈매미 하루 쉼(저장 목록에 없던 갈매미까지)
     w.evoPending = w.evoPending.filter(id => w.units.some(u => u.unitId === id && !u.evo));   // 저장해 둔 오늘 차례(없는 갈매미·이미 변신한 갈매미는 뺌)
     if (!gulls) w.migrateGulls(saved);                                              // 이름 = 모습이던 예전 저장 → id·모습·성향·새 이름(evolve.js)
     w.bank = BK.bankFromSave(j.bank, w.time);                                     // 갈매미를 다시 만든 뒤에(상인 창업 자금이 두 번 세지지 않게). 금고가 없는 예전 저장은 100 + 돌아온 돈
+    w.bank.forgiven += loanCut;                                                   // 옛 저장의 불어난 빚을 줄인 몫(bank.js loanFromSave, 위 갈매미 읽기에서 셈)
     w.bank.owed = w.units.reduce((s, u) => s + (u.wageOwed || 0), 0);
-    for (const b of w.buildings.values()) if (b.doctor && !w.units.some(u => u.unitId === b.doctor)) b.doctor = null;   // 마을에 없는 당번 의사는 비움
+    for (const b of w.buildings.values()) { if (b.doctor && !w.units.some(u => u.unitId === b.doctor)) b.doctor = null; if (b.barista && !w.units.some(u => u.unitId === b.barista)) b.barista = null; if (b.banker && !w.units.some(u => u.unitId === b.banker)) b.banker = null; if (b.keeper && !w.units.some(u => u.unitId === b.keeper)) b.keeper = null; }   // 마을에 없는 바리스타도 비움   // 마을에 없는 당번 의사는 비움
+    NL.loveFromSave(w.units, j.nightLight);                                       // 🌙 불빛 배움(예전 저장엔 없음 → 0)
+    { const avoid = new Set(sparklesFromSave(j.sparkles).map(s => `${s.x},${s.z}`)); for (const b of grow) FSZ.growFountain(w, b, avoid); }   // 예전 2×2 분수: 둘레가 비어 있으면 3×3으로, 아니면 2×2 그대로(b.small) — 갈매미·덤불·꽃·반짝이를 다 놓은 뒤에 판정
     w.tidyResidents();
     GU.assignBeds(w);                                                             // 손님 숙소(b.guest는 저장 안 함 → 손님 목록에서 다시)
-    for (const b of w.buildings.values()) if (b.feeHeld && w.isDone(b)) w.releaseFee(b);   // 다 지은 건물에 맡아 둔 설계비(⚡ 완공 고치기 전 저장): 갈매미를 다시 만든 뒤 건축가에게
+    w.heldFeesFromSave(held);                                                    // 예전 저장의 맡아 둔 설계비: 갈매미를 다시 만든 뒤에
+    w.retireMerchants();                                                         // 🪵 상인 B안: 옛 저장의 상인 갈매미는 가장 적은 직업으로(갈매미는 그대로, 가방의 재료는 창구에서 팖)
+    w.freeDutyJobs({ quiet: true });                                             // 🔄 옛 저장: 이미 전직했는데 당번 자리가 없는 갈매미는 새 일을 찾음(난수 없음, 한 번만: 바뀌면 더는 당번 직업이 아님)
     w.daily = dailyFromSave(j.daily);                                             // 오늘의 부탁은 다 만든 뒤에(불러오며 다시 놓는 건물을 세지 않게. 예전 저장엔 없음 → 화면이 날짜를 넣어 줄 때 새로 고름)
     // 반짝이: 아는 것만, 그사이 못 쓰게 된 칸은 버림(id는 새로 매김 · 예전 저장의 낮 6·밤 3은 새 상한 2·1로 — sparklesFromSave). 시계가 없으면(아주 예전 저장) 첫 반짝이는 SPARKLE_FIRST초 뒤
     //  이야기 차례 시계(waveClock)가 없는 예전 저장: 그때의 sparkClock이 곧 이야기 차례 시계(200초) → 그 값 그대로(이야기가 같은 때 이어짐), 반짝이 회차도 그 시각부터 셈
@@ -2866,8 +3999,10 @@ export class World {
     if (Number.isFinite(j.sparkClock)) w.sparkClock = Math.min(SPARKLE_EVERY, Math.max(0, j.sparkClock));
     const wave = Number.isFinite(j.waveClock) ? j.waveClock : j.sparkClock; if (Number.isFinite(wave)) w.waveClock = Math.min(STORY_WAVE_SECS, Math.max(0, wave));
     if (SPARKLE_WHERE.includes(j.sparkNext)) w.sparkNext = j.sparkNext;
-    w.storyRestoreSparks();                                                       // 🗝 줍지 않은 이야기 반짝이를 다시 놓음(그사이 막힌 칸이면 옆 칸)
+    w.storyRestoreSparks();                                                       // 🗝️ 줍지 않은 이야기 반짝이를 다시 놓음(그사이 막힌 칸이면 옆 칸)
     if (!j.ownership) { w.migrateOwnership(); if (!w.ownershipPending && w.aquariumB()) w.donateStashes(); }   // 소지품 개편 전 저장: 한 번만(다시 저장하면 ownership 표시가 붙음). 수족관이 있으면 옮겨 받은 물고기를 바로 기증
+    w.matFix();                                                                   // 저장고 재료 몫이 마을 재료보다 많으면 맞춤(예전 저장엔 없음 → 모두 은행 창고)
+    AGR.agUnitsFromSave(w.units, j.agents);                                       // 🧠 갈매미 기억 · 여론 몫(예전 저장엔 없음 → 빈 기억)
     w.nextId = j.nextId; return w;
   }
 }

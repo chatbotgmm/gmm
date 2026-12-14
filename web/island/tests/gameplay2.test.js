@@ -47,6 +47,7 @@ test("단차 채광: 절벽 위(0.5 m)에서 아래층(0 m) 광석·나무는 �
 test("재료 한번에 모으기: 공사를 맡으면 남은 재료를 다 모은 뒤(은행 창고 → 벌목·채광) 한 번만 가서 짓고, 짓다가 재료 구하러 떠나지 않음 · 품삯은 바퀴마다 그대로", () => {
   const w = World.create(7, seededRandom(3), { wild: true, firstGull: true }); w.isNight = false;
   const u = w.units[0], b = site(w, "cottage"); w.res.wood = 4; w.res.stone = 0; u.inv = E.newBag();
+  u.committed = b.id; b.busy = u.unitId;                                       // 처음부터 맡음: 맡기 전에 제비뽑기로 나무를 몇 그루 베느냐(일 몰아 하기로 한 번에 3그루)에 따라 가방이 차 창고에 안 갈 수 있어서 — 이 시험은 맡은 뒤 흐름만 봄
   const plan = siteNeed(b, u); assert.deepEqual(plan.total, { wood: 5, stone: 5 }, "2층집: 일반 건축가 0.8 × 3 → 다섯 바퀴 × 나무 1·돌 1");
   assert.ok(plan.tripCycles === plan.cycles && 10 <= LOAD_MAX, "한 번에 들 수 있음");
   const wages0 = w.bank.wages; let prev = null, arrive = 0, leave = 0, fetched = false, gathered = false, firstBuild = null;
@@ -79,9 +80,9 @@ test("재료 예약: 은행 창고의 자재는 먼저 가지러 간 건축가 �
   assert.equal(fetching[0].fetch.take.wood, 5, "작은 집 다섯 바퀴 몫 나무 5개를 예약");
   const other = fetching[0] === a ? o : a; assert.equal(spareStock(w, "wood", other), 0, "남은 건축가에겐 꺼낼 게 없음"); assert.notEqual(other.state, "GoFetch");
   for (const u of [a, o]) assert.ok(w.buildings.get(u.committed).supply?.by === u.unitId, "공사장에 누가 무엇을 모으는지 보임");
-  // 큰 집(큰 집 work 12 → 36칸, 바퀴당 나무 3·돌 2): 한 번에 LOAD_MAX 안에서 바퀴 단위
+  // 큰 집(큰 집 work 12 → 36칸, 바퀴당 나무 3·돌 3 — 돌은 원자재 쌓임 고치기로 2 → 3): 한 번에 LOAD_MAX 안에서 바퀴 단위
   const big = siteNeed({ defId: "manor", need: 36, hits: 0 }, a);
-  assert.equal(big.cycles, 15); assert.equal(big.tripCycles, Math.floor(LOAD_MAX / 5)); assert.ok(big.trip.wood + big.trip.stone <= LOAD_MAX);
+  assert.equal(big.cycles, 15); assert.equal(big.tripCycles, Math.floor(LOAD_MAX / 6)); assert.ok(big.trip.wood + big.trip.stone <= LOAD_MAX);
 });
 
 test("밭 물주기 규칙: 촉촉함은 맑은 날 마르고(여름 빨리·겨울 천천히) 비에 젖으며, 마른 밭은 죽지 않고 1/4 빠르기로 자람", async () => {

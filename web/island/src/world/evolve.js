@@ -5,10 +5,13 @@
 //  · 직업은 변신해도 그대로(마을 살림이 흔들리지 않게). 변신하면 희귀도가 오름(rarityAfter).
 import { seededRandom } from "../util.js";
 import { PERSONA, UNIT_JOBS, RARITY } from "../data/catalog.js";
+import { DREAM_TILT } from "./dreamShop.js";
+
+
 
 export const BASE_FORM = "기본";
-/** 모습 9종(도감 순서) */
-export const FORMS = ["기본", "물방울", "그림자", "불씨", "목수", "꽃", "황금", "자이언트", "미니"];
+/** 모습 14종(도감 순서) */
+export const FORMS = ["기본", "물방울", "그림자", "불씨", "목수", "꽃", "황금", "자이언트", "미니", "정령", "어인", "고블린", "노움", "도깨비"];
 /** 드문 모습(몸 크기가 다름) */
 export const RARE_FORMS = new Set(["자이언트", "미니"]);
 /** 모습 = 모델 열쇠. 예전 받침(form 없음)은 이름이 곧 모습이었음 */
@@ -18,7 +21,7 @@ export const formOf = u => u?.form ?? u?.name ?? BASE_FORM;
 export const DISPS = ["sea", "night", "craft", "green", "shiny", "big", "timid", "easy"];
 export const DISP_INFO = {
   sea:   { name: "물가",   icon: "🌊" }, night: { name: "밤",   icon: "🌙" }, craft: { name: "손재주", icon: "🔨" }, green: { name: "풀꽃", icon: "🌼" },
-  shiny: { name: "반짝",   icon: "✨" }, big:   { name: "먹보", icon: "🍙" }, timid: { name: "소심",   icon: "🫣" }, easy:  { name: "느긋", icon: "☀" },
+  shiny: { name: "반짝",   icon: "✨" }, big:   { name: "먹보", icon: "🍙" }, timid: { name: "소심",   icon: "🫣" }, easy:  { name: "느긋", icon: "☀️" },
 };
 /** 아직 기본 모습일 때 성향이 활동 비중에 더하는 것(personaOf) */
 export const DISP_PERSONA = {
@@ -29,14 +32,15 @@ export const DISP_PERSONA = {
 export const DISP_LIKES = { sea: ["sea"], night: ["ice"], craft: ["plant"], green: ["plant"], shiny: ["shiny"], big: ["fish"], timid: ["letter"], easy: [] };
 export const DISP_DISLIKES = { sea: ["plant"], night: ["sea"], craft: ["sea"], green: ["ice"], shiny: ["plant"], big: ["letter"], timid: ["fish"], easy: [] };
 /** 변신한 모습 → 그 모습의 성향(옛 저장 옮기기: 이미 변신한 셈) */
-export const FORM_DISP = { "물방울": "sea", "그림자": "night", "불씨": "night", "목수": "craft", "꽃": "green", "황금": "shiny", "자이언트": "big", "미니": "timid", "기본": "easy" };
+export const FORM_DISP = { "물방울": "sea", "그림자": "night", "불씨": "night", "목수": "craft", "꽃": "green", "황금": "shiny", "자이언트": "big", "미니": "timid", "기본": "easy",
+  "정령": "green", "어인": "sea", "고블린": "shiny", "노움": "craft", "도깨비": "big" };
 
 // ---- 자란 방식(카운터)
 export const GROWTH_KEYS = ["sea", "night", "craft", "green", "shiny", "big", "timid", "warm", "alone", "social"];
 export const GROWTH_LABEL = { sea: "물가를 자주 찾아요", night: "밤에 깨어 있어요", craft: "공사장을 맴돌아요", green: "꽃·밭 곁에 있어요", shiny: "반짝이는 걸 좋아해요",
   big: "잘 먹고 힘을 써요", timid: "자주 숨어요", warm: "따뜻한 곳을 찾아요", alone: "혼자 조용히 지내요", social: "친구들과 어울려요" };
 /** 직업 → 그 직업 일이 올리는 카운터 */
-export const JOB_GROWTH = { builder: "craft", carpenter: "craft", lumberjack: "big", miner: "big", fisher: "sea", farmer: "green", merchant: "shiny" };
+export const JOB_GROWTH = { builder: "craft", carpenter: "craft", lumberjack: "big", miner: "big", fisher: "sea", farmer: "green" };   // 상인(shiny)은 상인 B안에서 없앰: 반짝 쪽은 스스로·플레이어 손길(물물교환·소지품 팔기·반짝 선물)로만
 export const JOB_GROWTH_MULT = 0.4, AUTO_CAP_DAY = 3, PLAYER_CAP_DAY = 6;
 
 /** 성향 → 그 성향이 스스로 쌓는 카운터(느긋은 없음: 고르게 지냄) */
@@ -70,17 +74,23 @@ export const FORM_WEIGHTS = {
   "황금":   { shiny: 1.0, social: 0.3 },
   "자이언트": { big: 1.0 },
   "미니":   { timid: 1.0, green: 0.3 },
+  // 새 모습 5종(2026-12-12): 같은 성향의 옛 모습과 짝을 이뤄, 곁 카운터(혼자·어울림·따뜻함 등)로 갈림
+  "정령":   { green: 0.9, sea: 0.4, alone: 0.3, social: -0.1 },
+  "어인":   { sea: 0.9, alone: 0.5, big: 0.3, social: -0.2 },
+  "고블린": { shiny: 0.95, night: 0.4, alone: 0.5, social: -0.3 },
+  "노움":   { craft: 0.9, green: 0.3, timid: 0.4, alone: 0.2 },
+  "도깨비": { big: 0.9, social: 0.5, warm: 0.2 },
 };
 /** 성향이 기울어지는 모습(첫째 DISP_BONUS, 둘째 DISP_BONUS2) */
-export const DISP_FORMS = { sea: [["물방울"], []], night: [["그림자", "불씨"], []], craft: [["목수"], []], green: [["꽃"], ["미니"]],
-  shiny: [["황금"], []], big: [["자이언트"], ["불씨"]], timid: [["미니"], ["그림자"]], easy: [[], []] };
+export const DISP_FORMS = { sea: [["물방울", "어인"], ["정령"]], night: [["그림자", "불씨"], ["고블린"]], craft: [["목수", "노움"], []], green: [["꽃", "정령"], ["미니"]],
+  shiny: [["황금", "고블린"], []], big: [["자이언트", "도깨비"], ["불씨"]], timid: [["미니"], ["그림자", "노움"]], easy: [[], []] };
 export const DISP_BONUS = 0.25, DISP_BONUS2 = 0.12, BASE_SCORE = 0.30, EASY_BASE = 0.28;
 /** 드문 관문: 그 카운터 비율이 RARE_MIN_SHARE 이상이고, 성향이 맞으면 RARE_P[모습], 아니면 RARE_P_OFF 확률로 통과.
  *  자이언트는 먹보 비율을 넘기기가 더 어려워서(누구나 나무를 거듦) 통과 확률을 조금 높게 둠 */
 export const RARE_MIN_SHARE = 0.3, RARE_P = { "자이언트": 0.6, "미니": 0.55 }, RARE_P_OFF = 0.2, RARE_KEY = { "자이언트": "big", "미니": "timid" };
 export const EVO_MIN_DAYS = 3, EVO_MAX_DAYS = 6, EVO_MIN_GROWTH = 12, EVO_MIN_REL = 3;
 
-const evoHash = (...xs) => { let h = 0x811c9dc5; for (const x of xs) { const s = String(x); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } h ^= 0xff; h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; };
+export const evoHash = (...xs) => { let h = 0x811c9dc5; for (const x of xs) { const s = String(x); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } h ^= 0xff; h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; };
 export const strHash = s => evoHash(s);
 /** 마을 평균(순수): 누구나 하는 일(같이 나무 베기·물물교환·헤엄·친구 사귀기)은 마을 모두에게 쌓이므로, 이 갈매미 나이만큼의
  *  "보통 갈매미 몫"을 빼고 남는 것만 그 갈매미의 끌림으로 봄. 다른 갈매미들이 스스로 쌓은 하루 몫(플레이어 몫 growthP는 빼고) 평균 × 나이 × REF_ALPHA.
@@ -106,6 +116,7 @@ export function evoScores(u, ref = null) {
   const [first, second] = DISP_FORMS[u.disp] || [[], []];
   for (const f of first) out[f] += DISP_BONUS; for (const f of second) out[f] += DISP_BONUS2;
   out[BASE_FORM] = BASE_SCORE + (u.disp === "easy" ? EASY_BASE : 0);
+  if (u.dreamTilt && FORM_WEIGHTS[u.dreamTilt]) out[u.dreamTilt] += DREAM_TILT;   // 🫧 꿈방울로 살짝 기울인 모습(dreamShop.js, 플레이어가 고를 때만 — 없으면 예전 그대로)
   return { scores: out, share: s, total: raw, rel: tot };
 }
 /** 무엇이 될지(순수, 같은 씨앗·갈매미·카운터·마을 평균이면 늘 같음). seed = 섬 씨앗. 돌려줌 { form, stayed, scores } */

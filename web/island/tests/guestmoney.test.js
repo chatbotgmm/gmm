@@ -1,5 +1,5 @@
 // 🪙 손님 돈(사용자 결정 「돈도 내게」): 손님 숙박비는 섬 밖에서 들어오는 돈 — 돈의 합 보존 규칙의 하나뿐인 예외.
-// 돈의 합 M = 금고 + 주머니 + 예금 + 주문 공사 맡긴 돈 + 맡아 둔 설계비 는 🖨 찍은 돈(+) · ⛵ 손님 돈(+) · 섬 꾸미기 값(−)으로만 바뀜.
+// 돈의 합 M = 금고 + 주머니 + 예금 + 주문 공사 맡긴 돈 는 🖨️ 찍은 돈(+) · ⛵ 손님 돈(+) · 섬 꾸미기 값(−)으로만 바뀜.
 // 손님 돈은 장부 'guest' 칸과 bank.guestIn에 따로 적히고, 찍은 돈(bank.issued·printed)에는 섞이지 않음. 손님은 주머니가 없어 세금·품삯·축하금을 받지 않음.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -17,8 +17,9 @@ const spotFor = (w, d) => { const c = w.center, bk = w.bankB().door;
   for (let r = 4; r < 50; r++) for (let k = 0; k < 64; k++) { const a = k / 64 * 6.28, x = Math.floor(c.x + 6 + Math.cos(a) * r), z = Math.floor(c.z + 9 + Math.sin(a) * r), ck = checkPlacement(w.grid, BUILDINGS[d], x, z, 0, w.units); if (ck.ok && findPath(w.grid, bk.x, bk.z, ck.door.x, ck.door.z)) return [x, z]; }
   return null; };
 const M = w => w.bank.vault + w.units.reduce((a, u) => a + (u.coins || 0) + (u.saved || 0), 0)
-  + [...w.buildings.values()].reduce((a, b) => a + (b.order?.left || 0), 0) + w.feesHeld();
+  + [...w.buildings.values()].reduce((a, b) => a + (b.order?.left || 0), 0);
 
+// 🫧 긴급 발행 꿈방울 비용(#47)은 tests/dreamshop.test.js에서 따로 봄: 여기 받침은 꿈방울을 넉넉히(dreamPurse 999)
 function town() {
   const w = World.create(7, seededRandom(11), { wild: true, firstGull: true }); for (const f of ["목수", "꽃"]) w.addUnitByName(f);
   w.instantBuild = true; w.bank.vault = 1e6; w.rank = 1;
@@ -27,12 +28,12 @@ function town() {
   for (const b of w.buildings.values()) if (BUILDINGS[b.defId].house) b.owner = null;
   for (const u of w.units) u.home = null;
   w.boatClock = { key: "2026-11-28", hour: 14 }; w.stepBoats(0); w.fame.firstBoat = true;
-  return w;
+  w.dreamPurse = 999; return w;
 }
 
 test("돈의 합: 찍은 돈 + 손님 돈 − 꾸미기 값만큼만 바뀜 · 손님이 묵는 밤마다 금고 +GUEST_FEE · 찍은 돈과 따로 셈(마을 4일)", () => {
-  const w = town(), m0 = M(w), p0 = w.bank.printed, c0 = w.bank.custom || 0, g0 = w.bank.guestIn || 0, iss0 = w.bank.issued;
-  const expect = msg => assert.equal(M(w) - m0, (w.bank.printed - p0) + (w.bank.guestIn - g0) - ((w.bank.custom || 0) - c0), msg);
+  const w = town(), m0 = M(w), p0 = w.bank.printed, c0 = w.bank.custom || 0, g0 = w.bank.guestIn || 0, l0 = w.bank.leftOut || 0, iss0 = w.bank.issued;
+  const expect = msg => assert.equal(M(w) - m0, (w.bank.printed - p0) + (w.bank.guestIn - g0) - ((w.bank.custom || 0) - c0) - ((w.bank.leftOut || 0) - l0), msg);
   let paid = 0; w.on("guestPay", e => { paid += e.n; });
   expect("시작");
   for (let day = 0; day < 4; day++) {

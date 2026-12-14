@@ -2,7 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Grid } from "../src/world/Grid.js";
-import { GroundType, UnitState } from "../src/data/types.js";
+import { GroundType, UnitState, createUnitAIState } from "../src/data/types.js";
+import { CompLabels } from "../src/world/chunkComps.js";
+import { _pokeApi, _startPathForTest, _followPathForTest } from "../src/units/unitBrain.js";
 import { connectMask, tileVariant, tilePieces, N, E, S, W } from "../src/world/autotile.js";
 import { findPath } from "../src/world/pathfinding.js";
 import { footprint, checkPlacement, anchorFor } from "../src/world/placement.js";
@@ -215,8 +217,10 @@ test("소환: 빈 섬(공식은행 없음)에서 한 마리씩 UNGATED_CAP마리
   assert.equal(new Set(added).size, N, "이름이 겹치지 않음");
   const w2 = World.create(7, seededRandom(8), { empty: true });
   w2.addUnitByName("미니");                                                   // 건축가가 아닌 갈매미 하나
-  assert.equal(w2.placeBuilding("house", 38, 26, 0).reason, "건축 갈매미가 있어야 지을 수 있어요. 🥚 소환으로 불러요");
-  assert.equal(w2.summon().job, "builder", "건축가가 없으면 건축가부터");
+  assert.equal(w2.placeBuilding("house", 38, 26, 0).reason, "건축 갈매미가 있어야 지을 수 있어요. 📞 전화에서 🥚 새 갈매미를 불러요");
+  assert.equal(w2.summon().job, "carpenter", "차례는 목수 먼저(population.js 「첫 갈매미는 목수」) · 집 수 규칙이 없는 섬이라 구제 없이 다음 소환이 바로 건축가");
+  assert.equal(w2.placeBuilding("house", 38, 26, 0).ok, false, "목수로는 집을 못 지음");
+  assert.equal(w2.summon().job, "builder", "그다음 건축가");
   assert.equal(w2.placeBuilding("house", 38, 26, 0).ok, true, "건축 갈매미가 오면 지을 수 있음");
   const names = w2.units.map(o => o.name), back = World.fromJSON(JSON.parse(JSON.stringify(w2.serialize())));
   assert.deepEqual(back.units.map(o => o.name).sort(), names.sort());
@@ -281,15 +285,13 @@ test("넓은 섬 경제: 원자재는 시장(상인)에 팔고, 상인은 가공
   // 시설은 목수만
   const m0 = spot("house"); assert.match(w.check("market", m0[0], m0[1], 0).reason, /목수 갈매미/);
   w.addUnitByName("목수"); w.addUnitByName("미니"); w.addUnitByName("황금"); w.addUnitByName("자이언트");
-  const merchant = w.units.find(u => u.name === "황금"), giant = w.units.find(u => u.name === "자이언트"), mini = w.units.find(u => u.name === "미니");
-  assert.equal(merchant.coins, E.MERCHANT_START, "상인 창업 자금"); assert.equal(w.bank.issued, E.MERCHANT_START);
+  const gold = w.units.find(u => u.name === "황금"), giant = w.units.find(u => u.name === "자이언트"), mini = w.units.find(u => u.name === "미니");
+  assert.equal(gold.job, "miner", "황금은 광부(상인 B안: 상인 직업 없음)"); assert.equal(gold.coins, 0, "창업 자금 없음"); assert.equal(w.bank.issued, 0);
   const mk = spot("market"); assert.ok(w.placeBuilding("market", mk[0], mk[1], 0).ok);
-  // 나무꾼: 나무 6 → 상인에게 12🪙(상인 돈에서)
-  giant.inv.wood = 6; const r = w.sellToMarket(giant);
-  assert.equal(r.coins, 12); assert.equal(giant.coins, 12); assert.equal(merchant.coins, E.MERCHANT_START - 12); assert.equal(merchant.raw.wood, 6);
-  // 상인: 가공 → 은행에 팔기(목재 6 × 4 = 24🪙 발행, 창고로)
-  assert.equal(w.processRaw(merchant), 6); const s = w.sellProcessed(merchant);
-  assert.equal(s.coins, 6 * E.BANK_PROCESSED.wood); assert.equal(w.res.wood, 6); assert.equal(w.bank.issued, E.MERCHANT_START + 6 * E.BANK_PROCESSED.wood);
+  // 나무꾼: 나무 6 → 은행 창구에서 바로 팖(중앙은행이 없는 옛 규칙: 원자재 값 2 × 6 = 12🪙 새 돈, 다듬기 없이 은행 창고로)
+  assert.equal(w.rawCounter().id, w.bankB().id, "시장 당번이 없으면 은행 창구");
+  giant.inv.wood = 6; const r = w.sellRaw(giant);
+  assert.equal(r.coins, 12); assert.equal(giant.coins, 12); assert.equal(giant.inv.wood, 0); assert.equal(w.res.wood, 6); assert.equal(w.bank.issued, 12);
   // 음식: 농부(미니)에게서 3🪙에 삼(농부는 2개는 남김)
   mini.inv.food = 3; assert.equal(w.buyFoodFrom(giant, mini), true); assert.equal(giant.inv.food, 1); assert.equal(mini.coins, 3); assert.equal(giant.coins, 9);
   assert.equal(w.buyFoodFrom(giant, mini), false, "남김분 2개는 안 팖");
@@ -420,7 +422,7 @@ test("배고픔: 포만감에 따라 능률이 바뀌고, 음식을 먹으면 �
 });
 
 test("상인·농부: 가판대에서 남는 것을 팔고 모자란 자재를 사며, 밭에 심고 거둔다", () => {
-  const w = World.create(7, seededRandom(33)), merchant = w.units.find(u => u.job === "merchant"), farmer = w.units.find(u => u.job === "farmer");
+  const w = World.create(7, seededRandom(33)), merchant = w.units[0], farmer = w.units.find(u => u.job === "farmer");
   w.res.wood = 30; w.res.stone = 2; w.treasures.tuna = 1;
   w.placeBuilding("house", 38, 26, 0);                                        // 공사 중 → 돌이 모자라면 사 옴
   const log = w.trade(merchant);
@@ -434,12 +436,12 @@ test("상인·농부: 가판대에서 남는 것을 팔고 모자란 자재를 �
   assert.equal(w.canPaint(p.x, p.z), false); assert.equal(w.check("house", p.x, p.z, 0).ok, false);
 });
 
-test("마을 경제: 오래 돌리면 상인 거래·농사·철 채굴·보물 낚시가 실제로 일어난다", () => {
-  const w = World.create(7, seededRandom(34)); const ev = { trade: 0, plot: 0, fish: 0 };
+test("마을 경제: 오래 돌리면 농사·철 채굴·보물 낚시가 실제로 일어난다(상인 B안: 상인이 없어 가판대 거래는 없음)", () => {
+  const w = World.create(7, seededRandom(34)); const ev = { trade: 0, plot: 0, fish: 0 }; assert.ok(w.units.every(u => u.job !== "merchant"));
   for (const k of Object.keys(ev)) w.on(k, () => ev[k]++);
   w.placeBuilding("cottage", 38, 34, 0);
   for (let t = 0; t < 900; t += 1 / 20) w.update(1 / 20);
-  assert.ok(ev.trade > 0 && ev.plot > 2 && ev.fish > 0, JSON.stringify(ev));
+  assert.ok(ev.trade === 0 && ev.plot > 2 && ev.fish > 0, JSON.stringify(ev));
   assert.ok(Object.keys(w.collection).length >= 2, JSON.stringify(w.collection));
   assert.ok(w.units.every(u => u.full > 0), "굶어 쓰러진 갈매미가 없어야 함: " + w.units.map(u => u.full.toFixed(0)).join(","));
 });
@@ -578,17 +580,18 @@ test("소원: 갈매미가 바라는 걸 말하고, 이루어지면 축하금(�
   w.summon(); w.stepWishes(1.1);
   assert.equal(w.wishes.length, 0); assert.equal(w.wishDone, 1);
   assert.equal(u.coins, coins + 10); assert.equal(w.bank.issued, issued, "새로 찍지 않음");
-  assert.equal(w.bank.vault, v0 - 10 - (w.units[1].job === "merchant" ? E.MERCHANT_START : 0), "축하금(·상인 창업 자금)은 금고에서");
+  assert.notEqual(w.units[1].job, "merchant", "상인은 안 옴"); assert.equal(w.bank.vault, v0 - 10, "축하금은 금고에서");
 });
 
-test("가격 변동: 상인 창고에 쌓이면 원자재 값이 내려가고, 음식이 모자라거나 겨울이면 음식 값이 오름", async () => {
+test("가격 변동: 은행 창고에 쌓이면 원자재 값이 내려가고, 음식이 모자라거나 겨울이면 음식 값이 오름", async () => {
   const E = await import("../src/world/economy.js");
   assert.equal(E.marketPrice("wood", 0), 3); assert.equal(E.marketPrice("wood", 8), 2); assert.equal(E.marketPrice("wood", 30), 1);
   assert.equal(E.marketPrice("iron", 0), 8); assert.equal(E.marketPrice("iron", 30), 3);
   for (const k of E.RAW) for (let n = 0; n < 40; n++) assert.ok(E.marketPrice(k, n) < E.BANK_PROCESSED[k], "상인이 손해 보지 않음");
   assert.equal(E.foodPriceFor(10, 0, 0), 3); assert.equal(E.foodPriceFor(1, 0, 0), 4); assert.equal(E.foodPriceFor(1, 0.5, 1), 5); assert.equal(E.foodPriceFor(20, 0, 0), 2);
-  const w = World.create(7, seededRandom(1), { wild: true, firstGull: true }); w.addUnitByName("황금"); const m = w.merchantU();
-  m.raw.wood = 25; w.updatePrices(); assert.equal(w.prices.wood, 1);
+  const w = World.create(7, seededRandom(1), { wild: true, firstGull: true });
+  w.res.wood = 0; w.updatePrices(); assert.ok(w.prices.wood >= 2, "창고가 비면 비싸게");
+  w.res.wood = 25; w.updatePrices(); assert.equal(w.prices.wood, 1, "은행 창고에 25개면 싸게");
   for (let i = 0; i < 25 * 60; i++) w.update(1 / 60);
   assert.ok(w.priceHist.length >= 1, "20초마다 시세 기록");
 });
@@ -656,7 +659,7 @@ test("실내 꾸미기: 집마다 구조(방·문·계단), 놓기·옮기기·�
   // 2층집: 1층 거실(계단) + 2층 침실(계단 구멍), 계단 칸엔 못 놓음, 침대는 침실 층에 알아서
   const q2 = spot("cottage"), c2 = w.placeBuilding("cottage", q2[0], q2[1], 0, null, 1e9).building, ls = F.levels(c2);
   assert.equal(ls.length, 3, "거실·침실·부엌"); assert.equal(ls[0].stairs.dir, "up"); assert.equal(ls[1].stairs.dir, "down"); assert.equal(ls[1].role, "bedroom");
-  assert.equal(F.fits(ls[0], "chair", 4, 0, 0), false, "계단 칸"); assert.equal(F.fits(ls[0], "chair", 5, 1, 0), false, "계단 앞 디딤 칸"); assert.equal(F.fits(ls[1], "chair", 5, 0, 0), false, "계단 구멍");
+  assert.equal(F.fits(ls[0], "chair", 0, 1, 0), false, "계단 칸(왼쪽 뒤 구석)"); assert.equal(F.fits(ls[0], "chair", 0, 2, 0), false, "계단 앞 디딤 칸"); assert.equal(F.fits(ls[1], "chair", 0, 0, 0), false, "계단 구멍");
   assert.equal(F.autoPlace(w, c2, "bed"), true); assert.equal(ls[1].furniture.some(o => o.id === "bed"), true, "침대는 2층 침실에");
   assert.equal(F.autoPlace(w, c2, "sofa"), true); assert.equal(ls[0].furniture.some(o => o.id === "sofa"), true, "소파는 1층에");
   c2.interior.stash.plant = 1; const pc = [[0, 4], [5, 4], [0, 1]].find(([x, z]) => F.fits(ls[1], "plant", x, z, 0)); assert.equal(F.place(w, c2, "plant", pc[0], pc[1], 0, 1), true); assert.ok(ls[1].furniture.some(o => o.id === "plant"), "2층에 직접 놓기");
@@ -815,7 +818,7 @@ test("스스로 동네 고치기: 만족도가 낮으면 집 앞 마당을 고�
   assert.ok(yard, "마당 고르기"); assert.equal(IM.yardFlat(w2, h2), true, "마당이 문 높이로 평평해짐");
 });
 
-test("벤치에 앉기: 쉴 때 가까운 빈 벤치에 가서 앉고(한 마리만), 앉아 있는 동안 기력이 조금 차고(초당 0.6 + BENCH_GAIN), 6~12초 뒤 일어남", async () => {
+test("벤치에 앉기: 쉴 때 가까운 빈 벤치에 가서 앉고(한 마리만), 앉아 있는 동안 기력은 그대로(2026-12-11: 피로는 잠·카페로만 풀림), 6~12초 뒤 일어남", async () => {
   const M = await import("../src/units/mind.js");
   const w = World.create(7, seededRandom(8), { wild: true, firstGull: true }); w.instantBuild = true;
   const c = w.center, spot = (d, x0, z0) => { for (let r = 0; r < 20; r++) for (let k = 0; k < 64; k++) { const a = k / 64 * 6.28, x = Math.floor(x0 + Math.cos(a) * r), z = Math.floor(z0 + Math.sin(a) * r); if (w.check(d, x, z, 0).ok) return [x, z]; } return null; };
@@ -824,10 +827,11 @@ test("벤치에 앉기: 쉴 때 가까운 빈 벤치에 가서 앉고(한 마리
   for (let t = 0; t < 900 && !stood; t += 0.1) { u.full = 90; w.update(0.1); if (u.state === "Sit") { if (!sat) e0 = u.needs.energy; sat = true; sitT += 0.1; e1 = u.needs.energy; assert.equal(b.sitter, u.unitId); } else if (sat) stood = true; }
   assert.ok(sat, "벤치에 앉음"); assert.ok(stood, "일어남"); assert.equal(b.sitter, null, "일어나면 자리 비움"); assert.ok(e0 !== null);
   assert.ok(sitT >= 5.9 && sitT <= 12.2, `앉은 시간 ${sitT.toFixed(1)}초(6~12초)`);
-  assert.ok(Math.abs((e1 - e0) - (0.6 + M.BENCH_GAIN) * (sitT - 0.1)) < 0.2, `앉아 있는 동안 기력 +${(e1 - e0).toFixed(2)}(초당 ${0.6 + M.BENCH_GAIN})`);
+  // 2026-12-11 사용자 결정 "피로도는 수면과, 카페만 해결가능": 벤치에 앉아도 기력은 오르지도 줄지도 않음(mind.js BENCH_GAIN 0 · tickNeeds)
+  assert.equal(M.BENCH_GAIN, 0); assert.ok(Math.abs(e1 - e0) < 1e-9, `앉아 있는 동안 기력 ${(e1 - e0).toFixed(2)}(그대로)`);
 });
 
-test("밤·낮과 피로: 밤에 지친 아침형은 집에서 자다 기력이 차면 밤이어도 일어나고(야행성은 밤에 일함), 낮엔 지친 야행성이 잠, 일하면 피로가 쌓이고 쉬면 풀림", async () => {
+test("밤·낮과 피로: 밤에 지친 아침형은 집에서 자다 기력이 차면 밤이어도 일어나고(야행성은 밤에 일함), 낮엔 지친 야행성이 잠, 일하면 피로가 쌓이고 잠으로 풀림(앉기는 그대로)", async () => {
   const w = World.create(7, seededRandom(9), { wild: true, firstGull: true }); w.instantBuild = true; w.addUnitByName("그림자");
   const c = w.center, spot = (d, x0, z0) => { for (let r = 0; r < 20; r++) for (let k = 0; k < 64; k++) { const a = k / 64 * 6.28, x = Math.floor(x0 + Math.cos(a) * r), z = Math.floor(z0 + Math.sin(a) * r); if (w.check(d, x, z, 0).ok) return [x, z]; } return null; };
   const q = spot("house", c.x + 6, c.z + 6), h = w.placeBuilding("house", q[0], q[1], 0).building, u = w.units.find(o => o.name === "기본"), n = w.units.find(o => o.name === "그림자");
@@ -838,10 +842,10 @@ test("밤·낮과 피로: 밤에 지친 아침형은 집에서 자다 기력이 
   // 낮: 지친(기력 20 — 잠 문턱, 체질과 상관없이 20 이하) 야행성은 바로 잠
   w.isNight = false; n.needs.energy = 19.5; n.state = "Idle"; n.timer = 0; n.activity = null; let nSleep = 0; for (let t = 0; t < 30; t += 0.1) { for (const o of w.units) o.full = 90; w.update(0.1); if (n.state === "Sleep" || n.insideAct === "sleep" || n.state === "GoToBuilding" && n.sleepy) nSleep++; }
   assert.ok(nSleep > 100, `야행성은 낮에 지치면 잠(${nSleep})`);
-  // 피로: 일하면 기력이 줄고(피로↑) 벤치·잠은 채움
+  // 피로: 일하면 기력이 줄고(피로↑) 잠은 채움(벤치는 그대로)
   const { tickNeeds } = await import("../src/units/mind.js"); const z = { needs: { energy: 80, social: 50, fun: 50 } };
   tickNeeds(z, 10, "Chop", false); assert.ok(Math.abs(z.needs.energy - 74.5) < 1e-6, "일 10초 = 기력 −5.5(피로 +5.5)");
-  tickNeeds(z, 10, "Sit", false); assert.ok(z.needs.energy > 74.5, "앉아 쉬면 풀림"); const e1 = z.needs.energy; void e1; tickNeeds(z, 10, "Sleep", false); assert.ok(Math.abs(z.needs.energy - e1 - 0.8) < 1e-9, "밖에서 자면 10초에 +0.8(초당 +0.08)");
+  tickNeeds(z, 10, "Sit", false); assert.ok(Math.abs(z.needs.energy - 74.5) < 1e-9, "앉아 쉬어도 기력은 그대로(2026-12-11: 피로는 잠·카페로만 풀림)"); const e1 = z.needs.energy; void e1; tickNeeds(z, 10, "Sleep", false); assert.ok(Math.abs(z.needs.energy - e1 - 0.8) < 1e-9, "밖에서 자면 10초에 +0.8(초당 +0.08)");
 });
 
 test("친구 사이: 단계(서먹·친구·단짝)가 오르면 알리고, 이름으로 저장·불러오고, 예전 저장도 열림", async () => {
@@ -1014,7 +1018,7 @@ test("다녀온 사이: 지난 실제 시간은 밖에서 받아 10분~8시간�
 
   // 편지: 우체국이 있으면 더 길게
   const rep = { ms: 100 * H, hours: 8, ripened: 2, catches: [{ who: "물방울", fish: { name: "참치", rarity: "epic" }, item: null }, { who: "물방울", fish: { name: "멸치", rarity: "common" }, item: { name: "유리병" } }] };
-  const short = N.awayLetter(rep), long = N.awayLetter(rep, { post: true, news: [{ icon: "🏅", text: "마을 등급이 올랐어요: 🏘 어촌!" }], wishes: [{ who: "기본", text: "시장이 있으면 좋겠어요" }] });
+  const short = N.awayLetter(rep), long = N.awayLetter(rep, { post: true, news: [{ icon: "🏅", text: "마을 등급이 올랐어요: 🏘️ 어촌!" }], wishes: [{ who: "기본", text: "시장이 있으면 좋겠어요" }] });
   assert.ok(long.lines.length > short.lines.length); assert.match(short.lines[0], /^4일 4시간 만이에요/); assert.ok(short.lines.some(l => /8시간 동안 한 일까지만/.test(l)));
   assert.ok(short.lines.some(l => /밭 2칸/.test(l)) && short.lines.some(l => /물고기 2마리/.test(l)));
   assert.ok(long.lines.some(l => /참치, 영웅!/.test(l)) && long.lines.some(l => /멸치 \+ 유리병/.test(l)) && long.lines.some(l => /어촌/.test(l)) && long.lines.some(l => /시장이 있으면/.test(l)));
@@ -1176,7 +1180,7 @@ test("정(선물·쓰다듬기·답례): 순수 계산 — 하트 단계, 선물
   }
   assert.equal(B.giftTier("황금", "pearl"), 2); assert.equal(B.giftTier("그림자", "pearl"), 0); assert.equal(B.giftTier("기본", "pearl"), 1);
   assert.equal(B.giftTier("물방울", "tuna"), 2); assert.equal(B.giftTier("미니", "tuna"), 0); assert.equal(B.giftTier("없는 갈매미", "pearl"), 1);
-  assert.deepEqual(B.GIFT_TIERS.map(t => t.say), ["음…", "고마워", "최고야!"]); assert.ok(B.GIFT_TIERS[0].bond < B.GIFT_TIERS[1].bond && B.GIFT_TIERS[1].bond < B.GIFT_TIERS[2].bond);
+  assert.deepEqual(B.GIFT_TIERS.map(t => t.say), ["음… 별로야", "그냥 그래…", "최고야!"]); assert.ok(B.GIFT_TIERS[0].bond < B.GIFT_TIERS[1].bond && B.GIFT_TIERS[1].bond < 0 && B.GIFT_TIERS[2].bond > 0, "좋아하는 것만 정이 오름(호감도 관리: 보통·꺼리는 것은 줄어듦)");
   assert.deepEqual(B.giftables({ items: { pearl: 2, chair: 1, bottle: 0 }, treasures: { tuna: 1, anchovy: 3 } }).map(g => [g.id, g.n]), [["pearl", 2], ["tuna", 1]]);
   // 쓰다듬기: 정이 오르는 횟수는 그날 횟수만 셈(쓰다듬기 자체는 횟수 제한 없음 — 쉬는 시간은 away.test.js)
   assert.equal(B.petBondsLeft({}, 1), B.PET_BOND_DAILY); assert.equal(B.petBondsLeft({ petDay: 1, petN: 2 }, 1), B.PET_BOND_DAILY - 2); assert.equal(B.petBondsLeft({ petDay: 1, petN: 9 }, 1), 0); assert.equal(B.petBondsLeft({ petDay: 1, petN: 9 }, 2), B.PET_BOND_DAILY);
@@ -1187,9 +1191,9 @@ test("정(선물·쓰다듬기·답례): 순수 계산 — 하트 단계, 선물
   assert.deepEqual(B.keepFromSave({ pearl: true, chair: true, tuna: 1, bottle: false, x: true }), { pearl: true, tuna: true }); assert.deepEqual(B.keepFromSave(undefined), {}); assert.deepEqual(B.keepFromSave("이상한 값"), {});
 });
 
-test("정(월드): 간직한 것은 안 팔고, 선물하면 하나 줄고 정·재미가 오르며, 단계에 처음 닿을 때만 답례·소식, 쓰다듬기는 쉬는 시간마다·정은 하루 PET_BOND_DAILY번까지, 저장·불러오기", async () => {
+test("정(월드): 간직한 것은 안 팔고, 선물하면 하나 줄고 좋아하는 것이면 정·재미가 오르며(아니면 정이 줄되 0 아래로는 안 감), 단계에 처음 닿을 때만 답례·소식, 쓰다듬기는 쉬는 시간마다·정은 하루 PET_BOND_DAILY번까지, 저장·불러오기", async () => {
   const B = await import("../src/world/bond.js"), { NEWS_DAY_SECS } = await import("../src/world/news.js"), Fu = await import("../src/world/furniture.js");
-  const w = World.create(7, seededRandom(33)), merchant = w.units.find(u => u.job === "merchant"), gold = w.units.find(u => u.name === "황금"), shadow = w.units.find(u => u.name === "그림자");
+  const w = World.create(7, seededRandom(33)), merchant = w.units[0], gold = w.units.find(u => u.name === "황금"), shadow = w.units.find(u => u.name === "그림자");
   // 간직하기: 켠 것만 남고 나머지는 예전처럼 팔림
   Object.assign(w.items, { pearl: 2, bottle: 1, chair: 1 }); Object.assign(w.treasures, { tuna: 1, flatfish: 1 });
   assert.equal(w.toggleKeep("pearl"), true); assert.equal(w.toggleKeep("tuna"), true); assert.equal(w.toggleKeep("chair"), false, "가구는 원래 안 팔리므로 간직 표시가 없음"); assert.equal(w.toggleKeep("없는것"), false);
@@ -1202,8 +1206,8 @@ test("정(월드): 간직한 것은 안 팔고, 선물하면 하나 줄고 정·
   const res0 = JSON.stringify(w.res), ev = []; w.on("gift", e => ev.push(["gift", e.u.name, e.item.id, e.tier])); w.on("bondStage", e => ev.push(["stage", e.u.name, e.stage, e.gift?.id]));
   gold.needs.fun = 10; let r = w.giveGift(gold, "pearl");
   assert.equal(r.tier, 2); assert.equal(r.say, "최고야!"); assert.equal(gold.emoteText, "최고야!"); assert.equal(w.items.pearl, 1); assert.equal(gold.bond, B.GIFT_TIERS[2].bond); assert.equal(gold.needs.fun, 10 + B.GIFT_TIERS[2].fun);
-  r = w.giveGift(shadow, "pearl"); assert.equal(r.tier, 0); assert.equal(shadow.emoteText, "음…"); assert.equal(shadow.bond, B.GIFT_TIERS[0].bond); assert.equal(w.items.pearl, 0);
-  r = w.giveGift(shadow, "tuna"); assert.equal(r.tier, 1); assert.equal(shadow.emoteText, "고마워"); assert.equal(w.treasures.tuna, 0);
+  r = w.giveGift(shadow, "pearl"); assert.equal(r.tier, 0); assert.equal(shadow.emoteText, "음… 별로야"); assert.equal(shadow.bond, 0, "꺼리는 것: 정이 줄지만 0 아래로는 안 내려감"); assert.equal(r.delta, 0); assert.equal(w.items.pearl, 0);
+  r = w.giveGift(shadow, "tuna"); assert.equal(r.tier, 1); assert.equal(shadow.emoteText, "그냥 그래…"); assert.equal(w.treasures.tuna, 0);
   assert.deepEqual(ev, [["gift", "황금", "pearl", 2], ["gift", "그림자", "pearl", 0], ["gift", "그림자", "tuna", 1]]); assert.deepEqual(r.thanks, []);
   assert.equal(JSON.stringify(w.res), res0, "선물은 마을 창고(음식·돈)를 건드리지 않음");
   // 단계에 처음 닿으면 답례 한 번(가방에 들어가고 간직 표시) + 소식지
@@ -1243,7 +1247,7 @@ test("정(월드): 간직한 것은 안 팔고, 선물하면 하나 줄고 정·
 });
 
 test("정(월드): 간직하던 것의 마지막 하나를 선물하면 간직 표시도 지워짐(남아 있으면 그대로) → 나중에 얻은 것은 다시 팔림", () => {
-  const w = World.create(7, seededRandom(33)), merchant = w.units.find(u => u.job === "merchant"), u = w.units[0];
+  const w = World.create(7, seededRandom(33)), merchant = w.units[0], u = w.units[0];
   Object.assign(w.items, { pearl: 2 }); w.treasures.tuna = 1; w.toggleKeep("pearl"); w.toggleKeep("tuna");
   w.giveGift(u, "pearl"); assert.equal(w.keep.pearl, true, "하나 남았으면 그대로");
   w.giveGift(u, "pearl"); w.giveGift(u, "tuna"); assert.equal(w.keep.pearl, undefined); assert.equal(w.keep.tuna, undefined);
@@ -1629,11 +1633,27 @@ test("바닥 그림: 길(돌길·데크·흙길) 경계는 또렷하게 끊고 �
   // 꼭짓점이 '길 가까이'인지는 위치만으로(칸 범위 검사 pathIn): 칸마다 정하면 길 옆 잔디-모래 경계 꼭짓점이 양쪽 칸에서 다르게 비틀려 이음매가 생김
   const { pathIn } = await import("../src/world/groundLook.js");
   assert.ok(pathIn(g, 2, 2, 5, 5) && pathIn(g, 0, 3, 3, 6) && !pathIn(g, 0, 11, 7, 11) && !pathIn(g, 9, 11, 0, 11));
-  // 밝기(L*): 잔디와 길 셋은 15 넘게, 길끼리는 7 넘게 차이(색맹도 밝기로 구분; 돌길·흙길은 푸른빛·노란빛으로도 갈림)
-  const L = hex => { const f = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
-    const Y = 0.2126 * f((hex >> 16) & 255) + 0.7152 * f((hex >> 8) & 255) + 0.0722 * f(hex & 255); return 116 * (Y > 0.008856 ? Math.cbrt(Y) : 7.787 * Y + 16 / 116) - 16; };
-  const ls = [G.Grass, G.Cobble, G.WoodDeck, G.Dirt].map(t => L(GROUND_STYLE[t].colors[0]));
-  for (let i = 0; i < ls.length; i++) for (let j = i + 1; j < ls.length; j++) assert.ok(Math.abs(ls[i] - ls[j]) > (i === 0 ? 15 : 7), `L* ${ls[i].toFixed(1)} vs ${ls[j].toFixed(1)}`);
+  // 길 색 구분(색맹 포함): 잔디와 길 셋은 밝기(L*)가 15 넘게. 길끼리는 밝기 7 넘게 또는 노란기(b*)가 20 넘게 다름 —
+  // 노랑↔파랑 축은 적록 색맹(제2·제1색맹, 색맹의 대부분)에게도 그대로 보여서(돌길을 시안처럼 밝게 하자 흙길과 밝기가 비슷해졌지만 돌길은 노란기가 거의 없고 흙길은 진한 황토).
+  // 그리고 모든 짝이 제2·제1색맹 흉내(Machado 2009, 선형 RGB) 색에서도 ΔE 15 넘게 다름
+  const lin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const rgbOf = hex => [lin((hex >> 16) & 255), lin((hex >> 8) & 255), lin(hex & 255)];
+  const lab = ([r, g, b]) => { const f = t => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+    const X = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505), Y = f(0.2126 * r + 0.7152 * g + 0.0722 * b), Z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089);
+    return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)]; };
+  const cvd = M => c => M.map(row => Math.max(0, row[0] * c[0] + row[1] * c[1] + row[2] * c[2]));
+  const deut = cvd([[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.011820, 0.042940, 0.968881]]);
+  const prot = cvd([[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]]);
+  const dE = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const types = [G.Grass, G.Cobble, G.WoodDeck, G.Dirt], rgbs = types.map(t => rgbOf(GROUND_STYLE[t].colors[0])), labs = rgbs.map(lab);
+  for (let i = 0; i < types.length; i++) for (let j = i + 1; j < types.length; j++) {
+    const [a, b] = [labs[i], labs[j]], dL = Math.abs(a[0] - b[0]), dB = Math.abs(a[2] - b[2]), msg = `${types[i]}·${types[j]}: L* ${a[0].toFixed(1)} vs ${b[0].toFixed(1)}, b* ${a[2].toFixed(1)} vs ${b[2].toFixed(1)}`;
+    if (i === 0) assert.ok(dL > 15, msg); else assert.ok(dL > 7 || dB > 20, msg);
+    for (const sim of [deut, prot]) assert.ok(dE(lab(sim(rgbs[i])), lab(sim(rgbs[j]))) > 15, "색맹 흉내 " + msg);
+  }
+  // 돌길 무늬(셰이더)의 평균 색이 꼭짓점 색과 거의 같아야 위 비교가 실제로 보이는 색의 비교(밝기 ±5% 안)
+  const { COBBLE_FAR } = await import("../src/render/groundPattern.js");
+  assert.ok(Math.abs(0.2126 * COBBLE_FAR[0] + 0.7152 * COBBLE_FAR[1] + 0.0722 * COBBLE_FAR[2] - 1) < 0.05, String(COBBLE_FAR));
 });
 
 test("카메라 각도 계산(quarterView.js): 짧은 쪽으로 도는 양 · 벡터 ↔ (거리·방향·기울기) 왕복 · 건설 모드 고정 쿼터뷰(QuarterCam)는 없음", async () => {
@@ -1761,4 +1781,35 @@ test("새 넓은 섬엔 늘 공식은행: 가운데가 울퉁불퉁한 섬(흙�
   const b = placeTownBank(w); assert.ok(b && w.bankB() === b, "땅을 골라 은행을 놓음");
   assert.ok(b.cells.every(([x, z]) => g.get(x, z).elevation === 0), "은행 칸은 높이 0");
   assert.ok(Math.hypot(b.x - 18, b.z - 18) <= 16);
+});
+
+test("바닷가 먹이 잡기(먹을 것도 파는 갈매미도 없을 때): 가장 가까운 물가가 걸어서 못 가는 곳(울타리에 갇힌 웅덩이)이면 걸어서 이어진 바다 물가로 감", () => {
+  const g = new Grid(60, 60, 60);
+  for (let z = 0; z < 60; z++) for (let x = 0; x < 60; x++) if (x < 10 || x > 49 || z < 10 || z > 49) g.setElevation(x, z, -1);   // 섬(10~49칸) 둘레는 바다
+  g.setElevation(39, 30, -1);                                                            // 갈매미(30,30) 쪽 웅덩이: 물가 칸(8칸)이 바다 물가(19칸)보다 훨씬 가까움
+  const fence = []; for (let z = 27; z <= 33; z++) for (let x = 36; x <= 42; x++) if (Math.max(Math.abs(x - 39), Math.abs(z - 30)) === 3) fence.push([x, z]);
+  g.occupy(fence, "fence", { kind: "module", walkable: false });                         // 웅덩이를 빙 둘러 막음(건물에 갇힌 물가처럼)
+  const labels = new CompLabels(g), w = { grid: g, time: 0, compAt: (x, z) => labels.at(x, z) };
+  assert.notEqual(w.compAt(30, 30), w.compAt(38, 30), "웅덩이 물가는 다른 덩어리");
+  const u = createUnitAIState("u1", "보리", 30.5, 30.5);
+  assert.ok(_pokeApi.startActivity(u, "shore", w, seededRandom(1)), "걸어서 이어진 물가로");
+  assert.equal(u.state, UnitState.GoShore); assert.deepEqual([u.goal.x, u.goal.z, u.shoreDir], [49, 11, [1, 0]], "바다 물가(웅덩이 물가가 아님)");
+  assert.ok(findPath(g, 30, 30, u.goal.x, u.goal.z), "걸어서 감");
+  // 예전처럼 가장 가까운 물가 하나만 보면(덩어리를 모름) 갇힌 웅덩이 물가를 골라 길이 없어 실패 → 먹을 길이 없음
+  assert.equal(_pokeApi.startActivity(createUnitAIState("u2", "콩", 30.5, 30.5), "shore", { grid: g, time: 0 }, seededRandom(1)), false);
+});
+
+test("걷기: 큰 걸음(famesim dt 0.5 → 0.45칸)이 건물 모서리를 대각선으로 건너뛰려 하면 줄이 지나는 옆 칸을 거쳐 감 — 같은 곧은 길을 다시 찾으며 제자리에 얼어붙지 않음", () => {
+  // famesim 가볍게 씨앗 6 둘째 날 건축가가 300초 넘게 얼어붙은 자리를 그대로(좌표·건물 칸 b14): 소수점 끝자리까지 같아야 같은 걸음이 나옴
+  const g = new Grid(130, 130, 130); g.occupy([[111, 87], [111, 88]], "b14", { kind: "building", walkable: false });
+  const w = { grid: g, time: 0 }, rnd = seededRandom(1), u = createUnitAIState("u1", "몰랑", 112.5, 88.5);
+  assert.ok(_startPathForTest(u, w, 107, 94)); assert.deepEqual(u.path, [[107, 94]], "길 다듬기는 한 구간으로 곧게(0.2칸마다 보면 (112,89)를 지남)");
+  u.x = 112.2879999503835; u.z = 88.7544000595398;                                       // 다음 0.45칸이 (111,89)로 모서리를 건너뜀 → 예전 코드는 다시 찾기 ↔ 칸 가운데로를 끝없이 되풀이(3b22013에서 40걸음 동안 제자리)
+  let n = 0; while (u.path && u.pathIndex < u.path.length && n++ < 40) _followPathForTest(u, 0.5, w, rnd);
+  assert.ok(n < 40, `20초 동안 못 감: ${u.x.toFixed(3)},${u.z.toFixed(3)}`);
+  assert.ok(Math.hypot(u.x - 107.5, u.z - 94.5) < 1e-6, "목적지 칸 가운데에 닿음");
+  // 게임 걸음(dt 상한 0.05초, main.js): 같은 자리에서 그대로 닿음(작은 걸음은 옆 칸을 밟고 지나가 이 고침과 상관없이 예전과 같음: 3b22013도 5.35초)
+  const v = createUnitAIState("u2", "몰랑", 112.5, 88.5); assert.ok(_startPathForTest(v, w, 107, 94)); v.x = 112.2879999503835; v.z = 88.7544000595398;
+  let m = 0; while (v.path && v.pathIndex < v.path.length && m++ < 400) _followPathForTest(v, 0.05, w, rnd);
+  assert.equal(m, 107, "0.05초 107걸음(5.35초)에 닿음"); assert.ok(Math.hypot(v.x - 107.5, v.z - 94.5) < 1e-6);
 });

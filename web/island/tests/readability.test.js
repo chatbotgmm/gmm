@@ -52,12 +52,12 @@ test("알약 차례: 병 > 품삯 > 체온 > 배고픔 > 게으름 > 체질 > �
 test("어긋나 보이던 둘(「🌅 아침형」 + 「요즘: 밤에 깨어 있어요」)은 카드에 함께 없음 — 카드엔 체질 알약 하나, 둘은 상세로 옮겨 감", () => {
   const { w, u } = night(), c = G.gullCardOf(u, w), t = cardText(c);
   assert.ok(!/아침형|야행성/.test(t), "체질 낱말은 카드에서 뺌"); assert.ok(!/밤에 깨어 있어요|요즘/.test(t), "성장 단서는 카드에서 뺌");
-  assert.deepEqual(c.pills.map(p => p.text), ["🌙 밤이라 더 빨리 지쳐요"], "기운이 실제로 더 빨리 닳으니 알약 하나");
+  assert.deepEqual(c.pills.map(p => p.text), ["🌙 밤엔 ⚡ 빨리 닳아요"], "기운이 실제로 더 빨리 닳으니 알약 하나");
   assert.equal(c.now, "쉬는 중", "지금 하는 일 줄에는 체질 안내를 붙이지 않음");
   const d = G.gullDetailHtml(u, w); assert.match(d, /🌅 아침형, 밤에 더 빨리 지쳐요/); assert.match(d, /요즘: 밤에 깨어 있어요/);
   // 밤 성향이 숨은 기본 갈매미(halfNight)는 밤에 덜 지침 → 밤엔 체질 알약이 없고 낮엔 「낮이라」
   u.disp = "night"; assert.ok(!G.gullPills(u, w, Infinity).some(p => p.key === "chrono"), "밤: 기운이 더 빨리 닳지 않으니 알약 없음");
-  w.isNight = false; assert.equal(G.gullPills(u, w, Infinity).find(p => p.key === "chrono")?.text, "☀ 낮이라 더 빨리 지쳐요");
+  w.isNight = false; assert.equal(G.gullPills(u, w, Infinity).find(p => p.key === "chrono")?.text, "☀️ 낮엔 ⚡ 빨리 닳아요");
   assert.doesNotMatch(G.gullDetailHtml(u, w), /아침형, 밤에 더 빨리/, "상세 체질 줄도 사실만(성향 맞히기를 망치지 않게 덧붙이지 않음)");
   u.state = UnitState.Sleep; assert.ok(!G.gullPills(u, w, Infinity).some(p => p.key === "chrono"), "자는 동안은 체질 알약 없음");
 });
@@ -65,10 +65,10 @@ test("어긋나 보이던 둘(「🌅 아침형」 + 「요즘: 밤에 깨어 �
 test("아픈 갈매미: 예전엔 「지금」 줄이 「밤이라 더 빨리 지쳐요」를 띄우고 🤧 감기는 칩 줄 맨 아래 → 이제 첫 알약 · 접힌 카드 맨 앞", () => {
   const { w, u } = night(); u.sick = { kind: "cold", left: 300, med: false }; u.state = UnitState.GoToBuilding;
   const c = G.gullCardOf(u, w);
-  assert.equal(c.pills[0].key, "sick"); assert.match(c.pills[0].text, /^🤧 감기 · (곧 나아요|조금 더 쉬어야 해요|한참 쉬어야 해요)$/);
+  assert.equal(c.pills[0].key, "sick"); assert.match(c.pills[0].text, /^🤧 감기, (곧 나아요|조금 더 쉬어야 해요|한참 쉬어야 해요)$/);
   assert.equal(c.pills[0].tone, "danger"); assert.equal(c.now, "건물로 가는 중");
-  assert.match(G.gullMiniLine(u, w, c), /^🤧 감기 · 건물로 가는 중$/);
-  u.sick.med = true; assert.match(G.gullCardOf(u, w).pills[0].text, /^🤧 감기 💊 · /);
+  assert.match(G.gullMiniLine(u, w, c), /^🤧 감기, 건물로 가는 중$/);
+  u.sick.med = true; assert.match(G.gullCardOf(u, w).pills[0].text, /^🤧 감기 💊, /);
 });
 
 test("기분·배·기운 세 칸: 낱말 + 색(ok · mid · low · empty), 기운은 높을수록 좋음(예전 「피로도」는 거꾸로) · 숫자는 부르는 쪽이 🔧에서만", () => {
@@ -87,14 +87,14 @@ test("카드에 남는 것: 이름 · 직업 · 하트와 사이 낱말 · 지�
   const { w, u } = night(); u.bond = 6; u.notes = [{ text: "공사장 둘레를 맴돌았어요", n: 2 }, { text: "밤늦게까지 깨어 있었어요", n: 1 }];
   let c = G.gullCardOf(u, w);
   assert.equal(c.name, "대패"); assert.match(c.job, /^\S+ \S+/); assert.equal(c.hearts, "♥♡♡"); assert.equal(c.stage, "아는 사이");
-  assert.equal(c.growth, "🌱 성장 노트 · 단서 2 ›"); assert.equal(c.form, "", "기본 갈매미는 모습 줄 없음");
+  assert.equal(c.growth, "🌱 성장 노트, 단서 2 ›"); assert.equal(c.form, "", "기본 갈매미는 모습 줄 없음");
   assert.ok(!c.pills.some(p => p.key === "evo"));
   u.evoSoon = newsDay(w.time || 0); c = G.gullCardOf(u, w);
   const evo = c.pills.find(p => p.key === "evo"); assert.equal(evo.text, "🌱 성향 맞히기 ›"); assert.equal(evo.act, "growth"); assert.equal(evo.tone, "grow"); assert.match(evo.aria, /^곧 무언가 달라질 것 같아요/);
   w.evoPending = [u.unitId]; assert.match(G.gullPills(u, w, Infinity).find(p => p.key === "evo").aria, /^오늘/);
   // 변신한 갈매미: 모습 짧은 줄 하나, 성향 맞히기 없음
   Object.assign(u, { evo: { day: 1 }, form: "물방울", job: "fisher", disp: "sea" }); c = G.gullCardOf(u, w);
-  assert.equal(c.form, "💧 물방울 · 낚시꾼 천직 ✓"); assert.ok(!c.pills.some(p => p.key === "evo")); assert.equal(c.growth, "🌱 성장 노트 ›");
+  assert.equal(c.form, "💧 물방울, 낚시꾼 천직 ✓"); assert.ok(!c.pills.some(p => p.key === "evo")); assert.equal(c.growth, "🌱 성장 노트 ›");
   u.job = "miner"; assert.equal(G.formShortOf(u), "💧 물방울 갈매미"); u.evo.stayed = true; assert.equal(G.formShortOf(u), "🪨 든든한 기본 갈매미");
 });
 
@@ -123,17 +123,19 @@ test("갈매폰 갈매미 상세: 카드에서 뺀 것이 모두 보임(잃는 �
   const e = G.gullDetailHtml(u, w); assert.ok(!/data-guess/.test(e)); assert.match(e, /💧 물방울 갈매미, 🌊 물가 성향/);
 });
 
-test("화면 연결: 카드 행동 줄은 쓰다듬기 · 선물 · 관계 · 자세히(자리 고정, 강조색만 옮김) · 링크는 갈매폰 상세로 · 목록 줄도 상세로 · 누르는 칸 44px", () => {
+test("화면 연결: 카드 행동 줄은 쓰다듬기 · 선물 · 이야기 · 자세히(자리 고정, 강조색만 옮김) · 링크는 갈매폰 상세로 · 목록 줄도 상세로 · 누르는 칸 44px", () => {
   const hud = src("src/ui/hud.js"), html = src("index.html");
-  assert.match(hud, /acts\.append\(this\.petBtn, this\.giftBtn, k\.rel, k\.more\)/);
+  assert.match(hud, /acts\.append\(k\.cells, this\.petBtn, this\.giftBtn, k\.talk, k\.more\)/, "개편 R1: 💞 관계 자리가 💬 이야기로 · 2026-12-08: 색 고리 셋이 같은 줄 앞에");
+  assert.match(hud, /k\.talk = el\("button", "", "💬"\); k\.talk\.type = "button"; k\.talk\.setAttribute\("aria-label", "이야기"\)/, "동그란 아이콘 단추(글은 읽어 주기로만, 2026-12-08)"); assert.ok(!/k\.rel\b|"💞 관계"|openApp\("rel"\)/.test(hud), "옛 💞 관계 단추와 관계도 앱 열기 없음");
+  assert.match(hud, /k\.talk\.onclick = \(\) => \{ const u = this\.follow; if \(!u\) return; this\.onTalk\?\.\(u, "face"\); \}/, "그 갈매미와 마주 보고 이야기(개편 R11)");
   assert.match(hud, /k\.more\.onclick = \(\) => \{ if \(this\.follow\) this\.openGullDetail\(this\.follow\); \}/);
-  assert.match(hud, /k\.grow\.onclick = k\.growPill\.onclick = \(\) => \{ if \(this\.follow\) this\.openGullDetail\(this\.follow, "growth"\); \}/);
-  assert.match(hud, /r\.onclick = \(\) => this\.openGullDetail\(u\)/, "목록 줄 → 상세(따라가기는 상세의 👀 단추)");
+  assert.match(hud, /k\.growPill\.onclick = \(\) => \{ if \(this\.follow\) this\.openGullDetail\(this\.follow, "growth"\); \}/); assert.ok(!/k\.grow = el/.test(hud), "🌱 성장 노트 링크는 없앰(📒 자세히와 같은 곳)");
+  assert.match(hud, /const gl = e\.target\.closest\?\.\("\[data-gull\]"\); if \(gl\) \{ const u = [^}]*; if \(u\) this\.openGullDetail\(u\); return; \}/, "목록 줄 → 상세(따라가기는 상세의 👀 단추, 📞 전화 연락처 줄 data-gull)");
   assert.match(hud, /const petFirst = !p\.cool && !p\.disabled;/);
   assert.ok(!/"피로도"|"포만감"|"만족도", "포만감"/.test(hud), "막대 이름 줄 없음");
-  assert.ok(!/k\.name\.onclick/.test(hud), "이름 누르면 이름 바꾸기(28×21px 칸) 없음 → 상세의 ✏ 단추");
-  assert.match(html, /#info \.iacts button \{ flex: 1 1 0; min-width: max-content; min-height: max\(calc\(44\*var\(--u\)\), var\(--hit-sm\)\);[^}]*white-space: nowrap;/);
-  assert.match(html, /#info \.iacts \{ display: flex; flex-wrap: wrap;/, "크기 130%라 넷이 안 들면 글을 잘라 내지 않고 다음 줄로(예전 격자는 「♥ 쓰다듬기」 양 끝이 잘리고 「관…」「자세…」)");
+  assert.ok(!/k\.name\.onclick/.test(hud), "이름 누르면 이름 바꾸기(28×21px 칸) 없음 → 상세의 ✏️ 단추");
+  assert.match(html, /#info \.iacts button, #info \.iacts #petBtn, #info \.iacts #giftBtn \{ flex: none; min-width: 0; width: max\(calc\(44\*var\(--u\)\), var\(--hit-sm\)\); height: max\(calc\(44\*var\(--u\)\), var\(--hit-sm\)\);/, "동그란 아이콘 단추도 누르는 칸 44px");
+  assert.match(html, /#info \.iacts \{ flex-wrap: wrap;/, "아이콘 단추는 한 줄, 좁은 폰·큰 글자에서 넘치면 고리 셋이 윗줄로(글을 잘라 내지 않음)");
   assert.ok(!/^  #info \.iacts button \{[^}]*overflow: hidden/m.test(html), "말줄임은 한 줄로 묶는 가로 폰에서만(전역 button min-width 44px를 글 폭으로 바꿔야 줄이 넘어감)");
   assert.match(hud, /b\.classList\.contains\("iprime"\) !== petFirst \|\| this\.giftBtn\.classList\.contains\("iprime"\) === petFirst/, "처음 따라갈 때부터 쉬는 중·집 안이면 선물에 강조색");
   assert.match(html, /:where\(html\[data-form="landscape"\]\) #info:not\(\.mini\) \.ibody \{ display: grid; grid-template-columns: minmax\(0, 1fr\) auto;/, "가로 폰: 세 칸은 제 글 폭만큼, 알약 쪽이 넓게");
@@ -154,7 +156,8 @@ test("터치 글자 한 단계(결정 ③): 터치 기기만 13/15/16/19 · 칸 
   assert.ok(!/@media \(any-pointer: coarse\) \{ :root \{[^}]*--fs-[a-z]+:[^}]*--hit/.test(html), "글자 규칙에 누르는 칸 크기를 섞지 않음");
   assert.match(html, /--ic-sub: max\(var\(--fs-cap\), calc\(13\*var\(--u\)\)\);/, "머리 둘째 줄 13px(「사이」만 떨어지지 않게)");
   assert.match(src("src/ui/hud.js"), /root\.toggleAttribute\("data-chipfit", f === "portrait" && innerWidth \/ k <= 320\)/, "위쪽 칩이 한 줄에 안 들어가는 세로 폰은 칩 글자를 한 단계 낮춤(360폭 115%·390폭 130%·320폭에서 두 줄이 되던 것)");
-  assert.match(html, /html\[data-form="portrait"\]\[data-chipfit\] #stat > \* \{ font-size: calc\(12\*var\(--u\)\); \} html\[data-form="portrait"\]\[data-chipfit\] #chipVault \.vv \{ font-size: calc\(14\*var\(--u\)\); \}/);
+  assert.match(html, /html\[data-form="portrait"\]\[data-chipfit\] #stat \.tn-v \{ font-size: calc\(14\*var\(--u\)\); \}/, "위 네비 카드(개편 R3): 좁은 세로 폰은 큰 값만 한 단계 낮춤");
+  assert.match(html, /#stat \.tn-s \{[^}]*font-size: max\(13px, var\(--fs-cap\)\);/, "작은 낱말도 13px 아래로 안 내려감");
   assert.match(html, /#info \.isub \{ font-size: var\(--ic-sub\);/);
   assert.match(html, /:where\(html\[data-form="portrait"\]\) #info \.ibody:has\(\.ipill:not\(\[hidden\], \.igrow\) \+ \.ipill:not\(\[hidden\], \.igrow\)\) \.ilink \{ display: none; \}/, "360×640: 알약 둘이면 성장 노트 링크 접음");
   assert.match(html, /#houseCard \.bc-who, #houseCard \.bc-go \{[^}]*white-space: normal;/, "잡화점 긴 단추가 카드 밖으로 안 나감");

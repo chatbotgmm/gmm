@@ -65,16 +65,18 @@ test("집이 없으면: 카페가 있고 돈이 있으면 코코아(2🪙 → �
   assert.ok(inBank, "은행에서 몸을 녹임(무료)"); assert.equal(cocoa.length, 1);
 });
 
-test("밖에서 자다가 기력이 차서 깨면 추우니 녹이러 감 · 아침형의 밤에 밖이 추우면 몸이 다 녹아도 기력이 가득 찰 때까지 안에서 쉬고, 가득 차면 밤이어도 나옴", () => {
+// 2026-12-14 사용자 결정으로 바뀜: 자는 동안은 추위를 못 느껴 깨지 않음(꽁꽁이 되면 응급실 · 병원이 없으면 깨어 녹이러) ·
+//  다 녹았는데 지친 추운 밤 = 내 집이면 그 자리에서 잠 · 남의 건물이면 나와서 집으로 · 집이 없으면 건물 밖으로 나와 그 자리에서 잠(예전: 기력이 가득 찰 때까지 안에서 쉼)
+test("밖에서 자다 꽁꽁 얼면(병원 없음) 깨어 녹이러 감 · 집 없는 갈매미는 다 녹으면 지친 채 은행을 나와 그 자리에서 잠", () => {
   const { w, u } = winterVillage(6); for (const o of w.units) o.full = 90;
   const hb = w.buildings.get(u.home); hb.owner = null; u.home = null;          // 집 없는 갈매미
   w.isNight = true; u.state = "Sleep"; u.timer = 30; u.bodyT = 38.95; u.needs.energy = 50;
   let sheltered = null; for (let t = 0; t < 200 && !sheltered; t += 0.1) { u.full = 90; w.update(0.1); if (u.insideBuildingId) sheltered = w.buildings.get(u.insideBuildingId); }
-  assert.ok(sheltered && sheltered.defId === "bank", "밖에서 자다가 깨어 은행으로");
-  u.needs.energy = 10; let warmAt = -1, leftAt = -1, eLeft = 0;                // 녹이는 동안 지친 채
-  for (let t = 0; t < 900 && leftAt < 0; t += 0.1) { u.full = 90; w.update(0.1); if (warmAt < 0 && u.bodyT >= CLIM.WARM_DONE) warmAt = t; if (!u.insideBuildingId) { leftAt = t; eLeft = u.needs.energy; } }
-  assert.ok(warmAt >= 0 && leftAt > warmAt, `몸이 녹은 뒤(${warmAt.toFixed(1)}초)에도 더 쉬다 나옴(${leftAt.toFixed(1)}초)`);
-  assert.ok(eLeft >= CH.WAKE_AT, `기력이 가득 차서 나옴(${eLeft.toFixed(1)})`); assert.equal(w.isNight, true, "밤인데도");
+  assert.ok(sheltered && sheltered.defId === "bank", "밖에서 자다 꽁꽁 얼어 깨어 은행으로");
+  u.needs.energy = 10; let warmAt = -1, leftAt = -1, eLeft = 0, slept = false;   // 녹이는 동안 지친 채
+  for (let t = 0; t < 900 && !slept; t += 0.1) { u.full = 90; w.update(0.1); if (warmAt < 0 && u.bodyT >= CLIM.WARM_DONE) warmAt = t; if (leftAt < 0 && !u.insideBuildingId) { leftAt = t; eLeft = u.needs.energy; } if (leftAt >= 0 && u.state === "Sleep") slept = true; }
+  assert.ok(warmAt >= 0 && leftAt >= warmAt, `몸이 녹은 뒤(${warmAt.toFixed(1)}초) 나옴(${leftAt.toFixed(1)}초)`);
+  assert.ok(eLeft < CH.WAKE_AT, `지친 채 나옴(${eLeft.toFixed(1)})`); assert.ok(slept, "나와서 그 자리에서 잠"); assert.equal(w.isNight, true, "밤");
 });
 
 test("검토 수정: 집 문까지 길이 끊긴 갈매미도 추우면 가까운 공공건물(은행)에서 녹임(예전엔 집 하나만 보고 포기해 겨울 내내 밖에서 떪)", () => {
@@ -115,7 +117,7 @@ test("옷: 털목도리는 14°C 이하, 누빔 외투는 4°C 이하에 입고(
 });
 
 test("잡화점에서 옷 사기: 추웠던 적이 있으면 자기 돈으로 목도리(6🪙 → 금고) → 바로 두르고, 추웠던 횟수는 0(외투는 다시 추워 봐야 삼)", () => {
-  const { w, u } = winterVillage(8, "cloudy", 0.55); for (const o of w.units) o.full = 90;
+  const { w, u } = winterVillage(8, "cloudy", 0.55); for (const o of w.units) o.full = 90; w.rawCanSell = () => false;   // 상인 B안: 재료를 은행 창구에 팔아 번 돈이 섞이지 않게
   const shop = placeNear(w, "shop", u.x, u.z); assert.ok(shop && w.shopB());
   u.coins = 40; u.feltCold = 1; u.bodyT = 40; u.state = "Idle"; u.timer = 0; u.needs.energy = 90; const v0 = w.bank.vault;
   const bought = []; w.on("buyClothes", e => bought.push(e.id));
@@ -129,10 +131,10 @@ test("잡화점에서 옷 사기: 추웠던 적이 있으면 자기 돈으로 �
   w.removeBuilding(shop.id); u.coins = 100; for (let t = 0; t < 60; t += 0.1) { u.full = 90; u.bodyT = 40; w.update(0.1); } assert.deepEqual(bought, ["scarf"]);
 });
 
-test("도장 가게 '손뜨개 목도리': 도장 1개로 사서 주면 정이 두 배로 오르고 그 갈매미 옷이 되어 바로 두름 · 저장·예전 저장 호환", () => {
+test("도장 가게 '손뜨개 목도리': 도장 1개로 사서 주면 정이 조금 오르고(옷 선물 +1, 도장 두 배) 그 갈매미 옷이 되어 바로 두름 · 저장·예전 저장 호환", () => {
   const { w, u } = winterVillage(9); w.stamps = 1;
   assert.equal(w.buyStamp("knitScarf"), true); assert.equal(w.items.knitScarf, 1);
-  const r = w.giveGift(u, "knitScarf"); assert.equal(r.tier, 1, "누구에게나 보통(고마워)"); assert.equal(u.bond, 4, "보통 2 × 도장 선물 2배");
+  const r = w.giveGift(u, "knitScarf"); assert.equal(r.tier, 1, "누구에게나 보통 단계"); assert.equal(r.say, "따뜻해, 고마워!"); assert.equal(u.bond, 2, "옷 선물 +1 × 도장 선물 2배(취향이 아니어도 깎이지 않음 — bond.js WARM_GIFT)");
   assert.deepEqual(u.clothes, ["scarf"]); assert.equal(u.wear.neck, "scarf"); assert.equal(w.warmthOf(u), 4);
   const j = JSON.parse(JSON.stringify(w.serialize())); const back = World.fromJSON(j, seededRandom(1)).units[0];
   assert.deepEqual(back.clothes, ["scarf"]); assert.equal(back.wear.neck, "scarf");
@@ -203,21 +205,21 @@ test("갈매미 의원: 아프면 빈 침대가 있는 의원에 가서 진료�
   for (let t = 0; t < 60; t += 0.1) { u.full = 90; u.sick.left = 300; w.update(0.1); assert.notEqual(u.committed, site.id, "아픈 동안 공사를 안 맡음"); }
 });
 
-test("당번 의사(world.setDoctor): 플레이어가 마을 갈매미를 정하면 환자가 있을 때 의원에 가서 약(4🪙, −120) · 회복 4.5×1.5 · 나을 때마다 품삯 2🪙(금고에서) · 환자가 없으면 나옴", () => {
-  const { w, u } = winterVillage(13, "clear", 0); const doc = w.addUnitByName("목수"); for (const o of w.units) { o.full = 90; o.needs.energy = 90; }
+test("당번 의사(world.setDoctor): 플레이어가 마을 갈매미를 정하면 근무 시간에 의원에 상주해 약(4🪙, −120) · 회복 4.5×1.5 · 품삯은 자리에 있는 시간으로(금고에서, duty.js) · 근무 시간이 끝나면 나옴", () => {
+  const { w, u } = winterVillage(13, "clear", 0); const doc = w.addUnitByName("목수"); for (const o of w.units) { o.full = 90; o.needs.energy = 90; } w.rawCanSell = () => false;   // 상인 B안: 재료 판 돈이 품삯 셈에 섞이지 않게
   const cl = placeNear(w, "clinic", u.x, u.z);
   assert.equal(w.setDoctor("nope", doc.unitId).ok, false); assert.equal(w.setDoctor(cl.id, "nobody").ok, false);
   const r = w.setDoctor(cl.id, doc.unitId); assert.equal(r.ok, true); assert.equal(cl.doctor, "u9"); assert.equal(w.dutyClinic(doc), cl); assert.equal(w.canEnter(doc, cl), true, "당번은 의원에 들어감");
-  assert.equal(w.newsLog.at(-1).text, "목수가 일반병원 당번 의사가 됐어요");
+  assert.equal(w.newsLog.at(-1).text, "목수가 일반병원 당번 의사를 맡았어요");
   u.sick = { kind: "cold", left: 300, med: false }; u.coins = 20; u.state = "Idle"; u.timer = 0; doc.state = "Idle"; doc.timer = 5; doc.coins = 0;
   const v0 = w.bank.vault, healed = []; w.on("healed", e => healed.push(e)); let docIn = false, docOut = false, med = null;
-  for (let t = 0; t < 300 && !docOut; t += 0.1) {
-    for (const o of w.units) o.full = 90; w.update(0.1);
+  for (let t = 0; t < 600 && !docOut; t += 0.1) {
+    for (const o of w.units) o.full = 90; w.update(0.1); if (healed.length && doc.coins > 0 && w.isNight === false) w.isNight = true;   // 다 낫고 품삯을 한 번 받으면 밤 = 아침형 목수의 근무 시간 끝
     if (doc.insideBuildingId === cl.id) docIn = true; else if (docIn) docOut = true;
     if (u.sick?.med && med === null) med = u.sick.left;
   }
   assert.ok(docIn, "당번이 의원에 들어감"); assert.ok(med !== null && med <= 180, `약을 먹어 −120(${med})`); assert.equal(healed.length, 1); assert.equal(healed[0].doctor, "목수");
-  assert.equal(u.coins, 20 - 3 - 4, "진료비 3 + 약 4"); assert.equal(doc.coins, 2, "의사 품삯 2"); assert.equal(Math.round(w.bank.vault - v0), 3 + 4 - 2, "금고 +5"); assert.ok(docOut, "환자가 없으면 나옴");
+  assert.equal(u.coins, 20 - 3 - 4, "진료비 3 + 약 4"); assert.ok(doc.coins >= w.wage() && doc.coins % w.wage() === 0, `의사 품삯은 자리 시간으로 ${doc.coins}`); assert.equal(Math.round(w.bank.vault - v0), 3 + 4 - doc.coins, "금고 = 진료비 + 약 − 품삯"); assert.ok(docOut, "근무 시간이 끝나면 나옴");
   assert.equal(w.newsLog.some(n => n.text === "기본이 목수 선생님 덕분에 감기가 다 나았어요"), true);
   // 당번 비우기 · 다른 의원 당번이 되면 앞 의원은 풀림
   const cl2 = placeNear(w, "clinic", u.x + 8, u.z + 8); w.setDoctor(cl2.id, "u9"); assert.equal(cl.doctor, null); assert.equal(cl2.doctor, "u9");

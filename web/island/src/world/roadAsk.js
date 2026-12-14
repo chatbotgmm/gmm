@@ -21,7 +21,7 @@ export function roadWant(world, u, parts = u.satParts || []) {
   return { home, target, label: mk ? "시장" : "은행" };
 }
 
-const BUBBLES = [l => `🛣 집에서 ${l}까지 길이 있으면 좋겠어`, l => `🛣 ${l} 가는 길, 돌길로 깔아 줄래?`, l => `🛣 ${l}까지 길이 이어지면 좋겠다…`];
+const BUBBLES = [l => `🛣️ 집에서 ${l}까지 길이 있으면 좋겠어`, l => `🛣️ ${l} 가는 길, 돌길로 깔아 줄래?`, l => `🛣️ ${l}까지 길이 이어지면 좋겠다…`];
 /** 말풍선 글(난수 한 번) */
 export const askBubble = (label, rnd = Math.random) => BUBBLES[Math.min(BUBBLES.length - 1, Math.floor(rnd() * BUBBLES.length))](label);
 /** 알림 줄 글(아이콘 빼고) */

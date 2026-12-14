@@ -40,7 +40,7 @@ export const QUALITY_NOTE = {
   ultra: "가장 선명하고 그림자가 촘촘해요. 좋은 PC용",
   high: "선명한 화면, 가까운 갈매미 그림자",
   medium: "기본값. 느려지면 그림자를 덜 자주 그리고 해상도를 조금 낮춰요",
-  low: "그림자·땅·소품을 가볍게",
+  low: "그림자, 땅, 소품을 가볍게",
   perf: "그림자 끔, 30fps 상한. 오래된 휴대폰용",
 };
 const KEY = "galmaemiman-quality";

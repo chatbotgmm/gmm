@@ -1,5 +1,5 @@
 // 검토 2묶음: 첫날 소음 줄이기(⚡✕는 풍차나 가로등을 놓은 뒤 · 첫날 부탁에 소환 없음 · 배고파요 칩은 손쓸 수 있을 때만 · 길 부탁은 하루 한 줄 · 공사장 길 막힘 배지)
-// + 금고가 말라도 멈추지 않게(도장 동전 · 소원 구제 축하금 · 값싼 장식은 설계비 없이). node --test tests/
+// + 금고가 말라도 멈추지 않게(도장 동전 · 소원 구제 축하금 · 값 없는 건설). node --test tests/
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { World } from "../src/world/World.js";
@@ -30,35 +30,32 @@ test("⚡✕: 풍차는 처음부터 지을 수 있지만, 풍차나 가로등�
   const w4 = fresh(); w4.rank = 0; w4.summon(); placeNear(w4, "windmill", w4.center.x, w4.center.z); assert.equal(powerOpen(w4), true, "불러온 섬에 풍차가 있으면");
 });
 
-test("첫 풍차: 처음부터 목수가 지을 수 있고 설계비 0(첫 시장처럼), 둘째부터 설계비 · 놓아도 돈의 합 그대로", () => {
-  const M = w => w.bank.vault + w.units.reduce((a, u) => a + (u.coins || 0) + (u.saved || 0), 0) + [...w.buildings.values()].reduce((a, b) => a + (b.order?.left || 0), 0) + w.feesHeld();
-  const w = fresh(); w.rank = 0; w.summon(); const c = w.center;
-  assert.match(w.check("windmill", Math.floor(c.x) + 6, Math.floor(c.z) - 6, 0).reason || "", /목수/, "목수가 없으면 목수를 부르라고");
-  placeNear(w, "house", c.x, c.z + 6); w.summon(); assert.ok(w.units.some(u => u.job === "carpenter"), "집 한 채 더 → 둘째 갈매미는 목수");
-  assert.equal(w.feeFor("windmill"), 0); const m0 = M(w), v0 = w.bank.vault;
-  const mill = placeNear(w, "windmill", c.x + 6, c.z - 6, null); assert.ok(mill, "🛖 갯마을에서 놓임"); assert.equal(mill.fee, 0); assert.equal(w.bank.vault, v0); assert.equal(M(w), m0, "돈이 오가지 않음");
-  assert.equal(w.feeFor("windmill"), BK.FEE.windmill, "짓는 중인 풍차가 있으면 둘째부터는 설계비(새 섬 물가 1배)");
-  const mill2 = placeNear(w, "windmill", c.x - 8, c.z - 8, null); assert.equal(mill2.fee, BK.FEE.windmill); assert.equal(w.bank.vault, v0 - BK.FEE.windmill); assert.equal(M(w), m0, "설계비는 금고가 맡아 둠(옮김)");
-  w.removeBuilding(mill2.id); w.removeBuilding(mill.id); assert.equal(w.feeFor("windmill"), 0, "다 철거하면 다시 첫 풍차");
-  assert.equal(w.feeFor("market"), 0, "첫 시장 규칙은 그대로");
+test("첫 풍차: 처음부터 목수가 지을 수 있음 · 값 없는 건설이라 첫째도 둘째도 놓을 때 돈이 안 오가고 웃돈 품삯만 적음", () => {
+  const M = w => w.bank.vault + w.units.reduce((a, u) => a + (u.coins || 0) + (u.saved || 0), 0) + [...w.buildings.values()].reduce((a, b) => a + (b.order?.left || 0), 0);
+  const b = World.create(7, seededRandom(3), { wild: true, firstGull: true }); b.rank = 0;   // 시험 받침: 건축가 한 마리뿐(목수 없음)
+  assert.match(b.check("windmill", Math.floor(b.center.x) + 6, Math.floor(b.center.z) - 6, 0).reason || "", /목수/, "목수가 없으면 목수를 부르라고");
+  const w = fresh(); w.rank = 0; w.summon(); const c = w.center; assert.equal(w.units[0].job, "carpenter", "첫 갈매미가 목수(population.js): 첫날부터 풍차를 지음");
+  const m0 = M(w), v0 = w.bank.vault; w.bank.vault = 0;
+  const mill = placeNear(w, "windmill", c.x + 6, c.z - 6, null); assert.ok(mill, "🛖 갯마을에서 놓임, 금고 0이어도"); assert.equal(mill.bonus, BK.FEE.windmill); assert.equal(w.bank.vault, 0);
+  const mill2 = placeNear(w, "windmill", c.x - 8, c.z - 8, null); assert.ok(mill2); assert.equal(mill2.bonus, BK.FEE.windmill); w.bank.vault = v0; assert.equal(M(w), m0, "돈이 오가지 않음");
 });
-
 test("소원 「밤에도 창문이 환했으면」: 등급과 상관없이 집이 있고 목수가 있을 때 · 힌트는 목수가 풍차를 짓는다고", () => {
-  const P = WISH_BY_ID.power, w = fresh(); w.rank = 0; w.summon(); const u = w.units[0];
-  u.home ??= [...w.buildings.values()].find(b => BUILDINGS[b.defId].house && !BUILDINGS[b.defId].forUnit)?.id; assert.ok(u.home);
-  assert.equal(P.ok(w, u), false, "목수가 없으면 고칠 길이 없어서 안 빎");
-  placeNear(w, "house", w.center.x, w.center.z + 6); w.summon(); assert.equal(P.ok(w, u), true, "🛖 갯마을이어도 목수가 오면");
+  const P = WISH_BY_ID.power, homeOf = w => [...w.buildings.values()].find(b => BUILDINGS[b.defId].house && !BUILDINGS[b.defId].forUnit)?.id;
+  const b = World.create(7, seededRandom(3), { wild: true, firstGull: true }); b.rank = 0; const ub = b.units[0]; ub.home ??= homeOf(b); assert.ok(ub.home);   // 시험 받침: 건축가 한 마리뿐
+  assert.equal(P.ok(b, ub), false, "목수가 없으면 고칠 길이 없어서 안 빎");
+  const w = fresh(); w.rank = 0; w.summon(); const u = w.units[0]; u.home ??= homeOf(w); assert.ok(u.home);
+  assert.equal(u.job, "carpenter"); assert.equal(P.ok(w, u), true, "🛖 갯마을이어도 목수가 있으면(첫 갈매미가 목수라 첫날부터)");
   assert.match(P.hint, /목수가 풍차 발전소를 지어요/); assert.doesNotMatch(P.hint, /어촌|별을|등급/);
   placeNear(w, "windmill", w.center.x, w.center.z); assert.equal(P.ok(w, u), false); assert.equal(P.done(w, u), true);
 });
 
-test("새 섬 첫날: 집 한 채 → 둘째 갈매미(목수) → 첫 풍차를 마을 하루(600초) 안에 다 지음(시작 재료 없이 나무·돌을 모아서)", () => {
+test("새 섬 첫날: 첫 갈매미 목수 + 구제로 온 건축가 → 집 한 채와 첫 풍차를 함께 놓아도 마을 하루(600초) 안에 다 지음(시작 재료 없이 나무·돌을 모아서)", () => {
   const w = World.create(3, seededRandom(40), { wild: true }); w.isNight = false; w.hour = 10;
   let t = 0; const run = (sec, done) => { for (let i = 0; i < sec * 10 && !done(); i++) { w.update(0.1); t += 0.1; } };
-  w.summon(); const c = w.center, house = placeNear(w, "house", c.x, c.z + 6, null); run(300, () => w.isDone(house)); assert.ok(w.isDone(house), "첫 집");
-  assert.equal(w.summon().job, "carpenter"); const t0 = t;
-  const mill = placeNear(w, "windmill", c.x + 8, c.z - 6, null); assert.ok(mill); run(600, () => w.isDone(mill));
-  assert.ok(w.isDone(mill), `풍차 다 지음(${Math.round(t - t0)}초)`); assert.ok(t - t0 < 600, "목수가 오고 마을 하루 안");
+  assert.equal(w.summon().job, "carpenter"); assert.equal(w.summon().job, "builder", "빈 집이 없어도 구제 규칙으로");   // 예전엔 건축가 → 집 → 목수
+  const c = w.center, house = placeNear(w, "house", c.x, c.z + 6, null), mill = placeNear(w, "windmill", c.x + 8, c.z - 6, null); assert.ok(house && mill);
+  run(600, () => w.isDone(mill) && w.isDone(house));
+  assert.ok(w.isDone(mill), `풍차 다 지음(${Math.round(t)}초)`); assert.ok(w.isDone(house), "첫 집도"); assert.ok(t < 600, "마을 하루 안");
 });
 
 test("첫날 부탁: 갈매미가 없는 새 섬에는 「새 갈매미 부르기」가 안 나옴(처음 안내에서 부르면 저절로 끝나 버림)", () => {
@@ -99,7 +96,7 @@ test("길 부탁 알림: 마을 하루에 한 줄, 여러 마리가 바라면 �
   assert.equal(pass("roadAsk", a, 10), true); assert.equal(pass("roadAsk", b, 40), false, "다른 갈매미도 같은 날은 안 띄움");
   assert.equal(askNoticeMany(3, "시장"), "갈매미 3마리가 집에서 시장까지 길을 바라요");
   const many = { units: [{}, {}], buildings: new Map(), isDone: () => true, marketB: () => null, bankB: () => null };
-  assert.equal(alertLine("roadAsk", a, many), "🛣 목수: 집에서 시장까지 길을 깔아 주세요", "바라는 갈매미를 셀 수 없으면 이름 한 줄");
+  assert.equal(alertLine("roadAsk", a, many), "🛣️ 목수: 집에서 시장까지 길을 깔아 주세요", "바라는 갈매미를 셀 수 없으면 이름 한 줄");
 });
 
 test("도장: 세 부탁을 다 들어주면 금고에 🪙20, 찍은 돈 장부에(돈의 합은 찍은 돈만큼만)", () => {

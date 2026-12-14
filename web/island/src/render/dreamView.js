@@ -10,6 +10,7 @@ export const DREAM_HIT_PX = 30;    // 누름 판정 반지름(px): 지름 60px �
 export const DREAM_MAX_SIZE = 9;   // 크기 상한(m)
 export const DREAM_POP_SECS = 0.35;      // 터지는 시간
 export const DREAM_TALK_SECS = 5;        // 잠꼬대 말풍선이 떠 있는 시간
+export const DREAM_GAIN_SECS = 1.6;      // 「+1 🫧」 말풍선이 떠 있는 시간
 const DREAM_ROOF_GAP = 0.55, DREAM_HEAD_GAP = 0.5;   // 지붕·머리 위로 띄우는 높이(m)
 
 function dreamBubbleTex() {                                                            // 연보라 비눗방울 + 노란 초승달 + 작은 별 둘(글꼴·이모지에 기대지 않게 직접 그림)
@@ -80,13 +81,17 @@ export class DreamView {
     }
     return best;
   }
-  /** 방울을 터뜨린 그림 + 잠꼬대 말풍선 */
-  pop(unitId, talk) {
+  /** 방울을 터뜨린 그림 + 잠꼬대 말풍선 + gain > 0이면 「+1 🫧」 작은 말풍선(같은 말풍선 길, 방울보다 조금 위·짧게) */
+  pop(unitId, talk, gain = 0) {
     const sp = this.sprites.get(unitId); if (!sp) return false; this.sprites.delete(unitId);
     this.pops.push({ sp, t: 0, k0: sp.scale.x });
     if (talk) {
       const el = document.createElement("div"); el.className = "emote dreamTalk pop"; el.textContent = talk; el.hidden = true; this.overlay.appendChild(el);
       this.talks.push({ el, t: DREAM_TALK_SECS, at: sp.position.clone() });
+    }
+    if (gain > 0) {
+      const el = document.createElement("div"); el.className = "emote dreamGain pop"; el.textContent = `+${gain} 🫧`; el.hidden = true; this.overlay.appendChild(el);
+      this.talks.push({ el, t: DREAM_GAIN_SECS, at: sp.position.clone().add(new THREE.Vector3(0, sp.scale.y * 0.9, 0)) });
     }
     return true;
   }

@@ -63,7 +63,7 @@ export class InstancePool {
     for (let i = E.length - 1; i >= 0; i--) {
       const e = E[i]; if (e.hot > 0) e.hot--; else if ((f + i) & 3) continue;
       const m = e.mesh; let vis = (m.layers.mask & 1) !== 0, att = false;
-      for (let q = m.parent; q; q = q.parent) { if (q === root) { att = true; break; } if (!q.visible) vis = false; }
+      for (let q = m.parent; q; q = q.parent) { if (q === root) { att = true; break; } if (!q.visible && !q.userData.pooled) vis = false; }   // 부모가 묶여 숨은 메쉬(보물 상자 뚜껑·손수레 바퀴·나룻배 노)면 숨은 게 아님
       if (!att) {                                                                     // 아직 안 붙었거나(모델 받는 중) 장면에서 빠짐(철거·거둠)
         if (e.group || ++e.wait > 600) { this.leave(e); m.visible = true; m.userData.pooled = false; E.splice(i, 1); }
         continue;

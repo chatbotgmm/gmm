@@ -14,13 +14,13 @@ import { residentsOf } from "./homes.js";
 // 집마다 구조. 방(levels)은 한 번에 하나씩 보이고, 문을 누르면 다른 방으로 가거나(to: 방 번호) 밖으로 나감(to: "exit").
 //  · doors [{ wall: "W"|"E"|"N"|"S", at, to }]: W = 왼쪽(−x) · E = 오른쪽 · N = 뒤(−z) · S = 앞. at = 벽을 따라 몇 번째 칸. 문 앞 칸엔 가구를 못 놓음
 //  · stairs.to: 계단을 누르면 갈 방
-export const LAYOUT_V = 2;
+export const LAYOUT_V = 3;   // 3: 2층집 계단을 오른쪽 뒤(꼭대기가 방 가운데 창문 옆에 떠 있고 「위층」 글씨가 판 뒤로 숨던 자리)에서 왼쪽 뒤 구석으로
 export const ARRANGE_V = 1;   // 생각하는 배치: 이보다 옛 저장은 처음 열 때 자동 배치 가구만 한 번 다시 놓음(relayout)
 export const LAYOUTS = {
   house: [{ name: "원룸", w: 5, d: 4, doors: [{ wall: "W", at: 3, to: "exit" }] }],
-  cottage: [
-    { name: "1층 거실", w: 6, d: 5, stairs: { x: 4, z: 0, w: 2, d: 1, dir: "up", to: 1 }, doors: [{ wall: "W", at: 4, to: "exit" }, { wall: "E", at: 3, to: 2 }] },
-    { name: "2층 침실", w: 6, d: 5, stairs: { x: 4, z: 0, w: 2, d: 1, dir: "down", to: 0 }, role: "bedroom", wallpaper: "pink", floor: "carpet" },
+  cottage: [   // 계단은 왼쪽 뒤 구석(현관 벽을 따라 뒤 벽으로 올라감): 꼭대기가 벽에 붙고, 창문·부엌 문과 떨어지고, 기본 시점에서 벽이 안 잘리는 쪽(LAYOUT_V 3)
+    { name: "1층 거실", w: 6, d: 5, stairs: { x: 0, z: 0, w: 1, d: 2, dir: "up", to: 1 }, doors: [{ wall: "W", at: 4, to: "exit" }, { wall: "E", at: 3, to: 2 }] },
+    { name: "2층 침실", w: 6, d: 5, stairs: { x: 0, z: 0, w: 1, d: 2, dir: "down", to: 0 }, role: "bedroom", wallpaper: "pink", floor: "carpet" },
     { name: "1층 부엌", w: 4, d: 4, doors: [{ wall: "W", at: 2, to: 0 }], floor: "tile", role: "kitchen" },
   ],
   giantHouse: [
@@ -41,13 +41,16 @@ export const size = (id, rot) => { const f = FURNITURE[id].footprint; return rot
 export function room(b) {
   const it = b.interior; it.stash ||= {};
   if (!it.levels || it.layoutV !== LAYOUT_V) {
+    const keepSpot = !!it.levels;   // 층이 있던 저장(구조만 바뀜)만 자리를 잃은 가구를 빈자리로 옮겨 줌. 층 없던 아주 옛 저장은 예전처럼 창고로
     const w0 = it.w || ROOM_DEFAULT.w, d0 = it.d || ROOM_DEFAULT.d;
     const plan = LAYOUTS[b.defId] || [{ name: "방", w: w0, d: d0, doors: [{ wall: "W", at: d0 - 1, to: "exit" }, { wall: "E", at: 1, to: 1 }] }, { name: "뒷방", w: 4, d: 4, doors: [{ wall: "W", at: 1, to: 0 }] }];
     const prev = it.levels || [{ furniture: it.furniture || [], floor: it.floor, wallpaper: it.wallpaper }];   // 예전 저장: 층 없이 furniture만 · 예전 구조(칸막이벽)
     it.levels = plan.map((p, i) => ({ ...p, stairs: p.stairs ? { ...p.stairs } : null, walls: (p.walls || []).map(w => ({ ...w })), doors: (p.doors || []).map(d => ({ ...d })), wallH: p.wallH || 2.4,
       floor: prev[i]?.floor || p.floor || "wood", wallpaper: prev[i]?.wallpaper || p.wallpaper || "cream", furniture: [] }));
     delete it.furniture; delete it.floor; delete it.wallpaper; it.layoutV = LAYOUT_V;
-    prev.forEach((P, i) => { for (const o of P.furniture || []) { const L = it.levels[i]; if (L && fits(L, o.id, o.x, o.z, o.rot)) L.furniture.push(o); else it.stash[o.id] = (it.stash[o.id] || 0) + 1; } });   // 같은 번째 방에 맞으면 그대로, 아니면 창고로
+    const left = [];
+    prev.forEach((P, i) => { for (const o of P.furniture || []) { const L = it.levels[i]; if (L && fits(L, o.id, o.x, o.z, o.rot)) L.furniture.push(o); else left.push([L, o]); } });   // 같은 번째 방에 맞으면 그대로
+    for (const [L, o] of left) if (!L || !keepSpot || !arrPlaceOne(L, o)) it.stash[o.id] = (it.stash[o.id] || 0) + 1;   // 계단이 옮겨 가 자리를 잃은 가구는 같은 방 빈자리로(갈매미 배치 규칙), 그래도 없으면 창고로
   }
   if (it.arrangeV !== ARRANGE_V) { it.arrangeV = ARRANGE_V; if (it.levels.some(L => L.furniture.some(o => !o.hand))) relayout(null, b); }   // 옛 배치(벽·앞면·통로를 안 보던 것)를 한 번 정리
   return it;
@@ -66,6 +69,32 @@ const crossesWall = (L, cells) => (L.walls || []).some(w => {
   const set = new Set(cells.map(c => c.join(",")));
   return cells.some(([x, z]) => x === w.x - 1 && z >= w.z0 && z < w.z1 && set.has(`${w.x},${z}`) && !(w.door && z >= w.door[0] && z <= w.door[1]));
 });
+/** 창문(room.js가 그림): 문이 없는 뒤(N)·오른쪽(E) 벽 가운데, 폭 min(1.3, 벽 길이 − 1). 돌려주는 값 [{ side, a, b }] = 벽을 따라 칸 단위 구간 */
+export function windowsOf(L) {
+  const out = [];
+  for (const side of ["N", "E"]) { if ((L.doors || []).some(d => d.wall === side)) continue;
+    const len = side === "N" ? L.w : L.d, ww = Math.min(1.3, len - 1); out.push({ side, a: (len - ww) / 2, b: (len + ww) / 2 }); }
+  return out;
+}
+/** 오르는 계단의 꼭대기 쪽(room.js: 가로로 긴 계단은 −x, 세로로 긴 계단은 −z로 올라감) */
+export const stairsTop = s => s.w >= s.d ? "W" : "N";
+/** 계단 자리 규칙(테스트·LAYOUTS 점검용): 문제 목록(비면 좋음)
+ *  · top: 오르는 계단의 꼭대기가 벽에 붙음(방 가운데에 떠 있지 않음)
+ *  · wall: 긴 변이 벽에 붙음 · seen: 기본 시점(오른쪽 앞에서 봄)에서 낮게 잘리는 오른쪽(E)·앞(S) 벽에 안 붙음 — 계단이 잘린 벽 옆에 드러나 「위층」 글씨가 방 화면 판 쪽(오른쪽 위)으로 가지 않게
+ *  · window: 계단이 붙은 벽의 창문과 겹치지 않음 · door: 계단·디딤 칸이 문 앞 칸과 한 칸 넘게 떨어짐(대각선 이웃도 안 됨) */
+export function stairsIssues(L) {
+  const s = L.stairs, out = []; if (!s) return out;
+  const onW = s.x === 0, onE = s.x + s.w === L.w, onN = s.z === 0, onS = s.z + s.d === L.d;
+  if (s.dir === "up" && !(stairsTop(s) === "W" ? onW : onN)) out.push("top");
+  if (!(s.w >= s.d ? onN || onS : onW || onE)) out.push("wall");
+  if (onE || onS) out.push("seen");
+  for (const wi of windowsOf(L)) { const [lo, hi] = wi.side === "N" ? [s.x, s.x + s.w] : [s.z, s.z + s.d];
+    if ((wi.side === "N" ? onN : onE) && lo < wi.b && hi > wi.a) out.push("window"); }
+  const cells = []; for (let x = s.x; x < s.x + s.w; x++) for (let z = s.z; z < s.z + s.d; z++) cells.push([x, z]);
+  const ld = landing(s); if (ld) cells.push(ld);
+  if ((L.doors || []).some(d => { const c = doorCell(L, d); return cells.some(([x, z]) => Math.max(Math.abs(x - c[0]), Math.abs(z - c[1])) <= 1); })) out.push("door");
+  return out;
+}
 /** 놓을 수 있나(층 L): 방 안, 계단 칸 아님, 칸막이벽을 안 걸침, 같은 층(깔개끼리 / 나머지끼리) 가구와 안 겹침. skip: 옮기는 중인 가구 번호 */
 export function fits(L, id, x, z, rot, skip = -1) {
   const f = FURNITURE[id]; if (!f) return false;

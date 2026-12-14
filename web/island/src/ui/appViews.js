@@ -1,14 +1,13 @@
 // 갈매폰 나머지 앱 화면(화면 연결 10단계 · 가독성 마무리). 순수: DOM을 모름 → node 시험 가능. hud.js가 HTML을 받아 바뀐 때만 넣음.
 //  앱마다 맨 위에 핵심 요약(sumHead: 큰 숫자·굵은 한 줄·막대) + 한눈 칸(factRow), 세부(표·규칙 설명·목록)는 자세히 보기 접기(more)로.
 //  · 마을 별: 별 줄과 평판 막대 · 겨울까지 며칠 · 저장고(비면 경고색) · 축제 → 다음 별 조건(펼침) → 접기: 다음 별이 되면 · 축제 · 겨울 대비 · 별마다 열리는 건물
-//  · 시장: 음식 값 · 팔리는 집 수 · 상인 돈 → 접기: 시세 · 팔리는 집 · 음식 · 집 주인
+//  · 시장: 음식 값 · 팔리는 집 수 · 시장 당번 → 접기: 오늘 산 재료 · 재료 사는 값 · 팔리는 집 · 음식 · 집 주인
 //  · 소원: 오늘의 부탁 n/3 · 도장 · 소원 수(머리) / 소원 목록은 짧게, 들어주는 법(힌트)은 접기
-//  · 집 꾸미기: 다 지은 집 수 · 가장 아늑한 집 → 접기: 꾸미는 법
-//  · 관계도: 단짝 수 → 접기: 범례·읽는 법
 //  · 도감: 물고기 n/N · 기증 · 하늘 · 가방 → 묶음마다 접기
-//  · 소식지: 오늘 머리기사 크게 → 나머지 기사·지난 날짜는 날짜마다 접기
+//  · 집 꾸미기, 관계도, 소식지는 개편 R1에서 🎒 배낭, 📞 연락처, 💬 메시지로 옮김(ui/homeApps.js)
 //  · 토스트: toastParts — 아이콘 + 핵심 낱말 굵게, 마을 소식의 긴 꼬리말은 지난 알림에서만
 import * as E from "../world/economy.js";
+import { rawBuyOf, rawBuyLine, rawBuyTables } from "./rawBuy.js";
 import { BUILDINGS, JOBS, FISH, ITEMS } from "../data/catalog.js";
 import { starHeadHtml, starReqsHtml, starNextHtml, starTableHtml, starNote } from "./starView.js";
 import { nextStarInfo } from "../world/fame.js";
@@ -18,9 +17,10 @@ import { WISH_BY_ID, WISH_REWARD, wishText } from "../world/wishes.js";
 import { DONATE_KINDS, donatedCount } from "../world/aquarium.js";
 import { medalCounts } from "../world/medals.js";
 import { SKY_EVENTS } from "../world/skywatch.js";
-import { newsDay, newsPages, NEWS_HEADLINES, NEWS_KEEP_DAYS } from "../world/news.js";
+
 import { josa } from "../util.js";
-import { sumHead, moreBox, valueRows, factRow, fmtNum } from "./hudParts.js";
+import { daysToWinter, winterDaysOf } from "../world/granary.js";
+import { sumHead, moreBox, valueRows, factRow, rowList, fmtNum } from "./hudParts.js";
 import { wishBuildId, bldFinderRows, bldFinderHtml } from "./qolViews.js";
 import { VIEW, leftWord } from "./viewPrefs.js";
 /** 축제 남은 때 → 낱말(🔧 자세히 보기는 초) */
@@ -33,15 +33,11 @@ export const avRo = word => { const c = String(word).charCodeAt(String(word).len
 
 // ---- 🏅 마을
 /** 겨울(12월 1일, 기상청 겨울 시작)까지 남은 날. 겨울(12~2월이거나 계절이 겨울)이면 0 */
-export function daysToWinter(today, season) {
-  const d = today || new Date(), m = d.getMonth() + 1;
-  return season === "winter" || m === 12 || m <= 2 ? 0 : Math.ceil((new Date(d.getFullYear(), 11, 1) - d) / 86400000);
-}
 /** 저장고 한눈 칸: 없음 · 비었음(경고) · 4분의 1 밑(얼마 안 남음) · 넉넉 */
 export function granaryFact(w) {
-  if (!w.granaryB?.()) return { icon: "🏚", text: "저장고 없음", tone: null };
-  const n = w.granary || 0, max = E.GRANARY_MAX;
-  return { icon: "🏚", text: `저장고 ${fmtNum(n)} / ${max}`, tone: n <= 0 ? "empty" : n < max / 4 ? "low" : null };
+  if (!w.granaryB?.()) return { icon: "🏚️", text: "저장고 없음", tone: null };
+  const n = w.granary || 0, max = Math.max(E.GRANARY_MAX, w.granaryCap?.() || 0);
+  return { icon: "🏚️", text: `저장고 ${fmtNum(n)} / ${max}`, tone: n <= 0 ? "empty" : n < max / 4 ? "low" : null };
 }
 /** 마을 앱 HTML. today: 기기 날짜(Date) · more: 펼침을 기억하는 접기(hud.more) */
 export function townAppHtml(w, { today = new Date(), more = avMore } = {}) {
@@ -58,17 +54,20 @@ export function townAppHtml(w, { today = new Date(), more = avMore } = {}) {
   ]);
 
   const stamps = festivalStamps(w.festivals);
-  const fLine = fOn ? `<b>${fOn.def.icon} ${fOn.def.name}</b>가 열리고 있어요! ${VIEW.adv ? `남은 시간 <b>${Math.max(0, Math.ceil(w.festival.t))}초</b>` : `<b>${festLeft(w.festival.t)}</b>`} · 함께한 갈매미 ${w.festival.who.length}마리`
+  const fLine = fOn ? `<b>${fOn.def.icon} ${fOn.def.name}</b>가 열리고 있어요! ${VIEW.adv ? `남은 시간 <b>${Math.max(0, Math.ceil(w.festival.t))}초</b>` : `<b>${festLeft(w.festival.t)}</b>`}, 함께한 갈매미 ${w.festival.who.length}마리`
     : !fNow ? `<span class="dim">축제 달력을 읽는 중이에요.</span>`
     : w.festivals[fNow.key] ? `올해 <b>${fNow.def.icon} ${fNow.def.name}</b>는 잘 치렀어요. 다음 계절에 또 만나요!`
     : w.rank < FESTIVAL_RANK ? `<span class="dim">🔒 첫 별을 받으면 계절마다 축제를 열 수 있어요.</span>`
-    : `<b>${fNow.def.icon} ${fNow.def.name}</b> 준비 중 · 광장 장식 <b>${Math.min(plaza.n, FESTIVAL_NEED)} / ${FESTIVAL_NEED}</b><br><span class="dim">🏠 건설에서 ${Object.values(BUILDINGS).filter(d => d.festive).map(d => d.name).join(", ")} 같은 축제 장식을 ${FESTIVAL_RADIUS}칸 안에 ${FESTIVAL_NEED}개 모으면 "축제 하자!" 소원이 이루어져요${plaza.ok ? " · 광장은 다 모였어요! 새 장식을 하나만 더 놓으면 열려요" : ""}${fGift ? ` · 끝나면 🎁 ${fGift.name}` : ""}</span>`;
+    : `<b>${fNow.def.icon} ${fNow.def.name}</b> 준비 중</p>` + factRow([{ icon: "🎪", text: `장식 ${Math.min(plaza.n, FESTIVAL_NEED)} / ${FESTIVAL_NEED}`, tone: plaza.ok ? "ok" : null }, { icon: "📍", text: `광장 ${FESTIVAL_RADIUS}칸 안` }, fGift ? { icon: "🎁", text: `끝나면 ${fGift.name}` } : null]) +
+      `<p class="dim">${plaza.ok ? "✅ 다 모였어요 → 새 장식 하나만 더" : `🏠 건설: ${Object.values(BUILDINGS).filter(d => d.festive).map(d => d.name).join(", ")}`}`;
   const festH = `<p id="festNow">${fLine}</p><div class="stamps" id="festStamps">${stamps.map(x => `<span class="stamp" data-fest="${x.key}">${x.def.icon}<small>${x.year} ${SEASONS[x.season].name}</small></span>`).join("") || `<span class="dim">아직 찍은 축제 도장이 없어요.</span>`}</div>`;
   const fNote = fOn ? "열리는 중" : !fNow || w.rank < FESTIVAL_RANK ? "🔒" : w.festivals[fNow.key] ? "올해 끝" : `${Math.min(plaza.n, FESTIVAL_NEED)}/${FESTIVAL_NEED}`;
 
   const winterH = `<p>${toWinter > 0 ? `12월 1일 겨울까지 <b>${toWinter}일</b>` : `<b>지금 겨울이에요</b>`}</p>` +
-    `<ul class="av-list"><li>${SEASONS.winter.icon} 밭이 절반 속도로 자라요</li><li>🍗 배가 1.25배 빨리 고파요</li><li>🪙 음식 값이 올라요</li></ul>` +
-    (w.granaryB?.() ? `<p>🏚 저장고 음식 <b>${w.granary}</b> / ${E.GRANARY_MAX}</p><p class="dim">농부와 어부가 남는 음식을 🪙${E.GRANARY_BUY}에 팔아 쌓아요. 배고픈 갈매미는 사 먹고, 돈이 없으면 나눠 받아요.</p>`
+    `<ul class="av-list"><li>${SEASONS.winter.icon} 밭이 절반 속도로 자라요</li><li>🎣 물고기가 덜 물어요</li><li>🍗 배가 ${SEASONS.winter.hunger}배 빨리 고파요</li><li>🪙 음식 값이 올라요</li></ul>` +
+    (w.granaryB?.() ? `${valueRows([["🏚️ 저장고 음식", w.granary, `${w.granary} / ${Math.max(E.GRANARY_MAX, w.granaryCap?.() || 0)}`], ["❄️ 겨울에 버티는 날", 1, `${winterDaysOf(w) ?? 0}일`]])}` +
+      rowList([{ icon: "🌾", label: "농부와 어부가 맡기면", value: `🪙${E.GRANARY_BUY}` }, { icon: "🛒", label: "배고프면", value: "사 먹어요" },
+        { icon: "🤲", label: "돈이 없으면", value: "나눠 받아요" }, { icon: "📤", label: "음식 값이 오르면", value: "모은 음식을 풀어요" }])
       : `<p class="dim">저장고가 없어요. 🪚 목수가 있으면 🏠 건설에서 <b>저장고</b>를 지을 수 있어요.</p>`);
 
   const finder = bldFinderRows(w);                                                 // 🔎 건물 찾기(편의성 점검 7번): 줄을 누르면 그 건물로 + 카드
@@ -95,18 +94,20 @@ export function priceCellHtml(w, k) {
 }
 export function marketAppHtml(w, { more = avMore, price = k => priceCellHtml(w, k) } = {}) {
   const mk = w.marketB(); if (!mk) return `<p>아직 시장이 없어요. <b>🪚 목수</b>가 있으면 🏠 건설에서 <b>시장</b>을 지을 수 있어요.</p>`;
-  const sale = w.housesForSale(), m = w.merchantU(), food = w.units.filter(u => E.isProducer(u)), owners = w.units.filter(u => u.home);
+  const sale = w.housesForSale(), kp = w.keeperOf?.(mk) || null, food = w.units.filter(u => E.isProducer(u)), owners = w.units.filter(u => u.home), r = rawBuyOf(w);
   const head = sumHead({ icon: "🛒", big: `🪙${fmtNum(w.prices.food)}`, label: "음식 한 개 값",
-    lineHtml: `🏠 팔리는 집 <b>${sale.length}</b>채 · ${m ? `상인 돈 🪙<b>${fmtNum(m.coins || 0)}</b>` : "상인 없음"}` });
-  const priceH = (m ? `<table class="tbl">${E.RAW.map(k => `<tr><td>${E.ITEM_ICON[k]} ${E.ITEM_NAME[k]}</td><td>${price(k)} · 창고 ${(m.raw[k] || 0) + (m.goods[k] || 0)}</td></tr>`).join("")}<tr><td>상인 ${avEsc(m.name)}의 돈</td><td>🪙${fmtNum(m.coins || 0)}</td></tr></table>`
-    : `<p class="dim">아직 상인 갈매미가 없어요. 🥚 소환으로 불러요.</p>`) + `<p class="dim">상인 창고에 많이 쌓이면 싸지고, 모자라면 비싸져요.</p>`;
-  const saleH = sale.length ? `<table class="tbl">${sale.map(b => `<tr><td>🏠 ${BUILDINGS[b.defId].name}${BUILDINGS[b.defId].forUnit ? ` · ${BUILDINGS[b.defId].forUnit} 전용` : ""}</td><td>🪙${fmtNum(w.housePrice(b))}</td></tr>`).join("")}</table>`
+    lineHtml: `${sale.length ? `🏠 팔리는 집 <b>${sale.length}</b>채, ` : ""}${kp ? `🛒 시장 당번 ${avEsc(kp.name)}` : "🛒 시장 당번 없음"}` });
+  const t = rawBuyTables(w), priceH = `<table class="tbl">${E.RAW.map(k => `<tr><td>${E.ITEM_ICON[k]} ${E.ITEM_NAME[k]}</td><td>${price(k)}, 은행 창고 ${fmtNum(Math.floor(w.bankMat ? w.bankMat(k) : w.res?.[k] || 0))}</td></tr>`).join("")}</table>` +
+    factRow([{ icon: "📦", text: "많음 → 🪙↓" }, { icon: "📦", text: "적음 → 🪙↑" }, { icon: "🛒", text: "당번 있으면 시장 창구도" }]);
+  const buyH = `<p>${rawBuyLine(w)}</p>${t.whoH}`;
+  const saleH = sale.length ? `<table class="tbl">${sale.map(b => `<tr><td>🏠 ${BUILDINGS[b.defId].name}${BUILDINGS[b.defId].forUnit ? `, ${BUILDINGS[b.defId].forUnit} 전용` : ""}</td><td>🪙${fmtNum(w.housePrice(b))}</td></tr>`).join("")}</table>`
     : `<p class="dim">다 팔렸어요. 건축가가 집을 더 지으면 여기에 나와요.</p>`;
-  const foodH = `<p>음식 값 ${price("food")}</p><table class="tbl">${food.map(u => `<tr><td>${JOBS[u.job].icon} ${avEsc(u.name)}</td><td>🍗${u.inv?.food || 0} 🐟${u.inv?.fish || 0}</td></tr>`).join("") || `<tr><td class="dim">농부·어부가 없어요</td><td></td></tr>`}</table>` +
-    `<p class="dim">농부·어부가 내놓을 음식이 모자라거나 배고픈 갈매미가 많으면 비싸지고, 겨울엔 더 비싸요.</p>`;
-  const ownH = `<table class="tbl">${owners.map(u => `<tr><td>${avEsc(u.name)}</td><td>${BUILDINGS[w.buildings.get(u.home)?.defId]?.name ?? ""}${w.buildings.get(u.home)?.owner === u.unitId || !w.buildings.get(u.home) ? "" : " · 같이 살아요"}</td></tr>`).join("") || `<tr><td class="dim">아직 없어요</td><td></td></tr>`}</table>`;
+  const foodH = `<p>음식 값 ${price("food")}</p><table class="tbl">${food.map(u => `<tr><td>${JOBS[u.job].icon} ${avEsc(u.name)}</td><td>🍗${u.inv?.food || 0} 🐟${u.inv?.fish || 0}</td></tr>`).join("") || `<tr><td class="dim">농부와 어부가 없어요</td><td></td></tr>`}</table>` +
+    factRow([{ icon: "🍗", text: "적음 → 🪙↑" }, { icon: "😣", text: "배고픔 → 🪙↑" }, { icon: "❄️", text: "겨울 → 🪙↑" }]);
+  const ownH = `<table class="tbl">${owners.map(u => `<tr><td>${avEsc(u.name)}</td><td>${BUILDINGS[w.buildings.get(u.home)?.defId]?.name ?? ""}${w.buildings.get(u.home)?.owner === u.unitId || !w.buildings.get(u.home) ? "" : ", 같이 살아요"}</td></tr>`).join("") || `<tr><td class="dim">아직 없어요</td><td></td></tr>`}</table>`;
   return head +
-    more("market.price", "📈 상인이 사는 값", priceH, { note: E.RAW.map(k => `${E.ITEM_ICON[k]}${w.prices[k]}`).join(" ") }) +
+    more("market.buy", "🪵 오늘 산 재료", buyH, { note: `${fmtNum(r.n)}개` }) +
+    more("market.price", "📈 재료 사는 값", priceH, { note: E.RAW.map(k => `${E.ITEM_ICON[k]}${w.prices[k]}`).join(" ") }) +
     more("market.sale", "🏠 팔리는 집", saleH, { note: `${sale.length}채` }) +
     more("market.food", "🍗 농부와 어부의 음식", foodH, { note: `${food.length}마리` }) +
     more("market.owner", "🔑 집 주인", ownH, { note: `${owners.length}마리` });
@@ -116,10 +117,10 @@ export function marketAppHtml(w, { more = avMore, price = k => priceCellHtml(w, 
 /** 소원 앱 맨 위 머리: 오늘의 부탁 n/N(막대) · 모은 도장(#stampCount) · 지금 소원 수 */
 export function dailyHead(w) {
   const d = w.daily, reqs = d?.reqs || [], done = reqs.filter(r => r.have >= r.need).length;
-  const stamp = `<span id="stampCount" title="모은 도장">🏵 도장 ${w.stamps}개</span>`;
-  if (!reqs.length) return sumHead({ icon: "📋", big: "—", label: "오늘의 부탁", lineHtml: `${stamp} · 💭 소원 ${w.wishes.length}개` });
+  const stamp = `<span id="stampCount" title="모은 도장">🏵️ 도장 ${w.stamps}개</span>`;
+  if (!reqs.length) return sumHead({ icon: "📋", big: "—", label: "오늘의 부탁", lineHtml: `${stamp}  💭 소원 ${w.wishes.length}개` });
   return sumHead({ icon: d.stamped ? "✅" : "📋", big: `${done} / ${reqs.length}`, label: "오늘의 부탁", tone: d.stamped ? "ok" : null, toneText: d.stamped ? "다 들어줬어요" : "",
-    lineHtml: `${stamp} · 💭 소원 ${w.wishes.length}개`, bar: done / reqs.length });
+    lineHtml: `${stamp}  💭 소원 ${w.wishes.length}개`, bar: done / reqs.length });
 }
 /** 갈매미의 소원 목록(짧게) + 들어주는 법(힌트·축하금)은 접기 */
 export function wishListHtml(w, { more = avMore } = {}) {
@@ -129,32 +130,9 @@ export function wishListHtml(w, { more = avMore } = {}) {
     return `<li${u ? ` class="wgo" data-wu="${u.unitId}" role="button" tabindex="0" aria-label="${avEsc(u.name)} 따라가기"` : ""}><span class="ico">${d.icon}</span><span><b>${avEsc(u?.name ?? "")}</b>: ${avEsc(wishText(d, w, u, x))}</span>` +
       `${bid ? `<button class="wbuild" data-wbuild="${bid}">🔨 지으러 가기</button>` : ""}</li>`; }).join("");
   const hint = (list.length ? `<table class="tbl">${list.map(({ d, u }) => `<tr><td>${d.icon} ${avEsc(u?.name ?? "")}</td><td>${avEsc(d.hint)}</td></tr>`).join("")}</table>` : "") +
-    `<p class="dim">갈매미가 가끔 마을에 바라는 것을 말해요. 들어주면 기뻐하고 ${w.economy ? `공식은행이 축하금 🪙${WISH_REWARD}을 줘요` : "배가 조금 불러요"}.</p>`;
-  return `<h4 class="av-h">💭 갈매미의 소원 <span class="dim">이룬 소원 ${w.wishDone}개</span></h4>` +
-    (rows ? `<ul class="av-wish">${rows}</ul>` : `<p class="dim">지금은 바라는 게 없어요.</p>`) +
-    more("wish.hint", "💡 들어주는 법", hint, { note: list.length ? `${list.length}개` : "" });
-}
-
-// ---- 🛋 집 꾸미기
-/** 머리(다 지은 집 수 · 가장 아늑한 집) + 꾸미는 법 접기. houses: [{ name, comfort }] */
-export function decorHeadHtml(houses, { more = avMore } = {}) {
-  const best = houses.slice().sort((a, b) => b.comfort - a.comfort)[0];
-  const head = sumHead({ icon: "🛋", big: `${houses.length}채`, label: "다 지은 집",
-    lineHtml: best && best.comfort > 0 ? `가장 아늑한 집: 🏠 <b>${avEsc(best.name)}</b> 🛋 ${best.comfort}` : houses.length ? "아직 꾸민 집이 없어요. 집을 누르면 들어갈 수 있어요" : "" });
-  return head + more("decor.how", "📖 꾸미는 법", `<p>집에 들어가 가구를 놓고 바닥과 벽지를 바꿔요.</p><ul class="av-list"><li>🛏 놓은 가구는 그 집 갈매미가 써요. 침대에서 낮잠도 자요</li><li>🪙 집주인은 돈이 모이면 잡화점에서 가구를 사 와요</li><li>🛋 아늑함이 높을수록 갈매미가 좋아해요</li></ul>`) +
-    (houses.length ? "" : `<p>아직 다 지은 집이 없어요.</p>`);
-}
-
-// ---- 💞 관계도
-/** 머리: 단짝 n쌍 · 친구 n쌍 · 갈매미 수. links: relationGraph(...).links */
-export function relHeadHtml(links, n) {
-  const c = s => links.filter(l => l.stage === s).length;
-  return sumHead({ icon: "💞", big: `${c(2)}쌍`, label: "단짝", lineHtml: `🧡 친구 <b>${c(1)}</b>쌍 · 🐦 갈매미 ${n}마리` });
-}
-/** 범례(선 굵기·색) + 읽는 법 — 접기 안쪽. stages: FRIEND_STAGES */
-export function relLegendHtml(stages) {
-  return `<div class="rellegend">${stages.map(d => `<span><i style="height:${d.width}px;background:${d.color}"></i>${d.name}</span>`).join("")}</div>` +
-    `<p class="dim">갈매미를 누르면 누구와 얼마나 친한지 보여 줘요. 갈매미끼리는 만나서 인사할 때마다 조금씩 친해져서 친구가 되고, 더 친해지면 단짝이 돼요.</p>`;
+    factRow([w.economy ? { icon: "🎁", text: `들어주면 🪙${WISH_REWARD}` } : { icon: "🍗", text: "들어주면 배 조금 ↑" }, { icon: "✅", text: `이룬 소원 ${w.wishDone}` }]);
+  // 개편 R3: 소원은 💬 메시지로 오고 맨 위 「지금 할 일 하나」가 그중 할 것을 골라 줌 → 여기는 접어 둔 모두 보기 한 줄(소원 띠 없앰)
+  return more("wish.list", "💭 갈매미 소원 모두 보기", (rows ? `<ul class="av-wish">${rows}</ul>` : `<p class="dim">지금은 바라는 게 없어요.</p>`) + hint, { note: list.length ? `${list.length}개` : "" });
 }
 
 // ---- 📖 도감
@@ -166,25 +144,7 @@ export function dexCounts(w) {
 }
 export function dexHeadHtml(c) {
   return sumHead({ icon: "📖", big: `${c.fish} / ${c.fishAll}`, label: "물고기", bar: c.fishAll ? c.fish / c.fishAll : 0,
-    line: `🥇 금메달 ${c.gold ?? 0}/${c.fishAll} · 🐠 기증 ${c.donated}/${c.donateAll} · 🌈 하늘 ${c.sky}/${c.skyAll} · 🎁 가방 ${c.bag}/${c.bagAll}` });
-}
-
-// ---- 📰 소식지
-/** 날짜 이름: 오늘 · 어제 · n일 전 */
-const newsDayName = (day, today) => day === today ? "오늘" : day === today - 1 ? "어제" : `${today - day}일 전`;
-/** 소식지 HTML: 맨 위 짧은 한 줄 → 가장 새 날의 머리기사(크게) + 그날 나머지 기사 접기 → 지난 날짜는 날짜마다 접기(날짜 묶음 유지) */
-export function newsAppHtml(w, { more = avMore } = {}) {
-  const today = newsDay(w.time), pages = newsPages((w.newsLog || []).filter(e => VIEW.adv || !e.eco));   // 쉬운 보기: 세금·숙박비·물가 같은 살림 속사정은 거름(🔧 자세히 보기면 다)
-  const sub = `<p class="av-sub">📰 마을 <b>${today}일째</b> · 하루 큰일 ${NEWS_HEADLINES}건까지 · 최근 ${NEWS_KEEP_DAYS}일</p>`;
-  if (!pages.length) return sub + `<p class="dim">아직 실을 소식이 없어요. 집을 짓거나, 소원을 들어주거나, 귀한 물고기를 낚으면 여기에 실려요.</p>`;
-  const easyText = t => VIEW.adv ? t : String(t).replace(/[.,] (진료비|약값) 🪙\d+.*$/, "");   // 쉬운 보기: "…실려 가 누웠어요. 진료비 🪙6" → 진료비 꼬리 뗌
-  const li = (e, top) => `<li${top ? ` class="top"` : ""}><span class="ico">${e.icon}</span><span>${avEsc(easyText(e.text))}</span></li>`;
-  const extra = p => p.more ? `<p class="dim">그 밖의 소식 ${p.more}건</p>` : "";
-  const [first, ...rest] = pages, others = first.heads.slice(1);
-  const lead = `<section class="newsday"><h4>${newsDayName(first.day, today)} <span class="dim">마을 ${first.day}일째</span></h4><ul>${li(first.heads[0], true)}</ul>` +
-    (others.length || first.more ? more(`news.rest.${first.day}`, "그 밖의 기사", `<ul>${others.map(e => li(e)).join("")}</ul>${extra(first)}`, { note: `${others.length + first.more}건` }) : "") + `</section>`;
-  const old = rest.map(p => more(`news.day.${p.day}`, `${newsDayName(p.day, today)} · 마을 ${p.day}일째`, `<ul class="av-news">${p.heads.map((e, i) => li(e, !i)).join("")}</ul>${extra(p)}`, { note: `${p.heads.length + p.more}건` })).join("");
-  return sub + lead + (old ? `<div class="av-olds">${old}</div>` : "");
+    line: `🥇 ${c.gold ?? 0}/${c.fishAll}  🐠 ${c.donated}/${c.donateAll}  🌈 ${c.sky}/${c.skyAll}  🎁 ${c.bag}/${c.bagAll}` });
 }
 
 // ---- 알림(토스트)

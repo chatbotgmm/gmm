@@ -20,9 +20,10 @@ const details = html => [...html.matchAll(/<details class="more" data-more="([^"
 
 test("은행 앱: 내 금고 머리(큰 숫자·상태) + 접기 다섯(처음엔 닫힘), 마을 돈 접기 열쇠는 bank.town", () => {
   const w = town(), h = bankHtml(w);
-  assert.match(h, /class="sum" data-tone="ok"/); assert.match(h, /sum-big">🪙100</); assert.match(h, /내 금고/); assert.match(h, /넉넉해요/);
+  assert.match(h, /class="sum" data-tone="ok"/); assert.match(h, /sum-big">🪙100</); assert.match(h, /내 금고/); assert.match(h, new RegExp(w.vaultLook().text)); assert.equal(w.vaultLook().text, "남아돎", "마릿수 4 띠 바닥 48~80보다 많음: 위 칸·은행 앱과 같은 낱말");
   assert.deepEqual(details(h), [["bank.today", false], ["bank.week", false], ["bank.loan", false], ["bank.town", false], ["bank.goods", false]]);
-  w.bank.vault = 25; assert.match(bankHtml(w), /data-tone="low"[\s\S]*얼마 안 남음/);
+  w.bank.vault = 25; assert.match(bankHtml(w), /data-tone="low"[\s\S]*⚠️ 빠듯함/);
+  w.bank.vault = 61; assert.match(bankHtml(w), /class="sum" data-tone="ok"[\s\S]*✅ 알맞음/, "품삯 몫 60 × P 위: 머리 색과 낱말이 같은 경고 얼굴(vaultFace) — 예전엔 색은 vaultState, 낱말은 vaultLook");
   w.bank.vault = 1; assert.match(bankHtml(w), /data-tone="empty"[\s\S]*바닥/);
   w.bank.owed = 4; assert.match(bankHtml(w), /밀린 품삯 🪙4/);
   const opened = bankHtml(w, (k, t, html, o) => `<details class="more" data-more="${k}"${k === "bank.town" ? " open" : ""}>${html}</details>`);
@@ -36,13 +37,13 @@ test("은행 앱: 오늘 들어온 돈 − 나간 돈 = 오늘 금고 변화, �
   w.units.find(u => u.name === "황금").state = "Idle";
   const s = spotFor(w, "house"), h = w.placeBuilding("house", s[0], s[1], 0, null, 1e9).building;
   mini.coins = 12; assert.ok(w.buyHouse(mini, h));                                  // 계약금 12 + 대출 18
-  const s2 = spotFor(w, "house"); assert.ok(w.placeBuilding("house", s2[0], s2[1], 0).ok);   // 설계비 10
+  const s2 = spotFor(w, "house"); assert.ok(w.placeBuilding("house", s2[0], s2[1], 0).ok);   // 값 없는 건설: 장부에 안 적힘
   w.deposit(5, "tax"); w.payWage(w.units[0]);                                        // 세금 5 · 품삯
   const f = dayFlow(todayOf(w));
   assert.equal(f.inSum - f.outSum, w.bank.vault - v0, "오늘 +/− = 금고 변화");
   assert.equal(f.lent, 18);
   const html = bankHtml(w);
-  assert.match(html, /🏠 집 계약금<\/td><td>12</); assert.match(html, /📐 설계비<\/td><td>10</); assert.match(html, /🧾 세금<\/td><td>5</);
+  assert.match(html, /🏠 집 계약금<\/td><td>12</); assert.doesNotMatch(html, /📐 설계비/, "설계비 줄은 예전 장부에만"); assert.match(html, /🧾 세금<\/td><td>5</);
   assert.match(html, /<tr class="zero"><td>🧣 옷<\/td><td>0</, "0인 줄은 흐리게");
   assert.match(html, /빌려준 집값 🪙18/);
   // 대출 줄 = loanInfo

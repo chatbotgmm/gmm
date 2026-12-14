@@ -2,8 +2,8 @@
 //  · STATE_LABEL · stateLabelOf: 지금 하는 일 글귀(모든 UnitState)
 //  · bodyTempOf: 체온(숫자 · 0~100 · 색 상태 — 39° 이하 cold · 41° 이상 hot)
 //  · gullChips: 살림 글(개인 돈 · 집/대출 · 밀린 품삯 · 입은 옷 · 병 · 공사 짐). 없는 칸은 빈 글 — 갈매미 상세가 씀
-//  · giftPickHtml: 🎁 선물 판(내 주머니 개수 · 취향 · 주머니 목록 — 좋아하는 것 ♥ 먼저, 도장 선물 ⭐ 정 ×2)
-//  · stampShopHtml · stampBuyText: 📋 도장 가게(🎁 귀한 선물 8 · 🛋 한정 가구 4)와 산 뒤 안내 글
+//  · giftPickHtml: 🎁 선물 판(내 주머니 개수 · 취향 · 주머니 목록 — 단추마다 아는 반응 「좋아해요 · 그냥 그래요 · 싫어해요 · 잘 모르겠어요」, 좋아하는 것 ♥ 먼저, 도장 선물 ⭐ 정 ×2)
+//  · stampShopHtml · stampBuyText: 📋 도장 가게(🎁 귀한 선물 8 · 🛋️ 한정 가구 4)와 산 뒤 안내 글
 //  · petButtonOf: ♥ 쓰다듬기 단추 — 쉬는 동안 ♥ 둘레 동그라미가 차오르는 정도(숫자 없음)와 글·읽어 주는 이름
 //  · 가독성 개편(#31): gullPills(경고 알약 고르기, 최대 2개) · gullCellsOf(기분·배·기운 세 칸) · gullCardOf(카드에 남는 것만) · gullMiniLine(접힌 카드 둘째 줄)
 //    · gullDetailHtml(갈매폰 갈매미 상세: 카드에서 뺀 것을 모두 — 성장 노트 · 몸 상태 · 살림 · 이 갈매미는)
@@ -15,19 +15,26 @@ import { personaOf, formOf, DISP_INFO, DISPS, GROWTH_LABEL, topGrowth, isCalling
 import { JOBS } from "../data/catalog.js";
 import { newsDay } from "../world/news.js";
 /** 둘이 사는 집이면 같이 사는 갈매미 이름(" · 💞 같이 사는 A") */
-const housemate = (u, b, world) => { const o = residentsOf(b).filter(id => id !== u.unitId).map(id => world.units?.find(x => x.unitId === id)?.name).filter(Boolean); return o.length ? ` · 같이 사는 ${o.join(", ")}` : ""; };
+const housemate = (u, b, world) => { const o = residentsOf(b).filter(id => id !== u.unitId).map(id => world.units?.find(x => x.unitId === id)?.name).filter(Boolean); return o.length ? `, 같이 사는 ${o.join(", ")}` : ""; };
 import { SICK, secsLeft } from "../world/health.js";
 import { bodyState, COLD_AT, HOT_AT } from "../world/climate.js";
-import { GIFT_CAT_NAME, giftables, pocketCount, giftTier, bondStage, giftDef, STAMP_GIFT_BOND, petCoolLeft, petCoolDone } from "../world/bond.js";
+import { bagIcon } from "./bagView.js";
+import { GIFT_CAT_NAME, giftables, pocketCount, bondStage, bondReached, giftKnown, missesYou, giftDef, STAMP_GIFT_BOND, petCoolLeft, petCoolDone } from "../world/bond.js";
 import { stashList } from "../world/belongings.js";
 import { ITEMS_ORDER, ITEM_ICON } from "../world/economy.js";
 import { STAMP_SHOP, STAMP_GIFTS, stampCost } from "../world/daily.js";
-import { valueRows } from "./hudParts.js";
+import { dreamEvoHtml } from "./dreamShopView.js";
+import { valueRows, factRow } from "./hudParts.js";
 import { VIEW, leftWord, moodFace } from "./viewPrefs.js";
 import { HUNGRY, OVERFULL, isLazy } from "../world/jobs.js";
 import { fatigueMult, chronoLabel, isNocturnal } from "../units/chrono.js";
+import { lightLineOf } from "../world/nightLight.js";
+import { dutyJobLine, careerLine, isProFor, holdJob, isDutyJob, dutyDays, JOB_DAYS } from "../world/duty.js";
 import { BOND_STAGES, bondHearts } from "../world/bond.js";
 import { RARITY, TRIBES } from "../data/catalog.js";
+import { leavePills } from "../world/leaving.js";
+import { AGR } from "../agents/residentAgent.js";
+import * as CH from "../units/chrono.js";
 
 /** ♥ 쓰다듬기 단추(따라가기 카드 행동 줄). now = 실제 시각(world.nowMs). away = 집 안·들고 있음(그땐 꺼짐).
  *  쉬는 동안(bond.js PET_COOL_MS): cool = true, fill = 동그라미가 찬 정도 0~1(1/200 단위로 끊어 같은 값이면 화면을 안 건드림), 글은 "쉬는 중".
@@ -47,7 +54,8 @@ export const STATE_LABEL = { [UnitState.Forage]: "씨앗 찾는 중", [UnitState
   [UnitState.Sleep]: "자는 중", [UnitState.Curious]: "구경하러 가는 중", [UnitState.GoSwim]: "헤엄치러 가는 중", [UnitState.Swim]: "헤엄치는 중", [UnitState.GoBank]: "은행에 팔러 가는 중", [UnitState.GoMarket]: "시장 가는 중", [UnitState.GoShore]: "바닷가로 먹이 잡으러", [UnitState.GoImprove]: "동네 고치러 가는 중", [UnitState.Improve]: "동네 고치는 중", [UnitState.GoSit]: "벤치로 가는 중", [UnitState.Sit]: "벤치에 앉아 쉬는 중", [UnitState.Faint]: "😵 쓰러져 있어요",
   [UnitState.GoTrade]: "시장으로 가는 중", [UnitState.Trade]: "장사 중", [UnitState.GoFarm]: "밭으로 가는 중", [UnitState.Farm]: "밭일 중",
   [UnitState.GoFest]: "축제 광장으로 가는 중", [UnitState.GoGather]: "등대 앞으로 가는 중", [UnitState.Inside]: "건물 안", [UnitState.GoToFurniture]: "가구로 가는 중", [UnitState.Interact]: "가구 쓰는 중", [UnitState.Held]: "들려 있음",
-  [UnitState.GoFetch]: "공사 재료 가지러 은행 가는 중", [UnitState.GoWater]: "물 뜨러 가는 중", [UnitState.Water]: "밭에 물 주는 중" };
+  [UnitState.GoFetch]: "공사 재료 가지러 은행 가는 중", [UnitState.GoWater]: "물 뜨러 가는 중", [UnitState.Water]: "밭에 물 주는 중", [UnitState.GoCook]: "🍳 부엌으로 가는 중", [UnitState.Cook]: "🍳 요리하는 중",
+  [UnitState.GoAgent]: "마음먹은 곳으로 가는 중", [UnitState.Protest]: "✊ 광장에서 항의 중" };
 /** 지금 하는 일 글: 물 들고 가면 "밭에 물 주러 가는 중", 물가에서 뜨는 중이면 "물 뜨는 중" */
 export function stateLabelOf(u) {
   const has = (u.can || 0) > 0;
@@ -94,13 +102,13 @@ export function gullChips(u, world) {
     home: !eco ? "" : loan ? (VIEW.adv ? `🏠 집값 ${loan.left} 남음` : "🏠 집값 갚는 중") : homeB ? `🏠 ${BUILDINGS[homeB.defId]?.name ?? "집"}${housemate(u, homeB, world)}` : "🏠 집 없음",
     wage: (u.wageOwed || 0) > 0 ? (VIEW.adv ? `💸 밀린 품삯 ${u.wageOwed}` : "💸 품삯이 밀렸어요") : "",
     wear: wear ? `${wear} 입음` : "",
-    sick: sd ? `${sd.icon} ${sd.name}${u.sick.med ? " · 💊" : ""} · ${sickLeftText(sickLeftOf(u, world))}` : "",
+    sick: sd ? `${sd.icon} ${sd.name}${u.sick.med ? " 💊" : ""}, ${sickLeftText(sickLeftOf(u, world))}` : "",
     load: load ? `📦 짐 ${load}` : "",
   };
 }
 
 // ---- 모습·성향(evolve.js): 갈매미 상세 🌱 성장 노트의 첫 줄(변신한 갈매미는 카드에 짧은 줄 formShortOf)
-export const FORM_ICONS = { "기본": "🥚", "물방울": "💧", "그림자": "🌑", "불씨": "🔥", "목수": "🪚", "꽃": "🌼", "황금": "👑", "자이언트": "🗿", "미니": "🐣" };
+export const FORM_ICONS = { "기본": "🥚", "물방울": "💧", "그림자": "🌑", "불씨": "🔥", "목수": "🪚", "꽃": "🌼", "황금": "👑", "자이언트": "🗿", "미니": "🐣", "정령": "🪷", "어인": "🐟", "고블린": "🗡️", "노움": "🔧", "도깨비": "👹" };
 /** 모습 줄: 변신 전 "🥚 기본 갈매미, 성향은 아직 몰라요" · 변신 뒤 "💧 물방울 갈매미, 🌊 물가 성향. 낚시꾼 일이 잘 맞아요" · 든든한 기본 */
 export function formLineOf(u) {
   const line = formLineBase(u);
@@ -111,12 +119,13 @@ function formLineBase(u) {
   if (!u.evo) return `${icon} ${f} 갈매미, 성향은 아직 몰라요`;
   const d = DISP_INFO[u.disp], fj = JOBS[formJob(f)], disp = d ? `, ${d.icon} ${d.name} 성향` : "";
   if (u.evo.stayed) return `🪨 든든한 기본 갈매미${disp}`;
+  if (fj && isDutyJob(u.job)) return `${icon} ${f} 갈매미${disp}. ${fj.name} 일이 맞았는데 지금은 ${JOBS[u.job].name} 일을 해요`;   // 🎓 전직한 갈매미(world/duty.js): 천직 일을 더는 안 함
   return `${icon} ${f} 갈매미${disp}${fj ? `. ${fj.name} 일이 ${isCalling(f, u.job) ? "천직이에요 ✓" : "잘 맞아요"}` : ""}`;
 }
 // ---- 따라가기 카드(가독성 개편 #31): 이름 → 지금 하는 일 → 경고 알약(최대 2개) → 기분·배·기운 세 칸 → 행동.
 //      나머지(종족·등급·체질 · 모습 줄 · 성장 칸 · 체온 막대 · 친구·재미 · 칩 줄 · 자세히)는 갈매폰 갈매미 상세(gullDetailHtml)로
 /** 지금 하는 일(건물 안이면 "작은 집 안") */
-export const doingOf = (u, world) => { const b = u.insideBuildingId && world.buildings?.get(u.insideBuildingId); return b ? `${BUILDINGS[b.defId]?.name ?? "건물"} 안` : stateLabelOf(u); };
+export const doingOf = (u, world) => { const b = u.insideBuildingId && world.buildings?.get(u.insideBuildingId); return b ? `${BUILDINGS[b.defId]?.name ?? "건물"} 안${world.atPost?.(u) ? ", 당번 중" : ""}` : stateLabelOf(u); };   // 🧑‍🍳 당번 자리(world/duty.js)
 /** 변신 예고: "today"(오늘 변신 차례 · 반짝이는 중) · "soon"(내일 차례, 전날 예고) · null. 변신했거나 성향이 없으면 null */
 export function evoSoonOf(u, world) {
   if (!u || u.evo || !u.disp) return null;
@@ -132,7 +141,8 @@ export const PILL_ORDER = ["sick", "wage", "temp", "hungry", "lazy", "chrono", "
  *  체질 알약은 실제로 기운이 더 빨리 닳을 때만(chrono fatigueMult > 1): 밤 성향이 숨은 기본 갈매미(halfNight)는 밤에 덜 지치니 「밤이라 더 빨리 지쳐요」가 뜨지 않음 */
 export function gullPills(u, world, max = 2) {
   const out = [], sd = u.sick && (SICK[u.sick.kind] || SICK.cold);
-  if (sd) out.push({ key: "sick", tone: "danger", text: `${sd.icon} ${sd.name}${u.sick.med ? " 💊" : ""} · ${sickLeftText(sickLeftOf(u, world))}`, short: `${sd.icon} ${sd.name}` });
+  out.push(...leavePills(u));                                 // 🧳 떠날까 고민 중(world/leaving.js): 가장 먼저 — 까닭과 도울 길(자세히 보기는 긴 글)
+  if (sd) out.push({ key: "sick", tone: "danger", text: `${sd.icon} ${sd.name}${u.sick.med ? " 💊" : ""}, ${sickLeftText(sickLeftOf(u, world))}`, short: `${sd.icon} ${sd.name}` });
   if ((u.wageOwed || 0) > 0) out.push({ key: "wage", tone: "danger", text: VIEW.adv ? `💸 밀린 품삯 ${u.wageOwed}` : "💸 품삯이 밀렸어요", short: "💸 품삯" });
   const bt = bodyTempOf(u);
   if (bt?.tone) { const w = bt.tone === "hot" ? "🥵 더워요" : bt.word === "꽁꽁" ? "🥶 꽁꽁 얼었어요" : "🥶 추워요";
@@ -140,7 +150,8 @@ export function gullPills(u, world, max = 2) {
   const full = u.full ?? 80;
   if (full < HUNGRY) out.push({ key: "hungry", tone: "danger", text: "🍗 배고파서 일이 느려요", short: "🍗 배고파요" });
   else if (isLazy(u)) out.push({ key: "lazy", tone: "low", text: "😪 배불러서 게을러요", short: "😪 게을러요" });
-  if (!restingNow(u) && fatigueMult(u, world) > 1) out.push({ key: "chrono", tone: "info", text: world.isNight ? "🌙 밤이라 더 빨리 지쳐요" : "☀ 낮이라 더 빨리 지쳐요" });
+  if (missesYou(u)) out.push({ key: "miss", tone: "low", text: "💭 보고 싶어해요", long: "💭 오래 못 챙겨 줘서 보고 싶어해요. 쓰다듬어 주세요" });   // 정이 옅어지는 중(bond.js fadeBond): 쓰다듬거나 좋아하는 선물이면 멈춤
+  if (!restingNow(u) && fatigueMult(u, world) > 1) out.push({ key: "chrono", tone: "info", text: world.isNight ? "🌙 밤엔 ⚡ 빨리 닳아요" : "☀️ 낮엔 ⚡ 빨리 닳아요" });
   const soon = evoSoonOf(u, world);
   if (soon) out.push({ key: "evo", tone: "grow", act: "growth", text: "🌱 성향 맞히기 ›", aria: `${soon === "today" ? "오늘" : "곧"} 무언가 달라질 것 같아요. 성향 맞히기`, long: soon === "today" ? "✨ 오늘 무언가 달라질 것 같아요" : "🌱 곧 무언가 달라질 것 같아요" });
   return out.slice(0, max);
@@ -163,20 +174,28 @@ export function formShortOf(u) {
   if (!u.evo) return "";
   if (u.evo.stayed) return "🪨 든든한 기본 갈매미";
   const f = formOf(u), icon = FORM_ICONS[f] || "🥚", fj = JOBS[formJob(f)];
-  return fj && isCalling(f, u.job) ? `${icon} ${f} · ${fj.name} 천직 ✓` : `${icon} ${f} 갈매미`;
+  return fj && isCalling(f, u.job) ? `${icon} ${f}, ${fj.name} 천직 ✓` : `${icon} ${f} 갈매미`;
 }
 /** 카드에 남는 것만(순수): 이름 · 직업 · 하트와 사이 · (변신했으면 모습 한 줄) · 지금 · 알약 · 세 칸 · 성장 노트 링크 글 */
 export function gullCardOf(u, world) {
   const job = JOBS[u.job] || { icon: "🐦", name: "갈매미" }, notes = u.evo ? 0 : (u.notes?.length || 0);
-  return { name: `${u.title ? u.title + " " : ""}${u.name}`, job: `${job.icon} ${job.name}`, hearts: bondHearts(u.bond), stage: BOND_STAGES[bondStage(u.bond)].name,
-    form: formShortOf(u), now: doingOf(u, world), pills: gullPills(u, world), cells: gullCellsOf(u),
-    growth: notes ? `🌱 성장 노트 · 단서 ${notes} ›` : "🌱 성장 노트 ›" };
+  const duty = world?.dutyOf?.(u);                                               // 🧑‍🍳 당번(world/duty.js): 근무 중이면 "🌾 농부 쉼, ☕ 당번 중", 근무 시간 밖이면 "🌾 농부, ☕ 바리스타"
+  const career = duty ? careerLine(u, duty.role, holdJob(u, world?.units || [])) : "";   // 🎓 전직 진행도 "☕ 바리스타까지 2/3일"(이미 그 직업이면 없음)
+  return { name: `${u.title ? u.title + " " : ""}${u.name}`, job: dutyJobLine(`${job.icon} ${job.name}`, duty?.role, !!world?.onShiftNow?.(u), isProFor(u, duty?.role)), hearts: bondHearts(u.bond), stage: BOND_STAGES[bondStage(u.bond)].name,
+    career, form: [formShortOf(u), career].filter(Boolean).join(", "), now: doingOf(u, world), pills: gullPills(u, world), cells: gullCellsOf(u),
+    growth: notes ? `🌱 성장 노트, 단서 ${notes} ›` : "🌱 성장 노트 ›", ...gullBadgeOf(u, duty?.role) };
+}
+/** 카드 이름 옆 작은 그림(2026-12-08 「UI가 화면을 너무 가림」: 「🔥 불씨, 광부 천직 ✓」 · 「☕ 바리스타까지 2/3일」 글 줄 대신).
+ *  badge: 변신한 모습 아이콘(변신 전은 "") · calling: 천직 일을 하는 중이면 true(이름표 금색) · dots: 전직까지 쌓인 근무일 ●●○(없으면 "") */
+export function gullBadgeOf(u, role = null) {
+  const f = u.evo && !u.evo.stayed ? formOf(u) : "", n = role && !isProFor(u, role) ? Math.min(dutyDays(u, role), JOB_DAYS) : 0;
+  return { badge: u.evo ? (u.evo.stayed ? "🪨" : FORM_ICONS[f] || "") : "", calling: !!f && isCalling(f, u.job) && !isDutyJob(u.job), dots: n > 0 ? "●".repeat(n) + "○".repeat(JOB_DAYS - n) : "" };
 }
 /** 접힌 카드 둘째 줄: 급한 알약(병·품삯·체온·배고픔·게으름)이 있으면 그 짧은 글을 앞에, 없으면 지금 하는 일 뒤에 기분 얼굴(🔧 자세히 보기는 숫자) */
 export function gullMiniLine(u, world, card = gullCardOf(u, world)) {
   const urgent = card.pills.find(p => p.short);
-  if (urgent) return `${urgent.short} · ${card.now}`;
-  return `${card.now} · ${VIEW.adv ? `😊${Math.round(u.sat ?? 50)} 🍗${Math.round(u.full ?? 80)}` : moodFace(u.sat ?? 50)}`;
+  if (urgent) return `${urgent.short}, ${card.now}`;
+  return `${card.now} ${VIEW.adv ? `😊${Math.round(u.sat ?? 50)} 🍗${Math.round(u.full ?? 80)}` : moodFace(u.sat ?? 50)}`;
 }
 
 // ---- 갈매폰 갈매미 상세(카드의 「자세히 ›」 · 「🌱 성장 노트 ›」 · 갈매미 목록이 모두 여기로). 카드에서 뺀 것을 하나도 잃지 않게 모두 보여 줌
@@ -202,8 +221,8 @@ export function gullDetailParts(u, world, extra = {}) {
   const n = u.needs || {}, bt = bodyTempOf(u), ch = gullChips(u, world), job = JOBS[u.job], tr = TRIBES[u.tribe], rar = RARITY[u.rarity] || RARITY.common;
   const out = [];
   // 머리: 카드와 같은 핵심(이름 · 직업 · 사이 · 지금 · 알약 모두 · 세 칸)
-  out.push(`<div class="gd-head"><div class="gd-top"><b class="gd-name">${gvEsc(card.name)}</b><span class="gd-sub">${gvEsc(card.job)} · <span class="hearts" aria-hidden="true">${card.hearts}</span> ${card.stage}</span></div>` +
-    `<p class="gd-now"><span class="gd-lab">지금</span> ${gvEsc(card.now)}</p>` +
+  out.push(`<div class="gd-head"><div class="gd-top"><b class="gd-name">${gvEsc(card.name)}</b><span class="gd-sub">${gvEsc(card.job)}  <span class="hearts" aria-hidden="true">${card.hearts}</span> ${card.stage}</span></div>` +
+    `<p class="gd-now"><span class="gd-lab">지금</span> ${gvEsc(card.now)}</p>` + (card.career ? `<p class="gd-now"><span class="gd-lab">전직</span> ${gvEsc(card.career)}</p>` : "") +
     `${(() => { const ps = gullPills(u, world, Infinity); return ps.length ? `<div class="gd-pills">${ps.map(pillHtml).join("")}</div>` : ""; })()}` +
     `<div class="gd-cells">${card.cells.map(cellHtml).join("")}</div></div>`);
   // 🌱 성장 노트: 모습 줄 · (변신 전) 예고 · 요즘 · 관찰 노트 · 성향 맞히기 규칙 한 줄 + 칩 8개(4×2, 44px)
@@ -216,6 +235,7 @@ export function gullDetailParts(u, world, extra = {}) {
     g.push(`<div class="gd-notes"><b>🔍 관찰 노트</b>${notes.length ? `<ul>${notes.map(x => `<li>${gvEsc(x.text)}${x.n > 1 ? ` ×${x.n}` : ""}</li>`).join("")}</ul>` : `<p class="dim">하는 짓을 잘 보면 타고난 성향이 보여요</p>`}</div>`);
     g.push(`<p class="gd-rule">성향 맞히기: 변신하는 날 맞히면 도장 +1${u.guess ? `. 고른 성향 ${DISP_INFO[u.guess]?.icon ?? ""} ${DISP_INFO[u.guess]?.name ?? ""}` : ""}</p>`);
     g.push(`<div class="gd-guess" role="group" aria-label="성향 맞히기">${DISPS.map(d => `<button type="button" data-guess="${d}" aria-pressed="${u.guess === d}"${u.guess === d ? ` class="on"` : ""}>${DISP_INFO[d].icon} ${DISP_INFO[d].name}</button>`).join("")}</div>`);
+    g.push(dreamEvoHtml(u, world, FORM_ICONS));   // 🫧 꿈으로 변신 쪽 엿보기·살짝 기울이기(꿈방울, world/dreamShop.js)
   }
   out.push(`<section class="gd-sec" id="gdGrowth"><h4>🌱 성장 노트</h4>${g.join("")}</section>`);
   // 💗 몸 상태: 세 칸의 낱말(🔧 숫자) · 체온 · 친구 · 재미 · 병 · 면역 · 기분 까닭
@@ -223,16 +243,22 @@ export function gullDetailParts(u, world, extra = {}) {
   const [cm, cf, ce] = card.cells, sd = u.sick && (SICK[u.sick.kind] || SICK.cold);
   const body = gdRows([
     [`${cm.icon} 기분`, `${cm.word}${num(cm.num)}`], ["🍗 배", `${cf.word}${num(cf.num)}`], ["⚡ 기운", `${ce.word}${num(ce.num)}`],
-    ["🌡 체온", bt ? `${bt.tone ? (bt.tone === "cold" ? "🥶 " : "🥵 ") : ""}${bt.word || "알맞아요"}${VIEW.adv ? ` <span class="dim">${bt.text}</span>` : ""}` : ""],
+    ["🌡️ 체온", bt ? `${bt.tone ? (bt.tone === "cold" ? "🥶 " : "🥵 ") : ""}${bt.word || "알맞아요"}${VIEW.adv ? ` <span class="dim">${bt.text}</span>` : ""}` : ""],
     ["🧡 친구", `${socialWord(n.social ?? 0)}${num(n.social ?? 0)}`], ["🎈 재미", `${funWord(n.fun ?? 0)}${num(n.fun ?? 0)}`],
     ["🤧 병", sd ? gvEsc(ch.sick.replace(/^\S+ /, "")) : ""],
-    ["🛡 면역", (u.immune || 0) > 0 ? `${VIEW.adv ? `${fmtLeft(u.immune)} 동안` : "한동안"} 감기에 안 걸려요` : ""],
+    ["🛡️ 면역", (u.immune || 0) > 0 ? `${VIEW.adv ? `${fmtLeft(u.immune)} 동안` : "한동안"} 감기에 안 걸려요` : ""],
   ]);
   let why = "";
   if (u.satParts?.length && VIEW.adv) why = `<p class="gd-why"><b>😊 만족도 내역</b></p>${valueRows(u.satParts.map(([nm, v]) => [nm, v, `${v > 0 ? "+" : ""}${v}`]))}`;
   else if (u.satParts?.length) { const good = u.satParts.filter(p => p[1] > 0 && p[0] !== "기본").map(p => gvEsc(p[0])), bad = u.satParts.filter(p => p[1] < 0).map(p => gvEsc(p[0]));
     why = `<p class="gd-why">${good.length ? `👍 ${good.join(", ")}` : ""}${good.length && bad.length ? "<br>" : ""}${bad.length ? `👎 ${bad.join(", ")}` : ""}${good.length || bad.length ? "" : `<span class="dim">기분은 그냥 그래요</span>`}</p>`; }
   out.push(`<section class="gd-sec"><h4>💗 몸 상태</h4>${body}${why}</section>`);
+  // 🧠 생각과 기억(주민 에이전트, agents/): 속마음 · 마지막 한마디 · 중요한 기억 5개(🗣️ 소문은 몇 다리 건너 들었는지) · 소문으로 오르내린 만족도
+  { const a = u.agent, mem = a ? AGR.agTopMem(u, 5) : [], md = AGR.agMoodPart(u);
+    const rows = gdRows([["💭 속마음", a?.thought ? gvEsc(a.thought) : `<span class="dim">아직 별생각 없어요</span>`], ["💬 한마디", a?.line ? `「${gvEsc(a.line)}」` : ""],
+      ["📣 소문·여론", md ? `만족도 ${md > 0 ? "+" : ""}${md}` : ""]]);
+    const list = mem.length ? `<ul class="gd-mem">${mem.map(m => `<li>${m.origin === "RUMOR" ? `🗣️ ${gvEsc(m.text)} <span class="dim">(${m.hop}다리 건너 들음)</span>` : `👀 ${gvEsc(m.text)}`}${VIEW.adv ? ` <span class="dim">중요도 ${m.imp}</span>` : ""}</li>`).join("")}</ul>` : `<p class="dim">아직 기억해 둔 일이 없어요</p>`;
+    out.push(more("gd.mind", "🧠 생각과 기억", rows + list, { open: false, note: mem.length ? `기억 ${a.mem.length}` : "" })); }
   // 🏠 살림: 돈 · 집(같이 사는 이 · 🏠 집 보기) · 밀린 품삯 · 입은 옷 · 짐 · 소지품 · 일감 가방 · 가진 옷
   const homeB = u.home && world.buildings?.get(u.home);
   const st = stashList(u), bag = world.economy ? ITEMS_ORDER.filter(k => u.inv?.[k]).map(k => `${ITEM_ICON[k]}${u.inv[k]}`).join(" ") : null;
@@ -245,7 +271,7 @@ export function gullDetailParts(u, world, extra = {}) {
     ["📦 짐", ch.load ? gvEsc(ch.load.replace(/^📦 짐 /, "")) : ""],
     ["🎒 소지품", st.length ? st.map(s => `${s.kind === "fish" ? "🐟" : "🎁"} ${gvEsc(s.name)} ×${s.n}${s.furniture ? ", 집에 둠" : ""}`).join(", ") : `<span class="dim">아직 모은 게 없어요</span>`],
     ["👜 일감 가방", bag == null ? "" : bag || `<span class="dim">비었음</span>`],
-    ["🧣 가진 옷", has.length ? has.join(", ") : `<span class="dim">없음. 추워 보면 잡화점에서 스스로 사요</span>`],
+    ["🧣 가진 옷", has.length ? has.join(", ") : `없음 <span class="fact">🧣 추우면 스스로 삼</span>`],
   ]) + (homeB ? `<button type="button" class="gd-go" data-gd="home">🏠 집 보기</button>` : "");
   out.push(more("gd.life", "🏠 살림", life, { open: true, note: world.economy ? `🪙 ${Math.floor(u.coins || 0)}` : "" }));
   // 🐦 이 갈매미는: 종족 · 등급 · 체질 · 직업 · 좋아하는 일 · 단짝 · 일 속도
@@ -253,20 +279,25 @@ export function gullDetailParts(u, world, extra = {}) {
     ["종족", tr ? `${tr.icon} ${gvEsc(u.tribe)}, ${gvEsc(tr.desc)}` : gvEsc(u.tribe || "")],
     ["등급", gvEsc(rar.name)],
     ["체질", gvEsc(chronoLineOf(u))],
+    ...(CH.isOverworker(u) ? [["일 버릇", "💪 무리파: 지쳐도 쉬지 않고 일하다 자주 쓰러져요"]] : []),
+    ["🌙 밤길", gvEsc(lightLineOf(u))],                                       // 어둠을 겪고 불빛을 배운 만큼(world/nightLight.js). 배운 게 적으면 줄 없음
     ["직업", job ? `${job.icon} ${gvEsc(job.name)}` : ""],
     ["좋아하는 일", gvEsc(extra.fav || "아직 몰라요")],
     ["가장 친한 이", extra.friend ? gvEsc(extra.friend) : ""],
-    ["일 속도", gvEsc(effText(u.eff).replace(/^일 속도: /, ""))],
+    ["일 속도", isDutyJob(u.job) ? "" : gvEsc(effText(u.eff).replace(/^일 속도: /, ""))],   // 당번 직업은 원래 직업 일이 없어 뺌
   ]);
   out.push(more("gd.about", "🐦 이 갈매미는", about, { open: true, note: `${tr ? tr.icon + " " : ""}${u.tribe || ""}` }));
   return { head: out[0], body: out.slice(1).join("") };
 }
 
 /** 이 갈래를 좋아하는 갈매미 이름(PERSONA): best는 "모두" */
-export const likersOf = (cat, units = null) => cat === "best" ? ["모두"] : units ? units.filter(u => bondStage(u.bond) >= 1 && personaOf(u).likes?.includes(cat)).map(u => u.name)   // 마을 갈매미 중 아는 사이(♥ 1) 이상인 갈매미만(취향을 알게 된 갈매미)
+export const likersOf = (cat, units = null) => cat === "best" ? ["모두"] : units ? units.filter(u => bondReached(u) >= 1 && personaOf(u).likes?.includes(cat)).map(u => u.name)   // 마을 갈매미 중 아는 사이(♥ 1)에 닿아 본 갈매미만(취향을 알게 된 갈매미 — 정이 옅어져도 잊지 않음)
   : Object.keys(PERSONA).filter(n => PERSONA[n].likes?.includes(cat));
 
-/** 🎁 선물 판. 하트 1개부터 취향을 알려 주고 좋아하는 것을 ♥ 표시로 앞에. 도장 선물은 ⭐ 정 ×2 */
+/** 🎁 선물 판. 하트 1개에 닿아 본 갈매미는 취향을 다 알려 주고, 그 전에는 건네 본 갈래·꿈에서 들은 것만(bond.js giftKnown).
+ *  좋아하지 않는 걸 주면 정이 줄어드니 단추마다 아는 반응을 붙임(GIFT_TAG): 좋아해요 ♥ → 따뜻한 옷 → 잘 모르겠어요 → 그냥 그래요 → 싫어해요 순서.
+ *  도장 선물의 「정 ×2」는 오를 수 있을 때만(좋아함·모름) */
+export const GIFT_TAG = { 2: "좋아해요", 1: "그냥 그래요", 0: "싫어해요", u: "잘 모르겠어요", warm: "따뜻한 옷" };
 /** 선물 판을 카드 위에 쌓았을 때 카드 + 판이 화면에서 차지하는 몫이 이보다 크면 판을 카드 안(알약·세 칸 자리)으로 옮김(가독성 개편 #31 2-3) */
 export const GIFT_SWAP = 0.6;
 /** cardTop: 카드 위 끝(px) · panelH: 판 높이 · vh: 화면 높이. 판을 카드 바로 위(gap)에 쌓았을 때 판 위 끝부터 화면 아래까지(카드 · 그 밑 🔨·📱 줄 포함)가 화면 GIFT_SWAP를 넘으면 true.
@@ -276,35 +307,39 @@ export const giftSwaps = (cardTop, panelH, vh, gap = 6) => vh > 0 && panelH > 0 
 export const GIFT_IN_MIN = 0.6;
 
 export function giftPickHtml(u, world) {
-  const p = personaOf(u) || {}, know = bondStage(u.bond) >= 1, names = c => c.map(k => GIFT_CAT_NAME[k]).filter(Boolean).join(", ");
-  const list = giftables(world).map((g, i) => ({ ...g, i, liked: know && giftTier(u, g.id) === 2 }))
-    .sort((a, b) => (b.liked - a.liked) || (a.i - b.i));
+  const p = personaOf(u) || {}, know = bondReached(u) >= 1, names = c => c.map(k => GIFT_CAT_NAME[k]).filter(Boolean).join(", ");
+  const key = g => g.cat === "warm" ? "warm" : g.x ?? "u", order = { 2: 4, warm: 3, u: 2, 1: 1, 0: 0 };
+  const list = giftables(world).map((g, i) => ({ ...g, i, x: giftKnown(u, g.id) }))
+    .sort((a, b) => (order[key(b)] - order[key(a)]) || (a.i - b.i));
   const n = pocketCount(world) + list.filter(g => g.kind === "fish").reduce((s, g) => s + g.n, 0);
-  const hint = know && p.likes?.length ? `${gvEsc(u.name)}의 취향: ♥ ${names(p.likes)}${p.dislikes?.length ? ` · 음… ${names(p.dislikes)}` : ""}` : `${gvEsc(u.name)}에게 무엇을 줄까요? 건네 보면 좋아하는 걸 알 수 있어요.`;
-  const icon = g => g.clothes ? "🧣" : g.stampGift ? "⭐" : g.kind === "fish" ? "🐟" : "🎁";
-  const btn = g => `<button data-gift="${gvEsc(g.id)}">${g.liked ? "♥ " : ""}${icon(g)} ${gvEsc(g.name)} ×${g.n}${g.stampGift ? ` <small>정 ×${STAMP_GIFT_BOND}</small>` : ""}</button>`;
-  return `<p class="gp-head"><b>🎁 내 주머니 ${n}개</b></p><p class="dim">${hint}</p>` + (list.length ? `<div class="gifts">${list.map(btn).join("")}</div>`
-    : `<p>바닷가·마을의 ✨ 반짝이를 주우면 선물할 수 있어요 · 귀한 선물은 📋 도장 가게에서</p>`);
+  const hint = factRow(!know ? [{ icon: "❔", text: "취향 아직 몰라요" }, { icon: "💔", text: "안 좋아하는 건 정 ↓" }]
+    : p.likes?.length ? [{ icon: "♥", text: names(p.likes), tone: "ok" }, p.dislikes?.length ? { icon: "👎", text: names(p.dislikes), tone: "low" } : null, { icon: "💔", text: "그 밖은 정 조금 ↓" }]
+    : [{ icon: "🤲", text: "선물보다 쓰다듬기 ♥" }]);
+  const icon = g => g.clothes ? "🧣" : bagIcon(g.id);   // 배낭과 같은 그림(물건마다 다름)
+  const btn = g => { const k = key(g), up = g.stampGift && (k === 2 || k === "u");
+    return `<button data-gift="${gvEsc(g.id)}" data-x="${k}">${k === 2 ? "♥ " : ""}${icon(g)} ${gvEsc(g.name)} ×${g.n} <small>${GIFT_TAG[k]}${up ? `, 정 ×${STAMP_GIFT_BOND}` : ""}</small></button>`; };
+  return `<p class="gp-head"><b>🎁 내 주머니 ${n}개</b></p>${hint}` + (list.length ? `<div class="gifts">${list.map(btn).join("")}</div>`
+    : factRow([{ icon: "✨", text: "반짝이 주우면 선물" }, { icon: "📋", text: "귀한 선물은 도장 가게" }]));
 }
 
 /** 도장 가게 그리기 열쇠(산 수가 바뀌면 다시 그림) */
 export const stampShopKey = world => STAMP_SHOP.concat(STAMP_GIFTS).map(s => world.stampBought?.[s.id] || 0).join(",");
-/** 📋 도장 가게 안쪽: 🎁 귀한 선물(STAMP_GIFTS) · 🛋 한정 가구(STAMP_SHOP). 단추는 data-stamp(누르면 onStampBuy) */
+/** 📋 도장 가게 안쪽: 🎁 귀한 선물(STAMP_GIFTS) · 🛋️ 한정 가구(STAMP_SHOP). 단추는 data-stamp(누르면 onStampBuy) */
 export function stampShopHtml(world) {
   const stamps = world.stamps || 0, bought = id => world.stampBought?.[id] || 0;
   const row = (s, sw, sub) => { const c = stampCost(s);
-    return `<div class="sitem"><i style="background:${sw}"></i><div><b>${gvEsc(s.name)}</b><span class="dim">${sub}${bought(s.id) ? ` · ${bought(s.id)}개 받았어요` : ""}</span></div><button data-stamp="${gvEsc(s.id)}"${stamps < c ? " disabled" : ""}>도장 ${c}개</button></div>`; };
+    return `<div class="sitem"><i style="background:${sw}"></i><div><b>${gvEsc(s.name)}</b><span class="dim">${sub}${bought(s.id) ? `, ${bought(s.id)}개 받음` : ""}</span></div><button data-stamp="${gvEsc(s.id)}"${stamps < c ? " disabled" : ""}>도장 ${c}개</button></div>`; };
   const GIFT_SW = { letter: "#e8c66a", shiny: "#9fd0ff", plant: "#8fd18a", sea: "#f2a6c0", ice: "#cfe9f7", fish: "#f0b45a", best: "#f7d34a", warm: "#d9534f" };
   const gifts = STAMP_GIFTS.map(s => { const cat = giftDef(s.id)?.cat, who = likersOf(cat, world.units || []);
-    const sub = s.clothes ? "따뜻한 옷 · 누구나 고마워해요 · 주면 바로 둘러요 🧣" : `${GIFT_CAT_NAME[cat] || "선물"} · ♥ ${who.length ? who.map(gvEsc).join("·") : "?"} · 정 ×${STAMP_GIFT_BOND}`;
+    const sub = s.clothes ? "🧣 누구나 ♥, 바로 둘러요" : `${GIFT_CAT_NAME[cat] || "선물"}, ♥ ${who.length ? who.map(gvEsc).join(", ") : "?"}, 정 ×${STAMP_GIFT_BOND}`;
     return row(s, GIFT_SW[cat] || "#ddd", sub); }).join("");
-  const furn = STAMP_SHOP.map(s => { const f = FURNITURE[s.furniture]; return row(s, gvHex(f.colors[0]), `가구 · 아늑함 +${f.comfort}`); }).join("");
+  const furn = STAMP_SHOP.map(s => { const f = FURNITURE[s.furniture]; return row(s, gvHex(f.colors[0]), `가구, 🛋️ +${f.comfort}`); }).join("");
   return `<div class="sgroups"><div class="sgroup"><h5>🎁 귀한 선물 <span class="dim">🎁 주머니로</span></h5>${gifts}</div>` +
-    `<div class="sgroup"><h5>🛋 한정 가구 <span class="dim">🏠 집 꾸미기에서 놓아요</span></h5>${furn}</div></div>`;
+    `<div class="sgroup"><h5>🛋️ 한정 가구 <span class="dim">🎒 배낭에서 집을 골라 놓아요</span></h5>${furn}</div></div>`;
 }
 /** 도장 가게에서 산 뒤 안내 글(가구 · 선물 둘 다). josa: (말, 받침 있을 때, 없을 때) → 말+조사 */
 export function stampBuyText(id, ok, josa) {
-  if (!ok) return "도장이 모자라요 · 오늘의 부탁을 모두 들어주면 하나 받아요";
+  if (!ok) return "🏵️ 도장이 모자라요. 📋 오늘의 부탁을 다 들어주면 1개";
   const it = STAMP_SHOP.concat(STAMP_GIFTS).find(s => s.id === id); if (!it) return "도장 가게에 없는 물건이에요";
   const name = josa ? josa(it.name, "을", "를") : it.name;
   return `🏪 도장 가게에서 ${name} 받아 왔어요. ${it.furniture ? "🏠 집에 들어가 놓을 수 있어요" : `🎁 주머니에 넣었어요${it.clothes ? ". 건네면 바로 둘러요 🧣" : ""}`}`;

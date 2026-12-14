@@ -27,15 +27,15 @@ export const DAILY_POOL = [
     ok: w => w.units.length > 0 && giftables(w).length > 0, hit: ev => ev === "gift" ? 1 : 0 },
   { id: "wish", icon: "💭", need: 1, text: () => "소원 하나 들어주기",
     ok: w => w.wishes.length > 0, hit: ev => ev === "wishDone" ? 1 : 0 },
-  { id: "road", icon: "🖌", need: 5, text: () => "돌길이나 나무 데크 5칸 깔기",
+  { id: "road", icon: "🖌️", need: 5, text: () => "돌길이나 나무 데크 5칸 깔기",
     ok: () => true, hit: (ev, e) => ev === "ground" && PAVED.has(e?.type) ? 1 : 0 },
-  { id: "deco", icon: "🏮", need: 1, text: w => `장식 하나 짓기(${decoNow(w).slice(0, 3).map(d => d.name).join("·")} 등)`,
+  { id: "deco", icon: "🏮", need: 1, text: w => `장식 하나 짓기: ${decoNow(w).slice(0, 3).map(d => d.name).join(", ")}…`,
     ok: w => decoNow(w).length > 0, hit: (ev, b, w) => (ev === "buildingDone" || (ev === "buildingAdded" && w.isDone(b))) && BUILDINGS[b?.defId]?.deco ? 1 : 0 },
-  { id: "furniture", icon: "🛋", need: 1, text: () => "아무 집에나 가구 하나 놓기",
+  { id: "furniture", icon: "🛋️", need: 1, text: () => "아무 집에나 가구 하나 놓기",
     ok: furniReady, hit: (ev, e) => ev === "furniture" && e?.kind === "place" ? 1 : 0 },
   { id: "summon", icon: "🥚", need: 1, text: () => "새 갈매미 한 마리 부르기",
     ok: w => w.units.length > 0 && w.units.length < Math.min(4, UNITS.length) && (w.summonInfo?.().can ?? true), hit: ev => ev === "unitAdded" ? 1 : 0 },   // 갈매미가 없는 새 섬은 고르지 않음: 첫 갈매미는 처음 안내에서 부르니 저절로 끝나 버림
-  { id: "seasonFish", icon: "🎣", need: 1, group: "fish", text: w => `제철 물고기 한 마리 낚기(${seasonFish(w).map(f => f.name).join("·")})`,
+  { id: "seasonFish", icon: "🎣", need: 1, group: "fish", text: w => `제철 물고기 한 마리 낚기: ${seasonFish(w).map(f => f.name).join(", ")}`,
     ok: w => canFish(w) && seasonFish(w).length > 0, hit: (ev, e) => ev === "fish" && e?.fish?.season ? 1 : 0 },
   { id: "fish3", icon: "🐟", need: 3, group: "fish", text: () => "물고기 3마리 낚기",
     ok: canFish, hit: ev => ev === "fish" ? 1 : 0 },
@@ -48,10 +48,12 @@ export const DAILY_POOL = [
     ok: w => w.isNight === true && !(Number.isFinite(w.hour) && w.hour < 12), hit: (ev, e) => ev === "sparkle" && e?.item?.sparkleTime === "night" ? 1 : 0 },
 ];
 const DAILY_BY_ID = Object.fromEntries(DAILY_POOL.map(d => [d.id, d]));
+/** 이 부탁을 지금 할 수 있나(고를 때 쓰는 ok 그대로 · 모르는 부탁은 할 수 있다고 봄). 목표 줄 「다음 한 가지」(nextGoal.js)가 씀 */
+export const dailyCan = (id, w) => { const d = DAILY_BY_ID[id]; return !d?.ok || !!d.ok(w); };
 /** 부탁 id → 묶음(같은 묶음은 하루에 하나만 — World.topUpDaily가 덧붙일 때도) */
 export const DAILY_GROUP = Object.fromEntries(DAILY_POOL.filter(d => d.group).map(d => [d.id, d.group]));
 
-// 도장 가게: 도장으로만 바꾸는 한정 가구(ITEMS의 stamp = 도장 값). 사면 내 가방(world.items)으로 → 🏠 집 꾸미기에서 아무 집에나 놓음
+// 도장 가게: 도장으로만 바꾸는 한정 가구(ITEMS의 stamp = 도장 값). 사면 내 가방(world.items)으로 → 🎒 배낭의 집에 놓기에서 아무 집에나 놓음
 export const STAMP_SHOP = ITEMS.filter(i => i.stamp > 0);
 // 도장 선물: 도장으로 사는 귀한 선물(ITEMS의 stampGift = 도장 값). 사면 내 주머니로 → 갈매미에게 주면 정이 두 배(bond.js STAMP_GIFT_BOND).
 // STAMP_SHOP(가구)과 따로 둠: 화면(hud.js)이 STAMP_SHOP을 가구로 읽음
