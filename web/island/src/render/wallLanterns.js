@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { rawModel } from "./assets.js";
 import { WALL_LANTERN_ASSET, wallLanternsOf, lanternPose } from "../data/wallLanterns.js";
+import { lightsOpen } from "../world/hours.js";
 
 const HALO_COL = 0xffb868, HALO_M = 5.5, HALO_A = 0.7;                          // 빛 번짐 색(가로등 LAMP_HALO와 같음) · 지름(랜턴 높이의 배수) · 불투명도
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
@@ -59,7 +60,7 @@ export class WallLanterns {
   powered(it) {
     const w = this.world, b = it.v.building; if (!w?.powered) return true;
     if (it.rev !== w.powerRev || it.w !== w) { it.rev = w.powerRev; it.w = w; it.pw = !!w.powered(b); }
-    return it.pw;
+    return it.pw && lightsOpen(w, b);                                      // 🕘 문 닫은 공공건물은 벽 등불도 끔(world/hours.js)
   }
   /** 매 프레임. glow: 밤 곡선(daylight.glow, 0 낮 ~ 1 밤) · focus: 보는 곳 · far: 그리기 거리(m) · halo: 빛 번짐을 그릴지(그래픽 설정) */
   update(dt, glow, focus, far = 120, halo = true) {

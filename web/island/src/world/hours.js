@@ -37,3 +37,5 @@ export function hoursLine(defId) {
 }
 /** 닫혀도 들어가는 일(몸 녹이기·아파서 쉬기 · 잠자리) */
 export const AFTER_HOURS_OK = new Set(["warm", "sick", "sleep"]);
+/** 밤 불빛을 켜도 되나: 문 닫은 공공건물은 끔(render/daylight.js hasPower · render/wallLanterns.js powered). 집·시간표 없는 건물·isOpen 없는 세계는 늘 켬 */
+export const lightsOpen = (world, b) => world?.isOpen?.(b) ?? true;

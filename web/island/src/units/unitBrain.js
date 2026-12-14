@@ -764,6 +764,8 @@ function startSleep(u, world, rnd) {
   for (const b of spare) if (startPath(u, world, b.door.x, b.door.z)) return go(b, "🏠 빈 집에서 하룻밤 신세 좀 질게");
   return sleepOutside(u, world, rnd);
 }
+/** 🥱 하품 간격(초) */
+export const YAWN_SECS = 28;
 /** 집 없이 지금 자리(밖)에서 잠: 밖 잠 벌(leaving.js sleepOut · sleptOutAt) */
 /** 🕘 문을 닫음: 말풍선 + 잠깐 쉼(다음 할 일은 머리가 다시 고름) */
 function closedDoor(u, b, world, rnd, out = false) {
@@ -1492,6 +1494,11 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
   //  녹일 곳이 없으면(지은 집·공공건물이 없거나 길이 끊김) 자던 갈매미는 그대로 자고(앉아 있던 갈매미는 일어나기만) 10초 뒤에 다시 봄:
   //  예전엔 깨자마자 다시 잠들어 두 프레임마다 깼다 잤다 했음(검토 재현: 녹일 곳 없는 겨울밤 60초에 상태 600번 바뀜)
   if (u.noWarmT > 0) u.noWarmT -= dt;
+  // 🥱 체질과 어긋난 시간에 밖에서 깨어 있으면(더 빨리 지치는 중, chrono fatigueMult) YAWN_SECS초마다 하품 말풍선(난수 안 씀 · 저장 안 함). 졸린 몸짓은 render/views.js dozeLook
+  if (!u.insideBuildingId && u.state !== US.Sleep && u.state !== US.Faint && u.state !== US.Held && CH.fatigueMult(u, world) > 1) {
+    u.yawnT = (u.yawnT ?? YAWN_SECS * 0.5) + dt;
+    if (u.yawnT >= YAWN_SECS && (u.emoteT ?? 0) <= 0) { u.yawnT = 0; emote(u, "🥱", 1.6); }
+  }
   // 2026-12-14 사용자 결정: "자는 동안은 추움은 못 느껴 → 체온은 떨어지고(옷으로 보온을 못 챙겼을 때), 그렇게 응급실행 되는 건 자연스러운 것"
   //  → 자는 갈매미는 추워도 깨지 않음. 체온이 FREEZE_AT(꽁꽁)까지 떨어지면 아래 US.Sleep에서 응급실로 실려 감(freezeSleep)
   if (cold && !u.insideBuildingId && u.state === US.Sit && !(u.noWarmT > 0)) {

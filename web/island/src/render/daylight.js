@@ -7,6 +7,7 @@ import { sunPosition } from "../world/sun.js";
 import { dayLook, moonMix, nightLook, lightElev, shadeTint } from "./dayKeys.js";
 import { TOON_SHADE_COL } from "./toon.js";
 import { setLampPools } from "./lampPool.js";
+import { lightsOpen } from "../world/hours.js";
 import { lighthouseLook, LH_LIT, LH_EMBER, LH_HALO_LIT, LH_HALO_EMBER, LH_BEACON_LIT, LH_BEACON_EMBER } from "./lampLook.js";
 const DEG = Math.PI / 180;
 const C = (h) => new THREE.Color(h);
@@ -139,7 +140,7 @@ export class Daylight {
     if (h === undefined) { h = o; while (h && h.userData.buildingId == null) h = h.parent; o.userData.powerHolder = h = h || null; }
     const w = this.world; if (!h || !w) return true;
     const u = h.userData; if (u.powerRev !== w.powerRev || u.powerWorld !== w) { u.powerRev = w.powerRev; u.powerWorld = w; u.powerOn = !!w.powered(w.buildings.get(u.buildingId)); }
-    return u.powerOn;
+    return u.powerOn && lightsOpen(w, w.buildings.get(u.buildingId));   // 🕘 문 닫은 공공건물은 불을 끔(world/hours.js — 집은 늘 엶)
   }
   streetLamps() {
     const n = this.glow ?? 0, glow = 0.15 + 2.6 * n, lamps = [];   // 창·등불 유리: 아늑한 불빛이 밤 장면의 주인공이 되게(예전 2.2)

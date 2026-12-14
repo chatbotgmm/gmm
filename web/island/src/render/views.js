@@ -15,6 +15,7 @@ import { defOf } from "../world/sizedDef.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { instanceChar } from "./charInstance.js";
 import { formOf } from "../world/evolve.js";
+import { isNocturnal, fatigueMult } from "../units/chrono.js";
 import { packLook } from "./loadPack.js";
 import { WallLanterns } from "./wallLanterns.js";
 import { SipSteam, setSip, steamOf } from "./sip.js";
@@ -437,6 +438,29 @@ function makeBlushSpotTex() {
   gr.addColorStop(0, "rgba(255,120,150,0.95)"); gr.addColorStop(1, "rgba(255,120,150,0)"); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+// 🌙 야행성 눈빛 · 😪 체질에 어긋난 시간의 졸음 · 💤 섬 위에서 웅크려 잠(2026-12-14 사용자: "모델도 주행성, 야행성 차이가 나야 할텐데" → 1~4 모두). 그림만 — 시뮬은 그대로
+/** 눈빛: 밤 정도(setNight)가 이 값 넘으면 켜짐 · 자리(키 비율: 볼 0.66보다 조금 위·안쪽, 앞 0.24) · 크기 · 세기 */
+export const EYE_NIGHT = 0.3, EYE_Y = 0.74, EYE_X = 0.085, EYE_Z = 0.24, EYE_S = 0.13, EYE_OP = 1;
+/** 얼굴 앞면을 잴 높이 띠(키 비율 — 부리 0.6~0.65 위, 머리 꼭대기 아래) · 앞면에서 띄울 거리(키 비율, 머리에 묻히지 않게) */
+export const EYE_BAND = [0.68, 0.82], EYE_GAP = 0.03;
+/** 졸음: 끄덕(앞으로 숙임) 세기·빠르기, 갸웃 세기 */
+export const DOZE_NOD = 0.09, DOZE_HZ = 0.55, DOZE_SWAY = 0.05;
+/** 웅크린 잠: 앞으로 숙임(라디안) · 앉기 동작 빠르기 */
+export const CURL_TILT = 0.6, CURL_ANIM = 0.35;
+/** 졸린가(그림): 밖에서 깨어 있고 체질과 어긋난 시간이라 더 빨리 지치는 중(카드의 체질 알약과 같은 조건 fatigueMult > 1) */
+export const drowsyNow = (u, world) => !u.insideBuildingId && u.state !== "Sleep" && u.state !== "Faint" && u.state !== "Held" && !u.swimming && !u.sailing && fatigueMult(u, world) > 1;
+/** 밖에서 자는 중(웅크림): 쓰러짐·건물 안은 아님 */
+export const curledNow = u => u.state === "Sleep" && !u.insideBuildingId;
+/** 야행성 눈빛이 켜질까: 야행성 · 밤 · 밖에서 깨어 있음 */
+let eyeTmp = null;
+export const eyesGlowNow = (u, night) => isNocturnal(u) && night > EYE_NIGHT && !u.insideBuildingId && u.state !== "Sleep" && u.state !== "Faint";
+let eyeGlowTex = null;
+function makeEyeGlowTex() {
+  const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), gr = x.createRadialGradient(32, 32, 1, 32, 32, 30);
+  gr.addColorStop(0, "rgba(255,252,210,1)"); gr.addColorStop(0.3, "rgba(255,214,60,1)"); gr.addColorStop(0.55, "rgba(240,150,20,0.85)"); gr.addColorStop(1, "rgba(240,140,20,0)");   // 흰 얼굴 위에서도 보이게 진한 노랑·주황 테
+  x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 export class UnitViews {
   /** pool: 갈매미 모델(불러오는 중 화면에서 한 번 받아 둔 메모리 캐시, gullLoad.js GullPool — get(이름)). 모델이 없는 갈매미는 그리지 않음(캡슐 없음 · 규칙은 그대로 돎) */
   constructor(scene, world, pool = null) {
@@ -550,6 +574,44 @@ export class UnitViews {
     });
     if (!show && v.blushT <= 0) { for (const sp of v.cheeks) { sp.parent?.remove(sp); sp.material.dispose(); } v.cheeks = null; }
   }
+  /** 🌙 야행성 눈빛: 밤에 깨어 있는 야행성 갈매미 두 눈에 노란 빛 점(더하기 섞음). 볼처럼 얼굴 겉에 붙여 깊이를 재므로 등을 돌리면 머리에 가려 안 보임 */
+  eyesLook(v, u, dt, camera) {
+    const on = eyesGlowNow(u, this.night || 0) && !!v.ch && v.g.visible;
+    v.eyeK = THREE.MathUtils.clamp((v.eyeK || 0) + (on ? dt : -dt) * 2, 0, 1);
+    if (!v.eyes) { if (v.eyeK <= 0) return; eyeGlowTex ||= makeEyeGlowTex(); v.eyes = [-1, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: eyeGlowTex, transparent: true, depthWrite: false, depthTest: false, fog: false, toneMapped: false })); sp.renderOrder = 3; sp.userData.noToon = true; sp.raycast = () => {}; v.g.add(sp); return sp; }); }
+    const h = Math.max(0.25, u.height ?? 0.8 * (u.scale || 1)), body = v.ch?.root, lift = body ? body.position.y : 0, tilt = body ? body.rotation.z : 0, k = v.eyeK;
+    if (v.face === undefined || v.faceOf !== v.ch) { v.faceOf = v.ch; v.face = this.measureFace(v, h); }   // 모습마다 얼굴 앞면을 한 번 잼(머리 속에 묻히지 않게)
+    const ez = v.face ? v.face.z + EYE_GAP * h : EYE_Z * h, ey = v.face ? v.face.y : EYE_Y * h;
+    let front = 1; if (camera) { v.g.updateMatrixWorld(); const c = (eyeTmp ||= new THREE.Vector3()).copy(camera.position); v.g.worldToLocal(c); front = THREE.MathUtils.smoothstep(c.z - ez, 0, 0.35 * h); }   // 머리에 가리지 않게 늘 위에 그리되, 등 쪽에서 보면 감춤
+    v.eyes.forEach((sp, j) => {
+      sp.visible = k * front > 0.01; if (!sp.visible) return; const sx = (j ? 1 : -1) * EYE_X * h, y = ey;
+      sp.position.set(sx * Math.cos(tilt) - y * Math.sin(tilt), y * Math.cos(tilt) + sx * Math.sin(tilt) + lift, ez);
+      sp.scale.setScalar(EYE_S * h * (0.9 + 0.1 * Math.sin((v.eyePh = (v.eyePh || 0) + dt * 2.1)))); sp.material.opacity = EYE_OP * k * front;   // 아주 살짝 일렁임
+    });
+  }
+  /** 눈 높이 띠(키의 EYE_BAND)에서 얼굴 가운데 가까이(|x| ≤ EYE_X·키 × 1.6)의 가장 앞 피부 꼭짓점 → { y, z }(몸 원점 기준, 서 있는 자세). 못 찾으면 null */
+  measureFace(v, h) {
+    const g = v.g, ch = v.ch; if (!ch) return null; g.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), p = new THREE.Vector3(); let best = null;
+    ch.root.traverse(o => {
+      if (!o.isMesh || !o.geometry?.attributes?.position) return; const pos = o.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i += 1) {
+        if (o.isSkinnedMesh) o.getVertexPosition(i, p); else p.fromBufferAttribute(pos, i);
+        p.applyMatrix4(o.matrixWorld).applyMatrix4(inv);
+        if (p.y < EYE_BAND[0] * h || p.y > EYE_BAND[1] * h || Math.abs(p.x) > EYE_X * h * 1.6) continue;
+        if (!best || p.z > best.z) best = { y: p.y, z: p.z };
+      }
+    });
+    return best;
+  }
+  /** 😪 졸음(체질과 어긋난 시간에 깨어 있음): 몸을 천천히 앞으로 끄덕이며 살짝 갸웃 · 💤 웅크린 잠: 앞으로 숙임. swimLook이 기본 자세를 먼저 쓰므로 더하기만 */
+  dozeLook(v, u, dt, time, i) {
+    const body = v.ch?.root; if (!body) return;
+    const dz = v.dozeK = THREE.MathUtils.clamp((v.dozeK || 0) + (drowsyNow(u, this.world) ? dt : -dt) * 1.5, 0, 1);
+    const cu = v.curlK = THREE.MathUtils.clamp((v.curlK || 0) + (curledNow(u) ? dt : -dt) * 2, 0, 1);
+    if (dz > 0) { const ph = time * DOZE_HZ * Math.PI * 2 + i * 1.7, nod = Math.max(0, Math.sin(ph)) ** 3; body.rotation.x += DOZE_NOD * nod * dz; body.rotation.z += Math.sin(ph * 0.5) * DOZE_SWAY * dz; }
+    if (cu > 0) body.rotation.x += CURL_TILT * cu;
+  }
   /** 앉은 자세에서 엉덩이(몸통 바닥)가 몸 원점보다 얼마나 위에 있는지(m): 골반 뼈 바로 아래(수평 반지름 안)의 가장 낮은 피부 꼭짓점 */
   measureSeat(v) {
     const g = v.g, ch = v.ch; g.updateMatrixWorld(true); let hips = null, mesh = null;
@@ -575,7 +637,8 @@ export class UnitViews {
       }
       if (v.castOn && g.visible) this.casting++;
       this.swimLook(v, u, i, dt, time);
-      if (u.state === "Sit" && v.ch) {                                               // 앉기: 몸통 바닥(엉덩이)이 좌판 높이(u.y)에 오게 모델을 내림. 자세가 잡힌 뒤 한 번 잼
+      const curl = curledNow(u);                                                      // 💤 섬 위에서 자면 앉아 웅크림(앉기와 같은 높이 맞춤)
+      if ((u.state === "Sit" || curl) && v.ch) {                                               // 앉기: 몸통 바닥(엉덩이)이 좌판 높이(u.y)에 오게 모델을 내림. 자세가 잡힌 뒤 한 번 잼
         v.sitT = (v.sitT || 0) + dt;
         if (v.sitT > 0.5 && v.sitBottom === undefined) v.sitBottom = this.measureSeat(v);
         g.position.y = u.y - (v.sitBottom ?? 0);
@@ -586,12 +649,12 @@ export class UnitViews {
       const lie = v.lie = (v.lie || 0) + ((u.state === "Faint" ? 1 : 0) - (v.lie || 0)) * Math.min(1, dt * 6);   // 쓰러짐: 옆으로 눕힘(제 몸 기준 z축) · 몸통을 조금 띄워 땅에 안 묻히게
       g.rotation.z = lie * 1.45; if (lie > 0.01) g.position.y += lie * r * 0.6;
       const walking = !!u.path && u.pathIndex < u.path.length && u.state !== "Held";
-      if (ch) { this.waddle(v, u, dt, walking); this.blushLook(v, u, dt, camera); }   // 🐧 뒤뚱 걸음 · ☺️ 쓰다듬은 뒤 발그레 볼(그림만 — 시뮬은 그대로)
+      if (ch) { this.waddle(v, u, dt, walking); this.dozeLook(v, u, dt, time, i); this.blushLook(v, u, dt, camera); this.eyesLook(v, u, dt, camera); }   // 😪 졸음·💤 웅크림 · 🌙 야행성 눈빛   // 🐧 뒤뚱 걸음 · ☺️ 쓰다듬은 뒤 발그레 볼(그림만 — 시뮬은 그대로)
       if (ch) {
         if (ch.clip && u.clip !== ch.clip) u.clip = ch.clip;                                       // 실제 동작 길이를 AI에 알려 줌
         const restart = !!u.once && ch.onceRef !== u.once; if (u.once) ch.onceRef = u.once;      // 같은 한 번 동작을 다시 시작
         const workSpeed = ["Chop", "Mine", "Build"].includes(u.anim) ? (u.eff ?? 1) : 1;            // 일 동작은 능률만큼 빠르게/느리게
-        if (!(u.anim && playAnim(ch, u.anim, workSpeed, 0.12, restart))) {
+        if (curl ? !playAnim(ch, "Sit", CURL_ANIM, 0.3) : !(u.anim && playAnim(ch, u.anim, workSpeed, 0.12, restart))) {
           if (!walking) playAnim(ch, "Idle", 1); else if (u.running) playAnim(ch, "Run", runScale * speedBoost); else playAnim(ch, "Walk", walkScale * speedBoost);
         }
         const watering = u.state === "GoWater" || u.state === "Water";               // 물주기 길(물 뜨러·밭으로) 내내 물뿌리개를 듦
