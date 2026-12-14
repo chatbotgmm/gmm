@@ -1,4 +1,4 @@
-// 잠은 피로(기력)로 · 체질(아침형·야행성): 기력이 가득이면 밤에도 깨고, 지치면 낮에도 잠.
+// 잠: 지치면(기력 20 이하) 낮에도 잠(낮잠은 70에서 깸) · 잘 때(아침형의 밤·야행성의 낮)엔 기력 85 아래면 자러 가 잘 때가 끝날 때까지 잠(2026-12-14).
 // 아침형은 밤에·야행성은 낮에 피로가 OFF_FATIGUE배로 쌓임(회복은 같음). 카드 표시 · 저장 호환. node --test tests/
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -39,23 +39,23 @@ test("체질별 피로 배율: 일 10초에 기력 −5.5(맞는 시간) · −8
   }
 });
 
-test("잠 회복 속도 값: 밖 0.08 · 건물 안 0.12 · 침대 0.16(초당) — 침대 > 건물 안 > 밖, 기력 25 → 가득에 밖 약 931초", () => {
-  assert.deepEqual({ ...M.SLEEP_GAIN }, { out: 0.08, inside: 0.12, bed: 0.16 });
+test("잠 회복 속도 값: 밖 0.16 · 건물 안 0.24 · 침대 0.32(초당, 게임 시계 하루 600초에 맞춰 예전의 두 배) — 침대에서 밤 한 번(240초)이면 기력 20 → 약 97", () => {
+  assert.deepEqual({ ...M.SLEEP_GAIN }, { out: 0.16, inside: 0.24, bed: 0.32 });
   assert.ok(M.SLEEP_GAIN.bed > M.SLEEP_GAIN.inside && M.SLEEP_GAIN.inside > M.SLEEP_GAIN.out, "침대 > 건물 안 > 밖");
   assert.ok(Object.isFrozen(M.SLEEP_GAIN), "고정 값");
-  assert.ok(Math.abs((CH.WAKE_AT - 25) / M.SLEEP_GAIN.out - 931.25) < 1e-6, "한 번 잠(밖, 기력 25 → 99.5) = 74.5 / 0.08 = 931초");
+  assert.ok(Math.abs(20 + 240 * M.SLEEP_GAIN.bed - 96.8) < 1e-6, "침대 밤 한 번 = 240 × 0.32 = 76.8");
 });
 
-test("회복 속도는 체질과 상관없이 같음: 밖에서 자면 초당 +0.08(아침형의 밤·낮, 야행성 모두)", () => {
+test("회복 속도는 체질과 상관없이 같음: 밖에서 자면 초당 +0.16(아침형의 밤·낮, 야행성 모두)", () => {
   for (const night of [false, true]) {
     const { w, u, n } = isle(); w.isNight = night;
     for (const o of [u, n]) { o.state = "Sleep"; o.timer = 999; o.nap = false; o.needs.energy = 30; o.full = 90; }
     for (let i = 0; i < 500; i++) { for (const o of w.units) o.full = 90; w.update(0.1); }
-    assert.ok(Math.abs(u.needs.energy - 34) < 0.05 && Math.abs(n.needs.energy - 34) < 0.05, `50초 잠 → 34 (${u.needs.energy.toFixed(2)}, ${n.needs.energy.toFixed(2)})`);
+    assert.ok(Math.abs(u.needs.energy - 38) < 0.05 && Math.abs(n.needs.energy - 38) < 0.05, `50초 잠 → 38 (${u.needs.energy.toFixed(2)}, ${n.needs.energy.toFixed(2)})`);
   }
 });
 
-test("잠자리별 회복: 빈 집 손님(건물 안) 초당 +0.12 · 내 집 침대 +0.16 · 밖 +0.08 — 같은 50초에 침대가 가장 많이 참", () => {
+test("잠자리별 회복: 빈 집 손님(건물 안) 초당 +0.24 · 내 집 침대 +0.32 · 밖 +0.16 — 같은 50초에 침대가 가장 많이 참", () => {
   const gain = {};
   { const { w, u } = isle(); w.isNight = true; u.state = "Sleep"; u.timer = 999; u.nap = false; u.needs.energy = 30;
     for (let i = 0; i < 500; i++) { u.full = 90; w.update(0.1); } gain.out = u.needs.energy - 30; }
@@ -67,41 +67,44 @@ test("잠자리별 회복: 빈 집 손님(건물 안) 초당 +0.12 · 내 집 �
     assert.ok(e0 >= 0 && e1 >= 0, (bed ? "침대" : "손님") + "로 50초 넘게 잠");
     gain[bed ? "bed" : "inside"] = e1 - e0;
   }
-  assert.ok(Math.abs(gain.out - 4) < 0.05, `밖 50초 +${gain.out.toFixed(2)}(기대 +4)`);
-  assert.ok(Math.abs(gain.inside - 6) < 0.1, `건물 안 50초 +${gain.inside.toFixed(2)}(기대 +6)`);
-  assert.ok(Math.abs(gain.bed - 8) < 0.1, `침대 50초 +${gain.bed.toFixed(2)}(기대 +8)`);
+  assert.ok(Math.abs(gain.out - 8) < 0.05, `밖 50초 +${gain.out.toFixed(2)}(기대 +8)`);
+  assert.ok(Math.abs(gain.inside - 12) < 0.1, `건물 안 50초 +${gain.inside.toFixed(2)}(기대 +12)`);
+  assert.ok(Math.abs(gain.bed - 16) < 0.1, `침대 50초 +${gain.bed.toFixed(2)}(기대 +16)`);
 });
 
-test("기력이 가득(피로 0)이면 밤에도 깸: 빈 집에서 자던 아침형이 밤인데 나와서 다른 일을 함 · 밖에서 자던 갈매미도", () => {
+test("🌙 잘 때(아침형의 밤)엔 기력이 가득 차도 밤이 끝날 때까지 잠 → 낮이 되면 깸 · 낮잠은 기력 NAP_WAKE(70)에서 깸", () => {
+  assert.equal(CH.wakeAt({ name: "기본" }, { isNight: true }), Infinity); assert.equal(CH.wakeAt({ name: "기본" }, { isNight: false }), CH.NAP_WAKE);
+  assert.equal(CH.wakeAt({ name: "그림자" }, { isNight: false }), Infinity); assert.equal(CH.wakeAt({ name: "기본" }, {}), CH.WAKE_AT, "시각을 모르면 예전처럼 가득 차야 깸");
   const { w, u, h } = isle(); w.isNight = true; u.needs.energy = 10; u.state = "Idle"; u.timer = 0;
-  let slept = -1, out = -1, eOut = 0;
-  for (let t = 0; t < 900 && out < 0; t += 0.1) { u.full = 90; w.update(0.1); if (slept < 0 && u.insideBuildingId === h.id && u.insideAct === "sleep") slept = t; else if (slept >= 0 && !u.insideBuildingId) { out = t; eOut = u.needs.energy; } }
-  assert.ok(slept >= 0, "지쳐서 빈 집에 들어가 잠"); assert.ok(out > slept, "밤인데 나옴"); assert.ok(eOut >= CH.WAKE_AT, `기력이 가득 차서(${eOut.toFixed(1)})`);
-  let back = 0; for (let t = 0; t < 30; t += 0.1) { u.full = 90; w.update(0.1); if (asleep(u)) back++; }
-  assert.equal(back, 0, "깬 뒤 30초 동안 다시 자지 않음(밤이라고 억지로 안 잠)");
-  // 밖에서 자던 갈매미(잘 곳 없음): 타이머가 남아 있어도 가득 차면 바로 깸
+  let slept = -1, outAtNight = false;
+  for (let t = 0; t < 700; t += 0.1) { u.full = 90; w.update(0.1); if (slept < 0 && u.insideBuildingId === h.id && u.insideAct === "sleep") slept = t; else if (slept >= 0 && !u.insideBuildingId) outAtNight = true; }
+  assert.ok(slept >= 0, "지쳐서 빈 집에 들어가 잠"); assert.ok(!outAtNight, "밤 동안은 기력이 가득 차도 안 나옴"); assert.ok(u.needs.energy > 99, "기력은 가득");
+  w.isNight = false; let out = -1; for (let t = 0; t < 30 && out < 0; t += 0.1) { u.full = 90; w.update(0.1); if (!u.insideBuildingId) out = t; }
+  assert.ok(out >= 0, "아침이 되면 나옴");
+  // 낮잠(밖, 잘 곳 없음): 기력 60에서 자면 70까지 (70 − 60) / 0.16 = 62.5초 만에 깸
   const g = isle(5); for (const b of g.w.buildings.values()) if (BUILDINGS[b.defId].house) b.owner = 999;
-  g.w.isNight = true; g.u.state = "Sleep"; g.u.timer = 999; g.u.nap = false; g.u.needs.energy = 90; let woke = -1;
+  g.w.isNight = false; g.u.state = "Sleep"; g.u.timer = 999; g.u.nap = false; g.u.needs.energy = 60; let woke = -1;
   for (let t = 0; t < 150 && woke < 0; t += 0.1) { g.u.full = 90; g.w.update(0.1); if (g.u.state !== "Sleep") woke = t; }
-  assert.ok(woke >= 0 && Math.abs(woke - 9.5 / 0.08) < 1, `기력 90 → 가득까지 9.5 / 0.08 = 약 119초 만에 깸(${woke.toFixed(1)}초)`);
+  assert.ok(woke >= 0 && Math.abs(woke - 10 / 0.16) < 1, `낮잠: 기력 60 → 70에 약 62.5초 만에 깸(${woke.toFixed(1)}초)`);
 });
 
-test("기력이 낮으면 낮에도 잠: 아침형 기력 15 → 낮에 빈 집에서 손님으로 잠 · 기력 20 이하면 낮·밤 모두 자러 가고, 25면 낮·밤 모두 숨만 돌림", () => {
+test("자러 가는 때: 낮엔 기력 20 이하면 자고 25면 숨만 돌림 · 밤(아침형의 잘 때)엔 기력 85 아래면 자러 감, 90이면 안 감", () => {
   const { w, u, h } = isle(); w.isNight = false; u.needs.energy = 15; u.state = "Idle"; u.timer = 0;
   let slept = false; for (let t = 0; t < 120 && !slept; t += 0.1) { u.full = 90; w.update(0.1); if (u.insideBuildingId === h.id && u.insideAct === "sleep") slept = true; }
   assert.ok(slept, "낮에도 지치면 잠");
-  for (const night of [false, true]) for (const e of [19.5, 25]) {   // 19.5: 고르기 전 숨 고르기(서 있기 +0.6/초) 한 틱에도 20을 안 넘게
+  for (const [night, e, want] of [[false, 19.5, "sleep"], [false, 25, "rest"], [true, 19.5, "sleep"], [true, 25, "sleep"], [true, 80, "sleep"], [true, 90, "no"]]) {   // 19.5: 고르기 전 숨 고르기 한 틱에도 20을 안 넘게
     const g = isle(6); g.w.isNight = night; g.u.needs.energy = e; g.u.state = "Idle"; g.u.timer = 0; g.u.activity = null; let sleepy = false, rest = false;
     for (let t = 0; t < 3; t += 0.1) { g.u.full = 90; g.w.update(0.1); if (g.u.sleepy || asleep(g.u)) sleepy = true; if (g.u.activity === "rest") rest = true; }
-    if (e < 20) assert.ok(sleepy && !rest, `${night ? "밤" : "낮"}: 기력 20 이하면 자러 감`); else assert.ok(rest && !sleepy, `${night ? "밤" : "낮"}: 기력 25면 숨 돌림(잠은 20 이하)`);
+    const tag = `${night ? "밤" : "낮"} 기력 ${e}`;
+    if (want === "sleep") assert.ok(sleepy, `${tag}: 자러 감`); else if (want === "rest") assert.ok(rest && !sleepy, `${tag}: 숨 돌림(잠은 20 이하)`); else assert.ok(!sleepy, `${tag}: 안 잠`);
   }
 });
 
-test("초반: 첫 갈매미(아침형) 혼자인 섬에서도 기력이 있으면 밤에 일함", () => {
+test("첫 갈매미(아침형) 혼자인 섬: 밤에 기력이 가득하면 조금 일하다 85 아래로 내려가면 자러 감", () => {
   const w = World.create(7, seededRandom(3), { wild: true, firstGull: true }); w.instantBuild = true; w.isNight = true;
   const u = w.units[0]; u.needs.energy = 100; let work = 0, sleep = 0;
   for (let t = 0; t < 300; t += 0.1) { u.full = 90; w.update(0.1); if (["Chop", "Mine", "Build", "Farm", "Trade", "Fish", "Improve", "GoChop", "GoMine", "Forage"].includes(u.state)) work += 0.1; if (asleep(u)) sleep += 0.1; }
-  assert.ok(work > 30, `밤 5분 동안 일한 시간 ${work.toFixed(0)}초`); assert.ok(sleep < 150, `잔 시간 ${sleep.toFixed(0)}초(절반 아래)`);
+  assert.ok(work > 3, `밤에 처음엔 일함 ${work.toFixed(0)}초`); assert.ok(sleep > 150, `그 뒤 잠 ${sleep.toFixed(0)}초(절반 넘게)`);
 });
 
 test("저장 호환: 체질은 이름에서 나와 저장 칸이 늘지 않음(기력·상태는 원래 저장 안 함) · 불러온 뒤에도 체질 배율이 그대로", () => {

@@ -15,7 +15,7 @@ import { setFountainQuality, tickFountains } from "./render/fountain.js";
 import { skyBackground, createClouds } from "./render/sky.js";
 import { Daylight } from "./render/daylight.js";
 import { sunPosition } from "./world/sun.js";
-import { gameDate } from "./world/gameClock.js";
+import { gameDate, gameHour } from "./world/gameClock.js";
 import { PowerRange } from "./render/powerRange.js";
 import { NoPowerBadges } from "./render/noPower.js";
 import { SiteSpendFx } from "./render/spendFx.js";
@@ -901,7 +901,7 @@ function tickClock() {
   if (world.isNight && ready) hud?.coach?.night(world);                        // 첫 밤 안내(목수가 있고 풍차가 없을 때 한 번, coach.js)
   if (daylight.time) {
     const t = daylight.time;
-    world.hour = t.getHours() + t.getMinutes() / 60;                           // 게임 시각(소수, world/gameClock.js — 하루 10분) → 영업시간·기온(오후 3시가 가장 따뜻, climate.js)·잠
+    world.hour = daylight.mode === "game" ? gameHour(world.time) : t.getHours() + t.getMinutes() / 60;                           // 게임 시각(소수, world/gameClock.js — 하루 10분) → 영업시간·기온(오후 3시가 가장 따뜻, climate.js)·잠
     world.clock = daylight.mode === "game" ? gameDate(world.time) : t;          // 숙박비 하룻밤 키(BK.stayKey): 게임 하룻밤마다 날짜가 넘어감
   }
 }

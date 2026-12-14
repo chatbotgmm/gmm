@@ -739,7 +739,7 @@ function standUp(u, world) {
 }
 // 체질(chrono.js: 아침형·야행성). 잠은 밤낮이 아니라 기력으로(CH.SLEEP_BELOW 이하면 자고 CH.WAKE_AT이면 깸, CH.FAINT_AT 아래면 쓰러짐)
 /** 더 잘까: 기력이 아직 가득(피로 0)이 아니고, 아주 배고프지 않고(CH.SLEEP_HUNGRY — 깨어 있을 때 문턱 J.HUNGRY보다 낮음), 축제에 갈 만큼 깨어 있지 않음 */
-const keepSleeping = (u, world) => (u.needs?.energy ?? 100) < CH.WAKE_AT && (u.full ?? 80) >= CH.SLEEP_HUNGRY && !festAwake(u, world);
+const keepSleeping = (u, world) => (u.needs?.energy ?? 100) < CH.wakeAt(u, world) && (u.full ?? 80) >= CH.SLEEP_HUNGRY && !festAwake(u, world);
 /** 자는 중인가(밖 잠·조는 중·건물 안 잠) */
 const asleep = u => u.state === US.Sleep || u.state === US.Faint || (!!u.insideBuildingId && u.insideAct === "sleep");
 /** 집에 가는 길이 막혔을 때 그 자리에서 졸며 집 길을 다시 보는 간격(초): 아직 막혔으면 계속 졸고, 뚫렸으면 깨서 집으로(매 프레임 길찾기·상태 떨림 없게) */
@@ -1152,7 +1152,9 @@ function chooseNext(u, world, rnd) {
   if (festAwake(u, world) && !u.committed && rnd() < FESTIVAL_JOIN_CHANCE && startGather(u, world, rnd)) return;
   // 🗝️ 이야기 모임(엔딩·노을): 맡은 공사가 없고 지치지 않았으면 등대 앞으로(한 모임에 한 번, 난수 안 씀)
   if (world.gather && u.gathered !== world.gather.id && !u.committed && (u.needs?.energy ?? 100) > CH.SLEEP_BELOW && startStoryGather(u, world)) return;
-  // (예전 '밤이면 무조건 잠'은 없음: 밤에도 기력이 남아 있으면 일함. 잠은 아래 '지치면 잠'(기력 CH.SLEEP_BELOW 이하) 하나)
+  // 🌙 잘 때(아침형의 밤·야행성의 낮, chrono.js bedTime)에 기력이 CH.BED_BELOW 아래면 자러 감(맡은 공사는 맡은 채 — 아침에 이어 함). 억지로 일하는 중·축제 밤은 빼고
+  if (u.needs && CH.bedTime(u, world) && u.needs.energy < CH.BED_BELOW && !CH.pushed(u) && !festAwake(u, world) && startActivity(u, "sleep", world, rnd)) return;
+  // 잘 때가 아니면 '지치면 잠'(기력 CH.SLEEP_BELOW 이하, 아래) 하나 — 낮잠은 CH.NAP_WAKE까지
   if (u.committed && !(u.needs && u.needs.energy <= CH.sleepBelow(u, world)) && startActivity(u, "build", world, rnd)) return;   // 맡은 공사가 먼저(지쳤으면 아래에서 잠부터 — 공사는 맡은 채)
   if (batch && batchGo(u, world, rnd, batch)) return;                            // 급한 일이 없으면 하던 일을 새로 뽑지 않고 이어 함 → 몫을 채우면 바로 팔러·저장고로
   if (u.agentGoal && agentGoalGo(u, world, rnd)) return;                       // 🧠 주민 에이전트가 마음먹은 일(agents/agentDirector.js): 급한 일(밥·아픔·추위·축제·맡은 공사·몰아 하기) 다음, 평소 일 고르기 전
@@ -1534,7 +1536,7 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
         const home = u.home && world.buildings.get(u.home);                       // (잠 회복이 느려 한 번 졸아선 안 차므로, 깨고 다시 졸면 20초마다 일어났다 눕고 '막혔어' 말풍선이 되풀이됨)
         if (home && world.isDone(home) && !startPath(u, world, home.door.x, home.door.z)) { u.timer = BLOCKED_NAP; break; }
       }
-      if (u.timer <= 0 || (u.needs?.energy ?? 100) >= CH.WAKE_AT) { const nap = u.nap; u.nap = false; u.activity = "sleep"; done(u, 1, rnd, world); if (!nap) emote(u, "잘 잤다!"); }   // 피로 0이면 밤이어도 깸
+      if (u.timer <= 0 || (u.needs?.energy ?? 100) >= CH.wakeAt(u, world)) { const nap = u.nap; u.nap = false; u.activity = "sleep"; done(u, 1, rnd, world); if (!nap) emote(u, "잘 잤다!"); }   // 피로 0이면 밤이어도 깸
       break;
     case US.Faint:                                                                  // 쓰러져 누움(일·공사 안 맡음, 들 수 없음): FAINT_LIE초 뒤 병원으로 실려 가거나 그 자리에서 잠
       if ((u.emoteT ?? 0) <= 0) emote(u, "😵", 2.5);
@@ -1700,7 +1702,7 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
         if (u.insideAct === "warm" && (u.bodyT ?? CLIM.BODY_NORMAL) >= CLIM.WARM_DONE) { warmedSleep(u, world, rnd); break; }
         u.timer = 2; break; }
       // 자는 중이면 피로 0이 되는 대로 일어남(밤이어도)
-      if (u.timer <= 0 || (u.insideAct === "sleep" && (u.needs?.energy ?? 100) >= CH.WAKE_AT)) { const ib = world.buildings.get(u.insideBuildingId), taken = ib && ib.owner != null && !HM.livesIn(ib, u) && world.isHouse(ib);   // 손님으로 자던 빈 집을 누가 샀으면 깨서 나옴(다시 잠자리를 고름). 같이 사는 갈매미는 자기 집
+      if (u.timer <= 0 || (u.insideAct === "sleep" && (u.needs?.energy ?? 100) >= CH.wakeAt(u, world))) { const ib = world.buildings.get(u.insideBuildingId), taken = ib && ib.owner != null && !HM.livesIn(ib, u) && world.isHouse(ib);   // 손님으로 자던 빈 집을 누가 샀으면 깨서 나옴(다시 잠자리를 고름). 같이 사는 갈매미는 자기 집
         if (u.insideAct === "sleep" && !taken && keepSleeping(u, world)) { u.timer = 8; if (u.useFurni?.id && !/bed/i.test(u.useFurni.id)) { const b = world.buildings.get(u.insideBuildingId); u.useFurni = b ? F.pickUse(b, true, rnd, busyIn(u, b, world)) : u.useFurni; } } else exitBuilding(u, world, rnd); }   // 기력이 덜 찼으면 계속 잠(배고프거나 축제가 열리면 자다가도 나옴)
       break;
     case US.GoTrade:
