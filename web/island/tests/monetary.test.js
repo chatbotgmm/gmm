@@ -112,6 +112,9 @@ test("자동 발행 0: 찍지 않으면 8마리 마을을 사흘 돌려도 새 �
   w.instantBuild = true; const c = w.center; w.bank.vault = 1e6;
   for (const def of ["market", "storehouse"]) for (let r = 3, ok = false; r < 30 && !ok; r++) for (let k = 0; k < 48 && !ok; k++) { const a = k / 48 * 6.28, x = Math.floor(c.x + Math.cos(a) * r), z = Math.floor(c.z + 6 + Math.sin(a) * r); if (w.check(def, x, z, 0).ok) ok = w.placeBuilding(def, x, z, 0).ok; }
   w.instantBuild = false; w.bank.vault = 2000; w.setRate(5);
+  //  이자 길을 걸음과 무관하게 지나게: 한 마리에 예금 40을 금고에서 옮겨 둠(새 돈 아님) → 첫 날 바뀔 때 이자 floor(40 × 0.05) = 2.
+  //  예전엔 사흘 동안 한 마리 예금이 이자 문턱(20 → 1)에 겨우 닿느냐에 달려(최대 13~23) 은행 창구에 닿는 때에 따라 0이 나옴 — 기준 코드도 씨앗(seededRandom) 1~8 중 2·4에서 0
+  { const u = w.units[0]; w.bank.vault -= 40; u.saved = (u.saved || 0) + 40; }
   const money = () => w.units.reduce((a, u) => a + (u.coins || 0) + (u.saved || 0) + (u.wageOwed || 0), 0) + w.bank.vault
     + [...w.buildings.values()].reduce((a, b) => a + (b.order?.left || 0), 0);
   const m0 = money(), iss0 = w.bank.issued;

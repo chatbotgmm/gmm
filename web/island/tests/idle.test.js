@@ -101,6 +101,31 @@ test("음식 사러 가는 길: 파는 갈매미가 동작 중(밭일·낚시 �
   assert.equal(u.inv.food, 1); assert.equal(host.inv.food, 5);
 });
 
+test("음식 사러 간 옆 칸에서 파는 갈매미가 칸 구석에 가만히 있어도(잠 등) 닿은 것으로 쳐 삼 — 옆 칸 제자리에서 '음식 사러!'만 되풀이하다 굶지 않음", () => {
+  //  pathBeside는 파는 갈매미 칸의 8방향 이웃 칸 중 사는 갈매미에게 가까운 칸으로 감. 파는 갈매미가 칸 구석에 있으면 그 칸 가운데까지
+  //  1.6(닿음 거리)보다 멀 수 있음(여기선 hypot(1.45, 1.45) ≈ 2.05). 예전엔 그때 '친구가 떠남'으로 그만두고 같은 상대를 다시 골라
+  //  제자리 길(옆 칸 → 옆 칸)만 되풀이함. logic.test.js '넓은 섬: 기본 혼자 첫 집…'에서 아침까지 자는 정령을 두고 기본이 280초 동안 그러다 배부름 0
+  const w = village(7, ["꽃"]), u = w.units.find(o => o.name === "기본"), host = w.units.find(o => o.name === "꽃"), g = w.grid;
+  const flat = (hx, hz) => { const h0 = g.walkHeight(hx, hz); for (let i = -4; i <= 1; i++) for (let j = -1; j <= 4; j++) { const x = hx + i, z = hz + j; if (!g.isWalkable(x, z) || g.doorOwner(x, z) || Math.abs((g.walkHeight(x, z) ?? 99) - h0) > 1e-6) return false; } return true; };
+  let at = null; const c = w.center;
+  for (let r = 0; r < 40 && !at; r++) for (let k = 0; k < 64 && !at; k++) { const a = k / 64 * 6.28, x = Math.floor(c.x + Math.cos(a) * r), z = Math.floor(c.z + Math.sin(a) * r); if (flat(x, z)) at = [x, z]; }
+  assert.ok(at, "평평한 자리");
+  const [hx, hz] = at, hp = [hx + 0.95, hz + 0.05];                              // 파는 갈매미: (hx,hz) 칸의 +x·−z 구석
+  host.inv.food = 6; host.x = hp[0]; host.z = hp[1]; host.path = null;
+  u.inv.food = 0; u.inv.fish = 0; u.coins = 20; u.full = 20; u.x = hx - 2.5; u.z = hz + 3.5; u.path = null; u.state = "Idle"; u.timer = 0; u.activity = null;   // 남서쪽 대각선에서 출발 → 옆 칸 (hx−1, hz+1)
+  assert.ok(Math.hypot(hp[0] - (hx - 0.5), hp[1] - (hz + 1.5)) > 1.6, "옆 칸 가운데에서 닿음 거리 밖");
+  let sales = 0, tries = 0, prev = u.state; w.on("foodSale", () => sales++);
+  for (let k = 0; k < 20 * 30 && !sales; k++) {
+    host.x = hp[0]; host.z = hp[1]; host.path = null; host.state = "Sleep"; host.timer = 99;   // 파는 갈매미는 그 자리에서 내내 잠
+    u.full = 20; w.update(1 / 30);
+    if (prev !== "Visit" && u.state === "Visit") tries++;
+    prev = u.state;
+  }
+  assert.equal(sales, 1, `옆 칸에 닿아 삼(가려던 횟수 ${tries})`);
+  assert.equal(tries, 1, "한 번 가서 삼");
+  assert.equal(u.inv.food, 1); assert.equal(host.inv.food, 5);
+});
+
 test("피곤하면(기력 30 아래) 동네 고치기를 새로 시작하지 않고 먼저 쉼: 만족도가 낮아도 마당 고르기는 쉬고 나서", async () => {
   const { setIdle } = await import("../src/units/unitBrain.js"); const IM = await import("../src/world/improve.js");
   const w = World.create(7, seededRandom(5), { wild: true, firstGull: true }); w.instantBuild = true; w.addUnitByName("목수"); w.addUnitByName("불씨");
