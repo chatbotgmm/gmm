@@ -154,7 +154,8 @@ test("빛이 하나도 없는 첫 밤: 무서우면 집으로 · 집 둘레 3칸
   run(w, 3.5, 0.1); assert.ok(u.fearAt != null, "무서워함"); assert.match(u.emoteText, /집/, "집에 가자는 말");
   assert.deepEqual([u.goal.x, u.goal.z], [h.door.x, h.door.z], "갈 곳 = 내 집 문");
   let fears = 1, last = u.fearAt, flee = 0, n = 0;
-  run(w, 240, 0.1, () => { n++; if (u.fearAt !== last) { fears++; last = u.fearAt; } if (u.state === US.Flee) flee++; });
+  // 밤에 기력이 85 아래면 자러 감(chrono.js BED_BELOW) — 이 테스트는 겁·배움만 보므로 기력을 90으로 유지
+  run(w, 240, 0.1, () => { u.needs.energy = 90; n++; if (u.fearAt !== last) { fears++; last = u.fearAt; } if (u.state === US.Flee) flee++; });
   assert.ok(fears <= Math.ceil(243.5 / NL.FEAR_COOL) + 1, `놀람 ${fears}번(60초에 한 번까지)`);
   assert.ok(flee / n < 0.25, `달아나는 시간은 짧음(${(flee / n * 100).toFixed(0)}%)`);
   assert.ok(u.lightLove > 0.2, `놀랄수록 배움(${u.lightLove.toFixed(2)})`);

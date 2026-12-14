@@ -18,6 +18,14 @@ export const FAINT_AT = 2;
 export const FAINT_LIE = 6;
 /** 이 기력이면 피로 0으로 보고 깸(기력은 0~100으로 잘려 100에 닿으므로 소수 오차만 봐 줌) */
 export const WAKE_AT = 99.5;
+/** 🌙 잘 때(2026-12-14 사용자 결정 "진행" — 게임 시계 하루 10분에 잠을 맞춤): 아침형은 밤, 야행성은 낮(= 체질과 어긋난 시간 offHours).
+ *  잘 때 기력이 BED_BELOW 아래면 자러 가고(unitBrain chooseNext), 잠들면 잘 때가 끝날 때까지 잠(배고프면 깸).
+ *  잘 때가 아닐 때 지쳐서(SLEEP_BELOW) 든 잠은 낮잠: NAP_WAKE까지 차면 깸. world.isNight를 모르면(시험) 예전처럼 WAKE_AT */
+export const BED_BELOW = 85, NAP_WAKE = 70;
+/** 지금이 이 갈매미가 잘 때인가 */
+export const bedTime = (u, world) => offHours(u, world);
+/** 이 기력이 되면 깸: 잘 때엔 깨지 않음(Infinity → 잘 때가 끝나야 깸) · 낮잠은 NAP_WAKE · 시각을 모르면 WAKE_AT */
+export const wakeAt = (u, world) => world?.isNight == null ? WAKE_AT : bedTime(u, world) ? Infinity : NAP_WAKE;
 /** 체질과 어긋난 시간(아침형의 밤·야행성의 낮)에 피로가 쌓이는 배율 */
 export const OFF_FATIGUE = 1.5;
 /** 자는 중엔 포만감이 이 아래로 떨어져야 배고파서 깸(깨어 있을 땐 jobs.js HUNGRY 35에서 먹으러 감).

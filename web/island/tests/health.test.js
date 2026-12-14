@@ -91,10 +91,10 @@ test("검토 수정: 녹일 곳이 하나도 없으면 밖에서 자던 갈매�
   const { w, u } = winterVillage(9, "clear", 0); w.instantBuild = false;
   for (const b of w.buildings.values()) { b.owner = null; b.hits = 0; } u.home = null;   // 다 지은 집·공공건물이 없는 겨울 마을
   w.isNight = true; u.state = "Sleep"; u.timer = 15; u.bodyT = 38.95; u.needs.energy = 95;
-  let slept = 0, eWake = -1;                                                   // 기력이 가득 찰 때까지(밖 잠 초당 +0.08 → 95→99.5에 약 56초) 한 번도 깨지 않음
+  let slept = 0, eWake = -1;                                                   // 밤(아침형이 잘 때)엔 기력이 가득 차도 깨지 않음(chrono.js wakeAt) → 120초 내내 한 번도 안 깸
   for (let t = 0; t < 120 && eWake < 0; t += 0.1) { u.full = 90; w.update(0.1); if (u.state === "Sleep") slept += 0.1; else eWake = u.needs.energy; }
   assert.ok(u.bodyT <= CLIM.COLD_AT, `추운 채로(${u.bodyT.toFixed(2)})`);
-  assert.ok(eWake >= CH.WAKE_AT, `기력이 가득 차서야 깸(${eWake.toFixed(1)})`); assert.ok(slept > (CH.WAKE_AT - 95) / 0.08 - 1, `잔 시간 ${slept.toFixed(1)}초`);
+  assert.equal(eWake, -1, "밤 동안 깨지 않음"); assert.ok(slept > 119, `잔 시간 ${slept.toFixed(1)}초`);
 });
 
 test("저장·불러오기: 체온·추웠던 횟수 · 예전 저장(칸 없음)은 40.0 · 0", () => {

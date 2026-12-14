@@ -1,8 +1,9 @@
-// 🕰️ 게임 시계: 하루 10분(마을 하루 600초) · 1일은 아침 6시에 시작 · 날짜는 하룻밤마다 넘어감 · 꺼 둔 동안은 마을 시간이 안 흐르므로 같이 멈춤
+// 🕰️ 게임 시계: 하루 10분(마을 하루 600초) · 1일은 아침 8시에 시작 · 밤은 계절과 상관없이 하루의 40% · 날짜는 하룻밤마다 넘어감 · 꺼 둔 동안은 마을 시간이 안 흐르므로 같이 멈춤
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as GC from "../src/world/gameClock.js";
+import { sunPosition } from "../src/world/sun.js";
 import { newsDay, NEWS_DAY_SECS } from "../src/world/news.js";
 
 test("하루 = 마을 하루 600초 · 1일 0초 = 아침 8시 · 100초 = 정오 · 400초 = 자정", () => {
@@ -21,9 +22,22 @@ test("게임 날짜: 자정을 넘으면 하루가 넘어감(숙박 키) · 시�
   const d = GC.gameDate(850); assert.equal(d.getDate(), 2); assert.equal(d.getHours(), 18); assert.equal(d.getHours() + d.getMinutes() / 60, GC.gameHour(850));   // 850초 = 8시 + 34시간 = 둘째 날 18시
 });
 
-test("하늘용 날짜: 진짜 날짜(계절)는 그대로, 시각만 게임 시각", () => {
-  const base = new Date(2026, 11, 14, 3, 7), d = GC.onDate(base, 325);
-  assert.equal(d.getFullYear(), 2026); assert.equal(d.getMonth(), 11); assert.equal(d.getDate(), 14); assert.equal(d.getHours(), 21); assert.equal(d.getMinutes(), 0);
+test("하늘용 날짜: 진짜 날짜(계절)는 그대로, 시각은 그날 해돋이~해넘이에 맞춘 하늘 시각", () => {
+  const base = new Date(2026, 11, 14, 3, 7), st = GC.sunTimes(base), d = GC.onDate(base, 325);   // 325초 = 21시(밤 시작 20.4시 뒤)
+  assert.equal(d.getFullYear(), 2026); assert.equal(d.getMonth(), 11); assert.equal(d.getDate(), 14);
+  assert.ok(Math.abs(d.getHours() + d.getMinutes() / 60 - GC.skyHour(21, st)) < 1 / 60);
+  assert.ok(st.rise > 6.5 && st.rise < 7.5 && st.set > 16.5 && st.set < 17.2, `12월 14일 해 ${st.rise}~${st.set}`);
+  assert.equal(GC.skyHour(GC.DAWN_H, st), st.rise); assert.ok(Math.abs(GC.skyHour(GC.DUSK_H, st) - st.set) < 1e-9);
+  assert.ok(Math.abs(GC.skyHour(GC.DAWN_H - 1e-9, st) - st.rise) < 1e-6, "밤 끝 = 해돋이(이어짐)");
+});
+
+test("밤 길이 = 하루의 40%(계절과 상관없이): 게임 하루를 1분 간격으로 훑어 하늘 해 높이 -2° 아래인 몫", () => {
+  assert.equal(GC.DUSK_H, 20.4);
+  for (const base of [new Date(2026, 11, 14), new Date(2026, 5, 21), new Date(2026, 2, 20)]) {
+    let night = 0; const N = 1440;
+    for (let i = 0; i < N; i++) if (sunPosition(GC.onDate(base, i / N * 600)).elev < GC.NIGHT_ELEV) night++;
+    assert.ok(Math.abs(night / N - 0.4) < 0.01, `${base.getMonth() + 1}월 밤 몫 ${(night / N).toFixed(3)}`);
+  }
 });
 
 test("기기 시계를 더는 시각으로 쓰지 않음: daylight 기본 mode가 game, main.js가 world.clock에 gameDate를 씀", () => {

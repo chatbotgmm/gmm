@@ -44,9 +44,9 @@ test("같은 밤에 깼다 다시 자도 한 번만 · 다음 밤에 다시 자�
   nextNight(w); assert.equal(w.lodge(u, h), 2, "다음 밤은 또"); assert.equal(u.coins, 16); assert.equal(u.lodgeNight, "2026-11-29", "새벽 3시(28일)에서 넘긴 다음 밤 = 29일 밤");
   // 실제 걸음으로: 들어가 자다 나와서 같은 밤 다시 들어가도 한 번
   const g = isle(6); g.u.coins = 20; assert.ok(sleepIn(g.w, g.u, g.h) >= 0);
-  g.u.needs.energy = 95;                                                      // 건물 안 잠 초당 +0.12: 95 → 99.5에 약 38초
-  for (let t = 0; t < 120 && g.u.insideBuildingId; t += 0.1) { g.u.full = 90; g.w.update(0.1); }
-  assert.equal(g.u.insideBuildingId ?? null, null, "기력이 가득 차 밤인데도 나옴"); assert.equal(g.u.emoteText, "잘 잤다, 고마워", "나올 때 기분 말풍선");
+  g.u.needs.energy = 95;                                                      // 밤엔 기력이 차도 안 깸(chrono.js wakeAt) → 배고파서(포만감 SLEEP_HUNGRY 아래) 깨어 나오게 함
+  for (let t = 0; t < 120 && g.u.insideBuildingId; t += 0.1) { g.u.full = 15; g.w.update(0.1); }
+  assert.equal(g.u.insideBuildingId ?? null, null, "배고파서 밤인데도 나옴"); assert.equal(g.u.emoteText, "잘 잤다, 고마워", "나올 때 기분 말풍선");
   g.w.time += 600;                                                           // 마을 하루가 바뀌어도
   g.u.needs.energy = 10; g.u.state = "Idle"; g.u.timer = 0; assert.ok(sleepIn(g.w, g.u, g.h) >= 0, "다시 지쳐 들어가 잠");
   assert.equal(g.u.coins, 18, "같은 밤이라 한 번만");

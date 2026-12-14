@@ -7,7 +7,7 @@ import { sunPosition } from "../world/sun.js";
 import { dayLook, moonMix, nightLook, lightElev, shadeTint } from "./dayKeys.js";
 import { TOON_SHADE_COL } from "./toon.js";
 import { setLampPools } from "./lampPool.js";
-import { onDate } from "../world/gameClock.js";
+import { onDate, gameHour } from "../world/gameClock.js";
 import { lightsOpen } from "../world/hours.js";
 import { lighthouseLook, LH_LIT, LH_EMBER, LH_HALO_LIT, LH_HALO_EMBER, LH_BEACON_LIT, LH_BEACON_EMBER } from "./lampLook.js";
 const DEG = Math.PI / 180;
@@ -175,7 +175,8 @@ export class Daylight {
     for (const m of b.children) m.material.uniforms.uOpacity.value = 0.75 * n;
   }
   label() {
-    const d = this.time || new Date(), hh = String(d.getHours()).padStart(2, "0"), mm = String(d.getMinutes()).padStart(2, "0");
+    const d = this.time || new Date(), gh = this.mode === "game" && this.world ? gameHour(this.world.time) : d.getHours() + d.getMinutes() / 60;   // 시계 글은 게임 시각(하늘 시각은 밤 길이를 맞추느라 다름)
+    const hh = String(Math.floor(gh)).padStart(2, "0"), mm = String(Math.floor((gh % 1) * 60)).padStart(2, "0");
     const e = this.elev ?? 30, icon = e > 6 ? "☀️" : e > -2 ? "🌇" : "🌙";
     return this.mult > 1 ? `${icon} ${d.getMonth() + 1}/${d.getDate()} ${hh}:${mm} ×${this.mult}` : `${icon} ${hh}:${mm}`;
   }

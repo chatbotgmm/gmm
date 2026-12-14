@@ -831,21 +831,23 @@ test("벤치에 앉기: 쉴 때 가까운 빈 벤치에 가서 앉고(한 마리
   assert.equal(M.BENCH_GAIN, 0); assert.ok(Math.abs(e1 - e0) < 1e-9, `앉아 있는 동안 기력 ${(e1 - e0).toFixed(2)}(그대로)`);
 });
 
-test("밤·낮과 피로: 밤에 지친 아침형은 집에서 자다 기력이 차면 밤이어도 일어나고(야행성은 밤에 일함), 낮엔 지친 야행성이 잠, 일하면 피로가 쌓이고 잠으로 풀림(앉기는 그대로)", async () => {
+test("밤·낮과 피로: 밤에 지친 아침형은 집에서 자고 밤 동안은 안 나오다 아침이 되면 나오고(야행성은 밤에 일함), 낮엔 지친 야행성이 잠, 일하면 피로가 쌓이고 잠으로 풀림(앉기는 그대로)", async () => {
   const w = World.create(7, seededRandom(9), { wild: true, firstGull: true }); w.instantBuild = true; w.addUnitByName("그림자");
   const c = w.center, spot = (d, x0, z0) => { for (let r = 0; r < 20; r++) for (let k = 0; k < 64; k++) { const a = k / 64 * 6.28, x = Math.floor(x0 + Math.cos(a) * r), z = Math.floor(z0 + Math.sin(a) * r); if (w.check(d, x, z, 0).ok) return [x, z]; } return null; };
   const q = spot("house", c.x + 6, c.z + 6), h = w.placeBuilding("house", q[0], q[1], 0).building, u = w.units.find(o => o.name === "기본"), n = w.units.find(o => o.name === "그림자");
   u.home = h.id; h.owner = u.unitId; w.isNight = true; u.needs.energy = 10; n.needs.energy = 100;
   let slept = false, woke = false, nightWork = 0;
   for (let t = 0; t < 900; t += 0.1) { for (const o of w.units) o.full = 90; w.update(0.1); if (u.insideBuildingId === h.id && u.insideAct === "sleep") slept = true; else if (slept && !u.insideBuildingId) woke = true; if (["GoMine", "Mine", "GoChop", "Chop", "Wander", "Visit"].includes(n.state)) nightWork++; }
-  assert.ok(slept, "밤에 지친 아침형은 집에 들어가 잠"); assert.ok(woke, "기력이 차면 밤이어도 일어나 나옴"); assert.ok(nightWork > 100, `야행성은 밤에 돌아다니며 일함(${nightWork})`);
+  assert.ok(slept, "밤에 지친 아침형은 집에 들어가 잠"); assert.ok(!woke, "밤 동안은 기력이 차도 안 나옴(chrono.js wakeAt — 잘 때가 끝나야 깸)");
+  w.isNight = false; let out = false; for (let t = 0; t < 30 && !out; t += 0.1) { for (const o of w.units) o.full = 90; w.update(0.1); if (!u.insideBuildingId) out = true; }
+  assert.ok(out, "아침이 되면 나옴"); assert.ok(nightWork > 100, `야행성은 밤에 돌아다니며 일함(${nightWork})`);
   // 낮: 지친(기력 20 — 잠 문턱, 체질과 상관없이 20 이하) 야행성은 바로 잠
   w.isNight = false; n.needs.energy = 19.5; n.state = "Idle"; n.timer = 0; n.activity = null; let nSleep = 0; for (let t = 0; t < 30; t += 0.1) { for (const o of w.units) o.full = 90; w.update(0.1); if (n.state === "Sleep" || n.insideAct === "sleep" || n.state === "GoToBuilding" && n.sleepy) nSleep++; }
   assert.ok(nSleep > 100, `야행성은 낮에 지치면 잠(${nSleep})`);
   // 피로: 일하면 기력이 줄고(피로↑) 잠은 채움(벤치는 그대로)
   const { tickNeeds } = await import("../src/units/mind.js"); const z = { needs: { energy: 80, social: 50, fun: 50 } };
   tickNeeds(z, 10, "Chop", false); assert.ok(Math.abs(z.needs.energy - 74.5) < 1e-6, "일 10초 = 기력 −5.5(피로 +5.5)");
-  tickNeeds(z, 10, "Sit", false); assert.ok(Math.abs(z.needs.energy - 74.5) < 1e-9, "앉아 쉬어도 기력은 그대로(2026-12-11: 피로는 잠·카페로만 풀림)"); const e1 = z.needs.energy; void e1; tickNeeds(z, 10, "Sleep", false); assert.ok(Math.abs(z.needs.energy - e1 - 0.8) < 1e-9, "밖에서 자면 10초에 +0.8(초당 +0.08)");
+  tickNeeds(z, 10, "Sit", false); assert.ok(Math.abs(z.needs.energy - 74.5) < 1e-9, "앉아 쉬어도 기력은 그대로(2026-12-11: 피로는 잠·카페로만 풀림)"); const e1 = z.needs.energy; void e1; tickNeeds(z, 10, "Sleep", false); assert.ok(Math.abs(z.needs.energy - e1 - 1.6) < 1e-9, "밖에서 자면 10초에 +1.6(초당 +0.16, 게임 시계에 맞춰 두 배)");
 });
 
 test("친구 사이: 단계(서먹·친구·단짝)가 오르면 알리고, 이름으로 저장·불러오고, 예전 저장도 열림", async () => {

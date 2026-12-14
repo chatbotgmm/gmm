@@ -43,7 +43,7 @@ test("기력이 2 이하로 떨어지면 그 자리에서 쓰러짐: 😵 · 알
   const n = newsFor("faint", seen[0], w); assert.match(n.text, /쓰러졌어요/); assert.equal(alertLine("faint", seen[0], w), `😵 ${n.text}`, "알림 줄은 일 하나만(덧말 없음)");
 });
 
-test("병원(빈 침대)이 있으면: 6초 누워 있다 병원으로 실려 가 침대에서 잠 · 진료비 3(가진 만큼, 금고로) · 병원 침대 빠르기 0.24/초(health.js CLINIC_SLEEP, 2026-12-11)로 차서 가득 차면 나옴", () => {
+test("병원(빈 침대)이 있으면: 6초 누워 있다 병원으로 실려 가 침대에서 잠 · 진료비 3(가진 만큼, 금고로) · 병원 침대 빠르기 0.24/초(health.js CLINIC_SLEEP, 2026-12-11)로 차서 깰 기력(chrono.js wakeAt)이 되면 나옴", () => {
   const { w, u, c } = isle({ clinic: true }); assert.ok(c && w.isDone(c));
   const fx = []; w.on("faint", e => fx.push(e)); const car = []; w.on("faintCarried", e => car.push(e));
   u.coins = 10; const v0 = w.bank.vault; holdChop(u); u.needs.energy = 2.5; u.full = 90;
@@ -57,7 +57,7 @@ test("병원(빈 침대)이 있으면: 6초 누워 있다 병원으로 실려 �
   const e0 = u.needs.energy; for (let k = 0; k < 500; k++) { u.full = 90; w.update(0.1); }
   assert.ok(Math.abs(u.needs.energy - e0 - 50 * HL.CLINIC_SLEEP.clinic) < 0.1, `50초에 +${(u.needs.energy - e0).toFixed(2)}(병원 침대 0.24/초)`);
   let out = -1; for (let t = 0; t < 900 && out < 0; t += 0.1) { u.full = 90; w.update(0.1); if (!u.insideBuildingId) out = t; }
-  assert.ok(out >= 0, "기력이 가득 차면 나옴"); assert.ok(u.needs.energy >= CH.WAKE_AT - 1, `나올 때 기력 ${u.needs.energy.toFixed(1)}`);
+  assert.ok(out >= 0, "깰 기력이 되면 나옴"); assert.ok(u.needs.energy >= CH.wakeAt(u, w) - 1, `나올 때 기력 ${u.needs.energy.toFixed(1)}(깨는 기력 ${CH.wakeAt(u, w)}: 낮이면 낮잠 70, 시각을 모르면 99.5 — chrono.js wakeAt)`);
   assert.equal(u.carried, false); assert.equal(w.bedsFree(c), BUILDINGS.clinic.beds, "침대 비움");
   // 돈이 없으면 무료
   const g = isle({ clinic: true, seed: 5 }); g.u.coins = 0; holdChop(g.u); g.u.needs.energy = 2.2; const fee = []; g.w.on("faintCarried", e => fee.push(e.fee));
