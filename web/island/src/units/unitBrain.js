@@ -224,6 +224,8 @@ function lineClear(grid, ax, az, bx, bz, paved = null) {
     const fx = x0 + (x1 - x0) * i / n, fz = z0 + (z1 - z0) * i / n, cx = Math.floor(fx), cz = Math.floor(fz);
     if (paved && !nearPaved(grid, paved, fx, fz)) return false;
     if (cx === px && cz === pz) continue;
+    if (Math.abs(fx - Math.round(fx)) < 1e-9 && Math.abs(fz - Math.round(fz)) < 1e-9) continue;   // 점이 칸 꼭짓점에 떨어짐: 건너뛰어 다음 점과 대각선으로 봄. 안 그러면 한쪽 옆 칸만 보고 막힌 칸 꼭짓점을 바로 지나는 직선을 받아들여
+    //  (x·z 부호가 다른 방향만: (−3,+1) 등) 걸음 판정(followPath, 꼭짓점에선 두 옆 칸)과 어긋나 다시 찾기가 남(tests/stallgiveup.test.js '길 다듬기')
     if (!grid.canStep(px, pz, cx, cz)) return false;
     if (cx !== px && cz !== pz && !(grid.canStep(px, pz, cx, pz) && grid.canStep(px, pz, px, cz))) return false;   // 모서리 가로지르기 금지
     px = cx; pz = cz;
