@@ -65,16 +65,18 @@ test("집이 없으면: 카페가 있고 돈이 있으면 코코아(2🪙 → �
   assert.ok(inBank, "은행에서 몸을 녹임(무료)"); assert.equal(cocoa.length, 1);
 });
 
-test("밖에서 자다가 기력이 차서 깨면 추우니 녹이러 감 · 아침형의 밤에 밖이 추우면 몸이 다 녹아도 기력이 가득 찰 때까지 안에서 쉬고, 가득 차면 밤이어도 나옴", () => {
+// 2026-12-14 사용자 결정으로 바뀜: 자는 동안은 추위를 못 느껴 깨지 않음(꽁꽁이 되면 응급실 · 병원이 없으면 깨어 녹이러) ·
+//  다 녹았는데 지친 추운 밤 = 내 집이면 그 자리에서 잠 · 남의 건물이면 나와서 집으로 · 집이 없으면 건물 밖으로 나와 그 자리에서 잠(예전: 기력이 가득 찰 때까지 안에서 쉼)
+test("밖에서 자다 꽁꽁 얼면(병원 없음) 깨어 녹이러 감 · 집 없는 갈매미는 다 녹으면 지친 채 은행을 나와 그 자리에서 잠", () => {
   const { w, u } = winterVillage(6); for (const o of w.units) o.full = 90;
   const hb = w.buildings.get(u.home); hb.owner = null; u.home = null;          // 집 없는 갈매미
   w.isNight = true; u.state = "Sleep"; u.timer = 30; u.bodyT = 38.95; u.needs.energy = 50;
   let sheltered = null; for (let t = 0; t < 200 && !sheltered; t += 0.1) { u.full = 90; w.update(0.1); if (u.insideBuildingId) sheltered = w.buildings.get(u.insideBuildingId); }
-  assert.ok(sheltered && sheltered.defId === "bank", "밖에서 자다가 깨어 은행으로");
-  u.needs.energy = 10; let warmAt = -1, leftAt = -1, eLeft = 0;                // 녹이는 동안 지친 채
-  for (let t = 0; t < 900 && leftAt < 0; t += 0.1) { u.full = 90; w.update(0.1); if (warmAt < 0 && u.bodyT >= CLIM.WARM_DONE) warmAt = t; if (!u.insideBuildingId) { leftAt = t; eLeft = u.needs.energy; } }
-  assert.ok(warmAt >= 0 && leftAt > warmAt, `몸이 녹은 뒤(${warmAt.toFixed(1)}초)에도 더 쉬다 나옴(${leftAt.toFixed(1)}초)`);
-  assert.ok(eLeft >= CH.WAKE_AT, `기력이 가득 차서 나옴(${eLeft.toFixed(1)})`); assert.equal(w.isNight, true, "밤인데도");
+  assert.ok(sheltered && sheltered.defId === "bank", "밖에서 자다 꽁꽁 얼어 깨어 은행으로");
+  u.needs.energy = 10; let warmAt = -1, leftAt = -1, eLeft = 0, slept = false;   // 녹이는 동안 지친 채
+  for (let t = 0; t < 900 && !slept; t += 0.1) { u.full = 90; w.update(0.1); if (warmAt < 0 && u.bodyT >= CLIM.WARM_DONE) warmAt = t; if (leftAt < 0 && !u.insideBuildingId) { leftAt = t; eLeft = u.needs.energy; } if (leftAt >= 0 && u.state === "Sleep") slept = true; }
+  assert.ok(warmAt >= 0 && leftAt >= warmAt, `몸이 녹은 뒤(${warmAt.toFixed(1)}초) 나옴(${leftAt.toFixed(1)}초)`);
+  assert.ok(eLeft < CH.WAKE_AT, `지친 채 나옴(${eLeft.toFixed(1)})`); assert.ok(slept, "나와서 그 자리에서 잠"); assert.equal(w.isNight, true, "밤");
 });
 
 test("검토 수정: 집 문까지 길이 끊긴 갈매미도 추우면 가까운 공공건물(은행)에서 녹임(예전엔 집 하나만 보고 포기해 겨울 내내 밖에서 떪)", () => {

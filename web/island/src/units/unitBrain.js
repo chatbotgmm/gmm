@@ -35,6 +35,7 @@ import { formOf, personaOf, strHash, hintLine, HINT_CHANCE, HINT_GAP, HINT_NOTE,
 import { AGZ } from "../agents/socialZone.js";
 import { AGO } from "../agents/townOpinion.js";
 import { josa } from "../util.js";
+import * as HR from "../world/hours.js";
 
 // 애니메이션 한 번의 길이와 타격 시점(초). 모델을 불러오면 뷰가 u.clip에 실제 값을 넣는다.
 const DEFAULT_CLIP = { Chop: { len: 1, hit: 0.5 }, Mine: { len: 1, hit: 0.5 }, Build: { len: 0.6, hit: 0.25 },
@@ -549,7 +550,7 @@ function startActivityInner(u, kind, world, rnd) {
       u.state = US.GoMarket; u.shop = { kind: kind }; return true;
     }
     case "market": {                                                              // 시장 문 앞으로(무엇을 살지는 u.shop)
-      const mk = world.marketB(); if (!mk) return false;
+      const mk = world.marketB(); if (!mk || !(world.isOpen?.(mk) ?? true)) return false;   // 🕘 시장 문 닫은 시간엔 안 감
       if (!startPath(u, world, mk.door.x, mk.door.z)) return false;
       u.state = US.GoMarket; return true;
     }
@@ -761,9 +762,26 @@ function startSleep(u, world, rnd) {
   }
   const spare = [...world.buildings.values()].filter(b => b.id !== u.home && !b.owner && BUILDINGS[b.defId].house && world.isDone(b) && world.canFit(u, b)).sort((a, b) => (a.guest ? 1 : 0) - (b.guest ? 1 : 0) || d(a) - d(b)).slice(0, 3);   // "집"은 BUILDINGS.house(경제 없는 섬의 isHouse는 의원·시장·카페까지 들어가 손님 잠자리로 고르면 안 됨)
   for (const b of spare) if (startPath(u, world, b.door.x, b.door.z)) return go(b, "🏠 빈 집에서 하룻밤 신세 좀 질게");
+  return sleepOutside(u, world, rnd);
+}
+/** 집 없이 지금 자리(밖)에서 잠: 밖 잠 벌(leaving.js sleepOut · sleptOutAt) */
+/** 🕘 문을 닫음: 말풍선 + 잠깐 쉼(다음 할 일은 머리가 다시 고름) */
+function closedDoor(u, b, world, rnd, out = false) {
+  u.targetBuildingId = null; u.goFor = null; u.cocoa = false; u.sleepy = false;
+  setIdle(u, rnd, world, 0.5); emote(u, out ? "🕘 문 닫을 시간이래" : "🔒 문 닫았네…", 2.2);
+}
+function sleepOutside(u, world, rnd) {
   setIdle(u, rnd, world, 10 + rnd() * 6); u.state = US.Sleep; u.nap = false;
   if (world.economy) u.sleptOutAt = world.time || 0;
   emote(u, "🌙 집이 없으니 밖에서 자야지…", 2.6); return true;
+}
+/** 🥶 몸은 다 녹았는데 지친 채 밖이 추운 밤(keepInside warm): 내 집이면 그 자리에서 잠 · 남의 건물이면 나와서 집으로(startSleep: 길이 막히면 그 앞에서 졸음) ·
+ *  집이 없으면 나와서 문 앞에서 잠(빈 집 신세는 지지 않음 — 2026-12-14 사용자 결정) */
+function warmedSleep(u, world, rnd) {
+  const b = world.buildings.get(u.insideBuildingId), home = u.home != null && world.buildings.get(u.home);
+  if (b && (u.home === b.id || HM.livesIn(b, u))) { u.insideAct = "sleep"; u.timer = 8; return; }
+  exitBuilding(u, world, rnd); u.activity = null;
+  if (home && world.isDone(home)) startSleep(u, world, rnd); else sleepOutside(u, world, rnd);
 }
 // ---------------------------------------------------------------- 쓰러짐(chrono.js FAINT_AT·FAINT_LIE)
 /** 쓰러질까: 깨어 밖에 있고(건물 안·잠·들림·배·헤엄 아님) 기력이 FAINT_AT 이하. 한 번 쓰러지면 기력이 잠 문턱(20) 위로 올라와야 다시 쓰러질 수 있음
@@ -788,8 +806,21 @@ function faintNow(u, world) {
 }
 /** 누워 있다 깨어나는 대신: 빈 침대가 있는 병원이 있으면 실려 가(문 앞으로 옮겨져 바로 들어감) 침대에서 잠(진료비 World.faintCarried),
  *  없으면 그 자리에서 잠(밖 잠: 기력이 가득 찰 때까지, 배고프면 깸 — 보통 잠과 같음) */
+/** 🥶🚑 밖에서 자다 체온이 꽁꽁(FREEZE_AT)까지 떨어짐: 응급실(빈 침대가 있는 병원, 시간과 상관없이)이 있으면 실려 가 침대에서 잠(진료비 · 감기에 걸린 채).
+ *  병원이 없으면 깨어나 몸 녹이러 감(녹일 곳도 없으면 그대로 잠 — 꽁꽁 언 동안 World의 병 주사위). 무언가 했으면 true */
+function freezeSleep(u, world, rnd) {
+  const b = world.erFor?.(u);
+  if (b) {
+    if (!u.sick) world.makeSick?.(u, "cold", null, "freeze");
+    setIdle(u, rnd, world, 0); u.x = b.door.x + 0.5; u.z = b.door.z + 0.5; u.y = world.grid.walkHeight?.(b.door.x, b.door.z) ?? u.y;
+    u.sleepy = true; enterBuilding(u, b, rnd, world); u.carried = true; world.faintCarried?.(u, b); emote(u, "🥶🚑", 2.6); world.emit?.("freezeCarried", { u, b }); return true;
+  }
+  if (u.noWarmT > 0) return false;
+  setIdle(u, rnd, world, 0); if (startWarm(u, world)) { emote(u, "🥶 너무 추워서 깼어…", 2.4); return true; }
+  u.noWarmT = 10; setIdle(u, rnd, world, 10); u.state = US.Sleep; u.nap = false; return false;
+}
 function afterFaint(u, world, rnd) {
-  const b = world.clinicFor?.(u);
+  const b = world.erFor?.(u) ?? world.clinicFor?.(u);                            // 🚑 응급실은 문 닫은 시간에도 받음(hours.js)
   if (b) {
     setIdle(u, rnd, world, 0); u.x = b.door.x + 0.5; u.z = b.door.z + 0.5; u.y = world.grid.walkHeight?.(b.door.x, b.door.z) ?? u.y;
     u.sleepy = true; enterBuilding(u, b, rnd, world); u.carried = true; world.faintCarried?.(u, b); return;
@@ -830,7 +861,7 @@ function startCafe(u, world) {
   if (spareOf(u) < CLIM.COCOA_PRICE + 2 * (world.foodPrice?.() ?? 0)) return false;
   if ((world.time || 0) - (u.cafeAt ?? -1e9) < CH.CAFE_SECS) return false;
   const d = b => Math.hypot(b.door.x + 0.5 - u.x, b.door.z + 0.5 - u.z);
-  for (const b of [...world.buildings.values()].filter(b => b.defId === "cafe" && world.isDone(b)).sort((a, b) => d(a) - d(b)).slice(0, 2)) if (startPath(u, world, b.door.x, b.door.z)) {
+  for (const b of [...world.buildings.values()].filter(b => b.defId === "cafe" && world.isDone(b) && (world.isOpen?.(b) ?? true)).sort((a, b) => d(a) - d(b)).slice(0, 2)) if (startPath(u, world, b.door.x, b.door.z)) {
     u.state = US.GoToBuilding; u.targetBuildingId = b.id; u.goFor = "coffee"; u.cocoa = true; emote(u, "☕ 피곤해… 한 잔 마셔야지", 2.2); return true;
   }
   return false;
@@ -1268,7 +1299,7 @@ export function exitBuilding(u, world, rnd) {
 // ---- 🛒🏦 시장·은행 창구(world/counter.js): 문에 닿으면 안으로 들어가 줄에 서고, 차례가 오면(World.stepCounters → u.dealGo) 거래하고 나감
 /** 은행 문으로 감(예금·가공품·대출). 길이 없으면 false */
 function goBank(u, world, kind, bk = world.bankB()) {
-  if (!bk || !startPath(u, world, bk.door.x, bk.door.z)) return false;
+  if (!bk || !(world.isOpen?.(bk) ?? true) || !startPath(u, world, bk.door.x, bk.door.z)) return false;   // 🕘 은행 문 닫은 시간엔 미룸(hours.js)
   u.state = US.GoBank; u.bankFor = kind; u.dropAt = null; u.dealTo = bk.id; return true;
 }
 /** 창구 건물 안으로 들어가 줄에 섬(난수 안 씀 · 하던 일 u.activity는 거래가 끝날 때 보람으로 셈). 들어갔으면 true */
@@ -1461,7 +1492,9 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
   //  녹일 곳이 없으면(지은 집·공공건물이 없거나 길이 끊김) 자던 갈매미는 그대로 자고(앉아 있던 갈매미는 일어나기만) 10초 뒤에 다시 봄:
   //  예전엔 깨자마자 다시 잠들어 두 프레임마다 깼다 잤다 했음(검토 재현: 녹일 곳 없는 겨울밤 60초에 상태 600번 바뀜)
   if (u.noWarmT > 0) u.noWarmT -= dt;
-  if (cold && !u.insideBuildingId && (u.state === US.Sit || u.state === US.Sleep) && !(u.noWarmT > 0)) {
+  // 2026-12-14 사용자 결정: "자는 동안은 추움은 못 느껴 → 체온은 떨어지고(옷으로 보온을 못 챙겼을 때), 그렇게 응급실행 되는 건 자연스러운 것"
+  //  → 자는 갈매미는 추워도 깨지 않음. 체온이 FREEZE_AT(꽁꽁)까지 떨어지면 아래 US.Sleep에서 응급실로 실려 감(freezeSleep)
+  if (cold && !u.insideBuildingId && u.state === US.Sit && !(u.noWarmT > 0)) {
     const was = u.state, left = u.timer; u.anim = null; setIdle(u, rnd, world, 0);   // 벤치에서 일어남(secs를 주어 난수 안 씀)
     if (startWarm(u, world)) return settle(u, dt, world);
     u.noWarmT = 10; if (was === US.Sleep) { u.state = US.Sleep; u.timer = left; } else return settle(u, dt, world);   // 자던 갈매미는 그대로 계속 잠
@@ -1487,6 +1520,7 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
       if (followPath(u, dt, world, rnd)) { face(u, u.curiousAt.x, u.curiousAt.z); emote(u, pick(["오~", "멋지다", "흠흠"], rnd)); setIdle(u, rnd, world, 2 + rnd() * 2); }
       break;
     case US.Sleep:
+      if (!u.insideBuildingId && (u.bodyT ?? CLIM.BODY_NORMAL) <= CLIM.FREEZE_AT && freezeSleep(u, world, rnd)) break;   // 🥶🚑 자다가 꽁꽁 얼음 → 응급실
       if ((u.emoteT ?? 0) <= 0) emote(u, "💤", 2.5);
       if (u.timer <= 0 && !u.nap && keepSleeping(u, world)) { u.timer = 8; break; }   // 집이 없으면 밖에서 기력이 가득 찰 때까지 잠
       if (u.timer <= 0 && u.nap && keepSleeping(u, world)) {                        // 집 길이 막혀 조는 중: BLOCKED_NAP초마다 자면서 집 길을 다시 봄 — 아직 막혔으면 깨지 않고 계속 졺, 뚫렸으면 깨서 집으로
@@ -1636,6 +1670,7 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
       if (!b) { setIdle(u, rnd, world); break; }
       if (followPath(u, dt, world, rnd)) {
         if (u.doorNap) { u.doorNap = false; u.sleepy = false; u.targetBuildingId = null; setIdle(u, rnd, world, 10 + rnd() * 6); u.state = US.Sleep; u.nap = false; emote(u, "💤", 2.2); break; }   // 자이언트: 작은 집 문 앞에서 잠
+        if (world.mayEnter && !world.mayEnter(b, u.sleepy ? "sleep" : u.goFor) && !(u.home === b.id || HM.livesIn(b, u))) { closedDoor(u, b, world, rnd); break; }   // 🕘 가는 사이 문을 닫음(hours.js): 문 앞에서 돌아섬
         const cocoa = u.cocoa; u.cocoa = false; enterBuilding(u, b, rnd, world);
         if (b.defId === "cafe") { if (u.insideAct === "barista") world.baristaArrived?.(u, b); else if (cocoa) { if (world.cafeArrive) world.cafeArrive(u, b); else world.buyCocoa?.(u); } else world.cafeOrder?.(u, b); }   // ☕ 바리스타가 있으면 카운터 줄(world/cafe.js), 없으면 예전처럼 문에서 바로
         if (u.insideAct === "nightOut") { u.timer += NL.NIGHT_IN_SECS; nightOutArrive(u, world); }   // 🌙 밤 카페: 조금 더 머묾(카페 안 재미·친구는 아래 카페 줄)
@@ -1648,11 +1683,14 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
     }
     case US.Inside:
       if (u.deal) { dealStep(u, world, rnd); break; }                            // 🛒🏦 창구 줄(world/counter.js)
-      if (u.insideAct === "merchant" || u.insideAct === "process") { marketWorkDone(u, world, rnd); break; }   // 옛 저장의 상인 자리 → 나옴
+      if (u.insideAct === "merchant" || u.insideAct === "process") { marketWorkDone(u, world, rnd); break; }
+      { const b = world.buildings.get(u.insideBuildingId);                       // 🕘 닫는 시각(hours.js): 손님은 나옴. 몸 녹이기·아파서 쉬기·잠·당번(근무가 끝나 아래 keepInside가 내보냄)·사는 집은 그대로
+        if (b && world.mayEnter && !world.mayEnter(b, u.insideAct) && !DUTY_ACTS.has(u.insideAct) && !u.carried && !(u.home === b.id || HM.livesIn(b, u))) { exitBuilding(u, world, rnd); u.activity = null; closedDoor(u, b, world, rnd, true); break; } }   // 옛 저장의 상인 자리 → 나옴
       if (u.insideAct === "cook" && u.timer <= 0) { const dish = finishCook(u, world); if (dish) { u.insideAct = "eat"; exitBuilding(u, world, rnd); emote(u, dish.icon, 2.2); } else { stepOut(u, world); u.activity = null; done(u, 0.2, rnd, world); } break; }   // 🍳 다 익음 → 먹고 나옴(그릇 말풍선) · 재료가 없어졌으면 못 먹고 그냥 나옴(보람 적게)
       if (u.timer <= 0 && keepInside(u, world)) {                             // 몸 녹이는 중(체온 39.6까지, 아침형의 밤에 밖이 추우면 기력이 찰 때까지 안에서 쉼)
-        // 다 녹았는데 지친 채 밖이 추운 밤이라 머무는 것이면 그 자리에서 잠듦: 깨어 있기는 이제 기력을 채우지 않아(2026-12-11 「피로는 잠·카페로만」) 그냥 두면 영영 못 나옴
-        if (u.insideAct === "warm" && (u.bodyT ?? CLIM.BODY_NORMAL) >= CLIM.WARM_DONE) { u.insideAct = "sleep"; u.timer = 8; break; }
+        // 다 녹았는데 지친 채 밖이 추운 밤이라 머무는 것이면 잠자리로: 깨어 있기는 이제 기력을 채우지 않아(2026-12-11 「피로는 잠·카페로만」) 그냥 두면 영영 못 나옴.
+        //  2026-12-14 사용자 결정: 내 집이면 그 자리에서 잠 · 남의 건물이면 나와서 집으로 · 집이 없으면 건물 밖으로 나와 그 자리에서 잠(병원은 보내지 않음)
+        if (u.insideAct === "warm" && (u.bodyT ?? CLIM.BODY_NORMAL) >= CLIM.WARM_DONE) { warmedSleep(u, world, rnd); break; }
         u.timer = 2; break; }
       // 자는 중이면 피로 0이 되는 대로 일어남(밤이어도)
       if (u.timer <= 0 || (u.insideAct === "sleep" && (u.needs?.energy ?? 100) >= CH.WAKE_AT)) { const ib = world.buildings.get(u.insideBuildingId), taken = ib && ib.owner != null && !HM.livesIn(ib, u) && world.isHouse(ib);   // 손님으로 자던 빈 집을 누가 샀으면 깨서 나옴(다시 잠자리를 고름). 같이 사는 갈매미는 자기 집
@@ -1695,6 +1733,7 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
     case US.GoBank:                                                               // 공식은행: 가방의 물건을 팔고 새 돈을 받음
       if (followPath(u, dt, world, rnd)) {
         const kind = u.bankFor || "sell", bk = (u.dealTo != null && world.buildings.get(u.dealTo)) || world.bankB(); u.bankFor = null; u.dropAt = null;
+        if (bk && world.isOpen && !world.isOpen(bk)) { u.dealTo = null; closedDoor(u, bk, world, rnd); break; }   // 🕘 가는 사이 은행 문을 닫음
         if (bk && enterDeal(u, bk, { kind, n: kind === "save" ? u.saveDue || 0 : null }, world)) break;   // 🏦 은행 안 창구 줄(world/counter.js)
         runDeal(u, { kind }, world, rnd);                                          // 은행이 없어졌으면 예전처럼 그 자리에서
       }
@@ -1702,7 +1741,8 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
     case US.GoMarket: {                                                           // 시장: 음식 또는 집을 삼
       if (!followPath(u, dt, world, rnd)) break;
       const shop = u.shop || {}; u.shop = null;
-      const at = shop.to != null ? world.buildings.get(shop.to) : null;             // 🛒🏦 시장·은행 거래는 안 창구에서(world/counter.js). 건물이 없어졌으면 예전처럼 문 앞에서
+      const at = shop.to != null ? world.buildings.get(shop.to) : null;
+      if (at && world.isOpen && !world.isOpen(at)) { u.dealTo = null; closedDoor(u, at, world, rnd); break; }   // 🕘 가는 사이 시장·은행 문을 닫음             // 🛒🏦 시장·은행 거래는 안 창구에서(world/counter.js). 건물이 없어졌으면 예전처럼 문 앞에서
       if (at && (CT.MARKET_DEALS.has(shop.kind) || shop.kind === "loan") && enterDeal(u, at, { kind: shop.kind, b: shop.b ?? null, id: shop.id ?? null }, world)) break;
       doShop(u, shop.kind === "loan" ? { ...shop, kind: "house" } : shop, world, rnd);
       break;

@@ -83,6 +83,7 @@ import { WORK_DROP, furniUse } from "../units/unitBrain.js";
 import { KR } from "./kiruk.js";
 import { roadWant } from "./roadAsk.js";
 import * as CH from "../units/chrono.js";
+import * as HR from "./hours.js";
 
 /**
  * 새 넓은 섬에 공식은행을 놓음(예전 저장을 불러올 땐 쓰지 않음). 난수를 쓰지 않아 같은 섬 → 같은 자리.
@@ -782,7 +783,7 @@ export class World {
   /** 지금 원자재를 받는 창구: 시장 당번이 근무 중인 시장이 있으면 그 시장, 아니면 은행(은행이 없으면 시장). 없으면 null */
   rawCounter() {
     for (const b of this.markets()) { const k = this.keeperOf(b); if (k && this.onShiftNow(k)?.b === b) return b; }
-    return this.bankB() || this.marketB();
+    const bk = this.bankB(), mk = this.marketB(); return [bk, mk].find(b => b && this.isOpen(b)) || null;   // 🕘 닫힌 창구는 안 씀(hours.js)
   }
   /** 원자재 1개 매입 값(물가·창고 배수를 곱한 오늘 값) */
   rawPrice(k) { return this.prices[k] ?? this.rawBase(k); }
@@ -1530,7 +1531,7 @@ export class World {
     return null;
   }
   /** 지금 근무 중이면 { role, b }(근무 시간 · 아프지·배고프지·지치지 않음), 아니면 null */
-  onShiftNow(u) { const d = this.dutyOf(u); return d && DU.onShift(u, this, d.role) ? d : null; }
+  onShiftNow(u) { const d = this.dutyOf(u); return d && DU.onShift(u, this, d.role) && this.isOpen(d.b) ? d : null; }   // 🕘 건물이 문 연 동안만(hours.js)
   /** 당번이 맡은 건물 자리(카운터 뒤)에 있나 */
   atPost(u, d = this.dutyOf(u)) { return !!d && !u.sick && u.insideBuildingId === d.b.id && u.insideAct === DU.DUTY_ROLES[d.role].act; }
   /** 매 걸음: 자리에 있는 당번마다 근무일을 세고(전직, duty.js) 품삯 시계(b.dutyT)를 돌려 DUTY_PAY_SECS초마다 금고에서 품삯(payWage, 모자라면 밀림).
@@ -1541,7 +1542,7 @@ export class World {
       const id = b.barista || b.banker || b.doctor || b.keeper; if (!id) continue;
       for (const role of ["barista", "banker", "doctor", "keeper"]) {
         const uid = b[role]; if (!uid) continue; const u = this.units.find(o => o.unitId === uid);
-        if (!u || !this.isDone(b) || !this.atPost(u, { role, b }) || !DU.onShift(u, this, role)) continue;   // 근무 시간 밖(체질에 안 맞는 때 · 배고픔 · 지침)은 자리에 남아 있어도 세지 않음(머리가 곧 데리고 나가지만 늦어져도 날·품삯이 새지 않게)
+        if (!u || !this.isDone(b) || !this.atPost(u, { role, b }) || !DU.onShift(u, this, role) || !this.isOpen(b)) continue;   // 근무 시간 밖(체질에 안 맞는 때 · 배고픔 · 지침)은 자리에 남아 있어도 세지 않음(머리가 곧 데리고 나가지만 늦어져도 날·품삯이 새지 않게)
         this.notePost(u, role, dt);
         if (!this.economy) continue;
         const c = DU.dutyClock(b.dutyT, dt, DU.paySecsFor(u, role)); b.dutyT = c.t;
@@ -1586,6 +1587,8 @@ export class World {
     this.emit("jobFound", { u, from, job }); return job;
   }
   // ---- 병과 갈매미 의원(health.js)
+  /** 🚑 응급실: 쓰러지거나 자다 꽁꽁 언 갈매미를 실어 갈 병원(빈 침대가 있는 가장 가까운 곳). 영업시간과 상관없이 받음(2026-12-14 사용자: "응급실행 되는건 자연스러운 것") */
+  erFor(u) { const d = b => Math.hypot(b.door.x + 0.5 - u.x, b.door.z + 0.5 - u.z); return this.clinics().filter(b => this.bedsFree(b, u) > 0).sort((a, b) => d(a) - d(b))[0] || null; }
   clinics() { return [...this.buildings.values()].filter(b => BUILDINGS[b.defId].clinic && this.isDone(b)); }
   /** 의원에 누워 있는 환자 수 */
   patientsIn(b) { return this.units.filter(o => o.insideBuildingId === b.id && o.sick).length; }
@@ -1594,7 +1597,7 @@ export class World {
   /** 이 갈매미가 갈 의원: 빈 침대가 있는 것 중 가장 가까운 것(없으면 null) */
   clinicFor(u) {
     const d = b => Math.hypot(b.door.x + 0.5 - u.x, b.door.z + 0.5 - u.z);
-    return this.clinics().filter(b => this.bedsFree(b, u) > 0).sort((a, b) => d(a) - d(b))[0] || null;
+    return this.clinics().filter(b => this.bedsFree(b, u) > 0 && this.isOpen(b)).sort((a, b) => d(a) - d(b))[0] || null;
   }
   /** 당번 의사 갈매미(없으면 null) */
   doctorOf(b) { return b?.doctor ? this.units.find(o => o.unitId === b.doctor) || null : null; }
@@ -3551,8 +3554,12 @@ export class World {
   openStairs(b) { const o = b.ramp && this.grid.occupants.get(b.id); if (o && !o.walkable) { o.walkable = true; this.grid.version++; } }
   isHouse(b) { const d = BUILDINGS[b.defId]; return this.economy ? !!d.house : !d.stairs && !d.field && !d.dock && !d.deco; }   // 들어가 쉬는 건물(경제가 있으면 집만)
   /** 이 갈매미가 이 건물에 들어갈 수 있나: 전용 집(forUnit)은 그 갈매미만, 전용 집이 있는 갈매미(자이언트)는 그 집에만 */
+  /** 🕘 지금 문을 열었나(world/hours.js 영업시간 · 시각을 모르면 늘) */
+  isOpen(b) { return HR.openAt(b.defId, this.hour); }
+  /** 🕘 닫혔어도 들어가도 되나: 몸 녹이기·아파서 쉬기·잠자리(how = goFor 또는 insideAct) */
+  mayEnter(b, how) { return this.isOpen(b) || HR.AFTER_HOURS_OK.has(how); }
   canEnter(u, b) {
-    if ((b.defId === "cafe" || b.defId === "aquarium" || BUILDINGS[b.defId].visit) && this.isDone(b)) return true;   // 카페·수족관·들르는 곳(visit: 베이커리·도서관·목욕탕·야외공연장·박물관)은 누구나
+    if ((b.defId === "cafe" || b.defId === "aquarium" || BUILDINGS[b.defId].visit) && this.isDone(b)) return this.isOpen(b);   // 🕘 영업시간 안에만(hours.js)   // 카페·수족관·들르는 곳(visit: 베이커리·도서관·목욕탕·야외공연장·박물관)은 누구나
     if (BUILDINGS[b.defId].clinic) return this.isDone(b) && (!!u.sick || b.doctor === u.unitId);   // 의원: 아픈 갈매미와 당번 의사만
     if (!this.isHouse(b) || !this.isDone(b)) return false;
     if (this.economy) return HM.livesIn(b, u) && this.canFit(u, b);               // 경제가 있으면 사는 집만(산 주인 + 같이 사는 갈매미, homes.js) · 몸에 맞아야(변신한 자이언트는 작은 집에 못 들어감)
@@ -3605,7 +3612,7 @@ export class World {
     const b = this.grid.inBounds(x, z) ? this.buildingAt(x, z) : null, back = u.heldFrom; u.heldFrom = null;
     if (b && b.ramp && this.isDone(b) && this.grid.inBounds(x, z)) { u.x = x + 0.5; u.z = z + 0.5; u.y = this.standHeight(u.x, u.z); setIdle(u, this.rnd, this); return { ok: true }; }   // 다 지은 계단 위
     if (b && this.isDone(b) && !this.canEnter(u, b)) { u.x = back.x; u.z = back.z; u.y = back.y; setIdle(u, this.rnd, this);
-      const only = BUILDINGS[b.defId].forUnit; return { ok: false, reason: only ? `${only} 전용 집이에요` : BUILDINGS[b.defId].clinic ? "병원에는 아픈 갈매미와 당번 의사만 들어가요" : `${u.name}에게는 너무 작아요. 전용 집이 따로 있어요` }; }
+      const only = BUILDINGS[b.defId].forUnit; return { ok: false, reason: only ? `${only} 전용 집이에요` : !this.isOpen(b) ? `지금은 문을 닫았어요(${HR.hoursLine(b.defId).replace("🕘 ", "")})` : BUILDINGS[b.defId].clinic ? "병원에는 아픈 갈매미와 당번 의사만 들어가요" : `${u.name}에게는 너무 작아요. 전용 집이 따로 있어요` }; }
     if (b && this.isDone(b)) { u.x = b.door.x + 0.5; u.z = b.door.z + 0.5; u.y = this.grid.walkHeight(b.door.x, b.door.z) ?? 0; enterBuilding(u, b, this.rnd, this); return { ok: true, building: b }; }
     let spot = null;
     if (b) spot = this.grid.isWalkable(b.door.x, b.door.z) ? [b.door.x, b.door.z] : null;                 // 공사장: 문 앞에

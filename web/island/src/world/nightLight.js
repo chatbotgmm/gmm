@@ -10,6 +10,7 @@ import { storyLampLit } from "./story.js";
 import { nightOwl, isNocturnal } from "../units/chrono.js";
 import { HUNGRY } from "./jobs.js";
 import { halfNight } from "./evolve.js";
+import { HOURS } from "./hours.js";
 
 // ---- 빛 반지름(칸 = 1 m, config.js CELL)
 /** 가로등: 땅 빛 웅덩이 반지름(render/lampPool.js LAMP_POOL_R 4.2 m)과 같음. 웅덩이 발광은 (1 − d/R)²라 4.2 m에서 0이 되고, 그 안은 땅 색이 따뜻한 회색으로 바뀌어 보임.
@@ -167,7 +168,7 @@ export const nightOutWeight = (u, world) => world?.isNight !== true || world.hou
  *  need = power(전기가 들어와야) | lit(문 칸이 밝아야) · hours = [여는 시, 닫는 시)(world.hour) · w = 고를 때 가까움 배율 · grow = 닿으면 오르는 성장 키(World.growthOf)
  *  카페 안 재미 +2·친구 +1.5/초는 unitBrain의 카페 줄이 그대로 줌. 나중 모닥불·별보기 언덕·야시장은 여기에 줄 하나 */
 export const NIGHT_SPOTS = {
-  cafe:       { how: "inside", need: "power", hours: [7, 24], w: 3, grow: ["social", "night"] },
+  cafe:       { how: "inside", need: "power", hours: HOURS.cafe, w: 3, grow: ["social", "night"] },
   bench:      { how: "sit",    need: "lit", w: 2, grow: ["night"] },
   fountain:   { how: "plaza",  need: "lit", w: 2, grow: ["social", "night"] },
   streetlamp: { how: "plaza",  need: "power", w: 1, grow: ["night"] },

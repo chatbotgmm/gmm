@@ -28,6 +28,7 @@ import { WEATHER, SEASONS } from "../world/season.js";
 import { sumHead, moreBox, fmtNum, factRow, rowList, priceBand, flowLine, speedBars, waveSvg } from "./hudParts.js";
 import { rawBuyOf, rawBuyLine, rawBuyWarn, rawBuyTables, RAW_BUY_NOTE } from "./rawBuy.js";
 import { josa } from "../util.js";
+import { hoursLine, openAt } from "../world/hours.js";
 /** 밭이 다 자라기까지: 쉬운 보기는 낱말, 🔧 자세히 보기는 분·초 */
 const growLeft = s => VIEW.adv ? `${fmtLeft(s)} 남음` : { "곧": "곧 다 자라요", "조금 더": "조금 더 자라야 해요", "한참": "한참 자라야 해요" }[leftWord(s)];
 
@@ -239,6 +240,7 @@ export function forecastOf(w) {
 }
 export function roleCardOf(b, w) {
   const def = BUILDINGS[b.defId], r = def.role || {}, parts = [`<p class="bc-line">${bdEsc(r.line || "")}</p>`];
+  { const hl = hoursLine(b.defId); if (hl) parts.push(`<p class="bc-line">${hl}${w?.hour == null ? "" : openAt(b.defId, w.hour) ? " · 지금 열었어요" : " · 지금은 닫았어요"}</p>`); }   // 🕘 영업시간(world/hours.js)
   if (def.visit) { const n = visitorsIn(b, w); parts.push(rowList([{ icon: "🐦", label: "지금 안에", value: `${n}마리` }]), peekBtn(b, w) + helpBtn(b, w)); }   // 🚪 들르는 곳은 문을 눌러 들여다볼 수 있음(render/peek.js 3단계)
   if (def.inn) {
     const gs = (w.guests || []).filter(g => g.bed === b.id);
