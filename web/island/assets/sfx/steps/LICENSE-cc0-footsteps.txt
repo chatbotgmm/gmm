@@ -1,0 +1,21 @@
+Footstep source recordings used to make the files in this folder
+
+All sources were published on OpenGameArt.org under
+Creative Commons CC0 1.0 Universal (Public Domain Dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+  - "Different steps on wood, stone, leaves, gravel and mud" by TinyWorlds
+    https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud
+  - "Walking on snow sound" by IgnasD
+    https://opengameart.org/content/walking-on-snow-sound
+  - "Water Splash and sand footsteps" by Peludo
+    https://opengameart.org/content/water-splash-and-sand-footsteps
+
+The person who associated a work with this deed has dedicated the work to the
+public domain by waiving all of his or her rights to the work worldwide under
+copyright law, including all related and neighboring rights, to the extent
+allowed by law. You can copy, modify, distribute and perform the work, even for
+commercial purposes, all without asking permission. Credit is not required.
+
+The files here are edited versions (cut to single steps, filtered, normalised,
+re-encoded to mono mp3) and are likewise dedicated to the public domain (CC0).
