@@ -1242,7 +1242,7 @@
   #phone .apps button > span { position: relative; width: calc(60*var(--u)); height: calc(60*var(--u)); border-radius: calc(16*var(--u)); display: grid; place-items: center; font-size: calc(30*var(--u)); text-shadow: none;
     box-shadow: 0 calc(2*var(--u)) calc(6*var(--u)) rgba(40,30,10,.22); }
   #phone .apps [data-app="town"] { --ic: #f4c84a; } #phone .apps [data-app="market"] { --ic: #ee8a6a; } #phone .apps [data-app="bag"] { --ic: #e8c9a2; } #phone .apps [data-app="camera"] { --ic: #e6ebf0; }
-  #phone .apps [data-app="dex"] { --ic: #cfe8d2; } #phone .apps [data-app="story"] { --ic: #4a3f63; } #phone .apps [data-app="settings"] { --ic: #b8c0c8; } #phone .apps [data-app="wish"] { --ic: #fff4ef; } #phone .apps [data-app="parcel"] { --ic: #ffe3d6; } #phone .apps [data-app="nb"] { --ic: #e3f0ff; }
+  #phone .apps [data-app="dex"] { --ic: #cfe8d2; } #phone .apps [data-app="story"] { --ic: #4a3f63; } #phone .apps [data-app="settings"] { --ic: #b8c0c8; } #phone .apps [data-app="wish"] { --ic: #fff4ef; } #phone .apps [data-app="parcel"] { --ic: #ffe3d6; } #phone .apps [data-app="nb"] { --ic: #e3f0ff; } #phone .apps [data-app="wx"] { --ic: #dff1fb; } #phone .apps [data-app="ship"] { --ic: #d8e3f2; }
   /* 🎈 하늘 택배 · 🕊️ 이웃 섬 앱(#104, ui/townWorksView.js) */
   .pc-top b, .nb-head b { display: block; font-size: 1.05em; }
   .pc-top p { margin: .35em 0; } .pc-top .go, .pc-order .go { width: 100%; margin-top: .4em; }
@@ -1806,7 +1806,7 @@
     <div class="head"><button id="phoneBack" class="ghost" hidden>‹ 홈</button><b id="phoneTitle">갈매폰</b></div>
     <div class="sbody">
     <div id="pageHome" class="page"><button id="phoneWidget" class="pwidget" type="button" aria-label="오늘의 마을, 누르면 할 일"></button><div id="stats" class="dim"></div><div class="apps">
-      <div class="agrid phgrid" role="group" aria-label="앱"><button data-app="wish"><span>🎯</span>할 일</button><button data-app="market"><span>🛒</span>갈매마켓</button><button data-app="bag"><span>🎒</span>배낭</button><button data-app="camera"><span>📷</span>카메라</button><button data-app="town"><span>⭐</span>마을 별</button><button data-app="story" hidden><span>🗝️</span>비밀 수첩</button><button data-app="dex"><span>📖</span>도감</button><button data-app="settings"><span>⚙️</span>설정</button><button data-app="parcel" hidden><span>🎈</span>하늘 택배</button><button data-app="nb" hidden><span>🕊️</span>이웃 섬</button><button data-app="build" hidden><span>🏠</span>건설</button></div>
+      <div class="agrid phgrid" role="group" aria-label="앱"><button data-app="wish"><span>🎯</span>할 일</button><button data-app="market"><span>🛒</span>갈매마켓</button><button data-app="bag"><span>🎒</span>배낭</button><button data-app="camera"><span>📷</span>카메라</button><button data-app="town"><span>⭐</span>마을 별</button><button data-app="story" hidden><span>🗝️</span>비밀 수첩</button><button data-app="dex"><span>📖</span>도감</button><button data-app="settings"><span>⚙️</span>설정</button><button data-app="parcel" hidden><span>🎈</span>하늘 택배</button><button data-app="nb" hidden><span>🕊️</span>이웃 섬</button><button data-app="wx" hidden><span>☁️</span>날씨 부탁</button><button data-app="ship" hidden><span>⚓</span>무역선</button><button data-app="build" hidden><span>🏠</span>건설</button></div>
       <div class="dock" role="group" aria-label="자주 쓰는 앱"><button data-app="phone"><span>📞</span>전화</button><button data-app="msg"><span>💬</span>메시지</button><button data-app="kiruk"><span>📸</span>끼룩</button><button data-app="bank"><span>🏦</span>은행</button></div>
     </div></div>
     <div id="pageDex" class="page" hidden><div id="dexBody"></div></div>
@@ -1858,6 +1858,8 @@
     <div id="pageTown" class="page" hidden><div id="townBody"></div></div>
     <div id="pageParcel" class="page" hidden><div id="parcelBody"></div></div>
     <div id="pageNb" class="page" hidden><div id="nbBody"></div></div>
+    <div id="pageWx" class="page" hidden><div id="wxBody"></div></div>
+    <div id="pageShip" class="page" hidden><div id="shipBody"></div></div>
     <div id="pageWish" class="page" hidden><div id="nowBody"></div><div id="dailyBody"></div><div id="goalBody"></div><div id="wishBody"></div></div>
     <div id="pageStory" class="page" hidden><div id="storyBody"></div></div>
     <div id="pageMsg" class="page" hidden><div id="msgList"><div id="msgBody"></div></div><div id="msgThread" hidden></div></div>

@@ -10,7 +10,7 @@ const hud = readFileSync(new URL("../src/ui/hud.js", import.meta.url), "utf8");
 
 test("홈 배치(개편 R1): 독은 전화, 메시지, 끼룩, 은행 · 격자는 할 일, 갈매마켓, 배낭, 카메라, 마을 별, 비밀 수첩, 도감, 설정 · 생긴 앱만 빈칸 없이", () => {
   assert.deepEqual(H.DOCK_APPS, ["phone", "msg", "kiruk", "bank"]);
-  assert.deepEqual(H.GRID_APPS, ["wish", "market", "bag", "camera", "town", "story", "dex", "settings", "parcel", "nb"]);
+  assert.deepEqual(H.GRID_APPS, ["wish", "market", "bag", "camera", "town", "story", "dex", "settings", "parcel", "nb", "wx", "ship"]);
   const fresh = H.homeLayout(new Set(APPS_ALWAYS));
   assert.deepEqual(fresh.dock, ["phone", "msg", "kiruk"], "새 섬: 은행 칸은 비우고 셋");
   assert.deepEqual(fresh.grid, ["wish", "camera", "settings"], "생긴 것만 앞으로 당김");
@@ -18,7 +18,7 @@ test("홈 배치(개편 R1): 독은 전화, 메시지, 끼룩, 은행 · 격자�
   const all = H.homeLayout([...APPS_ALWAYS, ...Object.keys(APP_WHEN), "story"]);
   assert.deepEqual(all.dock, H.DOCK_APPS);
   assert.deepEqual(all.grid, H.GRID_APPS, "모두 생기면 설계 차례 그대로");
-  assert.equal(all.rows, 3, "격자 세 줄(🎈 하늘 택배 · 🕊️ 이웃 섬까지, #104)"); assert.equal(all.pages.length, 1);
+  assert.equal(all.rows, 3, "격자 세 줄(🎈 하늘 택배 · 🕊️ 이웃 섬 · ☁️ 날씨 부탁 · ⚓ 무역선까지, #104)"); assert.equal(all.pages.length, 1);
   assert.deepEqual(H.homeLayout([]).pages, [[]]);
   for (const a of [...H.DOCK_APPS, ...H.GRID_APPS]) assert.ok(H.APP_NAMES[a] && H.APP_ICONS[a], a);
   assert.ok(!H.GRID_APPS.includes("build"), "🏠 건설은 홈에 없음");

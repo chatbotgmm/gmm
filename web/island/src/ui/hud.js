@@ -30,7 +30,7 @@ import { makeSpendSum, chipSpendText, countAt, VF_SUM_MS, VF_COUNT_MS, VF_FLASH_
 import { BankPhone } from "./bankPhone.js";
 import { VIEW, setAdv } from "./viewPrefs.js";
 import { appsVisible } from "./appUnlock.js";
-import { parcelAppHtml, nbAppHtml } from "./townWorksView.js";
+import { parcelAppHtml, nbAppHtml, wxAppHtml, shipAppHtml } from "./townWorksView.js";
 import { planInfo, bridgeInfo, planHtml, cardMeta } from "./buildView.js";
 import { summonHtml, summonButton } from "./summonView.js";
 import { bldKindOf, siteCardOf, fieldCardOf, clinicCardOf, shopCardOf, shopTabDefault, roleCardOf, PLAIN_CARD, stabToastOf, heldDutyOf, dutyToastOf } from "./bldView.js";
@@ -122,7 +122,7 @@ function faceStripHtml(it) {
   return { html, len: it.text.length + w.name.length, label: `${w.name}: ${it.text}` };
 }
 const HUD_PAGES = { null: "pageHome", log: "pageLog", phone: "pageGulls", msg: "pageMsg", kiruk: "pageKiruk", bank: "pageBank", market: "pageMarket", bag: "pageBag", camera: "pageCamera",
-  summon: "pageSummon", files: "pageFiles", settings: "pageSettings", help: "pageHelp", wish: "pageWish", town: "pageTown", dex: "pageDex", story: "pageStory", parcel: "pageParcel", nb: "pageNb" };
+  summon: "pageSummon", files: "pageFiles", settings: "pageSettings", help: "pageHelp", wish: "pageWish", town: "pageTown", dex: "pageDex", story: "pageStory", parcel: "pageParcel", nb: "pageNb", wx: "pageWx", ship: "pageShip" };
 export class Hud {
   constructor({ tools, world, onSave, onLoad, onReset }) {
     this.tools = tools; this.world = world;
@@ -753,6 +753,10 @@ export class Hud {
       this.drawParcel();
     } else if (this.app === "nb") {
       this.drawNb();
+    } else if (this.app === "wx") {
+      this.drawWx();
+    } else if (this.app === "ship") {
+      this.drawShip();
     } else if (this.app === "msg") {
       this.drawMsg();
     } else if (this.app === "kiruk") {
@@ -838,6 +842,22 @@ export class Hud {
     body.onclick = e => { const b = e.target.closest?.("[data-nb]"); if (!b || b.disabled) return;
       const r = b.dataset.nb === "trade" ? w.nbTrade(b.dataset.id) : w.nbSend(b.dataset.id); if (!r.ok) this.status(`🕊️ ${r.why}`, { kind: "warn" });
       this.drawNb(); };
+  }
+  /** ☁️ 날씨 부탁 앱(기상 관측소, #104) */
+  drawWx() {
+    const w = this.world, body = document.getElementById("wxBody"); if (!body) return;
+    const html = wxAppHtml(w.wxInfo()); if (this.wxHtmlNow === html && body.firstChild) return; this.wxHtmlNow = html; body.innerHTML = html;
+    body.onclick = e => { const b = e.target.closest?.("[data-wx]"); if (!b || b.disabled) return;
+      const r = b.dataset.wx === "show" ? w.wxShow() : w.wxCall(b.dataset.id); if (!r.ok) this.status(`☁️ ${r.why}`, { kind: "warn" }); else this.sfx?.play?.("click");
+      this.drawWx(); };
+  }
+  /** ⚓ 무역선 앱(무역 항구, #104) */
+  drawShip() {
+    const w = this.world, body = document.getElementById("shipBody"); if (!body) return;
+    const html = shipAppHtml(w.shipInfo()); if (this.shipHtmlNow === html && body.firstChild) return; this.shipHtmlNow = html; body.innerHTML = html;
+    body.onclick = e => { const b = e.target.closest?.("[data-ship]"); if (!b || b.disabled) return;
+      const r = w.shipDeliver(+b.dataset.i); if (!r.ok) this.status(`⚓ ${r.why}`, { kind: "warn" });
+      this.drawShip(); };
   }
   /** 📱 소원 앱 맨 위 「오늘」: 오늘의 부탁(나아간 만큼 막대) · 모은 도장 · 도장 가게. 바뀐 게 없으면 다시 안 그림(가게 단추가 눌리게) */
   drawDaily() {

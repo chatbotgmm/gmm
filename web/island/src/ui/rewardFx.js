@@ -37,7 +37,7 @@ export const REWARD_ITEM_ICON = {
   fireflyJar: "✨", starNote: "⭐", moonShell: "🌙", glowWeed: "🌿",
   pinkShell: "🐚", heartGlass: "💗", rainbowGoby: "🐠", farPostcard: "💌", doubleBlossom: "🌸", fiveClover: "🍀", goldAcorn: "🌰", snowCone: "❄️", starIcicle: "🌟",
   blueFirefly: "💫", wishNote: "🌠", crescentShell: "🌙", rainbowWeed: "🌈",
-  goldLetter: "💌", starBrooch: "⭐", bouquet: "💐", rainbowShell: "🌈", snowGlobe: "❄️", fishTin: "🥫", crownCookie: "👑", knitScarf: "🧣", babyCarrot: "🥕", babyCabbage: "🥬", babyOnion: "🧅", babyStrawberry: "🍓", babyPumpkin: "🎃", balloonLamp: "🎈", skyMapRug: "🗺️", propChair: "🛩️", pinePot: "🎍", pebbleTable: "🗿", coralSofa: "🦐",
+  goldLetter: "💌", starBrooch: "⭐", bouquet: "💐", rainbowShell: "🌈", snowGlobe: "❄️", fishTin: "🥫", crownCookie: "👑", knitScarf: "🧣", babyCarrot: "🥕", babyCabbage: "🥬", babyOnion: "🧅", babyStrawberry: "🍓", babyPumpkin: "🎃", balloonLamp: "🎈", skyMapRug: "🗺️", propChair: "🛩️", pinePot: "🎍", pebbleTable: "🗿", coralSofa: "🦐", anchorLamp: "⚓", captainChair: "🧭", shipWheelRug: "🎡",
   firewood: "🪵",
   medalRug: "🏅", medalLamp: "🎣", medalShelf: "🏆", plant: "🪴", bormChair: "🪑",
   dreamRug: "🧶", moonLamp: "🌙", starPot: "🪴", cloudSofa: "☁️", starShelf: "📚", dreamBed: "🛏️",
@@ -70,6 +70,9 @@ export function rewardOf(ev, a, world) {
     case "nbLevel": { const u = a.unlock || {}; if (!a.isl) return null;   // 🕊️ 이웃 섬 우정 단계(#104): 단계마다 새 기능
       return { tier: "big", icon: a.item ? itemIcon(a.item) : u.icon || "🕊️", title: `${a.isl.name} ${a.name}!`, line: a.item ? `${u.icon} ${a.item.name} 선물 · ${FURNI_LINE}` : `${u.icon} ${u.text}`, to: "bag", snd: "fanfare", key: `nb:${a.isl.id}:${a.lv}` }; }
     case "nbSister": if (!a.isl) return null; return { tier: "medium", icon: "💞", title: `자매섬 ${a.isl.name}의 선물`, line: `🫧 꿈방울 ${a.dream}개 · 🏅 도장 1개`, to: "bag", snd: "glint", key: `nbs:${a.isl.id}` };
+    case "shipDeliver": { const r = a.reward || {}; if (a.item) return { tier: "big", icon: itemIcon(a.item), title: got(a.item.name), line: `🚢 큰 무역선 수입 가구 · ${FURNI_LINE}`, to: "bag", snd: "fanfare", key: `ship:${a.item.id}` };   // ⚓ 무역선(#104)
+      return { tier: "medium", icon: r.icon || "⚓", title: `무역선 보상 ${r.name || ""}`, line: "⚓ 남는 재료를 귀한 것으로 바꿨어요", to: "bag", snd: "glint", key: `shipd:${r.kind}` }; }
+    case "shipRank": { const u = a.unlock || {}; return { tier: "big", icon: u.icon || "🚢", title: `${a.name} 입항!`, line: `${u.icon || ""} ${u.text || ""}`, to: "bag", snd: "fanfare", key: `shipr:${a.rank}` }; }
     case "stampBuy": { const it = a.item; if (!it) return null;   // 도장 가게: 도장으로 바꾼 한정 가구·귀한 선물
       return { tier: "big", icon: itemIcon(it), title: got(it.name), line: it.furniture ? `🏪 도장 가게 한정 가구 · ${FURNI_LINE}` : "🏪 도장 가게 귀한 선물 · 🎁 내 주머니로", to: "bag", snd: "fanfare", key: `stamp:${it.id}` }; }
     case "dreamBuy": { const it = a.item; if (!it) return null;   // 🫧 꿈 가게: 꿈방울로 바꾼 꿈 가구
@@ -137,7 +140,7 @@ export function rewardOf(ev, a, world) {
   }
 }
 /** 이 이벤트들은 보상 화면이 알림을 맡음(알림 줄에는 안 띄우고 지난 알림에만 남김). small(세금·숙박비)은 알림 줄 한 줄도 그대로 */
-export const REWARD_EVENTS = ["greet", "storyPiece", "storyRestore", "storyEnd", "storySeed", "storyPostcard", "sparkle", "stampBuy", "medalGift", "donateGift", "festivalEnd", "starUp", "dailyDone", "bondStage", "wishDone", "fussSolved", "donate", "fishRecord", "tax", "lodging", "evolve", "giantMove", "guestPay", "guestWish", "guestDelight", "guestLeave", "guestSettle", "guestMeet", "treeDrop", "farmGift", "parcelUnload", "parcelSeed", "nbLevel", "nbSister"];
+export const REWARD_EVENTS = ["greet", "storyPiece", "storyRestore", "storyEnd", "storySeed", "storyPostcard", "sparkle", "stampBuy", "medalGift", "donateGift", "festivalEnd", "starUp", "dailyDone", "bondStage", "wishDone", "fussSolved", "donate", "fishRecord", "tax", "lodging", "evolve", "giantMove", "guestPay", "guestWish", "guestDelight", "guestLeave", "guestSettle", "guestMeet", "treeDrop", "farmGift", "parcelUnload", "parcelSeed", "nbLevel", "nbSister", "shipDeliver", "shipRank"];
 
 /** small 합치기: add(r, now) → 새로 띄울 것인지 합친 것인지. due(now) → 합치기가 끝나 날릴 것들 [{ to, n, icon, line }] */
 export function makeSmallSum(win = RF_SUM_MS) {

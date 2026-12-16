@@ -206,7 +206,7 @@ export const BUILDINGS = {
   },
   weatherStation: {
     id: "weatherStation", builtBy: "carpenter", rank: 2, forecast: true, cost: { wood: 2, stone: 3, iron: 2 }, tier: 1, name: "기상 관측소", footprint: { w: 5, d: 3 }, work: 7, height: 3.4, asset: "assets/props/weather_station_{T}.glb",   // 망원경 탑·바람개비 집(문 원본 +z 그대로): 폭 3.89 · 깊이 2.85 · 높이 3.41 m
-    role: { line: "날씨가 언제 바뀌고 다음엔 무엇이 올지 알려 줘요" },
+    role: { line: "날씨를 미리 보고, 하루 한 번 원하는 날씨를 불러요", app: "wx", btn: "☁️ 날씨 부탁 열기" },   // #104 날씨 부탁(world/weatherDesk.js)
     placeholder: { wall: 0xf6efdc, roof: 0xe0b84a, roof_shape: "pyramid" }, interior: { w: 8, d: 6 },
   },
   townHall: {
@@ -226,7 +226,7 @@ export const BUILDINGS = {
   },
   tradePort: {
     id: "tradePort", builtBy: "carpenter", rank: 3, cost: { wood: 3, stone: 3, iron: 2 }, tier: 1, name: "무역 항구", footprint: { w: 5, d: 3 }, work: 9, height: 3.7, asset: "assets/props/trade_port_{T}.glb", modelYaw: -Math.PI / 2,   // 닻 간판·둥근 탑 집: 폭 4.57 · 깊이 2.85 · 높이 3.66 m
-    role: { line: "섬의 물건 값과 거래를 살펴요", app: "market", btn: "🛒 갈매마켓 열기" },
+    role: { line: "무역선이 남는 재료를 사 가고 귀한 것을 주고 가요", app: "ship", btn: "⚓ 무역선 열기" },   // #104 무역선(world/tradeShip.js)
     placeholder: { wall: 0xf6efdc, roof: 0xe0b84a, roof_shape: "pyramid", awning: 0x3c4466 }, interior: { w: 8, d: 6 },
   },
   airshipDock: {
@@ -296,6 +296,10 @@ export const FURNITURE = {
   pinePot:     { id: "pinePot", name: "솔잎 화분", footprint: { w: 1, d: 1 }, height: 0.9, comfort: 3, shape: "plant", colors: [0x8a5a3a, 0x2f7a4a] },
   pebbleTable: { id: "pebbleTable", name: "몽돌 테이블", footprint: { w: 1, d: 1 }, height: 0.6, comfort: 3, shape: "table", colors: [0x9a9a92] },
   coralSofa:   { id: "coralSofa", name: "산호 소파", footprint: { w: 2, d: 1 }, height: 0.8, comfort: 4, use: "sit", useLabel: "산호 소파에서 뒹굴", shape: "sofa", colors: [0xff8f7a, 0xffe3da] },
+  // ⚓ 큰 무역선 수입 가구(무역 항구 → 무역선 2단계 큰 의뢰, world/tradeShip.js)
+  anchorLamp:   { id: "anchorLamp", name: "닻 스탠드", footprint: { w: 1, d: 1 }, height: 1.5, comfort: 4, shape: "floorLamp", colors: [0x2f3f66, 0xffd98a], light: true },
+  captainChair: { id: "captainChair", name: "선장 의자", footprint: { w: 1, d: 1 }, height: 0.9, comfort: 4, use: "sit", useLabel: "선장 의자에서 바다 이야기", shape: "chair", colors: [0x7a3b2a] },
+  shipWheelRug: { id: "shipWheelRug", name: "타륜 깔개", footprint: { w: 2, d: 2 }, height: 0.02, comfort: 4, layer: "floor", shape: "rug", colors: [0x2f5d8a, 0xf2e6c8] },
 };
 // 옷(clothes.js): 갈매미가 잡화점에서 자기 돈으로 사거나(낸 돈은 금고로) 도장 가게 선물 "손뜨개 목도리"로 받음. slot: 입는 자리 · warmth: 체감 보온(°C) ·
 // price: 잡화점 값(🪙) · below: 공기가 이 온도(°C) 이하일 때 입음. 우비·밀짚모자는 2단계(젖음·더위)
@@ -544,6 +548,10 @@ export const ITEMS = [
   { id: "coralSofa",   name: "산호 소파",      rarity: "epic", furniture: "coralSofa",   isle: "sanho" },
   { id: "babyStrawberry", name: "꼬마 딸기",   rarity: "common", gift: true, farm: "strawberry" },
   { id: "babyPumpkin",    name: "아기 호박",   rarity: "common", gift: true, farm: "pumpkin" },
+  // ⚓ 큰 무역선 수입 가구(port: 낚시·반짝이로는 안 나옴, world/tradeShip.js)
+  { id: "anchorLamp",   name: "닻 스탠드", rarity: "epic", furniture: "anchorLamp",   port: true },
+  { id: "captainChair", name: "선장 의자", rarity: "epic", furniture: "captainChair", port: true },
+  { id: "shipWheelRug", name: "타륜 깔개", rarity: "epic", furniture: "shipWheelRug", port: true },
 ];
 // 🪵 공사 재료로 쓰는 내 물건(ITEMS와 따로: 낚시·선물·상인 팔기·도감에 섞이지 않게). 내 주머니(world.items)에 같이 담김.
 //  mat = 저장고에 넣으면 되는 공사 재료(world/treeShake.js FIREWOOD_WOOD개씩)

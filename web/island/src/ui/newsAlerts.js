@@ -23,6 +23,11 @@ export const ALERTS = {
   nbLevel: { kind: "good", snd: "bell", app: "nb" },
   nbTrade: { kind: "good", now: true },
   nbSister: { kind: "good", snd: "bell", app: "nb" },
+  wxCall: { kind: "good", now: true },                           // ☁️ 날씨 부탁(#104)
+  wxShow: { kind: "good", snd: "bell" },
+  shipBig: { kind: "good", snd: "bell", app: "ship" },           // ⚓ 무역선(#104): 큰 무역선 → 누르면 무역선 앱
+  shipDeliver: { kind: "good", now: true },
+  shipRank: { kind: "good", snd: "bell", app: "ship" },
   vaultShort: { kind: "warn", snd: "low", app: "bank", via: "call", from: "bank" },   // 📞 그날 처음은 은행장 전화, 그 뒤는 메시지
   vaultOk: { kind: "good", snd: "coins", via: "msg", from: "bank" },
   vaultLow: { kind: "warn", app: "bank", via: "msg", from: "bank" },

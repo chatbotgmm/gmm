@@ -18,6 +18,8 @@ export const APP_WHEN = {
   market: "시장을 지으면",
   parcel: "비행선 승강장을 지으면",
   nb: "외교대사관을 지으면",
+  wx: "기상 관측소를 지으면",
+  ship: "무역 항구를 지으면",
 };
 const anyPos = o => Object.values(o || {}).some(v => (typeof v === "number" ? v > 0 : !!v));
 
@@ -37,5 +39,7 @@ export function appsVisible(w, { opened = null, adv = false } = {}) {
   const done = id => blds.some(b => b.defId === id && (typeof w.isDone !== "function" || w.isDone(b)));   // 🎈·🕊️ 다 지어야(짓는 중엔 아직)
   if (done("airshipDock")) on.add("parcel");
   if (done("embassy")) on.add("nb");
+  if (done("weatherStation")) on.add("wx");
+  if (done("tradePort")) on.add("ship");
   return on;
 }
