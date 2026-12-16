@@ -241,7 +241,8 @@ export const BUILDINGS = {
 // 모양은 render/furniture.js: asset이 있으면 그 모델(경로의 {T}는 그래픽 단계, modelYaw로 앞 = +z, footprint·height 안에 바닥 정중앙), 없으면 상자·원기둥으로 만든 모양.
 //  asset은 그 id에만 붙음 — shape만 빌린 변형(driftChair 등)은 색이 달라 상자 그대로.
 export const FURNITURE = {
-  bed:       { id: "bed", name: "침대", footprint: { w: 1, d: 2 }, height: 0.5, price: 18, comfort: 4, use: "sleep", useLabel: "침대에서 낮잠", colors: [0x9a6b45, 0xf4f1ea, 0x7fb7d9] },
+  bed:       { id: "bed", name: "침대", footprint: { w: 1, d: 2 }, height: 0.5, price: 18, comfort: 4, use: "sleep", useLabel: "침대에서 낮잠", colors: [0x9a6b45, 0xf4f1ea, 0x7fb7d9],
+               asset: "assets/props/bed_{T}.glb", modelYaw: -Math.PI / 2, modelH: 0.83 },   // Tripo 침대(7,676면): 원본 길이 x 1.0 · 폭 0.54 · 높이 0.43, 머리판 −x → −90°로 −z(베개 쪽). modelH 0.83: 높이 0.5로 맞추면 길이 1.15뿐이라 폭(0.95)에 맞춤(1.76배) → 길이 1.76 · 매트리스 윗면 0.415 m(상자 침대 0.41, 누운 갈매미 room.js y 0.52에 맞음)
   chair:     { id: "chair", name: "의자", footprint: { w: 1, d: 1 }, height: 0.9, price: 6, comfort: 1, use: "sit", useLabel: "의자에 앉아 쉬기", colors: [0xc8955a],
                asset: "assets/props/chair_{T}.glb", modelYaw: -Math.PI / 2, seatY: 0.38 },   // Tripo 의자(7,386면): 원본 앞 = +x(등받이 −x) → −90°로 +z. seatY: 모델 좌판(0.382 m)에 맞춘 앉는 높이(render/roomLife.js, 없으면 0.42)
   table:     { id: "table", name: "테이블", footprint: { w: 1, d: 1 }, height: 0.6, price: 8, comfort: 1, colors: [0xb98352],
