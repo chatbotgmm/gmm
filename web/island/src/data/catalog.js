@@ -251,7 +251,8 @@ export const FURNITURE = {
                asset: "assets/props/sofa_{T}.glb", modelYaw: -Math.PI / 2, seatY: 0.37 },   // Tripo 소파(7,880면): 원본 앞 = +x(등받이 −x) → −90°로 +z. 높이 0.8에 맞추면 1.5배 → 좌판 쿠션 원본 0.246 → 0.369 m
   bookshelf: { id: "bookshelf", name: "책장", footprint: { w: 2, d: 1 }, height: 1.5, price: 12, comfort: 2, use: "read", useLabel: "책 읽기", colors: [0xa8774a],
                asset: "assets/props/bookshelf_{T}.glb", modelYaw: -Math.PI / 2 },   // Tripo 책장(7,038면): 원본 너비 z 0.8 · 깊이 x 0.51 · 높이 1.0, 앞 +x → −90°로 +z. 높이 1.5에 맞춰 1.5배(너비 1.2 · 깊이 0.77)
-  wardrobe:  { id: "wardrobe", name: "옷장", footprint: { w: 1, d: 1 }, height: 1.7, price: 12, comfort: 1, colors: [0xd8c3a5] },
+  wardrobe:  { id: "wardrobe", name: "옷장", footprint: { w: 1, d: 1 }, height: 1.7, price: 12, comfort: 1, colors: [0xd8c3a5],
+               asset: "assets/props/wardrobe_{T}.glb", modelYaw: -Math.PI / 2 },   // Tripo 옷장(7,348면): 원본 너비 z 0.65 · 깊이 x 0.58 · 높이 1.0, 앞(문) +x → −90°로 +z. 너비 0.95에 맞춰 1.46배(높이 1.46)
   rug:       { id: "rug", name: "깔개", footprint: { w: 2, d: 2 }, height: 0.02, price: 5, comfort: 1, layer: "floor", colors: [0xd9774b, 0xf2d27a] },
   plant:     { id: "plant", name: "화분", footprint: { w: 1, d: 1 }, height: 0.9, price: 4, comfort: 1, colors: [0xc8643c, 0x5aa845] },
   floorLamp: { id: "floorLamp", name: "스탠드", footprint: { w: 1, d: 1 }, height: 1.5, price: 7, comfort: 1, colors: [0x4a4a4a, 0xfff1c9], light: true },
