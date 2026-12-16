@@ -17,6 +17,7 @@
 | wardrobe (방 옷장, FURNITURE.wardrobe) | 7,348 | Tripo 생성 (2026-12-16 · 원본 너비 z 0.65 · 깊이 x 0.58 · 높이 1.0, 앞(문) +x → modelYaw −π/2 · 너비 0.95에 맞춰 1.46배 · 원본 텍스처 2048px라 wardrobe_2k·4k 같은 파일) |
 | oven (방 오븐, FURNITURE.oven) | 7,420 | Tripo 생성 (2026-12-16 · 원본 너비 z 0.77 · 깊이 x 0.96 · 높이 1.0, 앞(문) +x → modelYaw −π/2 · 높이 0.9에 맞춰 0.9배 · 원본 텍스처 2048px라 oven_2k·4k 같은 파일) |
 | plant (방 화분, FURNITURE.plant) | 7,930 | Tripo 생성 (2026-12-16 · 원본 x ±0.26 · z ±0.35 · 높이 1.0, 둥근 모양이라 modelYaw 없음 · 높이 0.9에 맞춤 · 원본 텍스처 2048px라 plant_2k·4k 같은 파일) |
+| rug (방 깔개, FURNITURE.rug) | 5,942 | Tripo 생성 (2026-12-16 · 원본이 세워진 모양(두께 x 0.15)으로 나와 z축 −90°로 눕히고 두께만 0.1배로 눌러 넣음(위치·노멀 축만 바꿈) · modelH 0.03으로 2칸(1.9 m)에 맞춰 두께 0.029 m · 원본 텍스처 2048px라 rug_2k·4k 같은 파일) |
 | cafe (카페) | 14,246 (+등불 발광 마스크 512px, 등불 2) | coffee_shop_3d_model.glb (2026-11-25, 아래) |
 | cabbage | 9,234 | tripo_convert_037c8b53… |
 | carrot | 9,910 | tripo_convert_b251bc0d… |

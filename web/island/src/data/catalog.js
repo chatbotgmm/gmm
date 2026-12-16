@@ -253,7 +253,8 @@ export const FURNITURE = {
                asset: "assets/props/bookshelf_{T}.glb", modelYaw: -Math.PI / 2 },   // Tripo 책장(7,038면): 원본 너비 z 0.8 · 깊이 x 0.51 · 높이 1.0, 앞 +x → −90°로 +z. 높이 1.5에 맞춰 1.5배(너비 1.2 · 깊이 0.77)
   wardrobe:  { id: "wardrobe", name: "옷장", footprint: { w: 1, d: 1 }, height: 1.7, price: 12, comfort: 1, colors: [0xd8c3a5],
                asset: "assets/props/wardrobe_{T}.glb", modelYaw: -Math.PI / 2 },   // Tripo 옷장(7,348면): 원본 너비 z 0.65 · 깊이 x 0.58 · 높이 1.0, 앞(문) +x → −90°로 +z. 너비 0.95에 맞춰 1.46배(높이 1.46)
-  rug:       { id: "rug", name: "깔개", footprint: { w: 2, d: 2 }, height: 0.02, price: 5, comfort: 1, layer: "floor", colors: [0xd9774b, 0xf2d27a] },
+  rug:       { id: "rug", name: "깔개", footprint: { w: 2, d: 2 }, height: 0.02, price: 5, comfort: 1, layer: "floor", colors: [0xd9774b, 0xf2d27a],
+               asset: "assets/props/rug_{T}.glb", modelH: 0.03 },   // Tripo 깔개(5,942면): 원본이 세워져(두께 x 0.15) 나와 z축 −90°로 눕히고 두께만 0.1배로 눌러 넣음. modelH 0.03: 2칸(1.9)에 맞춰 1.9배 → 두께 0.029 m
   plant:     { id: "plant", name: "화분", footprint: { w: 1, d: 1 }, height: 0.9, price: 4, comfort: 1, colors: [0xc8643c, 0x5aa845],
                asset: "assets/props/plant_{T}.glb" },   // Tripo 화분(둥근 모양이라 방향 상관없음): 높이 0.9에 비율 그대로 맞춤
   floorLamp: { id: "floorLamp", name: "스탠드", footprint: { w: 1, d: 1 }, height: 1.5, price: 7, comfort: 1, colors: [0x4a4a4a, 0xfff1c9], light: true },
