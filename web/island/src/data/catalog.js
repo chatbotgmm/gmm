@@ -242,24 +242,24 @@ export const BUILDINGS = {
 //  asset은 그 id에만 붙음 — shape만 빌린 변형(driftChair 등)은 색이 달라 상자 그대로.
 export const FURNITURE = {
   bed:       { id: "bed", name: "침대", footprint: { w: 1, d: 2 }, height: 0.5, price: 18, comfort: 4, use: "sleep", useLabel: "침대에서 낮잠", colors: [0x9a6b45, 0xf4f1ea, 0x7fb7d9],
-               asset: "assets/props/bed_{T}.glb", modelYaw: -Math.PI / 2, modelH: 0.83 },   // Tripo 침대(7,676면): 원본 길이 x 1.0 · 폭 0.54 · 높이 0.43, 머리판 −x → −90°로 −z(베개 쪽). modelH 0.83: 높이 0.5로 맞추면 길이 1.15뿐이라 폭(0.95)에 맞춤(1.76배) → 길이 1.76 · 매트리스 윗면 0.415 m(상자 침대 0.41, 누운 갈매미 room.js y 0.52에 맞음)
+               asset: "assets/props/bed_{T2}.glb", modelYaw: -Math.PI / 2, modelH: 0.83 },   // Tripo 침대(7,676면): 원본 길이 x 1.0 · 폭 0.54 · 높이 0.43, 머리판 −x → −90°로 −z(베개 쪽). modelH 0.83: 높이 0.5로 맞추면 길이 1.15뿐이라 폭(0.95)에 맞춤(1.76배) → 길이 1.76 · 매트리스 윗면 0.415 m(상자 침대 0.41, 누운 갈매미 room.js y 0.52에 맞음)
   chair:     { id: "chair", name: "의자", footprint: { w: 1, d: 1 }, height: 0.9, price: 6, comfort: 1, use: "sit", useLabel: "의자에 앉아 쉬기", colors: [0xc8955a],
-               asset: "assets/props/chair_{T}.glb", modelYaw: -Math.PI / 2, seatY: 0.38 },   // Tripo 의자(7,386면): 원본 앞 = +x(등받이 −x) → −90°로 +z. seatY: 모델 좌판(0.382 m)에 맞춘 앉는 높이(render/roomLife.js, 없으면 0.42)
+               asset: "assets/props/chair_{T2}.glb", modelYaw: -Math.PI / 2, seatY: 0.38 },   // Tripo 의자(7,386면): 원본 앞 = +x(등받이 −x) → −90°로 +z. seatY: 모델 좌판(0.382 m)에 맞춘 앉는 높이(render/roomLife.js, 없으면 0.42)
   table:     { id: "table", name: "테이블", footprint: { w: 1, d: 1 }, height: 0.6, price: 8, comfort: 1, colors: [0xb98352],
-               asset: "assets/props/table_{T}.glb" },   // Tripo 테이블(7,250면): 원본 x ±0.5 · z ±0.49 · 높이 0.74 → 높이 0.6에 맞춰 0.81배(가로 0.81 m). 네 방향이 거의 같아 modelYaw 없음
+               asset: "assets/props/table_{T2}.glb" },   // Tripo 테이블(7,250면): 원본 x ±0.5 · z ±0.49 · 높이 0.74 → 높이 0.6에 맞춰 0.81배(가로 0.81 m). 네 방향이 거의 같아 modelYaw 없음
   sofa:      { id: "sofa", name: "소파", footprint: { w: 2, d: 1 }, height: 0.8, price: 14, comfort: 3, use: "sit", useLabel: "소파에서 뒹굴", colors: [0xe08a6b, 0xf2c6b0],
-               asset: "assets/props/sofa_{T}.glb", modelYaw: -Math.PI / 2, seatY: 0.37 },   // Tripo 소파(7,880면): 원본 앞 = +x(등받이 −x) → −90°로 +z. 높이 0.8에 맞추면 1.5배 → 좌판 쿠션 원본 0.246 → 0.369 m
+               asset: "assets/props/sofa_{T2}.glb", modelYaw: -Math.PI / 2, seatY: 0.37 },   // Tripo 소파(7,880면): 원본 앞 = +x(등받이 −x) → −90°로 +z. 높이 0.8에 맞추면 1.5배 → 좌판 쿠션 원본 0.246 → 0.369 m
   bookshelf: { id: "bookshelf", name: "책장", footprint: { w: 2, d: 1 }, height: 1.5, price: 12, comfort: 2, use: "read", useLabel: "책 읽기", colors: [0xa8774a],
-               asset: "assets/props/bookshelf_{T}.glb", modelYaw: -Math.PI / 2 },   // Tripo 책장(7,038면): 원본 너비 z 0.8 · 깊이 x 0.51 · 높이 1.0, 앞 +x → −90°로 +z. 높이 1.5에 맞춰 1.5배(너비 1.2 · 깊이 0.77)
+               asset: "assets/props/bookshelf_{T2}.glb", modelYaw: -Math.PI / 2 },   // Tripo 책장(7,038면): 원본 너비 z 0.8 · 깊이 x 0.51 · 높이 1.0, 앞 +x → −90°로 +z. 높이 1.5에 맞춰 1.5배(너비 1.2 · 깊이 0.77)
   wardrobe:  { id: "wardrobe", name: "옷장", footprint: { w: 1, d: 1 }, height: 1.7, price: 12, comfort: 1, colors: [0xd8c3a5],
-               asset: "assets/props/wardrobe_{T}.glb", modelYaw: -Math.PI / 2 },   // Tripo 옷장(7,348면): 원본 너비 z 0.65 · 깊이 x 0.58 · 높이 1.0, 앞(문) +x → −90°로 +z. 너비 0.95에 맞춰 1.46배(높이 1.46)
+               asset: "assets/props/wardrobe_{T2}.glb", modelYaw: -Math.PI / 2 },   // Tripo 옷장(7,348면): 원본 너비 z 0.65 · 깊이 x 0.58 · 높이 1.0, 앞(문) +x → −90°로 +z. 너비 0.95에 맞춰 1.46배(높이 1.46)
   rug:       { id: "rug", name: "깔개", footprint: { w: 2, d: 2 }, height: 0.02, price: 5, comfort: 1, layer: "floor", colors: [0xd9774b, 0xf2d27a],
-               asset: "assets/props/rug_{T}.glb", modelH: 0.03 },   // Tripo 깔개(5,942면): 원본이 세워져(두께 x 0.15) 나와 z축 −90°로 눕히고 두께만 0.1배로 눌러 넣음. modelH 0.03: 2칸(1.9)에 맞춰 1.9배 → 두께 0.029 m
+               asset: "assets/props/rug_{T2}.glb", modelH: 0.03 },   // Tripo 깔개(5,942면): 원본이 세워져(두께 x 0.15) 나와 z축 −90°로 눕히고 두께만 0.1배로 눌러 넣음. modelH 0.03: 2칸(1.9)에 맞춰 1.9배 → 두께 0.029 m
   plant:     { id: "plant", name: "화분", footprint: { w: 1, d: 1 }, height: 0.9, price: 4, comfort: 1, colors: [0xc8643c, 0x5aa845],
-               asset: "assets/props/plant_{T}.glb" },   // Tripo 화분(둥근 모양이라 방향 상관없음): 높이 0.9에 비율 그대로 맞춤
+               asset: "assets/props/plant_{T2}.glb" },   // Tripo 화분(둥근 모양이라 방향 상관없음): 높이 0.9에 비율 그대로 맞춤
   floorLamp: { id: "floorLamp", name: "스탠드", footprint: { w: 1, d: 1 }, height: 1.5, price: 7, comfort: 1, colors: [0x4a4a4a, 0xfff1c9], light: true },
   oven:      { id: "oven", name: "오븐", footprint: { w: 1, d: 1 }, height: 0.9, price: 10, comfort: 1, colors: [0x9aa3ab],
-               asset: "assets/props/oven_{T}.glb", modelYaw: -Math.PI / 2 },   // Tripo 오븐(7,420면): 원본 너비 z 0.77 · 깊이 x 0.96 · 높이 1.0, 앞(문) +x → −90°로 +z. 높이 0.9에 맞춰 0.9배
+               asset: "assets/props/oven_{T2}.glb", modelYaw: -Math.PI / 2 },   // Tripo 오븐(7,420면): 원본 너비 z 0.77 · 깊이 x 0.96 · 높이 1.0, 앞(문) +x → −90°로 +z. 높이 0.9에 맞춰 0.9배
   // 낚시로만 건지는 특별 가구(ITEMS의 furniture)
   driftChair: { id: "driftChair", name: "표류목 의자", footprint: { w: 1, d: 1 }, height: 0.9, comfort: 2, use: "sit", useLabel: "표류목 의자에서 쉬기", shape: "chair", colors: [0xbfae94] },
   coralTable: { id: "coralTable", name: "산호 테이블", footprint: { w: 1, d: 1 }, height: 0.6, comfort: 3, shape: "table", colors: [0xff8f7a] },

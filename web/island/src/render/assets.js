@@ -88,6 +88,7 @@ function villagePaint(root, paint) {
 
 function load(url) {
   url = url.replace("{T}", ["4k", "2k", "1k", "1k"][PROP_LOD.level] ?? "4k");
+  url = url.replace("{T2}", ["2k", "2k", "1k", "1k"][PROP_LOD.level] ?? "2k");   // 원본 텍스처가 2048px라 4k 파일이 2k와 똑같은 모델(Tripo 방 가구): 최고에서도 2k를 받음 → 아티팩트에 4k 사본을 안 올려도 됨
   if (!cache.has(url)) {
     const fbx = /\.fbx$/i.test(url), tries = [url, url.replace(/^\.\.\/village\//, "")].filter((u, i, a) => a.indexOf(u) === i);
     cache.set(url, (async () => {
