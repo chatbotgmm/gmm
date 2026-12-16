@@ -244,7 +244,8 @@ export const FURNITURE = {
   bed:       { id: "bed", name: "침대", footprint: { w: 1, d: 2 }, height: 0.5, price: 18, comfort: 4, use: "sleep", useLabel: "침대에서 낮잠", colors: [0x9a6b45, 0xf4f1ea, 0x7fb7d9] },
   chair:     { id: "chair", name: "의자", footprint: { w: 1, d: 1 }, height: 0.9, price: 6, comfort: 1, use: "sit", useLabel: "의자에 앉아 쉬기", colors: [0xc8955a],
                asset: "assets/props/chair_{T}.glb", modelYaw: -Math.PI / 2, seatY: 0.38 },   // Tripo 의자(7,386면): 원본 앞 = +x(등받이 −x) → −90°로 +z. seatY: 모델 좌판(0.382 m)에 맞춘 앉는 높이(render/roomLife.js, 없으면 0.42)
-  table:     { id: "table", name: "테이블", footprint: { w: 1, d: 1 }, height: 0.6, price: 8, comfort: 1, colors: [0xb98352] },
+  table:     { id: "table", name: "테이블", footprint: { w: 1, d: 1 }, height: 0.6, price: 8, comfort: 1, colors: [0xb98352],
+               asset: "assets/props/table_{T}.glb" },   // Tripo 테이블(7,250면): 원본 x ±0.5 · z ±0.49 · 높이 0.74 → 높이 0.6에 맞춰 0.81배(가로 0.81 m). 네 방향이 거의 같아 modelYaw 없음
   sofa:      { id: "sofa", name: "소파", footprint: { w: 2, d: 1 }, height: 0.8, price: 14, comfort: 3, use: "sit", useLabel: "소파에서 뒹굴", colors: [0xe08a6b, 0xf2c6b0],
                asset: "assets/props/sofa_{T}.glb", modelYaw: -Math.PI / 2, seatY: 0.37 },   // Tripo 소파(7,880면): 원본 앞 = +x(등받이 −x) → −90°로 +z. 높이 0.8에 맞추면 1.5배 → 좌판 쿠션 원본 0.246 → 0.369 m
   bookshelf: { id: "bookshelf", name: "책장", footprint: { w: 2, d: 1 }, height: 1.5, price: 12, comfort: 2, use: "read", useLabel: "책 읽기", colors: [0xa8774a] },
