@@ -583,7 +583,7 @@ export class World {
     const now = this.weather.kind, show = WXD.showKindOf(this.isNight === true);
     return { built, day, now, price, vault, n: s.n, season: this.season,
       kinds: WXD.WX_KINDS.map(k => ({ ...k, why: WXD.wxCallWhy(s, k.id, { built, day, season: this.season, now, vault, price }) })),
-      show, showLeft: WXD.showLeft(s, day), showWhy: WXD.wxShowWhy(s, { built, day, dream: this.dreamPurse, busy: !!this.sky }), dream: this.dreamPurse };
+      show, showLeft: WXD.showLeft(s, day), showWhy: WXD.wxShowWhy(s, { built, day, dream: this.dreamPurse, busy: !!this.sky, clear: now === "clear" }), dream: this.dreamPurse };
   }
   /** ☁️ 날씨 부르기: 금고에서 값을 내고 지금 날씨를 바로 바꿈(하루 한 번). { ok, why } */
   wxCall(kind) {

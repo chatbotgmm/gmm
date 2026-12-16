@@ -35,9 +35,11 @@ test("날씨 부탁: 관측소 없이는 못 부름 → 지으면 하루 한 번
 });
 
 test("하늘 쇼: 꿈방울 3개로 밤엔 유성우, 낮엔 무지개 · 사흘에 한 번", () => {
-  const w = fresh(); assert.ok(placeNear(w, "weatherStation")); w.isNight = true; w.sky = null;
+  const w = fresh(); assert.ok(placeNear(w, "weatherStation")); w.isNight = true; w.sky = null; w.weather = { kind: "rain", t: 500 };
+  w.addDream(5); assert.match(w.wxShow().why, /맑은 날/); w.dreamPurse = 0; w.weather = { kind: "clear", t: 500 };
   assert.match(w.wxShow().why, /꿈방울/);
   w.addDream(5); const r = w.wxShow(); assert.ok(r.ok, r.why); assert.equal(w.sky?.kind, "meteor"); assert.equal(w.dreamPurse, 2);
+  w.stepSky(1); assert.equal(w.sky?.kind, "meteor", "맑은 밤엔 띄운 유성우가 이어짐");
   w.sky = null; w.addDream(5); assert.match(w.wxShow().why, /3일 뒤/);
   w.time += NEWS_DAY_SECS * 3; w.isNight = false; assert.ok(w.wxShow().ok); assert.equal(w.sky?.kind, "rainbow");
   assert.match(w.wxShow().why, /다른 일/);

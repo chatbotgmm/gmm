@@ -162,7 +162,7 @@ const NEWS_MAKERS = {
   wxCall: ({ icon, name }) => ({ icon: icon || "☁️", text: `기상 관측소가 ${josa(name, "을", "를")} 불렀어요`, weight: 2 }),
   wxShow: ({ name }) => ({ icon: "✨", text: `기상 관측소가 하늘에 ${josa(name, "을", "를")} 띄웠어요`, weight: 3 }),
   shipBig: () => ({ icon: "🚢", text: "큰 무역선이 항구에 들어왔어요. 수입 가구를 싣고 왔대요", weight: 4 }),
-  shipDeliver: ({ res, n, reward }) => ({ icon: "⚓", text: `무역선에 ${RES_KO[res] || res} ${n}개를 실어 보내고 ${reward?.name || "선물"}${reward?.kind === "import" ? "를" : "을"} 받았어요`, weight: 1 }),
+  shipDeliver: ({ res, n, reward }) => ({ icon: "⚓", text: `무역선에 ${RES_KO[res] || res} ${n}개를 실어 보내고 ${josa(reward?.name || "선물", "을", "를")} 받았어요`, weight: 1 }),
   shipRank: ({ name, unlock }) => ({ icon: "🚢", text: `무역 항구에 ${josa(name, "이", "가")} 드나들게 됐어요. ${unlock?.icon || ""} ${unlock?.text || ""}`, weight: 6 }),
   furnitureBought: ({ u, id }) => FURNITURE[id] ? { icon: "🛋️", text: `${josa(u.name, "이", "가")} 잡화점에서 ${josa(FURNITURE[id].name, "을", "를")} 사 왔어요`, weight: 2 } : null,
 };

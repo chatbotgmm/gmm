@@ -48,7 +48,7 @@ function furnExtra(g, id) {
     case "skyMapRug": for (const [x, z] of [[-0.45, -0.3], [0.35, 0.4], [0.5, -0.45]]) fbox(g, 0.18, 0.035, 0.18, x, 0.02, z, 0x3d6fa8); break;   // 지도 위 섬 점
     case "pinePot": { const c = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.5, 8), fmat(0x2f7a4a)); c.position.y = 1.02; c.castShadow = true; g.add(c); break; }   // 뾰족 솔
     case "pebbleTable": for (let i = 0; i < 3; i++) { const p = ball(0.07 + i * 0.01, -0.22 + i * 0.22, 0.69, 0.12 * (i % 2 ? 1 : -1), [0x7d7d78, 0xb9b8ae, 0x5f6064][i]); p.scale.y = 0.55; } break;   // 상 위 몽돌
-    case "anchorLamp": { fbox(g, 0.05, 0.4, 0.05, 0, 0.62, 0.12, 0xc9a24a); fbox(g, 0.26, 0.05, 0.05, 0, 0.48, 0.12, 0xc9a24a); fbox(g, 0.2, 0.05, 0.05, 0, 0.78, 0.12, 0xc9a24a); break; }   // 기둥 앞 금빛 닻
+    case "anchorLamp": { fbox(g, 0.05, 0.4, 0.05, 0, 0.62, 0.05, 0xc9a24a); fbox(g, 0.26, 0.05, 0.05, 0, 0.44, 0.05, 0xc9a24a); fbox(g, 0.18, 0.05, 0.05, 0, 0.8, 0.05, 0xc9a24a); for (const sx of [-1, 1]) fbox(g, 0.05, 0.1, 0.05, sx * 0.13, 0.48, 0.05, 0xc9a24a); break; }   // 기둥 앞 금빛 닻
     case "captainChair": { const w = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.025, 6, 16), fmat(0xc9a24a)); w.position.set(0, 0.74, -0.18); g.add(w);
       for (let i = 0; i < 4; i++) { const sp = fbox(g, 0.4, 0.02, 0.02, 0, 0.74, -0.18, 0xc9a24a); sp.rotation.z = i * Math.PI / 4; } break; }   // 등받이에 타륜
     case "shipWheelRug": { const w = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.04, 4, 24), fmat(0xc9a24a)); w.rotation.x = Math.PI / 2; w.position.y = 0.035; g.add(w);

@@ -263,7 +263,7 @@ export function roleCardOf(b, w) {
   if (b.defId === "tradePort" && w?.shipInfo) { const si = w.shipInfo(), open = si.orders.filter(o => !o.got).length;   // ⚓ 남은 의뢰 수(#104)
     parts.push(`<p class="bc-line">⚓ ${open ? `<b>무역선 의뢰 ${open}개가 기다려요</b>` : "오늘 의뢰를 다 채웠어요"}</p>`); }
   if (b.defId === "weatherStation" && w?.wxInfo) { const xi = w.wxInfo();   // ☁️ 오늘 날씨를 불렀나(#104)
-    parts.push(`<p class="bc-line">☁️ ${xi.kinds.some(k => !k.why) ? "<b>오늘 날씨를 부를 수 있어요</b>" : "오늘은 날씨를 불렀어요"}</p>`); }
+    parts.push(`<p class="bc-line">☁️ ${xi.kinds.some(k => !k.why) ? "<b>오늘 날씨를 부를 수 있어요</b>" : xi.kinds.some(k => /오늘은 이미/.test(k.why)) ? "오늘은 날씨를 불렀어요" : "금고 돈이 모이면 날씨를 불러요"}</p>`); }
   const easyMon = r.app === "mon" && !VIEW.adv;                                    // 쉬운 보기엔 중앙은행 탭이 없어 은행 금고가 열림(hud.openRoleApp): 단추 글과 안내를 그에 맞춤
   if (easyMon) parts.push(`<button type="button" class="bc-go" data-act="settings">🔧 금리도 정하려면 자세히 보기 켜기</button>`);
   if (r.app) parts.push(`<button type="button" class="bc-go" data-act="app" data-app="${bdEsc(r.app)}">${bdEsc(easyMon ? "🏦 은행 금고 열기" : r.btn || "열기")}</button>`);
