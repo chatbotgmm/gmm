@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="color-scheme" content="dark">
 <title>루시드드림</title>
 <meta name="claude:search" content="루시드드림은 자각몽을 주제로 한 16비트 레트로 픽셀 방탈출 추리 게임입니다. 일주일째 깨어나지 않는 아이의 꿈속, 다섯 겹의 꿈 층과 열 개의 방을 오가며 꿈 표식에 현실 확인을 해 자각하고, 방 뒤집기, 시간 되감기, 작아지기, 날기, 그림을 현실로 만들기 같은 꿈 능력과 물건 조합으로 이야기와 이어진 퍼즐을 풉니다. 모은 단서로 꿈의 주인과 밤손님의 정체를 추리하는 메인 스토리, 몽환적이고 으스스한 분위기, 코드로 만든 lo-fi 음악이 있으며 WASD로 걸어 다니고 가까운 물건을 클릭해 살피며, 휴대폰에서는 가고 싶은 곳이나 물건을 톡 눌러 움직이고 진행이 자동 저장됩니다.">
 <style>
@@ -58,8 +59,9 @@ main{max-width:none;margin:0 auto;padding:8px 12px}
 #hud{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px;font-size:15px}
 #luc{display:flex;align-items:center;gap:5px;color:var(--mute)}
 #blur{margin-left:6px;font-weight:normal;color:#ff9ec7;font-size:.85em}#blur:empty{display:none}
-#luc i{display:inline-block;width:18px;height:13px;border:2px solid #efe6fb;background:#1c0f30}
-#luc i.on{background:var(--pink)}
+#luc i{display:inline-block;width:18px;height:13px;border:2px dashed #6f5c8c;background:transparent}
+#luc i.on{background:var(--pink);border:2px solid #ffd6ea}
+#lucn{font-style:normal;font-size:.85em;color:var(--mute)}
 #luc.full i{background:var(--gold);box-shadow:0 0 8px var(--gold)}
 #inv{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .slot{width:46px;height:46px;background:#0c0714;border:3px solid #43296e;border-radius:6px;display:grid;place-items:center;padding:0;cursor:pointer}
@@ -182,7 +184,7 @@ html.touch #pad,html.touch #bUse.tonly{display:none!important}
   </div>
   <div id="hud">
     <span id="pad" aria-label="이동"><button type="button" class="u" data-k="u" aria-label="안쪽으로">▲</button><button type="button" class="l" data-k="l" aria-label="왼쪽으로">◀</button><button type="button" class="r" data-k="r" aria-label="오른쪽으로">▶</button><button type="button" class="d" data-k="d" aria-label="앞쪽으로">▼</button></span>
-    <span id="luc"><span>자각도</span><i></i><i></i><i></i><b id="blur"></b></span>
+    <span id="luc"><span>자각도</span><i></i><i></i><i></i><em id="lucn">0/3</em><b id="blur"></b></span>
     <span id="inv"></span>
     <span id="pows"></span>
     <p id="rot">휴대폰을 가로로 돌리면 게임 화면이 더 커져요.</p>
@@ -1298,7 +1300,7 @@ function clickSlot(id){audioInit();if(state!=='play')return;if(S.sel&&S.sel!==id
  S.sel=S.sel===id?null:id;renderInv();sfx('tap');if(S.sel){S.mode=null;updPow();say('<b>'+ITEMS[id].name+'</b>: '+ITEMS[id].desc+' (방의 물건을 누르면 써 보고, 가방의 다른 물건을 누르면 합쳐 봐.)')}}
 function renderInv(){const el=$('inv');el.innerHTML='';const n=Math.max(6,S.inv.length);for(let i=0;i<n;i++){const id=S.inv[i];const b=document.createElement('button');b.type='button';b.className='slot'+(id&&S.sel===id?' sel':'');
  if(id){const im=document.createElement('img');im.src=ITEMS[id].img;im.alt=ITEMS[id].name;b.appendChild(im);b.title=ITEMS[id].name;b.addEventListener('click',()=>clickSlot(id))}else{b.disabled=true;b.setAttribute('aria-label','빈 칸')}el.appendChild(b)}}
-function hud(){{const b=$('blur');if(b)b.textContent=ROOMS[S.room]&&ROOMS[S.room].wake?'깨어난 걸까?':''}[...document.querySelectorAll('#luc i')].forEach((p,i)=>p.classList.toggle('on',i<S.lucid));$('luc').classList.toggle('full',S.lucid>=3);$('room').textContent=CHAPTERS[chap()].t.split(' · ')[0]+' · '+ROOMS[S.room].name;updPow()}
+function hud(){{const b=$('blur');if(b)b.textContent=ROOMS[S.room]&&ROOMS[S.room].wake?'깨어난 걸까?':''}[...document.querySelectorAll('#luc i')].forEach((p,i)=>p.classList.toggle('on',i<S.lucid));$('luc').classList.toggle('full',S.lucid>=3);{const n=$('lucn');if(n)n.textContent=Math.min(S.lucid,3)+'/3'}$('room').textContent=CHAPTERS[chap()].t.split(' · ')[0]+' · '+ROOMS[S.room].name;updPow()}
 function updPow(){const el=$('pows');el.innerHTML='';if(S.lucid<3)return;S.powers.forEach(p=>{const b=document.createElement('button');b.type='button';b.className='hb pow';const on=(p==='flip'&&S.flip)||(p==='shrink'&&S.small)||(p==='fly'&&S.fly)||S.mode===p;if(on)b.classList.add('on');b.textContent=POWERS[p]+(on?' (취소)':'');b.addEventListener('click',()=>power(p));el.appendChild(b)})}
 const rectOf=s=>typeof s.r==='function'?s.r():s.r;
 function spotsNow(){return ROOMS[S.room].spots.filter(s=>!s.vis||s.vis())}
@@ -1365,7 +1367,7 @@ function shiftText(t){return typeof t==='function'?t(S.f):t}
 function signHint(){const n=spotsNow().filter(s=>s.sign&&!S.found.has(S.room+':'+s.id)).length;
  return n?'꿈 표식을 찾아야 해. 물건을 한 번 살피고, 다른 걸 보다가 다시 살펴봐. 그런데 달라졌다고 다 꿈은 아니야. 바람, 먼지, 내가 건드린 흔적처럼 현실에서도 생길 수 있는 변화는 빼고, 절대 있을 수 없는 변화만 의심해.':'이 방에서는 더 찾을 게 없는 것 같아. 다른 방을 둘러봐.'}
 function doubt(s){S.miss=(S.miss|0)+1;sfx('no');wob=10;
- say('손가락을 세어 봤어. 하나, 둘, 셋, 넷, 다섯. <b>'+s.name+'</b>'+jo(s.name,'은','는').slice(s.name.length)+' 지금은 평범해 보여.'+(S.lucid>=3?'':' 이 정도는 현실에서도 있을 수 있어. 있을 수 없게 달라진 걸 찾아보자.'))}
+ say('손가락을 세어 봤어. 하나, 둘, 셋, 넷, 다섯. <b>'+s.name+'</b>'+jo(s.name,'은','는').slice(s.name.length)+' 지금은 평범해 보여.'+(S.lucid>=3?'':S.lucid===0||S.miss<=3?' 한 번 본 것만으론 알 수 없어. 다른 걸 둘러본 뒤 아까 그 물건을 <b>다시</b> 살펴봐. 현실에선 있을 수 없게 달라져 있으면, 그때 현실 확인을 눌러.':' 이 정도는 현실에서도 있을 수 있어. 있을 수 없게 달라진 걸 찾아보자.'))}
 /* ---------- waking up in the hospital, half-way ---------- */
 function wake(why){if(state!=='play'||ROOMS[S.room].wake)return;const F=S.f;
  S.wakeFrom=S.room;S.wakeX=P.x;S.wakeWhy=why;F.wakes=(F.wakes||0)+1;F.alarmWake=1;F.wakeCh=ROOMS[S.room].ch;F.wakeWho='both';F.falseWake=1;F.chairN=0;F.blank=0;
