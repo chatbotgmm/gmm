@@ -6,7 +6,7 @@
 # 되돌리기: sudo bash deploy.sh --rollback (가장 최근 백업으로)
 set -euo pipefail
 cd /tmp
-SHA=5e225ae9716559946aa359108ca7d5aab88a7fa500782ae1e9341e45d5fcab8d
+SHA=01c8fb57715907b32ffc8948361cb1cf89c0a9feb487f10bb38655fe5f1c6323
 URL=https://raw.githubusercontent.com/chatbotgmm/gmm/luciddream-deploy/luciddream/index.html
 WD=$(systemctl show gmm-server -p WorkingDirectory --value)
 D="$WD/public/luciddream"

@@ -167,7 +167,7 @@ html.touch #pad,html.touch #bUse.tonly{display:none!important}
     <div id="quiz" class="panel" hidden><div class="card"><h4 id="qh">추리</h4><p id="qq" style="margin:0"></p><div class="quiz" id="qopts"></div><div class="row" style="margin-top:.6em"><button type="button" id="qnotes">수첩 보기</button><button type="button" data-close>아직 모르겠어</button></div></div></div>
     <div id="help" class="panel" hidden><div class="card help"><h4>플레이 방법</h4><div class="cols">
     <div class="box"><b>살피기와 조합</b><br><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>나 방향키로 걷고, 물건 가까이 가서 클릭하거나 <kbd>E</kbd>를 눌러 살펴봐. 휴대폰은 가고 싶은 곳을 톡 누르면 그쪽으로 걷고, 물건을 톡 누르면 그 앞까지 걸어가서 살펴봐. 가방의 물건을 고른 다음 방의 물건을 누르면 거기에 써 보고, 가방의 다른 물건을 누르면 둘을 합쳐 봐. 합쳐지는 물건에는 다 사연이 있어.</div>
-    <div class="box"><b>현실 확인과 꿈 능력</b><br>꿈속 물건은 눈을 돌렸다 다시 보면 슬쩍 달라지기도 해. 한 번 살핀 물건을, 다른 걸 본 뒤에 다시 살펴봐. 처음과 달라졌는데, 그게 현실에서는 절대 일어날 수 없는 변화라면 그때 <kbd>현실 확인</kbd>. 바람에 밀리거나 내가 건드린 흔적 같은 건 꿈 표식이 아니야. 깨어난 것 같아도 방심하지 마. 진짜 꿈 표식이면 자각도가 올라가. 괜히 의심하면 꿈이 흐려지고 잡은 자각이 풀려. 세 번 흐려지면 잠깐 깨어나. 꿈 층마다 표식 세 개를 찾으면 새 꿈 능력이 생기고, 예전에 얻은 능력도 다시 쓸 수 있어. 꿈이 깊어지면 자각이 흐려져서 다시 찾아야 해.</div>
+    <div class="box"><b>현실 확인과 꿈 능력</b><br>꿈속 물건은 눈을 돌렸다 다시 보면 슬쩍 달라지기도 해. 한 번 살핀 물건을, 다른 걸 본 뒤에 다시 살펴봐. 처음과 달라졌는데, 그게 현실에서는 절대 일어날 수 없는 변화라면 그때 <kbd>현실 확인</kbd>. 바람에 밀리거나 내가 건드린 흔적 같은 건 꿈 표식이 아니야. 진짜 꿈 표식이면 자각도가 올라가. 틀려도 벌은 없지만, 평범한 변화에 속지 않는 게 요령이야. 꿈 층마다 표식 세 개를 찾으면 새 꿈 능력이 생기고, 예전에 얻은 능력도 다시 쓸 수 있어. 이 꿈은 여러 겹이야. 계단이나 문을 지나 꿈 안의 꿈으로 내려가면 자각을 다시 붙잡아야 하고, 깨어난 것 같아도 아직 꿈일 수 있어.</div>
     <div class="box"><b>추리</b><br>수첩에 모인 단서로 꿈의 주인과 밤손님의 정체를 밝혀. 진행은 자동 저장돼. 힌트와 음악은 <kbd>메뉴</kbd>에 있어. 키보드: <kbd>WASD</kbd>·방향키 걷기, <kbd>E</kbd>·<kbd>Space</kbd> 가까운 물건 살피기, <kbd>R</kbd> 현실 확인, <kbd>N</kbd> 수첩, <kbd>H</kbd> 힌트, <kbd>M</kbd> 음악, <kbd>1</kbd>~<kbd>6</kbd> 가방.</div>
   </div><p class="credit">방과 물건, 이야기, 음악은 이 페이지의 코드로 만들었고, 주인공 그림은 고른 캐릭터 그림을 게임 화면에 맞게 다듬었어요. 피는 나오지 않는 으스스한 이야기예요. 글꼴: 갈무리(Galmuri, SIL Open Font License 1.1).</p><div class="row" style="margin-top:.6em"><button type="button" data-close>닫기</button></div></div></div>
     <div id="menu" class="panel" hidden><div class="card menu"><h4>메뉴</h4><div class="mcol"><button type="button" data-close>게임으로 돌아가기</button><button type="button" id="bHelp2">플레이 방법</button><button type="button" id="bHint" data-close>힌트 보기</button><button type="button" id="bMute">음악 켜짐</button><button type="button" id="bFull" data-close>전체 화면</button></div></div></div>
@@ -701,16 +701,17 @@ const POWERS={flip:'방 뒤집기',rewind:'시간 되감기',shrink:'작아지�
 const CHPOW=['flip','rewind','shrink','fly','real'];
 const CHAPTERS=[
  {t:'첫 번째 꿈 · 얕은 잠',l:'낯선 방에서 눈을 떴어. 내가 누구인지 기억나지 않아.'},
- {t:'두 번째 꿈 · 기억의 거실',l:'계단을 내려왔는데, 아까보다 더 깊이 잠든 느낌이야. 자각이 흐려졌어.'},
- {t:'세 번째 꿈 · 남의 꿈',l:'현관문 너머는 바깥이 아니었어. 이건… 이 집 어른들의 꿈속이야.'},
- {t:'네 번째 꿈 · 멈춘 저녁',l:'사다리 끝에 하늘이 열려 있었어. 해가 지다 만 저녁 놀이터. …여기, 와 본 적 있어.'},
- {t:'다섯 번째 꿈 · 가장 깊은 곳',l:'버스 문이 열리자 그 안은 다락방이었어. 밤손님의 숨소리가 아주 가까워.'}
+ {t:'두 번째 꿈 · 기억의 거실',l:'계단을 내려오다 꿈 안에서 또 잠이 들었어. 여기는 꿈 안의 꿈이야. 한 겹 깊어진 만큼 자각도 다시 붙잡아야 해.'},
+ {t:'세 번째 꿈 · 남의 꿈',l:'현관문 너머는 바깥이 아니었어. 꿈 안의 꿈 안의 꿈. 이번엔… 이 집 어른들이 꾸는 꿈속이야.'},
+ {t:'네 번째 꿈 · 멈춘 저녁',l:'사다리 끝에 하늘이 열려 있었어. 꿈이 네 겹으로 겹친 곳, 해가 지다 만 저녁 놀이터. …여기, 와 본 적 있어.'},
+ {t:'다섯 번째 꿈 · 가장 깊은 곳',l:'버스 문이 열리자 그 안은 다락방이었어. 다섯 겹 꿈의 맨 밑바닥. 밤손님의 숨소리가 아주 가까워.'}
 ];
 
 /* ---------- state ---------- */
 const S={look:{},lastLook:null,blur:0,wakeFrom:null,wakeX:null,wakeWhy:null,room:0,lucid:0,found:new Set(),inv:[],sel:null,focus:null,mode:null,flip:0,flipT:0,small:0,fly:0,f:{},notes:[],powers:[],checks:0,wrong:0,start:0,qi:0,hover:null,kbi:-1};
 let state='title',frame=0,shake=0,shadowT=0,flick=1,scareT=0,wob=0;
 const chap=()=>ROOMS[S.room].ch;
+const lucidOf=c=>[...S.found].filter(k=>{const r=ROOMS[+k.split(':')[0]];return r&&!r.wake&&r.ch===c}).length;
 function note(n,key){if(!S.notes.some(x=>x.t===n)){S.notes.push({t:n,k:!!key});flashNotes()}}
 function flashNotes(){const b=$('bNotes');b.classList.add('on');setTimeout(()=>b.classList.remove('on'),1200)}
 const has=id=>S.inv.includes(id);
@@ -1256,25 +1257,24 @@ const ROOMS=[
   {id:'table',name:'침대 옆 협탁',r:[168,90,42,44]},
   {id:'chair',name:'곁에 있는 사람',r:[214,30,104,112]},
   {id:'chart',name:'진료 기록판',r:[132,120,32,30]},
-  {id:'blanket',name:'이불 (다시 눈 감기)',r:[0,154,W,26]}
+  {id:'blanket',name:'이불',r:[0,154,W,26]}
  ],
- click(id){const F=S.f,who=F.wakeWho||'mom',c=F.wakeCh|0;switch(id){
+ click(id){const F=S.f,c=F.wakeCh|0;switch(id){
   case 'window':return say('블라인드 틈으로 희뿌연 빛이 들어와. 새벽인지 저녁인지 모르겠어. 창틀에 종이로 접은 작은 연 하나가 테이프로 붙어 있어.');
   case 'drip':return say('링거 방울이 하나, 둘 떨어져. 꿈속 수도꼭지의 졸졸 소리가 이거였나 봐.');
   case 'monitor':note('병실 심박 모니터: 꿈속 텔레비전의 “삐, 삐” 소리는 병실 모니터 소리였다.');return say('초록 선이 오르내려. 삐, 삐, 삐. 꿈속 텔레비전에서 들리던 소리가 바로 이거였어.');
   case 'table':if(c>=3)return say('협탁 위에 생일 케이크 상자에서 풀어 둔 리본 하나. 리본에 “소이 8살”. 그 옆에 아직 풀지 않은 선물 상자.');
    if(c===2)return say('협탁 위에 고치다 만 작은 자명종. 꼬리표에 아빠 글씨: “소이 깨움 시계 2호”.');
    return say('협탁 위에 크레용 한 통과 그림 한 장. 그림 속 검은 사람이 웃고 있어. 엄마가 집에서 가져왔나 봐.');
-  case 'chair':
-   if(who==='both'){note('병실(깨어남): 아빠 “방금 손가락이 움직였어!” 엄마 “소이야, 들려? 거울 보듯이 네 이름을 불러 봐.”',1);return say('아빠가 침대 난간을 붙잡고 있어. “방금 손가락이 움직였어!” 엄마가 내 손을 감싸 쥐어. “소이야, 들려? …거울 보듯이, 네 이름을 불러 봐.”')}
-   if(who==='dad'){note('병실(깨어남): 아빠가 혼잣말 “일어나면 다 같이 연 날리러 가자. 이번엔 늦지 않을게.”',1);return say('의자에서 아빠가 작은 자명종을 만지작거리다 혼잣말을 해. “일어나면 다 같이 연 날리러 가자. 이번엔… 늦지 않을게.”')}
-   note('병실(깨어남): 엄마가 『밤의 집』을 읽어 줌 “현실의 물건도 바람에 흔들리고 먼지가 앉아. 하지만 꿈속 물건은 있을 수 없게 바뀌어. 그걸 똑똑히 본 아이만 꿈인 줄 알아.”',1);
-   return say('의자에서 엄마가 『밤의 집』을 펴 든 채 졸다 깨어 소리 내어 읽어. “…현실의 물건도 바람에 흔들리고 먼지가 앉지. 하지만 꿈속 물건은 있을 수 없게 바뀌어. 그걸 똑똑히 본 아이만 꿈인 줄 알지…”');
+  case 'chair':{const n=(F.chairN|0)%3;F.chairN=(F.chairN|0)+1;
+   if(n===0){note('병실: 아빠 “방금 손가락이 움직였어!” 엄마 “소이야, 들려? 거울 보듯이 네 이름을 불러 봐.”',1);return say('아빠가 침대 난간을 붙잡고 있어. “방금 손가락이 움직였어!” 엄마가 내 손을 감싸 쥐어. “소이야, 들려? …거울 보듯이, 네 이름을 불러 봐.”')}
+   if(n===1){note('병실: 엄마가 『밤의 집』을 읽어 줌 “현실의 물건도 바람에 흔들리고 먼지가 앉아. 하지만 꿈속 물건은 있을 수 없게 바뀌어. 그걸 똑똑히 본 아이만 꿈인 줄 알아.”',1);return say('엄마가 『밤의 집』을 펴 들고 소리 내어 읽어. “…현실의 물건도 바람에 흔들리고 먼지가 앉지. 하지만 꿈속 물건은 있을 수 없게 바뀌어. 그걸 똑똑히 본 아이만 꿈인 줄 알지…”')}
+   note('병실: 아빠 “일어나면 다 같이 연 날리러 가자. 이번엔 늦지 않을게.”',1);return say('아빠가 작은 자명종을 만지작거리며 말해. “일어나면 다 같이 연 날리러 가자. 이번엔… 늦지 않을게.”')}
   case 'chart':note('진료 기록판: “소이, 8세. 깨어나지 않은 지 7일째. 꿈을 꾸는 듯 눈동자가 자주 움직임.”',1);return say('침대 끝 기록판: “소이, 8세. 깨어나지 않은 지 7일째. 꿈을 꾸는 듯 눈동자가 자주 움직임.” 글씨가 흐려서 더는 읽을 수 없어.');
-  case 'blanket':return sleepBack();
+  case 'blanket':F.blank=(F.blank|0)+1;return say(F.blank<3?'눈을 감아 봤지만 잠이 오지 않아. 이 병실, 뭔가 이상해. 꿈에서처럼 하나를 살피고, 다른 걸 본 다음 다시 살펴보자.':'이불 끝에 링거 줄이 걸려 있어. …링거를 한 번 보고, 다른 걸 본 다음 다시 보면 어떨까?');
  }},
  use(id,it){return false},
- hint(){return '정말 깨어난 걸까? 꿈에서처럼 한 번 살피고, 다른 걸 본 다음 다시 살펴봐. 있을 수 없는 게 보이면 현실 확인. 이불을 누르면 다시 꿈으로 돌아가.'}}
+ hint(){return '정말 깨어난 걸까? 꿈에서처럼 물건을 한 번 살피고, 다른 걸 본 다음 다시 살펴봐. 있을 수 없게 달라진 게 보이면 그 물건을 누른 채로 현실 확인.'}}
 ];
 
 /* ---------- combine ---------- */
@@ -1298,7 +1298,7 @@ function clickSlot(id){audioInit();if(state!=='play')return;if(S.sel&&S.sel!==id
  S.sel=S.sel===id?null:id;renderInv();sfx('tap');if(S.sel){S.mode=null;updPow();say('<b>'+ITEMS[id].name+'</b>: '+ITEMS[id].desc+' (방의 물건을 누르면 써 보고, 가방의 다른 물건을 누르면 합쳐 봐.)')}}
 function renderInv(){const el=$('inv');el.innerHTML='';const n=Math.max(6,S.inv.length);for(let i=0;i<n;i++){const id=S.inv[i];const b=document.createElement('button');b.type='button';b.className='slot'+(id&&S.sel===id?' sel':'');
  if(id){const im=document.createElement('img');im.src=ITEMS[id].img;im.alt=ITEMS[id].name;b.appendChild(im);b.title=ITEMS[id].name;b.addEventListener('click',()=>clickSlot(id))}else{b.disabled=true;b.setAttribute('aria-label','빈 칸')}el.appendChild(b)}}
-function hud(){{const b=$('blur');if(b)b.textContent=ROOMS[S.room]&&ROOMS[S.room].wake?'깨어 있음':S.blur?'흐림 '+S.blur+'/3':''}[...document.querySelectorAll('#luc i')].forEach((p,i)=>p.classList.toggle('on',i<S.lucid));$('luc').classList.toggle('full',S.lucid>=3);$('room').textContent=CHAPTERS[chap()].t.split(' · ')[0]+' · '+ROOMS[S.room].name;updPow()}
+function hud(){{const b=$('blur');if(b)b.textContent=ROOMS[S.room]&&ROOMS[S.room].wake?'깨어난 걸까?':''}[...document.querySelectorAll('#luc i')].forEach((p,i)=>p.classList.toggle('on',i<S.lucid));$('luc').classList.toggle('full',S.lucid>=3);$('room').textContent=CHAPTERS[chap()].t.split(' · ')[0]+' · '+ROOMS[S.room].name;updPow()}
 function updPow(){const el=$('pows');el.innerHTML='';if(S.lucid<3)return;S.powers.forEach(p=>{const b=document.createElement('button');b.type='button';b.className='hb pow';const on=(p==='flip'&&S.flip)||(p==='shrink'&&S.small)||(p==='fly'&&S.fly)||S.mode===p;if(on)b.classList.add('on');b.textContent=POWERS[p]+(on?' (취소)':'');b.addEventListener('click',()=>power(p));el.appendChild(b)})}
 const rectOf=s=>typeof s.r==='function'?s.r():s.r;
 function spotsNow(){return ROOMS[S.room].spots.filter(s=>!s.vis||s.vis())}
@@ -1364,33 +1364,19 @@ function fState(){const o={};for(const k in S.f)if(!SHIFT_IGN.test(k))o[k]=S.f[k
 function shiftText(t){return typeof t==='function'?t(S.f):t}
 function signHint(){const n=spotsNow().filter(s=>s.sign&&!S.found.has(S.room+':'+s.id)).length;
  return n?'꿈 표식을 찾아야 해. 물건을 한 번 살피고, 다른 걸 보다가 다시 살펴봐. 그런데 달라졌다고 다 꿈은 아니야. 바람, 먼지, 내가 건드린 흔적처럼 현실에서도 생길 수 있는 변화는 빼고, 절대 있을 수 없는 변화만 의심해.':'이 방에서는 더 찾을 게 없는 것 같아. 다른 방을 둘러봐.'}
-function doubt(s){const base='손가락을 세어 봤어. 하나, 둘, 셋, 넷, 다섯. <b>'+s.name+'</b>'+jo(s.name,'은','는').slice(s.name.length)+' 지금은 평범해 보여.';
- if(S.lucid>=3)return say(base);
- S.blur=(S.blur||0)+1;sfx('no');shake=6;wob=24;let lost='';
- if(S.lucid>0){const c=chap();const ks=[...S.found].filter(k=>ROOMS[+k.split(':')[0]].ch===c);const k=ks.pop();if(k){S.found.delete(k);S.look[k]=0;S.lucid--;(S.lost=S.lost||[]).push(k);lost=' 붙잡고 있던 자각 하나가 풀렸어.'}}
- hud();save();
- if(S.blur>=3){say(base+' 괜히 의심하는 사이 눈앞이 뿌옇게 번져…');S.pendWake=1;setTimeout(tryWake,1600);return}
- say(base+' 괜히 의심했더니 머리가 멍해. 꿈이 조금 흐려졌어.'+lost+' (흐림 '+S.blur+'/3)')}
+function doubt(s){S.miss=(S.miss|0)+1;sfx('no');wob=10;
+ say('손가락을 세어 봤어. 하나, 둘, 셋, 넷, 다섯. <b>'+s.name+'</b>'+jo(s.name,'은','는').slice(s.name.length)+' 지금은 평범해 보여.'+(S.lucid>=3?'':' 이 정도는 현실에서도 있을 수 있어. 있을 수 없게 달라진 걸 찾아보자.'))}
 /* ---------- waking up in the hospital, half-way ---------- */
-function tryWake(){if(!S.pendWake)return;if(state==='end'||state==='title'){S.pendWake=0;return}if(state!=='play'){setTimeout(tryWake,400);return}S.pendWake=0;wake('blur')}
 function wake(why){if(state!=='play'||ROOMS[S.room].wake)return;const F=S.f;
- S.wakeFrom=S.room;S.wakeX=P.x;S.wakeWhy=why;F.wakes=(F.wakes||0)+1;if(why==='alarm')F.alarmWake=1;
- F.wakeCh=ROOMS[S.room].ch;F.wakeWho=why==='alarm'?'both':(F.wakes%2?'mom':'dad');F.falseWake=why==='blur'&&F.blurWakes>=1?1:0;if(why==='blur')F.blurWakes=(F.blurWakes|0)+1;S.look['10:drip']=0;S.look['10:chart']=0;S.look['10:window']=0;
- sfx('heart');closePanels();
- fade('<div>…삐. 삐. 삐.</div><small>눈꺼풀이 아주 조금 열렸어.</small>',()=>{S.room=10;S.flip=0;S.small=0;S.fly=0;S.mode=null;S.sel=null;S.focus=null;S.hover=null;S.kbi=-1;P.goal=null;P.mv=0;renderInv();hud();updPow();save()},
-  ()=>say(why==='alarm'?'따르르릉… 알람 소리가 기계음으로 바뀌었어. 하얀 천장. 엄마와 아빠가 나를 내려다보고 있어. 목소리가 나오지 않아. 아직은 깨어날 수 없어. 꿈 어딘가에 할 일이 남았어. 둘러보다가 <b>이불</b>을 눌러 다시 눈을 감아.'
-   :'…삐, 삐, 삐. 하얀 천장, 소독약 냄새. 몸이 무거워서 손가락 하나 움직일 수 없어. 너무 많이 의심하다 꿈이 깨져 버렸나 봐. 둘러볼 수는 있어. 준비되면 <b>이불</b>을 눌러 다시 눈을 감아.'))}
-function nestedWake(){const F=S.f;F.falseWake=0;const to0=ROOMS[S.wakeFrom]&&!ROOMS[S.wakeFrom].wake?ROOMS[S.wakeFrom].ch:-1;const back=[...new Set(S.lost||[])].filter(k=>!S.found.has(k)&&ROOMS[+k.split(':')[0]].ch===to0);S.lost=[];F.nested=(F.nested|0)+1;sfx('check');shake=8;wob=40;const to=ROOMS[S.wakeFrom]&&!ROOMS[S.wakeFrom].wake?S.wakeFrom:0;
- note('꿈 안의 꿈: 깨어났다고 생각한 병실도 꿈이었다. 링거 방울이 위로 올라갔다. 그럼 진짜 나는 어디서 자고 있는 걸까.',1);
- say('손가락을 세어 봤어. 하나, 둘, 셋, 넷, 다섯… 여섯. 여섯 개야! 이 병실도 꿈이야. 깨어나는 꿈을 꾸고 있었어.');
- setTimeout(()=>{if(state!=='play'||S.room!==10)return;fade('<div>꿈 안의 꿈</div><small>병실이 종이처럼 접히고, 그 아래에서 아까 그 방이 떠올라.</small>',()=>{S.room=to;spawn(-1);if(S.wakeX!=null)P.x=S.wakeX;S.blur=0;S.wakeFrom=null;S.focus=null;back.forEach(k=>{S.found.add(k);S.look[k]=2;S.lucid++});renderInv();hud();updPow();save()},
-  ()=>say('다시 아까 그 꿈이야. 꿈 안의 꿈을 알아챈 덕분에 '+(back.length?'괜히 의심하다 놓쳤던 자각 '+back.length+'개를 되찾았어.':'자각을 잃지 않았어.')+' …그런데 그럼 진짜 나는 어디서 자고 있는 걸까.'))},1800)}
-function sleepBack(){if(state!=='play'||!ROOMS[S.room].wake)return;S.lost=[];const to=ROOMS[S.wakeFrom]&&!ROOMS[S.wakeFrom].wake?S.wakeFrom:0,why=S.wakeWhy,fw=S.f.falseWake;S.f.falseWake=0;
- sfx('door');fade('<div>다시, 꿈속으로</div><small>눈을 감자 소리가 멀어졌어.</small>',()=>{S.room=to;spawn(-1);if(S.wakeX!=null)P.x=S.wakeX;S.blur=0;
-  if(why!=='alarm'&&S.lucid<3){const c=ROOMS[to].ch;[...S.found].forEach(k=>{if(ROOMS[+k.split(':')[0]].ch===c){S.found.delete(k);S.look[k]=0}});S.lucid=0}
-  S.wakeFrom=null;S.focus=null;renderInv();hud();updPow();save()},
-  ()=>say(why==='alarm'?'다시 잠이 쏟아졌어. 깨움 시계 소리가 아득히 멀어져. 천장 덮개 아래로 사다리가 내려와 있어.'
-   :'다시 꿈이 밀려왔어. 붙잡고 있던 자각이 모두 풀렸어. 이번엔 천천히, 있을 수 없게 달라진 걸 똑똑히 본 다음에 의심하자.'+(fw?' …그런데 아까 그 병실, 링거 방울이 조금 이상하지 않았어?':'')))}
+ S.wakeFrom=S.room;S.wakeX=P.x;S.wakeWhy=why;F.wakes=(F.wakes||0)+1;F.alarmWake=1;F.wakeCh=ROOMS[S.room].ch;F.wakeWho='both';F.falseWake=1;F.chairN=0;F.blank=0;
+ S.look['10:drip']=0;S.look['10:chart']=0;S.look['10:window']=0;closePanels();
+ fade('<div>따르르릉…</div><small>알람 소리가 멀어지더니, 눈꺼풀이 가볍게 열렸어.</small>',()=>{S.room=10;S.flip=0;S.small=0;S.fly=0;S.mode=null;S.sel=null;S.focus=null;S.hover=null;S.kbi=-1;P.goal=null;P.mv=0;renderInv();hud();updPow();save()},
+  ()=>say('하얀 천장, 창으로 드는 아침 빛. 엄마와 아빠가 나를 내려다보며 웃고 있어. …깨어난 걸까? 그런데 어딘가 조금 이상해. 천천히 둘러보자.'))}
+function nestedWake(){const F=S.f;F.falseWake=0;F.nested=(F.nested|0)+1;sfx('lucid');wob=40;const to=ROOMS[S.wakeFrom]&&!ROOMS[S.wakeFrom].wake?S.wakeFrom:4;
+ note('꿈 안의 꿈: 깨어났다고 믿은 병실도 꿈이었다. 링거 방울이 위로 올라갔다. 엄마 아빠가 매일 밤 꾸는 꿈, “소이가 깨어나는 꿈”이었다. 진짜 아침은 내가 불러야 온다.',1);
+ say('손가락을 세어 봤어. 하나, 둘, 셋, 넷, 다섯… 여섯. 이 병실도 꿈이야. 엄마 아빠가 매일 밤 꾸는 꿈, 내가 깨어나는 꿈 속이었어.');
+ setTimeout(()=>{if(state!=='play'||S.room!==10)return;fade('<div>꿈 안의 꿈</div><small>병실이 종이처럼 접히고, 그 아래에서 아빠의 작업실이 다시 떠올라.</small>',()=>{S.room=to;spawn(-1);if(S.wakeX!=null)P.x=S.wakeX;S.wakeFrom=null;S.focus=null;renderInv();hud();updPow();save()},
+  ()=>say('다시 아빠의 작업실이야. 엄마 아빠는 꿈에서라도 내가 깨어나길 기다리고 있었어. 진짜로 깨어나려면 더 깊이 내려가서 꿈의 주인을 찾아야 해. 천장 덮개 아래로 사다리가 내려와 있어.'))},1800)}
 function interact(s){if(state!=='play'||!s||S.pendWake)return;audioInit();const r=ROOMS[S.room];S.focus=s.id;sfx('tap');
  if(S.mode){const m=S.mode;S.mode=null;updPow();const fn=r[m];if(!(fn&&fn(s.id)))say(m==='rewind'?'<b>'+s.name+'</b>의 시간을 되감아 봤지만 달라지는 게 없어.':'<b>'+s.name+'</b>'+jo(s.name,'은','는').slice(s.name.length)+' 그림이 아니라서 현실로 만들 수 없어.');save();return}
  if(S.flip&&!(r.flipOK||[]).includes(s.id))return say('방이 뒤집혀서 물건들이 머리 위에 매달려 있어. 손이 닿지 않아. <b>방 뒤집기</b>를 다시 누르면 돌아와.');
@@ -1405,7 +1391,7 @@ function interact(s){if(state!=='play'||!s||S.pendWake)return;audioInit();const 
   if(fState()===before){if(ch){const m=$('msg');say(m.innerHTML+' '+DECOY[key]);S.look[key]=2}else S.look[key]=1}else S.look[key]=Math.max(st,1)}
  else r.click(s.id);
  S.lastLook=key;save()}
-function reality(){if(state!=='play'||S.pendWake)return;audioInit();S.checks++;sfx('check');if(ROOMS[S.room].wake){if(S.f.falseWake&&S.focus==='drip'&&S.look['10:drip']===2)return nestedWake();return say('손가락을 세어 봤어. 다섯 개… 같아. 정말 깨어난 걸까? 아직은 잘 모르겠어.')}const s=spotsNow().find(x=>x.id===S.focus);
+function reality(){if(state!=='play'||S.pendWake)return;audioInit();S.checks++;sfx('check');if(ROOMS[S.room].wake){if(S.f.falseWake&&S.focus==='drip'&&S.look['10:drip']===2)return nestedWake();S.miss=(S.miss|0)+1;return say('손가락을 세어 봤어. 다섯 개… 같아. 정말 깨어난 걸까? 아직은 잘 모르겠어. 있을 수 없는 걸 직접 봐야 알 수 있어.')}const s=spotsNow().find(x=>x.id===S.focus);
  if(!s)return say('손가락을 세어 봤어. 하나, 둘, 셋, 넷, 다섯. 먼저 이상해 보이는 물건을 눌러 살펴본 다음 현실 확인을 해 봐.');
  const key=S.room+':'+s.id;
  if(s.sign&&!S.found.has(key)){if(S.flip||S.small||S.fly)return say('이 상태로는 차분히 확인하기 어려워. 몸과 방을 원래대로 돌려 봐.');if(SHIFT[key]&&S.look[key]!==2)return doubt(s);S.found.add(key);S.lucid++;sfx('sign');shake=4;wob=20;if(s.clue)note(s.clue,1);
@@ -1444,15 +1430,15 @@ function answer(i){const Q=QUIZ[S.qi];if(i===Q.a){S.qi++;save();if(S.qi>=QUIZ.le
  closePanels();S.wrong++;sfx('scare');scareT=50;shake=14;shadowT=200;say(Q.w[i]+' 밤손님이 한 걸음 다가왔어.');save()}
 function goRoom(n){if(state!=='play')return;sfx('door');fade(ROOMS[n].name,()=>{const prev=S.room;S.room=n;spawn(prev);S.flip=0;S.small=0;S.fly=0;S.mode=null;S.sel=null;S.focus=null;S.hover=null;S.kbi=-1;renderInv();hud();save()},null,true)}
 function chapterNext(n){if(state!=='play')return;sfx('door');const c=ROOMS[n].ch;const C=CHAPTERS[c];fade('<div>'+C.t+'</div><small>'+C.l+'</small>',()=>{const prev=S.room;S.room=n;spawn(prev);S.lucid=0;S.blur=0;S.flip=0;S.small=0;S.fly=0;S.mode=null;S.sel=null;S.focus=null;S.hover=null;S.kbi=-1;A.lucid=false;A.ch=c;renderInv();hud();save()},()=>say(C.l+(c>0?' 이 층에서 다시 꿈 표식 세 개를 찾으면 자각할 수 있어.':'')))}
-function finish(){state='trans';fade('…',null,()=>{state='end';const s=Math.round((performance.now()-S.start)/1000);
- $('endtxt').textContent='“나는… 소이야.” 이름을 부르는 순간 거울이 물처럼 출렁였어. 밤손님이 작게 손을 흔들었어. “잘 가. 무서우면 또 그려 줘.” 눈을 뜨니 하얀 방, 아침 햇살, 그리고 울다 웃는 엄마와 아빠. 일주일 만의 아침이었어. '+`기록: ${Math.floor(s/60)}분 ${s%60}초, 현실 확인 ${S.checks}번, 틀린 대답 ${S.wrong}번, 도중에 깨어난 횟수 ${S.f.wakes|0}번, 꿈 안의 꿈을 알아챈 횟수 ${S.f.nested|0}번.`+' …창가에 크레용 그림 한 장과 리본 달린 연 하나가 놓여 있었어. 그림 속 검은 사람은 웃으며 손을 흔들고, 그 옆에는 연을 날리는 세 사람이 그려져 있었어.';
- $('end').hidden=false;store.set('lucid.save','')})}
+function finish(){state='trans';fade('<div>꿈이 한 겹씩 걷혀</div><small>다섯 번째 꿈… 네 번째 꿈… 세 번째 꿈…</small>',null,()=>fade('<div>두 번째 꿈… 첫 번째 꿈…</div><small>…그리고, 진짜 아침.</small>',null,()=>{state='end';const s=Math.round((performance.now()-S.start)/1000);
+ $('endtxt').textContent='“나는… 소이야.” 이름을 부르는 순간 거울이 물처럼 출렁였어. 밤손님이 작게 손을 흔들었어. “잘 가. 무서우면 또 그려 줘.” 눈을 뜨니 하얀 방, 아침 햇살, 그리고 울다 웃는 엄마와 아빠. 링거 방울이 아래로, 똑, 똑 떨어지고 있었어. 이번엔 진짜야. 일주일 만의 아침이었어. '+`기록: ${Math.floor(s/60)}분 ${s%60}초, 현실 확인 ${S.checks}번(헛짚음 ${S.miss|0}번), 틀린 대답 ${S.wrong}번.`+' …창가에 크레용 그림 한 장과 리본 달린 연 하나가 놓여 있었어. 그림 속 검은 사람은 웃으며 손을 흔들고, 그 옆에는 연을 날리는 세 사람이 그려져 있었어.';
+ $('end').hidden=false;store.set('lucid.save','')}))}
 function fade(html,mid,done,quick){state='trans';wob=30;const f=$('fade');f.innerHTML='';f.style.opacity=1;setTimeout(()=>{f.innerHTML=quick?'<div>'+html+'</div>':html;mid&&mid();setTimeout(()=>{f.innerHTML='';f.style.opacity=0;wob=24;setTimeout(()=>{state='play';done&&done()},500)},quick?450:2300)},650)}
-function save(){if(state==='end')return;store.set('lucid.save',JSON.stringify({look:S.look,blur:S.blur,wakeFrom:S.wakeFrom,wakeX:S.wakeX,wakeWhy:S.wakeWhy,room:S.room,lucid:S.lucid,found:[...S.found],inv:S.inv,f:S.f,notes:S.notes,powers:S.powers,checks:S.checks,wrong:S.wrong,qi:S.qi,el:Math.round((performance.now()-S.start)/1000)}))}
+function save(){if(state==='end')return;store.set('lucid.save',JSON.stringify({look:S.look,blur:S.blur,wakeFrom:S.wakeFrom,wakeX:S.wakeX,wakeWhy:S.wakeWhy,room:S.room,lucid:S.lucid,found:[...S.found],inv:S.inv,f:S.f,notes:S.notes,powers:S.powers,checks:S.checks,miss:S.miss|0,wrong:S.wrong,qi:S.qi,el:Math.round((performance.now()-S.start)/1000)}))}
 function startGame(cont){audioInit();$('title').hidden=true;$('end').hidden=true;closePanels();
- Object.assign(S,{look:{},lastLook:null,blur:0,pendWake:0,wakeFrom:null,wakeX:null,wakeWhy:null,room:0,lucid:0,found:new Set(),inv:[],sel:null,focus:null,mode:null,flip:0,small:0,fly:0,f:{},notes:[],powers:[],checks:0,wrong:0,qi:0,start:performance.now(),hover:null,kbi:-1});
- if(cont){try{const d=JSON.parse(store.get('lucid.save')||'{}');if(d&&d.room>=0&&ROOMS[d.room]){S.room=d.room;S.lucid=d.lucid|0;S.found=new Set(d.found||[]);S.inv=(d.inv||[]).filter(x=>ITEMS[x]);S.f=d.f||{};S.notes=(d.notes||[]).filter(n=>n&&n.t);S.powers=(d.powers||[]).filter(p=>POWERS[p]);S.checks=d.checks|0;S.wrong=d.wrong|0;S.qi=Math.min(QUIZ.length-1,d.qi|0);S.look=d.look&&typeof d.look==='object'?d.look:{};S.blur=Math.min(2,d.blur|0);if(ROOMS[S.room].wake){const w=d.wakeFrom;S.room=ROOMS[w]&&!ROOMS[w].wake?w:0;S.blur=0}if(S.f.falseWake)S.f.falseWake=0;if(S.f.time)S.f.bus=1;S.start=performance.now()-(d.el|0)*1000}}catch(e){}}
- A.ch=chap();A.lucid=S.lucid>=3;spawn(-1);if(!cont)P.x=120;renderInv();hud();const C=CHAPTERS[chap()];fade('<div>'+C.t+'</div><small>'+C.l+'</small>',null,()=>say(cont?'꿈속으로 돌아왔어. '+ROOMS[S.room].name+'이야.':C.l+' 어디선가 전화벨이 울려. 꿈속 물건은 다시 보면 슬쩍 달라져. 하지만 현실에서도 물건은 조금씩 바뀌어. 있을 수 없게 달라진 걸 직접 봤을 때만 <b>현실 확인</b>을 눌러. 괜히 의심하면 꿈이 흐려져.'))}
+ Object.assign(S,{look:{},lastLook:null,miss:0,blur:0,pendWake:0,wakeFrom:null,wakeX:null,wakeWhy:null,room:0,lucid:0,found:new Set(),inv:[],sel:null,focus:null,mode:null,flip:0,small:0,fly:0,f:{},notes:[],powers:[],checks:0,wrong:0,qi:0,start:performance.now(),hover:null,kbi:-1});
+ if(cont){try{const d=JSON.parse(store.get('lucid.save')||'{}');if(d&&d.room>=0&&ROOMS[d.room]){S.room=d.room;S.lucid=d.lucid|0;S.found=new Set(d.found||[]);S.inv=(d.inv||[]).filter(x=>ITEMS[x]);S.f=d.f||{};S.notes=(d.notes||[]).filter(n=>n&&n.t);S.powers=(d.powers||[]).filter(p=>POWERS[p]);S.checks=d.checks|0;S.wrong=d.wrong|0;S.qi=Math.min(QUIZ.length-1,d.qi|0);S.look=d.look&&typeof d.look==='object'?d.look:{};S.blur=Math.min(2,d.blur|0);S.blur=0;if(ROOMS[S.room].wake){const w=d.wakeFrom;S.room=ROOMS[w]&&!ROOMS[w].wake?w:4;if(!S.f.nested)S.f.alarmWake=0}delete S.f.falseWake;S.lucid=lucidOf(ROOMS[S.room].ch);S.miss=d.miss|0;if(S.f.time)S.f.bus=1;S.start=performance.now()-(d.el|0)*1000}}catch(e){}}
+ A.ch=chap();A.lucid=S.lucid>=3;spawn(-1);if(!cont)P.x=120;renderInv();hud();const C=CHAPTERS[chap()];fade('<div>'+C.t+'</div><small>'+C.l+'</small>',null,()=>say(cont?'꿈속으로 돌아왔어. '+ROOMS[S.room].name+'이야.':C.l+' 어디선가 전화벨이 울려. 꿈속 물건은 다시 보면 슬쩍 달라져. 하지만 현실에서도 물건은 조금씩 바뀌어. 있을 수 없게 달라진 걸 직접 봤을 때 <b>현실 확인</b>을 눌러.'))}
 const autoFull=()=>{if(document.documentElement.classList.contains('touch'))goFull(true)};$('start').onclick=()=>{autoFull();startGame(false)};$('cont').onclick=()=>{autoFull();startGame(true)};$('again').onclick=()=>{autoFull();startGame(false)};
 try{const d=JSON.parse(store.get('lucid.save')||'null');if(d&&(d.room>0||(d.f&&Object.keys(d.f).length)))$('cont').hidden=false}catch(e){}
 $('bCheck').onclick=reality;$('bMenu').onclick=()=>{audioInit();closePanels();$('menu').hidden=false};const openHelp=()=>{closePanels();$('help').hidden=false};$('bHelp').onclick=openHelp;$('bHelp2').onclick=openHelp;$('bNotes').onclick=()=>{audioInit();openNotes()};$('bHint').onclick=()=>{if(state==='play')say('힌트: '+ROOMS[S.room].hint())};$('bMute').onclick=()=>{audioInit();setMute(!A.on)};
