@@ -16,6 +16,8 @@ export const APP_WHEN = {
   bank: "처음 공사를 하거나 금고가 모자라면",
   town: "첫 별을 받거나 갈매미가 셋이 되면",
   market: "시장을 지으면",
+  parcel: "비행선 승강장을 지으면",
+  nb: "외교대사관을 지으면",
 };
 const anyPos = o => Object.values(o || {}).some(v => (typeof v === "number" ? v > 0 : !!v));
 
@@ -32,5 +34,8 @@ export function appsVisible(w, { opened = null, adv = false } = {}) {
   if (w.economy && (L.some(e => (e.fees || 0) + (e.wages || 0) + (e.custom || 0) > 0) || (w.vaultState && w.vaultState() !== "ok"))) on.add("bank");
   if ((w.rank || 0) > 0 || (w.fame?.stars || 0) > 0 || n >= 3) on.add("town");
   if (blds.some(b => BUILDINGS[b.defId]?.market)) on.add("market");
+  const done = id => blds.some(b => b.defId === id && (typeof w.isDone !== "function" || w.isDone(b)));   // 🎈·🕊️ 다 지어야(짓는 중엔 아직)
+  if (done("airshipDock")) on.add("parcel");
+  if (done("embassy")) on.add("nb");
   return on;
 }

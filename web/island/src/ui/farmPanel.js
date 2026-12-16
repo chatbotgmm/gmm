@@ -4,7 +4,7 @@
 //  · 단추 크기는 화면에 비친 칸 사이 거리로 정함(겹치지 않게 0.78배, 34~84px). 자리는 left·top(연출의 rotate·scale이 단추 가운데를 축으로 돌게). 카메라는 main.js가 밭이 화면에 들게 맞춤(폰 세로·가로·PC).
 //  · 값은 바꾸지 않음: 손은 world.farmAct로만 넘기고, 화면은 world.farmHand · plots를 읽기만 함. 글에 가운뎃점·괄호 없음(순수 글은 farmHand.js, 시험이 확인).
 //  · Esc: 작물 고르기 줄이 떠 있으면 그것만 닫고, 아니면 가꾸기 끝(onExit). 갈매폰·이야기·확인창이 떠 있으면 그쪽이 먼저(keys.js).
-import { CROPS, CROP_IDS, cropOf, cropOk, cropsFor, cropRestSay, plotHint, hintIcon, growFrac, handSay, toSay, giftIn, farmBookFor, ripeIn, waitSay, FARM_TITLE, FARM_HOW, FARM_BUG_SAY, FARM_GIFT_DAY } from "../world/farmHand.js";
+import { CROPS, CROP_IDS, openCrops, cropOf, cropOk, cropsFor, cropRestSay, plotHint, hintIcon, growFrac, handSay, toSay, giftIn, farmBookFor, ripeIn, waitSay, FARM_TITLE, FARM_HOW, FARM_BUG_SAY, FARM_GIFT_DAY } from "../world/farmHand.js";
 
 const FP_CSS = `
 #farmLayer { position: fixed; inset: 0; pointer-events: none; z-index: calc(var(--z-hud, 10) - 1); overflow: hidden; }
@@ -100,7 +100,7 @@ export class FarmPanel {
     const h = plotHint(mk.p);
     if (h === "plant") {
       if (this.pickI === i) { this.closePick(); return; }
-      const ok = cropsFor(w.season); if (ok.length === 1) { this.closePick(); this.act(i, "plant", ok[0]); return; }   // 고를 것이 하나면 바로 심음(두 번 누르지 않게)
+      const ok = cropsFor(w.season, w.skyp?.seeds); if (ok.length === 1) { this.closePick(); this.act(i, "plant", ok[0]); return; }   // 고를 것이 하나면 바로 심음(두 번 누르지 않게)
       this.openPick(i); return;
     }
     this.closePick();
@@ -108,7 +108,7 @@ export class FarmPanel {
   }
   openPick(i) {
     const season = this.w.season, b = this.w.buildings.get(this.bId); this.pickI = i;
-    this.pick.innerHTML = CROP_IDS.map(id => { const ok = cropOk(id, season), t = cropBtnText(id, season, ok && b ? this.w.farmCropPlan(b, id) : null);
+    this.pick.innerHTML = openCrops(this.w.skyp?.seeds).map(id => { const ok = cropOk(id, season), t = cropBtnText(id, season, ok && b ? this.w.farmCropPlan(b, id) : null);
       return `<button type="button" data-crop="${id}"${ok ? "" : " disabled"}><b>${t.icon}</b>${t.name}${t.n ? `<i>🧺 ${t.n}개</i>` : ""}<small>${t.say}</small></button>`; }).join("");
     this.pick.hidden = false; for (const m of this.marks) m.el.classList.toggle("sel", m === this.marks[i]); this.placePick();
     this.sfx?.play?.("click");

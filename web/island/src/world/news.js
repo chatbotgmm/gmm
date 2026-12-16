@@ -27,6 +27,7 @@ export const newsDay = time => Math.floor(Math.max(0, time || 0) / NEWS_DAY_SECS
 const FISH_WEIGHT = { common: 0, rare: 3, epic: 5, legend: 7 };
 const builtWeight = d => d.house ? 3 : d.deco || d.stairs || d.bridge || d.pier ? 1 : 4;   // 시설 > 집 > 길·장식
 /** 일마다 소식 한 줄: (알림 내용, 월드) → { icon, text, weight }. weight 0은 알림 줄에만 쓰고 소식지에는 안 실음. */
+const RES_KO = { wood: "나무", stone: "돌", food: "먹을 것", fish: "물고기", iron: "쇠" };
 const NEWS_MAKERS = {
   fish: ({ u, fish }) => ({ icon: "🎣", text: `${josa(u.name, "이", "가")} ${fish.season ? "제철 " : ""}${josa(fish.name, "을", "를")} 낚았어요!`, weight: (FISH_WEIGHT[fish.rarity] ?? 0) + (fish.season ? 2 : 0) }),
   // 수족관: 크기 기록(알림 줄에만) · 기증 · 기증 기념 선물
@@ -147,6 +148,16 @@ const NEWS_MAKERS = {
   storyEnd: () => ({ icon: "💌", text: "바다 건너 보름 할머니의 답장이 왔어요! 이제 이 섬의 등불지기예요", weight: 9 }),
   storyPostcard: () => ({ icon: "📮", text: "반딧불 우체통에 보름 할머니의 엽서가 왔어요", weight: 5 }),
   storySpark: ({ key, at, moved }) => ({ icon: "🗝️", text: moved ? "조개섬의 말뚝 조각이 본섬 바닷가로 떠밀려 왔어요" : key.startsWith("seed:") ? "등대 둘레에 따뜻한 별빛이 떨어졌어요" : at === "cave" ? "동굴 입구에서 무언가 반짝여요" : at === "islet" ? "조개섬에서 무언가 반짝여요" : "등대 근처에서 무언가 반짝여요", weight: 0 }),
+  // 🎈 하늘 택배(skyPost.js) · 🕊️ 이웃 섬(neighbors.js): 건물이 열어 준 새 기능(#104)
+  parcelOrder: ({ ids }) => ({ icon: "🎈", text: `하늘 택배를 주문했어요. 물건 ${ids?.length || 0}개가 내일 비행선으로 와요`, weight: 0 }),
+  parcelArrive: ({ n }) => ({ icon: "🎈", text: `비행선이 짐 ${n}개를 싣고 승강장에 내렸어요. 짐을 받아요`, weight: 4 }),
+  parcelUnload: ({ got }) => ({ icon: "📦", text: `하늘 택배 짐을 받았어요. ${(got || []).map(g => g.name).join(", ")}`, weight: 2 }),
+  parcelSeed: ({ icon, name }) => ({ icon: icon || "🌱", text: `새 작물 ${josa(name, "을", "를")} 밭에 심을 수 있게 됐어요`, weight: 6 }),
+  nbMeet: ({ n }) => ({ icon: "🕊️", text: `이웃 섬 ${n}곳에서 대사관으로 첫 편지가 왔어요`, weight: 5 }),
+  nbSend: ({ isl, n, res }) => ({ icon: isl.icon, text: `${isl.name}에 ${RES_KO[res] || res} ${n}개를 보냈어요. 우정이 올랐어요`, weight: 1 }),
+  nbLevel: ({ isl, lv, name, unlock }) => ({ icon: "🕊️", text: `${josa(isl.name, "과", "와")} ${name}가 됐어요. ${unlock?.icon || ""} ${unlock?.text || ""}`, weight: 6 }),
+  nbTrade: ({ isl, give, get }) => ({ icon: "🔁", text: `${josa(isl.name, "과", "와")} ${josa(RES_KO[give] || give, "을", "를")} ${RES_KO[get] || get}로 바꿨어요`, weight: 1 }),
+  nbSister: ({ isl, dream }) => ({ icon: "💞", text: `자매섬 ${isl.name}에서 꿈방울 ${dream}개와 도장 하나를 보내 왔어요`, weight: 3 }),
   furnitureBought: ({ u, id }) => FURNITURE[id] ? { icon: "🛋️", text: `${josa(u.name, "이", "가")} 잡화점에서 ${josa(FURNITURE[id].name, "을", "를")} 사 왔어요`, weight: 2 } : null,
 };
 /** 소식 문장이 있는 이벤트 이름들(알림 줄 연결 시험이 main.js·ui/newsAlerts.js와 대조) */

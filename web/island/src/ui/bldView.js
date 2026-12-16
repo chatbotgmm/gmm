@@ -256,6 +256,10 @@ export function roleCardOf(b, w) {
     parts.push(`<ul class="bc-shop">${SHOP_FURNITURE.map(id => { const f = FURNITURE[id], have = houses.filter(h => owns(h, id)).length;
       return `<li><div><b>${bdEsc(f.name)}</b> <span class="bc-price">🪙${f.price}</span> <span class="dim">🛋️ +${f.comfort}  🏠 ${have}/${houses.length}</span></div></li>`; }).join("")}</ul>`);
   }
+  if (b.defId === "airshipDock" && w?.parcelInfo) { const pi = w.parcelInfo();   // 🎈 하늘 택배 상태 한 줄(#104)
+    parts.push(`<p class="bc-line">${pi.parcel?.length ? `📦 <b>짐 ${pi.parcel.length}개가 도착했어요</b>` : pi.order ? `🎈 ${bdEsc(pi.eta)}` : "🎈 주문한 짐이 없어요"}</p>`); }
+  if (b.defId === "embassy" && w?.nbInfo) { const ni = w.nbInfo(), wait = ni.islands.filter(o => !o.st.sent || o.st.sent !== ni.day).length;   // 🕊️ 오늘 답장 안 한 섬 수
+    parts.push(`<p class="bc-line">✉️ ${wait ? `<b>답장을 기다리는 섬 ${wait}곳</b>` : "오늘 편지에 모두 답했어요"}</p>`); }
   const easyMon = r.app === "mon" && !VIEW.adv;                                    // 쉬운 보기엔 중앙은행 탭이 없어 은행 금고가 열림(hud.openRoleApp): 단추 글과 안내를 그에 맞춤
   if (easyMon) parts.push(`<button type="button" class="bc-go" data-act="settings">🔧 금리도 정하려면 자세히 보기 켜기</button>`);
   if (r.app) parts.push(`<button type="button" class="bc-go" data-act="app" data-app="${bdEsc(r.app)}">${bdEsc(easyMon ? "🏦 은행 금고 열기" : r.btn || "열기")}</button>`);

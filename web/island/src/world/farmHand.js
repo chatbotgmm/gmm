@@ -45,16 +45,23 @@ export const CROPS = {
   onion: { icon: "🧅", name: "쪽파", one: true, say: "금방 자라요", seasons: ["spring", "summer", "autumn", "winter"], gift: "babyOnion" },
   carrot: { icon: "🥕", name: "당근", yMul: 0.5, say: "알맞게 자라요", seasons: ["spring", "summer", "autumn"], gift: "babyCarrot" },
   cabbage: { icon: "🥬", name: "양배추", yMul: 1.5, say: "오래 걸려도 많이", seasons: ["spring", "autumn", "winter"], gift: "babyCabbage" },
+  // 🎈 하늘 택배 씨앗(seed: 비행선으로 씨앗을 받아야 심음, world/skyPost.js). 받기 전에는 고르기 줄에 안 보임
+  strawberry: { icon: "🍓", name: "딸기", yMul: 1, say: "달콤해요", seasons: ["spring", "summer"], gift: "babyStrawberry", seed: true },
+  pumpkin: { icon: "🎃", name: "호박", yMul: 2, say: "아주 많이 거둬요", seasons: ["summer", "autumn"], gift: "babyPumpkin", seed: true },
 };
 export const CROP_IDS = Object.keys(CROPS);
 /** 쉬는 계절에 작물 단추 밑에 쓰는 말 */
 export const SEASON_NAME = { spring: "봄", summer: "여름", autumn: "가을", winter: "겨울" };
 export const cropRestSay = season => `${SEASON_NAME[season] || "지금"}엔 쉬어요`;
 
+/** 이 섬에서 열린 작물인가: 씨앗 작물(seed)은 하늘 택배로 씨앗을 받아야(seeds[id]) */
+export const cropOpen = (id, seeds = null) => !!CROPS[id] && (!CROPS[id].seed || !!seeds?.[id]);
+/** 열린 작물 id들(고르기 줄) */
+export const openCrops = (seeds = null) => CROP_IDS.filter(id => cropOpen(id, seeds));
 /** 지금 계절에 심을 수 있나(계절을 모르면 늘) */
 export const cropOk = (id, season) => !!CROPS[id] && (!season || CROPS[id].seasons.includes(season));
-/** 지금 심을 수 있는 작물들 */
-export const cropsFor = season => CROP_IDS.filter(id => cropOk(id, season));
+/** 지금 심을 수 있는 작물들(seeds를 주면 열린 것만) */
+export const cropsFor = (season, seeds = null) => openCrops(seeds).filter(id => cropOk(id, season));
 /** 이 칸의 작물: 플레이어가 심었으면 그 작물. 아니면(농부가 심은 칸) 칸 자리로 당근·양배추 번갈아(render/life.js 모델과 같음),
  *  계절을 주면 그 계절에 쉬는 작물 대신 다른 하나로(겨울 밭에 당근이 보이는데 「당근은 쉬어요」가 되지 않게 — 보이는 것만, 값은 그대로) */
 export function cropOf(p, season = null) {
@@ -93,9 +100,9 @@ export const waitSay = (icon, secs) => !Number.isFinite(secs) ? "" : secs <= 90 
 export const growFrac = p => p?.stage === "ripe" ? 1 : p?.stage === "growing" ? Math.max(0, Math.min(1, 1 - Math.max(0, p.t) / (p.grow || 1))) : 0;
 
 /** 손 하나가 되나: "plant"(빈 칸 + 이 계절 작물) · "water"(목마른 자라는 칸) · "harvest"(다 자란 칸) · "bug"(벌레 붙은 칸). 안 되면 까닭 글, 되면 "" */
-export function canHand(p, act, crop = null, season = null) {
+export function canHand(p, act, crop = null, season = null, seeds = null) {
   if (!p) return "칸이 없어요";
-  if (act === "plant") return p.stage !== "empty" ? "이미 심었어요" : !CROPS[crop] ? "작물을 골라요" : !cropOk(crop, season) ? `${CROPS[crop].name}은 ${cropRestSay(season)}` : "";
+  if (act === "plant") return p.stage !== "empty" ? "이미 심었어요" : !CROPS[crop] ? "작물을 골라요" : !cropOpen(crop, seeds) ? `${CROPS[crop].name} 씨앗이 없어요. 하늘 택배로 받아요` : !cropOk(crop, season) ? `${CROPS[crop].name}은 ${cropRestSay(season)}` : "";
   if (act === "water") return p.stage === "ripe" ? "다 자랐어요. 거둬요" : (p.moisture ?? 1) >= WATER_BELOW ? "아직 촉촉해요" : p.stage !== "growing" ? "먼저 심어요" : "";
   if (act === "harvest") return p.stage === "ripe" ? "" : "아직 자라는 중이에요";
   if (act === "bug") return p.bug && p.stage === "growing" ? "" : "벌레가 없어요";

@@ -1242,7 +1242,16 @@
   #phone .apps button > span { position: relative; width: calc(60*var(--u)); height: calc(60*var(--u)); border-radius: calc(16*var(--u)); display: grid; place-items: center; font-size: calc(30*var(--u)); text-shadow: none;
     box-shadow: 0 calc(2*var(--u)) calc(6*var(--u)) rgba(40,30,10,.22); }
   #phone .apps [data-app="town"] { --ic: #f4c84a; } #phone .apps [data-app="market"] { --ic: #ee8a6a; } #phone .apps [data-app="bag"] { --ic: #e8c9a2; } #phone .apps [data-app="camera"] { --ic: #e6ebf0; }
-  #phone .apps [data-app="dex"] { --ic: #cfe8d2; } #phone .apps [data-app="story"] { --ic: #4a3f63; } #phone .apps [data-app="settings"] { --ic: #b8c0c8; } #phone .apps [data-app="wish"] { --ic: #fff4ef; }
+  #phone .apps [data-app="dex"] { --ic: #cfe8d2; } #phone .apps [data-app="story"] { --ic: #4a3f63; } #phone .apps [data-app="settings"] { --ic: #b8c0c8; } #phone .apps [data-app="wish"] { --ic: #fff4ef; } #phone .apps [data-app="parcel"] { --ic: #ffe3d6; } #phone .apps [data-app="nb"] { --ic: #e3f0ff; }
+  /* 🎈 하늘 택배 · 🕊️ 이웃 섬 앱(#104, ui/townWorksView.js) */
+  .pc-top b, .nb-head b { display: block; font-size: 1.05em; }
+  .pc-top p { margin: .35em 0; } .pc-top .go, .pc-order .go { width: 100%; margin-top: .4em; }
+  .pc-ready { outline: 2px solid #f2a65a; }
+  .pc-order { margin: .6em 0 1em; } .pc-order .warn { color: #c0392b; margin: .2em 0; }
+  .nb-card { margin-bottom: .7em; } .nb-head { display: flex; gap: .6em; align-items: center; } .nb-ic { font-size: 1.8em; line-height: 1; }
+  .nb-head .dim { display: block; font-size: .9em; } .nb-letter { background: #fffaf0; border-radius: 10px; padding: .5em .7em; margin: .5em 0; }
+  .nb-row { display: flex; flex-wrap: wrap; gap: .3em .6em; align-items: center; margin: .35em 0; } .nb-have { font-size: .85em; }
+  .nb-un { list-style: none; padding: 0; margin: .5em 0 0; display: grid; gap: .15em; font-size: .88em; color: #8a8a8a; } .nb-un li.on { color: #2e7d4f; font-weight: 600; }
   #phone .apps [data-app="phone"] { --ic: #5cc27a; } #phone .apps [data-app="msg"] { --ic: #5aa8ec; } #phone .apps [data-app="kiruk"] { --ic: #f28a7a; } #phone .apps [data-app="bank"] { --ic: #f4b54a; }
   #phone .apps [data-app] > span { background: linear-gradient(180deg, rgba(255,255,255,.34), rgba(255,255,255,0) 46%), var(--ic, #fff); }
   #phone .dock { position: sticky; bottom: 0; z-index: 2; display: flex; justify-content: center; gap: var(--s-1); margin: auto 0 0; padding: calc(10*var(--u)) var(--s-1); border-radius: calc(28*var(--u)); background: rgba(255,255,255,.62); box-shadow: 0 calc(2*var(--u)) calc(10*var(--u)) rgba(20,30,40,.12); }
@@ -1797,7 +1806,7 @@
     <div class="head"><button id="phoneBack" class="ghost" hidden>‹ 홈</button><b id="phoneTitle">갈매폰</b></div>
     <div class="sbody">
     <div id="pageHome" class="page"><button id="phoneWidget" class="pwidget" type="button" aria-label="오늘의 마을, 누르면 할 일"></button><div id="stats" class="dim"></div><div class="apps">
-      <div class="agrid phgrid" role="group" aria-label="앱"><button data-app="wish"><span>🎯</span>할 일</button><button data-app="market"><span>🛒</span>갈매마켓</button><button data-app="bag"><span>🎒</span>배낭</button><button data-app="camera"><span>📷</span>카메라</button><button data-app="town"><span>⭐</span>마을 별</button><button data-app="story" hidden><span>🗝️</span>비밀 수첩</button><button data-app="dex"><span>📖</span>도감</button><button data-app="settings"><span>⚙️</span>설정</button><button data-app="build" hidden><span>🏠</span>건설</button></div>
+      <div class="agrid phgrid" role="group" aria-label="앱"><button data-app="wish"><span>🎯</span>할 일</button><button data-app="market"><span>🛒</span>갈매마켓</button><button data-app="bag"><span>🎒</span>배낭</button><button data-app="camera"><span>📷</span>카메라</button><button data-app="town"><span>⭐</span>마을 별</button><button data-app="story" hidden><span>🗝️</span>비밀 수첩</button><button data-app="dex"><span>📖</span>도감</button><button data-app="settings"><span>⚙️</span>설정</button><button data-app="parcel" hidden><span>🎈</span>하늘 택배</button><button data-app="nb" hidden><span>🕊️</span>이웃 섬</button><button data-app="build" hidden><span>🏠</span>건설</button></div>
       <div class="dock" role="group" aria-label="자주 쓰는 앱"><button data-app="phone"><span>📞</span>전화</button><button data-app="msg"><span>💬</span>메시지</button><button data-app="kiruk"><span>📸</span>끼룩</button><button data-app="bank"><span>🏦</span>은행</button></div>
     </div></div>
     <div id="pageDex" class="page" hidden><div id="dexBody"></div></div>
@@ -1847,6 +1856,8 @@
     <div id="pageKiruk" class="page" hidden><div id="kirukBody"></div></div>
     <div id="pageCamera" class="page" hidden><div id="cameraBody"></div></div>
     <div id="pageTown" class="page" hidden><div id="townBody"></div></div>
+    <div id="pageParcel" class="page" hidden><div id="parcelBody"></div></div>
+    <div id="pageNb" class="page" hidden><div id="nbBody"></div></div>
     <div id="pageWish" class="page" hidden><div id="nowBody"></div><div id="dailyBody"></div><div id="goalBody"></div><div id="wishBody"></div></div>
     <div id="pageStory" class="page" hidden><div id="storyBody"></div></div>
     <div id="pageMsg" class="page" hidden><div id="msgList"><div id="msgBody"></div></div><div id="msgThread" hidden></div></div>

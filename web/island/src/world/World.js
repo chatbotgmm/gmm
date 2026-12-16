@@ -82,6 +82,8 @@ import { LEGACY_UNITS } from "../data/catalog.js";
 import { WORK_DROP, furniUse } from "../units/unitBrain.js";
 import { KR } from "./kiruk.js";
 import { roadWant } from "./roadAsk.js";
+import * as SKYP from "./skyPost.js";
+import * as NB from "./neighbors.js";
 import * as CH from "../units/chrono.js";
 import * as HR from "./hours.js";
 
@@ -223,6 +225,7 @@ export class World {
     // 오늘의 부탁: 그날의 부탁 { key 실제 날짜, reqs, stamped }(화면이 setDay로 날짜를 넣어 줄 때 고름. 그 전엔 null) · 모은 도장 · 도장 가게에서 산 것 { id: 개수 }
     this.daily = null; this.stamps = Math.max(0, extra.stamps | 0); this.stampBought = stampBoughtFromSave(extra.stampBought);
     // 🫧 꿈방울 지갑(dreamShop.js, #47): 가진 꿈방울(예전 저장엔 없음 → 0, 이상한 값도 0) · 꿈 가게에서 산 것 { id: 개수 } · 꿈으로 손님 배를 부른 실제 날짜 열쇠
+    this.skyp = SKYP.skyFromSave(extra.parcel); this.nb = NB.nbFromSave(extra.nb);   // 🎈 하늘 택배(비행선 승강장) · 🕊️ 이웃 섬(외교대사관) — 건물이 열어 주는 새 기능(#104)
     this.dreamPurse = DS.purseFromSave(extra.dreamPurse); this.dreamBought = DS.dreamBoughtFromSave(extra.dreamBought); this.dreamBoat = DS.boatDayFromSave(extra.dreamBoat);
     // 🙋 옆에서 거들기(world/shift.js): 지금 판(저장 안 함 — 닫히면 그냥 끝) · 마지막 판 결과(저장 안 함, 결과 카드용) · 하루 상한 장부(저장, 예전 저장엔 없음 → 빈 장부)
     //  helper: 플레이어 표시 객체(careIn이 돌려줌). 이름·unitId가 갈매미와 겹치지 않게 — 기존 doctorIn·baristaIn은 그대로 두고 careIn만 이것을 씀
@@ -505,6 +508,72 @@ export class World {
   mintPurse() { return { dream: this.dreamPurse }; }
   /** 긴급 발행 비용을 냄(World.print이 낼 수 있나 본 뒤에 부름) */
   mintSpend(cost) { const n = Math.max(0, cost?.dream | 0); this.dreamPurse = Math.max(0, this.dreamPurse - n); return n; }
+  // ---- 🎈 하늘 택배(비행선 승강장, world/skyPost.js) · 🕊️ 이웃 섬(외교대사관, world/neighbors.js): 건물을 지으면 열리는 새 기능(#104). 마을 날(newsDay)로 셈
+  /** 그 건물을 다 지었나 */
+  hasDone(defId) { for (const b of this.buildings.values()) if (b.defId === defId && this.isDone(b)) return true; return false; }
+  /** 🎈 화면용: { built, goods[{ ...g, price, taken }], order, parcel, eta, seeds } */
+  parcelInfo() {
+    const s = this.skyp, day = newsDay(this.time), mult = this.priceMult();
+    return { built: this.hasDone("airshipDock"), max: SKYP.SKY_MAX, goods: SKYP.SKY_GOODS.map(g => ({ ...g, price: SKYP.skyPrice(g.id, mult, this.economy), taken: SKYP.seedTaken(s, g) })),
+      order: s.order, parcel: s.parcel, eta: SKYP.skyEtaText(s, day), seeds: s.seeds, n: s.n, vault: this.economy ? this.bank.vault : Infinity };
+  }
+  /** 🎈 주문: ids 물건들 → 금고에서 값을 냄(장부 sky) · 다음 마을 날 도착. { ok, why, cost } */
+  parcelOrder(ids, { dry = false } = {}) {
+    const mult = this.priceMult(), list = (ids || []).filter(id => SKYP.SKY_BY_ID[id]), cost = list.reduce((a, id) => a + SKYP.skyPrice(id, mult, this.economy), 0);
+    const why = SKYP.skyOrderWhy(this.skyp, list, { built: this.hasDone("airshipDock"), vault: this.economy ? this.bank.vault : Infinity, mult, economy: this.economy });
+    if (why) return { ok: false, why, cost }; if (dry) return { ok: true, why: "", cost };
+    if (cost > 0) { const bk = this.bank; bk.vault -= cost; bk.sky = (bk.sky || 0) + cost; this.led("sky", cost); this.checkLow(); }   // 섬 밖으로 나가는 돈(장터 stall처럼)
+    const o = SKYP.skyPlace(this.skyp, list, newsDay(this.time), cost); this.emit("parcelOrder", { ids: o.ids, cost, due: o.due }); return { ok: true, why: "", cost };
+  }
+  /** 🎈 하루 한 번: 주문한 짐이 비행선으로 도착 */
+  stepParcel() { const ids = SKYP.skyArriveDue(this.skyp, newsDay(this.time)); if (ids) this.emit("parcelArrive", { ids, n: ids.length }); }
+  /** 🎈 짐 받기: 가구 → 내 배낭, 씨앗 → 새 작물이 열림, 재료 → 마을 재료. { ok, why, got[{ id, icon, name, kind }] } */
+  parcelUnload() {
+    if (!this.skyp.parcel?.length) return { ok: false, why: "받을 짐이 없어요", got: [] };
+    const got = SKYP.skyTake(this.skyp);
+    for (const g of got) {
+      if (g.kind === "furn") this.items[g.item] = (this.items[g.item] || 0) + 1;
+      else if (g.kind === "res") this.res[g.res] = (this.res[g.res] || 0) + g.n;
+      else if (g.kind === "seed") this.emit("parcelSeed", { crop: g.crop, icon: g.icon, name: FH.CROPS[g.crop]?.name || g.name });
+    }
+    const list = got.map(g => ({ id: g.id, icon: g.icon, name: g.name, kind: g.kind })); this.emit("parcelUnload", { got: list, first: this.skyp.n === 1 }); return { ok: true, why: "", got: list };
+  }
+  /** 🕊️ 화면용: { built, met, islands[{ isl, st, lv, pts, next, ask, sendWhy, tradeWhy, have }] } */
+  nbInfo() {
+    const day = newsDay(this.time), s = this.nb;
+    return { built: this.hasDone("embassy"), day, islands: NB.NB_ISLANDS.map(isl => { const st = s.isl[isl.id], ask = NB.askOf(isl, st, day), have = this.res[ask.res] || 0;
+      return { isl, st, lv: st.lv, pts: st.pts, next: NB.toNext(st.pts), ask, have, sendWhy: NB.sendWhy(st, ask, day, have), tradeWhy: NB.tradeWhy(st, isl, day, this.res[isl.want] || 0) }; }) };
+  }
+  /** 🕊️ 오늘 부탁한 재료를 보냄(마을 재료에서 빠짐) → 우정 +1, 단계가 오르면 그 단계 선물. { ok, why, up[] } */
+  nbSend(id) {
+    const isl = NB.NB_BY_ID[id]; if (!isl || !this.hasDone("embassy")) return { ok: false, why: "외교대사관을 먼저 지어요", up: [] };
+    const day = newsDay(this.time), st = this.nb.isl[id], ask = NB.askOf(isl, st, day), why = NB.sendWhy(st, ask, day, this.res[ask.res] || 0);
+    if (why) return { ok: false, why, up: [] };
+    this.res[ask.res] -= ask.n; const r = NB.sendDone(st, day); this.emit("nbSend", { isl, n: ask.n, res: ask.res, pts: r.pts });
+    for (const lv of r.up) this.nbLevelUp(isl, lv);
+    return { ok: true, why: "", up: r.up };
+  }
+  /** 🕊️ 우정 단계가 오름: 1 특산 가구 · 2 새 모습 손님(guests.js가 nb를 봄) · 3 교역 · 4 자매섬 */
+  nbLevelUp(isl, lv) {
+    let item = null; if (lv === 1) { item = ITEMS.find(i => i.id === isl.gift) || null; if (item) this.items[item.id] = (this.items[item.id] || 0) + 1; }
+    if (lv === 4) this.nb.isl[isl.id].sister = newsDay(this.time);               // 자매섬 선물은 SISTER_EVERY일 뒤부터
+    this.emit("nbLevel", { isl, lv, item, unlock: NB.NB_UNLOCK[lv], name: NB.NB_LEVEL_NAME[lv] });
+  }
+  /** 🕊️ 교역(3단계부터 하루 한 번): 우리 재료(그 섬이 좋아하는 것) TRADE_GIVE개 → 그 섬 재료 TRADE_GET개 */
+  nbTrade(id) {
+    const isl = NB.NB_BY_ID[id]; if (!isl) return { ok: false, why: "섬이 없어요" };
+    const day = newsDay(this.time), st = this.nb.isl[id], why = NB.tradeWhy(st, isl, day, this.res[isl.want] || 0); if (why) return { ok: false, why };
+    this.res[isl.want] -= NB.TRADE_GIVE; this.res[isl.give] = (this.res[isl.give] || 0) + NB.TRADE_GET; st.traded = day;
+    this.emit("nbTrade", { isl, give: isl.want, get: isl.give }); return { ok: true, why: "" };
+  }
+  /** 🕊️ 하루 한 번: 대사관이 있으면 첫 편지 알림 · 자매섬 선물(꿈방울 + 도장) */
+  stepNb() {
+    const day = newsDay(this.time), s = this.nb; if (s.day === day) return; s.day = day;
+    if (!this.hasDone("embassy")) return;
+    if (!s.met) { s.met = day; this.emit("nbMeet", { n: NB.NB_ISLANDS.length }); }
+    for (const isl of NB.NB_ISLANDS) { const st = s.isl[isl.id]; if (!NB.sisterDue(st, day)) continue;
+      st.sister = day; this.addDream(NB.SISTER_DREAM); this.stamps++; this.emit("nbSister", { isl, dream: NB.SISTER_DREAM }); }
+  }
   /** 꿈방울 얻기(+n, 상한 DREAM_PURSE_MAX). 지금 가진 수 */
   addDream(n = DS.DREAM_GAIN) { n = Math.max(0, Math.floor(n || 0)); this.dreamPurse = Math.min(DS.DREAM_PURSE_MAX, this.dreamPurse + n); return this.dreamPurse; }
   /** 꿈방울 내기: 모자라면 false(그대로) */
@@ -2864,7 +2933,7 @@ export class World {
    *  돌려주는 값 { ok, act, why(안 될 때 까닭), crop, n 거둔 수, to 간 곳("farmer"|"granary"|"store"), farmer 이름, gift 선물거리 줄, bond 오른 정 } */
   farmAct(p, act, crop = null) {
     const f = this.farmHand, b = f && this.buildings.get(f.bId); if (!b || !p || !this.fieldPlots(b).includes(p)) return { ok: false, act, why: "가꾸는 밭이 아니에요" };
-    const why = FH.canHand(p, act, crop, this.season); if (why) return { ok: false, act, why };
+    const why = FH.canHand(p, act, crop, this.season, this.skyp?.seeds); if (why) return { ok: false, act, why };
     const fm = this.fieldFarmer(b), r = { ok: true, act, crop: act === "plant" ? crop : FH.cropOf(p, this.season), n: 0, to: null, farmer: fm?.u.name ?? null, gift: null, bond: 0 };
     if (act === "plant") { const plan = r.plan = this.farmCropPlan(b, crop); FH.plantPlot(p, crop, plan); this.emit("plot", p); }
     else if (act === "water") this.waterPlot(p, null);                             // 농부 물 한 번과 같음(촉촉함 1)
@@ -3645,7 +3714,7 @@ export class World {
     if (this.farmHand) this.stepFarmBugs();
     if ((this.priceClock += dt) >= 5) { this.priceClock = 0; this.matFix(); this.updatePrices(); this.payDueLoans(); }
     if ((this.histClock += dt) >= 20) { this.histClock = 0; this.priceHist.push({ t: Math.round(this.time), ...this.prices }); if (this.priceHist.length > 48) this.priceHist.shift(); }
-    this.stepWishes(dt); this.stepFestival(dt); this.stepBank(); this.stepLodging(); this.stepCafes(dt); this.stepCounters(dt); this.stepDuty(dt); if (this.shift) this.stepShift(dt); if (this.farmHand && !this.canFarm(this.buildings.get(this.farmHand.bId))) this.farmEnd("gone");
+    this.stepWishes(dt); this.stepFestival(dt); this.stepBank(); this.stepParcel(); this.stepNb(); this.stepLodging(); this.stepCafes(dt); this.stepCounters(dt); this.stepDuty(dt); if (this.shift) this.stepShift(dt); if (this.farmHand && !this.canFarm(this.buildings.get(this.farmHand.bId))) this.farmEnd("gone");
     (this.crowd ||= new Crowd()).rebuild(this);                                   // 🐦 비켜 가기(units/crowd.js): 보이는 몸을 칸마다 담음 — 손님·갈매미 걸음이 둘레만 봄
     this.stepBoats(dt); this.stepGuests(dt); this.stepLeavers(dt);
     if ((this.rankClock += dt) >= 2) { this.rankClock = 0; this.updateRoads(); if (this.guests.length) GU.assignBeds(this); this.stepRank(); }
@@ -3944,7 +4013,7 @@ export class World {
       nightLight: NL.loveToSave(this.units),                                       // 🌙 갈매미마다 불빛 배움(nightLight.js, 0은 안 적음)
       skySeen: this.skySeen, firstSnowYear: this.firstSnowYear, beachSeen: this.beachSeen,
       festival: this.festival, festivals: this.festivals,
-      daily: this.daily, stamps: this.stamps, stampBought: this.stampBought, dreamPurse: this.dreamPurse, dreamBought: this.dreamBought, dreamBoat: this.dreamBoat, shiftBook: this.shiftBook, farmBook: this.farmBook, greetDay: this.greetDay, msgs: MSG.boxToSave(this.msgs), kiruk: KR.kirukToSave(this.kiruk), agents: AGD.agentsToSave(this),
+      daily: this.daily, stamps: this.stamps, stampBought: this.stampBought, dreamPurse: this.dreamPurse, dreamBought: this.dreamBought, dreamBoat: this.dreamBoat, parcel: SKYP.skyToSave(this.skyp), nb: NB.nbToSave(this.nb), shiftBook: this.shiftBook, farmBook: this.farmBook, greetDay: this.greetDay, msgs: MSG.boxToSave(this.msgs), kiruk: KR.kirukToSave(this.kiruk), agents: AGD.agentsToSave(this),
       sparkles: this.sparkles.filter(s => !s.story).map(({ k, x, z, t, rare }) => rare ? { k, x, z, t, r: 1 } : { k, x, z, t }), sparkClock: this.sparkClock, sparkNext: this.sparkNext, waveClock: this.waveClock, story: ST.storyToSave(this.story),
       buildings: [...this.buildings.values()].map(b => ({ id: b.id, defId: b.defId, x: b.x, z: b.z, rot: b.rot, hits: b.hits, interior: b.interior, owner: b.owner || null, ...(b.mates?.length ? { mates: b.mates } : {}), ...(b.bonus > 0 && !this.isDone(b) ? { bonus: b.bonus, bonusPaid: b.bonusPaid || 0 } : {}), order: b.order ? { by: b.order.by, left: b.order.left } : null, ...(b.doctor ? { doctor: b.doctor } : {}), ...(b.barista ? { barista: b.barista } : {}), ...(b.banker ? { banker: b.banker } : {}), ...(b.keeper ? { keeper: b.keeper } : {}), ...(b.dutyT > 0 ? { dutyT: Math.round(b.dutyT * 10) / 10 } : {}), ...(b.upFrom ? { up: b.upFrom } : {}), ...(b.small ? { small: 1 } : {}), ...(GR.matSum(b.mat) > 0 ? { mat: { ...b.mat } } : {}) })), fount: FSZ.FOUNT_SAVE };   // fount: 3×3 분수를 아는 저장(없으면 예전 2×2 → 불러올 때 넓혀 봄)
   }

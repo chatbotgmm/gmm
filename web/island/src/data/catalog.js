@@ -221,7 +221,7 @@ export const BUILDINGS = {
   },
   embassy: {
     id: "embassy", builtBy: "carpenter", rank: 3, cost: { wood: 2, stone: 5, iron: 2 }, tier: 1, name: "외교대사관", footprint: { w: 5, d: 4 }, work: 9, height: 4.2, asset: "assets/props/embassy_{T}.glb", modelYaw: -Math.PI / 2,   // 날개 공 문장·둥근 지붕: 폭 4.30 · 깊이 3.80 · 높이 4.16 m
-    role: { line: "다른 섬에서 온 손님을 맞아요. 곧 섬끼리 사귈 수 있어요", app: "pier", btn: "⛵ 손님 보기" },
+    role: { line: "이웃 섬과 편지를 주고받고 사귀어요. 사이가 깊어지면 새 기능이 열려요", app: "nb", btn: "🕊️ 이웃 섬 보기" },   // #104 이웃 섬 사귀기(world/neighbors.js)
     placeholder: { wall: 0xf6efdc, roof: 0xe0b84a, roof_shape: "pyramid" }, interior: { w: 8, d: 6 },
   },
   tradePort: {
@@ -231,7 +231,7 @@ export const BUILDINGS = {
   },
   airshipDock: {
     id: "airshipDock", builtBy: "carpenter", rank: 3, cost: { wood: 3, stone: 3, iron: 2 }, tier: 1, name: "비행선 승강장", footprint: { w: 5, d: 5 }, work: 10, height: 5.0, asset: "assets/props/airship_dock_{T}.glb",   // 닻 간판 집 + 프로펠러 탑 + 나무 승강대(문 원본 +z 그대로): 폭 4.75 · 깊이 4.70 · 높이 5.07 m
-    role: { line: "비행선이 내릴 곳이에요. 곧 쓸모가 생겨요" },
+    role: { line: "섬에서 못 구하는 씨앗과 가구를 비행선으로 받아요", app: "parcel", btn: "🎈 하늘 택배 열기" },   // #104 하늘 택배(world/skyPost.js)
     placeholder: { wall: 0xf6efdc, roof: 0xe0b84a, roof_shape: "pyramid" }, interior: { w: 8, d: 8 },
   },
 };
@@ -288,6 +288,14 @@ export const FURNITURE = {
   cloudSofa:  { id: "cloudSofa", name: "구름 소파", footprint: { w: 2, d: 1 }, height: 0.8, comfort: 4, use: "sit", useLabel: "구름 소파에서 꾸벅", shape: "sofa", colors: [0xffcfe3, 0xfff6fb] },
   starShelf:  { id: "starShelf", name: "별자리 책장", footprint: { w: 2, d: 1 }, height: 1.5, comfort: 4, use: "read", useLabel: "별자리 책장에서 별 이야기 읽기", shape: "bookshelf", colors: [0x2f3366] },
   dreamBed:   { id: "dreamBed", name: "꿈방울 침대", footprint: { w: 1, d: 2 }, height: 0.5, comfort: 7, use: "sleep", useLabel: "꿈방울 침대에서 낮잠", shape: "bed", colors: [0xffb8d6, 0xffffff, 0x9fd6ff] },
+  // 🎈 하늘 택배 가구(비행선 승강장 → 갈매폰 하늘 택배로만 주문, world/skyPost.js). 새 모델 없이 기존 모양(shape)에 색만
+  balloonLamp: { id: "balloonLamp", name: "열기구 스탠드", footprint: { w: 1, d: 1 }, height: 1.5, comfort: 3, shape: "floorLamp", colors: [0xd9573e, 0xffe08a], light: true },
+  skyMapRug:   { id: "skyMapRug", name: "하늘 지도 깔개", footprint: { w: 2, d: 2 }, height: 0.02, comfort: 3, layer: "floor", shape: "rug", colors: [0x7fb7e6, 0xf6efd9] },
+  propChair:   { id: "propChair", name: "프로펠러 의자", footprint: { w: 1, d: 1 }, height: 0.9, comfort: 3, use: "sit", useLabel: "프로펠러 의자에서 하늘 구경", shape: "chair", colors: [0x4a7fbf] },
+  // 🕊️ 이웃 섬 특산 가구(외교대사관 → 우정 1단계 선물, world/neighbors.js)
+  pinePot:     { id: "pinePot", name: "솔잎 화분", footprint: { w: 1, d: 1 }, height: 0.9, comfort: 3, shape: "plant", colors: [0x8a5a3a, 0x2f7a4a] },
+  pebbleTable: { id: "pebbleTable", name: "몽돌 테이블", footprint: { w: 1, d: 1 }, height: 0.6, comfort: 3, shape: "table", colors: [0x9a9a92] },
+  coralSofa:   { id: "coralSofa", name: "산호 소파", footprint: { w: 2, d: 1 }, height: 0.8, comfort: 4, use: "sit", useLabel: "산호 소파에서 뒹굴", shape: "sofa", colors: [0xff8f7a, 0xffe3da] },
 };
 // 옷(clothes.js): 갈매미가 잡화점에서 자기 돈으로 사거나(낸 돈은 금고로) 도장 가게 선물 "손뜨개 목도리"로 받음. slot: 입는 자리 · warmth: 체감 보온(°C) ·
 // price: 잡화점 값(🪙) · below: 공기가 이 온도(°C) 이하일 때 입음. 우비·밀짚모자는 2단계(젖음·더위)
@@ -527,6 +535,15 @@ export const ITEMS = [
   { id: "babyCarrot",  name: "꼬마 당근",   rarity: "common", gift: true, farm: "carrot" },
   { id: "babyCabbage", name: "아기 양배추", rarity: "common", gift: true, farm: "cabbage" },
   { id: "babyOnion",   name: "꼬마 쪽파",   rarity: "common", gift: true, farm: "onion" },
+  // 🎈 하늘 택배 가구(parcel: 낚시·반짝이로는 안 나옴, world/skyPost.js) · 🕊️ 이웃 섬 특산 가구(isle = 섬 id, world/neighbors.js) · 새 작물 선물거리. 맨 뒤에 붙여 기존 줄 순서가 그대로
+  { id: "balloonLamp", name: "열기구 스탠드",  rarity: "rare", furniture: "balloonLamp", parcel: true },
+  { id: "skyMapRug",   name: "하늘 지도 깔개", rarity: "rare", furniture: "skyMapRug",   parcel: true },
+  { id: "propChair",   name: "프로펠러 의자",  rarity: "rare", furniture: "propChair",   parcel: true },
+  { id: "pinePot",     name: "솔잎 화분",      rarity: "epic", furniture: "pinePot",     isle: "solbaram" },
+  { id: "pebbleTable", name: "몽돌 테이블",    rarity: "epic", furniture: "pebbleTable", isle: "mongdol" },
+  { id: "coralSofa",   name: "산호 소파",      rarity: "epic", furniture: "coralSofa",   isle: "sanho" },
+  { id: "babyStrawberry", name: "꼬마 딸기",   rarity: "common", gift: true, farm: "strawberry" },
+  { id: "babyPumpkin",    name: "아기 호박",   rarity: "common", gift: true, farm: "pumpkin" },
 ];
 // 🪵 공사 재료로 쓰는 내 물건(ITEMS와 따로: 낚시·선물·상인 팔기·도감에 섞이지 않게). 내 주머니(world.items)에 같이 담김.
 //  mat = 저장고에 넣으면 되는 공사 재료(world/treeShake.js FIREWOOD_WOOD개씩)

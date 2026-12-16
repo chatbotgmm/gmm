@@ -37,7 +37,7 @@ export const REWARD_ITEM_ICON = {
   fireflyJar: "✨", starNote: "⭐", moonShell: "🌙", glowWeed: "🌿",
   pinkShell: "🐚", heartGlass: "💗", rainbowGoby: "🐠", farPostcard: "💌", doubleBlossom: "🌸", fiveClover: "🍀", goldAcorn: "🌰", snowCone: "❄️", starIcicle: "🌟",
   blueFirefly: "💫", wishNote: "🌠", crescentShell: "🌙", rainbowWeed: "🌈",
-  goldLetter: "💌", starBrooch: "⭐", bouquet: "💐", rainbowShell: "🌈", snowGlobe: "❄️", fishTin: "🥫", crownCookie: "👑", knitScarf: "🧣", babyCarrot: "🥕", babyCabbage: "🥬", babyOnion: "🧅",
+  goldLetter: "💌", starBrooch: "⭐", bouquet: "💐", rainbowShell: "🌈", snowGlobe: "❄️", fishTin: "🥫", crownCookie: "👑", knitScarf: "🧣", babyCarrot: "🥕", babyCabbage: "🥬", babyOnion: "🧅", babyStrawberry: "🍓", babyPumpkin: "🎃", balloonLamp: "🎈", skyMapRug: "🗺️", propChair: "🛩️", pinePot: "🎍", pebbleTable: "🗿", coralSofa: "🦐",
   firewood: "🪵",
   medalRug: "🏅", medalLamp: "🎣", medalShelf: "🏆", plant: "🪴", bormChair: "🪑",
   dreamRug: "🧶", moonLamp: "🌙", starPot: "🪴", cloudSofa: "☁️", starShelf: "📚", dreamBed: "🛏️",
@@ -63,6 +63,13 @@ export function rewardOf(ev, a, world) {
     case "greet": { const it = a.item, u = a.u; if (!it || !u) return null;   // 오늘의 첫 인사: 실제 날짜마다 한 번 갈매미가 문 앞으로 달려와 준 작은 물건
       const n = a.meet?.length || 0;   // ☀️ 아침 모임(World.morningMeet): 모인 수
       return { tier: "medium", icon: itemIcon(it), title: got(nameOf(it)), line: n > 1 ? `💛 오늘의 첫 인사 ☀️ 은행 앞에 ${n}마리가 모였어요` : `💛 ${u.name}의 오늘의 첫 인사 🎁 내 주머니로`, to: "bag", snd: "glint", key: "greet" }; }
+    case "parcelUnload": { const g = a.got || []; if (!g.length) return null;   // 🎈 하늘 택배 짐(#104): 가구는 배낭, 재료는 마을 재료, 씨앗은 따로(parcelSeed)
+      const f = g.find(x => x.kind === "furn") || g[0];
+      return { tier: "big", icon: f.icon || "📦", title: g.length > 1 ? `하늘 택배 ${g.length}개 도착!` : got(f.name), line: g.map(x => `${x.icon} ${x.name}`).join(" · "), to: "bag", snd: "fanfare", key: `parcel:${f.id}` }; }
+    case "parcelSeed": return { tier: "big", icon: a.icon || "🌱", title: `새 작물 ${a.name} 열림!`, line: "🌱 밭 가꾸기에서 고를 수 있어요", to: "bag", snd: "fanfare", key: `seed:${a.crop}` };
+    case "nbLevel": { const u = a.unlock || {}; if (!a.isl) return null;   // 🕊️ 이웃 섬 우정 단계(#104): 단계마다 새 기능
+      return { tier: "big", icon: a.item ? itemIcon(a.item) : u.icon || "🕊️", title: `${a.isl.name} ${a.name}!`, line: a.item ? `${u.icon} ${a.item.name} 선물 · ${FURNI_LINE}` : `${u.icon} ${u.text}`, to: "bag", snd: "fanfare", key: `nb:${a.isl.id}:${a.lv}` }; }
+    case "nbSister": if (!a.isl) return null; return { tier: "medium", icon: "💞", title: `자매섬 ${a.isl.name}의 선물`, line: `🫧 꿈방울 ${a.dream}개 · 🏅 도장 1개`, to: "bag", snd: "glint", key: `nbs:${a.isl.id}` };
     case "stampBuy": { const it = a.item; if (!it) return null;   // 도장 가게: 도장으로 바꾼 한정 가구·귀한 선물
       return { tier: "big", icon: itemIcon(it), title: got(it.name), line: it.furniture ? `🏪 도장 가게 한정 가구 · ${FURNI_LINE}` : "🏪 도장 가게 귀한 선물 · 🎁 내 주머니로", to: "bag", snd: "fanfare", key: `stamp:${it.id}` }; }
     case "dreamBuy": { const it = a.item; if (!it) return null;   // 🫧 꿈 가게: 꿈방울로 바꾼 꿈 가구
@@ -130,7 +137,7 @@ export function rewardOf(ev, a, world) {
   }
 }
 /** 이 이벤트들은 보상 화면이 알림을 맡음(알림 줄에는 안 띄우고 지난 알림에만 남김). small(세금·숙박비)은 알림 줄 한 줄도 그대로 */
-export const REWARD_EVENTS = ["greet", "storyPiece", "storyRestore", "storyEnd", "storySeed", "storyPostcard", "sparkle", "stampBuy", "medalGift", "donateGift", "festivalEnd", "starUp", "dailyDone", "bondStage", "wishDone", "fussSolved", "donate", "fishRecord", "tax", "lodging", "evolve", "giantMove", "guestPay", "guestWish", "guestDelight", "guestLeave", "guestSettle", "guestMeet", "treeDrop", "farmGift"];
+export const REWARD_EVENTS = ["greet", "storyPiece", "storyRestore", "storyEnd", "storySeed", "storyPostcard", "sparkle", "stampBuy", "medalGift", "donateGift", "festivalEnd", "starUp", "dailyDone", "bondStage", "wishDone", "fussSolved", "donate", "fishRecord", "tax", "lodging", "evolve", "giantMove", "guestPay", "guestWish", "guestDelight", "guestLeave", "guestSettle", "guestMeet", "treeDrop", "farmGift", "parcelUnload", "parcelSeed", "nbLevel", "nbSister"];
 
 /** small 합치기: add(r, now) → 새로 띄울 것인지 합친 것인지. due(now) → 합치기가 끝나 날릴 것들 [{ to, n, icon, line }] */
 export function makeSmallSum(win = RF_SUM_MS) {

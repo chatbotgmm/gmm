@@ -16,6 +16,7 @@ import { seededRandom, josa } from "../util.js";
 import { pickName } from "../data/gullNames.js";
 import { formOf, BASE_FORM, FORMS, RARE_FORMS } from "./evolve.js";
 import * as P from "./population.js";
+import * as NB from "./neighbors.js";
 import { allFurniture } from "./furniture.js";
 import { storyLampLit } from "./story.js";
 import { plazaCount, decoClusters, decoCount, PLAZA_DECO, knownForms, ISLAND_DEFAULT, STARS } from "./fame.js";
@@ -131,7 +132,7 @@ export function guestForm(w, rnd, known = knownForms(w)) {
   if (s >= 3 && r1 < 0.08) return r1 < 0.04 ? "자이언트" : "미니";
   const seen = FORMS.filter(f => known.has(f) && f !== BASE_FORM && !RARE_FORMS.has(f));
   const unseen = FORMS.filter(f => f !== BASE_FORM && !RARE_FORMS.has(f) && !known.has(f));
-  if (s >= 2 && unseen.length && r2 < 0.25) return guPick(unseen, () => r4);
+  if (s >= 2 && unseen.length && r2 < 0.25 * NB.formMulOf(w.nb)) return guPick(unseen, () => r4);
   if (seen.length && r3 >= 0.55) return guPick(seen, () => r4);
   return BASE_FORM;
 }

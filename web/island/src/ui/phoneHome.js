@@ -7,13 +7,13 @@ import { newsDay } from "../world/news.js";
 
 /** 앱 이름(가운뎃점 없는 짧은 이름). 머리 막대 제목과 홈 아이콘 이름이 같음. 개편 R1: 독 = 전화, 메시지, 끼룩, 은행 */
 export const APP_NAMES = { phone: "전화", msg: "메시지", kiruk: "끼룩", bank: "은행", wish: "할 일", market: "갈매마켓", bag: "배낭", camera: "카메라", town: "마을 별",
-  story: "비밀 수첩", dex: "도감", settings: "설정", summon: "소환", files: "저장", help: "도움말", log: "지난 알림", build: "건설" };
+  story: "비밀 수첩", dex: "도감", settings: "설정", summon: "소환", files: "저장", help: "도움말", log: "지난 알림", build: "건설", parcel: "하늘 택배", nb: "이웃 섬" };
 export const APP_ICONS = { phone: "📞", msg: "💬", kiruk: "📸", bank: "🏦", wish: "🎯", market: "🛒", bag: "🎒", camera: "📷", town: "⭐", story: "🗝️", dex: "📖", settings: "⚙️",
-  summon: "🥚", files: "💾", help: "❓", log: "🔔", build: "🏠" };
+  summon: "🥚", files: "💾", help: "❓", log: "🔔", build: "🏠", parcel: "🎈", nb: "🕊️" };
 /** 독 네 칸(이름도 둠) */
 export const DOCK_APPS = ["phone", "msg", "kiruk", "bank"];
 /** 격자 차례(4칸씩). 🏠 건설은 홈에 두지 않음(화면의 🔨 버튼) */
-export const GRID_APPS = ["wish", "market", "bag", "camera", "town", "story", "dex", "settings"];
+export const GRID_APPS = ["wish", "market", "bag", "camera", "town", "story", "dex", "settings", "parcel", "nb"];   // 🎈 하늘 택배 · 🕊️ 이웃 섬: 비행선 승강장 · 외교대사관을 지으면 생김(#104)
 /** 홈에 아이콘이 없는 화면: 다른 앱 안에서 엶. 값 = 들어가는 앱(‹ 뒤로 글) */
 export const INNER_APPS = { summon: "phone", files: "settings", help: "settings", log: "msg" };
 /** 옛 앱 id → 새 앱 id(옛 단축키, 건물 카드, 저장해 둔 안내 기록이 깨지지 않게). 관계도는 연락처로 */

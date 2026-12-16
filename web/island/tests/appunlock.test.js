@@ -28,8 +28,12 @@ test("쓸 일이 생기면 앱이 생김: 배낭은 둘부터 또는 가방에 �
   assert.ok(!appsVisible(w).has("bank")); w.led("fees", 10); assert.ok(appsVisible(w).has("bank"), "설계비를 내면 은행");
   assert.ok(!appsVisible(w).has("dex")); w.collection.mackerel = 1; assert.ok(appsVisible(w).has("dex"));
   assert.ok(!appsVisible(w).has("market")); w.buildings.set(999, { id: 999, defId: "market" }); assert.ok(appsVisible(w).has("market"));
+  assert.ok(!appsVisible(w).has("parcel") && !appsVisible(w).has("nb"));   // 🎈·🕊️(#104): 다 지어야 생김(짓는 중엔 아직)
+  w.buildings.set(1001, { id: 1001, defId: "airshipDock", hits: 0, need: 5 }); assert.ok(!appsVisible(w).has("parcel"), "짓는 중엔 아직");
+  w.buildings.get(1001).hits = 5; assert.ok(appsVisible(w).has("parcel"));
+  w.buildings.set(1002, { id: 1002, defId: "embassy", hits: 9, need: 9 }); assert.ok(appsVisible(w).has("nb"));
   for (const a of Object.keys(APP_WHEN)) assert.ok(appsVisible(w).has(a), a);
-  assert.deepEqual(Object.keys(APP_WHEN).sort(), ["bag", "bank", "dex", "market", "town"]);
+  assert.deepEqual(Object.keys(APP_WHEN).sort(), ["bag", "bank", "dex", "market", "nb", "parcel", "town"]);
 });
 
 test("한 번 연 앱은 늘 보이고, 자세히 보기면 모두 보임", () => {

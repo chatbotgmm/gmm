@@ -14,6 +14,15 @@ export const WAGE_GAP = 30;    // 같은 갈매미의 "품삯이 밀렸어요"�
 /** 이벤트 → 알림 줄 모양. 한 줄에 일 하나만: 덧말(길안내·조언·금고 잔액)은 붙이지 않음 — 줄을 누르면 그 갈매미·건물로 감(hud data-go)
  *  app: 갈매미·건물이 없는 소식(금고·물가)은 누르면 그 📱 앱으로(bank = 은행 금고 탭, mon = 중앙은행 탭) — 예전 덧말 "(📱 은행 · 🏛️ 중앙은행)" 대신 */
 export const ALERTS = {
+  parcelOrder: { kind: "info", now: true },                     // 🎈 하늘 택배(#104): 주문 대답은 바로
+  parcelArrive: { kind: "good", snd: "bell", app: "parcel" },   // 비행선 도착 → 누르면 하늘 택배 앱
+  parcelUnload: { kind: "good", snd: "bag" },
+  parcelSeed: { kind: "good", snd: "bell" },
+  nbMeet: { kind: "good", snd: "bell", app: "nb" },              // 🕊️ 이웃 섬(#104): 첫 편지 → 누르면 이웃 섬 앱
+  nbSend: { kind: "good", now: true },
+  nbLevel: { kind: "good", snd: "bell", app: "nb" },
+  nbTrade: { kind: "good", now: true },
+  nbSister: { kind: "good", snd: "bell", app: "nb" },
   vaultShort: { kind: "warn", snd: "low", app: "bank", via: "call", from: "bank" },   // 📞 그날 처음은 은행장 전화, 그 뒤는 메시지
   vaultOk: { kind: "good", snd: "coins", via: "msg", from: "bank" },
   vaultLow: { kind: "warn", app: "bank", via: "msg", from: "bank" },

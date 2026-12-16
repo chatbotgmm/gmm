@@ -30,6 +30,7 @@ import { makeSpendSum, chipSpendText, countAt, VF_SUM_MS, VF_COUNT_MS, VF_FLASH_
 import { BankPhone } from "./bankPhone.js";
 import { VIEW, setAdv } from "./viewPrefs.js";
 import { appsVisible } from "./appUnlock.js";
+import { parcelAppHtml, nbAppHtml } from "./townWorksView.js";
 import { planInfo, bridgeInfo, planHtml, cardMeta } from "./buildView.js";
 import { summonHtml, summonButton } from "./summonView.js";
 import { bldKindOf, siteCardOf, fieldCardOf, clinicCardOf, shopCardOf, shopTabDefault, roleCardOf, PLAIN_CARD, stabToastOf, heldDutyOf, dutyToastOf } from "./bldView.js";
@@ -121,7 +122,7 @@ function faceStripHtml(it) {
   return { html, len: it.text.length + w.name.length, label: `${w.name}: ${it.text}` };
 }
 const HUD_PAGES = { null: "pageHome", log: "pageLog", phone: "pageGulls", msg: "pageMsg", kiruk: "pageKiruk", bank: "pageBank", market: "pageMarket", bag: "pageBag", camera: "pageCamera",
-  summon: "pageSummon", files: "pageFiles", settings: "pageSettings", help: "pageHelp", wish: "pageWish", town: "pageTown", dex: "pageDex", story: "pageStory" };
+  summon: "pageSummon", files: "pageFiles", settings: "pageSettings", help: "pageHelp", wish: "pageWish", town: "pageTown", dex: "pageDex", story: "pageStory", parcel: "pageParcel", nb: "pageNb" };
 export class Hud {
   constructor({ tools, world, onSave, onLoad, onReset }) {
     this.tools = tools; this.world = world;
@@ -748,6 +749,10 @@ export class Hud {
       this.drawDaily();
       const html = wishListHtml(w, { more: (k, t, h, o) => this.more(k, t, h, o) }), body = document.getElementById("wishBody");
       if (this.wishHtmlNow !== html) { this.wishHtmlNow = html; body.innerHTML = html; }
+    } else if (this.app === "parcel") {
+      this.drawParcel();
+    } else if (this.app === "nb") {
+      this.drawNb();
     } else if (this.app === "msg") {
       this.drawMsg();
     } else if (this.app === "kiruk") {
@@ -809,6 +814,30 @@ export class Hud {
     if (this.appsWorld !== this.world) this.drawApps();
     (this.appsOpen ??= new Set()).add(app); if (this.appsFresh?.delete(app)) this.appsKey = null; else if (this.appsSeen && !this.appsSeen.has(app)) { this.appsSeen.add(app); this.appsKey = null; }
     this.drawApps();
+  }
+  /** 🎈 하늘 택배 앱(비행선 승강장, #104): 물건 고르기 → 주문 → 다음 날 짐 받기. 바뀐 때만 다시 그림 */
+  drawParcel() {
+    const w = this.world, body = document.getElementById("parcelBody"); if (!body) return;
+    const info = w.parcelInfo(); this.parcelSel = (this.parcelSel || []).filter(id => info.goods.some(g => g.id === id && !g.taken));
+    const check = this.parcelSel.length ? w.parcelOrder(this.parcelSel, { dry: true }) : null, html = parcelAppHtml(info, this.parcelSel, check);
+    if (this.parcelHtmlNow === html && body.firstChild) return; this.parcelHtmlNow = html; body.innerHTML = html;
+    body.onclick = e => {
+      const pk = e.target.closest?.("[data-pick]"); if (pk) { const id = pk.dataset.pick, s = this.parcelSel; const i = s.indexOf(id);
+        if (i >= 0) s.splice(i, 1); else if (s.length < info.max) s.push(id); else this.status(`🎈 한 번에 ${info.max}개까지 담아요`, { kind: "warn" });
+        this.sfx?.play?.("click"); this.drawParcel(); return; }
+      const b = e.target.closest?.("[data-parcel]"); if (!b || b.disabled) return;
+      if (b.dataset.parcel === "order") { const r = w.parcelOrder(this.parcelSel); if (!r.ok) this.status(`🎈 ${r.why}`, { kind: "warn" }); else this.parcelSel = []; }
+      else if (b.dataset.parcel === "take") { const r = w.parcelUnload(); if (!r.ok) this.status(`📦 ${r.why}`, { kind: "warn" }); }
+      this.drawParcel(); this.drawBadges?.();
+    };
+  }
+  /** 🕊️ 이웃 섬 앱(외교대사관, #104): 섬마다 편지 · 보내기 · 교역 · 단계마다 열리는 것 */
+  drawNb() {
+    const w = this.world, body = document.getElementById("nbBody"); if (!body) return;
+    const html = nbAppHtml(w.nbInfo()); if (this.nbHtmlNow === html && body.firstChild) return; this.nbHtmlNow = html; body.innerHTML = html;
+    body.onclick = e => { const b = e.target.closest?.("[data-nb]"); if (!b || b.disabled) return;
+      const r = b.dataset.nb === "trade" ? w.nbTrade(b.dataset.id) : w.nbSend(b.dataset.id); if (!r.ok) this.status(`🕊️ ${r.why}`, { kind: "warn" });
+      this.drawNb(); };
   }
   /** 📱 소원 앱 맨 위 「오늘」: 오늘의 부탁(나아간 만큼 막대) · 모은 도장 · 도장 가게. 바뀐 게 없으면 다시 안 그림(가게 단추가 눌리게) */
   drawDaily() {
