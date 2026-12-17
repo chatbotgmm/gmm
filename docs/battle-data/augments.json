@@ -1,0 +1,637 @@
+{
+ "source": "chatbotgmm/server server-snapshot/gmm111-20261103 files/dist/src/battle/roster60-current-augment-catalog.js",
+ "version": "roster60-current-v1",
+ "augments": [
+  {
+   "id": "first",
+   "tier": "silver",
+   "name": "출근 도장",
+   "desc": "다음 공격 기술의 순서를 한 단계 앞당겨요.",
+   "p": {
+    "priority": 1,
+    "uses": 1
+   }
+  },
+  {
+   "id": "bulwark",
+   "tier": "silver",
+   "name": "철벽",
+   "desc": "선두가 2턴 동안 받는 공격 피해를 12% 줄여요.",
+   "p": {
+    "pct": 12,
+    "turns": 2
+   }
+  },
+  {
+   "id": "firstaid",
+   "tier": "silver",
+   "name": "응급처치",
+   "desc": "살아 있는 아군 모두 최대 체력의 10%를 회복해요.",
+   "p": {
+    "pct": 10
+   }
+  },
+  {
+   "id": "sharp",
+   "tier": "silver",
+   "name": "정밀 타격",
+   "desc": "다음 3번 공격의 위력이 10% 올라요.",
+   "p": {
+    "pct": 10,
+    "uses": 3
+   }
+  },
+  {
+   "id": "swift",
+   "tier": "silver",
+   "name": "칼퇴 준비",
+   "desc": "3턴 동안 살아 있는 아군의 속도가 10% 올라요.",
+   "p": {
+    "pct": 10,
+    "turns": 3
+   }
+  },
+  {
+   "id": "thick",
+   "tier": "silver",
+   "name": "두꺼운 깃털",
+   "desc": "3턴 동안 살아 있는 아군의 내구가 15% 올라요.",
+   "p": {
+    "pct": 15,
+    "turns": 3
+   }
+  },
+  {
+   "id": "overtime",
+   "tier": "silver",
+   "name": "야근 수당",
+   "desc": "다음 3번 공격의 위력이 8% 올라요.",
+   "p": {
+    "pct": 8,
+    "uses": 3
+   }
+  },
+  {
+   "id": "drain",
+   "tier": "silver",
+   "name": "회식비 정산",
+   "desc": "다음 3번 적중에서 실제 HP 피해의 12%를 회복해요. 회당 내 최대 체력 4%가 한도예요.",
+   "p": {
+    "pct": 12,
+    "uses": 3,
+    "capPct": 4
+   }
+  },
+  {
+   "id": "thorns",
+   "tier": "silver",
+   "name": "가시 깃털",
+   "desc": "다음 3번 피격에서 실제 HP 피해의 10%를 되돌려요. 회당 공격자 최대 체력 4%가 한도예요.",
+   "p": {
+    "pct": 10,
+    "uses": 3,
+    "capPct": 4
+   }
+  },
+  {
+   "id": "pierce",
+   "tier": "silver",
+   "name": "송곳 부리",
+   "desc": "다음 3번 공격은 상대 내구의 15%를 무시해요.",
+   "p": {
+    "pct": 15,
+    "uses": 3
+   }
+  },
+  {
+   "id": "lunch",
+   "tier": "silver",
+   "name": "점심시간",
+   "desc": "다음 3턴 종료마다 살아 있는 선두가 최대 체력의 3%를 회복해요.",
+   "p": {
+    "pct": 3,
+    "turns": 3
+   }
+  },
+  {
+   "id": "learn",
+   "tier": "silver",
+   "name": "상성 학습",
+   "desc": "3턴 동안 같은 속성을 다시 맞을 때 피해가 8%씩, 최대 16% 줄어요.",
+   "p": {
+    "pct": 8,
+    "capPct": 16,
+    "turns": 3
+   }
+  },
+  {
+   "id": "strip",
+   "tier": "silver",
+   "name": "기세 꺾기",
+   "desc": "상대 선두의 가장 강한 일시 강화 하나를 제거해요.",
+   "p": {
+    "count": 1
+   }
+  },
+  {
+   "id": "rinse",
+   "tier": "silver",
+   "name": "긴급 세척",
+   "desc": "선두의 일시 약화를 지우고 최대 MP의 10%를 회복해요.",
+   "p": {
+    "mpPct": 10
+   }
+  },
+  {
+   "id": "resetline",
+   "tier": "silver",
+   "name": "전열 정비",
+   "desc": "아군의 일시 약화를 지우고 2턴 동안 속도를 10% 올려요.",
+   "p": {
+    "pct": 10,
+    "turns": 2
+   }
+  },
+  {
+   "id": "handoffguard",
+   "tier": "silver",
+   "name": "안전 인계",
+   "desc": "다음 두 번의 자발 교체에서 출전 아군이 그 턴 받는 피해를 12% 줄여요.",
+   "p": {
+    "pct": 12,
+    "uses": 2,
+    "turns": 1
+   }
+  },
+  {
+   "id": "relief",
+   "tier": "silver",
+   "name": "구호 배달",
+   "desc": "다음 두 번의 자발 교체에서 출전 아군이 최대 체력의 8%를 회복해요.",
+   "p": {
+    "pct": 8,
+    "uses": 2
+   }
+  },
+  {
+   "id": "aim",
+   "tier": "silver",
+   "name": "집중 조준",
+   "desc": "다음 공격의 위력이 20% 올라요.",
+   "p": {
+    "pct": 20,
+    "uses": 1
+   }
+  },
+  {
+   "id": "response",
+   "tier": "silver",
+   "name": "후수 응수",
+   "desc": "상대가 이번 턴 먼저 공격했다면 내 공격 위력이 12% 올라요. 3회까지 적용돼요.",
+   "p": {
+    "pct": 12,
+    "uses": 3
+   }
+  },
+  {
+   "id": "exploit",
+   "tier": "silver",
+   "name": "빈틈 공략",
+   "desc": "속도가 약화된 적을 공격할 때 내구 20%를 무시해요. 3회까지 적용돼요.",
+   "p": {
+    "pct": 20,
+    "uses": 3
+   }
+  },
+  {
+   "id": "reverse",
+   "tier": "prismatic",
+   "name": "판세 전환",
+   "desc": "내 남은 체력 비율이 상대보다 낮으면 공격 위력이 35% 올라요. 3회까지 적용돼요.",
+   "p": {
+    "pct": 35,
+    "uses": 3
+   }
+  },
+  {
+   "id": "weakguard",
+   "tier": "gold",
+   "name": "약점 보강",
+   "desc": "받는 강한 상성 공격의 배율을 보통 배율로 낮춰요. 무효·반사는 유지돼요.",
+   "p": {
+    "multiplier": 1
+   }
+  },
+  {
+   "id": "focus",
+   "tier": "gold",
+   "name": "집중 공략",
+   "desc": "강한 상성 공격의 배율이 1.9가 돼요. MP 집중 행동과는 별개예요.",
+   "p": {
+    "multiplier": 1.9
+   }
+  },
+  {
+   "id": "neutral",
+   "tier": "gold",
+   "name": "무속성 지대",
+   "desc": "3턴 동안 양쪽의 보통·강함·반감 상성이 1배가 돼요. 무효·반사는 유지돼요.",
+   "p": {
+    "multiplier": 1,
+    "turns": 3
+   }
+  },
+  {
+   "id": "camo",
+   "tier": "gold",
+   "name": "보호색",
+   "desc": "직전에 맞은 속성을 다시 맞으면 피해가 25% 줄어요. 3회까지 적용돼요.",
+   "p": {
+    "pct": 25,
+    "uses": 3
+   }
+  },
+  {
+   "id": "dual",
+   "tier": "gold",
+   "name": "쌍갈래 준비",
+   "desc": "서로 다른 속성을 처음 사용할 때 공격 위력이 20% 올라요. 최대 3속성에 적용돼요.",
+   "p": {
+    "pct": 20,
+    "uses": 3
+   }
+  },
+  {
+   "id": "counter",
+   "tier": "gold",
+   "name": "역습 태세",
+   "desc": "강한 상성 공격을 맞고 살아남으면 실제 피해의 20%를 되돌려요. 공격자 최대 체력 6% 한도, 2회예요.",
+   "p": {
+    "pct": 20,
+    "capPct": 6,
+    "uses": 2
+   }
+  },
+  {
+   "id": "freeswitch",
+   "tier": "gold",
+   "name": "인사 발령",
+   "desc": "자발 교체 후 같은 턴 출전 아군의 기술을 하나 사용해요. 기술은 직접 선택해야 해요.",
+   "p": {}
+  },
+  {
+   "id": "lastone",
+   "tier": "gold",
+   "name": "마지막 출근",
+   "desc": "살아 있는 아군이 하나면 위력·내구·속도가 각각 20% 올라요.",
+   "p": {
+    "pct": 20
+   }
+  },
+  {
+   "id": "rustle",
+   "tier": "gold",
+   "name": "바스락",
+   "desc": "상대 선두의 속도를 2턴 동안 최대 20% 낮춰요. 상태 저항이 높을수록 약화가 작아요.",
+   "p": {
+    "pct": 20,
+    "turns": 2,
+    "resistanceScale": 100
+   }
+  },
+  {
+   "id": "peanut",
+   "tier": "gold",
+   "name": "땅콩 기세",
+   "desc": "갈매미맨의 공격 위력이 30% 오르지만 받는 피해도 15% 늘어요.",
+   "p": {
+    "pct": 30,
+    "incomingPct": 15
+   }
+  },
+  {
+   "id": "relaytype",
+   "tier": "gold",
+   "name": "속성 릴레이",
+   "desc": "직전과 다른 속성으로 공격하면 위력이 25% 올라요. 3회까지 적용돼요.",
+   "p": {
+    "pct": 25,
+    "uses": 3
+   }
+  },
+  {
+   "id": "breach",
+   "tier": "gold",
+   "name": "집중 파훼",
+   "desc": "MP 집중 행동 뒤의 다음 공격은 흡수 실드를 무시해요. 한 번 적용돼요.",
+   "p": {
+    "uses": 1
+   }
+  },
+  {
+   "id": "triage",
+   "tier": "gold",
+   "name": "응급 흡수",
+   "desc": "공격 전 체력이 절반 이하이면 실제 HP 피해의 25%를 회복해요. 내 최대 체력 10% 한도, 2회예요.",
+   "p": {
+    "pct": 25,
+    "capPct": 10,
+    "thresholdPct": 50,
+    "uses": 2
+   }
+  },
+  {
+   "id": "rescue",
+   "tier": "gold",
+   "name": "구조 신호",
+   "desc": "피격으로 체력이 30% 이하가 되면 일시 약화를 지우고 최대 체력 15%의 실드를 얻어요. 한 번 적용돼요.",
+   "p": {
+    "thresholdPct": 30,
+    "pct": 15,
+    "uses": 1,
+    "turns": 2
+   }
+  },
+  {
+   "id": "firstshell",
+   "tier": "gold",
+   "name": "단단한 첫발",
+   "desc": "각 아군이 처음 받는 공격의 피해를 30% 줄여요.",
+   "p": {
+    "pct": 30
+   }
+  },
+  {
+   "id": "chase",
+   "tier": "gold",
+   "name": "추격 표식",
+   "desc": "상대가 자발 교체한 턴에는 공격 위력이 30% 올라요. 2회까지 적용돼요.",
+   "p": {
+    "pct": 30,
+    "uses": 2
+   }
+  },
+  {
+   "id": "baton",
+   "tier": "gold",
+   "name": "마지막 전달",
+   "desc": "첫 아군 전투불가 뒤 강제 출전한 개체가 그 턴 받는 피해를 35% 줄여요.",
+   "p": {
+    "pct": 35,
+    "uses": 1,
+    "turns": 1
+   }
+  },
+  {
+   "id": "overflowguard",
+   "tier": "gold",
+   "name": "넘치는 활력",
+   "desc": "초과회복을 내 최대 체력 20%까지 실드로 바꿔요. 실드는 2턴, 전환은 3회예요.",
+   "p": {
+    "pct": 100,
+    "capPct": 20,
+    "turns": 2,
+    "uses": 3
+   }
+  },
+  {
+   "id": "typebridge",
+   "tier": "gold",
+   "name": "상성 다리",
+   "desc": "다음 두 번 반감 공격의 배율을 보통으로 바꿔요. 무효·반사는 유지돼요.",
+   "p": {
+    "multiplier": 1,
+    "uses": 2
+   }
+  },
+  {
+   "id": "redline",
+   "tier": "prismatic",
+   "name": "한계 돌파",
+   "desc": "최대 체력 20%를 내고 다음 공격 위력을 65% 올려요. 그 공격으로는 회복할 수 없어요.",
+   "p": {
+    "pct": 65,
+    "costPct": 20,
+    "uses": 1
+   }
+  },
+  {
+   "id": "underdog",
+   "tier": "prismatic",
+   "name": "거인 사냥",
+   "desc": "10레벨 이상 높은 적에게 체력 8%를 내고 실제 피해 35%를 추가해요. 적 최대 체력 18% 한도, 2회예요.",
+   "p": {
+    "pct": 35,
+    "costPct": 8,
+    "capPct": 18,
+    "levelGap": 10,
+    "uses": 2
+   }
+  },
+  {
+   "id": "glasswing",
+   "tier": "prismatic",
+   "name": "유리 날개",
+   "desc": "3턴 동안 다음 두 번 공격 위력이 50% 오르고, 받는 피해는 25% 늘어요.",
+   "p": {
+    "pct": 50,
+    "uses": 2,
+    "turns": 3,
+    "takenPct": 25
+   }
+  },
+  {
+   "id": "lonecharge",
+   "tier": "prismatic",
+   "name": "배수의 진",
+   "desc": "3턴 동안 다음 두 번 공격 위력이 45% 오르고 내구 20%를 무시해요. 받는 피해는 20% 늘어요.",
+   "p": {
+    "pct": 45,
+    "piercePct": 20,
+    "incomingPct": 20,
+    "uses": 2,
+    "turns": 3
+   }
+  },
+  {
+   "id": "equalfield",
+   "tier": "prismatic",
+   "name": "평준화 결투",
+   "desc": "다음 공격은 낮은 내 공격 계산 레벨을 최대 15 보정하고 일반 상성을 1배로 해요.",
+   "p": {
+    "levelGap": 15,
+    "multiplier": 1,
+    "uses": 1
+   }
+  },
+  {
+   "id": "blindspot",
+   "tier": "prismatic",
+   "name": "사각 돌파",
+   "desc": "최대 체력 12%를 내고 다음 반감 공격의 상성을 2배로 바꿔요. 무효·반사는 유지돼요.",
+   "p": {
+    "multiplier": 2,
+    "costPct": 12,
+    "uses": 1
+   }
+  },
+  {
+   "id": "doubleedge",
+   "tier": "prismatic",
+   "name": "양날 계약",
+   "desc": "다음 적중에 실제 피해 30%를 추가하고 추가 피해의 절반을 반동으로 받아요. 그 공격 회복은 금지돼요.",
+   "p": {
+    "pct": 30,
+    "capPct": 18,
+    "recoilPct": 50,
+    "uses": 1
+   }
+  },
+  {
+   "id": "lastmatch",
+   "tier": "prismatic",
+   "name": "최후의 불꽃",
+   "desc": "마지막 아군의 체력이 30% 이하이면 체력 10%를 내고 한 번 위력을 80% 올려요. 회복은 금지돼요.",
+   "p": {
+    "pct": 80,
+    "costPct": 10,
+    "thresholdPct": 30,
+    "uses": 1
+   }
+  },
+  {
+   "id": "bloodrelay",
+   "tier": "prismatic",
+   "name": "혈맹 인계",
+   "desc": "자발 교체하는 아군이 체력 20%를 내면 출전 아군의 다음 공격 위력이 60% 올라요.",
+   "p": {
+    "pct": 60,
+    "costPct": 20,
+    "uses": 1,
+    "turns": 2
+   }
+  },
+  {
+   "id": "quietstorm",
+   "tier": "prismatic",
+   "name": "고요한 집중",
+   "desc": "4턴 안에 MP 집중을 두 번 하면 다음 공격 위력이 90% 올라요. 그 공격 회복은 금지돼요.",
+   "p": {
+    "pct": 90,
+    "uses": 1,
+    "turns": 4,
+    "count": 2
+   }
+  },
+  {
+   "id": "rainbow",
+   "tier": "prismatic",
+   "name": "삼색 연쇄",
+   "desc": "4턴 안에 서로 다른 세 속성으로 연속 공격하면 세 번째 위력이 75% 올라요.",
+   "p": {
+    "pct": 75,
+    "distinctCount": 3,
+    "uses": 1,
+    "turns": 4
+   }
+  },
+  {
+   "id": "crackedarmor",
+   "tier": "prismatic",
+   "name": "균열 갑옷",
+   "desc": "첫 피격 피해를 60% 줄이지만, 그 뒤 2턴 동안 받는 피해가 25% 늘어요.",
+   "p": {
+    "pct": 60,
+    "incomingPct": 25,
+    "uses": 1,
+    "turns": 2
+   }
+  },
+  {
+   "id": "mortgage",
+   "tier": "prismatic",
+   "name": "빌린 생명",
+   "desc": "선두가 즉시 체력 35%를 회복하고, 다음 턴 종료에 최대 체력 25%를 지불해요.",
+   "p": {
+    "costPct": 25,
+    "turns": 2,
+    "healPct": 35
+   }
+  },
+  {
+   "id": "coldbargain",
+   "tier": "prismatic",
+   "name": "냉혹한 거래",
+   "desc": "회식비 정산 또는 응급 흡수를 보유하면 등장해요. 다음 공격 위력을 55% 올리는 대신 그 공격으로는 회복할 수 없어요.",
+   "p": {
+    "pct": 55,
+    "uses": 1
+   }
+  },
+  {
+   "id": "shatterprice",
+   "tier": "prismatic",
+   "name": "방벽 거래",
+   "desc": "자기 일시 강화와 실드를 버리고 다음 공격에서 상대 내구 65%를 무시해요.",
+   "p": {
+    "pct": 65,
+    "uses": 1
+   }
+  },
+  {
+   "id": "hostileweather",
+   "tier": "prismatic",
+   "name": "폭풍 계약",
+   "desc": "2턴 동안 양쪽 강한 상성은 2.2배, 반감은 0.6배가 돼요. 무효·반사는 유지돼요.",
+   "p": {
+    "weakMultiplier": 2.2,
+    "resistMultiplier": 0.6,
+    "turns": 2
+   }
+  },
+  {
+   "id": "slowhammer",
+   "tier": "prismatic",
+   "name": "느린 철퇴",
+   "desc": "다음 공격을 뒤로 미루는 대신 위력을 70% 올려요.",
+   "p": {
+    "priority": -3,
+    "pct": 70,
+    "uses": 1
+   }
+  },
+  {
+   "id": "siegebreak",
+   "tier": "prismatic",
+   "name": "공성 돌파",
+   "desc": "체력 80% 이상인 적에게 한 번 위력이 65% 올라요. 이후 2턴 동안 받는 피해가 30% 늘어요.",
+   "p": {
+    "pct": 65,
+    "thresholdPct": 80,
+    "incomingPct": 30,
+    "uses": 1,
+    "turns": 2
+   }
+  },
+  {
+   "id": "sharedburden",
+   "tier": "prismatic",
+   "name": "공동 부담",
+   "desc": "대기 아군 모두가 체력 10%씩을 내면 다음 공격 위력이 60% 올라요.",
+   "p": {
+    "pct": 60,
+    "costPct": 10,
+    "uses": 1
+   }
+  },
+  {
+   "id": "sealedduel",
+   "tier": "prismatic",
+   "name": "봉인 결투",
+   "desc": "다음 공격은 다른 증강 위력·흡혈과 상대 증강 방어·실드를 무시해요. 무효·반사는 유지돼요.",
+   "p": {
+    "uses": 1
+   }
+  }
+ ]
+}

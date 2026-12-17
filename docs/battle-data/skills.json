@@ -1,0 +1,229 @@
+{
+ "source": "chatbotgmm/server backup/gmm-110-source-20261101 galmaegiman-confirmed/data/test-profiles/five-stat-device-test-v1/catalog.json",
+ "skills": [
+  {
+   "id": "normal_1",
+   "name": "주먹",
+   "element": "NORMAL",
+   "power": 24,
+   "mpCost": 4
+  },
+  {
+   "id": "normal_2",
+   "name": "강한주먹",
+   "element": "NORMAL",
+   "power": 36,
+   "mpCost": 8
+  },
+  {
+   "id": "normal_3",
+   "name": "맹렬한주먹",
+   "element": "NORMAL",
+   "power": 50,
+   "mpCost": 14
+  },
+  {
+   "id": "normal_4",
+   "name": "온힘의 주먹",
+   "element": "NORMAL",
+   "power": 68,
+   "mpCost": 22
+  },
+  {
+   "id": "fire_1",
+   "name": "불씨",
+   "element": "FIRE",
+   "power": 24,
+   "mpCost": 4
+  },
+  {
+   "id": "fire_2",
+   "name": "불꽃이빨",
+   "element": "FIRE",
+   "power": 36,
+   "mpCost": 8
+  },
+  {
+   "id": "fire_3",
+   "name": "불길채찍",
+   "element": "FIRE",
+   "power": 50,
+   "mpCost": 14
+  },
+  {
+   "id": "fire_4",
+   "name": "불아귀",
+   "element": "FIRE",
+   "power": 68,
+   "mpCost": 22
+  },
+  {
+   "id": "water_1",
+   "name": "물방울",
+   "element": "WATER",
+   "power": 24,
+   "mpCost": 4
+  },
+  {
+   "id": "water_2",
+   "name": "물살찌르기",
+   "element": "WATER",
+   "power": 36,
+   "mpCost": 8
+  },
+  {
+   "id": "water_3",
+   "name": "너울송곳",
+   "element": "WATER",
+   "power": 50,
+   "mpCost": 14
+  },
+  {
+   "id": "water_4",
+   "name": "너울어금니",
+   "element": "WATER",
+   "power": 68,
+   "mpCost": 22
+  },
+  {
+   "id": "lightning_1",
+   "name": "번갯불",
+   "element": "LIGHTNING",
+   "power": 24,
+   "mpCost": 4
+  },
+  {
+   "id": "lightning_2",
+   "name": "번개쏘기",
+   "element": "LIGHTNING",
+   "power": 36,
+   "mpCost": 8
+  },
+  {
+   "id": "lightning_3",
+   "name": "벼락송곳",
+   "element": "LIGHTNING",
+   "power": 50,
+   "mpCost": 14
+  },
+  {
+   "id": "lightning_4",
+   "name": "우레엄니",
+   "element": "LIGHTNING",
+   "power": 68,
+   "mpCost": 22
+  },
+  {
+   "id": "ice_1",
+   "name": "서리바늘",
+   "element": "ICE",
+   "power": 24,
+   "mpCost": 4
+  },
+  {
+   "id": "ice_2",
+   "name": "고드름",
+   "element": "ICE",
+   "power": 36,
+   "mpCost": 8
+  },
+  {
+   "id": "ice_3",
+   "name": "얼음쐐기",
+   "element": "ICE",
+   "power": 50,
+   "mpCost": 14
+  },
+  {
+   "id": "ice_4",
+   "name": "서릿발",
+   "element": "ICE",
+   "power": 68,
+   "mpCost": 22
+  },
+  {
+   "id": "nature_1",
+   "name": "잎날",
+   "element": "NATURE",
+   "power": 24,
+   "mpCost": 4
+  },
+  {
+   "id": "nature_2",
+   "name": "가시꿰기",
+   "element": "NATURE",
+   "power": 36,
+   "mpCost": 8
+  },
+  {
+   "id": "nature_3",
+   "name": "덩굴아귀",
+   "element": "NATURE",
+   "power": 50,
+   "mpCost": 14
+  },
+  {
+   "id": "nature_4",
+   "name": "숲의 꾸짖음",
+   "element": "NATURE",
+   "power": 68,
+   "mpCost": 22
+  },
+  {
+   "id": "holy_1",
+   "name": "빛살",
+   "element": "HOLY",
+   "power": 24,
+   "mpCost": 4
+  },
+  {
+   "id": "holy_2",
+   "name": "빛살꿰기",
+   "element": "HOLY",
+   "power": 36,
+   "mpCost": 8
+  },
+  {
+   "id": "holy_3",
+   "name": "햇무리",
+   "element": "HOLY",
+   "power": 50,
+   "mpCost": 14
+  },
+  {
+   "id": "holy_4",
+   "name": "새벽날개",
+   "element": "HOLY",
+   "power": 68,
+   "mpCost": 22
+  },
+  {
+   "id": "dark_1",
+   "name": "그늘손",
+   "element": "DARK",
+   "power": 24,
+   "mpCost": 4
+  },
+  {
+   "id": "dark_2",
+   "name": "그늘발톱",
+   "element": "DARK",
+   "power": 36,
+   "mpCost": 8
+  },
+  {
+   "id": "dark_3",
+   "name": "어둠송곳",
+   "element": "DARK",
+   "power": 50,
+   "mpCost": 14
+  },
+  {
+   "id": "dark_4",
+   "name": "그늘낫",
+   "element": "DARK",
+   "power": 68,
+   "mpCost": 22
+  }
+ ]
+}

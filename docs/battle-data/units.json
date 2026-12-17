@@ -1,0 +1,5361 @@
+{
+ "source": "chatbotgmm/server backup/gmm-110-source-20261101 galmaegiman-confirmed/data/test-profiles/five-stat-device-test-v1/catalog.json",
+ "catalogVersion": "five-stat-device-test-v1",
+ "productionBalanceApproved": false,
+ "notes": [
+  "All numeric values are replaceable test baseline, not final production balance.",
+  "Original workbook remains approved:false.",
+  "HP/MP reference level20 retained for comparison only.",
+  "Accuracy100%,critical0,no damage variance; no extra creature passives.",
+  "All learned skills up to6; no implicit four-slot truncation."
+ ],
+ "combatPolicy": {
+  "model": "linear-level-hyperbolic-v1",
+  "version": "five-stat-device-test-v1",
+  "levelSlope": 0.025,
+  "durabilityScale": 50,
+  "resistanceScale": 50
+ },
+ "units": [
+  {
+   "id": "u01",
+   "name": "갈매미맨",
+   "rarity": "COMMON",
+   "role": "균형 타격수",
+   "levelOneStats": {
+    "hp": 198,
+    "mp": 33,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 8.526315789473685,
+    "mp": 1.4210526315789473,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 2,
+    "FIRE": 0,
+    "WATER": 0,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 1,
+    "DARK": -1
+   },
+   "defense": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "resist",
+    "HOLY": "normal",
+    "DARK": "weak"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "holy_1",
+     "name": "빛살",
+     "element": "HOLY",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "normal_2",
+     "name": "강한주먹",
+     "element": "NORMAL",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "normal_3",
+     "name": "맹렬한주먹",
+     "element": "NORMAL",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "normal_4",
+     "name": "온힘의 주먹",
+     "element": "NORMAL",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u02",
+   "name": "미니",
+   "rarity": "COMMON",
+   "role": "타격 기습수",
+   "levelOneStats": {
+    "hp": 209,
+    "mp": 30,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 24
+   },
+   "growthPerLevel": {
+    "hp": 9.0,
+    "mp": 1.3157894736842106,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 2,
+    "FIRE": 0,
+    "WATER": 0,
+    "LIGHTNING": 1,
+    "ICE": -1,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "normal",
+    "FIRE": "normal",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "weak",
+    "NATURE": "resist",
+    "HOLY": "normal",
+    "DARK": "resist"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "lightning_1",
+     "name": "번갯불",
+     "element": "LIGHTNING",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "normal_2",
+     "name": "강한주먹",
+     "element": "NORMAL",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "normal_3",
+     "name": "맹렬한주먹",
+     "element": "NORMAL",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "normal_4",
+     "name": "온힘의 주먹",
+     "element": "NORMAL",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u03",
+   "name": "자이언트",
+   "rarity": "COMMON",
+   "role": "고체력 타격수",
+   "levelOneStats": {
+    "hp": 242,
+    "mp": 22,
+    "durability": 30,
+    "statusResistance": 20,
+    "speed": 10
+   },
+   "growthPerLevel": {
+    "hp": 10.421052631578947,
+    "mp": 0.9473684210526315,
+    "durability": 0.65,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 2,
+    "FIRE": 0,
+    "WATER": 1,
+    "LIGHTNING": -1,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "normal",
+    "LIGHTNING": "weak",
+    "ICE": "resist",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "water_1",
+     "name": "물방울",
+     "element": "WATER",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "normal_2",
+     "name": "강한주먹",
+     "element": "NORMAL",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "normal_3",
+     "name": "맹렬한주먹",
+     "element": "NORMAL",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "normal_4",
+     "name": "온힘의 주먹",
+     "element": "NORMAL",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u04",
+   "name": "꽃",
+   "rarity": "COMMON",
+   "role": "자연 집중술사",
+   "levelOneStats": {
+    "hp": 154,
+    "mp": 44,
+    "durability": 18,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 6.631578947368421,
+    "mp": 1.894736842105263,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 0,
+    "FIRE": -1,
+    "WATER": 1,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 2,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "normal",
+    "FIRE": "weak",
+    "WATER": "resist",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "resist",
+    "HOLY": "normal",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "nature_1",
+     "name": "잎날",
+     "element": "NATURE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "water_1",
+     "name": "물방울",
+     "element": "WATER",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "nature_2",
+     "name": "가시꿰기",
+     "element": "NATURE",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "nature_3",
+     "name": "덩굴아귀",
+     "element": "NATURE",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "nature_4",
+     "name": "숲의 꾸짖음",
+     "element": "NATURE",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u05",
+   "name": "황금",
+   "rarity": "COMMON",
+   "role": "성술 타격수",
+   "levelOneStats": {
+    "hp": 209,
+    "mp": 30,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 9.0,
+    "mp": 1.3157894736842106,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 1,
+    "FIRE": 0,
+    "WATER": 0,
+    "LIGHTNING": -1,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 2,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "normal",
+    "LIGHTNING": "weak",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "resist",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "holy_1",
+     "name": "빛살",
+     "element": "HOLY",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "holy_2",
+     "name": "빛살꿰기",
+     "element": "HOLY",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "holy_3",
+     "name": "햇무리",
+     "element": "HOLY",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "holy_4",
+     "name": "새벽날개",
+     "element": "HOLY",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u06",
+   "name": "물방울",
+   "rarity": "COMMON",
+   "role": "물 집중술사",
+   "levelOneStats": {
+    "hp": 154,
+    "mp": 44,
+    "durability": 18,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 6.631578947368421,
+    "mp": 1.894736842105263,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 0,
+    "FIRE": 0,
+    "WATER": 2,
+    "LIGHTNING": -1,
+    "ICE": 1,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "normal",
+    "FIRE": "resist",
+    "WATER": "resist",
+    "LIGHTNING": "weak",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "water_1",
+     "name": "물방울",
+     "element": "WATER",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "ice_1",
+     "name": "서리바늘",
+     "element": "ICE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "water_2",
+     "name": "물살찌르기",
+     "element": "WATER",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "water_3",
+     "name": "너울송곳",
+     "element": "WATER",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "water_4",
+     "name": "너울어금니",
+     "element": "WATER",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u07",
+   "name": "불씨",
+   "rarity": "COMMON",
+   "role": "불 집중술사",
+   "levelOneStats": {
+    "hp": 165,
+    "mp": 41,
+    "durability": 18,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 7.105263157894737,
+    "mp": 1.7894736842105263,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 1,
+    "FIRE": 2,
+    "WATER": -1,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "normal",
+    "FIRE": "resist",
+    "WATER": "weak",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "resist",
+    "HOLY": "normal",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "fire_1",
+     "name": "불씨",
+     "element": "FIRE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "fire_2",
+     "name": "불꽃이빨",
+     "element": "FIRE",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "fire_3",
+     "name": "불길채찍",
+     "element": "FIRE",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "fire_4",
+     "name": "불아귀",
+     "element": "FIRE",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u08",
+   "name": "그림자",
+   "rarity": "COMMON",
+   "role": "어둠 기습술사",
+   "levelOneStats": {
+    "hp": 176,
+    "mp": 39,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 24
+   },
+   "growthPerLevel": {
+    "hp": 7.578947368421052,
+    "mp": 1.631578947368421,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 1,
+    "FIRE": 0,
+    "WATER": 0,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": -1,
+    "DARK": 2
+   },
+   "defense": {
+    "NORMAL": "normal",
+    "FIRE": "normal",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "resist",
+    "NATURE": "normal",
+    "HOLY": "weak",
+    "DARK": "resist"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "dark_1",
+     "name": "그늘손",
+     "element": "DARK",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "dark_2",
+     "name": "그늘발톱",
+     "element": "DARK",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "dark_3",
+     "name": "어둠송곳",
+     "element": "DARK",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "dark_4",
+     "name": "그늘낫",
+     "element": "DARK",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u09",
+   "name": "노움",
+   "rarity": "UNCOMMON",
+   "role": "자연 타격수",
+   "levelOneStats": {
+    "hp": 187,
+    "mp": 36,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 8.052631578947368,
+    "mp": 1.5263157894736843,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 2,
+    "FIRE": -1,
+    "WATER": 0,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 1,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "normal",
+    "FIRE": "weak",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "resist",
+    "HOLY": "resist",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "nature_1",
+     "name": "잎날",
+     "element": "NATURE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "normal_2",
+     "name": "강한주먹",
+     "element": "NORMAL",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "normal_3",
+     "name": "맹렬한주먹",
+     "element": "NORMAL",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "normal_4",
+     "name": "온힘의 주먹",
+     "element": "NORMAL",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u10",
+   "name": "정령",
+   "rarity": "UNCOMMON",
+   "role": "자연 집중술사",
+   "levelOneStats": {
+    "hp": 143,
+    "mp": 47,
+    "durability": 18,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 6.157894736842105,
+    "mp": 2.0,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": -1,
+    "FIRE": 0,
+    "WATER": 0,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 2,
+    "HOLY": 1,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "weak",
+    "FIRE": "normal",
+    "WATER": "resist",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "resist",
+    "HOLY": "normal",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "nature_1",
+     "name": "잎날",
+     "element": "NATURE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "holy_1",
+     "name": "빛살",
+     "element": "HOLY",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "nature_2",
+     "name": "가시꿰기",
+     "element": "NATURE",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "nature_3",
+     "name": "덩굴아귀",
+     "element": "NATURE",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "nature_4",
+     "name": "숲의 꾸짖음",
+     "element": "NATURE",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u11",
+   "name": "고블린",
+   "rarity": "UNCOMMON",
+   "role": "어둠 타격수",
+   "levelOneStats": {
+    "hp": 198,
+    "mp": 33,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 8.526315789473685,
+    "mp": 1.4210526315789473,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 2,
+    "FIRE": 0,
+    "WATER": 0,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": -1,
+    "DARK": 1
+   },
+   "defense": {
+    "NORMAL": "normal",
+    "FIRE": "normal",
+    "WATER": "normal",
+    "LIGHTNING": "resist",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "weak",
+    "DARK": "resist"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "dark_1",
+     "name": "그늘손",
+     "element": "DARK",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "normal_2",
+     "name": "강한주먹",
+     "element": "NORMAL",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "normal_3",
+     "name": "맹렬한주먹",
+     "element": "NORMAL",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "normal_4",
+     "name": "온힘의 주먹",
+     "element": "NORMAL",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u12",
+   "name": "어인",
+   "rarity": "UNCOMMON",
+   "role": "물 근접술사",
+   "levelOneStats": {
+    "hp": 198,
+    "mp": 33,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 8.526315789473685,
+    "mp": 1.4210526315789473,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 1,
+    "FIRE": 0,
+    "WATER": 2,
+    "LIGHTNING": -1,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "normal",
+    "FIRE": "normal",
+    "WATER": "resist",
+    "LIGHTNING": "weak",
+    "ICE": "resist",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "water_1",
+     "name": "물방울",
+     "element": "WATER",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "water_2",
+     "name": "물살찌르기",
+     "element": "WATER",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "water_3",
+     "name": "너울송곳",
+     "element": "WATER",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "water_4",
+     "name": "너울어금니",
+     "element": "WATER",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u13",
+   "name": "도깨비",
+   "rarity": "UNCOMMON",
+   "role": "불 타격수",
+   "levelOneStats": {
+    "hp": 220,
+    "mp": 28,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 9.473684210526315,
+    "mp": 1.1578947368421053,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 2,
+    "FIRE": 1,
+    "WATER": -1,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "resist",
+    "FIRE": "resist",
+    "WATER": "weak",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "fire_1",
+     "name": "불씨",
+     "element": "FIRE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "normal_2",
+     "name": "강한주먹",
+     "element": "NORMAL",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "normal_3",
+     "name": "맹렬한주먹",
+     "element": "NORMAL",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "normal_4",
+     "name": "온힘의 주먹",
+     "element": "NORMAL",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u14",
+   "name": "서리",
+   "rarity": "UNCOMMON",
+   "role": "얼음 집중술사",
+   "levelOneStats": {
+    "hp": 154,
+    "mp": 44,
+    "durability": 18,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 6.631578947368421,
+    "mp": 1.894736842105263,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 0,
+    "FIRE": -1,
+    "WATER": 1,
+    "LIGHTNING": 0,
+    "ICE": 2,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "normal",
+    "FIRE": "weak",
+    "WATER": "resist",
+    "LIGHTNING": "normal",
+    "ICE": "resist",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "ice_1",
+     "name": "서리바늘",
+     "element": "ICE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "water_1",
+     "name": "물방울",
+     "element": "WATER",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "ice_2",
+     "name": "고드름",
+     "element": "ICE",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "ice_3",
+     "name": "얼음쐐기",
+     "element": "ICE",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "ice_4",
+     "name": "서릿발",
+     "element": "ICE",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u15",
+   "name": "반딧불",
+   "rarity": "UNCOMMON",
+   "role": "성 집중술사",
+   "levelOneStats": {
+    "hp": 143,
+    "mp": 47,
+    "durability": 18,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 6.157894736842105,
+    "mp": 2.0,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 0,
+    "FIRE": 0,
+    "WATER": 0,
+    "LIGHTNING": 1,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 2,
+    "DARK": -1
+   },
+   "defense": {
+    "NORMAL": "normal",
+    "FIRE": "normal",
+    "WATER": "normal",
+    "LIGHTNING": "resist",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "resist",
+    "DARK": "weak"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "holy_1",
+     "name": "빛살",
+     "element": "HOLY",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "lightning_1",
+     "name": "번갯불",
+     "element": "LIGHTNING",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "holy_2",
+     "name": "빛살꿰기",
+     "element": "HOLY",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "holy_3",
+     "name": "햇무리",
+     "element": "HOLY",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "holy_4",
+     "name": "새벽날개",
+     "element": "HOLY",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u16",
+   "name": "먹구름",
+   "rarity": "UNCOMMON",
+   "role": "번개 집중술사",
+   "levelOneStats": {
+    "hp": 154,
+    "mp": 44,
+    "durability": 18,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 6.631578947368421,
+    "mp": 1.894736842105263,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 0,
+    "FIRE": 0,
+    "WATER": 1,
+    "LIGHTNING": 2,
+    "ICE": -1,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "normal",
+    "FIRE": "normal",
+    "WATER": "resist",
+    "LIGHTNING": "resist",
+    "ICE": "weak",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "lightning_1",
+     "name": "번갯불",
+     "element": "LIGHTNING",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "water_1",
+     "name": "물방울",
+     "element": "WATER",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "lightning_2",
+     "name": "번개쏘기",
+     "element": "LIGHTNING",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "lightning_3",
+     "name": "벼락송곳",
+     "element": "LIGHTNING",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "lightning_4",
+     "name": "우레엄니",
+     "element": "LIGHTNING",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u17",
+   "name": "드워프",
+   "rarity": "RARE",
+   "role": "성 타격수",
+   "levelOneStats": {
+    "hp": 209,
+    "mp": 30,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 9.0,
+    "mp": 1.3157894736842106,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 3,
+    "FIRE": 0,
+    "WATER": -1,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 1,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "weak",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "resist",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "holy_1",
+     "name": "빛살",
+     "element": "HOLY",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "normal_2",
+     "name": "강한주먹",
+     "element": "NORMAL",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "normal_3",
+     "name": "맹렬한주먹",
+     "element": "NORMAL",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "normal_4",
+     "name": "온힘의 주먹",
+     "element": "NORMAL",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u18",
+   "name": "요정",
+   "rarity": "RARE",
+   "role": "자연 집중술사",
+   "levelOneStats": {
+    "hp": 132,
+    "mp": 50,
+    "durability": 18,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 5.684210526315789,
+    "mp": 2.1052631578947367,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": -1,
+    "FIRE": 0,
+    "WATER": 0,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 3,
+    "HOLY": 1,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "weak",
+    "FIRE": "weak",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "resist",
+    "HOLY": "resist",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "nature_1",
+     "name": "잎날",
+     "element": "NATURE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "holy_1",
+     "name": "빛살",
+     "element": "HOLY",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "nature_2",
+     "name": "가시꿰기",
+     "element": "NATURE",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "nature_3",
+     "name": "덩굴아귀",
+     "element": "NATURE",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "nature_4",
+     "name": "숲의 꾸짖음",
+     "element": "NATURE",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u19",
+   "name": "트롤",
+   "rarity": "RARE",
+   "role": "고체력 타격수",
+   "levelOneStats": {
+    "hp": 253,
+    "mp": 19,
+    "durability": 30,
+    "statusResistance": 20,
+    "speed": 10
+   },
+   "growthPerLevel": {
+    "hp": 10.894736842105264,
+    "mp": 0.8421052631578947,
+    "durability": 0.65,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 3,
+    "FIRE": -1,
+    "WATER": 0,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 1,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "resist",
+    "FIRE": "weak",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "resist",
+    "HOLY": "normal",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "nature_1",
+     "name": "잎날",
+     "element": "NATURE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "normal_2",
+     "name": "강한주먹",
+     "element": "NORMAL",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "normal_3",
+     "name": "맹렬한주먹",
+     "element": "NORMAL",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "normal_4",
+     "name": "온힘의 주먹",
+     "element": "NORMAL",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u20",
+   "name": "세이렌",
+   "rarity": "RARE",
+   "role": "물 집중술사",
+   "levelOneStats": {
+    "hp": 143,
+    "mp": 47,
+    "durability": 18,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 6.157894736842105,
+    "mp": 2.0,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 0,
+    "FIRE": 0,
+    "WATER": 3,
+    "LIGHTNING": -1,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 1
+   },
+   "defense": {
+    "NORMAL": "normal",
+    "FIRE": "normal",
+    "WATER": "resist",
+    "LIGHTNING": "weak",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "resist"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "water_1",
+     "name": "물방울",
+     "element": "WATER",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "dark_1",
+     "name": "그늘손",
+     "element": "DARK",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "water_2",
+     "name": "물살찌르기",
+     "element": "WATER",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "water_3",
+     "name": "너울송곳",
+     "element": "WATER",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "water_4",
+     "name": "너울어금니",
+     "element": "WATER",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u21",
+   "name": "설인",
+   "rarity": "RARE",
+   "role": "얼음 타격수",
+   "levelOneStats": {
+    "hp": 231,
+    "mp": 25,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 9.947368421052632,
+    "mp": 1.0526315789473684,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 1,
+    "FIRE": -1,
+    "WATER": 0,
+    "LIGHTNING": 0,
+    "ICE": 3,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "resist",
+    "FIRE": "weak",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "resist",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "ice_1",
+     "name": "서리바늘",
+     "element": "ICE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "ice_2",
+     "name": "고드름",
+     "element": "ICE",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "ice_3",
+     "name": "얼음쐐기",
+     "element": "ICE",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "ice_4",
+     "name": "서릿발",
+     "element": "ICE",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u22",
+   "name": "뇌수",
+   "rarity": "RARE",
+   "role": "번개 타격수",
+   "levelOneStats": {
+    "hp": 220,
+    "mp": 28,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 9.473684210526315,
+    "mp": 1.1578947368421053,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 1,
+    "FIRE": 0,
+    "WATER": 0,
+    "LIGHTNING": 3,
+    "ICE": -1,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "normal",
+    "LIGHTNING": "resist",
+    "ICE": "weak",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "lightning_1",
+     "name": "번갯불",
+     "element": "LIGHTNING",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "lightning_2",
+     "name": "번개쏘기",
+     "element": "LIGHTNING",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "lightning_3",
+     "name": "벼락송곳",
+     "element": "LIGHTNING",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "lightning_4",
+     "name": "우레엄니",
+     "element": "LIGHTNING",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u23",
+   "name": "가고일",
+   "rarity": "RARE",
+   "role": "어둠 타격수",
+   "levelOneStats": {
+    "hp": 231,
+    "mp": 25,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 9.947368421052632,
+    "mp": 1.0526315789473684,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 1,
+    "FIRE": 0,
+    "WATER": 0,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": -1,
+    "DARK": 3
+   },
+   "defense": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "weak",
+    "DARK": "resist"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "dark_1",
+     "name": "그늘손",
+     "element": "DARK",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "dark_2",
+     "name": "그늘발톱",
+     "element": "DARK",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "dark_3",
+     "name": "어둠송곳",
+     "element": "DARK",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "dark_4",
+     "name": "그늘낫",
+     "element": "DARK",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u24",
+   "name": "불도마뱀",
+   "rarity": "RARE",
+   "role": "불 근접술사",
+   "levelOneStats": {
+    "hp": 198,
+    "mp": 33,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 8.526315789473685,
+    "mp": 1.4210526315789473,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 1,
+    "FIRE": 3,
+    "WATER": -1,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "normal",
+    "FIRE": "resist",
+    "WATER": "weak",
+    "LIGHTNING": "normal",
+    "ICE": "resist",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "fire_1",
+     "name": "불씨",
+     "element": "FIRE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "fire_2",
+     "name": "불꽃이빨",
+     "element": "FIRE",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "fire_3",
+     "name": "불길채찍",
+     "element": "FIRE",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "fire_4",
+     "name": "불아귀",
+     "element": "FIRE",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u25",
+   "name": "룬장인",
+   "rarity": "EPIC",
+   "role": "성 타격수",
+   "levelOneStats": {
+    "hp": 187,
+    "mp": 36,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 8.052631578947368,
+    "mp": 1.5263157894736843,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 1,
+    "FIRE": 0,
+    "WATER": -1,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 3,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "weak",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "resist",
+    "DARK": "weak"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "holy_1",
+     "name": "빛살",
+     "element": "HOLY",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "holy_2",
+     "name": "빛살꿰기",
+     "element": "HOLY",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "holy_3",
+     "name": "햇무리",
+     "element": "HOLY",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "holy_4",
+     "name": "새벽날개",
+     "element": "HOLY",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u26",
+   "name": "드라이어드",
+   "rarity": "EPIC",
+   "role": "자연 집중술사",
+   "levelOneStats": {
+    "hp": 132,
+    "mp": 50,
+    "durability": 18,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 5.684210526315789,
+    "mp": 2.1052631578947367,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 0,
+    "FIRE": -1,
+    "WATER": 1,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 3,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "normal",
+    "FIRE": "weak",
+    "WATER": "resist",
+    "LIGHTNING": "normal",
+    "ICE": "weak",
+    "NATURE": "resist",
+    "HOLY": "normal",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "nature_1",
+     "name": "잎날",
+     "element": "NATURE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "water_1",
+     "name": "물방울",
+     "element": "WATER",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "nature_2",
+     "name": "가시꿰기",
+     "element": "NATURE",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "nature_3",
+     "name": "덩굴아귀",
+     "element": "NATURE",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "nature_4",
+     "name": "숲의 꾸짖음",
+     "element": "NATURE",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u27",
+   "name": "미노타우로스",
+   "rarity": "EPIC",
+   "role": "고체력 타격수",
+   "levelOneStats": {
+    "hp": 253,
+    "mp": 19,
+    "durability": 30,
+    "statusResistance": 20,
+    "speed": 10
+   },
+   "growthPerLevel": {
+    "hp": 10.894736842105264,
+    "mp": 0.8421052631578947,
+    "durability": 0.65,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 3,
+    "FIRE": 1,
+    "WATER": -1,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "resist",
+    "FIRE": "resist",
+    "WATER": "weak",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "weak"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "fire_1",
+     "name": "불씨",
+     "element": "FIRE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "normal_2",
+     "name": "강한주먹",
+     "element": "NORMAL",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "normal_3",
+     "name": "맹렬한주먹",
+     "element": "NORMAL",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "normal_4",
+     "name": "온힘의 주먹",
+     "element": "NORMAL",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u28",
+   "name": "인어기사",
+   "rarity": "EPIC",
+   "role": "물 타격수",
+   "levelOneStats": {
+    "hp": 198,
+    "mp": 33,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 8.526315789473685,
+    "mp": 1.4210526315789473,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 0,
+    "FIRE": 0,
+    "WATER": 3,
+    "LIGHTNING": -1,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 1,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "immune",
+    "LIGHTNING": "weak",
+    "ICE": "normal",
+    "NATURE": "weak",
+    "HOLY": "resist",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "water_1",
+     "name": "물방울",
+     "element": "WATER",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "holy_1",
+     "name": "빛살",
+     "element": "HOLY",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "water_2",
+     "name": "물살찌르기",
+     "element": "WATER",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "water_3",
+     "name": "너울송곳",
+     "element": "WATER",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "water_4",
+     "name": "너울어금니",
+     "element": "WATER",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u29",
+   "name": "서리마녀",
+   "rarity": "EPIC",
+   "role": "얼음 집중술사",
+   "levelOneStats": {
+    "hp": 132,
+    "mp": 50,
+    "durability": 18,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 5.684210526315789,
+    "mp": 2.1052631578947367,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": -1,
+    "FIRE": 0,
+    "WATER": 0,
+    "LIGHTNING": 0,
+    "ICE": 3,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 1
+   },
+   "defense": {
+    "NORMAL": "weak",
+    "FIRE": "weak",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "resist",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "resist"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "ice_1",
+     "name": "서리바늘",
+     "element": "ICE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "dark_1",
+     "name": "그늘손",
+     "element": "DARK",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "ice_2",
+     "name": "고드름",
+     "element": "ICE",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "ice_3",
+     "name": "얼음쐐기",
+     "element": "ICE",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "ice_4",
+     "name": "서릿발",
+     "element": "ICE",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u30",
+   "name": "그리핀",
+   "rarity": "EPIC",
+   "role": "번개 근접술사",
+   "levelOneStats": {
+    "hp": 198,
+    "mp": 33,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 8.526315789473685,
+    "mp": 1.4210526315789473,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 1,
+    "FIRE": 0,
+    "WATER": 0,
+    "LIGHTNING": 3,
+    "ICE": -1,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "resist",
+    "LIGHTNING": "immune",
+    "ICE": "weak",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "weak"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "lightning_1",
+     "name": "번갯불",
+     "element": "LIGHTNING",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "lightning_2",
+     "name": "번개쏘기",
+     "element": "LIGHTNING",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "lightning_3",
+     "name": "벼락송곳",
+     "element": "LIGHTNING",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "lightning_4",
+     "name": "우레엄니",
+     "element": "LIGHTNING",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u31",
+   "name": "듀라한",
+   "rarity": "EPIC",
+   "role": "어둠 타격수",
+   "levelOneStats": {
+    "hp": 220,
+    "mp": 28,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 9.473684210526315,
+    "mp": 1.1578947368421053,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 1,
+    "FIRE": -1,
+    "WATER": 0,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 3
+   },
+   "defense": {
+    "NORMAL": "resist",
+    "FIRE": "weak",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "weak",
+    "DARK": "resist"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "dark_1",
+     "name": "그늘손",
+     "element": "DARK",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "dark_2",
+     "name": "그늘발톱",
+     "element": "DARK",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "dark_3",
+     "name": "어둠송곳",
+     "element": "DARK",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "dark_4",
+     "name": "그늘낫",
+     "element": "DARK",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u32",
+   "name": "화룡",
+   "rarity": "EPIC",
+   "role": "불 집중술사",
+   "levelOneStats": {
+    "hp": 187,
+    "mp": 36,
+    "durability": 18,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 8.052631578947368,
+    "mp": 1.5263157894736843,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 1,
+    "FIRE": 3,
+    "WATER": -1,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "resist",
+    "FIRE": "immune",
+    "WATER": "weak",
+    "LIGHTNING": "normal",
+    "ICE": "weak",
+    "NATURE": "resist",
+    "HOLY": "normal",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "fire_1",
+     "name": "불씨",
+     "element": "FIRE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "fire_2",
+     "name": "불꽃이빨",
+     "element": "FIRE",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "fire_3",
+     "name": "불길채찍",
+     "element": "FIRE",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "fire_4",
+     "name": "불아귀",
+     "element": "FIRE",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u33",
+   "name": "거장",
+   "rarity": "LEGEND",
+   "role": "고체력 타격수",
+   "levelOneStats": {
+    "hp": 231,
+    "mp": 25,
+    "durability": 30,
+    "statusResistance": 20,
+    "speed": 10
+   },
+   "growthPerLevel": {
+    "hp": 9.947368421052632,
+    "mp": 1.0526315789473684,
+    "durability": 0.65,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 4,
+    "FIRE": 0,
+    "WATER": -1,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 1,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "weak",
+    "LIGHTNING": "weak",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "resist",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "holy_1",
+     "name": "빛살",
+     "element": "HOLY",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "normal_2",
+     "name": "강한주먹",
+     "element": "NORMAL",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "normal_3",
+     "name": "맹렬한주먹",
+     "element": "NORMAL",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "normal_4",
+     "name": "온힘의 주먹",
+     "element": "NORMAL",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u34",
+   "name": "가시여왕",
+   "rarity": "LEGEND",
+   "role": "자연 근접술사",
+   "levelOneStats": {
+    "hp": 176,
+    "mp": 39,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 7.578947368421052,
+    "mp": 1.631578947368421,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 0,
+    "FIRE": -1,
+    "WATER": 0,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 4,
+    "HOLY": 0,
+    "DARK": 1
+   },
+   "defense": {
+    "NORMAL": "resist",
+    "FIRE": "weak",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "immune",
+    "HOLY": "weak",
+    "DARK": "resist"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "nature_1",
+     "name": "잎날",
+     "element": "NATURE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "dark_1",
+     "name": "그늘손",
+     "element": "DARK",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "nature_2",
+     "name": "가시꿰기",
+     "element": "NATURE",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "nature_3",
+     "name": "덩굴아귀",
+     "element": "NATURE",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "nature_4",
+     "name": "숲의 꾸짖음",
+     "element": "NATURE",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u35",
+   "name": "네레이드",
+   "rarity": "LEGEND",
+   "role": "물 집중술사",
+   "levelOneStats": {
+    "hp": 132,
+    "mp": 50,
+    "durability": 18,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 5.684210526315789,
+    "mp": 2.1052631578947367,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 0,
+    "FIRE": 0,
+    "WATER": 4,
+    "LIGHTNING": -1,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 1,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "normal",
+    "FIRE": "normal",
+    "WATER": "resist",
+    "LIGHTNING": "weak",
+    "ICE": "normal",
+    "NATURE": "weak",
+    "HOLY": "resist",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "water_1",
+     "name": "물방울",
+     "element": "WATER",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "holy_1",
+     "name": "빛살",
+     "element": "HOLY",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "water_2",
+     "name": "물살찌르기",
+     "element": "WATER",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "water_3",
+     "name": "너울송곳",
+     "element": "WATER",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "water_4",
+     "name": "너울어금니",
+     "element": "WATER",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u36",
+   "name": "설랑",
+   "rarity": "LEGEND",
+   "role": "얼음 타격수",
+   "levelOneStats": {
+    "hp": 220,
+    "mp": 28,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 9.473684210526315,
+    "mp": 1.1578947368421053,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 1,
+    "FIRE": -1,
+    "WATER": 0,
+    "LIGHTNING": 0,
+    "ICE": 4,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "resist",
+    "FIRE": "weak",
+    "WATER": "normal",
+    "LIGHTNING": "weak",
+    "ICE": "immune",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "resist"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "ice_1",
+     "name": "서리바늘",
+     "element": "ICE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "ice_2",
+     "name": "고드름",
+     "element": "ICE",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "ice_3",
+     "name": "얼음쐐기",
+     "element": "ICE",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "ice_4",
+     "name": "서릿발",
+     "element": "ICE",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u37",
+   "name": "뇌호",
+   "rarity": "LEGEND",
+   "role": "번개 타격수",
+   "levelOneStats": {
+    "hp": 231,
+    "mp": 25,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 9.947368421052632,
+    "mp": 1.0526315789473684,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 1,
+    "FIRE": 0,
+    "WATER": 0,
+    "LIGHTNING": 4,
+    "ICE": -1,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "normal",
+    "LIGHTNING": "resist",
+    "ICE": "weak",
+    "NATURE": "normal",
+    "HOLY": "weak",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "lightning_1",
+     "name": "번갯불",
+     "element": "LIGHTNING",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "lightning_2",
+     "name": "번개쏘기",
+     "element": "LIGHTNING",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "lightning_3",
+     "name": "벼락송곳",
+     "element": "LIGHTNING",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "lightning_4",
+     "name": "우레엄니",
+     "element": "LIGHTNING",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u38",
+   "name": "잿불새",
+   "rarity": "LEGEND",
+   "role": "불 집중술사",
+   "levelOneStats": {
+    "hp": 143,
+    "mp": 47,
+    "durability": 18,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 6.157894736842105,
+    "mp": 2.0,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 0,
+    "FIRE": 4,
+    "WATER": -1,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 1,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "normal",
+    "FIRE": "immune",
+    "WATER": "weak",
+    "LIGHTNING": "resist",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "resist",
+    "DARK": "weak"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "fire_1",
+     "name": "불씨",
+     "element": "FIRE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "holy_1",
+     "name": "빛살",
+     "element": "HOLY",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "fire_2",
+     "name": "불꽃이빨",
+     "element": "FIRE",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "fire_3",
+     "name": "불길채찍",
+     "element": "FIRE",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "fire_4",
+     "name": "불아귀",
+     "element": "FIRE",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u39",
+   "name": "무명",
+   "rarity": "HIDDEN",
+   "role": "성 타격수",
+   "levelOneStats": {
+    "hp": 209,
+    "mp": 30,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 9.0,
+    "mp": 1.3157894736842106,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 4,
+    "FIRE": 0,
+    "WATER": -1,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 1,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "weak",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "resist",
+    "DARK": "weak"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "holy_1",
+     "name": "빛살",
+     "element": "HOLY",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "normal_2",
+     "name": "강한주먹",
+     "element": "NORMAL",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "normal_3",
+     "name": "맹렬한주먹",
+     "element": "NORMAL",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "normal_4",
+     "name": "온힘의 주먹",
+     "element": "NORMAL",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u40",
+   "name": "몽마",
+   "rarity": "HIDDEN",
+   "role": "어둠 집중술사",
+   "levelOneStats": {
+    "hp": 132,
+    "mp": 50,
+    "durability": 18,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 5.684210526315789,
+    "mp": 2.1052631578947367,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": -1,
+    "FIRE": 0,
+    "WATER": 0,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 1,
+    "HOLY": 0,
+    "DARK": 4
+   },
+   "defense": {
+    "NORMAL": "weak",
+    "FIRE": "normal",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "resist",
+    "HOLY": "weak",
+    "DARK": "resist"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "dark_1",
+     "name": "그늘손",
+     "element": "DARK",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "nature_1",
+     "name": "잎날",
+     "element": "NATURE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "dark_2",
+     "name": "그늘발톱",
+     "element": "DARK",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "dark_3",
+     "name": "어둠송곳",
+     "element": "DARK",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "dark_4",
+     "name": "그늘낫",
+     "element": "DARK",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u41",
+   "name": "수경",
+   "rarity": "HIDDEN",
+   "role": "물 집중술사",
+   "levelOneStats": {
+    "hp": 143,
+    "mp": 47,
+    "durability": 18,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 6.157894736842105,
+    "mp": 2.0,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 0,
+    "FIRE": 0,
+    "WATER": 4,
+    "LIGHTNING": -1,
+    "ICE": 1,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "normal",
+    "FIRE": "normal",
+    "WATER": "reflect",
+    "LIGHTNING": "weak",
+    "ICE": "resist",
+    "NATURE": "weak",
+    "HOLY": "normal",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "water_1",
+     "name": "물방울",
+     "element": "WATER",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "ice_1",
+     "name": "서리바늘",
+     "element": "ICE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "water_2",
+     "name": "물살찌르기",
+     "element": "WATER",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "water_3",
+     "name": "너울송곳",
+     "element": "WATER",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "water_4",
+     "name": "너울어금니",
+     "element": "WATER",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u42",
+   "name": "흑등",
+   "rarity": "HIDDEN",
+   "role": "어둠 집중술사",
+   "levelOneStats": {
+    "hp": 165,
+    "mp": 41,
+    "durability": 18,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 7.105263157894737,
+    "mp": 1.7894736842105263,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": -1,
+    "FIRE": 0,
+    "WATER": 0,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 1,
+    "DARK": 4
+   },
+   "defense": {
+    "NORMAL": "weak",
+    "FIRE": "normal",
+    "WATER": "weak",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "resist",
+    "DARK": "resist"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "dark_1",
+     "name": "그늘손",
+     "element": "DARK",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "holy_1",
+     "name": "빛살",
+     "element": "HOLY",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "dark_2",
+     "name": "그늘발톱",
+     "element": "DARK",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "dark_3",
+     "name": "어둠송곳",
+     "element": "DARK",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "dark_4",
+     "name": "그늘낫",
+     "element": "DARK",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u43",
+   "name": "금각",
+   "rarity": "HIDDEN",
+   "role": "성 근접술사",
+   "levelOneStats": {
+    "hp": 187,
+    "mp": 36,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 8.052631578947368,
+    "mp": 1.5263157894736843,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": -1,
+    "FIRE": 0,
+    "WATER": 0,
+    "LIGHTNING": 1,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 4,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "weak",
+    "FIRE": "normal",
+    "WATER": "normal",
+    "LIGHTNING": "resist",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "resist",
+    "DARK": "weak"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "holy_1",
+     "name": "빛살",
+     "element": "HOLY",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "lightning_1",
+     "name": "번갯불",
+     "element": "LIGHTNING",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "holy_2",
+     "name": "빛살꿰기",
+     "element": "HOLY",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "holy_3",
+     "name": "햇무리",
+     "element": "HOLY",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "holy_4",
+     "name": "새벽날개",
+     "element": "HOLY",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u44",
+   "name": "꽃무덤",
+   "rarity": "HIDDEN",
+   "role": "자연 집중술사",
+   "levelOneStats": {
+    "hp": 154,
+    "mp": 44,
+    "durability": 18,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 6.631578947368421,
+    "mp": 1.894736842105263,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 0,
+    "FIRE": -1,
+    "WATER": 0,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 4,
+    "HOLY": 0,
+    "DARK": 1
+   },
+   "defense": {
+    "NORMAL": "normal",
+    "FIRE": "weak",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "resist",
+    "HOLY": "weak",
+    "DARK": "resist"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "nature_1",
+     "name": "잎날",
+     "element": "NATURE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "dark_1",
+     "name": "그늘손",
+     "element": "DARK",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "nature_2",
+     "name": "가시꿰기",
+     "element": "NATURE",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "nature_3",
+     "name": "덩굴아귀",
+     "element": "NATURE",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "nature_4",
+     "name": "숲의 꾸짖음",
+     "element": "NATURE",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u45",
+   "name": "타이탄",
+   "rarity": "LIMITED",
+   "role": "고체력 타격수",
+   "levelOneStats": {
+    "hp": 253,
+    "mp": 19,
+    "durability": 30,
+    "statusResistance": 20,
+    "speed": 10
+   },
+   "growthPerLevel": {
+    "hp": 10.894736842105264,
+    "mp": 0.8421052631578947,
+    "durability": 0.65,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 5,
+    "FIRE": 0,
+    "WATER": 0,
+    "LIGHTNING": -1,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 1
+   },
+   "defense": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "normal",
+    "LIGHTNING": "weak",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "weak",
+    "DARK": "resist"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "dark_1",
+     "name": "그늘손",
+     "element": "DARK",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "normal_2",
+     "name": "강한주먹",
+     "element": "NORMAL",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "normal_3",
+     "name": "맹렬한주먹",
+     "element": "NORMAL",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "normal_4",
+     "name": "온힘의 주먹",
+     "element": "NORMAL",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u46",
+   "name": "베히모스",
+   "rarity": "LIMITED",
+   "role": "자연 집중술사",
+   "levelOneStats": {
+    "hp": 165,
+    "mp": 41,
+    "durability": 18,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 7.105263157894737,
+    "mp": 1.7894736842105263,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 0,
+    "FIRE": -1,
+    "WATER": 0,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 5,
+    "HOLY": 1,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "normal",
+    "FIRE": "weak",
+    "WATER": "resist",
+    "LIGHTNING": "normal",
+    "ICE": "weak",
+    "NATURE": "immune",
+    "HOLY": "resist",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "nature_1",
+     "name": "잎날",
+     "element": "NATURE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "holy_1",
+     "name": "빛살",
+     "element": "HOLY",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "nature_2",
+     "name": "가시꿰기",
+     "element": "NATURE",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "nature_3",
+     "name": "덩굴아귀",
+     "element": "NATURE",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "nature_4",
+     "name": "숲의 꾸짖음",
+     "element": "NATURE",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u47",
+   "name": "이프리트",
+   "rarity": "LIMITED",
+   "role": "불 타격수",
+   "levelOneStats": {
+    "hp": 220,
+    "mp": 28,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 9.473684210526315,
+    "mp": 1.1578947368421053,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 1,
+    "FIRE": 5,
+    "WATER": -1,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "resist",
+    "FIRE": "reflect",
+    "WATER": "weak",
+    "LIGHTNING": "normal",
+    "ICE": "weak",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "fire_1",
+     "name": "불씨",
+     "element": "FIRE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "fire_2",
+     "name": "불꽃이빨",
+     "element": "FIRE",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "fire_3",
+     "name": "불길채찍",
+     "element": "FIRE",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "fire_4",
+     "name": "불아귀",
+     "element": "FIRE",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u48",
+   "name": "빙령",
+   "rarity": "LIMITED",
+   "role": "얼음 근접술사",
+   "levelOneStats": {
+    "hp": 187,
+    "mp": 36,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 8.052631578947368,
+    "mp": 1.5263157894736843,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": -1,
+    "FIRE": 0,
+    "WATER": 0,
+    "LIGHTNING": 1,
+    "ICE": 5,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "weak",
+    "FIRE": "weak",
+    "WATER": "resist",
+    "LIGHTNING": "resist",
+    "ICE": "immune",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "ice_1",
+     "name": "서리바늘",
+     "element": "ICE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "lightning_1",
+     "name": "번갯불",
+     "element": "LIGHTNING",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "ice_2",
+     "name": "고드름",
+     "element": "ICE",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "ice_3",
+     "name": "얼음쐐기",
+     "element": "ICE",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "ice_4",
+     "name": "서릿발",
+     "element": "ICE",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u49",
+   "name": "가루다",
+   "rarity": "TRANSCEND",
+   "role": "번개 집중술사",
+   "levelOneStats": {
+    "hp": 132,
+    "mp": 50,
+    "durability": 18,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 5.684210526315789,
+    "mp": 2.1052631578947367,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": -1,
+    "FIRE": 0,
+    "WATER": 0,
+    "LIGHTNING": 5,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 1,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "weak",
+    "FIRE": "normal",
+    "WATER": "resist",
+    "LIGHTNING": "immune",
+    "ICE": "weak",
+    "NATURE": "normal",
+    "HOLY": "resist",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "lightning_1",
+     "name": "번갯불",
+     "element": "LIGHTNING",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "holy_1",
+     "name": "빛살",
+     "element": "HOLY",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "lightning_2",
+     "name": "번개쏘기",
+     "element": "LIGHTNING",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "lightning_3",
+     "name": "벼락송곳",
+     "element": "LIGHTNING",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "lightning_4",
+     "name": "우레엄니",
+     "element": "LIGHTNING",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u50",
+   "name": "레비아탄",
+   "rarity": "TRANSCEND",
+   "role": "물 타격수",
+   "levelOneStats": {
+    "hp": 220,
+    "mp": 28,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 9.473684210526315,
+    "mp": 1.1578947368421053,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 1,
+    "FIRE": 0,
+    "WATER": 5,
+    "LIGHTNING": -1,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "immune",
+    "LIGHTNING": "weak",
+    "ICE": "resist",
+    "NATURE": "weak",
+    "HOLY": "normal",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "water_1",
+     "name": "물방울",
+     "element": "WATER",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "water_2",
+     "name": "물살찌르기",
+     "element": "WATER",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "water_3",
+     "name": "너울송곳",
+     "element": "WATER",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "water_4",
+     "name": "너울어금니",
+     "element": "WATER",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u51",
+   "name": "세계수",
+   "rarity": "TRANSCEND",
+   "role": "자연 타격수",
+   "levelOneStats": {
+    "hp": 231,
+    "mp": 25,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 9.947368421052632,
+    "mp": 1.0526315789473684,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 1,
+    "FIRE": -1,
+    "WATER": 0,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 5,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "resist",
+    "FIRE": "weak",
+    "WATER": "resist",
+    "LIGHTNING": "normal",
+    "ICE": "weak",
+    "NATURE": "immune",
+    "HOLY": "normal",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "nature_1",
+     "name": "잎날",
+     "element": "NATURE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "nature_2",
+     "name": "가시꿰기",
+     "element": "NATURE",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "nature_3",
+     "name": "덩굴아귀",
+     "element": "NATURE",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "nature_4",
+     "name": "숲의 꾸짖음",
+     "element": "NATURE",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u52",
+   "name": "망령",
+   "rarity": "TRANSCEND",
+   "role": "어둠 타격수",
+   "levelOneStats": {
+    "hp": 187,
+    "mp": 36,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 8.052631578947368,
+    "mp": 1.5263157894736843,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 1,
+    "FIRE": -1,
+    "WATER": 0,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 5
+   },
+   "defense": {
+    "NORMAL": "immune",
+    "FIRE": "weak",
+    "WATER": "normal",
+    "LIGHTNING": "resist",
+    "ICE": "resist",
+    "NATURE": "normal",
+    "HOLY": "weak",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "dark_1",
+     "name": "그늘손",
+     "element": "DARK",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "dark_2",
+     "name": "그늘발톱",
+     "element": "DARK",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "dark_3",
+     "name": "어둠송곳",
+     "element": "DARK",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "dark_4",
+     "name": "그늘낫",
+     "element": "DARK",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u53",
+   "name": "피닉스",
+   "rarity": "IMMORTAL",
+   "role": "불 집중술사",
+   "levelOneStats": {
+    "hp": 143,
+    "mp": 47,
+    "durability": 18,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 6.157894736842105,
+    "mp": 2.0,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 0,
+    "FIRE": 6,
+    "WATER": -1,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 1,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "normal",
+    "FIRE": "reflect",
+    "WATER": "weak",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "resist",
+    "DARK": "weak"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "fire_1",
+     "name": "불씨",
+     "element": "FIRE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "holy_1",
+     "name": "빛살",
+     "element": "HOLY",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "fire_2",
+     "name": "불꽃이빨",
+     "element": "FIRE",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "fire_3",
+     "name": "불길채찍",
+     "element": "FIRE",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "fire_4",
+     "name": "불아귀",
+     "element": "FIRE",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u54",
+   "name": "등불정령",
+   "rarity": "IMMORTAL",
+   "role": "성 집중술사",
+   "levelOneStats": {
+    "hp": 154,
+    "mp": 44,
+    "durability": 18,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 6.631578947368421,
+    "mp": 1.894736842105263,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": -1,
+    "FIRE": 0,
+    "WATER": 0,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 6,
+    "DARK": 1
+   },
+   "defense": {
+    "NORMAL": "weak",
+    "FIRE": "resist",
+    "WATER": "weak",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "immune",
+    "DARK": "resist"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "holy_1",
+     "name": "빛살",
+     "element": "HOLY",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "dark_1",
+     "name": "그늘손",
+     "element": "DARK",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "holy_2",
+     "name": "빛살꿰기",
+     "element": "HOLY",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "holy_3",
+     "name": "햇무리",
+     "element": "HOLY",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "holy_4",
+     "name": "새벽날개",
+     "element": "HOLY",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u55",
+   "name": "우로보로스",
+   "rarity": "IMMORTAL",
+   "role": "물 근접술사",
+   "levelOneStats": {
+    "hp": 187,
+    "mp": 36,
+    "durability": 24,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 8.052631578947368,
+    "mp": 1.5263157894736843,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 0,
+    "FIRE": -1,
+    "WATER": 6,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 1,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "normal",
+    "FIRE": "weak",
+    "WATER": "immune",
+    "LIGHTNING": "weak",
+    "ICE": "resist",
+    "NATURE": "resist",
+    "HOLY": "normal",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "water_1",
+     "name": "물방울",
+     "element": "WATER",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "nature_1",
+     "name": "잎날",
+     "element": "NATURE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "water_2",
+     "name": "물살찌르기",
+     "element": "WATER",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "water_3",
+     "name": "너울송곳",
+     "element": "WATER",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "water_4",
+     "name": "너울어금니",
+     "element": "WATER",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u56",
+   "name": "리치",
+   "rarity": "IMMORTAL",
+   "role": "고체력 타격수",
+   "levelOneStats": {
+    "hp": 231,
+    "mp": 25,
+    "durability": 30,
+    "statusResistance": 20,
+    "speed": 10
+   },
+   "growthPerLevel": {
+    "hp": 9.947368421052632,
+    "mp": 1.0526315789473684,
+    "durability": 0.65,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 6,
+    "FIRE": 0,
+    "WATER": -1,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 1
+   },
+   "defense": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "weak",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "weak",
+    "DARK": "resist"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "normal_1",
+     "name": "주먹",
+     "element": "NORMAL",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "dark_1",
+     "name": "그늘손",
+     "element": "DARK",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "normal_2",
+     "name": "강한주먹",
+     "element": "NORMAL",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "normal_3",
+     "name": "맹렬한주먹",
+     "element": "NORMAL",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "normal_4",
+     "name": "온힘의 주먹",
+     "element": "NORMAL",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u57",
+   "name": "여명",
+   "rarity": "ETERNAL",
+   "role": "성 집중술사",
+   "levelOneStats": {
+    "hp": 132,
+    "mp": 50,
+    "durability": 18,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 5.684210526315789,
+    "mp": 2.1052631578947367,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": -1,
+    "FIRE": 1,
+    "WATER": 0,
+    "LIGHTNING": 0,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 6,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "weak",
+    "FIRE": "resist",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "reflect",
+    "DARK": "weak"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "holy_1",
+     "name": "빛살",
+     "element": "HOLY",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "fire_1",
+     "name": "불씨",
+     "element": "FIRE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "holy_2",
+     "name": "빛살꿰기",
+     "element": "HOLY",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "holy_3",
+     "name": "햇무리",
+     "element": "HOLY",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "holy_4",
+     "name": "새벽날개",
+     "element": "HOLY",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u58",
+   "name": "설왕",
+   "rarity": "ETERNAL",
+   "role": "얼음 집중술사",
+   "levelOneStats": {
+    "hp": 143,
+    "mp": 47,
+    "durability": 18,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 6.157894736842105,
+    "mp": 2.0,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 0,
+    "FIRE": -1,
+    "WATER": 0,
+    "LIGHTNING": 0,
+    "ICE": 6,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 1
+   },
+   "defense": {
+    "NORMAL": "normal",
+    "FIRE": "weak",
+    "WATER": "resist",
+    "LIGHTNING": "normal",
+    "ICE": "immune",
+    "NATURE": "normal",
+    "HOLY": "weak",
+    "DARK": "resist"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "ice_1",
+     "name": "서리바늘",
+     "element": "ICE",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "dark_1",
+     "name": "그늘손",
+     "element": "DARK",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "ice_2",
+     "name": "고드름",
+     "element": "ICE",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "ice_3",
+     "name": "얼음쐐기",
+     "element": "ICE",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "ice_4",
+     "name": "서릿발",
+     "element": "ICE",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u59",
+   "name": "영야",
+   "rarity": "ETERNAL",
+   "role": "어둠 집중술사",
+   "levelOneStats": {
+    "hp": 143,
+    "mp": 47,
+    "durability": 18,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 6.157894736842105,
+    "mp": 2.0,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 0,
+    "FIRE": 0,
+    "WATER": 1,
+    "LIGHTNING": -1,
+    "ICE": 0,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 6
+   },
+   "defense": {
+    "NORMAL": "normal",
+    "FIRE": "normal",
+    "WATER": "resist",
+    "LIGHTNING": "weak",
+    "ICE": "resist",
+    "NATURE": "normal",
+    "HOLY": "weak",
+    "DARK": "immune"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "dark_1",
+     "name": "그늘손",
+     "element": "DARK",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "water_1",
+     "name": "물방울",
+     "element": "WATER",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "dark_2",
+     "name": "그늘발톱",
+     "element": "DARK",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "dark_3",
+     "name": "어둠송곳",
+     "element": "DARK",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "dark_4",
+     "name": "그늘낫",
+     "element": "DARK",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  },
+  {
+   "id": "u60",
+   "name": "해룡",
+   "rarity": "ETERNAL",
+   "role": "물 집중술사",
+   "levelOneStats": {
+    "hp": 154,
+    "mp": 44,
+    "durability": 18,
+    "statusResistance": 12,
+    "speed": 18
+   },
+   "growthPerLevel": {
+    "hp": 6.631578947368421,
+    "mp": 1.894736842105263,
+    "durability": 0.45,
+    "statusResistance": 0.25,
+    "speed": 0.18
+   },
+   "suitability": {
+    "NORMAL": 0,
+    "FIRE": 0,
+    "WATER": 6,
+    "LIGHTNING": 1,
+    "ICE": -1,
+    "NATURE": 0,
+    "HOLY": 0,
+    "DARK": 0
+   },
+   "defense": {
+    "NORMAL": "normal",
+    "FIRE": "normal",
+    "WATER": "immune",
+    "LIGHTNING": "resist",
+    "ICE": "weak",
+    "NATURE": "weak",
+    "HOLY": "resist",
+    "DARK": "normal"
+   },
+   "attack": {
+    "id": "basic_attack",
+    "name": "공격",
+    "element": "NORMAL",
+    "power": 16,
+    "mpCost": 0
+   },
+   "skills": [
+    {
+     "id": "water_1",
+     "name": "물방울",
+     "element": "WATER",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 1
+    },
+    {
+     "id": "lightning_1",
+     "name": "번갯불",
+     "element": "LIGHTNING",
+     "power": 24,
+     "mpCost": 4,
+     "learnLevel": 5
+    },
+    {
+     "id": "water_2",
+     "name": "물살찌르기",
+     "element": "WATER",
+     "power": 36,
+     "mpCost": 8,
+     "learnLevel": 10
+    },
+    {
+     "id": "water_3",
+     "name": "너울송곳",
+     "element": "WATER",
+     "power": 50,
+     "mpCost": 14,
+     "learnLevel": 24
+    },
+    {
+     "id": "water_4",
+     "name": "너울어금니",
+     "element": "WATER",
+     "power": 68,
+     "mpCost": 22,
+     "learnLevel": 40
+    }
+   ]
+  }
+ ]
+}
