@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>갈매미맨 방범대 야간 순찰</title>
+<meta name="claude:search" content="돌 갈매미 세 마리로 팀을 꾸려 밤의 항구를 순찰하는 턴제 전투 시험판. 적의 다음 행동을 보고 기술, 버티기, 교체, 살피기 가운데 하나를 고르고, 알아낸 약점은 수첩에 남는다. 남색 항구 배경에 종이 수첩과 도장 모양의 상성 칸이 있는 화면이다. 운 없는 로그라이크 전투 프로토타입.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="brand-sub">갈매미맨 방범대</span><h1>야간 순찰</h1></div>
+  <ol class="track" id="track" aria-label="순찰 진행"></ol>
+  <div class="top-actions">
+    <button class="ghost" id="btn-notebook" type="button">수첩 <b id="nb-count">0</b>/480</button>
+    <button class="ghost" id="btn-new" type="button">새 순찰</button>
+  </div>
+</header>
+<main id="view" aria-live="polite"><p class="loading">순찰 준비 중…</p></main>
+<dialog id="sheet"></dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

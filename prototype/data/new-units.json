@@ -1,0 +1,1565 @@
+{
+ "note": "tools/make_new_units.py가 만든 파일. 직접 고치지 말고 그 파일의 규칙을 고친다.",
+ "units": [
+  {
+   "id": "u01",
+   "name": "갈매미맨",
+   "tier": "보통",
+   "tribe": "태초",
+   "archetype": "균형",
+   "hp": 55,
+   "speed": 2,
+   "main": "NORMAL",
+   "second": "HOLY",
+   "skills": [
+    "normal_strike",
+    "holy_strike",
+    "expose"
+   ],
+   "affinity": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "resist",
+    "HOLY": "normal",
+    "DARK": "weak"
+   }
+  },
+  {
+   "id": "u02",
+   "name": "미니",
+   "tier": "보통",
+   "tribe": "태초",
+   "archetype": "기습",
+   "hp": 56,
+   "speed": 3,
+   "main": "NORMAL",
+   "second": "LIGHTNING",
+   "skills": [
+    "normal_pierce",
+    "lightning_strike",
+    "expose"
+   ],
+   "affinity": {
+    "NORMAL": "normal",
+    "FIRE": "normal",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "weak",
+    "NATURE": "resist",
+    "HOLY": "normal",
+    "DARK": "resist"
+   }
+  },
+  {
+   "id": "u03",
+   "name": "자이언트",
+   "tier": "보통",
+   "tribe": "거인",
+   "archetype": "버팀",
+   "hp": 60,
+   "speed": 1,
+   "main": "NORMAL",
+   "second": "WATER",
+   "skills": [
+    "normal_strike",
+    "guard",
+    "care"
+   ],
+   "affinity": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "normal",
+    "LIGHTNING": "weak",
+    "ICE": "resist",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u04",
+   "name": "꽃",
+   "tier": "보통",
+   "tribe": "수목",
+   "archetype": "술사",
+   "hp": 49,
+   "speed": 2,
+   "main": "NATURE",
+   "second": "WATER",
+   "skills": [
+    "nature_big",
+    "water_strike",
+    "care"
+   ],
+   "affinity": {
+    "NORMAL": "normal",
+    "FIRE": "weak",
+    "WATER": "resist",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "resist",
+    "HOLY": "normal",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u05",
+   "name": "황금",
+   "tier": "보통",
+   "tribe": "태초",
+   "archetype": "타격",
+   "hp": 56,
+   "speed": 2,
+   "main": "HOLY",
+   "second": "NORMAL",
+   "skills": [
+    "holy_strike",
+    "holy_big",
+    "expose"
+   ],
+   "affinity": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "normal",
+    "LIGHTNING": "weak",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "resist",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u06",
+   "name": "물방울",
+   "tier": "보통",
+   "tribe": "정령",
+   "archetype": "술사",
+   "hp": 49,
+   "speed": 2,
+   "main": "WATER",
+   "second": "ICE",
+   "skills": [
+    "water_big",
+    "ice_strike",
+    "charge"
+   ],
+   "affinity": {
+    "NORMAL": "normal",
+    "FIRE": "resist",
+    "WATER": "resist",
+    "LIGHTNING": "weak",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u07",
+   "name": "불씨",
+   "tier": "보통",
+   "tribe": "정령",
+   "archetype": "술사",
+   "hp": 51,
+   "speed": 1,
+   "main": "FIRE",
+   "second": "NORMAL",
+   "skills": [
+    "fire_big",
+    "normal_strike",
+    "charge"
+   ],
+   "affinity": {
+    "NORMAL": "normal",
+    "FIRE": "resist",
+    "WATER": "weak",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "resist",
+    "HOLY": "normal",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u08",
+   "name": "그림자",
+   "tier": "보통",
+   "tribe": "망령",
+   "archetype": "기습",
+   "hp": 52,
+   "speed": 3,
+   "main": "DARK",
+   "second": "NORMAL",
+   "skills": [
+    "dark_pierce",
+    "normal_strike",
+    "expose"
+   ],
+   "affinity": {
+    "NORMAL": "normal",
+    "FIRE": "normal",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "resist",
+    "NATURE": "normal",
+    "HOLY": "weak",
+    "DARK": "resist"
+   }
+  },
+  {
+   "id": "u09",
+   "name": "노움",
+   "tier": "보통",
+   "tribe": "태초",
+   "archetype": "타격",
+   "hp": 53,
+   "speed": 3,
+   "main": "NATURE",
+   "second": "NORMAL",
+   "skills": [
+    "nature_strike",
+    "nature_big",
+    "expose"
+   ],
+   "affinity": {
+    "NORMAL": "normal",
+    "FIRE": "weak",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "resist",
+    "HOLY": "resist",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u10",
+   "name": "정령",
+   "tier": "보통",
+   "tribe": "정령",
+   "archetype": "술사",
+   "hp": 48,
+   "speed": 2,
+   "main": "NATURE",
+   "second": "HOLY",
+   "skills": [
+    "nature_big",
+    "holy_strike",
+    "charge"
+   ],
+   "affinity": {
+    "NORMAL": "weak",
+    "FIRE": "normal",
+    "WATER": "resist",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "resist",
+    "HOLY": "normal",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u11",
+   "name": "고블린",
+   "tier": "보통",
+   "tribe": "태초",
+   "archetype": "타격",
+   "hp": 55,
+   "speed": 2,
+   "main": "DARK",
+   "second": "NORMAL",
+   "skills": [
+    "dark_strike",
+    "dark_big",
+    "expose"
+   ],
+   "affinity": {
+    "NORMAL": "normal",
+    "FIRE": "normal",
+    "WATER": "normal",
+    "LIGHTNING": "resist",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "weak",
+    "DARK": "resist"
+   }
+  },
+  {
+   "id": "u12",
+   "name": "어인",
+   "tier": "보통",
+   "tribe": "해인",
+   "archetype": "근접",
+   "hp": 55,
+   "speed": 3,
+   "main": "WATER",
+   "second": "NORMAL",
+   "skills": [
+    "water_strike",
+    "water_combo",
+    "guard"
+   ],
+   "affinity": {
+    "NORMAL": "normal",
+    "FIRE": "normal",
+    "WATER": "resist",
+    "LIGHTNING": "weak",
+    "ICE": "resist",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u13",
+   "name": "도깨비",
+   "tier": "보통",
+   "tribe": "태초",
+   "archetype": "타격",
+   "hp": 58,
+   "speed": 2,
+   "main": "FIRE",
+   "second": "NORMAL",
+   "skills": [
+    "fire_strike",
+    "fire_big",
+    "expose"
+   ],
+   "affinity": {
+    "NORMAL": "resist",
+    "FIRE": "resist",
+    "WATER": "weak",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u14",
+   "name": "서리",
+   "tier": "보통",
+   "tribe": "정령",
+   "archetype": "술사",
+   "hp": 49,
+   "speed": 2,
+   "main": "ICE",
+   "second": "WATER",
+   "skills": [
+    "ice_big",
+    "water_strike",
+    "charge"
+   ],
+   "affinity": {
+    "NORMAL": "normal",
+    "FIRE": "weak",
+    "WATER": "resist",
+    "LIGHTNING": "normal",
+    "ICE": "resist",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u15",
+   "name": "반딧불",
+   "tier": "보통",
+   "tribe": "요정",
+   "archetype": "술사",
+   "hp": 48,
+   "speed": 2,
+   "main": "HOLY",
+   "second": "LIGHTNING",
+   "skills": [
+    "holy_big",
+    "lightning_strike",
+    "care"
+   ],
+   "affinity": {
+    "NORMAL": "normal",
+    "FIRE": "normal",
+    "WATER": "normal",
+    "LIGHTNING": "resist",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "resist",
+    "DARK": "weak"
+   }
+  },
+  {
+   "id": "u16",
+   "name": "먹구름",
+   "tier": "보통",
+   "tribe": "정령",
+   "archetype": "술사",
+   "hp": 49,
+   "speed": 2,
+   "main": "LIGHTNING",
+   "second": "WATER",
+   "skills": [
+    "lightning_big",
+    "water_strike",
+    "charge"
+   ],
+   "affinity": {
+    "NORMAL": "normal",
+    "FIRE": "normal",
+    "WATER": "resist",
+    "LIGHTNING": "resist",
+    "ICE": "weak",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u17",
+   "name": "드워프",
+   "tier": "희귀",
+   "tribe": "태초",
+   "archetype": "타격",
+   "hp": 56,
+   "speed": 2,
+   "main": "HOLY",
+   "second": "NORMAL",
+   "skills": [
+    "holy_strike",
+    "holy_big",
+    "expose"
+   ],
+   "affinity": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "weak",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "resist",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u18",
+   "name": "요정",
+   "tier": "희귀",
+   "tribe": "요정",
+   "archetype": "술사",
+   "hp": 46,
+   "speed": 3,
+   "main": "NATURE",
+   "second": "HOLY",
+   "skills": [
+    "nature_big",
+    "holy_strike",
+    "care"
+   ],
+   "affinity": {
+    "NORMAL": "weak",
+    "FIRE": "weak",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "resist",
+    "HOLY": "resist",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u19",
+   "name": "트롤",
+   "tier": "희귀",
+   "tribe": "거인",
+   "archetype": "버팀",
+   "hp": 62,
+   "speed": 1,
+   "main": "NORMAL",
+   "second": "NATURE",
+   "skills": [
+    "normal_strike",
+    "guard",
+    "care"
+   ],
+   "affinity": {
+    "NORMAL": "resist",
+    "FIRE": "weak",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "resist",
+    "HOLY": "normal",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u20",
+   "name": "세이렌",
+   "tier": "희귀",
+   "tribe": "해인",
+   "archetype": "술사",
+   "hp": 48,
+   "speed": 2,
+   "main": "WATER",
+   "second": "DARK",
+   "skills": [
+    "water_big",
+    "dark_strike",
+    "water_combo"
+   ],
+   "affinity": {
+    "NORMAL": "normal",
+    "FIRE": "normal",
+    "WATER": "resist",
+    "LIGHTNING": "weak",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "resist"
+   }
+  },
+  {
+   "id": "u21",
+   "name": "설인",
+   "tier": "희귀",
+   "tribe": "거인",
+   "archetype": "타격",
+   "hp": 59,
+   "speed": 1,
+   "main": "ICE",
+   "second": "NORMAL",
+   "skills": [
+    "ice_strike",
+    "ice_big",
+    "guard"
+   ],
+   "affinity": {
+    "NORMAL": "resist",
+    "FIRE": "weak",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "resist",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u22",
+   "name": "뇌수",
+   "tier": "희귀",
+   "tribe": "야수",
+   "archetype": "타격",
+   "hp": 58,
+   "speed": 2,
+   "main": "LIGHTNING",
+   "second": "NORMAL",
+   "skills": [
+    "lightning_strike",
+    "lightning_big",
+    "lightning_pierce"
+   ],
+   "affinity": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "normal",
+    "LIGHTNING": "resist",
+    "ICE": "weak",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u23",
+   "name": "가고일",
+   "tier": "희귀",
+   "tribe": "태초",
+   "archetype": "타격",
+   "hp": 59,
+   "speed": 1,
+   "main": "DARK",
+   "second": "NORMAL",
+   "skills": [
+    "dark_strike",
+    "dark_big",
+    "expose"
+   ],
+   "affinity": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "weak",
+    "DARK": "resist"
+   }
+  },
+  {
+   "id": "u24",
+   "name": "불도마뱀",
+   "tier": "희귀",
+   "tribe": "용족",
+   "archetype": "근접",
+   "hp": 55,
+   "speed": 3,
+   "main": "FIRE",
+   "second": "NORMAL",
+   "skills": [
+    "fire_strike",
+    "fire_combo",
+    "guard"
+   ],
+   "affinity": {
+    "NORMAL": "normal",
+    "FIRE": "resist",
+    "WATER": "weak",
+    "LIGHTNING": "normal",
+    "ICE": "resist",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u25",
+   "name": "룬장인",
+   "tier": "희귀",
+   "tribe": "태초",
+   "archetype": "타격",
+   "hp": 53,
+   "speed": 3,
+   "main": "HOLY",
+   "second": "NORMAL",
+   "skills": [
+    "holy_strike",
+    "holy_big",
+    "expose"
+   ],
+   "affinity": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "weak",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "resist",
+    "DARK": "weak"
+   }
+  },
+  {
+   "id": "u26",
+   "name": "드라이어드",
+   "tier": "희귀",
+   "tribe": "수목",
+   "archetype": "술사",
+   "hp": 46,
+   "speed": 3,
+   "main": "NATURE",
+   "second": "WATER",
+   "skills": [
+    "nature_big",
+    "water_strike",
+    "care"
+   ],
+   "affinity": {
+    "NORMAL": "normal",
+    "FIRE": "weak",
+    "WATER": "resist",
+    "LIGHTNING": "normal",
+    "ICE": "weak",
+    "NATURE": "resist",
+    "HOLY": "normal",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u27",
+   "name": "미노타우로스",
+   "tier": "희귀",
+   "tribe": "야수",
+   "archetype": "버팀",
+   "hp": 62,
+   "speed": 1,
+   "main": "NORMAL",
+   "second": "FIRE",
+   "skills": [
+    "normal_strike",
+    "guard",
+    "care"
+   ],
+   "affinity": {
+    "NORMAL": "resist",
+    "FIRE": "resist",
+    "WATER": "weak",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "weak"
+   }
+  },
+  {
+   "id": "u28",
+   "name": "인어기사",
+   "tier": "희귀",
+   "tribe": "해인",
+   "archetype": "타격",
+   "hp": 55,
+   "speed": 2,
+   "main": "WATER",
+   "second": "HOLY",
+   "skills": [
+    "water_strike",
+    "water_big",
+    "water_combo"
+   ],
+   "affinity": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "immune",
+    "LIGHTNING": "weak",
+    "ICE": "normal",
+    "NATURE": "weak",
+    "HOLY": "resist",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u29",
+   "name": "서리마녀",
+   "tier": "희귀",
+   "tribe": "태초",
+   "archetype": "술사",
+   "hp": 46,
+   "speed": 3,
+   "main": "ICE",
+   "second": "DARK",
+   "skills": [
+    "ice_big",
+    "dark_strike",
+    "expose"
+   ],
+   "affinity": {
+    "NORMAL": "weak",
+    "FIRE": "weak",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "resist",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "resist"
+   }
+  },
+  {
+   "id": "u30",
+   "name": "그리핀",
+   "tier": "희귀",
+   "tribe": "야수",
+   "archetype": "근접",
+   "hp": 55,
+   "speed": 3,
+   "main": "LIGHTNING",
+   "second": "NORMAL",
+   "skills": [
+    "lightning_strike",
+    "lightning_combo",
+    "guard"
+   ],
+   "affinity": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "resist",
+    "LIGHTNING": "immune",
+    "ICE": "weak",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "weak"
+   }
+  },
+  {
+   "id": "u31",
+   "name": "듀라한",
+   "tier": "희귀",
+   "tribe": "망령",
+   "archetype": "타격",
+   "hp": 58,
+   "speed": 2,
+   "main": "DARK",
+   "second": "NORMAL",
+   "skills": [
+    "dark_strike",
+    "dark_big",
+    "dark_pierce"
+   ],
+   "affinity": {
+    "NORMAL": "resist",
+    "FIRE": "weak",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "weak",
+    "DARK": "resist"
+   }
+  },
+  {
+   "id": "u32",
+   "name": "화룡",
+   "tier": "희귀",
+   "tribe": "용족",
+   "archetype": "술사",
+   "hp": 53,
+   "speed": 1,
+   "main": "FIRE",
+   "second": "NORMAL",
+   "skills": [
+    "fire_big",
+    "normal_strike",
+    "charge"
+   ],
+   "affinity": {
+    "NORMAL": "resist",
+    "FIRE": "immune",
+    "WATER": "weak",
+    "LIGHTNING": "normal",
+    "ICE": "weak",
+    "NATURE": "resist",
+    "HOLY": "normal",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u33",
+   "name": "거장",
+   "tier": "전설",
+   "tribe": "태초",
+   "archetype": "버팀",
+   "hp": 59,
+   "speed": 1,
+   "main": "NORMAL",
+   "second": "HOLY",
+   "skills": [
+    "normal_strike",
+    "guard",
+    "care"
+   ],
+   "affinity": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "weak",
+    "LIGHTNING": "weak",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "resist",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u34",
+   "name": "가시여왕",
+   "tier": "전설",
+   "tribe": "수목",
+   "archetype": "근접",
+   "hp": 52,
+   "speed": 3,
+   "main": "NATURE",
+   "second": "DARK",
+   "skills": [
+    "nature_strike",
+    "nature_combo",
+    "guard"
+   ],
+   "affinity": {
+    "NORMAL": "resist",
+    "FIRE": "weak",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "immune",
+    "HOLY": "weak",
+    "DARK": "resist"
+   }
+  },
+  {
+   "id": "u35",
+   "name": "네레이드",
+   "tier": "전설",
+   "tribe": "해인",
+   "archetype": "술사",
+   "hp": 46,
+   "speed": 3,
+   "main": "WATER",
+   "second": "HOLY",
+   "skills": [
+    "water_big",
+    "holy_strike",
+    "water_combo"
+   ],
+   "affinity": {
+    "NORMAL": "normal",
+    "FIRE": "normal",
+    "WATER": "resist",
+    "LIGHTNING": "weak",
+    "ICE": "normal",
+    "NATURE": "weak",
+    "HOLY": "resist",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u36",
+   "name": "설랑",
+   "tier": "전설",
+   "tribe": "야수",
+   "archetype": "타격",
+   "hp": 58,
+   "speed": 2,
+   "main": "ICE",
+   "second": "NORMAL",
+   "skills": [
+    "ice_strike",
+    "ice_big",
+    "ice_pierce"
+   ],
+   "affinity": {
+    "NORMAL": "resist",
+    "FIRE": "weak",
+    "WATER": "normal",
+    "LIGHTNING": "weak",
+    "ICE": "immune",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "resist"
+   }
+  },
+  {
+   "id": "u37",
+   "name": "뇌호",
+   "tier": "전설",
+   "tribe": "야수",
+   "archetype": "타격",
+   "hp": 59,
+   "speed": 1,
+   "main": "LIGHTNING",
+   "second": "NORMAL",
+   "skills": [
+    "lightning_strike",
+    "lightning_big",
+    "lightning_pierce"
+   ],
+   "affinity": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "normal",
+    "LIGHTNING": "resist",
+    "ICE": "weak",
+    "NATURE": "normal",
+    "HOLY": "weak",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u38",
+   "name": "잿불새",
+   "tier": "전설",
+   "tribe": "천익",
+   "archetype": "술사",
+   "hp": 48,
+   "speed": 2,
+   "main": "FIRE",
+   "second": "HOLY",
+   "skills": [
+    "fire_big",
+    "holy_strike",
+    "fire_combo"
+   ],
+   "affinity": {
+    "NORMAL": "normal",
+    "FIRE": "immune",
+    "WATER": "weak",
+    "LIGHTNING": "resist",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "resist",
+    "DARK": "weak"
+   }
+  },
+  {
+   "id": "u39",
+   "name": "무명",
+   "tier": "전설",
+   "tribe": "태초",
+   "archetype": "타격",
+   "hp": 56,
+   "speed": 2,
+   "main": "HOLY",
+   "second": "NORMAL",
+   "skills": [
+    "normal_pierce",
+    "holy_strike",
+    "expose"
+   ],
+   "affinity": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "weak",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "resist",
+    "DARK": "weak"
+   }
+  },
+  {
+   "id": "u40",
+   "name": "몽마",
+   "tier": "전설",
+   "tribe": "요정",
+   "archetype": "술사",
+   "hp": 46,
+   "speed": 3,
+   "main": "DARK",
+   "second": "NATURE",
+   "skills": [
+    "dark_big",
+    "nature_strike",
+    "care"
+   ],
+   "affinity": {
+    "NORMAL": "weak",
+    "FIRE": "normal",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "resist",
+    "HOLY": "weak",
+    "DARK": "resist"
+   }
+  },
+  {
+   "id": "u41",
+   "name": "수경",
+   "tier": "전설",
+   "tribe": "정령",
+   "archetype": "술사",
+   "hp": 48,
+   "speed": 2,
+   "main": "WATER",
+   "second": "ICE",
+   "skills": [
+    "water_big",
+    "ice_strike",
+    "charge"
+   ],
+   "affinity": {
+    "NORMAL": "normal",
+    "FIRE": "normal",
+    "WATER": "reflect",
+    "LIGHTNING": "weak",
+    "ICE": "resist",
+    "NATURE": "weak",
+    "HOLY": "normal",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u42",
+   "name": "흑등",
+   "tier": "전설",
+   "tribe": "망령",
+   "archetype": "술사",
+   "hp": 51,
+   "speed": 1,
+   "main": "DARK",
+   "second": "HOLY",
+   "skills": [
+    "dark_big",
+    "holy_strike",
+    "dark_pierce"
+   ],
+   "affinity": {
+    "NORMAL": "weak",
+    "FIRE": "normal",
+    "WATER": "weak",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "resist",
+    "DARK": "resist"
+   }
+  },
+  {
+   "id": "u43",
+   "name": "금각",
+   "tier": "전설",
+   "tribe": "태초",
+   "archetype": "근접",
+   "hp": 53,
+   "speed": 3,
+   "main": "HOLY",
+   "second": "LIGHTNING",
+   "skills": [
+    "holy_strike",
+    "holy_combo",
+    "guard"
+   ],
+   "affinity": {
+    "NORMAL": "weak",
+    "FIRE": "normal",
+    "WATER": "normal",
+    "LIGHTNING": "resist",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "resist",
+    "DARK": "weak"
+   }
+  },
+  {
+   "id": "u44",
+   "name": "꽃무덤",
+   "tier": "전설",
+   "tribe": "수목",
+   "archetype": "술사",
+   "hp": 49,
+   "speed": 2,
+   "main": "NATURE",
+   "second": "DARK",
+   "skills": [
+    "nature_big",
+    "dark_strike",
+    "care"
+   ],
+   "affinity": {
+    "NORMAL": "normal",
+    "FIRE": "weak",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "resist",
+    "HOLY": "weak",
+    "DARK": "resist"
+   }
+  },
+  {
+   "id": "u45",
+   "name": "타이탄",
+   "tier": "원형",
+   "tribe": "거인",
+   "archetype": "버팀",
+   "hp": 62,
+   "speed": 1,
+   "main": "NORMAL",
+   "second": "DARK",
+   "skills": [
+    "normal_strike",
+    "guard",
+    "care"
+   ],
+   "affinity": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "normal",
+    "LIGHTNING": "weak",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "weak",
+    "DARK": "resist"
+   }
+  },
+  {
+   "id": "u46",
+   "name": "베히모스",
+   "tier": "원형",
+   "tribe": "야수",
+   "archetype": "술사",
+   "hp": 51,
+   "speed": 1,
+   "main": "NATURE",
+   "second": "HOLY",
+   "skills": [
+    "nature_big",
+    "holy_strike",
+    "nature_pierce"
+   ],
+   "affinity": {
+    "NORMAL": "normal",
+    "FIRE": "weak",
+    "WATER": "resist",
+    "LIGHTNING": "normal",
+    "ICE": "weak",
+    "NATURE": "immune",
+    "HOLY": "resist",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u47",
+   "name": "이프리트",
+   "tier": "원형",
+   "tribe": "거인",
+   "archetype": "타격",
+   "hp": 58,
+   "speed": 2,
+   "main": "FIRE",
+   "second": "NORMAL",
+   "skills": [
+    "fire_strike",
+    "fire_big",
+    "guard"
+   ],
+   "affinity": {
+    "NORMAL": "resist",
+    "FIRE": "reflect",
+    "WATER": "weak",
+    "LIGHTNING": "normal",
+    "ICE": "weak",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u48",
+   "name": "빙령",
+   "tier": "원형",
+   "tribe": "정령",
+   "archetype": "근접",
+   "hp": 53,
+   "speed": 3,
+   "main": "ICE",
+   "second": "LIGHTNING",
+   "skills": [
+    "ice_strike",
+    "ice_combo",
+    "guard"
+   ],
+   "affinity": {
+    "NORMAL": "weak",
+    "FIRE": "weak",
+    "WATER": "resist",
+    "LIGHTNING": "resist",
+    "ICE": "immune",
+    "NATURE": "normal",
+    "HOLY": "normal",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u49",
+   "name": "가루다",
+   "tier": "원형",
+   "tribe": "천익",
+   "archetype": "술사",
+   "hp": 46,
+   "speed": 3,
+   "main": "LIGHTNING",
+   "second": "HOLY",
+   "skills": [
+    "lightning_big",
+    "holy_strike",
+    "lightning_combo"
+   ],
+   "affinity": {
+    "NORMAL": "weak",
+    "FIRE": "normal",
+    "WATER": "resist",
+    "LIGHTNING": "immune",
+    "ICE": "weak",
+    "NATURE": "normal",
+    "HOLY": "resist",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u50",
+   "name": "레비아탄",
+   "tier": "원형",
+   "tribe": "야수",
+   "archetype": "타격",
+   "hp": 58,
+   "speed": 2,
+   "main": "WATER",
+   "second": "NORMAL",
+   "skills": [
+    "water_strike",
+    "water_big",
+    "water_pierce"
+   ],
+   "affinity": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "immune",
+    "LIGHTNING": "weak",
+    "ICE": "resist",
+    "NATURE": "weak",
+    "HOLY": "normal",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u51",
+   "name": "세계수",
+   "tier": "원형",
+   "tribe": "수목",
+   "archetype": "타격",
+   "hp": 59,
+   "speed": 1,
+   "main": "NATURE",
+   "second": "NORMAL",
+   "skills": [
+    "nature_strike",
+    "nature_big",
+    "care"
+   ],
+   "affinity": {
+    "NORMAL": "resist",
+    "FIRE": "weak",
+    "WATER": "resist",
+    "LIGHTNING": "normal",
+    "ICE": "weak",
+    "NATURE": "immune",
+    "HOLY": "normal",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u52",
+   "name": "망령",
+   "tier": "원형",
+   "tribe": "망령",
+   "archetype": "타격",
+   "hp": 53,
+   "speed": 3,
+   "main": "DARK",
+   "second": "NORMAL",
+   "skills": [
+    "dark_strike",
+    "dark_big",
+    "dark_pierce"
+   ],
+   "affinity": {
+    "NORMAL": "immune",
+    "FIRE": "weak",
+    "WATER": "normal",
+    "LIGHTNING": "resist",
+    "ICE": "resist",
+    "NATURE": "normal",
+    "HOLY": "weak",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u53",
+   "name": "피닉스",
+   "tier": "원형",
+   "tribe": "천익",
+   "archetype": "술사",
+   "hp": 48,
+   "speed": 2,
+   "main": "FIRE",
+   "second": "HOLY",
+   "skills": [
+    "fire_big",
+    "holy_strike",
+    "fire_combo"
+   ],
+   "affinity": {
+    "NORMAL": "normal",
+    "FIRE": "reflect",
+    "WATER": "weak",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "resist",
+    "DARK": "weak"
+   }
+  },
+  {
+   "id": "u54",
+   "name": "등불정령",
+   "tier": "원형",
+   "tribe": "정령",
+   "archetype": "술사",
+   "hp": 49,
+   "speed": 2,
+   "main": "HOLY",
+   "second": "DARK",
+   "skills": [
+    "holy_big",
+    "dark_strike",
+    "charge"
+   ],
+   "affinity": {
+    "NORMAL": "weak",
+    "FIRE": "resist",
+    "WATER": "weak",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "immune",
+    "DARK": "resist"
+   }
+  },
+  {
+   "id": "u55",
+   "name": "우로보로스",
+   "tier": "원형",
+   "tribe": "용족",
+   "archetype": "근접",
+   "hp": 53,
+   "speed": 3,
+   "main": "WATER",
+   "second": "NATURE",
+   "skills": [
+    "water_strike",
+    "water_combo",
+    "guard"
+   ],
+   "affinity": {
+    "NORMAL": "normal",
+    "FIRE": "weak",
+    "WATER": "immune",
+    "LIGHTNING": "weak",
+    "ICE": "resist",
+    "NATURE": "resist",
+    "HOLY": "normal",
+    "DARK": "normal"
+   }
+  },
+  {
+   "id": "u56",
+   "name": "리치",
+   "tier": "원형",
+   "tribe": "태초",
+   "archetype": "버팀",
+   "hp": 59,
+   "speed": 1,
+   "main": "NORMAL",
+   "second": "DARK",
+   "skills": [
+    "normal_strike",
+    "guard",
+    "care"
+   ],
+   "affinity": {
+    "NORMAL": "resist",
+    "FIRE": "normal",
+    "WATER": "weak",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "weak",
+    "DARK": "resist"
+   }
+  },
+  {
+   "id": "u57",
+   "name": "여명",
+   "tier": "원형",
+   "tribe": "천익",
+   "archetype": "술사",
+   "hp": 46,
+   "speed": 3,
+   "main": "HOLY",
+   "second": "FIRE",
+   "skills": [
+    "holy_big",
+    "fire_strike",
+    "holy_combo"
+   ],
+   "affinity": {
+    "NORMAL": "weak",
+    "FIRE": "resist",
+    "WATER": "normal",
+    "LIGHTNING": "normal",
+    "ICE": "normal",
+    "NATURE": "normal",
+    "HOLY": "reflect",
+    "DARK": "weak"
+   }
+  },
+  {
+   "id": "u58",
+   "name": "설왕",
+   "tier": "원형",
+   "tribe": "거인",
+   "archetype": "술사",
+   "hp": 48,
+   "speed": 2,
+   "main": "ICE",
+   "second": "DARK",
+   "skills": [
+    "ice_big",
+    "dark_strike",
+    "guard"
+   ],
+   "affinity": {
+    "NORMAL": "normal",
+    "FIRE": "weak",
+    "WATER": "resist",
+    "LIGHTNING": "normal",
+    "ICE": "immune",
+    "NATURE": "normal",
+    "HOLY": "weak",
+    "DARK": "resist"
+   }
+  },
+  {
+   "id": "u59",
+   "name": "영야",
+   "tier": "원형",
+   "tribe": "망령",
+   "archetype": "술사",
+   "hp": 48,
+   "speed": 2,
+   "main": "DARK",
+   "second": "WATER",
+   "skills": [
+    "dark_big",
+    "water_strike",
+    "dark_pierce"
+   ],
+   "affinity": {
+    "NORMAL": "normal",
+    "FIRE": "normal",
+    "WATER": "resist",
+    "LIGHTNING": "weak",
+    "ICE": "resist",
+    "NATURE": "normal",
+    "HOLY": "weak",
+    "DARK": "immune"
+   }
+  },
+  {
+   "id": "u60",
+   "name": "해룡",
+   "tier": "원형",
+   "tribe": "용족",
+   "archetype": "술사",
+   "hp": 49,
+   "speed": 2,
+   "main": "WATER",
+   "second": "LIGHTNING",
+   "skills": [
+    "water_big",
+    "lightning_strike",
+    "charge"
+   ],
+   "affinity": {
+    "NORMAL": "normal",
+    "FIRE": "normal",
+    "WATER": "immune",
+    "LIGHTNING": "resist",
+    "ICE": "weak",
+    "NATURE": "weak",
+    "HOLY": "resist",
+    "DARK": "normal"
+   }
+  }
+ ]
+}

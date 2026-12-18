@@ -1,0 +1,338 @@
+{
+ "note": "tools/make_new_units.py가 만든 파일. 직접 고치지 말고 그 파일의 규칙을 고친다.",
+ "basic": {
+  "name": "쪼기",
+  "element": "NORMAL",
+  "power": 6,
+  "cost": 0
+ },
+ "skills": {
+  "normal_strike": {
+   "name": "출근 박치기",
+   "kind": "strike",
+   "kindName": "타격",
+   "element": "NORMAL",
+   "power": 10,
+   "cost": 2,
+   "desc": "때린다."
+  },
+  "normal_big": {
+   "name": "야근 들이받기",
+   "kind": "big",
+   "kindName": "큰 타격",
+   "element": "NORMAL",
+   "power": 15,
+   "cost": 3,
+   "desc": "세게 때린다."
+  },
+  "normal_pierce": {
+   "name": "도장 꾹 찍기",
+   "kind": "pierce",
+   "kindName": "꿰뚫기",
+   "element": "NORMAL",
+   "power": 10,
+   "cost": 3,
+   "desc": "상대의 막기를 무시하고 때린다."
+  },
+  "normal_combo": {
+   "name": "인수인계 한 방",
+   "kind": "combo",
+   "kindName": "연계",
+   "element": "NORMAL",
+   "power": 8,
+   "cost": 3,
+   "desc": "때린 뒤 대기 중인 동료와 바로 교체한다."
+  },
+  "fire_strike": {
+   "name": "불똥 튀기기",
+   "kind": "strike",
+   "kindName": "타격",
+   "element": "FIRE",
+   "power": 10,
+   "cost": 2,
+   "desc": "때린다."
+  },
+  "fire_big": {
+   "name": "화끈한 마감",
+   "kind": "big",
+   "kindName": "큰 타격",
+   "element": "FIRE",
+   "power": 15,
+   "cost": 3,
+   "desc": "세게 때린다."
+  },
+  "fire_pierce": {
+   "name": "용접 불꽃",
+   "kind": "pierce",
+   "kindName": "꿰뚫기",
+   "element": "FIRE",
+   "power": 10,
+   "cost": 3,
+   "desc": "상대의 막기를 무시하고 때린다."
+  },
+  "fire_combo": {
+   "name": "불씨 넘기기",
+   "kind": "combo",
+   "kindName": "연계",
+   "element": "FIRE",
+   "power": 8,
+   "cost": 3,
+   "desc": "때린 뒤 대기 중인 동료와 바로 교체한다."
+  },
+  "water_strike": {
+   "name": "물벼락",
+   "kind": "strike",
+   "kindName": "타격",
+   "element": "WATER",
+   "power": 10,
+   "cost": 2,
+   "desc": "때린다."
+  },
+  "water_big": {
+   "name": "밀물 밀어내기",
+   "kind": "big",
+   "kindName": "큰 타격",
+   "element": "WATER",
+   "power": 15,
+   "cost": 3,
+   "desc": "세게 때린다."
+  },
+  "water_pierce": {
+   "name": "수압 쏘기",
+   "kind": "pierce",
+   "kindName": "꿰뚫기",
+   "element": "WATER",
+   "power": 10,
+   "cost": 3,
+   "desc": "상대의 막기를 무시하고 때린다."
+  },
+  "water_combo": {
+   "name": "물길 터 주기",
+   "kind": "combo",
+   "kindName": "연계",
+   "element": "WATER",
+   "power": 8,
+   "cost": 3,
+   "desc": "때린 뒤 대기 중인 동료와 바로 교체한다."
+  },
+  "lightning_strike": {
+   "name": "찌릿 한 방",
+   "kind": "strike",
+   "kindName": "타격",
+   "element": "LIGHTNING",
+   "power": 10,
+   "cost": 2,
+   "desc": "때린다."
+  },
+  "lightning_big": {
+   "name": "벼락 결재",
+   "kind": "big",
+   "kindName": "큰 타격",
+   "element": "LIGHTNING",
+   "power": 15,
+   "cost": 3,
+   "desc": "세게 때린다."
+  },
+  "lightning_pierce": {
+   "name": "누전 찌르기",
+   "kind": "pierce",
+   "kindName": "꿰뚫기",
+   "element": "LIGHTNING",
+   "power": 10,
+   "cost": 3,
+   "desc": "상대의 막기를 무시하고 때린다."
+  },
+  "lightning_combo": {
+   "name": "번개 교대",
+   "kind": "combo",
+   "kindName": "연계",
+   "element": "LIGHTNING",
+   "power": 8,
+   "cost": 3,
+   "desc": "때린 뒤 대기 중인 동료와 바로 교체한다."
+  },
+  "ice_strike": {
+   "name": "얼음 땡",
+   "kind": "strike",
+   "kindName": "타격",
+   "element": "ICE",
+   "power": 10,
+   "cost": 2,
+   "desc": "때린다."
+  },
+  "ice_big": {
+   "name": "한파 주의보",
+   "kind": "big",
+   "kindName": "큰 타격",
+   "element": "ICE",
+   "power": 15,
+   "cost": 3,
+   "desc": "세게 때린다."
+  },
+  "ice_pierce": {
+   "name": "고드름 꽂기",
+   "kind": "pierce",
+   "kindName": "꿰뚫기",
+   "element": "ICE",
+   "power": 10,
+   "cost": 3,
+   "desc": "상대의 막기를 무시하고 때린다."
+  },
+  "ice_combo": {
+   "name": "살얼음 교대",
+   "kind": "combo",
+   "kindName": "연계",
+   "element": "ICE",
+   "power": 8,
+   "cost": 3,
+   "desc": "때린 뒤 대기 중인 동료와 바로 교체한다."
+  },
+  "nature_strike": {
+   "name": "해초 후려치기",
+   "kind": "strike",
+   "kindName": "타격",
+   "element": "NATURE",
+   "power": 10,
+   "cost": 2,
+   "desc": "때린다."
+  },
+  "nature_big": {
+   "name": "숲바람 몰아치기",
+   "kind": "big",
+   "kindName": "큰 타격",
+   "element": "NATURE",
+   "power": 15,
+   "cost": 3,
+   "desc": "세게 때린다."
+  },
+  "nature_pierce": {
+   "name": "가시 박기",
+   "kind": "pierce",
+   "kindName": "꿰뚫기",
+   "element": "NATURE",
+   "power": 10,
+   "cost": 3,
+   "desc": "상대의 막기를 무시하고 때린다."
+  },
+  "nature_combo": {
+   "name": "씨앗 넘기기",
+   "kind": "combo",
+   "kindName": "연계",
+   "element": "NATURE",
+   "power": 8,
+   "cost": 3,
+   "desc": "때린 뒤 대기 중인 동료와 바로 교체한다."
+  },
+  "holy_strike": {
+   "name": "빛 비추기",
+   "kind": "strike",
+   "kindName": "타격",
+   "element": "HOLY",
+   "power": 10,
+   "cost": 2,
+   "desc": "때린다."
+  },
+  "holy_big": {
+   "name": "새벽 종소리",
+   "kind": "big",
+   "kindName": "큰 타격",
+   "element": "HOLY",
+   "power": 15,
+   "cost": 3,
+   "desc": "세게 때린다."
+  },
+  "holy_pierce": {
+   "name": "빛줄기 꽂기",
+   "kind": "pierce",
+   "kindName": "꿰뚫기",
+   "element": "HOLY",
+   "power": 10,
+   "cost": 3,
+   "desc": "상대의 막기를 무시하고 때린다."
+  },
+  "holy_combo": {
+   "name": "등불 넘기기",
+   "kind": "combo",
+   "kindName": "연계",
+   "element": "HOLY",
+   "power": 8,
+   "cost": 3,
+   "desc": "때린 뒤 대기 중인 동료와 바로 교체한다."
+  },
+  "dark_strike": {
+   "name": "그늘 치기",
+   "kind": "strike",
+   "kindName": "타격",
+   "element": "DARK",
+   "power": 10,
+   "cost": 2,
+   "desc": "때린다."
+  },
+  "dark_big": {
+   "name": "한밤 덮치기",
+   "kind": "big",
+   "kindName": "큰 타격",
+   "element": "DARK",
+   "power": 15,
+   "cost": 3,
+   "desc": "세게 때린다."
+  },
+  "dark_pierce": {
+   "name": "그림자 꽂기",
+   "kind": "pierce",
+   "kindName": "꿰뚫기",
+   "element": "DARK",
+   "power": 10,
+   "cost": 3,
+   "desc": "상대의 막기를 무시하고 때린다."
+  },
+  "dark_combo": {
+   "name": "어둠 속 교대",
+   "kind": "combo",
+   "kindName": "연계",
+   "element": "DARK",
+   "power": 8,
+   "cost": 3,
+   "desc": "때린 뒤 대기 중인 동료와 바로 교체한다."
+  },
+  "guard": {
+   "name": "방패 들기",
+   "kind": "guard",
+   "kindName": "막기",
+   "element": null,
+   "power": 0,
+   "cost": 1,
+   "block": 10,
+   "desc": "이번 턴 막기 10. 속도와 상관없이 먼저 한다."
+  },
+  "expose": {
+   "name": "빈틈 찾기",
+   "kind": "expose",
+   "kindName": "빈틈 내기",
+   "element": "NORMAL",
+   "power": 4,
+   "cost": 1,
+   "mark": 5,
+   "desc": "때리고, 상대가 다음에 받는 피해를 5 늘린다."
+  },
+  "charge": {
+   "name": "기 모으기",
+   "kind": "charge",
+   "kindName": "모으기",
+   "element": null,
+   "power": 0,
+   "cost": 0,
+   "desc": "이번 턴은 쉬고, 다음에 쓰는 기술의 위력이 2배가 된다."
+  },
+  "care": {
+   "name": "간식 나눠 주기",
+   "kind": "care",
+   "kindName": "돌보기",
+   "element": null,
+   "power": 0,
+   "cost": 2,
+   "heal": 8,
+   "desc": "대기 중인 동료 가운데 가장 다친 동료의 체력을 8 회복한다."
+  }
+ }
+}
