@@ -13,7 +13,7 @@
 #   (이 스크립트가 고친 서버 코드가 있으면 되돌리고 재시작, index.html은 가장 최근 백업으로, 백업이 없으면 지움)
 set -euo pipefail
 cd /tmp
-SHA=d6361778c96e792c854b7eb606b241f68e38ff65750087affbeb3ee908ccb4f8
+SHA=afe81ac5427e71163ac281ab1316f872316228441ee7fbe774ef7d1085e73d36
 URL=https://raw.githubusercontent.com/chatbotgmm/gmm/backpack-deploy/backpack/index.html
 PORT=3000
 WD=$(systemctl show gmm-server -p WorkingDirectory --value)
