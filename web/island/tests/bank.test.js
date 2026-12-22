@@ -209,7 +209,10 @@ test("흐름: 넓은 섬 보통 놀이 3일 — 금고가 마르지 않고, 집�
   assert.ok(w.units.filter(u => u.home).length >= 3, "집이 팔림");
   assert.ok(w.bank.taxed > 0 && w.bank.fees === 0 && w.bank.wages > 0);
   assert.equal(Math.round(w.bank.vault), BK.VAULT_START + w.bank.taxed + w.bank.returned + w.bank.printed - w.bank.wages - w.bank.bought - w.bank.granted - w.bank.interest, "금고 = 시작 + 세금 + 돌아온 돈 + 찍은 돈 − 설계비 − 품삯 − 매입 − 축하금 등 − 이자(MON-5)");
-  assert.equal(w.bank.seig, 0, "발행 수수료(새 돈)는 없어짐"); assert.equal(w.bank.issued, 0, "찍지 않으면 새 돈 0(MON-5)"); assert.ok(w.bank.bought > 0, "가공품은 금고 돈으로 삼");
+  //  새 돈은 찍은 돈 장부로만(MON-5): 플레이어가 찍지 않아도 금고가 바닥일 때 소원이 이루어지면 구제(World.vaultBonus, 장부 printed)가 들어올 수 있음.
+  //  t=1200에 건물 셋을 한꺼번에 놓으면 t≈1250~1300에 금고가 0~26까지 내려가, 구제가 생기느냐는 그때 소원이 이루어지느냐에 달림
+  //  (기준 코드 dbfb837도 seededRandom 1~8 중 5·7·8에서 printed 20~40) → 예전 단언 issued === 0은 씨앗에 따라 깨짐
+  assert.equal(w.bank.seig, 0, "발행 수수료(새 돈)는 없어짐"); assert.equal(w.bank.issued, w.bank.printed, "새 돈은 찍은 돈 장부로만(찍기·금고 바닥 구제, MON-5)"); assert.ok(w.bank.bought > 0, "가공품은 금고 돈으로 삼");
   void E;
 });
 

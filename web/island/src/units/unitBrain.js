@@ -224,6 +224,8 @@ function lineClear(grid, ax, az, bx, bz, paved = null) {
     const fx = x0 + (x1 - x0) * i / n, fz = z0 + (z1 - z0) * i / n, cx = Math.floor(fx), cz = Math.floor(fz);
     if (paved && !nearPaved(grid, paved, fx, fz)) return false;
     if (cx === px && cz === pz) continue;
+    if (Math.abs(fx - Math.round(fx)) < 1e-9 && Math.abs(fz - Math.round(fz)) < 1e-9) continue;   // 점이 칸 꼭짓점에 떨어짐: 건너뛰어 다음 점과 대각선으로 봄. 안 그러면 한쪽 옆 칸만 보고 막힌 칸 꼭짓점을 바로 지나는 직선을 받아들여
+    //  (x·z 부호가 다른 방향만: (−3,+1) 등) 걸음 판정(followPath, 꼭짓점에선 두 옆 칸)과 어긋나 다시 찾기가 남(tests/stallgiveup.test.js '길 다듬기')
     if (!grid.canStep(px, pz, cx, cz)) return false;
     if (cx !== px && cz !== pz && !(grid.canStep(px, pz, cx, pz) && grid.canStep(px, pz, px, cz))) return false;   // 모서리 가로지르기 금지
     px = cx; pz = cz;
@@ -285,6 +287,8 @@ function pathBeside(u, world, tx, tz, sameLevel = false) {
   for (const [x, z] of around.slice(0, 4)) if (startPath(u, world, x, z)) return true;
   return false;
 }
+/** 상대가 내 칸이나 그 8방향 이웃 칸에 있나 — pathBeside가 가는 '옆 칸'과 같은 뜻(칸 구석에 선 상대는 옆 칸 가운데에서 1.6보다 멀 수 있음: 최대 hypot(1.5, 1.5) ≈ 2.12) */
+const besideCell = (u, f) => Math.max(Math.abs(Math.floor(f.x) - Math.floor(u.x)), Math.abs(Math.floor(f.z) - Math.floor(u.z))) <= 1;
 function nearest(u, list, at) {
   let best = null, bd = Infinity;
   for (const it of list) { const [x, z] = at(it), d = Math.hypot(x + 0.5 - u.x, z + 0.5 - u.z); if (d < bd) { bd = d; best = it; } }
@@ -292,6 +296,17 @@ function nearest(u, list, at) {
 }
 function face(u, x, z) { u.heading = Math.atan2(x - u.x, z - u.z); }
 
+/** 같은 목적지로 길을 다시 찾음. 포기 시계(moveT)는 이어 가고 포기 시간(giveUp)은 줄이지 않음: startPath는 giveUp을 남은 길로만
+ *  재므로 그대로 두면 처음부터 세는 시계에 견줘 짧아져, 꾸준히 걷던 갈매미가 닿기 전에 포기함(bank.test.js 3일 흐름: 나무 베러 가던
+ *  갈매미가 다시 찾기 한 번에 70.1초 → 40초가 되어 나무 6.5초 앞에서 포기했었음).
+ *  늘리지도 않음(제자리걸음하며 다시 찾기를 되풀이해도 끝내 포기하게). 배 길(giveUp 9999)이 끼면 예전대로 새 값 */
+function repath(u, world) {
+  const t0 = u.moveT, g0 = u.giveUp, f0 = u.ferry;
+  if (!u.goal || !startPath(u, world, u.goal.x, u.goal.z, u.running)) return false;
+  u.moveT = t0;
+  if (!f0 && !u.ferry && g0 > u.giveUp) u.giveUp = g0;
+  return true;
+}
 /** 경로를 따라 한 프레임 이동. 도착하면 true. 앞 칸이 막히면 같은 목적지로 다시 길을 찾는다. */
 function followPath(u, dt, world, rnd) {
   const grid = world.grid; let move = (u.running ? u.runSpeed ?? UNIT_SPEED * 1.6 : u.walkSpeed ?? UNIT_SPEED) * dt;   // 모델 정보가 없으면(시험) 기본 속도
@@ -324,9 +339,9 @@ function followPath(u, dt, world, rnd) {
       }
       // 앞이 막힘(새 건물·물 등) → 같은 목적지로 다시 길 찾기. 계속 막히면 포기.
       u.repaths = (u.repaths || 0) + 1;
-      const tries = u.repaths, t0 = u.moveT;
-      if (tries > 5 || !u.goal || !startPath(u, world, u.goal.x, u.goal.z, u.running)) { u.repaths = 0; setIdle(u, rnd, world); return false; }
-      u.repaths = tries; u.moveT = t0;                                       // 다시 찾아도 포기 시계는 이어감
+      const tries = u.repaths;
+      if (tries > 5 || !repath(u, world)) { u.repaths = 0; setIdle(u, rnd, world); return false; }
+      u.repaths = tries;
       continue;
     }
     // 🐦 다른 갈매미의 자리로 들어가는 걸음이면 기다리거나 옆으로 비켜 감(units/crowd.js). 비켜 간 걸음은 길 점에 닿은 것으로 치지 않고 다음 걸음에 다시 길 점을 겨눔
@@ -347,7 +362,7 @@ function followPath(u, dt, world, rnd) {
       u.stallT = 0;
       const last = u.path[u.path.length - 1];
       if (Math.hypot(last[0] + 0.5 - u.x, last[1] + 0.5 - u.z) < 0.7) { u.pathIndex = u.path.length; return true; }
-      if (!u.goal || !startPath(u, world, u.goal.x, u.goal.z, u.running)) { setIdle(u, rnd, world); return false; }
+      if (!repath(u, world)) { setIdle(u, rnd, world); return false; }
     }
   }
   if (!!u.path && u.pathIndex >= u.path.length && u.ferry) return sail(u, dt, world);   // 선착장에 닿음 → 배 타기
@@ -1583,7 +1598,7 @@ export function updateUnit(u, dt, world, rnd = Math.random) {
       const close = Math.hypot(f.x - u.x, f.z - u.z) < 1.6, arrived = followPath(u, dt, world, rnd);
       if (u.state !== US.Visit) break;                                         // 길이 막혀 그만둠
       if (arrived || close) {
-        if (!close) { setIdle(u, rnd, world); break; }                        // 가 보니 친구가 떠남
+        if (!close && !(arrived && besideCell(u, f))) { setIdle(u, rnd, world); break; }   // 가 보니 친구가 떠남(옆 칸에 닿았는데 상대가 아직 이웃 칸이면 닿은 것: 예전엔 칸 구석에서 자는 상대를 두고 제자리 길만 되풀이하다 굶음 — tests/idle.test.js '칸 구석에 가만히')
         u.path = null; face(u, f.x, f.z); u.state = US.Greet; const palUp = world.befriend(u, f, 1);         // 인사하면 서로 친해짐
         let swap = null;                                                         // 음식 사기(돈) 또는 물물교환
         if (world.economy && u.wantFood === "buy" && world.buyFoodFrom(u, f)) swap = `🛒 음식 🪙${world.foodPrice()}`;
